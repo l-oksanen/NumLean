@@ -1,0 +1,70 @@
+module
+
+public import NumLean.Kernel.Compile
+public import NumLean.Kernel.OfFnLemmas
+public import NumLean.Scalar.Float64.Storage
+
+/-!
+# `compile_ofFn`: kernels from the bodies of `Tensor.ofFn`
+
+Bodies of the GradBench benchmarks of NumLeanAD translated to kernels, in every model (the definitions elaborate
+only if the translation and its proof succeed), at `Float64` with compiled code, and the error on an unsupported
+term. The compiled launches are checked against `Tensor.ofFn` bit for bit, and timed, by
+`Benchmarks/OfFnKBench.lean`.
+-/
+
+open NumLean NumLean.KernelLang NumLean.Tensor
+
+section Generic
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+def axpy {n : Nat} (a : R) (x y : R^[n]) : R^[n] := Tensor.ofFnK fun i => a * x[i] + y[i]
+
+/-- `det`'s minor: a pair index, `succ`/`castSucc`, an `if` on the index. -/
+def minor {m : Nat} (A : R^[m + 2, m + 2]) (j : Fin (m + 2)) : R^[m + 1, m + 1] :=
+  Tensor.ofFnK fun rc => A[rc.1.succ, if rc.2.val < j.val then rc.2.castSucc else rc.2.succ]
+
+/-- `ode`: a `dite` with a proof in the index. -/
+def odeRhs {n : Nat} (x y : R^[n]) : R^[n] :=
+  Tensor.ofFnK fun i => if h : i.val = 0 then x[i] else x[i] * y[(⟨i.val - 1, by omega⟩ : Fin n)]
+
+def sigmoid (x : R) : R := 1 / (1 + ROps.exp (-x))
+
+/-- `lstm`'s cell: `let`s, a function to unfold, four-axis reads. -/
+def cell {l b : Nat} (input hidden cell : R^[b]) (W : R^[l, 2, 4, b]) (i : Fin l) : R^[b] :=
+  Tensor.ofFnK fun j =>
+    let f := sigmoid (input[j] * W[i, 0, 0, j] + W[i, 1, 0, j])
+    let g := sigmoid (hidden[j] * W[i, 0, 1, j] + W[i, 1, 1, j])
+    cell[j] * f + g * hidden[j]
+
+/-- A transpose. -/
+def transpose' {m n : Nat} (A : R^[m, n]) : R^[n, m] := Tensor.ofFnK fun ij => A[ij.2, ij.1]
+
+theorem minor_eq {m : Nat} (A : R^[m + 2, m + 2]) (j : Fin (m + 2)) :
+    minor A j = Tensor.ofFn fun rc => A[rc.1.succ, if rc.2.val < j.val then rc.2.castSucc else rc.2.succ] :=
+  Lemmas.ofFnK_eq _ _
+
+end Generic
+
+/-! ### At `Float64`: the kernel is compiled to C (`@[kernel_extern]`) -/
+
+def scale2 {m n : Nat} (A : Float64^[m, n]) : Float64^[m, n] := Tensor.ofFnK fun ij => A[ij.1, ij.2] * 2
+
+/-- The constant that `compile_ofFn` declared, and its compiled code. -/
+example : Host.Code (ElemKernel.toKernel scale2.ofFnK_1) Float64 := scale2.ofFnK_1.host64
+
+/-! ### Errors -/
+
+/--
+error: could not synthesize default value for parameter 'c' using tactics
+---
+error: compile_ofFn: unsupported scalar term
+  g x[i]
+The body of the function may use: `let`, `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`abs`/`min`/`max`, numeric literals, reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`; closed subterms are computed by the caller. Other definitions are unfolded.
+-/
+#guard_msgs (error) in
+example {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {n : Nat} (g : R → R) (x : R^[n]) : R^[n] :=
+  Tensor.ofFnK fun i => g x[i]

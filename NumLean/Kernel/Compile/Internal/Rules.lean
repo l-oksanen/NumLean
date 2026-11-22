@@ -1,0 +1,335 @@
+module
+
+public import NumLean.Kernel.Run.ElemKernelLemmas
+public import NumLean.Kernel.Run.BuffersLemmas
+public import NumLean.Kernel.IR.EvalLemmas
+public import NumLean.Kernel.IR.AxesLemmas
+
+/-!
+# The step lemmas of `compile_ofFn`
+
+One lemma per construct that `compile_ofFn` (`Kernel/Compile/Internal/Meta.lean`) translates: if the parts of an
+IR node evaluate to the encodings of the parts of a Lean term, the node evaluates to the encoding of the term. The
+meta-program applies them bottom-up, so the proof of a compiled body is a tree of these lemmas, checked once by the
+kernel of Lean.
+
+The encodings (the value an IR node of each type stands for):
+
+* a term `x : R` of the scalar: the IR `real` with the value `x`;
+* a natural number `n`: the IR `int` with the value `(n : Int)`;
+* an index `t : I` of an index type: the IR `int` with the value `((toFin t).val : Int)`, its flat position. An
+  index of a product `A × B` may also be kept as its two components (in the meta-program), and is made one
+  position only where it is needed (`lin_pair`), so that `(i, j).1` costs nothing;
+* a proposition `p` with an instance of `Decidable p`: the IR `bool` with the value `decide p`.
+
+The position of the work item along the axes of a launch over an index type is `ItemComps.comps` (a class with an
+instance for `Fin n` and for products): `gaxis_eval` says that the IR `gaxis r k` is the component `k` of the
+work item's index.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Compile
+
+open NumLean.Tensor NumLean.IndexType
+
+/-! ### The components of the work item's index -/
+
+/-- The indices of `j : J` along the axes of the tensor shape of `J`, as natural numbers: the work item `j` of a
+launch over `J` reads its component `k` as `Expr.gaxis r k` (`gaxis_eval`). -/
+class ItemComps (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} (sh : Shape q) [TensorIndexType J nJ q sh] where
+  comps : J → List Nat
+  length_eq : ∀ j, (comps j).length = sh.toList.length
+  lt : ∀ j k (h : k < (comps j).length) (h' : k < sh.toList.length), (comps j)[k] < sh.toList[k]
+  flat_eq : ∀ j, (toFin j).val = Axes.flat sh.toList (comps j)
+
+instance ItemComps.instFin (n : Nat) : ItemComps (Fin n) (.leaf n) where
+  comps j := [j.val]
+  length_eq _ := rfl
+  lt j k h _ := by
+    have : k = 0 := by simp at h; omega
+    subst this; simp [HTuple.toList]
+  flat_eq j := by simp [Axes.flat, HTuple.toList]; rfl
+
+instance ItemComps.instProd {A B : Type} {nA nB : Nat} [IndexType A nA] [IndexType B nB] {p q : Rank}
+    {shA : Shape p} {shB : Shape q} [TensorIndexType A nA p shA] [TensorIndexType B nB q shB]
+    [ia : ItemComps A shA] [ib : ItemComps B shB] : ItemComps (A × B) (HTuple.prod shA shB) where
+  comps j := ia.comps j.1 ++ ib.comps j.2
+  length_eq j := by simp [ia.length_eq, ib.length_eq]
+  lt j k h h' := by
+    have hA := ia.length_eq j.1
+    have hB := ib.length_eq j.2
+    simp only [HTuple.toList] at h' ⊢
+    simp only [List.length_append] at h h'
+    rw [List.getElem_append, List.getElem_append]
+    split_ifs with h1 h2 h2
+    · exact ia.lt _ _ _ _
+    · omega
+    · omega
+    · have e : k - (ia.comps j.1).length = k - shA.toList.length := by omega
+      have := ib.lt j.2 (k - (ia.comps j.1).length) (by omega) (by omega)
+      simpa [e] using this
+  flat_eq j := by
+    obtain ⟨a, b⟩ := j
+    show (toFin b).val + nB * (toFin a).val = _
+    simp only [HTuple.toList]
+    rw [Axes.Lemmas.flat_append _ _ _ _ (ia.length_eq a).symm, ← ia.flat_eq, ← ib.flat_eq,
+      ← Axes.Lemmas.numel_eq_prod, ← TensorIndexTypeOfRank.card_eq_numel (I := B) (rank := q)]
+    rw [Nat.add_comm, Nat.mul_comm]
+
+
+/-! ### The step lemmas -/
+
+section Steps
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {Γ : List Ty}
+  {c : Ctx R S} {ρ : Env R Γ}
+
+/-! #### The scalar -/
+
+theorem Lemmas.add {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .add a b).eval c ρ = x + y := by subst ha hb; rfl
+
+theorem Lemmas.sub {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .sub a b).eval c ρ = x - y := by subst ha hb; rfl
+
+theorem Lemmas.mul {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .mul a b).eval c ρ = x * y := by subst ha hb; rfl
+
+theorem Lemmas.div {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .div a b).eval c ρ = x / y := by subst ha hb; rfl
+
+theorem Lemmas.min {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .min a b).eval c ρ = ROps.min x y := by subst ha hb; rfl
+
+theorem Lemmas.max {a b : Expr S Γ .real} {x y : R} (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.rbin .max a b).eval c ρ = ROps.max x y := by subst ha hb; rfl
+
+theorem Lemmas.neg {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) : (Expr.runa .neg a).eval c ρ = -x := by
+  subst ha; rfl
+
+theorem Lemmas.abs {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .abs a).eval c ρ = ROps.abs x := by subst ha; rfl
+
+theorem Lemmas.sqrt {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .sqrt a).eval c ρ = ROps.sqrt x := by subst ha; rfl
+
+theorem Lemmas.exp {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .exp a).eval c ρ = ROps.exp x := by subst ha; rfl
+
+theorem Lemmas.log {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .log a).eval c ρ = ROps.log x := by subst ha; rfl
+
+theorem Lemmas.sin {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .sin a).eval c ρ = ROps.sin x := by subst ha; rfl
+
+theorem Lemmas.cos {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa .cos a).eval c ρ = ROps.cos x := by subst ha; rfl
+
+/-! #### Loads -/
+
+/-- **A read of a captured tensor** `x[t]`: the load of its buffer at the flat position of `t`. -/
+theorem Lemmas.load {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type} {nI : Nat} {q : Rank}
+    {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh] (b : Var S.bufs .real) (x : Tensor R I)
+    (hb : c.bufs.get b = (AnyBuf.ofTensor x).view) {e : Expr S Γ .int} {t : I}
+    (he : e.eval c ρ = ((toFin t).val : Int)) : (Expr.load b e).eval c ρ = x[t] := by
+  show (c.bufs.get b).read (e.eval c ρ) = x[t]
+  rw [hb, he, BufView.Lemmas.read_natCast _ _ (toFin t).isLt]
+  show (if h : (toFin t).val < nI then (flatT x)[(⟨(toFin t).val, h⟩ : Fin nI)] else 0) = x[t]
+  simp only [(toFin t).isLt, ↓reduceDIte]
+  rfl
+
+/-! #### Integers: indices and natural numbers -/
+
+/-- The component `k` of the work item `j` of a launch over `J`. -/
+theorem Lemmas.gaxis {J : Type} {nJ : Nat} {q : Rank} {sh : Shape q} [IndexType J nJ] [TensorIndexType J nJ q sh]
+    [ic : ItemComps J sh] (params : Env R S.params) (bufs : Bufs R S.bufs) (j : J) (r k : Nat)
+    (hr : sh.toList.length = r) (hk : k < r) :
+    (Expr.gaxis r k : Expr S Γ .int).eval ⟨params, bufs, (toFin j).val, sh.toList⟩ ρ
+      = (((ic.comps j)[k]'(by rw [ic.length_eq]; omega) : Nat) : Int) := by
+  subst hr
+  show ((axisIndex sh.toList (toFin j).val sh.toList.length k : Nat) : Int) = _
+  rw [ic.flat_eq, Axes.Lemmas.axisIndex_flat _ _ (ic.length_eq j) (fun k h h' => ic.lt j k h' h) k hk]
+
+/-- The flat position of a pair from the positions of its components. -/
+theorem Lemmas.linPair {A B : Type} {nA nB : Nat} [IndexType A nA] [IndexType B nB] {ea eb en : Expr S Γ .int}
+    {t : A × B} (ha : ea.eval c ρ = ((toFin t.1).val : Int)) (hb : eb.eval c ρ = ((toFin t.2).val : Int))
+    (hn : en.eval c ρ = (nB : Int)) :
+    (Expr.ibin .add eb (.ibin .mul en ea)).eval c ρ = ((toFin t).val : Int) := by
+  show eb.eval c ρ + en.eval c ρ * ea.eval c ρ = _
+  rw [ha, hb, hn]
+  obtain ⟨a, b⟩ := t
+  show _ = (((toFin b).val + nB * (toFin a).val : Nat) : Int)
+  push_cast; rfl
+
+/-- The first component of a pair from the flat position of the pair. -/
+theorem Lemmas.fstOfPos {A B : Type} {nA nB : Nat} [IndexType A nA] [IndexType B nB] {e en : Expr S Γ .int}
+    {t : A × B} (he : e.eval c ρ = ((toFin t).val : Int)) (hn : en.eval c ρ = (nB : Int)) :
+    (Expr.ibin .div e en).eval c ρ = ((toFin t.1).val : Int) := by
+  show (e.eval c ρ).tdiv (en.eval c ρ) = _
+  rw [he, hn]
+  obtain ⟨a, b⟩ := t
+  have hb := (toFin b).isLt
+  show (((toFin b).val + nB * (toFin a).val : Nat) : Int).tdiv (nB : Int) = ((toFin a).val : Int)
+  rw [Int.tdiv_eq_ediv_of_nonneg (by omega), ← Int.natCast_ediv, Nat.add_mul_div_left _ _ (by omega),
+    Nat.div_eq_of_lt hb, Nat.zero_add]
+
+/-- The second component of a pair from the flat position of the pair. -/
+theorem Lemmas.sndOfPos {A B : Type} {nA nB : Nat} [IndexType A nA] [IndexType B nB] {e en : Expr S Γ .int}
+    {t : A × B} (he : e.eval c ρ = ((toFin t).val : Int)) (hn : en.eval c ρ = (nB : Int)) :
+    (Expr.ibin .mod e en).eval c ρ = ((toFin t.2).val : Int) := by
+  show (e.eval c ρ).tmod (en.eval c ρ) = _
+  rw [he, hn]
+  obtain ⟨a, b⟩ := t
+  have hb := (toFin b).isLt
+  show (((toFin b).val + nB * (toFin a).val : Nat) : Int).tmod (nB : Int) = ((toFin b).val : Int)
+  rw [Int.tmod_eq_emod_of_nonneg (by omega), ← Int.natCast_emod, Nat.add_mul_mod_self_left,
+    Nat.mod_eq_of_lt hb]
+
+theorem Lemmas.natAdd {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .add a b).eval c ρ = ((x + y : Nat) : Int) := by
+  show a.eval c ρ + b.eval c ρ = _
+  rw [ha, hb]; push_cast; rfl
+
+theorem Lemmas.natMul {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .mul a b).eval c ρ = ((x * y : Nat) : Int) := by
+  show a.eval c ρ * b.eval c ρ = _
+  rw [ha, hb]; push_cast; rfl
+
+/-- The truncated subtraction of natural numbers: `max (x - y) 0`. -/
+theorem Lemmas.natSub {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .max (.ibin .sub a b) (.litInt 0)).eval c ρ = ((x - y : Nat) : Int) := by
+  show IBin.eval .max (a.eval c ρ - b.eval c ρ) 0 = _
+  rw [ha, hb]
+  simp only [IBin.eval]
+  split <;> omega
+
+theorem Lemmas.natDiv {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .div a b).eval c ρ = ((x / y : Nat) : Int) := by
+  show (a.eval c ρ).tdiv (b.eval c ρ) = _
+  rw [ha, hb, Int.tdiv_eq_ediv_of_nonneg (by omega), Int.natCast_ediv]
+
+theorem Lemmas.natMod {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .mod a b).eval c ρ = ((x % y : Nat) : Int) := by
+  show (a.eval c ρ).tmod (b.eval c ρ) = _
+  rw [ha, hb, Int.tmod_eq_emod_of_nonneg (by omega), Int.natCast_emod]
+
+theorem Lemmas.natMin {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .min a b).eval c ρ = ((Nat.min x y : Nat) : Int) := by
+  show IBin.eval .min (a.eval c ρ) (b.eval c ρ) = _
+  rw [ha, hb]; simp only [IBin.eval, Nat.min_def]; split <;> split <;> omega
+
+theorem Lemmas.natMax {a b : Expr S Γ .int} {x y : Nat} (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.ibin .max a b).eval c ρ = ((Nat.max x y : Nat) : Int) := by
+  show IBin.eval .max (a.eval c ρ) (b.eval c ρ) = _
+  rw [ha, hb]; simp only [IBin.eval, Nat.max_def]; split <;> split <;> omega
+
+theorem Lemmas.finSucc {n : Nat} {a : Expr S Γ .int} {i : Fin n} (ha : a.eval c ρ = ((i : Nat) : Int)) :
+    (Expr.ibin .add a (.litInt 1)).eval c ρ = ((i.succ : Nat) : Int) := by
+  show a.eval c ρ + 1 = _
+  rw [ha, Fin.val_succ]; push_cast; rfl
+
+/-! #### Conditions -/
+
+theorem Lemmas.natLt {a b : Expr S Γ .int} {x y : Nat} [inst : Decidable (x < y)] (ha : a.eval c ρ = (x : Int))
+    (hb : b.eval c ρ = (y : Int)) : (Expr.icmp .lt a b).eval c ρ = @decide (x < y) inst := by
+  show decide (a.eval c ρ < b.eval c ρ) = _
+  rw [ha, hb]; exact decide_eq_decide.mpr Int.ofNat_lt
+
+theorem Lemmas.natLe {a b : Expr S Γ .int} {x y : Nat} [inst : Decidable (x ≤ y)] (ha : a.eval c ρ = (x : Int))
+    (hb : b.eval c ρ = (y : Int)) : (Expr.icmp .le a b).eval c ρ = @decide (x ≤ y) inst := by
+  show decide (a.eval c ρ ≤ b.eval c ρ) = _
+  rw [ha, hb]; exact decide_eq_decide.mpr Int.ofNat_le
+
+theorem Lemmas.natEq {a b : Expr S Γ .int} {x y : Nat} [inst : Decidable (x = y)] (ha : a.eval c ρ = (x : Int))
+    (hb : b.eval c ρ = (y : Int)) : (Expr.icmp .eq a b).eval c ρ = @decide (x = y) inst := by
+  show (a.eval c ρ == b.eval c ρ) = _
+  rw [ha, hb]
+  by_cases h : x = y <;> simp [h]
+
+theorem Lemmas.realLt {a b : Expr S Γ .real} {x y : R} [inst : Decidable (x < y)] (ha : a.eval c ρ = x)
+    (hb : b.eval c ρ = y) : (Expr.rcmp .lt a b).eval c ρ = @decide (x < y) inst := by
+  show decide (a.eval c ρ < b.eval c ρ) = _
+  rw [ha, hb]; exact decide_eq_decide.mpr Iff.rfl
+
+theorem Lemmas.realLe {a b : Expr S Γ .real} {x y : R} [inst : Decidable (x ≤ y)] (ha : a.eval c ρ = x)
+    (hb : b.eval c ρ = y) : (Expr.rcmp .le a b).eval c ρ = @decide (x ≤ y) inst := by
+  show decide (a.eval c ρ ≤ b.eval c ρ) = _
+  rw [ha, hb]; exact decide_eq_decide.mpr Iff.rfl
+
+/-- A condition with another instance of `Decidable`: the same value. -/
+theorem Lemmas.decCongr {e : Expr S Γ .bool} {p q : Prop} [ip : Decidable p] (he : e.eval c ρ = @decide p ip)
+    (h : p ↔ q) [iq : Decidable q] : e.eval c ρ = @decide q iq := by
+  rw [he]; exact decide_eq_decide.mpr h
+
+theorem Lemmas.not {a : Expr S Γ .bool} {p : Prop} [ip : Decidable p] [inst : Decidable (¬p)]
+    (ha : a.eval c ρ = @decide p ip) : (Expr.not a).eval c ρ = @decide (¬p) inst := by
+  show (!a.eval c ρ) = _
+  rw [ha]; by_cases h : p <;> simp [h]
+
+theorem Lemmas.and {a b : Expr S Γ .bool} {p q : Prop} [ip : Decidable p] [iq : Decidable q]
+    [inst : Decidable (p ∧ q)] (ha : a.eval c ρ = @decide p ip) (hb : b.eval c ρ = @decide q iq) :
+    (Expr.and a b).eval c ρ = @decide (p ∧ q) inst := by
+  show (a.eval c ρ && b.eval c ρ) = _
+  rw [ha, hb]; by_cases h : p <;> by_cases h' : q <;> simp [h, h']
+
+theorem Lemmas.or {a b : Expr S Γ .bool} {p q : Prop} [ip : Decidable p] [iq : Decidable q]
+    [inst : Decidable (p ∨ q)] (ha : a.eval c ρ = @decide p ip) (hb : b.eval c ρ = @decide q iq) :
+    (Expr.or a b).eval c ρ = @decide (p ∨ q) inst := by
+  show (a.eval c ρ || b.eval c ρ) = _
+  rw [ha, hb]; by_cases h : p <;> by_cases h' : q <;> simp [h, h']
+
+/-! #### Branches -/
+
+theorem Lemmas.ite {τ : Ty} {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool} {a b : Expr S Γ τ}
+    {x y : τ.denote R} (he : e.eval c ρ = @decide p inst) (ha : a.eval c ρ = x) (hb : b.eval c ρ = y) :
+    (Expr.select e a b).eval c ρ = @_root_.ite _ p inst x y := by
+  show (bif e.eval c ρ then a.eval c ρ else b.eval c ρ) = _
+  rw [he, ha, hb]; cases inst <;> rfl
+
+theorem Lemmas.dite {τ : Ty} {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool} {a b : Expr S Γ τ}
+    {x : p → τ.denote R} {y : ¬p → τ.denote R} (he : e.eval c ρ = @decide p inst) (ha : ∀ h, a.eval c ρ = x h)
+    (hb : ∀ h, b.eval c ρ = y h) : (Expr.select e a b).eval c ρ = @_root_.dite _ p inst x y := by
+  show (bif e.eval c ρ then a.eval c ρ else b.eval c ρ) = _
+  rw [he]; cases inst with
+  | isFalse h => exact hb h
+  | isTrue h => exact ha h
+
+theorem Lemmas.iteNat {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool} {a b : Expr S Γ .int} {x y : Nat}
+    (he : e.eval c ρ = @decide p inst) (ha : a.eval c ρ = (x : Int)) (hb : b.eval c ρ = (y : Int)) :
+    (Expr.select e a b).eval c ρ = ((@_root_.ite _ p inst x y : Nat) : Int) := by
+  rw [ite he ha hb]; cases inst <;> rfl
+
+theorem Lemmas.diteNat {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool} {a b : Expr S Γ .int}
+    {x : p → Nat} {y : ¬p → Nat} (he : e.eval c ρ = @decide p inst) (ha : ∀ h, a.eval c ρ = (x h : Int))
+    (hb : ∀ h, b.eval c ρ = (y h : Int)) :
+    (Expr.select e a b).eval c ρ = ((@_root_.dite _ p inst x y : Nat) : Int) := by
+  rw [dite he ha hb]; cases inst <;> rfl
+
+theorem Lemmas.iteIdx {I : Type} {n : Nat} [IndexType I n] {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool}
+    {a b : Expr S Γ .int} {x y : I} (he : e.eval c ρ = @decide p inst) (ha : a.eval c ρ = ((toFin x).val : Int))
+    (hb : b.eval c ρ = ((toFin y).val : Int)) :
+    (Expr.select e a b).eval c ρ = ((toFin (@_root_.ite _ p inst x y)).val : Int) := by
+  rw [ite he ha hb]; cases inst <;> rfl
+
+theorem Lemmas.diteIdx {I : Type} {n : Nat} [IndexType I n] {p : Prop} [inst : Decidable p] {e : Expr S Γ .bool}
+    {a b : Expr S Γ .int} {x : p → I} {y : ¬p → I} (he : e.eval c ρ = @decide p inst)
+    (ha : ∀ h, a.eval c ρ = ((toFin (x h)).val : Int)) (hb : ∀ h, b.eval c ρ = ((toFin (y h)).val : Int)) :
+    (Expr.select e a b).eval c ρ = ((toFin (@_root_.dite _ p inst x y)).val : Int) := by
+  rw [dite he ha hb]; cases inst <;> rfl
+
+/-! #### Bodies -/
+
+theorem Lemmas.ret {τ : Ty} {e : Expr S Γ τ} {x : τ.denote R} (he : e.eval c ρ = x) :
+    (Body.ret e).eval c ρ = x := he
+
+/-- **A `let`**: the body evaluated at the value of the bound expression. -/
+theorem Lemmas.letMut {σ τ : Ty} {v : Expr S Γ σ} {B : Body S (σ :: Γ) τ} {x : σ.denote R}
+    {F : σ.denote R → τ.denote R} (hv : v.eval c ρ = x) (hb : ∀ y, B.eval c (y, ρ) = F y) :
+    (Body.letMut v B).eval c ρ = F x := by
+  show B.eval c (v.eval c ρ, ρ) = _
+  rw [hv, hb]
+
+end Steps
+
+end NumLean.KernelLang.Compile

@@ -1,0 +1,78 @@
+# Compiling Lean bodies to the kernel language: `Tensor.ofFnK` and `compile_ofFn`
+
+Branch `kernel-compile` (worktree `../NumLean-kernel-compile`), branched from `kernel-port` at `6d6642f5`.
+
+## Goal
+
+Run the bodies of `Tensor.ofFn` (and later `map`, sums, small tensors) as kernels of the kernel language, so that
+the hot `ofFn`s of NumLeanAD's GradBench benchmarks run as compiled C on the host (and as one launch on a
+device). Index types are compiled to integer arithmetic on positions, which the kernel runs in 32 or 64 bits.
+
+## Decisions (with the user, 2026-11-22)
+
+* A **meta-program**, not an `apply_rulesets` search: it has to be fast. The extension hatch is the step lemmas
+  (one per construct, `Kernel/Compile/Internal/Rules.lean`); a later step can let users tag their own.
+* `Tensor.ofFn` stays as it is; **`Tensor.ofFnK`** is the kernel version (`Tensor.Lemmas.ofFnK_eq`:
+  `ofFnK f = ofFn f`). Code chooses it explicitly (`det` probably keeps `ofFn`: its launches are small).
+* **Concrete scalar for compiled code**: at `Float32`/`Float64` the kernel is compiled to C; generic code
+  translates and proves, and runs through `KernelOps R`. How generic code reaches compiled code is open.
+* `tanh`: to be added to the IR as a primitive later (not translated through `exp`, which would change the bits).
+* Reverse mode: later.
+* No fast path for `Tensor.ofFn` itself (a temporary hack).
+
+## Design
+
+* `OfFnKernel R f` (`Kernel/OfFn.lean`): an `ElemKernel .real`, its parameters, its input buffers, the proof that
+  the work item `j` (launch over the axes of `J`) computes `f j`, and optionally its compiled code.
+* `compile_ofFn` (`Kernel/Compile.lean`, translator in `Kernel/Compile/Internal/Meta.lean`) works in two passes:
+  the first reads the body and collects parameters (closed subterms) and buffers (captured tensors); the second
+  builds the IR and the proof from the step lemmas once the signature is known.
+* Encodings: a scalar is itself; a natural `n` is `(n : Int)`; an index `t` is `((toFin t).val : Int)`; a
+  decidable `p` is `decide p`. A pair index is kept as its components until a load needs its position, so
+  `(i, j).1` costs nothing; the work item reads its components from the axes of the launch (`gaxis`, nested
+  loops on the host, no division).
+* At `Float32`/`Float64` inside a declaration `d`: the kernel is declared as `d.ofFnK_<i>` and compiled by
+  `@[kernel_extern]` (`withExporting`, so it works in private and non-exposed definitions of a module).
+
+## Status (phase 1, 2026-11-22)
+
+Supported: `let` of scalars, `ite`/`dite`, `+ - * /`, `neg`, `ROps.exp/log/sqrt/sin/cos/abs/min/max`, numeric
+literals, reads of captured tensors of scalars over any index type (typed and untyped multi-indices
+`W[i, 0, 0, j]`), on indices pairs and projections, `Fin.val/succ/castSucc/mk`, `if`; naturals `+ - * / %`;
+comparisons on `Nat`, `Fin`, scalars; `¬ ∧ ∨`; unfolding of other definitions. Launch index types: `Fin n` and
+products of them.
+
+Tests: `Tests/Kernel/Compile/OfFn.lean` (GradBench bodies in every model, one at `Float64` with compiled code,
+the error message). Benchmark and bit-for-bit check: `Benchmarks/OfFnKBench.lean`.
+
+### Measurements
+
+AMD Ryzen 9 9950X3D, one core (`taskset -c 5`), load ~3–6 (other agents running), `lake build ofFnKBench`,
+median of 31, ns per element; `ofFn` is `Tensor.ofFn` with the same body. Every result bit-identical.
+
+| case | size | `ofFn` | `ofFnK` | speed-up |
+|---|---|---:|---:|---:|
+| `2 · A[i, j]` | 64×64 | 2.20 | 0.32 | 6.8× |
+| `2 · A[i, j]` | 1000×1000 | 2.22 | 0.35 | 6.3× |
+| transpose | 1000×1000 | 2.26 | 0.64 | 3.6× |
+| `det` minor | 101×101 | 2.76 | 0.41 | 6.7× |
+| `det` minor | 4×4 | 4.38 | 10.63 | 0.41× |
+| `ode` | 10⁶ | 0.70 | 0.52 | 1.3× |
+| `lstm` cell | 10⁶ | 6.58 | 5.68 | 1.2× |
+| any | 1 element | 30 ns | 110–240 ns | |
+
+So: large launches over pair indices gain 3.5–7×; one-dimensional bodies gain little (their `ofFn` is already
+a tight loop; `cell` is dominated by `exp`). **A launch has a fixed cost of about 100–200 ns** (the test of the
+plan, building the parameter tuple and the buffers), which loses below ~10–100 elements.
+
+## Next
+
+1. The fixed cost of a launch: measure where it goes; the bounds and widths of an `ofFnK` launch are known from
+   the typed source (every load is in bounds by typing), so most of the run-time test can be dropped. For tiny
+   launches, a Lean-native lowering of the same IR (emitting Lean code with machine-integer index arithmetic).
+2. Phase 2: reductions (`sum`, `Fin.foldl`, `∑`) as `forRange` with the order of NumLean's sums; natural
+   arithmetic of `triIdx`; integer buffers (`LookupMap`); targets: gmm `qTimesX`, kmeans `sqDist`, ht
+   `skinStep`/`boneStep`.
+3. Phase 3: `SmallTensor` values and outputs (`vofFn`, `.arr` outputs); targets: ba, the ht builders.
+4. `tanh` (and the other `ROps` functions) as IR primitives; other leaf index types (`Idx`, `FinHTuple`).
+5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).

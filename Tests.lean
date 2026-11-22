@@ -96,6 +96,7 @@ public import Tests.Index.OrderInstances
 public import Tests.Tensor.NDArray
 public import Tests.Tensor.NestedTensorElaboration
 public import Tests.Scalar.InverseTrig
+public import Tests.Kernel.Compile.OfFn
 public import Tests.Kernel.MapCompileImport
 public import Tests.Kernel.MapExpr
 public import Tests.Kernel.IR.Examples

@@ -92,6 +92,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Interface/Spec/TensorType.lean`: `Vector` specifications of the data movement
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
+  - `Kernel/Compile.lean`: The `compile_ofFn` tactic
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
@@ -99,6 +100,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
   - `Kernel/MapExpr.lean`: Map expressions: the tree of an element-wise map
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
+  - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
   - `Kernel/Ring.lean`: Ring: `TensorRingOps` from the kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
@@ -110,6 +112,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Codegen/Print.lean`: The printer: C tree to text, and the entry points of the code generator
     - `Kernel/Codegen/Share.lean`: Sharing of common subexpressions, on the tree
     - `Kernel/Codegen/Sig.lean`: The arguments of a launch
+  - `Kernel/Compile/`: The `compile_ofFn` tactic
+    - `Kernel/Compile/Internal/`: tier 3, 2 files
   - `Kernel/Complex/`: Complex: complex scalars as `real[2]` in kernels
     - `Kernel/Complex/Expr.lean`: Complex arithmetic as expressions on `real[2]`
     - `Kernel/Complex/Fn.lean`: Complex arithmetic as kernel functions on `real[2]`

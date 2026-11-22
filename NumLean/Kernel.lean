@@ -1,6 +1,9 @@
 module
 
 public import NumLean.Kernel.Codegen
+public import NumLean.Kernel.Compile
+public import NumLean.Kernel.Compile.Internal.Meta
+public import NumLean.Kernel.Compile.Internal.Rules
 public import NumLean.Kernel.Complex
 public import NumLean.Kernel.Host
 public import NumLean.Kernel.IR
@@ -8,6 +11,8 @@ public import NumLean.Kernel.Lib
 public import NumLean.Kernel.Machine
 public import NumLean.Kernel.MapExpr
 public import NumLean.Kernel.Notation
+public import NumLean.Kernel.OfFn
+public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Kernel.Ops
 public import NumLean.Kernel.Ring
 public import NumLean.Kernel.Run
