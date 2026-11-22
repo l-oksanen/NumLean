@@ -21,9 +21,11 @@ complex scalars, which run the real dispatch on their parts) and of `copySlice` 
 * `Host.Tuning.Table`: the breakpoints of every method and class, and for every method a **floor**, the work
   below which every class runs the generic loop, so that a small call is decided by one comparison without a
   look at its layouts;
-* `Host.Tuning.Tables`: a table for `Float32` and one for `Float64`; `Host.Tuning.Tables.default`: **the
-  default tables**, from the measured thresholds (`Host.thresholds32`, …; the crossover table is in
-  `ai/notes/kernel_host_benchmarks.md`);
+* `Host.Tuning.Tables`: a table for `Float32`, `Float64`, `Complex32` and `Complex64` (`f32`, `f64`, `c32`,
+  `c64`); `Host.Tuning.Tables.default`: **the default tables**, from the measured thresholds (`Host.thresholds32`,
+  …, `Host.Tuning.complexCutoffs32`; the crossover table is in `ai/notes/kernel_host_benchmarks.md`). The complex
+  scalars choose by the size of a call only (`Host.Cx.choose`, `Host/ComplexAuto.lean`): their tables give the
+  floor of every method (`Host.Cx.Cutoffs.ofTable`), and the choice changes no bit;
 * a text format (`Host.Tuning.Tables.toText`, `Host.Tuning.Tables.parse`): a header line, then one line per
   scalar, method and class, such as `f64 axpy strided 512:1`. Lines that a file does not have keep their value
   in the tables the file is read over (the default tables);
@@ -195,29 +197,34 @@ namespace Tuning
 first part of the key of a tuning entry. The dispatches of `scatterAdd` and `copySlice` are **equal** to NumLean's
 loops (`Host.Lemmas.scatterAddAuto_eq`, `Host.Lemmas.copySliceAuto_eq`), so their entries change the speed only,
 never a bit; they read only the floor of their method (`Table.threshold`): from it on, the plan of the launch
-decides. -/
+decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Cx.Cutoffs.ofTable`): the columns
+(`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
+besides their work. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
+  | gemmCols | gemvRows
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
-  | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12
+  | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
+  | .gemvRows => 14
 
 /-- The number of methods. -/
-def Op.count : Nat := 13
+def Op.count : Nat := 15
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
-  [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice]
+  [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
+    .gemmCols, .gemvRows]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
 without `tensor`; `copySlice` for the method of `TensorType`. -/
 def Op.name : Op → String
   | .sum => "sum" | .axpy => "axpy" | .axpySelf => "axpySelf" | .scal => "scal" | .dot => "dot" | .mul => "mul"
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
-  | .scatterAdd => "scatterAdd" | .copySlice => "copySlice"
+  | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -232,6 +239,7 @@ on the method (`Host.Choice.ofTable`, `Host/Auto.lean`):
 | `ger` | a matrix | – | – | rows or columns of several axes |
 | `gemm`, `gemmNew` | no batch, every operand row-major from position `0` | no batch, otherwise | – | a batch |
 | `scatterAdd`, `copySlice` | every call (only the floor is read) | – | – | – |
+| complex tables (`c32`, `c64`): every method, `gemmCols`, `gemvRows` | every call (only the floor is read) | – | – | – |
 
 "Consecutive memory" is `Host.rowMajor`: row-major strides from any offset. -/
 inductive Cls where
@@ -354,16 +362,48 @@ def Table.ofThresholds (one strided many : Thresholds) : Table :=
     | .gemm => mul one.gemm many.gemm
     | .gemvNew => mat one.gemvNew many.gemvNew
     | .gemmNew => mul one.gemmNew many.gemmNew
-    | .scatterAdd | .copySlice => [#[], #[], #[], #[]]
+    | .scatterAdd | .copySlice | .gemmCols | .gemvRows => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
 
-/-- **The tables of the two float scalars.** -/
+/-- **The tables of the float scalars**: of the real scalars, and of the complex ones. -/
 structure Tables where
   /-- `Float32` on `Buffer Float32`. -/
   f32 : Table
   /-- `Float64` on `Buffer Float64`. -/
   f64 : Table
+  /-- `Complex32` on `Buffer Complex32` (`Host.Cx.Cutoffs.ofTable`: the floor of every method, class `fast`). -/
+  c32 : Table
+  /-- `Complex64` on `Buffer Complex64`. -/
+  c64 : Table
   deriving Inhabited, Repr
+
+/-- **The table of the cutoffs of a complex scalar**: for each method the size from which a call runs the compiled
+kernel (class `fast`), no breakpoint where it never does. The form in which `Host.Cx.Cutoffs` reads it. -/
+def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
+  Table.ofEntries (Op.all.toArray.flatMap fun op =>
+    #[match cs.lookup op with | some n => .from n | none => #[], #[], #[], #[]])
+
+/-- **The cutoffs of `Complex32` on the host**, measured against NumLean's generic loops
+(`Tests/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
+
+* `dot`: 0.49 us against 0.60 to 0.76 us at `n = 1000`, 0.12 us against 0.05 us at `n = 64`;
+* `axpy`, `scal`, `mul`: 0.58 to 0.77 us against 0.73 to 0.83 us at `n = 1000`, 0.23 us against 0.05 us at
+  `n = 64`;
+* `gemv`, `gemvNew` (by strips from 8 rows on): 1.9 us and 1.5 us against 2.6 us for `64 x 64`, 1.1 us and 0.7 us
+  against 0.25 us for `16 x 16`;
+* `gemm`, `gemmNew` (by strips from 16 columns on): 2.7 us and 1.9 us against 4 to 6 us for `16 x 16 x 16`;
+* `sum`, `axpySelf`, `ger`: the compiled kernels were not faster at any size (`sum` is the same serial fold;
+  `axpySelf` gathers its source; `ger` computes the outer product into a buffer of its own first): not listed,
+  they always run the loops;
+* `gemmCols`, `gemvRows`: `0`, no condition besides the size.
+
+`Complex64` has the same (`ai/notes/kernel_host_benchmarks.md`, the section on the complex scalars). -/
+def complexCutoffs32 : List (Op × Nat) :=
+  [(.dot, 512), (.axpy, 512), (.scal, 512), (.mul, 512), (.gemv, 2048), (.gemm, 2048), (.gemvNew, 2048),
+    (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0)]
+
+/-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`). -/
+def complexCutoffs64 : List (Op × Nat) := complexCutoffs32
 
 /-- The table `t` with the thresholds of the data movement: `scatterAdd` and `copySlice`, class `fast`, from
 `scatter` and `copy` on. -/
@@ -372,17 +412,21 @@ def Table.withMovement (t : Table) (scatter copy : Nat) : Table :=
 
 /-- **The default tables**: the measured thresholds (`Host.thresholds32`, `Host.thresholdsStrided32`,
 `Host.thresholdsMany32` and those of `Float64`; `Host.scatterAddThreshold32`, `Host.copyThreshold32` and those of
-`Float64`). -/
+`Float64`), and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`, `complexCutoffs64`). -/
 def Tables.default : Tables where
   f32 := (Table.ofThresholds thresholds32 thresholdsStrided32 thresholdsMany32).withMovement
     scatterAddThreshold32 copyThreshold32
   f64 := (Table.ofThresholds thresholds64 thresholdsStrided64 thresholdsMany64).withMovement
     scatterAddThreshold64 copyThreshold64
+  c32 := Table.ofCutoffs complexCutoffs32
+  c64 := Table.ofCutoffs complexCutoffs64
 
-/-- The table of a scalar by its name in a tuning file (`f32`, `f64`). -/
+/-- The table of a scalar by its name in a tuning file (`f32`, `f64`, `c32`, `c64`). -/
 def Tables.get? (ts : Tables) : String → Option Table
   | "f32" => some ts.f32
   | "f64" => some ts.f64
+  | "c32" => some ts.c32
+  | "c64" => some ts.c64
   | _ => none
 
 /-- The tables with the table of a scalar replaced. -/
@@ -390,6 +434,8 @@ def Tables.set? (ts : Tables) (prec : String) (t : Table) : Option Tables :=
   match prec with
   | "f32" => some { ts with f32 := t }
   | "f64" => some { ts with f64 := t }
+  | "c32" => some { ts with c32 := t }
+  | "c64" => some { ts with c64 := t }
   | _ => none
 
 /-! ### The text format -/
@@ -404,7 +450,7 @@ def Breaks.toText (b : Breaks) : String :=
 /-- **The tables as a tuning file**: the header, then one line per scalar, method and class. -/
 def Tables.toText (ts : Tables) : String := Id.run do
   let mut out := header ++ "\n"
-  for (prec, t) in [("f32", ts.f32), ("f64", ts.f64)] do
+  for (prec, t) in [("f32", ts.f32), ("f64", ts.f64), ("c32", ts.c32), ("c64", ts.c64)] do
     for op in Op.all do
       for cls in Cls.all do
         let b := t.get op cls

@@ -2,6 +2,7 @@ module
 
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.ComplexRing
+public import NumLean.Kernel.Host.Tuning
 
 /-!
 # `TensorRingOps` of a complex scalar on the host, by size: the loops for small operands, the compiled kernels for large ones
@@ -18,7 +19,10 @@ something to vectorise. So the structure for a program chooses per call:
   product `gemvRows` rows;
 * `Host.Cx.choose c small big : TensorRingOps Ks K`: every method is the method of `small` below the cutoff
   and the method of `big` from it on;
-* `Host.Cx.cutoffs32`, `Host.Cx.cutoffs64`: the cutoffs measured on the host (`Tests/Kernel/Host/ComplexBench.lean`);
+* `Host.Cx.cutoffs32`, `Host.Cx.cutoffs64`: **the cutoffs of this run**, read from the tuning tables of the host
+  (`Host.Tuning.current`, the tables `c32` and `c64`, by `Host.Cx.Cutoffs.ofTable`): by default the cutoffs
+  measured on the host (`Host.Tuning.complexCutoffs32`, `Tests/Kernel/Host/ComplexBench.lean`), or those of a
+  tuning file (`NUMLEAN_TUNING_HOST`, `NUMLEAN_TUNING`; `numleanTune host` measures them);
 * `Host.Cx.tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32` and
   `Host.Cx.tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64`: NumLean's generic loops below the
   cutoffs, `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64` from them on, in a compiled program and under
@@ -75,6 +79,7 @@ structure Cutoffs where
   height of the lowest strip when only the product by strips is faster than the loops, `0` when the compiled
   product is faster row by row too. -/
   gemvRows : Nat
+  deriving Repr, DecidableEq
 
 variable {Ks K : Type} [RingOps K] [Star K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
 
@@ -118,38 +123,22 @@ size of the call is below the cutoff of the method, and the method of `big` othe
 the loops. For a method where the compiled kernel was not measured faster at any size. -/
 def Cutoffs.never : Nat := 2 ^ 63
 
-/-- **The cutoffs of `Complex32` on the host**, measured against NumLean's generic loops
-(`Tests/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
+/-- **The cutoffs of a tuning table**: for every method the floor of its entry of the class `fast` (the smallest
+size from which a call runs the compiled kernel), `Cutoffs.never` when the entry has none; the same for the
+conditions `gemmCols` and `gemvRows`. -/
+def Cutoffs.ofTable (t : Tuning.Table) : Cutoffs :=
+  let c (op : Tuning.Op) : Nat := ((t.get op .fast).floor?).getD Cutoffs.never
+  { sum := c .sum, dot := c .dot, axpy := c .axpy, axpySelf := c .axpySelf, scal := c .scal, mul := c .mul,
+    gemv := c .gemv, ger := c .ger, gemm := c .gemm, gemvNew := c .gemvNew, gemmNew := c .gemmNew,
+    gemmCols := c .gemmCols, gemvRows := c .gemvRows }
 
-* `dot`: 0.49 us against 0.60 to 0.76 us at `n = 1000`, 0.12 us against 0.05 us at `n = 64`;
-* `axpy`, `scal`, `mul`: 0.58 to 0.77 us against 0.73 to 0.83 us at `n = 1000`, 0.23 us against 0.05 us at
-  `n = 64`;
-* `gemv`, `gemvNew` (by strips from 8 rows on): 1.9 us and 1.5 us against 2.6 us for `64 x 64`, 1.1 us and 0.7 us
-  against 0.25 us for `16 x 16`;
-* `gemm`, `gemmNew` (by strips from 16 columns on): 2.7 us and 1.9 us against 4 to 6 us for `16 x 16 x 16`;
-* `sum`, `axpySelf`, `ger`: the compiled kernels were not faster at any size (`sum` is the same serial fold;
-  `axpySelf` gathers its source; `ger` computes the outer product into a buffer of its own first). -/
-def cutoffs32 : Cutoffs where
-  sum := Cutoffs.never
-  dot := 512
-  axpy := 512
-  axpySelf := Cutoffs.never
-  scal := 512
-  mul := 512
-  gemv := 2048
-  ger := Cutoffs.never
-  gemm := 2048
-  gemvNew := 2048
-  gemmNew := 1024
-  gemmCols := 0
-  gemvRows := 0
+/-- **The cutoffs of `Complex32` in this run**: from the table `c32` of `Host.Tuning.current`; by default the
+measured `Host.Tuning.complexCutoffs32`. -/
+def cutoffs32 : Cutoffs := Cutoffs.ofTable Tuning.current.c32
 
-/-- **The cutoffs of `Complex64` on the host**: those of `Complex32`. Both are measured against NumLean's
-generic loops (the native C that `Complex64` had for `dot`, `gemv` and `gemm` is retired, so the generic loops
-are the baseline of both scalars). The times of the compiled kernel and of the loops at `Complex64`
-(`Tests/Kernel/Host/ComplexBench.lean`): `ai/notes/kernel_host_benchmarks.md`, the section on the complex
-scalars. -/
-def cutoffs64 : Cutoffs := cutoffs32
+/-- **The cutoffs of `Complex64` in this run**: from the table `c64` of `Host.Tuning.current`; by default the
+measured `Host.Tuning.complexCutoffs64` (those of `Complex32`). -/
+def cutoffs64 : Cutoffs := Cutoffs.ofTable Tuning.current.c64
 
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
 the cutoffs `Host.Cx.cutoffs32`, the compiled kernels `Host.Cx.tensorRingOps32` from

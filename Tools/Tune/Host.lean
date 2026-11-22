@@ -23,6 +23,11 @@ layouts (from `Tests/Kernel/Host/TableLayouts.lean`):
 | `many` | `Layout.rowMajor (colShape n)` | – | – |
 | `other` | `Layout.colMajor (colShape n)` | – | – |
 
+**The complex scalars** (`Complex32`, `Complex64`): the same methods of `TensorRingOps` through the contiguous
+layouts (the class `fast`; the complex dispatch reads only the floor of every method, `Host.Cx.Cutoffs.ofTable`),
+NumLean's generic loops against `Host.Cx.tensorRingOps32`, `Host.Cx.tensorRingOps64`; the lines `c32 …`, `c64 …`.
+`gemmCols` and `gemvRows` are not measured.
+
 The entries that are not measured (`many` and `other` of the matrix methods, a batch of products, `strided` of
 `ger`) are not in the file and keep their default value. One thread; the time of a call is the best of three loops
 of at least a millisecond. The whole run takes about a minute.
@@ -63,8 +68,8 @@ abbrev Row := Tuning.Op × Tuning.Cls × Nat × Float
 
 section
 
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R] [inst : TensorRingOps Rs R]
+-- the methods of `TensorRingOps` need only a ring with a conjugation: the same code measures the complex scalars
+variable {R Rs : Type} [RingOps R] [Star R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [inst : TensorRingOps Rs R]
 
 /-- Data. -/
 @[specialize] def mk (ofFloat : Float → R) (n seed : Nat) : R^[n] :=
@@ -153,6 +158,13 @@ it). -/
     (stride2_injective n)
   return fast ++ strided
 
+end
+
+section
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
 /-- **The data movement at `n0` entries** (a multiple of `4`), the class `fast` of the keys `scatterAdd` and
 `copySlice`: the scatter-add of the sums of the rows of a row-major `n0/4 x 4` matrix (`dst[i] += src[i, j]`), and
 `copySlice` of a column-major `n0/4 x 4` matrix into a row-major one (a transpose); both are calls that the
@@ -226,8 +238,46 @@ def measureAll (f32 : Bool) (compiled : Bool) : IO (List Row) :=
     measureWith (vecAll (inst := Host.tensorRingOps64) id id) (matAll (inst := Host.tensorRingOps64) id id)
       (moveOps (Rs := Buffer Float64) id id scatterRedN.host64 copyN.host64 true)
 
+/-- A complex number from a float: the float, and half of it as the imaginary part. -/
+def c32 (x : Float) : Complex32 := ⟨x.toFloat32, (0.5 * x).toFloat32⟩
+
+/-- A complex number from a float (see `c32`). -/
+def c64 (x : Float) : Complex64 := ⟨x, 0.5 * x⟩
+
+/-- The measurements of a complex scalar (`c32` or not) by one implementation (`compiled`: `Host.Cx.tensorRingOps32`,
+`Host.Cx.tensorRingOps64`; otherwise NumLean's generic loops): the methods of `TensorRingOps` only. -/
+def measureComplex (is32 : Bool) (compiled : Bool) : IO (List Row) :=
+  let none3 : Nat → IO (List Row) := fun _ => pure []
+  match is32, compiled with
+  | true, false =>
+    measureWith (vecAll (R := Complex32) (inst := instTensorRingOpsOfArrayType) c32 (·.re.toFloat))
+      (matAll (R := Complex32) (inst := instTensorRingOpsOfArrayType) c32 (·.re.toFloat)) none3
+  | true, true =>
+    measureWith (vecAll (inst := Host.Cx.tensorRingOps32) c32 (·.re.toFloat))
+      (matAll (inst := Host.Cx.tensorRingOps32) c32 (·.re.toFloat)) none3
+  | false, false =>
+    measureWith (vecAll (R := Complex64) (inst := instTensorRingOpsOfArrayType) c64 (·.re))
+      (matAll (R := Complex64) (inst := instTensorRingOpsOfArrayType) c64 (·.re)) none3
+  | false, true =>
+    measureWith (vecAll (inst := Host.Cx.tensorRingOps64) c64 (·.re)) (matAll (inst := Host.Cx.tensorRingOps64) c64 (·.re))
+      none3
+
+/-- The lines of one scalar `prec` of a tuning file from its measurements by the generic loops and by the compiled
+kernels: every measured method and class of `classes`. -/
+def lines (prec : String) (classes : List Tuning.Cls) (gen comp : List Row) : String := Id.run do
+  let mut out := ""
+  for op in Tuning.Op.all do
+    for cls in classes do
+      let g := gen.filter fun (o, c, _, _) => o == op && c == cls
+      if g.isEmpty then continue
+      let ms := g.filterMap fun (_, _, w, tg) =>
+        (comp.find? fun (o, c, w', _) => o == op && c == cls && w' == w).map fun (_, _, _, tc) => (w, tg, tc)
+      let b := breaks ms
+      out := out ++ s!"{prec} {op.name} {cls.name}" ++ (if b.isEmpty then "" else " " ++ b.toText) ++ "\n"
+  return out
+
 /-- **The text of the tuning file of this machine**: the header, and a line for every measured method and class
-of both precisions. -/
+of the real scalars, and for every measured method (class `fast`) of the complex scalars. -/
 def tune (_device : String) : IO String := do
   let mut out := Tuning.header ++ "\n"
   for (prec, f32) in [("f32", true), ("f64", false)] do
@@ -235,14 +285,15 @@ def tune (_device : String) : IO String := do
     let gen ← measureAll f32 false
     IO.eprintln s!"numleanTune: host {prec}: the compiled kernels"
     let comp ← measureAll f32 true
-    for op in Tuning.Op.all do
-      for cls in Tuning.Cls.all do
-        let g := gen.filter fun (o, c, _, _) => o == op && c == cls
-        if g.isEmpty then continue
-        let ms := g.filterMap fun (_, _, w, tg) =>
-          (comp.find? fun (o, c, w', _) => o == op && c == cls && w' == w).map fun (_, _, _, tc) => (w, tg, tc)
-        let b := breaks ms
-        out := out ++ s!"{prec} {op.name} {cls.name}" ++ (if b.isEmpty then "" else " " ++ b.toText) ++ "\n"
+    out := out ++ lines prec Tuning.Cls.all gen comp
+  -- the complex scalars choose by size only: the class `fast` (contiguous operands); `gemmCols` and `gemvRows`
+  -- are not measured and keep their defaults
+  for (prec, is32) in [("c32", true), ("c64", false)] do
+    IO.eprintln s!"numleanTune: host {prec}: the generic loops"
+    let gen ← measureComplex is32 false
+    IO.eprintln s!"numleanTune: host {prec}: the compiled kernels"
+    let comp ← measureComplex is32 true
+    out := out ++ lines prec [.fast] gen comp
   return out
 
 /-- **The tuner of the host**: one device, this CPU (`Host.Tuning.device`). -/

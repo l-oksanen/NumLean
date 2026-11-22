@@ -12,6 +12,8 @@ public import Tests.Kernel.Host.TableLayouts
   axes, contiguous, strided and column-major layouts, matrices and matrix products with and without a batch, and
   sizes around every threshold;
 * the keys of the data movement (`scatterAdd`, `copySlice`): their defaults are the thresholds measured before;
+* the default tables of the complex scalars give the cutoffs measured before the tables (`Host.Cx.Cutoffs.ofTable`),
+  and a line of a file changes the cutoff of its method;
 * the text format: the default tables read back from their text are the same tables; a file of one line changes
   one entry and keeps the others; the errors of a file;
 * the setting: `Tuning.load` with a file given by the environment cannot be tested in this process (the variable
@@ -217,6 +219,17 @@ def refused (text : String) : Bool :=
 /-- **The test**: the checks above, and a file written and read back through `Tuning.loadFile` (a missing file
 and a broken file give the default tables). -/
 def run : IO Unit := do
+  -- the default tables of the complex scalars give the cutoffs measured before the tables
+  let old : Host.Cx.Cutoffs :=
+    { sum := Host.Cx.Cutoffs.never, dot := 512, axpy := 512, axpySelf := Host.Cx.Cutoffs.never, scal := 512,
+      mul := 512, gemv := 2048, ger := Host.Cx.Cutoffs.never, gemm := 2048, gemvNew := 2048, gemmNew := 1024,
+      gemmCols := 0, gemvRows := 0 }
+  check "complex32_same" (Host.Cx.Cutoffs.ofTable Tuning.Tables.default.c32 == old)
+  check "complex64_same" (Host.Cx.Cutoffs.ofTable Tuning.Tables.default.c64 == old)
+  check "complexFile" (match Tuning.Tables.default.parse "numlean-tuning 1\nc64 dot fast 100:1\nc64 gemmCols fast 8:1\n" with
+    | .ok ts => (Host.Cx.Cutoffs.ofTable ts.c64).dot == 100 && (Host.Cx.Cutoffs.ofTable ts.c64).gemmCols == 8 &&
+        (Host.Cx.Cutoffs.ofTable ts.c32).dot == 512
+    | .error _ => false)
   check "default32_same" default32_same
   check "default64_same" default64_same
   check "roundTrip" roundTrip

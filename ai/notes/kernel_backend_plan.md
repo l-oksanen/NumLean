@@ -91,6 +91,8 @@ and a tuned schedule per kernel.
 
 * Decide stage 2 (above).
 * Move the host tuner into the library (it needs layouts with proofs: a small `Internal/` module).
-* Complex scalars: `Host/ComplexAuto.lean` has its own cutoffs (`Host.Cx.Cutoffs`); give them a table too.
+* Done (branch `kp-complex-tuning`): the complex scalars read their cutoffs from the tables `c32`, `c64` of the same
+  tuning file (`Host.Cx.Cutoffs.ofTable`: the floor of every method; `gemmCols`, `gemvRows` are two more keys); the
+  defaults are the measured cutoffs (`Host.Tuning.complexCutoffs32`, tested equal); `numleanTune` measures them.
 * More variants per key on the host (tile sizes of `gemm`, lanes of the reductions) once the kernels exist in
   several schedules.
