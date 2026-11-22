@@ -13,8 +13,7 @@ public import NumLean.Kernel.Host.Ops
 
 `Host.CxCodes R` is the compiled code of the complex kernels of the library at the real scalar `R`: one
 `Host.Code` or `Host.Family` per kernel that an operation of `NumLean/Kernel/Complex/Ops.lean` and
-`Complex/Ops/Products.lean` launches (`Host.cxCodes32`, `Host.cxCodes64` in `Host/Complex/Ring.lean` are the two
-values).
+`Complex/Ops/Products.lean` launches (`Host/Codes.lean`; `Host.cxCodes32`, `Host.cxCodes64` in `Host/Lib.lean` are the two values).
 
 **The compiled form of a complex operation is its text with every launch replaced by the compiled launch**, as
 `Host/Ops.lean` does for the real operations, and takes the codes `L : Host.CxCodes R`:
@@ -65,69 +64,6 @@ Proof obligation kept here: `Host.Ops.Lemmas.numel_rows` (the entries of a batch
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **One width of strip with its compiled kernels** at the real scalar `R`: `cgemmStrip conjA conjB tn` for the
-four values of the flags, and `cuntile tn`. -/
-structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The entries of a strip. -/
-  tn : Nat
-  /-- A strip has an entry. -/
-  tn_pos : 0 < tn
-  /-- The compiled strips. -/
-  strip : (conjA conjB : Bool) → Code (cgemmStrip conjA conjB tn).toKernel R
-  /-- The compiled reading of the product from the strips. -/
-  untile : Code (cuntile tn).toKernel R
-
-/-- **The strips of a product with `J` columns**: the first of the list whose strip is not wider than the
-product; none when no strip fits. -/
-def pickStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-    [ArrayType Rs R] (l : List (CxStrip R)) (J : Nat) : Option (CxStrip R) :=
-  l.find? fun S => decide (S.tn ≤ J)
-
-/-- **One height of strip of the matrix-vector product with its compiled kernels** at the real scalar `R`:
-`cgemvStrip conjA tm` for the two values of the flag, and `cuntileV tm`. -/
-structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The rows of a strip. -/
-  tm : Nat
-  /-- A strip has a row. -/
-  tm_pos : 0 < tm
-  /-- The compiled strips. -/
-  strip : (conjA : Bool) → Code (cgemvStrip conjA tm).toKernel R
-  /-- The compiled reading of the product from the strips. -/
-  untile : Code (cuntileV tm).toKernel R
-
-/-- **The strips of a matrix-vector product with `I` rows**: the first of the list whose strip is not higher than
-the product; none when no strip fits. -/
-def pickVStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-    [ArrayType Rs R] (l : List (CxVStrip R)) (I : Nat) : Option (CxVStrip R) :=
-  l.find? fun S => decide (S.tm ≤ I)
-
-/-- **The compiled code of the complex kernels of the library** at the real scalar `R`: every kernel that an
-operation of `Complex/Ops.lean` and `Complex/Ops/Products.lean` launches. -/
-structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The update `op` of complex entries through two layouts of `r` axes (`Ops.cupdFlat`). -/
-  cupdN : (op : Cx.Op) → Family (fun r => (cupdN op r).toKernel) R
-  /-- The complex entries a layout of `r` axes selects (`Cx.gather`). -/
-  cgatherN : Family (fun r => (cgatherN r).toKernel) R
-  /-- The complex outer product (`Cx.outer`). -/
-  couterK : Code couterK.toKernel R
-  /-- The complex matrix-vector product, row by row (`Ops.cgemvNewP`). -/
-  cgemvK : (conjA : Bool) → Code (cgemvK conjA).toKernel R
-  /-- The batched complex matrix product, entry by entry (`Ops.cgemmNewP`). -/
-  cgemmK : (conjA conjB : Bool) → Code (cgemmK conjA conjB).toKernel R
-  /-- The sesquilinear dot product by one work item (`Ops.cdotR`). -/
-  cdotK : Code cdotK.toKernel R
-  /-- The sum by one work item (`Ops.csumR`). -/
-  csumK : Code csumK.toKernel R
-  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewP`); a product with fewer columns
-  than every strip runs `cgemmK`. -/
-  strips : List (CxStrip R)
-  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
-  rows than every strip runs `cgemvK`. -/
-  vstrips : List (CxVStrip R)
 
 section Pairs
 

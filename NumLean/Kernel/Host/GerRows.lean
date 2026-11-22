@@ -9,7 +9,7 @@ public import NumLean.Kernel.Ops.GerRows
 
 `Host.Ops.gerD G L alpha x xmap y ymap A amap ha` is `Ops.gerD` (`Ops/GerRows.lean`) with the compiled launches:
 `G : Host.GerCodes R` is the compiled code of the kernels of `gerRows` and `gerCols` (`Host.gerCodes32`,
-`Host.gerCodes64` of `Host/Lib/GerRows.lean`) and `L` the codes of the library (`Host.codes32`, `Host.codes64`).
+`Host.gerCodes64` of `Host/Lib.lean`) and `L` the codes of the library (`Host.codes32`, `Host.codes64`).
 
 * For a **matrix** (`rows = .leaf I`, `cols = .leaf J`): `Host.Ops.gerMat G`, one compiled launch in place, of
   `gerRows` on the grid of the rows (`gerRowsL`) when the stride of the columns is at most the stride of the
@@ -29,14 +29,6 @@ There are no theorems here.
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The compiled code of the kernels of the rank-one update of a matrix** at the scalar `R`. -/
-structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The update by rows (`Ops.gerRowsL`). -/
-  rows : Code gerRows.toKernel R
-  /-- The update by columns (`Ops.gerColsL`). -/
-  cols : Code gerCols.toKernel R
 
 namespace Ops
 

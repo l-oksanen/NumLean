@@ -1,8 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Layout
-public import NumLean.Kernel.Host.Lib
-public import NumLean.Kernel.Host.Lib.GemmTile
+public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Lib.GemmTileRun
 
 /-!
@@ -28,7 +27,8 @@ operand therefore costs one launch of `gatherK` more.
 
 `Host.Tile R` is one size of tile with its compiled kernel; `Host.TileCodes R` is the three sizes of a
 scalar (two for a CPU with AVX-512, one for 256-bit vectors), the flag of the CPU, the code of `gemmEntryA` and
-the codes of the library; `Host.tiles32` and `Host.tiles64` are the two values.
+the codes of the library (`Host/Codes.lean`); `Host.tiles32` and `Host.tiles64` (`Host/Lib.lean`) are the two
+values.
 
 **The integers of the tiles.** A launch runs the C with 64-bit integers also when the integers of the launch fit
 32 bits (`Host.Compiled.runAt`, `Verdict.to64`). The C compiler loads the 48 consecutive entries of a row of `B` as
@@ -52,67 +52,6 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-! ### The codes of the tiles -/
-
-/-- **One size of tile with its compiled kernel** at the scalar `R`: `gemmTileC tm tn`. -/
-structure Tile (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The rows of a tile. -/
-  tm : Nat
-  /-- The columns of a tile. -/
-  tn : Nat
-  /-- A tile has a row. -/
-  tm_pos : 0 < tm
-  /-- A tile has a column. -/
-  tn_pos : 0 < tn
-  /-- The compiled tiles. -/
-  code : Code (gemmTileC tm tn) R
-
-/-- A matrix of `I x J` has room for a tile. -/
-def Tile.fits (T : Tile R) (I J : Nat) : Bool := decide (T.tm ≤ I) && decide (T.tn ≤ J)
-
-/-- **The compiled code of the fast matrix product** at the scalar `R`. -/
-structure TileCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The CPU that runs has 512-bit vectors. Any value gives the same product. -/
-  wide : Bool
-  /-- The tiles for 512-bit vectors: three vectors a row, 24 of the 32 registers. -/
-  big : Tile R
-  /-- The tiles for 512-bit vectors and a matrix without room for `big`. -/
-  small : Tile R
-  /-- The tiles for 256-bit vectors: 12 of the 16 registers. -/
-  narrow : Tile R
-  /-- One entry per work item: a matrix without room for a tile. -/
-  entry : Code gemmEntryA.toKernel R
-  /-- The kernels of the library: the gathers and the batched product. -/
-  lib : LibCodes R
-
-/-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
-256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/
-def TileCodes.pick (L : TileCodes R) (I J : Nat) : Option (Tile R) :=
-  if L.wide && L.big.fits I J then some L.big
-  else if L.wide && L.small.fits I J then some L.small
-  else if L.narrow.fits I J then some L.narrow
-  else none
-
-/-- **The compiled code of the fast matrix product at `Float32`**: tiles of `8 x 48` and `4 x 16` for a CPU with
-AVX-512, of `6 x 16` otherwise. -/
-def tiles32 : TileCodes Float32 where
-  wide := gemmTileC8x48.cpu ()
-  big := { tm := 8, tn := 48, tm_pos := by decide, tn_pos := by decide, code := gemmTileC8x48.host32 }
-  small := { tm := 4, tn := 16, tm_pos := by decide, tn_pos := by decide, code := gemmTileC4x16.host32 }
-  narrow := { tm := 6, tn := 16, tm_pos := by decide, tn_pos := by decide, code := gemmTileC6x16.host32 }
-  entry := gemmEntryA.host32
-  lib := codes32
-
-/-- **The compiled code of the fast matrix product at `Float64`**: tiles of `8 x 24` and `4 x 8` for a CPU with
-AVX-512, of `6 x 8` otherwise. -/
-def tiles64 : TileCodes Float64 where
-  wide := gemmTileC8x24.cpu ()
-  big := { tm := 8, tn := 24, tm_pos := by decide, tn_pos := by decide, code := gemmTileC8x24.host64 }
-  small := { tm := 4, tn := 8, tm_pos := by decide, tn_pos := by decide, code := gemmTileC4x8.host64 }
-  narrow := { tm := 6, tn := 8, tm_pos := by decide, tn_pos := by decide, code := gemmTileC6x8.host64 }
-  entry := gemmEntryA.host64
-  lib := codes64
 
 /-! ### The launches -/
 

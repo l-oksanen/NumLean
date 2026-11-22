@@ -1,7 +1,5 @@
 module
 
-public import NumLean.Kernel.Host.GemmFast
-public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Ops.ReduceChunk
 
@@ -12,7 +10,7 @@ The operations of `Ops/ReduceChunk.lean` with every launch replaced by the compi
 does for the operations of `Ops/`.
 
 `Host.ChunkCodes R` is the compiled code of the three kernels of `Lib/ReduceChunk.lean` at the scalar `R`
-(`Host.chunkCodes32`, `Host.chunkCodes64` are the two values).
+(`Host/Codes.lean`; `Host.chunkCodes32`, `Host.chunkCodes64` in `Host/Lib.lean` are the two values).
 
 | `Ops/` | compiled form |
 |---|---|
@@ -44,29 +42,6 @@ There are no theorems here.
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The compiled code of the reductions for the host** at the scalar `R`: the kernels that the operations of
-`Ops/ReduceChunk.lean` launch. -/
-structure ChunkCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The sum through a layout of `r` axes (`Ops.sumC`). -/
-  sumChunkN4 : Family sumChunkN4 R
-  /-- The dot product through two layouts of `r` axes (`Ops.dotC`). -/
-  dotChunkN4 : Family dotChunkN4 R
-  /-- The rows of a matrix-vector product through a layout of `r` axes (`Ops.gemvRowsC`). -/
-  gemvChunkN4 : Family gemvChunkN4 R
-
-/-- **The compiled code of the reductions for the host at `Float32`.** -/
-def chunkCodes32 : ChunkCodes Float32 where
-  sumChunkN4 := sumChunkN4.host32
-  dotChunkN4 := dotChunkN4.host32
-  gemvChunkN4 := gemvChunkN4.host32
-
-/-- **The compiled code of the reductions for the host at `Float64`.** -/
-def chunkCodes64 : ChunkCodes Float64 where
-  sumChunkN4 := sumChunkN4.host64
-  dotChunkN4 := dotChunkN4.host64
-  gemvChunkN4 := gemvChunkN4.host64
 
 /-- **The integers of `Axes.axesInts`, as an array**: `Axes.axesInts dims tail j` is the entry `j` of it, and `0`
 beyond (`Host.Lemmas.getD_axesIntsArr`). A launch reads its integers from the array, which is built once; a call

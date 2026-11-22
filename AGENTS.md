@@ -140,6 +140,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/Auto.lean`: The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
     - `Kernel/Host/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
     - `Kernel/Host/Code.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
+    - `Kernel/Host/Codes.lean`: The tables of compiled code of the host
     - `Kernel/Host/Compiled.lean`: Launches of a kernel compiled to C
     - `Kernel/Host/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
     - `Kernel/Host/CopyAuto.lean`: `TensorType` of the host
@@ -151,7 +152,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
     - `Kernel/Host/Layout.lean`: Layouts that are row-major
-    - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host
+    - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
     - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
@@ -169,7 +170,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Complex/Ring.lean`: `TensorRingOps` of a complex scalar from the compiled kernels
       - `Kernel/Host/Complex/ScatterAdd.lean`: The ordered scatter-add of complex scalars, by the real one on their parts
     - `Kernel/Host/Internal/`: tier 3, 7 files
-    - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host
+    - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host, and the tables of their code
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
       - `Kernel/Host/Lib/Complex.lean`: The complex kernels of the library, compiled on the host
       - `Kernel/Host/Lib/ComplexStrip.lean`: The kernels of the complex products by strips, compiled on the host

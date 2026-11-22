@@ -94,18 +94,6 @@ class Direct (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps
       = KernelLang.gerCols.toKernel.evalTensorAt (alpha, (I, (xo, (xs, (yo, (ys, (ao, (ar, (ac, ())))))))))
           (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) [J] 0 A
 
-/-- **The compiled code of the kernels that the operations of `Host/Ops.lean` do not launch**, at the scalar `R`:
-the update of one buffer through two layouts (`Host.Ops.axpySelfD`), the rank-one update of a matrix
-(`Host.Ops.gerD`) and the matrix-vector product of a matrix (`Host.Ops.gemvM`). -/
-structure XCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `data[dst] := a * data[src] + data[dst]` through two layouts of `r` axes (`Host.Ops.axpySelfD`). -/
-  axpySelfN : Family (fun r => (axpySelfN r).toKernel) R
-  /-- The rank-one update of a matrix, by rows and by columns (`Host.Ops.gerD`). -/
-  ger : GerCodes R
-  /-- The matrix-vector product of a matrix through any layout (`Host.Ops.gemvM`, `Host.Ops.gemvNewM`). -/
-  mat : MatCodes R
-
 namespace Ops
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]

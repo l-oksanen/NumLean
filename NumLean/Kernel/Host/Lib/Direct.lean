@@ -12,7 +12,7 @@ public import NumLean.Kernel.Host.Lib.ReduceChunk
 
 The instances `Host.Direct Float32` and `Host.Direct Float64` (`Host/Direct.lean`): every field is the launch
 `X.launch<p>` or `X.launchIn<p>` that `@[kernel_extern]` wrote for its kernel, and its law is the equation
-`X.launch<p>_eq` that the attribute proved. `Host.xcodes32`, `Host.xcodes64`: the codes of `Host.XCodes`.
+`X.launch<p>_eq` that the attribute proved. (The codes `Host.xcodes32`, `Host.xcodes64` are in `Host/Lib.lean`.)
 
 There are no theorems.
 -/
@@ -40,12 +40,6 @@ instance instDirectFloat32 : Direct Float32 where
   gerCols := gerColsK.launchIn32
   gerCols_eq := gerColsK.launchIn32_eq
 
-/-- **The codes of `Host.XCodes` at `Float32`.** -/
-def xcodes32 : XCodes Float32 where
-  axpySelfN := axpySelfN.host32
-  ger := gerCodes32
-  mat := matCodes32
-
 /-- **The launches on the operands at `Float64`.** -/
 instance instDirectFloat64 : Direct Float64 where
   axpy1 := axpyN.m1.launchIn64
@@ -64,11 +58,5 @@ instance instDirectFloat64 : Direct Float64 where
   gerRows_eq := gerRowsK.launchIn64_eq
   gerCols := gerColsK.launchIn64
   gerCols_eq := gerColsK.launchIn64_eq
-
-/-- **The codes of `Host.XCodes` at `Float64`.** -/
-def xcodes64 : XCodes Float64 where
-  axpySelfN := axpySelfN.host64
-  ger := gerCodes64
-  mat := matCodes64
 
 end NumLean.KernelLang.Host

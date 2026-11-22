@@ -7,6 +7,7 @@ public import NumLean.Kernel.Host.AutoLemmas
 public import NumLean.Kernel.Host.AxpySelf
 public import NumLean.Kernel.Host.AxpySelfLemmas
 public import NumLean.Kernel.Host.Code
+public import NumLean.Kernel.Host.Codes
 public import NumLean.Kernel.Host.Compiled
 public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Complex.Auto

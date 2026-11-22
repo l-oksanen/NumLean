@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Lib.GemvMat
+public import NumLean.Kernel.Host.GemmFast
 public import NumLean.Kernel.Host.ReduceFast
 public import NumLean.Kernel.Ops.GemvMat
 
@@ -14,7 +14,7 @@ does for the operations of `Ops/ReduceChunk.lean`.
 builds (`Host/Lib/GemvMat.lean`): with the build for AVX-512, which the launch takes when the columns of the
 matrix and the vector have the stride `1` (consecutive memory: vector loads), and without it, which the launch
 takes for other strides (the entries of a block are loaded one by one, which the build for AVX-512 does more
-slowly, with gather instructions). `Host.matCodes32`, `Host.matCodes64` are the two values.
+slowly, with gather instructions). `Host.matCodes32`, `Host.matCodes64` (`Host/Lib.lean`) are the two values.
 
 | `Ops/` | compiled form | launches for a matrix |
 |---|---|---|
@@ -45,33 +45,6 @@ here.
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The compiled code of the rows of a matrix through any layout** at the scalar `R`: the kernel that
-`Ops.gemvRowsMat` launches. -/
-structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- The rows of `A x` from the offsets and strides of a matrix and a vector (`Ops.gemvRowsMat`). -/
-  gemvMatChunk4 : Code gemvMatChunk4 R
-  /-- The same kernel without the build for wider vectors. -/
-  gemvMatChunk4N : Code gemvMatChunk4N R
-  /-- `alpha * A x` stored through a layout, in one launch (`Ops.gemvNewMat`, `Ops.gemvSetMat`). -/
-  gemvMatSet4 : Code gemvMatSet4 R
-  /-- The same kernel without the build for wider vectors. -/
-  gemvMatSet4N : Code gemvMatSet4N R
-
-/-- **The compiled code of the rows of a matrix at `Float32`.** -/
-def matCodes32 : MatCodes Float32 where
-  gemvMatChunk4 := gemvMatChunk4.host32
-  gemvMatChunk4N := gemvMatChunk4N.host32
-  gemvMatSet4 := gemvMatSet4.host32
-  gemvMatSet4N := gemvMatSet4N.host32
-
-/-- **The compiled code of the rows of a matrix at `Float64`.** -/
-def matCodes64 : MatCodes Float64 where
-  gemvMatChunk4 := gemvMatChunk4.host64
-  gemvMatChunk4N := gemvMatChunk4N.host64
-  gemvMatSet4 := gemvMatSet4.host64
-  gemvMatSet4N := gemvMatSet4N.host64
 
 section
 

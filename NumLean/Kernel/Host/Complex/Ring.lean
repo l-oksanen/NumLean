@@ -2,8 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Instance
 public import NumLean.Kernel.Host.Complex.Ops
-public import NumLean.Kernel.Host.Lib.Complex
-public import NumLean.Kernel.Host.Lib.ComplexStrip
+public import NumLean.Kernel.Host.Lib
 
 /-!
 # `TensorRingOps` of a complex scalar from the compiled kernels
@@ -27,8 +26,9 @@ the codes `L : Host.CxCodes R`:
 | `tensorGemvNew` | `Host.Ops.cgemvNewR L` | `Ops.cgemvNewR` |
 | `tensorGemmNew` | `Host.Ops.cgemmNewR L` | `Ops.cgemmNewR` |
 
-* `Host.cxCodes32`, `Host.cxCodes64`: the compiled code of the complex kernels (`Host/Lib/Complex.lean`,
-  `Host/Lib/ComplexStrip.lean`) at `Float32` (strips of 32 and of 16 entries) and `Float64` (strips of 16);
+* `Host.cxCodes32`, `Host.cxCodes64` (`Host/Lib.lean`): the compiled code of the complex kernels
+  (`Host/Lib/Complex.lean`, `Host/Lib/ComplexStrip.lean`) at `Float32` (strips of 32 and of 16 entries) and
+  `Float64` (strips of 16);
 * `Host.Cx.tensorRingOps32 : TensorRingOps (Buffer Complex32) Complex32`, over `Host.cxCodes32`;
 * `Host.Cx.tensorRingOps64 : TensorRingOps (Buffer Complex64) Complex64`, over `Host.cxCodes64`.
 
@@ -48,32 +48,6 @@ There are no theorems here.
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor
-
-/-- **The compiled code of the complex kernels of the library at `Float32`** (the parts of `Complex32`). -/
-def cxCodes32 : CxCodes Float32 where
-  cupdN := cupdN.host32
-  cgatherN := cgatherN.host32
-  couterK := couterK.host32
-  cgemvK := cgemvK.host32
-  cgemmK := cgemmK.host32
-  cdotK := cdotK.host32
-  csumK := csumK.host32
-  strips :=
-    [{ tn := 32, tn_pos := by decide, strip := cgemmStrip.wide32, untile := cuntile.u32.host32 },
-     { tn := 16, tn_pos := by decide, strip := cgemmStrip.host32, untile := cuntile.u16.host32 }]
-  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host32, untile := cuntileV.u8.host32 }]
-
-/-- **The compiled code of the complex kernels of the library at `Float64`** (the parts of `Complex64`). -/
-def cxCodes64 : CxCodes Float64 where
-  cupdN := cupdN.host64
-  cgatherN := cgatherN.host64
-  couterK := couterK.host64
-  cgemvK := cgemvK.host64
-  cgemmK := cgemmK.host64
-  cdotK := cdotK.host64
-  csumK := csumK.host64
-  strips := [{ tn := 16, tn_pos := by decide, strip := cgemmStrip.host64, untile := cuntile.u16.host64 }]
-  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host64, untile := cuntileV.u8.host64 }]
 
 namespace Cx
 

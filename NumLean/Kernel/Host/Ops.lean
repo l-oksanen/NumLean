@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.Codes
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Ger
@@ -49,29 +49,6 @@ Proof obligations kept here, for the launches `…With` and the shapes of one ax
 namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
-
-/-- **The compiled code of the kernels of the library** at the scalar `R`: every kernel that an operation of
-`Ops/` launches. -/
-structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
-  /-- `y := a x + y` through two layouts of `r` axes (`Ops.axpyR`). -/
-  axpyN : Family (fun r => (axpyN r).toKernel) R
-  /-- `y := a y` through a layout of `r` axes (`Ops.scalR`, the update `scatterOpK .scal`). -/
-  scalK : Family (fun r => (scatterOpK .scal r).toKernel) R
-  /-- The entry-wise product through two layouts of `r` axes (`Ops.mulR`). -/
-  mulK : Family (fun r => (mulK r).toKernel) R
-  /-- The scatter through a layout of `r` axes (`Ops.scatterR`). -/
-  scatterK : Family (fun r => (scatterK r).toKernel) R
-  /-- The fused scatter-add through a layout of `r` axes (`Ops.scatterAddR`). -/
-  scatterAddK : Family (fun r => (scatterAddK r).toKernel) R
-  /-- The rank-one update through a layout of `r` axes (`Ops.gerR`). -/
-  gerK : Family (fun r => (gerK r).toKernel) R
-  /-- `y := a * y` (`Ops.scalAll`). -/
-  scalS : Code scalS.toKernel R
-  /-- The entries a layout of `r` axes selects (`Layout.gather`). -/
-  gatherK : Family (fun r => (gatherK r).toKernel) R
-  /-- The batched matrix product, entry by entry (`Host.gemmNewTile` with a batch). -/
-  gemmBatch : Code gemmBatch.toKernel R
 
 namespace Ops
 
