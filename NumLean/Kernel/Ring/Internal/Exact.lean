@@ -3,6 +3,8 @@ module
 public import NumLean.Kernel.Ops.AxpySelfLemmas
 public import NumLean.Kernel.Ops.GerRowsLemmas
 public import NumLean.Kernel.Ops.GemvDLemmas
+public import NumLean.Kernel.Ops.GemmDLemmas
+public import NumLean.Kernel.Ops.GerELemmas
 public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ops.ReduceDLemmas
 public import NumLean.Kernel.Ring.Internal.Entries
@@ -69,8 +71,8 @@ theorem Ops.Internal.gemvNewR_eq_tensorGemvNew [TensorRingOps Rs ℝ] [LawfulTen
 
 /-- **Over `ℝ` the structure of the kernels is every lawful `TensorRingOps`**, field by field: the methods of
 the kernels compute what the `Vector` specifications say. -/
-theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
-    (tensorRingOpsOfKernels : TensorRingOps Rs ℝ) = inst := by
+theorem Internal.tensorRingOpsOfKernelsW_real_eq (wide : Bool) [inst : TensorRingOps Rs ℝ]
+    [LawfulTensorRingOps Rs ℝ] : (tensorRingOpsOfKernelsW wide : TensorRingOps Rs ℝ) = inst := by
   have hstar : ∀ x : ℝ, star x = x := fun _ => rfl
   refine TensorRingOps.Internal.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap
@@ -91,23 +93,35 @@ theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [L
       ((gemvR_eq_tensorGemv alpha beta A amap x xmap y ymap hymap _).trans
       (TensorRingOps.tensorGemv_conj_eq hstar conjA alpha beta A amap x xmap y ymap hymap).symm)
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
-    exact (Ops.Lemmas.gerD_eq alpha x xmap y ymap A amap hamap).trans
+    exact (Ops.Lemmas.gerDE_eq alpha x xmap y ymap A amap hamap).trans
       (gerR_eq_tensorGer alpha x xmap y ymap A amap hamap)
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap _).trans
-      (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
+    exact (Ops.Lemmas.gemmD_eq alpha beta A amap B bmap C cmap hcmap (zeros _) wide).trans
+      ((gemmR_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap _).trans
+      (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm)
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact (Ops.Lemmas.gemvNewD_eq alpha A amap x xmap (zeros _)).trans
       (Ops.Internal.gemvNewR_eq_tensorGemvNew conjA alpha A amap x xmap _)
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (gemmNew_eq alpha A amap B bmap _).trans ((gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
+    exact (Ops.Lemmas.gemmNewD_eq alpha A amap B bmap (zeros _) wide).trans <|
+      (gemmNew_eq alpha A amap B bmap _).trans ((gemmNewR_eq_tensorGemmNew alpha A amap B bmap).trans
       (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm)
 
 /-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, on every storage that has a lawful
 `TensorRingOps` (it is that structure). -/
-theorem Internal.lawfulTensorRingOps_real [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
-    @LawfulTensorRingOps Rs ℝ _ _ _ _ tensorRingOpsOfKernels := by
-  rw [Internal.tensorRingOpsOfKernels_real_eq]
+theorem Internal.lawfulTensorRingOpsW_real (wide : Bool) [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
+    @LawfulTensorRingOps Rs ℝ _ _ _ _ (tensorRingOpsOfKernelsW wide) := by
+  rw [Internal.tensorRingOpsOfKernelsW_real_eq]
   infer_instance
+
+/-- **Over `ℝ` the structure of the kernels is every lawful `TensorRingOps`** (the tiles for 4 bytes). -/
+theorem Internal.tensorRingOpsOfKernels_real_eq [inst : TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
+    (tensorRingOpsOfKernels : TensorRingOps Rs ℝ) = inst :=
+  Internal.tensorRingOpsOfKernelsW_real_eq false
+
+/-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`** (the tiles for 4 bytes). -/
+theorem Internal.lawfulTensorRingOps_real [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
+    @LawfulTensorRingOps Rs ℝ _ _ _ _ tensorRingOpsOfKernels :=
+  Internal.lawfulTensorRingOpsW_real false
 
 end NumLean.KernelLang

@@ -11,6 +11,8 @@ public import NumLean.Kernel.Lib.Gemm
 public import NumLean.Kernel.Lib.GemmBatch
 public import NumLean.Kernel.Lib.GemmBatchLemmas
 public import NumLean.Kernel.Lib.GemmLemmas
+public import NumLean.Kernel.Lib.GemmRegB
+public import NumLean.Kernel.Lib.GemmRegBLemmas
 public import NumLean.Kernel.Lib.GemmTile
 public import NumLean.Kernel.Lib.GemmTileLemmas
 public import NumLean.Kernel.Lib.GemmTileRun
@@ -33,6 +35,7 @@ public import NumLean.Kernel.Lib.Internal.Blas
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.GemmBatch
 public import NumLean.Kernel.Lib.Internal.GemmReg
+public import NumLean.Kernel.Lib.Internal.GemmRegB
 public import NumLean.Kernel.Lib.Internal.GemmTile
 public import NumLean.Kernel.Lib.Internal.GemmTileC
 public import NumLean.Kernel.Lib.Internal.GemmTileRun

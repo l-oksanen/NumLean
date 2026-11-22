@@ -86,6 +86,11 @@ theorem lawfulTensorRingOps_real [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs 
     @LawfulTensorRingOps Rs ℝ _ _ _ _ tensorRingOpsOfKernels :=
   Internal.lawfulTensorRingOps_real
 
+/-- **Over `ℝ` the structure of the kernels, for either width of the tiles, is every lawful `TensorRingOps`.** -/
+theorem tensorRingOpsOfKernelsW_real_eq (wide : Bool) [inst : TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
+    (tensorRingOpsOfKernelsW wide : TensorRingOps Rs ℝ) = inst :=
+  Internal.tensorRingOpsOfKernelsW_real_eq wide
+
 end Real
 
 /-- **Adding a zero is exact on IEEE floats** (`Float32`, `Float64`). -/
@@ -105,6 +110,14 @@ theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → 
     [LawfulRoundingROps R] (h0 : AddZeroExact R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ tensorRingOpsOfKernels :=
   Internal.lawfulRoundingTensorRingOps h0
+
+/-- **The rounding laws of the tensor algebra by kernels, the tiles of the matrix products for either width**:
+`LawfulRoundingTensorRingOps Rs R` for `tensorRingOpsOfKernelsW wide`, every `wide`. -/
+theorem lawfulRoundingTensorRingOpsW {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type}
+    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] [ToReal R]
+    [LawfulRoundingROps R] (wide : Bool) (h0 : AddZeroExact R) :
+    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsOfKernelsW wide) :=
+  Internal.lawfulRoundingTensorRingOpsW wide h0
 
 /-- **The rounding laws of the tensor algebra by kernels on `Float64`**, for every `KernelOps Float64` (the
 interpreter, a backend). -/
