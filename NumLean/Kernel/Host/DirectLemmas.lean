@@ -36,31 +36,25 @@ theorem axpyRP_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (
       unfold axpyWith Family.runInPlaceS
       refine (Direct.axpy1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq L.axpyN 1
-        (a, (Layout.offZ _, (stride1 _, (Layout.offZ _, (stride1 _, ())))))
+        (a, (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
-  · rfl
-
-/-- `scatterOpP` is the compiled `scatterOp`. -/
-theorem scatterOpP_eq [Direct R] (L : LibCodes R) {cn k : Nat} (op : Update.Op) (c : R) (P : R^[k]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
-    scatterOpP L op c P C cmap hc = scatterOp L op c P C cmap hc := by
-  unfold scatterOpP
-  split
-  · split
-    · rfl
-    · next he =>
-      unfold scatterOp
-      simp only [he, ↓reduceDIte]
-      unfold scatterOpWith Family.runInPlaceS
-      refine (Direct.upd1_eq _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq (L.scatterOpK op) 1 (c, (Layout.offZ _, (stride1 _, ())))
-        (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) [_] .here _ _
   · rfl
 
 /-- `scalRP` is the compiled `scalR`. -/
 theorem scalRP_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
-    (hx : xmap.Injective) : scalRP L a xs xmap hx = scalR L a xs xmap hx :=
-  scatterOpP_eq L .scal a _ xs xmap hx
+    (hx : xmap.Injective) : scalRP L a xs xmap hx = scalR L a xs xmap hx := by
+  unfold scalRP
+  split
+  · split
+    · rfl
+    · next he =>
+      unfold scalR
+      simp only [he, ↓reduceDIte]
+      unfold scalWith Family.runInPlaceS
+      refine (Direct.scal1_eq _ _ _ _ _ _).trans (Eq.symm ?_)
+      exact Family.Lemmas.runInPlace_eq L.scalK 1 (a, (Layout.offZ _, (leafStride _, ())))
+        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor (Tensor.replicate 0 : R^[1]), ())) [_] .here _ _
+  · rfl
 
 /-- `mulRP` is the compiled `mulR`. -/
 theorem mulRP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -75,7 +69,7 @@ theorem mulRP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : La
       unfold mulWith Family.runInPlaceS
       refine (Direct.mul1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq L.mulK 1
-        ((0 : R), (Layout.offZ _, (stride1 _, (Layout.offZ _, (stride1 _, ())))))
+        ((0 : R), (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
 
@@ -93,7 +87,7 @@ theorem axpySelfDP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R
       unfold axpySelfWith Family.runInPlaceS
       refine (Direct.axpySelf1_eq _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq F 1
-        (a, (Layout.offZ _, (stride1 _, (Layout.offZ _, (stride1 _, ())))))
+        (a, (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
         (AnyBuf.ofTensor data, ()) [_] .here _ _
   · rfl
 

@@ -38,16 +38,6 @@ info: 'NumLean.KernelLang.Host.Ops.Lemmas.axpyR_eq' depends on axioms: [propext,
 #guard_msgs in #print axioms NumLean.KernelLang.Host.Ops.Lemmas.axpyR_eq
 
 /--
-info: 'NumLean.KernelLang.Host.Ops.Lemmas.gemmNewFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Host.Ops.Lemmas.gemmNewFast_eq
-
-/--
-info: 'NumLean.KernelLang.Host.Ops.Lemmas.gemmR_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Host.Ops.Lemmas.gemmR_eq
-
-/--
 info: 'NumLean.KernelLang.Host.Lemmas.tensorRingOps_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Host.Lemmas.tensorRingOps_eq

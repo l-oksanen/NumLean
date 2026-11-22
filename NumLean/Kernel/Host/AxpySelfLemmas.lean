@@ -11,9 +11,7 @@ public import NumLean.Kernel.Ops.AxpySelfLemmas
 * `Host.Ops.Lemmas.axpySelfD_eq_axpySelfD`: the compiled `axpySelfD`, for any codes `F`, is `Ops.axpySelfD`;
 * **`Host.Ops.Lemmas.axpySelfD_eq`**: it is `Ops.axpySelfR`, through any instance of `KernelOps R`. So the
   theorems about `Ops.axpySelfR` (`Ops.Lemmas.axpySelfR_eq_tensorAxpySelf` over the reals, the entries
-  `Ops.Internal.atLayout_axpySelfR` and the rounding bound of `Ring/`) hold for the compiled operation;
-* `Host.Ops.Lemmas.axpySelfD_eq_host`: it is the compiled `Host.Ops.axpySelfR` (the gather and the launch) for
-  any codes `L` of the library.
+  `Ops.Internal.atLayout_axpySelfR` and the rounding bound of `Ring/`) hold for the compiled operation.
 -/
 
 @[expose] public section
@@ -54,12 +52,5 @@ theorem Lemmas.axpySelfD_eq (F : Family (fun r => (axpySelfN r).toKernel) R) {n 
     axpySelfD F a data srcMap dstMap hd h = KernelLang.Ops.axpySelfR a data srcMap dstMap hd :=
   (Lemmas.axpySelfD_eq_axpySelfD F a data srcMap dstMap hd h).trans
     (KernelLang.Ops.Lemmas.axpySelfD_eq a data srcMap dstMap hd h)
-
-/-- The compiled `axpySelfD` is the compiled `axpySelfR` of the library, for any codes. -/
-theorem Lemmas.axpySelfD_eq_host (F : Family (fun r => (axpySelfN r).toKernel) R) (L : LibCodes R) {n : Nat}
-    (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
-    (h : Disjoint srcMap.range dstMap.range) :
-    axpySelfD F a data srcMap dstMap hd h = axpySelfR L a data srcMap dstMap hd :=
-  (Lemmas.axpySelfD_eq F a data srcMap dstMap hd h).trans (Lemmas.axpySelfR_eq L a data srcMap dstMap hd).symm
 
 end NumLean.KernelLang.Host.Ops

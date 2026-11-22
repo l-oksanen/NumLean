@@ -3,17 +3,16 @@ module
 public import NumLean
 
 /-!
-# Layouts and timing helpers of the tests of `axpySelfD` and `gerD`
+# Layouts of the tests of `axpySelfD` and `gerD`
 
-For `Tests/Kernel/Host/AxpySelfGer.lean` (the compiled operations against the interpreter) and
-`Tests/Kernel/Host/AxpySelfGerBench.lean` (their timings):
+For `Tests/Kernel/Host/AxpySelfGer.lean` (the compiled operations against the interpreter) and the other tests
+of the host:
 
 * layouts of one tensor with disjoint ranges and their proofs: two contiguous pieces (`contiguous_disjoint`,
   `halves_disjoint`), the entries at even and at odd positions (`evenOdd_disjoint`), two blocks of a row-major
   matrix (`block`, `block_injective`, `blocks_disjoint`);
 * a strided layout of a matrix inside a larger row-major matrix (`stridedMat`, `stridedMat_injective`);
-* `timeLoop`, `itersFor`, `showNs`, `showG`, `mk`: the timing helpers of `Tests/Kernel/Host/Bench.lean` (that
-  file has a `main`, so a program with a `main` of its own cannot import it).
+* `mk`: test data, also of `Copy.lean`, `Map.lean` and `ScatterAdd.lean`.
 -/
 
 @[expose] public section
@@ -87,40 +86,7 @@ theorem stridedMat_injective (Rr C I J ro ri co ci : Nat) (hr : ro + I * ri ≤ 
     (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_strided1D _ _ _)
       (FinHTupleMap.Lemmas.injective_strided1D _ _ _))
 
-/-! ### Timing helpers -/
-
-/-- The time of `iters` runs of `f` from `init`, in nanoseconds per run: the best of `reps` measurements. -/
-@[specialize] def timeLoop {α : Type} (reps iters : Nat) (init : α) (f : α → α) (sink : α → Float) :
-    IO (Float × Float) := do
-  let mut best : Float := 1e30
-  let mut acc : Float := 0
-  for _ in [0:reps] do
-    let t0 ← IO.monoNanosNow
-    let mut x := init
-    for _ in [0:iters] do
-      x := f x
-    acc := acc + sink x
-    let t1 ← IO.monoNanosNow
-    let dt := (t1 - t0).toFloat / iters.toFloat
-    if dt < best then best := dt
-  pure (best, acc)
-
-/-- The number of calls of a measurement for a problem of `work` scalar operations. -/
-def itersFor (work : Nat) : Nat := max 1 (min 200000 (20000000 / max 1 work))
-
-/-- A rate with two decimals. -/
-def showG (x : Float) : String :=
-  let n := (x * 100).round.toUInt64.toNat
-  s!"{n / 100}.{if n % 100 < 10 then "0" else ""}{n % 100}"
-
-/-- A time in a readable unit. -/
-def showNs (t : Float) : String :=
-  let f (x : Float) : String :=
-    let n := (x * 100).round.toUInt64.toNat
-    s!"{n / 100}.{if n % 100 < 10 then "0" else ""}{n % 100}"
-  if t < 1e3 then s!"{f t} ns" else if t < 1e6 then s!"{f (t / 1e3)} us" else s!"{f (t / 1e6)} ms"
-
-/-- Data in `[-2, 2]`. -/
+/-- Test data in `[-2, 2]` (`Tests/Kernel/Host/Copy.lean`, `Map.lean`, `ScatterAdd.lean`). -/
 @[specialize] def mk {R Rs : Type} [ROps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (ofFloat : Float → R)
     (n seed : Nat) : R^[n] :=
   Tensor.ofFn fun i => ofFloat ((Float.ofNat (((i.val + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001)

@@ -13,7 +13,7 @@ gathered, and when nothing else holds `data` nothing is copied.
 
 As in `Host.Ops.axpyR`, the numbers of the launch are computed once (`axpySelfWith` takes the grid and the list
 of the integers, `Env.intsL`), and for a shape of one axis of an extent other than `1` they are taken from the
-layouts without normalising (`stride1`, `Lemmas.grid2_leaf`, `Lemmas.ints2_leaf` of `Host/Ops.lean`).
+layouts without normalising (`leafStride`, `Lemmas.grid2_leaf`, `Lemmas.ints2_leaf` of `Host/Ops.lean`).
 
 The theorems are in `Host/AxpySelfLemmas.lean`: `Host.Ops.Lemmas.axpySelfD_eq`, the compiled form is
 `Ops.axpySelfR` (and `Ops.axpySelfD`) through any instance of `KernelOps R`.
@@ -59,7 +59,7 @@ all for a shape of one axis. It is `Ops.axpySelfR` (`Lemmas.axpySelfD_eq`). -/
           (Layout.offZ dstMap :: Axes.strides (axpyAxes srcMap dstMap) 1)) rfl
     else
       axpySelfWith F a data srcMap dstMap hd h ⟨e, [e], rfl⟩ (Lemmas.grid2_leaf srcMap dstMap he)
-        [Layout.offZ srcMap, stride1 srcMap, Layout.offZ dstMap, stride1 dstMap]
+        [Layout.offZ srcMap, leafStride srcMap, Layout.offZ dstMap, leafStride dstMap]
         (Lemmas.ints2_leaf srcMap dstMap he)
   | _, shape, srcMap, dstMap, hd, h =>
     let ax := axpyAxes srcMap dstMap

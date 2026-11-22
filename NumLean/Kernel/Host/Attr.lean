@@ -19,9 +19,9 @@ public import NumLean.Scalar.Float64.Storage
 # The attribute `@[kernel_extern]`: a kernel compiled to C on the host
 
 ```lean
-@[kernel_extern] def gemmRegStd : Kernel := gemmReg 16 16 2 2 4 4      -- or: attribute [kernel_extern] gemmRegStd
+@[kernel_extern] def gemmEntryA : ElemKernel .real := …                -- or: attribute [kernel_extern] gemmEntryA
 @[kernel_extern (members := 6)] def axpyN (r : Nat) : StoreKernel := …  -- a family: the members 0, …, 6
-@[kernel_extern (wide := "avx512f")] def gemmRegStd : Kernel := …      -- and a second build for wider vectors
+@[kernel_extern (wide := "avx512f")] def scalS : StoreKernel := …       -- and a second build for wider vectors
 ```
 
 **The attribute generates everything from the kernel constant**; the user writes no signature. The tagged
@@ -30,7 +30,7 @@ constant `X` is a kernel (`Kernel`, `StoreKernel` or `ElemKernel τ`; a front ty
 when the constant is compiled, prints its C (`Host.externText`, around `Kernel.toHostC`) and declares:
 
 * `X.host32 : Host.Code K Float32` and `X.host64 : Host.Code K Float64`, `K` being `X` or `X.toKernel`: **what a
-  user calls** (`Host.Code.run`, `runInPlace`, `runAll`, …, `Host/Family.lean`; the front types in
+  user calls** (`Host.Code.run`, `runInPlace`, `runAt`, `Host/Family.lean`; the front types in
   `Host/Front.lean`). For a family: `X.host32 : Host.Family (fun r => K r) Float32`, likewise `X.host64`
   (`Host.Family.run`, …): a table of the members `0, …, n`; another member runs the semantics.
 

@@ -235,7 +235,7 @@ of one axis (its grid and its integers are read from the layouts: `Host.Ops.Lemm
           (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
     else
       cupdWith L op a P xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.grid2_leaf xmap ymap he)
-        [Layout.offZ xmap, stride1 xmap, Layout.offZ ymap, stride1 ymap] (Lemmas.ints2_leaf xmap ymap he)
+        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (Lemmas.ints2_leaf xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
     let ax := axpyAxes xmap ymap
     cupdWith L op a P xmap ys ymap hymap (gridOf shape.numel ax (axpyGrid xmap ymap).n_eq) rfl

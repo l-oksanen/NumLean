@@ -6,7 +6,7 @@ public import NumLean.Kernel.Host.Family
 /-!
 # The compiled code of a given kernel and of a family: its launches are the launches of the kernel
 
-* `Host.Code.Lemmas.run_eq`, `runAt_eq`, `runInPlace_eq`, `runAll_eq`, `runAllInPlace_eq`: a launch of the compiled code of
+* `Host.Code.Lemmas.run_eq`, `runAt_eq`, `runInPlace_eq`: a launch of the compiled code of
   `k` is the reference semantics of `k`; `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the launch of `k`
   through any instance of `KernelOps R`;
 * `Host.Family.Lemmas.run_eq`, `runInPlace_eq`, `run_eq_run`, `runInPlace_eq_runInPlace`: the same for the
@@ -64,22 +64,6 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Code k R) (params : E
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     c.runInPlace params ins gdims j h hs = k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (KernelOps.runInPlace_eq k params ins gdims j h hs).symm
-
-/-- **The launch of the compiled code of `k`, every output, is the reference.** -/
-theorem Lemmas.runAll_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    {ms : List Nat} (inits : Outs R ms) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
-    c.runAll params ins gdims inits h = k.evalAll params ins gdims inits := by
-  obtain ⟨c, rfl⟩ := c
-  exact Compiled.Lemmas.runAll_eq c params ins gdims inits h
-
-/-- **The launch of the compiled code of `k`, every output stored as declared, is the reference.** -/
-theorem Lemmas.runAllInPlace_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : k.InPlaceAll params ins gdims ds) :
-    c.runAllInPlace params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits) := by
-  obtain ⟨c, rfl⟩ := c
-  exact Compiled.Lemmas.runAllInPlace_eq c params ins gdims ds inits h hs
 
 end Code
 

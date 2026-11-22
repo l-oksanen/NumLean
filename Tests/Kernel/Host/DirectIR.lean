@@ -17,7 +17,7 @@ and do not read the tuples of a launch (no call of `Host.Plan.test`, `Host.bufRe
 `Env.intAt`); the launch that runs the semantics and the test that interprets the plan are calls of functions of
 their own (`X.slowP64`, `X.testCold64`).
 
-`Tests/Kernel/Host/DirectMain.lean` times them (9 ns and 17 ns on 4 scalars).
+`Benchmarks/Kernel/Host/LaunchBench.lean` times the launches on the operands (`direct`).
 -/
 
 @[expose] public section

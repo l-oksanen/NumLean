@@ -39,12 +39,12 @@ class Direct (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps
     axpy1 a ox sx oy sy y x e
       = (axpyN 1).toKernel.evalTensorAt (a, (ox, (sx, (oy, (sy, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ()))
           [e] 0 y
-  /-- `C[o + i s] := op (c, P[i], C[o + i s])` for `i < e`, in place on `C`: `scatterOpK op 1`. -/
-  upd1 : Update.Op → R → Int → Int → {cn k : Nat} → R^[cn] → R^[k] → Nat → R^[cn]
-  /-- `upd1 op` is the reference semantics of `scatterOpK op 1`. -/
-  upd1_eq : ∀ (op : Update.Op) (c : R) (o s : Int) {cn k : Nat} (C : R^[cn]) (P : R^[k]) (e : Nat),
-    upd1 op c o s C P e
-      = (scatterOpK op 1).toKernel.evalTensorAt (c, (o, (s, ()))) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) [e] 0 C
+  /-- `C[o + i s] := c * C[o + i s]` for `i < e`, in place on `C` (`P` is not read): `scatterOpK .scal 1`. -/
+  scal1 : R → Int → Int → {cn k : Nat} → R^[cn] → R^[k] → Nat → R^[cn]
+  /-- `scal1` is the reference semantics of `scatterOpK .scal 1`. -/
+  scal1_eq : ∀ (c : R) (o s : Int) {cn k : Nat} (C : R^[cn]) (P : R^[k]) (e : Nat),
+    scal1 c o s C P e
+      = (scatterOpK .scal 1).toKernel.evalTensorAt (c, (o, (s, ()))) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) [e] 0 C
   /-- `y[oy + i sy] := y[oy + i sy] * x[ox + i sx]` for `i < e`, in place on `y`: `mulK 1` (its real parameter is
   not read). -/
   mul1 : R → Int → Int → Int → Int → {m n : Nat} → R^[m] → R^[n] → Nat → R^[m]
@@ -118,22 +118,17 @@ layouts**, in place. -/
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if e = 1 then axpyR L a xs xmap ys ymap hymap
-    else Direct.axpy1 Rt a (Layout.offZ xmap) (stride1 xmap) (Layout.offZ ymap) (stride1 ymap) ys xs e
+    else Direct.axpy1 Rt a (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
   | _, _, xmap, ymap, hymap => axpyR L a xs xmap ys ymap hymap
-
-/-- `Host.Ops.scatterOp` by the launch on the operands for a shape of one axis. -/
-@[specialize] def scatterOpP [Direct R] (L : LibCodes R) {cn k : Nat} (op : Update.Op) (c : R) (P : R^[k])
-    (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
-  match q, shape, cmap, hc with
-  | _, .leaf e, cmap, hc =>
-    if e = 1 then scatterOp L op c P C cmap hc
-    else Direct.upd1 Rt op c (Layout.offZ cmap) (stride1 cmap) C P e
-  | _, _, cmap, hc => scatterOp L op c P C cmap hc
 
 /-- `Host.Ops.scalR` by the launch on the operands for a shape of one axis: **`xs[xmap t] := a * xs[xmap t]`**. -/
 @[specialize] def scalRP [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : R^[n] :=
-  scatterOpP L .scal a (Tensor.replicate 0 : R^[1]) xs xmap hx
+  match q, shape, xmap, hx with
+  | _, .leaf e, xmap, hx =>
+    if e = 1 then scalR L a xs xmap hx
+    else Direct.scal1 Rt a (Layout.offZ xmap) (leafStride xmap) xs (Tensor.replicate 0 : R^[1]) e
+  | _, _, xmap, hx => scalR L a xs xmap hx
 
 /-- `Host.Ops.mulR` by the launch on the operands for a shape of one axis:
 **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
@@ -142,7 +137,7 @@ layouts**, in place. -/
   match q, shape, xmap, ymap, hy with
   | _, .leaf e, xmap, ymap, hy =>
     if e = 1 then mulR L xs xmap ys ymap hy
-    else Direct.mul1 Rt 0 (Layout.offZ xmap) (stride1 xmap) (Layout.offZ ymap) (stride1 ymap) ys xs e
+    else Direct.mul1 Rt 0 (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
   | _, _, xmap, ymap, hy => mulR L xs xmap ys ymap hy
 
 /-- `Host.Ops.axpySelfD` by the launch on the operands for a shape of one axis:
@@ -153,7 +148,7 @@ layouts**, in place. -/
   match q, shape, srcMap, dstMap, hd, h with
   | _, .leaf e, srcMap, dstMap, hd, h =>
     if e = 1 then axpySelfD F a data srcMap dstMap hd h
-    else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (stride1 srcMap) (Layout.offZ dstMap) (stride1 dstMap) data e
+    else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (leafStride srcMap) (Layout.offZ dstMap) (leafStride dstMap) data e
   | _, _, srcMap, dstMap, hd, h => axpySelfD F a data srcMap dstMap hd h
 
 /-- `Host.Ops.sumC` by the launch on the operands for a shape of one axis: **the sum of the entries of a
@@ -163,7 +158,7 @@ layout, in the order of the host**. -/
   match q, shape, xmap with
   | _, .leaf e, xmap =>
     if e = 1 then sumC C xs xmap zero1
-    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (stride1 xmap) xs zero1
+    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) xs zero1
   | _, _, xmap => sumC C xs xmap zero1
 
 /-- `Host.Ops.dotC` by the launch on the operands for a shape of one axis: **the dot product of the entries of
@@ -173,7 +168,7 @@ two layouts, in the order of the host**. -/
   match q, shape, xmap, ymap with
   | _, .leaf e, xmap, ymap =>
     if e = 1 then dotC C xs xmap ys ymap zero1
-    else Direct.dot1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (stride1 xmap) (Layout.offZ ymap) (stride1 ymap)
+    else Direct.dot1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
       xs ys zero1
   | _, _, xmap, ymap => dotC C xs xmap ys ymap zero1
 

@@ -9,7 +9,7 @@ public import NumLean.Kernel.Host.Compiled
 
 * `Host.Code k R`: a compiled kernel whose kernel is `k`. `@[kernel_extern]` on a constant `X` that is a kernel
   declares `X.host32 : Host.Code X Float32` and `X.host64 : Host.Code X Float64`. Its launches take the
-  arguments of the launches of `k`: `Code.run`, `Code.runInPlace`, `Code.runAll`, `Code.runAllInPlace`, and
+  arguments of the launches of `k`: `Code.run`, `Code.runInPlace` and
   `Code.runAt` (one output, no proof);
 * `Host.Family fam R`: **a family of kernels `fam : Nat → Kernel` with a table of compiled members**: for a
   number `r`, the compiled code of `fam r` or nothing. `@[kernel_extern (members := n)]` on a constant
@@ -53,7 +53,7 @@ variable {k : Kernel}
   | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h
 
 /-- **The output number `o` of a launch of the compiled kernel `k`**, from its contents `init`:
-`Kernel.evalTensorAt k` (`Code.Lemmas.runAt_eq`). It takes no proof: the pass of `runAll` for one output. -/
+`Kernel.evalTensorAt k` (`Code.Lemmas.runAt_eq`). It takes no proof: one pass of a kernel with several outputs. -/
 @[inline] def runAt (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   match k, c, params, ins with
@@ -66,22 +66,6 @@ variable {k : Kernel}
     Tensor R (Fin (ins.get j).size) :=
   match k, c, params, ins, j, h, hs with
   | _, ⟨c, rfl⟩, params, ins, j, h, hs => c.runInPlace params ins gdims j h hs
-
-/-- **The launch of the compiled kernel `k`, every output**: `Kernel.runAll k` (`Code.Lemmas.runAll_eq`). -/
-@[inline] def runAll (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    {ms : List Nat} (inits : Outs R ms) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
-    Outs R ms :=
-  match k, c, params, ins, h with
-  | _, ⟨c, rfl⟩, params, ins, h => c.runAll params ins gdims inits h
-
-/-- **The launch of the compiled kernel `k`, every output, stored as declared**: `Kernel.runAllInPlace k`
-(`Code.Lemmas.runAllInPlace_eq`). -/
-@[inline] def runAllInPlace (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds) :=
-  match k, c, params, ins, ds, inits, h, hs with
-  | _, ⟨c, rfl⟩, params, ins, ds, inits, h, hs => c.runAllInPlace params ins gdims ds inits h hs
 
 end Code
 

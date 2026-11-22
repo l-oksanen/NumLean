@@ -25,16 +25,8 @@ namespace NumLean.KernelLang.Host
 instance instDirectFloat32 : Direct Float32 where
   axpy1 := axpyN.m1.launchIn32
   axpy1_eq := axpyN.m1.launchIn32_eq
-  upd1 := fun op c o s {_ _} C P e =>
-    match op with
-    | .axpy => scatterOpK.axpy.m1.launchIn32 c o s C P e
-    | .mul => scatterOpK.mul.m1.launchIn32 c o s C P e
-    | .scal => scatterOpK.scal.m1.launchIn32 c o s C P e
-  upd1_eq := fun op c o s {_ _} C P e => by
-    cases op
-    · exact scatterOpK.axpy.m1.launchIn32_eq c o s C P e
-    · exact scatterOpK.mul.m1.launchIn32_eq c o s C P e
-    · exact scatterOpK.scal.m1.launchIn32_eq c o s C P e
+  scal1 := scatterOpK.scal.m1.launchIn32
+  scal1_eq := scatterOpK.scal.m1.launchIn32_eq
   mul1 := mulK.m1.launchIn32
   mul1_eq := mulK.m1.launchIn32_eq
   axpySelf1 := axpySelfN.m1.launchIn32
@@ -58,16 +50,8 @@ def xcodes32 : XCodes Float32 where
 instance instDirectFloat64 : Direct Float64 where
   axpy1 := axpyN.m1.launchIn64
   axpy1_eq := axpyN.m1.launchIn64_eq
-  upd1 := fun op c o s {_ _} C P e =>
-    match op with
-    | .axpy => scatterOpK.axpy.m1.launchIn64 c o s C P e
-    | .mul => scatterOpK.mul.m1.launchIn64 c o s C P e
-    | .scal => scatterOpK.scal.m1.launchIn64 c o s C P e
-  upd1_eq := fun op c o s {_ _} C P e => by
-    cases op
-    · exact scatterOpK.axpy.m1.launchIn64_eq c o s C P e
-    · exact scatterOpK.mul.m1.launchIn64_eq c o s C P e
-    · exact scatterOpK.scal.m1.launchIn64_eq c o s C P e
+  scal1 := scatterOpK.scal.m1.launchIn64
+  scal1_eq := scatterOpK.scal.m1.launchIn64_eq
   mul1 := mulK.m1.launchIn64
   mul1_eq := mulK.m1.launchIn64_eq
   axpySelf1 := axpySelfN.m1.launchIn64

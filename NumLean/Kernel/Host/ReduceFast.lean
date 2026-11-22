@@ -18,10 +18,9 @@ does for the operations of `Ops/`.
 |---|---|
 | `Ops.sumC` | `Host.Ops.sumC C` |
 | `Ops.dotC` | `Host.Ops.dotC C` |
-| `Ops.gemvRowsC`, `Ops.gemvNewC`, `Ops.gemvC` | `Host.Ops.gemvRowsC L C`, `gemvNewC L C`, `gemvC L C` |
 
-The matrix-vector product also takes the codes `L : Host.LibCodes R` of `Host/Ops.lean`: it gathers `x`, scales
-the rows and stores them through a layout with the kernels of the library.
+The matrix-vector product in the order of the host (`Ops.gemvRowsC`, `gemvNewC`, `gemvC`) is compiled in
+`Host/GemvMat.lean` (`Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`), over the kernel `gemvChunkN4` of these codes.
 
 **The integers of a launch are computed once** (`Host.axesIntsArr`): the normalised axes of the layouts are
 computed once per call and the integers of the launch are read from an array. `Layout.ints1` and `Ops.dotInts`,
@@ -81,19 +80,19 @@ namespace Ops
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-section
-
 variable {q : Rank} {shape : Shape q}
 
-/-- The launch of `sumC` on the normalised axes `ax` of the layout (`Layout.axes1`), computed once. -/
-def sumCA (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N : Nat) (off : Int) (ax : List (Nat × List Int))
+/-- The launch of `sumC` on the normalised axes `ax` of the layout (`Layout.axes1`), computed once. A function of
+its own (`@[noinline]`): the launch on the operands of `Host.Ops.sumCP` keeps it off its hot path. -/
+@[noinline] def sumCA (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (N : Nat) (off : Int) (ax : List (Nat × List Int))
     (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (off :: Axes.strides ax 0)
   C.sumChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, ()) [1] zero1 (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
 
-/-- The launch of `dotC` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. -/
-def dotCA (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
+/-- The launch of `dotC` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. A function
+of its own (`@[noinline]`, as `sumCA`). -/
+@[noinline] def dotCA (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
     (ax : List (Nat × List Int)) (zero1 : R^[1]) : R^[1] :=
   let a := axesIntsArr (ax.map (·.1)) (offx :: Axes.strides ax 0 ++ offy :: Axes.strides ax 1)
   C.dotChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
@@ -109,42 +108,6 @@ order of the host**. -/
 def dotC (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (zero1 : R^[1]) : R^[1] :=
   dotCA C xs ys shape.numel (Layout.offZ xmap) (Layout.offZ ymap) (dotAxes xmap ymap) zero1
-
-end
-
-variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-
-/-- The launch of `gemvRowsC` on the gathered vector `gx` and the normalised axes `ax` of the layout of the
-matrix (`Layout.axes1`), computed once. -/
-def gemvRowsCA (C : ChunkCodes R) {an : Nat} (A : R^[an]) (K : Nat) (off : Int) (ax : List (Nat × List Int))
-    (gx : R^[cols.numel]) (zero : R^[rows.numel]) : R^[rows.numel] :=
-  let a := axesIntsArr (ax.map (·.1)) (off :: Axes.strides ax 0)
-  C.gemvChunkN4.run (ax.map (·.1)).length ((K : Int), Env.ints (fun j => a.getD j 0) _)
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [rows.numel] zero
-    (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
-
-/-- The launch of `gemvRowsC` on the gathered vector `gx`. -/
-def gemvRowsCG (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
-    (gx : R^[cols.numel]) (zero : R^[rows.numel]) : R^[rows.numel] :=
-  gemvRowsCA C A cols.numel (Layout.offZ amap) (Layout.axes1 amap) gx zero
-
-/-- `Ops.gemvRowsC` with the compiled launches: the rows of `A x`, row-major over `rows`, into `zero`. -/
-def gemvRowsC (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
-    (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
-  gemvRowsCG C A amap (gather L x xmap) zero
-
-/-- `Ops.gemvNewC` with the compiled launches: the fresh product `alpha * A x`, row-major over `rows`. -/
-def gemvNewC (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
-    R^[rows.numel] :=
-  scalAll L alpha (gemvRowsC L C A amap x xmap zero)
-
-/-- `Ops.gemvC` with the compiled launches: **`y := alpha A x + beta y` through layouts of any rank, in the order
-of the host**. -/
-def gemvC (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) : R^[yn] :=
-  scatterOpt L beta (gemvNewC L C alpha A amap x xmap zero) y ymap hy
 
 end Ops
 

@@ -9,9 +9,9 @@ import all Init.Util
 
 For a compiled kernel `c : Host.Compiled R`, in the namespace `Host.Compiled.Lemmas`:
 
-* `runAt_eq`, `run_eq`, `runInPlace_eq`, `runAll_eq`, `runAllInPlace_eq`: every launch is the reference semantics
+* `runAt_eq`, `run_eq`, `runInPlace_eq`: every launch is the reference semantics
   of `c.k` (`Kernel.evalTensorAt`, `Kernel.evalTensor`, `Kernel.evalAll`);
-* `run_eq_run`, `runInPlace_eq_runInPlace`, `runAll_eq_runAll`, `runAllInPlace_eq_runAllInPlace`: so it is the
+* `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the
   launch of `c.k` through any instance of `KernelOps R`;
 * `test_sound`: the C is called only for a launch that passed the tests of `Host/Test.lean`
   (`Host.Lemmas.test_sound` for the plan that the compiled kernel holds).
@@ -143,49 +143,6 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Compiled R) (params :
     (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     c.runInPlace params ins gdims j h hs = c.k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (KernelOps.runInPlace_eq c.k params ins gdims j h hs).symm
-
-/-- The outputs from the number `j` on are the reference. -/
-theorem Lemmas.runFrom_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) : (j : Nat) → {ms : List Nat} → (inits : Outs R ms) →
-    c.runFrom params ins gdims j inits = c.k.evalFrom params ins gdims j inits
-  | _, [], _ => rfl
-  | j, _ :: _, (t, ts) => by
-    show (c.runAt params ins gdims j t, c.runFrom params ins gdims (j + 1) ts) = _
-    rw [Lemmas.runAt_eq, Lemmas.runFrom_eq c params ins gdims (j + 1) ts]
-    rfl
-
-/-- **The launch of a compiled kernel, every output, is the reference.** -/
-theorem Lemmas.runAll_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) {ms : List Nat} (inits : Outs R ms)
-    (h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims ms) :
-    c.runAll params ins gdims inits h = c.k.evalAll params ins gdims inits :=
-  Lemmas.runFrom_eq c params ins gdims 0 inits
-
-/-- **The launch of a compiled kernel, every output, is the launch of its kernel**, through any instance of
-`KernelOps`. -/
-theorem Lemmas.runAll_eq_runAll [KernelOps R] (c : Compiled R) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {ms : List Nat} (inits : Outs R ms)
-    (h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims ms) :
-    c.runAll params ins gdims inits h = c.k.runAll params ins gdims inits h :=
-  (Lemmas.runAll_eq c params ins gdims inits h).trans (KernelOps.runAll_eq c.k params ins gdims inits h).symm
-
-/-- **The launch of a compiled kernel, every output stored as declared, is the reference.** -/
-theorem Lemmas.runAllInPlace_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (ds : List (OutDecl c.k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : c.k.InPlaceAll params ins gdims ds) :
-    c.runAllInPlace params ins gdims ds inits h hs = c.k.evalAll params ins gdims (OutDecl.outs ins ds inits) :=
-  Lemmas.runFrom_eq c params ins gdims 0 (OutDecl.outs ins ds inits)
-
-/-- **The launch of a compiled kernel, every output stored as declared, is the launch of its kernel**, through
-any instance of `KernelOps`. -/
-theorem Lemmas.runAllInPlace_eq_runAllInPlace [KernelOps R] (c : Compiled R) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl c.k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : c.k.InPlaceAll params ins gdims ds) :
-    c.runAllInPlace params ins gdims ds inits h hs = c.k.runAllInPlace params ins gdims ds inits h hs :=
-  (Lemmas.runAllInPlace_eq c params ins gdims ds inits h hs).trans
-    (KernelOps.runAllInPlace_eq c.k params ins gdims ds inits h hs).symm
 
 omit [ROps R] in
 /-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the

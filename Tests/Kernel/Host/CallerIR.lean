@@ -106,6 +106,16 @@ meta def assertHot (decl : Lean.Name) (allow : List String) : Lean.CoreM Unit :=
   if (Lean.IR.findEnvDecl (← Lean.getEnv) r).isSome then
     assertHotPath r (allow := allow) (family := false)
 
+/-- `assertIRLacks` on the IR of `decl` without the names of closed constants (`…_closed_<k>`): such a constant
+runs once, at initialization, and the compiler shares it between functions under the name of the
+specialization that made it first (a name that may contain `Plan.test` though the constant is a number). -/
+meta def assertLacks (decl : Lean.Name) (needles : List String) : Lean.CoreM Unit := do
+  let ir ← irOf decl
+  let words := (ir.split (fun c => c == ' ' || c == '\n' || c == ';' || c == '(' || c == ')')).toList.map (·.toString)
+  let kept := " ".intercalate (words.filter fun w => !containsStr w "_closed_")
+  for s in needles do
+    if containsStr kept s then throwError "IR of {decl} mentions `{s}`:\n{ir}"
+
 run_meta do
   for d in [``callerScal, ``callerAxpy, ``opsScal, ``opsAxpy, ``opsDot, ``instScal, ``instAxpy, ``instDot,
       ``instGemv] do
@@ -125,10 +135,10 @@ run_meta do
   assertIRHas ``opsScal ["scatterOpK.scal.m1.callVIn64"] (family := true)
   assertIRHas ``opsDot ["dotChunkN4.m1.callV64"] (family := true)
   for d in [``callerScal, ``callerAxpy, ``opsScal, ``opsAxpy, ``opsDot] do
-    assertIRLacks d ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
+    assertLacks d ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
     let r := d ++ `_redArg
     if (Lean.IR.findEnvDecl (← Lean.getEnv) r).isSome then
-      assertIRLacks r ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
+      assertLacks r ["Plan.test", "polyVal", "condsOK", "bufReal", "paramReal", "intAt", "Prod.mk", "List.cons"]
   -- the generated `callV<p>`, `callVIn<p>` themselves: no object, closure or boxed float
   for d in [``scalFlatS.callVIn64, ``axpyFlatS.callVIn64, ``axpyN.m1.callVIn64, ``axpyN.m1.callV64,
       ``dotChunkN4.m1.callV64] do

@@ -19,10 +19,8 @@ The launches of a compiled kernel `c`, each **logically the reference semantics*
 * `c.runInPlace params ins gdims j h hs`: `Kernel.runInPlace`. The input buffer `j` is the output; when nothing
   else holds it (the tuple `ins` and the tensor in it are not used after the launch), the C reads and stores
   into the one buffer and nothing is copied;
-* `c.runAll`, `c.runAllInPlace`: every output. **One pass of the C per output** (the other outputs are empty in
-  that pass, and their stores are dropped), each on a tensor of its own: correct, and as many times the work as
-  there are outputs. An output declared to be the storage of an input is computed into a copy;
-* `c.runAt … o init`: the output number `o` alone (`Kernel.evalTensorAt`), the pass of `runAll`.
+* `c.runAt … o init`: the output number `o` alone (`Kernel.evalTensorAt`; the other outputs are empty in that pass,
+  and their stores are dropped). A kernel with several outputs is launched once per output.
 
 **Every launch runs the C with 64-bit integers** when the C may run (`Host.Verdict.to64` of the verdict of the
 test: a launch whose integers fit 32 bits fits 64). Measured on the kernels of the library at both precisions
@@ -359,28 +357,6 @@ become closures where the compiler shares the code of a launch between branches.
   match t.to64 with
   | .semantics => slow ()
   | v => c.store v o inp params ins gdims init (run v) (hrun v)
-
-/-- The outputs `j, j + 1, …` of a launch of the compiled kernel, each from its contents: one pass per output. -/
-@[specialize] def runFrom (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) :
-    (j : Nat) → {ms : List Nat} → Outs R ms → Outs R ms
-  | _, [], _ => ()
-  | j, _ :: _, (t, ts) => (c.runAt params ins gdims j t, c.runFrom params ins gdims (j + 1) ts)
-
-/-- **The launch of the compiled kernel, every output**: `Kernel.runAll` of `c.k` (`Lemmas.runAll_eq`). One pass
-of the C per output. -/
-def runAll (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
-    {ms : List Nat} (inits : Outs R ms) (_h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims ms) :
-    Outs R ms :=
-  c.runFrom params ins gdims 0 inits
-
-/-- **The launch of the compiled kernel, every output, stored as declared**: `Kernel.runAllInPlace` of `c.k`
-(`Lemmas.runAllInPlace_eq`). One pass of the C per output; an output that is declared to be the storage of an
-input buffer is computed into a copy of it (the inputs are read as they were before the launch in every pass). -/
-def runAllInPlace (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
-    (ds : List (OutDecl c.k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (_h : c.k.IndependentAll params (Ins.views c.k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (_hs : c.k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds) :=
-  c.runFrom params ins gdims 0 (OutDecl.outs ins ds inits)
 
 end Compiled
 

@@ -15,10 +15,10 @@
 set -e
 cd "$(dirname "$0")/../../.."
 lake build +Tests.Kernel.Host.Kernels:c.o.export +NumLean.Kernel.Host.Lib.Update:c.o.export \
-  +NumLean.Kernel.Host.Lib.Gemm:c.o.export +NumLean.Kernel.Host.Lib.Reduce:c.o.export 2>&1 | grep -v '^✔' || true
+  +NumLean.Kernel.Host.Lib.Gemm:c.o.export 2>&1 | grep -v '^✔' || true
 status=0
 for o in .lake/build/ir/Tests/Kernel/Host/Kernels.c.o.export .lake/build/ir/NumLean/Kernel/Host/Lib/Update.c.o.export \
-         .lake/build/ir/NumLean/Kernel/Host/Lib/Gemm.c.o.export .lake/build/ir/NumLean/Kernel/Host/Lib/Reduce.c.o.export; do
+         .lake/build/ir/NumLean/Kernel/Host/Lib/Gemm.c.o.export; do
   objdump -d "$o" | awk '/^[0-9a-f]+ <.*>:$/ { name = $2 } /zmm/ { z[name]++ } END { for (n in z) print n }' | sort > "$o.zmm"
   # outside the second builds and their switches
   bad=$(grep -v -E 'c(32|64)i(32|64)w(_push|_pop)?(_raw)?(___boxed)?>:$' "$o.zmm" || true)

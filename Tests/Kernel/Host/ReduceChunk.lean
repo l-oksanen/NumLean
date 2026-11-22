@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Lib
-public import NumLean.Kernel.Host.ReduceFast
+public import NumLean.Kernel.Host.GemvMat
 public import Tests.Kernel.Host.Util
 
 /-!
@@ -23,12 +23,13 @@ public import Tests.Kernel.Host.Util
 * the result of `sumC` and of `dotC` against **the sum written out in Lean** (`refSum`, `refDot`: `16` sums, the
   sum `v` of the entries `v, v + 16, …` in this order from `0`, then the halving tree): what is added to what is
   the specification, whatever the layout;
-* `Host.Ops.gemvRowsC`, `gemvNewC`, `gemvC` (with and without `beta`) against the operations of
+* `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM` (with and without `beta`; the compiled forms of the instances) against
+  the operations of
   `Ops/ReduceChunk.lean`, for row and column shapes of ranks 1 to 3, numbers of columns around the multiples of
   `16`, row-major and column-major layouts of the matrix and of the vectors; and the launch of the rows by every
   compiled code.
 
-It is a compiled test: `Tests/Kernel/Host/run.sh` (`Tests/Kernel/Host/Main.lean` calls `runChunk`).
+`lake test` runs it (`runChunk`).
 -/
 
 @[expose] public section
@@ -139,9 +140,11 @@ def chunkStrided (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) (n len off 
   chunkDot1 T X C y ymap x xmap s!"{name}, a contiguous part with it"
   chunkDot1 T X C x xmap y xmap s!"{name}, both"
 
-/-- `gemvRowsC`, `gemvNewC` and `gemvC` over a row shape and a column shape, through row-major and column-major
-layouts of the matrix and of the vectors. -/
-def chunkGemv (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) (C : Host.ChunkCodes R) {rr rc : Rank}
+/-- `gemvRowsC`, `gemvNewC` and `gemvC` (compiled as `Host.Ops.gemvRowsM`, `gemvNewM`, `gemvM`, the forms of the
+instances) over a row shape and a column shape, through row-major and column-major layouts of the matrix and of
+the vectors. -/
+def chunkGemv (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes R) (C : Host.ChunkCodes R)
+    {rr rc : Rank}
     (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let an := (rows.prod cols).numel
   let A : R^[an] := vec an (g X 95)
@@ -158,12 +161,12 @@ def chunkGemv (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) (C : Host.ChunkC
   have hycol : ycol.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap rows).1
   let one (amap : Layout (rows.prod cols) h(an)) (xmap : Layout cols h(cols.numel)) (ymap : Layout rows h(rows.numel))
       (hy : ymap.Injective) (lname : String) : IO Unit := do
-    same X s!"gemvRowsC {name} {lname}" (Host.Ops.gemvRowsC L C A amap x xmap zero) (Ops.gemvRowsC A amap x xmap zero)
-    same X s!"gemvNewC {name} {lname}" (Host.Ops.gemvNewC L C alpha A amap x xmap zero)
+    same X s!"gemvRowsC {name} {lname}" (Host.Ops.gemvRowsM M L C A amap x xmap zero) (Ops.gemvRowsC A amap x xmap zero)
+    same X s!"gemvNewC {name} {lname}" (Host.Ops.gemvNewM M L C alpha A amap x xmap zero)
       (Ops.gemvNewC alpha A amap x xmap zero)
-    same X s!"gemvC {name} {lname}, no beta" (Host.Ops.gemvC L C alpha none A amap x xmap y ymap hy zero)
+    same X s!"gemvC {name} {lname}, no beta" (Host.Ops.gemvM M L C alpha none A amap x xmap y ymap hy zero)
       (Ops.gemvC alpha none A amap x xmap y ymap hy zero)
-    same X s!"gemvC {name} {lname}, beta" (Host.Ops.gemvC L C alpha (some beta) A amap x xmap y ymap hy zero)
+    same X s!"gemvC {name} {lname}, beta" (Host.Ops.gemvM M L C alpha (some beta) A amap x xmap y ymap hy zero)
       (Ops.gemvC alpha (some beta) A amap x xmap y ymap hy zero)
     T.launches.modify (· + 4)
     match C.gemvChunkN4 (Layout.dims1 amap).length with
@@ -178,7 +181,7 @@ def chunkGemv (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) (C : Host.ChunkC
   one acol (Layout.colMajor cols) yrow hyrow "col/col/row"
 
 /-- The reductions in the order of the host at one precision. -/
-def chunkAll (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) (C : Host.ChunkCodes R) : IO Unit := do
+def chunkAll (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes R) (C : Host.ChunkCodes R) : IO Unit := do
   chunkReduce T X C h(0) "h(0)"
   chunkReduce T X C h(1) "h(1)"
   chunkReduce T X C h(2) "h(2)"
@@ -207,26 +210,26 @@ def chunkAll (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) (C : Host.ChunkCo
   chunkStrided T X C 100 1 99 1 (by decide) (by decide)
   chunkStrided T X C 100 0 7 2 (by decide) (by decide)
   chunkStrided T X C 2000 640 3 3 (by decide) (by decide)
-  chunkGemv T X L C h(4) h(5) "4 x 5"
-  chunkGemv T X L C h(1) h(7) "1 x 7"
-  chunkGemv T X L C h(5) h(15) "5 x 15"
-  chunkGemv T X L C h(5) h(16) "5 x 16"
-  chunkGemv T X L C h(5) h(17) "5 x 17"
-  chunkGemv T X L C h(2) h(33) "2 x 33"
-  chunkGemv T X L C h(3) h(300) "3 x 300"
-  chunkGemv T X L C h(7) h(1) "7 x 1"
-  chunkGemv T X L C h(0) h(5) "0 x 5"
-  chunkGemv T X L C h(3) h(0) "3 x 0"
-  chunkGemv T X L C h(2, 3) h(3, 2) "(2, 3) x (3, 2)"
-  chunkGemv T X L C h(5) h(2, 3, 4) "5 x (2, 3, 4)"
+  chunkGemv T X M L C h(4) h(5) "4 x 5"
+  chunkGemv T X M L C h(1) h(7) "1 x 7"
+  chunkGemv T X M L C h(5) h(15) "5 x 15"
+  chunkGemv T X M L C h(5) h(16) "5 x 16"
+  chunkGemv T X M L C h(5) h(17) "5 x 17"
+  chunkGemv T X M L C h(2) h(33) "2 x 33"
+  chunkGemv T X M L C h(3) h(300) "3 x 300"
+  chunkGemv T X M L C h(7) h(1) "7 x 1"
+  chunkGemv T X M L C h(0) h(5) "0 x 5"
+  chunkGemv T X M L C h(3) h(0) "3 x 0"
+  chunkGemv T X M L C h(2, 3) h(3, 2) "(2, 3) x (3, 2)"
+  chunkGemv T X M L C h(5) h(2, 3, 4) "5 x (2, 3, 4)"
 
 end
 
 /-- The reductions in the order of the host at both precisions. -/
 def runChunk : IO Unit := do
   let T ← Tally.new
-  chunkAll T p32 Host.codes32 Host.chunkCodes32
-  chunkAll T p64 Host.codes64 Host.chunkCodes64
+  chunkAll T p32 Host.matCodes32 Host.codes32 Host.chunkCodes32
+  chunkAll T p64 Host.matCodes64 Host.codes64 Host.chunkCodes64
   IO.println s!"host backend: {← T.launches.get} compiled launches of the reductions in the order of the host (sumC, dotC, gemvRowsC, gemvNewC, gemvC) agree with the interpreter bit for bit, and sumC and dotC with the sum written out; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests"
 
 end NumLean.Tests.KernelLang.Host

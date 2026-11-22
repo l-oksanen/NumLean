@@ -26,12 +26,11 @@ slowly, with gather instructions). `Host.matCodes32`, `Host.matCodes64` are the 
 `L : Host.LibCodes R` and `C : Host.ChunkCodes R` are the codes of `Host/Ops.lean` and `Host/ReduceFast.lean`:
 with `beta` the product is added to `beta * y` through the layout of `y` by a kernel of the library, and for
 shapes that are not a matrix (`rows` or `cols` of another rank than one axis) the operations launch
-`gemvChunkN4`, scale the rows and store them through a layout as `Host.Ops.gemvNewC` and `Host.Ops.gemvC` do.
+`gemvChunkN4` (`Host/ReduceFast.lean`), scale the rows and store them through a layout.
 
 **For a matrix `x` is not gathered**, whatever its layout: the kernel reads it through its offset and stride.
 **For other shapes `x` is not gathered when its layout is row-major from position `0`** (`Layout.plain`,
-`Host.Ops.rowMajorBuf` of `Host/GemmFast.lean`); another layout of `x` is gathered first, as `Host.Ops.gemvRowsC`
-does.
+`Host.Ops.rowMajorBuf` of `Host/GemmFast.lean`); another layout of `x` is gathered first.
 
 The launches run the C with 64-bit integers (`Host.Compiled.runAt`), from which the C compiler makes the `16`
 loads of a block of consecutive entries vector loads.

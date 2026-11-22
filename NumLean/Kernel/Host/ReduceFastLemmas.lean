@@ -9,7 +9,7 @@ public import NumLean.Kernel.Host.ReduceFast
 
 `Host.Lemmas.getD_axesIntsArr`: the integers read from the array are the integers.
 
-`Host.Ops.Lemmas.sumC_eq`, `dotC_eq`, `gemvRowsC_eq`, `gemvNewC_eq`, `gemvC_eq`: an operation of
+`Host.Ops.Lemmas.sumC_eq`, `dotC_eq`: an operation of
 `Host/ReduceFast.lean`, for any codes, is the operation of `Ops/ReduceChunk.lean` it copies, through any instance
 of `KernelOps R`. So the theorems of `Ops/ReduceChunkLemmas.lean` (the entries in every model, the equality with
 NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for the
@@ -79,41 +79,5 @@ theorem Lemmas.dotC_eq (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layou
   Lemmas.dotRun_eq C xs ys _ _ _ _ (Host.Lemmas.getD_axesIntsArr _ _) zero1
 
 end
-
-variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
-
-/-- The compiled launch of the rows is the launch of the kernel, for integers given by any equal function. -/
-theorem Lemmas.gemvRun_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (gx : R^[xn]) (r K G : Nat)
-    (f g : Nat → Int) (hfg : f = g) (zero : R^[G]) :
-    C.gemvChunkN4.run r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [G] zero
-        (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G)
-      = (gemvChunkN4 r).run ((K : Int), Env.ints g _) (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, ())) [G] zero
-        (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G) := by
-  subst hfg
-  exact Family.Lemmas.run_eq_run _ _ _ _ _ _ _
-
-/-- The compiled `gemvRowsC` is `Ops.gemvRowsC`. -/
-theorem Lemmas.gemvRowsC_eq (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
-    gemvRowsC L C A amap x xmap zero = KernelLang.Ops.gemvRowsC A amap x xmap zero := by
-  unfold gemvRowsC
-  rw [Lemmas.gather_eq]
-  exact Lemmas.gemvRun_eq C A _ _ _ _ _ _ ((Host.Lemmas.getD_axesIntsArr _ _).trans (Host.Lemmas.ints1_eq amap)) zero
-
-/-- The compiled `gemvNewC` is `Ops.gemvNewC`. -/
-theorem Lemmas.gemvNewC_eq (L : LibCodes R) (C : ChunkCodes R) {an xn : Nat} (alpha : R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) :
-    gemvNewC L C alpha A amap x xmap zero = KernelLang.Ops.gemvNewC alpha A amap x xmap zero := by
-  unfold gemvNewC KernelLang.Ops.gemvNewC
-  rw [Lemmas.scalAll_eq, Lemmas.gemvRowsC_eq]
-
-/-- The compiled `gemvC` is `Ops.gemvC`. -/
-theorem Lemmas.gemvC_eq (L : LibCodes R) (C : ChunkCodes R) {an xn yn : Nat} (alpha : R) (beta : Option R)
-    (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) :
-    gemvC L C alpha beta A amap x xmap y ymap hy zero
-      = KernelLang.Ops.gemvC alpha beta A amap x xmap y ymap hy zero := by
-  unfold gemvC KernelLang.Ops.gemvC
-  rw [Lemmas.scatterOpt_eq, Lemmas.gemvNewC_eq]
 
 end NumLean.KernelLang.Host.Ops
