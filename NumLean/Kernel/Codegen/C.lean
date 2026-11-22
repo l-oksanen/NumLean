@@ -61,8 +61,8 @@ inductive Ty where
   | int
   /-- The unsigned integer of the width of `int` (`U`): integer arithmetic goes through it, so that it wraps. -/
   | uns
-  /-- The signed integer of the index arithmetic of the code without bounds tests (`P`): `ptrdiff_t` on the host,
-  `I` on a device. There every integer of the semantics fits the width of the launch, so its arithmetic is plain
+  /-- The signed integer of the index arithmetic of the host's code without bounds tests (`P`): `ptrdiff_t`.
+  There every integer of the semantics fits the width of the launch, so its arithmetic is plain
   signed arithmetic, which a C compiler may vectorise. -/
   | pdiff
   /-- A signed machine integer of 32 or 64 bits: the storage of a buffer of integers. -/

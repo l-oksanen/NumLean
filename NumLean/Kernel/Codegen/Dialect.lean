@@ -18,8 +18,8 @@ helper (`C.Helper`) is written, and whether helper functions can be defined befo
   helper is a statement expression in place, which evaluates each argument once.
 
 Both dialects define the type names `T` (the real), `I` and `U` (the integer of the launch and its unsigned
-type), `P` (the integer of the index arithmetic of the code without bounds tests: `ptrdiff_t` on the host, `I` on
-a device), `uint` and `ulong`: the templates of the primitives of `Lib/` are written with them.
+type), `P` on the host (the integer of the index arithmetic of the code without bounds tests: `ptrdiff_t`),
+`uint` and `ulong`: the templates of the primitives of `Lib/` are written with them.
 
 `Dialect.Piece` is a piece of the text of a helper: verbatim text, or the argument number `i`. There are no
 theorems.
@@ -144,7 +144,7 @@ def openCL : Dialect where
     | .f64 => "double"
   sint b := if b then "long" else "int"
   uint b := if b then "ulong" else "uint"
-  -- a device computes indices at the width of the launch (64-bit integer arithmetic is slow on a GPU)
+  -- not used: a device keeps the wrap of the integers (`Cfg.pidx`)
   pdiff b := if b then "long" else "int"
   bool := "bool"
   litTrue := "true"
@@ -171,7 +171,6 @@ def openCL : Dialect where
 typedef {match p with | .f32 => "float" | .f64 => "double"} T;
 typedef {i} I;
 typedef {u} U;
-typedef I P;
 static T k_opq(T x) \{ volatile T v = x; return v; }
 static T k_max(T a, T b) \{ return isnan(b) ? b : (a < b ? b : a); }
 static T k_min(T a, T b) \{ return isnan(b) ? b : (b < a ? b : a); }

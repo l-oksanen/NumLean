@@ -27,10 +27,11 @@ Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`)
 
 **The specification is `IR/Eval.lean` and `IR/Prog.lean`.** The lowering follows it construct by construct:
 
-* integers are machine integers of the width chosen when the tree is printed. In the code with bounds tests
-  `+ - *` and unary `-` go through the unsigned type, so nothing is undefined in C whatever the launch; in the
-  code without bounds tests (the copy under `all_in`) they are **plain signed arithmetic at the index type `P`**
-  (`ptrdiff_t` on the host, the integer of the launch on a device), which a C compiler may vectorise: that copy
+* integers are machine integers of the width chosen when the tree is printed. `+ - *` and unary `-` go through
+  the unsigned type, so nothing is undefined in C whatever the launch, except in the host's code without bounds
+  tests (the copy under `all_in`, `Cfg.pidx`): there they are **plain signed arithmetic at the index type `P`**
+  (`ptrdiff_t`), which a C compiler may vectorise (on a device the wrap is kept: NVIDIA's compiler made the
+  `128²` tile of `gemmRegB` 12 % slower at `1024³` with plain signed `int`): that copy
   runs only for launches whose integers fit the width (`Kernel.bound` bounds every integer of the kernel, of
   every branch, and the scalar positions a backend forms), so no operation of it overflows `P` either. The
   quotient and the remainder are the helpers `idiv`/`imod` (`a / 0 = 0`, `a % 0 = a`, toward zero), or C's
@@ -159,6 +160,9 @@ structure Cfg where
   tests : Bool
   /-- A vector load of 2, 4, 8 or 16 scalars without a test is one load of a device vector. -/
   vecLoad : Bool := false
+  /-- The integer arithmetic is plain signed arithmetic at the index type `P` (the host's copy without bounds
+  tests), not the wrap through `U`. -/
+  pidx : Bool := false
   /-- The position of the group in the launch. -/
   gid : C.Expr := .var "gid" .int
   /-- `some r`: the indices of the group along `r` axes of the grid are the variables `g0`, …; otherwise an
@@ -311,7 +315,7 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     | .div => .bin .div a' b'
     | .min => .call .rmin .real [a', b']
     | .max => .call .rmax .real [a', b']
-  | _, .ineg a => if c.tests then isub (.atom (.litInt 0 .int)) (expr c 0 a) else .un .neg (toP (expr c 0 a))
+  | _, .ineg a => if c.pidx then .un .neg (toP (expr c 0 a)) else isub (.atom (.litInt 0 .int)) (expr c 0 a)
   -- an integer made of literals is its value
   | _, .ibin op a b =>
     match (Expr.ibin op a b).constInt? with
@@ -324,9 +328,9 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
         | some n => n != 0 && n != -1
         | none => false
       match op with
-      | .add => if c.tests then iadd a' b' else pbin .add a' b'
-      | .sub => if c.tests then isub a' b' else pbin .sub a' b'
-      | .mul => if c.tests then imul a' b' else pbin .mul a' b'
+      | .add => if c.pidx then pbin .add a' b' else iadd a' b'
+      | .sub => if c.pidx then pbin .sub a' b' else isub a' b'
+      | .mul => if c.pidx then pbin .mul a' b' else imul a' b'
       | .div => if plain then .bin .div a' b' else .call .idiv .int [a', b']
       | .mod => if plain then .bin .mod a' b' else .call .imod .int [a', b']
       | .min => .call .imin .int [a', b']
@@ -752,6 +756,8 @@ structure KCfg where
   istore : List (Nat × Bool)
   tests : Bool
   vecLoad : Bool
+  /-- Plain signed index arithmetic at `P` (`Cfg.pidx`). -/
+  pidx : Bool := false
   /-- The address space of the shared arrays. -/
   space : C.Space
   grid : Option Nat
@@ -764,7 +770,7 @@ local index, the counters `u<d-1>`, …, `u0` (the innermost first), then the ke
 arrays, then the kernel's. -/
 def KCfg.step (K : KCfg) (d n : Nat) : Cfg :=
   let nl := K.k.shared.length
-  { tests := K.tests, vecLoad := K.vecLoad, grid := K.grid, npriv := n, item := K.item
+  { tests := K.tests, vecLoad := K.vecLoad, pidx := K.pidx, grid := K.grid, npriv := n, item := K.item
     param := fun i ty =>
       if i == 0 then K.lid else if i < 1 + d then .var s!"u{d - 1 - (i - 1)}" .int else .var (paramName (i - 1 - d)) ty
     bufs := fun a => if a < nl then sharedRef K.k K.space a else inputRef K.k K.istore (a - nl)
@@ -773,7 +779,7 @@ def KCfg.step (K : KCfg) (d n : Nat) : Cfg :=
 /-- The configuration of a bound of a loop of the group, inside `d` such loops: the counters and the kernel's
 parameters; the kernel's buffers. -/
 def KCfg.uniform (K : KCfg) (d : Nat) : Cfg :=
-  { tests := K.tests, vecLoad := K.vecLoad, grid := K.grid
+  { tests := K.tests, vecLoad := K.vecLoad, pidx := K.pidx, grid := K.grid
     param := fun i ty => if i < d then .var s!"u{d - 1 - i}" .int else .var (paramName (i - d)) ty
     bufs := fun a => inputRef K.k K.istore a
     outs := fun a => (outputRef a, false) }
@@ -819,7 +825,7 @@ def hostGroup (k : Kernel) (istore : List (Nat × Bool)) (tests : Bool) : C.Stmt
   let single := k.lsize == 1
   let p := C.Expr.var "p" .int
   let K : KCfg :=
-    { k := k, istore := istore, tests := tests, vecLoad := false, space := .priv, grid := gridRank k
+    { k := k, istore := istore, tests := tests, vecLoad := false, pidx := !tests, space := .priv, grid := gridRank k
       lid := if single then C.Expr.int 0 else p, item := if single then none else some p }
   let sharedDecls := k.shared.zipIdx.map fun (τ, a) =>
     C.Stmt.decl false .priv (sharedElem τ) s!"s{a}" [max (k.ssize.getD a 0 * τ.width) 1] .zero
