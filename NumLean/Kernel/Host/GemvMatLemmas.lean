@@ -19,7 +19,7 @@ for any codes, is the operation in the order of the host of `Ops/Gemv.lean`, thr
   `gemvNewByChunks`, `gemvByChunks` are `Ops.gemvRowsByChunks`, `Ops.gemvNewByChunks`, `Ops.gemvByChunks`.
 
 So the theorems of `Ops/GemvLemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps`
-over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for them.
+over the reals) and the rounding bounds of `Ring/RoundingLemmas.lean` hold for them.
 -/
 
 @[expose] public section

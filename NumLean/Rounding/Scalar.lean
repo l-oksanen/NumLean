@@ -43,6 +43,10 @@ by at most `u|ac| + (2u + u²)|bd| + (2 + u) η`. The norm-form constants of the
 named here: a complex product errs by at most `cmulRelErr R * ‖z̃‖ ‖w̃‖ + cmulAbsErr R`, and a loop of
 `N` complex products by the underflow term `cdotAbsErr R N`.
 
+`AddZeroExact R`: a finite sum with an operand of value `0` has the value of the other operand.
+It is not a law of `LawfulRoundingROps` (which has it for the literal `0` on the left only); it
+holds for IEEE floats and for the exact models, and the bounds of padded reductions assume it.
+
 The derived lemmas (nonnegativity of the constants, the floor and cell-index facts, the exact
 model's `u = η = 0`, the componentwise loops of complex values) and the generic instance
 `LawfulROps.toLawfulRoundingROps` are in `NumLean/Rounding/ScalarLemmas.lean`.
@@ -206,6 +210,17 @@ theorem toReal_sub_eq_mul_one_add {a b : R} (h : ROps.IsFinite (a - b)) :
   isRoundingModel.toReal_sub_eq_mul_one_add h
 
 end LawfulRoundingROps
+
+/-- **Adding a zero is exact**: a finite sum `a + b` with an operand of value `0` has the value of
+the other operand. It holds for IEEE floats (`x + ±0 = x`, and `±0 + ±0` is a zero:
+`AddZeroExact.of_ieeeBinary`, `NumLean/Rounding/ScalarInstances.lean`) and wherever every addition
+is exact (`AddZeroExact.of_unitRoundoff_eq_zero`, `NumLean/Rounding/ScalarLemmas.lean`).
+`LawfulRoundingROps` has it for the literal `0` on the left only (`toReal_zero_add`). It is the
+hypothesis of the rounding bounds of a padded reduction, which adds zeros where there are fewer
+entries than lanes (the kernels of `NumLean/Kernel/`). -/
+def AddZeroExact (R : Type u) [ROps R] [ToReal R] : Prop :=
+  ∀ a b : R, ROps.IsFinite (a + b) →
+    (toReal a = 0 → toReal (a + b) = toReal b) ∧ (toReal b = 0 → toReal (a + b) = toReal a)
 
 /-- The rounding laws of complex multiplication on a complex scalar `K` over `R`, componentwise
 through `re`/`im`: finiteness of the parts and the error bounds of `re (z * w)` and `im (z * w)`,

@@ -48,7 +48,8 @@ are not those of the generic instance bit for bit. The theorems are in `Ring/Ten
 namespace `KernelLang.Lemmas`: over `ℝ` the structure is equal to every lawful `TensorRingOps`
 (`tensorRingOpsOfKernels_real_eq`), so `LawfulTensorRingOps` holds there, and the rounding laws
 `LawfulRoundingTensorRingOps` hold for it on floats (`lawfulRoundingTensorRingOps`, with the hypothesis
-`AddZeroExact` of `Ring/ReduceBound.lean`, which IEEE floats satisfy).
+`AddZeroExact` of `NumLean/Rounding/Scalar.lean`, which IEEE floats satisfy), field by field from the bounds of the
+operations (`Ring/RoundingLemmas.lean`).
 -/
 
 @[expose] public section

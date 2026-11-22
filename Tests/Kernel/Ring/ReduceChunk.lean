@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.RingLemmas
-public import NumLean.Kernel.Ring.ReduceChunkLemmas
+public import NumLean.Kernel.Ring.RoundingLemmas
 
 /-!
 # `TensorRingOps` with the reductions in the order of the host: the axioms
@@ -14,8 +14,8 @@ public import NumLean.Kernel.Ring.ReduceChunkLemmas
 |---|---|
 | `tensorSum` | `Ops.sumByChunks`, entry `0` of the result |
 | `tensorDot` | `Ops.dotByChunks`, entry `0` of the result |
-| `tensorGemv` | `Ops.gemvByChunksRef` |
-| `tensorGemvNew` | `Ops.gemvNewByChunksRef` |
+| `tensorGemv` | `Ops.gemvByChunks` |
+| `tensorGemvNew` | `Ops.gemvNewByChunks` |
 
 Its theorems are in `NumLean/Kernel/Host/RingLemmas.lean`: over `ℝ` it is every lawful `TensorRingOps`
 (`Host.Lemmas.tensorRingOpsModel_real_eq`), and `LawfulRoundingTensorRingOps` holds for it

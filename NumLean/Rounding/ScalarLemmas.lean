@@ -13,7 +13,8 @@ public import NumLean.Scalar.RCOpsLemmas
 
 The lemmas derived from the laws of `NumLean/Rounding/Scalar.lean`: nonnegativity of `unitRoundoff`,
 `underflowBound`, `γ`, the gemv underflow term and the complex constants; the floor, cell-index and
-square-root consequences of the rounding family; the exact model (`LawfulROps`) has `u = η = 0`
+square-root consequences of the rounding family; adding a zero is exact where every addition is
+(`AddZeroExact.of_unitRoundoff_eq_zero`); the exact model (`LawfulROps`) has `u = η = 0`
 (`LawfulROps.unitRoundoff_eq_zero`, …); the instance `LawfulROps.toLawfulRoundingROps`; and the
 componentwise loops and conjugation of complex values (`LawfulRoundingRCOps.re_foldl_add`, …).
 -/
@@ -102,6 +103,18 @@ theorem toReal_sqrt_sub_sqrt_le {s : R} {s₀ γ D : ℝ} (hs₀ : 0 ≤ s₀) (
   nlinarith
 
 end LawfulRoundingROps
+
+/-- **Adding a zero is exact where every addition is**: a scalar with unit roundoff `0` (the exact
+models). -/
+theorem AddZeroExact.of_unitRoundoff_eq_zero {R : Type u} [ROps R] [ToReal R] [LawfulRoundingROps R]
+    (hu : unitRoundoff R = 0) : AddZeroExact R := by
+  intro a b h
+  have e := LawfulRoundingROps.add_error_le h
+  rw [hu, zero_mul] at e
+  have e' : toReal (a + b) = toReal a + toReal b := by
+    have := abs_nonpos_iff.mp e
+    linarith
+  exact ⟨fun h0 => by rw [e', h0, zero_add], fun h0 => by rw [e', h0, add_zero]⟩
 
 namespace LawfulROps
 

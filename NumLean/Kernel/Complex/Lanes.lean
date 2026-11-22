@@ -27,9 +27,9 @@ host uses and which stays as it is.
 | `tensorAxpySelf` | `caxpySelfR` | 2 |
 | `tensorGer` | `cgerR` | 4 |
 
-The number of groups of a reduction is `reduceGroups` (`Ring/TensorRingOps.lean`: a group of `2 ^ 8` lanes for
-every `2 ^ 14` entries, at least `1` and at most `64`), so what is added to what is fixed by the number of entries
-and the result does not depend on the device.
+The number of groups of a reduction is `reduceGroups n` (`Ring/TensorRingOps.lean`: `1` below `2 ^ 14` entries,
+else `min 1024 (max 64 (n / 2 ^ 13))`), so what is added to what is fixed by the number of entries and the result
+does not depend on the device.
 
 **What it satisfies.** The reductions and the matrix-vector product reorder their sums, so on floats the
 structure does not satisfy `LawfulTensorRingOps` (the matrix products do not reorder: every entry is the left fold

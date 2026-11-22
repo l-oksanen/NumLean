@@ -14,7 +14,7 @@ public import NumLean.Kernel.Ops.Reduce
 The fresh product `alpha * A x`, row-major over `rows`, of a matrix given by a layout over `rows x cols` and a
 vector given by a layout over `cols`, the two groups of axes shapes of **any rank** (`tensorGemvNew`), and
 `y := alpha A x + beta y` through a layout of `y` (`tensorGemv`, without the conjugation flag). Two strategies,
-which add in different orders (both have the rounding bounds of the class, `Ring/`):
+which add in different orders (both have the rounding bounds of the class, `Ring/RoundingLemmas.lean`):
 
 | operation | strategy | who runs it |
 |---|---|---|

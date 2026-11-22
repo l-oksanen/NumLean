@@ -1,16 +1,30 @@
 module
 
-public import NumLean.Kernel.Ring.ReduceBound
+public import NumLean.Rounding.Scalar
+public import NumLean.Mathlib.Rounding.Gamma
+public import NumLean.Mathlib.Rounding.Loop
 
 /-!
-# The invariants of a padded reduction are kept by an addition
+# The invariants of a padded reduction
 
-Real analysis, for `Ring/Internal/Reduce.lean`:
+The reductions of the kernels (`NumLean/Kernel/Lib/Reduce.lean`, `Lib/ReduceChunk.lean`) add lane sums by a halving
+tree whatever the number of entries: with few entries most lanes are empty, and the tree adds zeros. A computed
+value goes through more additions than there are entries, so the bound `γ (N - 1)` of
+`LawfulRoundingTensorRingOps.tensorSum_error_le` needs that adding a zero is exact (`AddZeroExact`,
+`NumLean/Rounding/Scalar.lean`), and the count of entries of a subtree, not its depth, bounds the number of its
+roundings. The invariants that carry this, real analysis, in the namespace `Reduce.Internal`:
 
-* `Reduce.Internal.SumBound.add`, `DotBound.add`: an addition `s` of `s₁` and `s₂` that errs by `u |s₁ + s₂|`,
-  and is exact when an operand is `0`, keeps the invariant, with the counts added;
-* `SumBound.zero`, `SumBound.leaf`, `DotBound.zero`: no entry, one entry;
-* `SumBound.addClosed`, `DotBound.addClosed`: the two families are `AddClosed`.
+* `SumBound u m s S T`: the invariant of a sum of `m` entries, computed `s`, exact `S`, with `T` the sum of the
+  absolute values: `|s - S| ≤ γ (m - 1) T`, and all of them `0` when there is no entry;
+* `DotBound u η m s S T`: the invariant of a fused sum of `m` products: `|s - S| ≤ γ m T + loopUnderflow u η m`;
+* `AddClosed u P`: a family of invariants kept by an addition that errs by `u |s₁ + s₂|` and is exact when an
+  operand is `0`;
+* `SumBound.add`, `DotBound.add`: an addition keeps the invariant, with the counts added; `SumBound.zero`,
+  `SumBound.leaf`, `DotBound.zero`: no entry, one entry; `SumBound.addClosed`, `DotBound.addClosed`: the two
+  families are `AddClosed`.
+
+The lanes, the tree and the launches keep them (`Ring/Internal/Reduce.lean`); the complex lane reductions reuse
+`AddClosed` (`Complex/Internal/LanesBound.lean`).
 -/
 
 @[expose] public section
@@ -18,6 +32,29 @@ Real analysis, for `Ring/Internal/Reduce.lean`:
 namespace NumLean.KernelLang.Reduce.Internal
 
 open NumLean.Rounding
+
+/-- The invariant of a computed sum `s` of `m` entries with the exact sum `S` and the sum `T` of the absolute
+values: `|s - S| ≤ γ (m - 1) T` (whenever `(m - 1) u < 1`), `|S| ≤ T`, and with no entry all three are `0`. -/
+def SumBound (u : ℝ) (m : ℕ) (s S T : ℝ) : Prop :=
+  (m = 0 → s = 0 ∧ S = 0 ∧ T = 0) ∧ |S| ≤ T ∧ (GammaValid u (m - 1) → |s - S| ≤ gamma u (m - 1) * T)
+
+/-- The invariant of a computed fused sum `s` of `m` products with the exact sum `S` and the sum `T` of the
+absolute values: `|s - S| ≤ γ m T + (1 + γ (m - 1)) m η` (whenever `m u < 1`), `|S| ≤ T`, and with no product all
+three are `0`. -/
+def DotBound (u η : ℝ) (m : ℕ) (s S T : ℝ) : Prop :=
+  (m = 0 → s = 0 ∧ S = 0 ∧ T = 0) ∧ |S| ≤ T ∧ (GammaValid u m → |s - S| ≤ gamma u m * T + loopUnderflow u η m)
+
+/-- A family of invariants `P m s S T` (a count, a computed value, its exact value, the sum of the absolute values)
+that holds for nothing and is kept by an addition `s` of `s₁` and `s₂` that errs by `u |s₁ + s₂|` and is exact
+when an operand is `0`: the counts, the exact values and the sums add. `SumBound u` and `DotBound u η` are such
+families (`SumBound.addClosed`, `DotBound.addClosed`). -/
+structure AddClosed (u : ℝ) (P : ℕ → ℝ → ℝ → ℝ → Prop) : Prop where
+  /-- Nothing added. -/
+  zero : P 0 0 0 0
+  /-- An addition: the counts add. -/
+  add : ∀ {m₁ m₂ : ℕ} {s₁ s₂ s S₁ S₂ T₁ T₂ : ℝ}, P m₁ s₁ S₁ T₁ → P m₂ s₂ S₂ T₂ →
+    |s - (s₁ + s₂)| ≤ u * |s₁ + s₂| → (s₁ = 0 → s = s₂) → (s₂ = 0 → s = s₁) →
+    P (m₁ + m₂) s (S₁ + S₂) (T₁ + T₂)
 
 variable {u η : ℝ}
 

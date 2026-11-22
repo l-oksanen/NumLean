@@ -5,8 +5,7 @@ public import NumLean.Kernel.Complex.Internal.LanesGemmOps
 public import NumLean.Kernel.Complex.Internal.LanesRounding
 public import NumLean.Kernel.Complex.Lanes
 public import NumLean.Kernel.Host.Internal.ComplexRing
-public import NumLean.Kernel.Ring.Internal.AddZeroExact
-public import NumLean.Kernel.Ring.Internal.Lawful
+public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Scalar.RealLemmas
@@ -60,9 +59,9 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) :
   have L := lawfulRoundingComplexTensorRingOps_exact (R := R) (K := K) (Ks := Ks)
   letI : TensorRingOps Ks K := tensorRingOpsLanes (R := R)
   { tensorSum_error_le := fun {_ _ shape} xs xmap =>
-      Ops.Lemmas.csumL_error_le h0 _ (Internal.reduceGroups_pos shape.numel) xs xmap
+      Ops.Lemmas.csumL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap
     tensorDot_error_le := fun {_ _ _ shape} xs xmap ys ymap =>
-      Ops.Lemmas.cdotL_error_le h0 _ (Internal.reduceGroups_pos shape.numel) xs xmap ys ymap
+      Ops.Lemmas.cdotL_error_le h0 _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap ys ymap
     tensorScal_error_le := fun a xs xmap hxmap i => L.tensorScal_error_le a xs xmap hxmap i
     tensorMul_error_le := fun xs xmap ys ymap hymap i => L.tensorMul_error_le xs xmap ys ymap hymap i
     tensorAxpy_error_le := fun a xs xmap ys ymap hymap i => L.tensorAxpy_error_le a xs xmap ys ymap hymap i
@@ -103,7 +102,7 @@ variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps �
 
 /-- Adding a zero is exact over `ℝ`. -/
 theorem addZeroExact_real : AddZeroExact ℝ :=
-  KernelLang.Internal.addZeroExact_of_unitRoundoff_eq_zero unitRoundoff_real
+  AddZeroExact.of_unitRoundoff_eq_zero unitRoundoff_real
 
 /-- Every complex number is finite. -/
 theorem isFinite_complex (z : ℂ) : RCOps.IsFinite z := ⟨LawfulROps.isFinite _, LawfulROps.isFinite _⟩
@@ -206,7 +205,7 @@ theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTenso
     (tensorRingOpsLanes (R := ℝ) : TensorRingOps Ks ℂ) = inst := by
   refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap
-    exact Ops.Internal.csumL_eq_tensorSum _ (KernelLang.Internal.reduceGroups_pos shape.numel) xs xmap
+    exact Ops.Internal.csumL_eq_tensorSum _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap
   · funext r m n shape a xs xmap ys ymap hymap
     exact Ops.Lemmas.caxpyR_eq_tensorAxpy a xs xmap ys ymap hymap
   · funext r n shape a data srcMap dstMap hdst h
@@ -214,7 +213,7 @@ theorem tensorRingOpsLanes_complex_eq [inst : TensorRingOps Ks ℂ] [LawfulTenso
   · funext r n shape a xs xmap hxmap
     exact Ops.Lemmas.cscalR_eq_tensorScal a xs xmap hxmap
   · funext r m n shape xs xmap ys ymap
-    exact Ops.Internal.cdotL_eq_tensorDot _ (KernelLang.Internal.reduceGroups_pos shape.numel) xs xmap ys ymap
+    exact Ops.Internal.cdotL_eq_tensorDot _ (KernelLang.Lemmas.reduceGroups_pos shape.numel) xs xmap ys ymap
   · funext r m n shape xs xmap ys ymap hymap
     exact Ops.Lemmas.cmulR_eq_tensorMul xs xmap ys ymap hymap
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap

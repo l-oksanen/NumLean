@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Kernel.Complex.Lib.Lanes
-public import NumLean.Kernel.Ring.ReduceBound
 public import NumLean.Rounding.Scalar
 
 /-!
@@ -9,7 +8,7 @@ public import NumLean.Rounding.Scalar
 
 The complex lane reductions (`Complex/Lib/Lanes.lean`) compute on pairs, part by part: the real part of a sum
 of lanes added by the halving tree is the real tree of the real parts of the lanes. So the error of each part is
-the error of a real padded reduction (`Ring/ReduceBound.lean`), and the bound of the norm follows from the bounds
+the error of a real padded reduction (`Ring/Internal/ReduceBound.lean`), and the bound of the norm follows from the bounds
 of the two parts.
 
 * `Cx.toC p`: **the complex number a pair represents**, `toReal (re p) + toReal (im p) i`;

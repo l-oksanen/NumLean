@@ -41,12 +41,12 @@ info: 'NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real' depends on axioms: [p
 /-- The rounding laws on `Float64` (the tiles for a scalar of 8 bytes), for every `KernelOps Float64`. -/
 example [KernelOps Float64] :
     @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsOfKernels true) :=
-  Lemmas.lawfulRoundingTensorRingOps true Lemmas.addZeroExact_of_ieeeBinary
+  Lemmas.lawfulRoundingTensorRingOps true AddZeroExact.of_ieeeBinary
 
 /-- The rounding laws on `Float32` (the tiles for a scalar of 4 bytes), for every `KernelOps Float32`. -/
 example [KernelOps Float32] :
     @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOpsOfKernels :=
-  Lemmas.lawfulRoundingTensorRingOps (h0 := Lemmas.addZeroExact_of_ieeeBinary)
+  Lemmas.lawfulRoundingTensorRingOps (h0 := AddZeroExact.of_ieeeBinary)
 
 /-- A contiguous slice and a slice with stride `2` behind it do not meet. -/
 theorem slices_disjoint (len : Nat) :

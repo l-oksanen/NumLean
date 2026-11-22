@@ -19,7 +19,7 @@ The theorems about the reductions of `Ops/Reduce.lean`, in the namespace `Ops.Le
 
 The entries of the launches by lanes in every model, and the relation of `sumByLanes` with the two launches of
 the reference form, are in `Ops/Internal/Reduce.lean` (`Ops.Internal.sumByLanes_one`, `sumByLanes_eq_sumRef`,
-`getElem_sumPartialsRef`). The rounding bounds are in `Ring/`.
+`getElem_sumPartialsRef`). The rounding bounds are in `Ring/RoundingLemmas.lean`.
 -/
 
 @[expose] public section

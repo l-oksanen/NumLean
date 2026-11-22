@@ -268,9 +268,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/Update.lean`: `tensorScal` and `tensorMul` through NumLean's layouts of any rank
     - `Kernel/Ops/Internal/`: tier 3, 10 files
   - `Kernel/Ring/`: Ring: `TensorRingOps` from the kernels
-    - `Kernel/Ring/ReduceBound.lean`: The error of a padded reduction: the hypothesis and the invariants
     - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels
-    - `Kernel/Ring/Internal/`: tier 3, 9 files
+    - `Kernel/Ring/Internal/`: tier 3, 6 files
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel

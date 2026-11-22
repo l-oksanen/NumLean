@@ -20,7 +20,7 @@ The theorems about `Cx.tensorRingOpsLanes` (`Complex/Lanes.lean`), in the namesp
   class for `Complex64` on `Buffer Complex64` over `Float64` and for `Complex32` on `Buffer Complex32` over
   `Float32`, for every `KernelOps` of the real scalar (the interpreter, a backend).
 
-The hypothesis `AddZeroExact R` (`Ring/ReduceBound.lean`: a finite sum with an operand of value `0` has the value
+The hypothesis `AddZeroExact R` (`NumLean/Rounding/Scalar.lean`: a finite sum with an operand of value `0` has the value
 of the other operand; IEEE floats and the exact models have it) is needed by the four fields whose kernels add
 `2 ^ 8` lane values per group by a halving tree whatever the number of entries: with few entries most lanes are
 empty and the tree adds zeros.
@@ -38,7 +38,7 @@ with the statement of the field of the class:
 | the five updates | from the exact-order structure (`lawfulRoundingComplexTensorRingOps_exact`): the same operations | `caxpyR`, `cscalR`, `cmulR`, `caxpySelfR`, `cgerR` |
 
 `csumL_error_le` and `cdotL_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
-and of the tree is a real padded reduction (`Cx.Lemmas.re_tree`, `im_tree`), the invariants `Reduce.SumBound` and
+and of the tree is a real padded reduction (`Cx.Lemmas.re_tree`, `im_tree`), the invariants `Reduce.Internal.SumBound` and
 `Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/LanesBoundLemmas.lean`).
 
 ## Exact model
@@ -83,14 +83,14 @@ interpreter, a backend). -/
 theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 Float64 _ _ _ _ _
       (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes KernelLang.Internal.addZeroExact_of_ieeeBinary
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary
 
 /-- **The rounding law of the complex kernels by lanes on `Complex32`**, for every `KernelOps Float32` (the
 interpreter, a backend). -/
 theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float32 _ _ _ _ _
       (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes KernelLang.Internal.addZeroExact_of_ieeeBinary
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary
 
 section Exact
 

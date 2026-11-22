@@ -14,7 +14,7 @@ public import NumLean.Kernel.Run.Tensor
 The sum of the entries of `xs` that the layout `xmap : Layout shape h(n)` selects, and the dot product of the
 entries of two layouts, for **any shape**: the arguments of NumLean's `tensorSum` and `tensorDot`. The result is
 the entry `0` of a tensor of one entry. Two strategies, which add in different orders (on floats they differ in
-the last bits; both have the rounding bounds of the class, `Ring/`):
+the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.lean`):
 
 | operation | strategy | who runs it |
 |---|---|---|

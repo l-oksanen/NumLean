@@ -5,13 +5,19 @@ public import NumLean.Rounding.FusedLemmas
 public import NumLean.Rounding.Interface
 
 /-!
-# The rounding errors of the kernel operations: the updates and the matrix product
+# The rounding errors of the updates
 
 For a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`), the bounds of
-`LawfulRoundingTensorRingOps` for the operations of `NumLean/Kernel/Ops/` whose entries are one expression or one
-fused fold: `scalRef`, `mulRef`, `axpyRef`, `axpySelfRef`, `gerGathered`, `gemmNewRef`, `gemmRef`. Each is the entry of
-the operation in every model (`Ring/Internal/Entries.lean`) and a bound of `NumLean/Rounding/FusedLemmas.lean`.
-`Ring/TensorRingOpsLemmas.lean` lists the theorems.
+`LawfulRoundingTensorRingOps` for the reference forms of the operations of `NumLean/Kernel/Ops/` whose entries are
+one expression: `scalRef_error_le`, `mulRef_error_le`, `axpyRef_error_le`, `axpySelfRef_error_le`,
+`gerGathered_error_le`. Each is the entry of the operation in every model (`Ring/Internal/Entries.lean`) and a bound
+of `NumLean/Rounding/FusedLemmas.lean`.
+
+`newVal_mul_error_le`: the entry a product stores at a destination, `α * acc` or the fused `β * c + α * acc`, for an
+accumulator `acc` with the bound of a fused sum (for `Ring/Internal/RoundingReduce.lean`,
+`Ring/Internal/RoundingGemm.lean`).
+
+The bounds of the operations themselves are in `Ring/RoundingLemmas.lean`.
 -/
 
 @[expose] public section
@@ -127,88 +133,5 @@ theorem newVal_mul_error_le {al acc c : R} (beta : Option R) {N : ℕ} {S T : �
     simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
   | some be =>
     exact Rounding.Lemmas.fma_mul_fused_error_le_of_approx hST hacc hfin hn
-
-variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-
-/-- The value `scatterOpt` gives a destination from the entry `(b, i, j)` of the batched product: the bound of
-`LawfulRoundingTensorRingOps.tensorGemm_error_le`, with `N = ks.numel`. (For `gemmRef_error_le` and
-`gemmNewRef_error_le`.) -/
-theorem newVal_gemmNewRef_error_le {an bn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
-    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (c : R) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
-    let N := ks.numel
-    let u := unitRoundoff R
-    let η := underflowBound R
-    let γ := Rounding.gamma u
-    let out := newVal beta (gemmNewRef alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] c
-    let p := fun k : FinHTuple ks =>
-      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
-    let βc := (beta.map toReal).getD 0 * toReal c
-    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
-        Rounding.gemvUnderflow u η N |toReal alpha| := by
-  intro N u η γ out p βc hfin hn
-  have e : out = _ := congrArg (fun v => newVal beta v c) (getElem_gemmNewRef_idx alpha A amap B bmap b i j)
-  rw [e] at hfin ⊢
-  have key := newVal_mul_error_le beta (Finset.abs_sum_le_sum_abs _ _)
-    (Rounding.Lemmas.fmaSum_zero_approx _ _ ks.numel (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
-  have hS := sum_range_numel ks (fun k => toReal (if h : k < ks.numel then
-      A.atLayout amap (b.prod (i.prod (IndexType.fromFin ⟨k, h⟩))) else 0) * toReal (if h : k < ks.numel then
-      B.atLayout bmap (b.prod ((IndexType.fromFin ⟨k, h⟩ : FinHTuple ks).prod j)) else 0)) p
-    (fun k hk => by simp only [hk, ↓reduceDIte, p])
-  have hT := sum_range_numel ks (fun k => |toReal (if h : k < ks.numel then
-      A.atLayout amap (b.prod (i.prod (IndexType.fromFin ⟨k, h⟩))) else 0) * toReal (if h : k < ks.numel then
-      B.atLayout bmap (b.prod ((IndexType.fromFin ⟨k, h⟩ : FinHTuple ks).prod j)) else 0)|) (fun k => |p k|)
-    (fun k hk => by simp only [hk, ↓reduceDIte, p])
-  rw [hS, hT] at key
-  exact key
-
-/-- `gemmNewRef`: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of the
-index `(b, i, j)`, with `N = ks.numel`. -/
-theorem gemmNewRef_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
-    let N := ks.numel
-    let u := unitRoundoff R
-    let η := underflowBound R
-    let γ := Rounding.gamma u
-    let out := (gemmNewRef alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
-    let p := fun k : FinHTuple ks =>
-      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
-    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
-        Rounding.gemvUnderflow u η N |toReal alpha| := by
-  intro N u η γ out p hfin hn
-  have key := newVal_gemmNewRef_error_le alpha none A amap B bmap (0 : R) b i j hfin hn
-  simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
-
-/-- `gemmRef`: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
-destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
-theorem gemmRef_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
-    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
-    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
-    let N := ks.numel
-    let u := unitRoundoff R
-    let η := underflowBound R
-    let γ := Rounding.gamma u
-    let out := (gemmRef alpha beta A amap B bmap C cmap hc).atLayout cmap (b.prod (i.prod j))
-    let p := fun k : FinHTuple ks =>
-      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
-    let β := (beta.map toReal).getD 0
-    let βc := β * toReal (C.atLayout cmap (b.prod (i.prod j)))
-    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
-    |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
-      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
-        Rounding.gemvUnderflow u η N |toReal alpha| := by
-  intro N u η γ out p β βc hfin hn
-  have e : out = newVal beta (gemmNewRef alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
-      (C.atLayout cmap (b.prod (i.prod j))) := by
-    show (scatterOpt beta (gemmNewRef alpha A amap B bmap) C cmap hc).atLayout cmap (b.prod (i.prod j)) = _
-    rw [atLayout_scatterOpt]
-  rw [e] at hfin ⊢
-  exact newVal_gemmNewRef_error_le alpha beta A amap B bmap _ b i j hfin hn
 
 end NumLean.KernelLang.Ops.Internal

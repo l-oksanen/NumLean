@@ -8,7 +8,8 @@ public import NumLean.Rounding.Internal.IEEE.Binary
 # Exact operations
 
 The exact operations `neg`, `abs`, `max` and `min`, the comparisons, and `isNaN`, stated as the
-corresponding fields of `LawfulRoundingROps`.
+corresponding fields of `LawfulRoundingROps`; and adding a zero is exact
+(`Internal.IEEEBinary.addZeroExact`, the proof of `AddZeroExact.of_ieeeBinary`).
 
 It serves `Rounding/Instances.lean` (through `OfIEEEBinary.lean`).
 -/
@@ -152,5 +153,68 @@ theorem toReal_min {a b : F} (ha : ROps.IsFinite a) (hb : ROps.IsFinite b) :
     exact (min_eq_left (not_lt.mp (fun h' => h ((lt_iff_toReal_lt hb ha).mpr h')))).symm
 
 end IEEEBinary
+
+namespace Internal.IEEEBinary
+
+open Float.Model NumLean.IEEEBinary
+
+/-- A finite unpacked float is not zero. -/
+theorem toReal_finite_ne_zero (s : UnpackedFloat.Sign) (m : ℕ) (e : ℤ) (hm : 0 < m) :
+    (UnpackedFloat.finite s m e hm).toReal ≠ 0 := by
+  have hm' : (m : ℝ) ≠ 0 := by exact_mod_cast hm.ne'
+  have h2 : (2 : ℝ) ^ e ≠ 0 := zpow_ne_zero _ (by norm_num)
+  cases s <;> simp [UnpackedFloat.toReal, UnpackedFloat.Sign.toReal, hm', h2]
+
+/-- **Adding a zero is exact on IEEE floats.** -/
+theorem addZeroExact {F : Type} [ROps F] [IEEEBinary F] : AddZeroExact F := by
+  intro a b h
+  rw [isFinite_iff, unpack_add] at h
+  rw [toReal_def, toReal_def, toReal_def, unpack_add]
+  cases ha : unpack a with
+  | notANumber =>
+    rw [ha] at h
+    simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+  | infinity s =>
+    rw [ha] at h
+    cases hb : unpack b with
+    | infinity s' =>
+      rw [hb] at h
+      simp only [UnpackedFloat.add] at h
+      split at h <;> simp [UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+    | _ =>
+      rw [hb] at h
+      simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+  | zero s =>
+    cases hb : unpack b with
+    | notANumber =>
+      rw [ha, hb] at h
+      simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+    | infinity s' =>
+      rw [ha, hb] at h
+      simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+    | zero s' =>
+      simp only [UnpackedFloat.add]
+      split <;> simp [UnpackedFloat.toReal]
+    | finite s' m e hm =>
+      simp only [UnpackedFloat.add]
+      rw [IEEEBinary.unpack_pack_resign hb s']
+      exact ⟨fun _ => rfl, fun h0 => absurd h0 (toReal_finite_ne_zero s' m e hm)⟩
+  | finite s m e hm =>
+    cases hb : unpack b with
+    | notANumber =>
+      rw [ha, hb] at h
+      simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+    | infinity s' =>
+      rw [ha, hb] at h
+      simp [UnpackedFloat.add, UnpackedFloat.IsFinite, UnpackedFloat.isFinite] at h
+    | zero s' =>
+      simp only [UnpackedFloat.add]
+      rw [IEEEBinary.unpack_pack_resign ha s]
+      exact ⟨fun h0 => absurd h0 (toReal_finite_ne_zero s m e hm), fun _ => rfl⟩
+    | finite s' m' e' hm' =>
+      exact ⟨fun h0 => absurd h0 (toReal_finite_ne_zero s m e hm),
+        fun h0 => absurd h0 (toReal_finite_ne_zero s' m' e' hm')⟩
+
+end Internal.IEEEBinary
 
 end NumLean

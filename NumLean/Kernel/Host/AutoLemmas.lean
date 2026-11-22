@@ -99,11 +99,11 @@ end Real
 /-- **The rounding laws of the size-aware tensor algebra of `Float32`.** -/
 theorem lawfulRoundingTensorRingOpsAuto32 :
     @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOpsAuto32 :=
-  lawfulRoundingTensorRingOpsAuto KernelLang.Lemmas.addZeroExact_of_ieeeBinary choice32 tiles32 chunkCodes32 xcodes32
+  lawfulRoundingTensorRingOpsAuto AddZeroExact.of_ieeeBinary choice32 tiles32 chunkCodes32 xcodes32
 
 /-- **The rounding laws of the size-aware tensor algebra of `Float64`.** -/
 theorem lawfulRoundingTensorRingOpsAuto64 :
     @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ tensorRingOpsAuto64 :=
-  lawfulRoundingTensorRingOpsAuto KernelLang.Lemmas.addZeroExact_of_ieeeBinary choice64 tiles64 chunkCodes64 xcodes64
+  lawfulRoundingTensorRingOpsAuto AddZeroExact.of_ieeeBinary choice64 tiles64 chunkCodes64 xcodes64
 
 end NumLean.KernelLang.Host.Lemmas

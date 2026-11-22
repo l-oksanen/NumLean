@@ -1,6 +1,5 @@
 module
 
-public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ops.AxpyLemmas
 public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ops.GerLemmas
@@ -20,10 +19,8 @@ The entries of the operations of `NumLean/Kernel/Ops/` in every model, in the fo
   `atLayout_scatterOpt`: one expression per entry;
 * `getElem_gemmNewRef_idx`: `alpha` times `Rounding.fmaSum` of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`
   in the row-major order of `k`;
-* `fmaSum_eq`, `entry_eq`: the fused folds of the kernels (`Update.fmaSum`, `Gemm.entry`) are
-  `Rounding.fmaSum … 0`;
-* `sum_range_numel`: a sum over the row-major positions of a shape is the sum over its indices;
-* `KernelLang.Internal.reduceGroups_pos`: the number of groups of the reductions is positive.
+* `fmaSum_eq`: the fused fold of the kernels (`Update.fmaSum`) is `Rounding.fmaSum … 0`;
+* `sum_range_numel`: a sum over the row-major positions of a shape is the sum over its indices.
 -/
 
 @[expose] public section
@@ -37,25 +34,12 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- There is at least one group. -/
-theorem _root_.NumLean.KernelLang.Internal.reduceGroups_pos (n : Nat) : 0 < reduceGroups n := by
-  unfold reduceGroups
-  split
-  · exact Nat.one_pos
-  · exact Nat.lt_min.mpr ⟨by decide, Nat.lt_of_lt_of_le (by decide) (Nat.le_max_left _ _)⟩
-
 /-- The fused fold of the kernels is the fused fold of the rounding theory, from `0`. -/
 theorem fmaSum_eq (f g : Nat → R) : ∀ n : Nat, Update.fmaSum f g n = Rounding.fmaSum f g 0 n
   | 0 => rfl
   | n + 1 => by
     show ROps.fma (f n) (g n) (Update.fmaSum f g n) = ROps.fma (f n) (g n) (Rounding.fmaSum f g 0 n)
     rw [fmaSum_eq f g n]
-
-/-- The entry of a matrix kernel is the fused fold of the rounding theory, from `0`. -/
-theorem entry_eq (A B : BufView R .real) (J K i j n : Nat) :
-    Gemm.entry A B J K i j n
-      = Rounding.fmaSum (fun k => A.read (((i * K + k : Nat) : Int))) (fun k => B.read (((k * J + j : Nat) : Int))) 0 n := by
-  rw [entry_eq_fmaSum, fmaSum_eq]
 
 /-- **The scaled entries of `scalRef`**: `a * xs[xmap i]`. -/
 theorem atLayout_scalRef {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)

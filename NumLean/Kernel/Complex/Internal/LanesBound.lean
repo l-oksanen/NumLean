@@ -108,7 +108,7 @@ theorem ProdBound.add {u κ : ℝ} (hu : 0 ≤ u) (hκ : 0 ≤ κ) {m₁ m₂ : 
   linarith
 
 /-- The invariants of a part of a sum of unfused products are kept by additions. -/
-theorem ProdBound.addClosed {u κ : ℝ} (hu : 0 ≤ u) (hκ : 0 ≤ κ) : Reduce.AddClosed u (ProdBound u κ) :=
+theorem ProdBound.addClosed {u κ : ℝ} (hu : 0 ≤ u) (hκ : 0 ≤ κ) : Reduce.Internal.AddClosed u (ProdBound u κ) :=
   ⟨ProdBound.zero, fun h₁ h₂ hs hz₁ hz₂ => ProdBound.add hu hκ h₁ h₂ hs hz₁ hz₂⟩
 
 /-! ### The parts of the lanes and of the two launches -/
@@ -183,8 +183,8 @@ theorem im_reduce2 (G : ℕ) (lane : ℕ → SmallTensor R h(2)) :
 /-- **The two launches of a real reduction keep a family of invariants**: lanes with the invariant of their
 entries give the result the invariant of the `n` entries (`Reduce.Internal.groups_bound`, for the second stage
 as a function). -/
-theorem real2_bound {P : ℕ → ℝ → ℝ → ℝ → Prop} (h0 : AddZeroExact R) (hP : Reduce.AddClosed (unitRoundoff R) P)
-    {G : ℕ} (hG : 0 < G) (n : ℕ) (lane : ℕ → R) (c : Int → ℕ) (τS τT : Int → ℝ)
+theorem real2_bound {P : ℕ → ℝ → ℝ → ℝ → Prop} (h0 : AddZeroExact R)
+    (hP : Reduce.Internal.AddClosed (unitRoundoff R) P) {G : ℕ} (hG : 0 < G) (n : ℕ) (lane : ℕ → R) (c : Int → ℕ) (τS τT : Int → ℝ)
     (hlane : ∀ p, p < G * 2 ^ 8 → ROps.IsFinite (lane p) →
       P (∑ k ∈ Finset.range (Reduce.laneCount (n : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int)),
           c ((p : Int) + (k : Int) * ((G * 2 ^ 8 : ℕ) : Int)))

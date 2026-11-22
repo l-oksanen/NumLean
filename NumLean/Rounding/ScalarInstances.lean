@@ -27,7 +27,8 @@ One instance per scalar type:
 
 `LawfulRoundingROps ℝ` is the generic instance `LawfulROps.toLawfulRoundingROps`
 (`NumLean/Rounding/ScalarLemmas.lean`). The headline values `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵` at `Float64`,
-`u = 2⁻²⁴`, `η = 2⁻¹⁵⁰` at `Float32` and `u = η = 0` at `ℝ` are stated here.
+`u = 2⁻²⁴`, `η = 2⁻¹⁵⁰` at `Float32` and `u = η = 0` at `ℝ` are stated here, and that adding a zero is
+exact on IEEE floats (`AddZeroExact.of_ieeeBinary`).
 
 The rounding instances of the tensor algebra are in `Rounding/Instances.lean`, which is above the kernel
 language in the import order (the tensor algebra of the float scalars runs compiled kernels); this file is below
@@ -82,6 +83,11 @@ open NumLean.Float32.Lemmas
 theorem Float32.Lemmas.underflowBound_eq_two_zpow :
     underflowBound Float32 = 2 ^ (-150 : ℤ) :=
   Internal.Float32.underflowBound_eq_two_zpow
+
+/-- **Adding a zero is exact on IEEE floats** (`Float32`, `Float64`): `x + ±0 = x`, and `±0 + ±0` is a
+zero. -/
+theorem AddZeroExact.of_ieeeBinary {F : Type} [ROps F] [IEEEBinary F] : AddZeroExact F :=
+  Internal.IEEEBinary.addZeroExact
 
 theorem unitRoundoff_real : unitRoundoff ℝ = 0 := LawfulROps.unitRoundoff_eq_zero
 

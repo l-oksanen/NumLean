@@ -9,7 +9,7 @@ public import NumLean.Rounding.FusedLemmas
 # The invariants of a padded reduction through the lanes and the halving tree
 
 For a scalar with `LawfulRoundingROps` where adding a zero is exact (`AddZeroExact`), and a family of invariants
-kept by additions (`Reduce.AddClosed`: `SumBound`, `DotBound`):
+kept by additions (`AddClosed`: `SumBound`, `DotBound`, `Ring/Internal/ReduceBound.lean`):
 
 * `add_bound`: an addition of the scalar keeps the invariant;
 * `accSum_bound`, `laneLoop_bound`: the loop of a lane, `acc := acc + rd (p + i P)` from `0`;

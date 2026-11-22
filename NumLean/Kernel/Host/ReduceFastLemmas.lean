@@ -12,7 +12,7 @@ public import NumLean.Kernel.Host.ReduceFast
 `Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`: an operation of
 `Host/ReduceFast.lean`, for any codes, is the operation of `Ops/Reduce.lean` it copies, through any instance
 of `KernelOps R`. So the theorems of `Ops/ReduceLemmas.lean` (the entries in every model, the equality with
-NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/ReduceChunkLemmas.lean` hold for the
+NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/RoundingLemmas.lean` hold for the
 compiled operations.
 -/
 
