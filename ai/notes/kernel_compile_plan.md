@@ -113,8 +113,11 @@ Measurements (same machine, load ~7, median of 21, ns per element, bit-identical
 
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
-2. Phase 2, rest: integer buffers (`LookupMap`) for ht
-   `skinStep`/`boneStep`; the `@[kernel_rewrite]` equation of NumLeanAD's `sum` (in NumLeanAD).
+2. Phase 2, rest: integer buffers (`LookupMap.get`, ht's `pos[corr.get i, j]`, ba's camera gather). Waits on
+   master's plan to store `LookupMap` in `IndexArray` (6fb5d976); the kernel needs the range of the entries
+   (`< n`, from `LookupMap.Valid`) for `Kernel.bound`. ht's `skinStep`/`boneStep` read only tensors and are
+   already in the subset. The `@[kernel_rewrite]` equation of NumLeanAD's `sum` belongs in NumLeanAD.
 3. Phase 3: `SmallTensor` values and outputs (`vofFn`, `.arr` outputs); targets: ba, the ht builders.
-4. `tanh` (and the other `ROps` functions) as IR primitives; other leaf index types (`Idx`, `FinHTuple`).
+4. Done for `tanh` (`Lib.tanh`, `__builtin_tanh` on the host). The other `ROps` functions the same way when
+   needed; other leaf index types (`Idx`, `FinHTuple`).
 5. Phase 4: reverse mode of compiled kernels (with NumLeanAD's pattern kernels).
