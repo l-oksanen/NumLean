@@ -83,6 +83,38 @@ reduction with 1024 groups, and `10 ^ 5` `Float64` with 12 groups was 1.1 times 
 `2 ^ 13` entries, at least 64 and at most 1024 (the hand-written rule). Below `2 ^ 14`
 entries one group: one launch (`sumByLanes`, `dotByLanes`), into a fresh output that it stores entirely.
 
+## 2026-11-23: the second pass
+
+Measured on the same device; the tables of the whole benchmark are in NumLeanOpenCL's
+`ai/notes/kernel_benchmarks.md` ("2026-11-23").
+
+* **The exact loads of `gemmRegB`** (`ex = true`, `Lib/Gemm/RegB.lean`): when every tile of every group is inside
+  its matrices (`Gemm.ExactOK`: `I`, `J`, `K` multiples of the block and of the depth of a tile) the vector loads
+  of the tiles have no condition and the number of tiles of `k` is `K / bk`, so that `Kernel.launchInBounds`
+  bounds every vector by the numbers of the launch and the launch runs `kmain_in` (`Ops.gemmPickD`). The text of
+  the other launches is unchanged. `Float32`, `128²` blocks: 97 against 102 µs at `1024³`, 4.86 against 4.89 ms at
+  `4096³`; `64 x 128` blocks: 109 against 125 µs at `1024³`, 4.83 against 5.05 ms at `4096³` (`--gemm-tiles`;
+  `64 x 128` is not faster than `128²` with single-buffered tiles, so it is not one of the tiles). The remaining
+  gap to the hand-written `gemm_rc` (4.60 ms at `4096³`, 83 µs at `1024³`) is its pipeline: the next tile loaded in
+  registers while the current one is computed, two shared buffers, one barrier per tile; not done.
+* `Expr.constBool?` decides `false && _`, `_ && false`, `true || _`, `_ || true`, and the analysis of the bounds
+  reads `c || d` with `c` decided `false` as `d` (`InBounds.exprSV`, proved with `Expr.Lemmas.eval_of_constBool?`):
+  the flags of a kernel family written as literals (`↑(e1) == 1 || …`) cost neither text nor `all_in`.
+* **`gerS` on two axes**: the work item `(i, j)` of a launch over `I x J` reads its row and column from the device
+  (`Expr.gaxis 2 0`, `gaxis 2 1`): `Float32` ger `2048²`: 35.0 → 20.8 µs (hand-written 30.9), `1024²`: 10.5 → 8.3.
+* **Complex reductions in one launch** (`csumL`, `cdotL`, `Cx.reduceL`): one group below `2 ^ 14` entries is one
+  launch, and the result is the fresh pair read as a complex scalar (`Cx.ofPairs`: on a device a pending scalar on
+  that buffer): 45 → 9–10 µs up to `10^4`, 16–17 µs at `10^5`–`10^6` (two launches; hand-written 15).
+* **Complex `ger` in one launch** (`cgerS`, `Ops.cgerByEntry`, equal to `cgerR` in every model): 36 → 8.5 µs up
+  to `512²`, `Complex32` `2048²` 139 → 29 µs (hand-written 33), `4096²` 677 → 350 µs.
+* **The complex product by tiles**: plain operands are read as they are (`Ops.coperandD`) and the fresh product is
+  launched with the proof that it is stored entirely (`Cx.Tile.Lemmas.covers`, `Kernel.runNewCovered`): one launch
+  for `tensorGemmNew` (was three and a fill). Not done: register blocking of the complex tile.
+
 ## Open
 
-* The complex lane product `cgemmTiled16` still gathers both operands (3–4 launches).
+* The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from
+  `512²` are about 2x the hand-written kernel.
+* `gemmRegB` without the pipeline of `gemm_rc` (see above).
+* The halving tree of the lane reductions has two barriers per level (a step may not read the shared array it
+  stores to): gemv `Float64` `1024²` is 14 µs against 10.5 for the hand-written fused kernel.
