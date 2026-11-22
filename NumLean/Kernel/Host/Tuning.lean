@@ -196,8 +196,9 @@ thread, and its counts are atomic). The dispatches that compare the work with on
   (t.get op cls).variant work
 
 /-- **Whether a call of the method `op` and of the work `work` is below the floor** of the method: the first
-question of a dispatch. Not inlined, the table borrowed (see `Table.floor`). -/
-@[noinline] def Table.below (t : @& Table) (op : Op) (work : @& Nat) : Bool := work < t.floor op
+question of a dispatch: `work < t.floor op` (the lookup written out, so that the dispatch is one call). Not
+inlined, the table borrowed (see `Table.floor`). -/
+@[noinline] def Table.below (t : @& Table) (op : Op) (work : @& Nat) : Bool := work < t.floors.getD op.idx never
 
 /-- **Whether a call runs the generic loop**: its variant is `0`. Not inlined, the table borrowed (see
 `Table.below`). -/
