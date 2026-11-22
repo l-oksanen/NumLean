@@ -30,6 +30,7 @@ public import NumLean.Kernel.Ops.Internal.GemvMat
 public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.GerE
 public import NumLean.Kernel.Ops.Internal.GerRows
+public import NumLean.Kernel.Ops.Internal.Map
 public import NumLean.Kernel.Ops.Internal.Once
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.ReduceChunk
@@ -37,6 +38,8 @@ public import NumLean.Kernel.Ops.Internal.ReduceD
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
 public import NumLean.Kernel.Ops.Internal.Update
+public import NumLean.Kernel.Ops.Map
+public import NumLean.Kernel.Ops.MapLemmas
 public import NumLean.Kernel.Ops.Once
 public import NumLean.Kernel.Ops.OnceLemmas
 public import NumLean.Kernel.Ops.Reduce

@@ -173,6 +173,7 @@ public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.ScatterAdd
+public import Tests.Kernel.Host.Map
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.EvalCompiled
@@ -361,4 +362,5 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.runOps
   unsafe NumLean.Tests.KernelLang.Host.runInPlace
   NumLean.Tests.KernelLang.Host.ScatterAdd.run
+  NumLean.Tests.KernelLang.Host.MapK.run
   IO.println "tests done!"

@@ -46,6 +46,8 @@ public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
+public import NumLean.Kernel.Host.Map
+public import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.ReduceFast
