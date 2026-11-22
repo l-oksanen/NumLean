@@ -89,6 +89,9 @@ The soundness theorems are in `Machine/InBoundsLemmas.lean` (`Kernel.Lemmas.load
 * relations between two integers other than the ones above: a local enters a bound only as itself (not a local
   that may be negative, not a real relation between two locals that are both assigned in a loop), and at most
   three symbolic and three other bounds of a value are kept (`cap`);
+* a bound that is too large a polynomial (`SPoly.small`): an arithmetic operation uses and keeps only the bounds
+  of bounded size (`InBounds.ibin`, `SV.trim`), so that a sequence of squarings does not make the analysis
+  compute with polynomials of exponential size;
 * the quotient of an integer by a polynomial `c` is bounded by a number of the launch only when the dividend is
   below a product of numbers of the launch and `c` is such a product (`SPoly.quotBound`); in a launch in which
   that product is not a multiple of `c` the bound is the quotient rounded up;
@@ -260,8 +263,9 @@ def mulFront (a b : SV) : List SPoly :=
   | some d => (a.qhi.filter (·.1 == d)).map (·.2)
   | none => []
 
-/-- The bounds of a binary integer operation from the bounds of its operands, with the conditions it needs. -/
-def ibin (op : IBin) (a b : SV) (s : St) : Option SV × St :=
+/-- The bounds of a binary integer operation from the bounds of its operands, with the conditions it needs
+(`InBounds.ibin` is this on the bounds of bounded size). -/
+def ibinCore (op : IBin) (a b : SV) (s : St) : Option SV × St :=
   match op with
   | .add => (some { lo := pairs SPoly.add a.lo b.lo, hi := pairs SPoly.add a.hi b.hi, qhi := addQ a b }, s)
   | .sub => (some { lo := pairs SPoly.sub a.lo b.hi, hi := pairs SPoly.sub a.hi b.lo }, s)
@@ -316,6 +320,18 @@ def ibin (op : IBin) (a b : SV) (s : St) : Option SV × St :=
     match upperOfBoth a.hi b.hi with
     | some h => (some { lo := cap (a.lo ++ b.lo), hi := h }, s)
     | none => (none, s)
+
+/-- The bounds of a value that are polynomials of bounded size (`SPoly.small`). -/
+def SV.trim (v : SV) : SV :=
+  { lo := v.lo.filter (·.small), hi := v.hi.filter (·.small), qhi := v.qhi.filter fun p => p.1.small && p.2.small }
+
+/-- **The bounds of a binary integer operation, kept of bounded size**: `ibinCore` on the bounds of the operands
+that are of bounded size, and of its bounds those of bounded size (`SV.trim`). A product doubles the degree of a
+bound and squares its number of terms, so a sequence of squarings would otherwise make bounds of exponential
+size; with fewer bounds less is known, which is always sound. -/
+def ibin (op : IBin) (a b : SV) (s : St) : Option SV × St :=
+  let r := ibinCore op a.trim b.trim s
+  (r.1.map SV.trim, r.2)
 
 /-- The bounds of the `int` variables in scope, innermost first. -/
 abbrev AEnv := List (Option SV)

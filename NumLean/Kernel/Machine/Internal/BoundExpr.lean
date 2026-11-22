@@ -356,19 +356,19 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν gb hb.1)
     obtain ⟨heb, hvb⟩ := hb.2 gb
     cases hra : (exprBound c ρa a acc).1 with
-    | none => rw [hra] at hw; simp [lift2] at hw
+    | none => rw [hra] at hw; simp at hw
     | some va =>
       cases hrb : (exprBound c ρa b (exprBound c ρa a acc).2).1 with
-      | none => rw [hra, hrb] at hw; simp [lift2] at hw
+      | none => rw [hra, hrb] at hw; simp at hw
       | some vb =>
         rw [hra, hrb] at hw
-        simp only [lift2, Option.some.injEq] at hw
-        subst hw
+        simp only [Option.bind_some] at hw
+        obtain rfl := Lemmas.eq_ibin_of_ibinS hw
         have hm := Lemmas.mem_ibin ν op (hva va hra) (hvb vb hrb)
         rw [hea, heb]
         refine ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => ?_⟩
-        simp only [lift2, Option.some.injEq] at hw'
-        exact hw' ▸ hm
+        simp only [Option.bind_some] at hw'
+        exact (Option.some.inj (hw'.symm.trans hw)) ▸ hm
   | rcmp op a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]

@@ -18,6 +18,8 @@ evaluates a polynomial and tests an inequality. This file is the polynomials, an
 * `Bound.Mono`: a monomial, the sorted list of its atoms;
 * `Bound.Poly`: a polynomial with natural coefficients, with `const`, `atom`, `add`, `mul`, the coefficient-wise
   maximum `cmax` (an upper bound of both, since atoms are natural numbers) and the coefficient-wise test `le`;
+  `Poly.small`: a polynomial of bounded size (`maxTerms` terms, degree `maxDegree`, coefficients below
+  `maxCoeff`), the only polynomials the analyses multiply, so that they always end;
 * `Bound.Poly.eval ν p`: the value for the numbers `ν : Atom → Nat` of a launch;
 * `InBounds.SPoly`: a polynomial with integer coefficients, the difference of two `Bound.Poly` (the bounds of the
   analysis of `Machine/InBounds.lean`), with `add`, `sub`, `mul`, `eval`, the evident tests `nonneg` and `le`, and
@@ -135,6 +137,25 @@ def leTerms : List (Mono × Nat) → List (Mono × Nat) → Bool
 /-- Whether `p` is at most `q` coefficient by coefficient. -/
 def le (p q : Poly) : Bool := leTerms p.terms q.terms
 
+/-- The greatest number of terms of a polynomial that the analyses compute with (`Poly.small`). -/
+def maxTerms : Nat := 64
+
+/-- The greatest degree of a monomial that the analyses compute with (`Poly.small`). -/
+def maxDegree : Nat := 16
+
+/-- The bound of the coefficients that the analyses compute with (`Poly.small`): `2 ^ 64`, above every number
+that machine integers hold. -/
+def maxCoeff : Nat := 2 ^ 64
+
+/-- **A polynomial of bounded size**: at most `maxTerms` terms, monomials of degree at most `maxDegree`,
+coefficients below `maxCoeff`. The analyses form a sum or a product only of such polynomials and keep its result
+only when it is such a polynomial again, and otherwise know nothing of the integer (which is always sound). A
+product doubles the degree and squares the number of terms, so without this a loop that multiplies a variable by
+something that depends on it would make the search for an invariant compute with polynomials whose size grows as
+a tower, and a straight sequence of squarings with polynomials of exponential size: the analysis would not end. -/
+def small (p : Poly) : Bool :=
+  decide (p.terms.length ≤ maxTerms) && p.terms.all fun t => decide (t.1.length ≤ maxDegree) && decide (t.2 < maxCoeff)
+
 /-- The value of a monomial for the numbers `ν` of a launch. -/
 def mval (ν : Atom → Nat) (m : Mono) : Nat := (m.map ν).prod
 
@@ -213,6 +234,9 @@ def beq (p q : SPoly) : Bool := p.pos.terms == q.pos.terms && p.neg.terms == q.n
 
 /-- `p ≤ q` evidently: `q - p` has no subtracted term. -/
 def le (p q : SPoly) : Bool := (q.sub p).nonneg
+
+/-- Both parts are of bounded size (`Bound.Poly.small`). -/
+def small (p : SPoly) : Bool := p.pos.small && p.neg.small
 
 /-- The integer the polynomial is, when it has no atom. -/
 def lit? (p : SPoly) : Option Int :=

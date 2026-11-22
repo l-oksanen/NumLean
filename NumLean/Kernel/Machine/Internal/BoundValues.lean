@@ -181,6 +181,16 @@ theorem Lemmas.mem_ibin (op : IBin) {x y : Int} {a b : BV} (hx : BV.Mem ν x a) 
     exact Lemmas.mem_ofItv ν (Range.Lemmas.mem_ibin op (hx.2.2.2 i hi) (hy.2.2.2 j hj))
   · exact Lemmas.mem_ibinMag ν op hx hy
 
+/-- A bound of bounded size of a binary integer operation (`Bound.ibinS`) is its bound `Bound.ibin`. -/
+theorem Lemmas.eq_ibin_of_ibinS {op : IBin} {a b w : BV} (h : ibinS op a b = some w) : w = ibin op a b := by
+  unfold ibinS at h
+  split at h
+  · simp only at h
+    split at h
+    · exact (Option.some.inj h).symm
+    · exact absurd h (by simp)
+  · exact absurd h (by simp)
+
 /-- The negation is described by `BV.neg`. -/
 theorem Lemmas.mem_neg {x : Int} {a : BV} (hx : BV.Mem ν x a) : BV.Mem ν (-x) a.neg := by
   refine ⟨?_, fun t ht => ?_, fun num t ht => ?_, fun i hi => ?_⟩

@@ -17,7 +17,8 @@ The domain of the soundness proof of `Kernel.boundsWhen` (`Machine/InBounds.lean
   launch;
 * `InBounds.St.Good ν pos epos s`: every load and store so far had bounds, and every condition asked so far holds
   in the launch; `Lemmas.need_good`, `Lemmas.ask_good`: what a good state after asking says;
-* `Lemmas.ibin_sound`: the bounds of a binary operation hold of its value, when the state after it is good;
+* `Lemmas.ibin_sound`: the bounds of a binary operation hold of its value, when the state after it is good (from
+  `Lemmas.ibinCore_sound`, the operation on all the bounds, and `Lemmas.holds_trim`);
 * `Lemmas.prune_sound`: the conditions that `prune` keeps imply all of them;
 * `InBounds.IKey.eval`, `InBounds.FactsOK`: the value of a key and the facts that hold in an environment
   (`Lemmas.key?_eval`, `factsOK_cmpFacts`, `holds_tighten`, `factsOK_shift`);
@@ -453,13 +454,13 @@ theorem Lemmas.holds_mulFront {a b : SV} {x y : Int} (hx : a.Holds ν x) (hy : b
 
 /-- **The bounds of a binary integer operation hold of its value**, when the state after it is good; and the
 state before it is good. -/
-theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : Int}
-    (hg : (ibin op a b s).2.Good ν pos epos) (hx : a.Holds ν x) (hy : b.Holds ν y) :
-    s.Good ν pos epos ∧ ∀ v, (ibin op a b s).1 = some v → v.Holds ν (op.eval x y) := by
+theorem Lemmas.ibinCore_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : Int}
+    (hg : (ibinCore op a b s).2.Good ν pos epos) (hx : a.Holds ν x) (hy : b.Holds ν y) :
+    s.Good ν pos epos ∧ ∀ v, (ibinCore op a b s).1 = some v → v.Holds ν (op.eval x y) := by
   cases op
   case add =>
     refine ⟨hg, fun v hv => ?_⟩
-    simp only [ibin, Option.some.injEq] at hv
+    simp only [ibinCore, Option.some.injEq] at hv
     subst hv
     refine ⟨?_, ?_, Lemmas.holds_addQ ν hx hy⟩
     · intro l hl
@@ -472,7 +473,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
       exact Int.add_le_add (hx.2.1 p hp) (hy.2.1 q hq)
   case sub =>
     refine ⟨hg, fun v hv => ?_⟩
-    simp only [ibin, Option.some.injEq] at hv
+    simp only [ibinCore, Option.some.injEq] at hv
     subst hv
     refine Lemmas.holds_mk ν ?_ ?_
     · intro l hl
@@ -484,7 +485,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
       rw [Lemmas.SPoly.eval_sub]
       exact Int.sub_le_sub (hx.2.1 p hp) (hy.1 q hq)
   case mul =>
-    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibin, ha, hb] at hg ⊢
+    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibinCore, ha, hb] at hg ⊢
     · -- no literal: both non-negative
       have g1 := Lemmas.need_good ν pos epos hg
       have y0 := Lemmas.nonneg_of_need ν pos epos hg hy
@@ -538,7 +539,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
   case div =>
     rcases hb : b.lit? with _ | c
     · rcases hbp : b.point? with _ | d
-      · simp only [ibin, hb, hbp] at hg ⊢
+      · simp only [ibinCore, hb, hbp] at hg ⊢
         have g1 := Lemmas.need_good ν pos epos hg
         have y0 := Lemmas.nonneg_of_need ν pos epos hg hy
         have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
@@ -553,7 +554,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
           exact Int.tdiv_nonneg x0 y0
         · intro h hh
           exact Int.le_trans (Int.tdiv_le_self y x0) (hx.2.1 h hh)
-      · simp only [ibin, hb, hbp] at hg ⊢
+      · simp only [ibinCore, hb, hbp] at hg ⊢
         have g1 := Lemmas.need_good ν pos epos hg
         have y0 := Lemmas.nonneg_of_need ν pos epos hg hy
         have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
@@ -582,7 +583,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
     · have hyc := Lemmas.eq_of_lit? ν hb hy
       subst hyc
       by_cases hc0 : 0 ≤ y
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg ⊢
         have x0 := Lemmas.nonneg_of_need ν pos epos hg hx
         refine ⟨Lemmas.good_of_need ν pos epos hg, fun v hv => ?_⟩
         injection hv with hv
@@ -601,7 +602,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
           show 0 ≤ (SPoly.const y).eval ν ∧ (SPoly.const y).eval ν * x.tdiv y ≤ h'.eval ν
           rw [Lemmas.SPoly.eval_const]
           exact ⟨hc0, Int.le_trans (Lemmas.mul_tdiv_le x0 hc0) (hx.2.1 h' hh')⟩
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg ⊢
         exact ⟨hg, fun v hv => by simp at hv⟩
   case mod =>
     have tmod_le : ∀ {u w : Int}, 0 ≤ u → u.tmod w ≤ u := fun {u w} hu => by
@@ -623,18 +624,18 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
         · intro h hh
           exact Int.le_trans (tmod_le x0) (hx.2.1 h hh)
       rcases hbp : b.point? with _ | d
-      · simp only [ibin, hb, hbp] at hg ⊢
+      · simp only [ibinCore, hb, hbp] at hg ⊢
         refine ⟨(plain hg).1, fun v hv => ?_⟩
         injection hv with hv
         subst hv
         exact (plain hg).2
       · rcases hdl : d.launch with _ | _
-        · simp only [ibin, hb, hbp, hdl, Bool.false_eq_true, ↓reduceIte] at hg ⊢
+        · simp only [ibinCore, hb, hbp, hdl, Bool.false_eq_true, ↓reduceIte] at hg ⊢
           refine ⟨(plain hg).1, fun v hv => ?_⟩
           injection hv with hv
           subst hv
           exact (plain hg).2
-        · simp only [ibin, hb, hbp, hdl, ↓reduceIte] at hg ⊢
+        · simp only [ibinCore, hb, hbp, hdl, ↓reduceIte] at hg ⊢
           have g0 := Lemmas.need_good ν pos epos hg
           have g1 := Lemmas.need_good ν pos epos g0.1
           have x0 := Lemmas.nonneg_of_need ν pos epos g1.1 hx
@@ -662,7 +663,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
     · have hyc := Lemmas.eq_of_lit? ν hb hy
       subst hyc
       by_cases hc0 : 0 < y
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg ⊢
         have x0 := Lemmas.nonneg_of_need ν pos epos hg hx
         refine ⟨Lemmas.good_of_need ν pos epos hg, fun v hv => ?_⟩
         injection hv with hv
@@ -682,16 +683,16 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
           · exact Int.le_trans (tmod_le x0) (hx.2.1 h hh)
       · by_cases hc1 : y = 0
         · subst hc1
-          simp only [ibin, hb, hc0, ↓reduceIte] at hg ⊢
+          simp only [ibinCore, hb, hc0, ↓reduceIte] at hg ⊢
           refine ⟨hg, fun v hv => ?_⟩
           injection hv with hv
           subst hv
           simp only [IBin.eval, Int.tmod_zero]
           exact hx
-        · simp only [ibin, hb, hc0, hc1, ↓reduceIte] at hg ⊢
+        · simp only [ibinCore, hb, hc0, hc1, ↓reduceIte] at hg ⊢
           exact ⟨hg, fun v hv => by simp at hv⟩
   case min =>
-    simp only [ibin] at hg ⊢
+    simp only [ibinCore] at hg ⊢
     have hz : (IBin.min.eval x y) = x ∨ (IBin.min.eval x y) = y := by
       simp only [IBin.eval]; split <;> simp
     have hlo := Lemmas.lowerOfBoth_sound ν pos epos hg (z := IBin.min.eval x y)
@@ -706,7 +707,7 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
     · exact Int.le_trans hmx (hx.2.1 h hh)
     · exact Int.le_trans hmy (hy.2.1 h hh)
   case max =>
-    simp only [ibin] at hg ⊢
+    simp only [ibinCore] at hg ⊢
     split
     · rename_i r hr
       simp only [hr] at hg
@@ -727,51 +728,72 @@ theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : 
       exact ⟨hg, fun v hv => by simp at hv⟩
 
 /-- A good state after a binary operation is a good state before it. -/
-theorem Lemmas.ibin_good_before (op : IBin) {a b : SV} {s : St} (hg : (ibin op a b s).2.Good ν pos epos) :
+theorem Lemmas.ibinCore_good_before (op : IBin) {a b : SV} {s : St} (hg : (ibinCore op a b s).2.Good ν pos epos) :
     s.Good ν pos epos := by
   cases op
   case add => exact hg
   case sub => exact hg
   case mul =>
-    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibin, ha, hb] at hg
+    rcases ha : a.lit? with _ | c <;> rcases hb : b.lit? with _ | c' <;> simp only [ibinCore, ha, hb] at hg
     · exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
     · exact hg
     · exact hg
     · exact hg
   case div =>
     rcases hb : b.lit? with _ | c
-    · rcases hbp : b.point? with _ | d <;> simp only [ibin, hb, hbp] at hg <;>
+    · rcases hbp : b.point? with _ | d <;> simp only [ibinCore, hb, hbp] at hg <;>
         exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
     · by_cases hc0 : 0 ≤ c
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg
         exact Lemmas.good_of_need ν pos epos hg
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg
         exact hg
   case mod =>
     rcases hb : b.lit? with _ | c
     · rcases hbp : b.point? with _ | d
-      · simp only [ibin, hb, hbp] at hg
+      · simp only [ibinCore, hb, hbp] at hg
         exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
       · rcases hdl : d.launch with _ | _
-        · simp only [ibin, hb, hbp, hdl, Bool.false_eq_true, ↓reduceIte] at hg
+        · simp only [ibinCore, hb, hbp, hdl, Bool.false_eq_true, ↓reduceIte] at hg
           exact Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg)
-        · simp only [ibin, hb, hbp, hdl, ↓reduceIte] at hg
+        · simp only [ibinCore, hb, hbp, hdl, ↓reduceIte] at hg
           exact Lemmas.good_of_need ν pos epos
             (Lemmas.good_of_need ν pos epos (Lemmas.good_of_need ν pos epos hg))
     · by_cases hc0 : 0 < c
-      · simp only [ibin, hb, hc0, ↓reduceIte] at hg
+      · simp only [ibinCore, hb, hc0, ↓reduceIte] at hg
         exact Lemmas.good_of_need ν pos epos hg
       · by_cases hc1 : c = 0
-        · simp only [ibin, hb, hc1, ↓reduceIte] at hg
+        · simp only [ibinCore, hb, hc1, ↓reduceIte] at hg
           exact hg
-        · simp only [ibin, hb, hc0, hc1, ↓reduceIte] at hg
+        · simp only [ibinCore, hb, hc0, hc1, ↓reduceIte] at hg
           exact hg
   case min =>
-    simp only [ibin] at hg
+    simp only [ibinCore] at hg
     exact Lemmas.lowerOfBoth_good_before ν pos epos hg
   case max =>
-    simp only [ibin] at hg
+    simp only [ibinCore] at hg
     split at hg <;> exact hg
+
+/-- The bounds of a value that are of bounded size describe it. -/
+theorem Lemmas.holds_trim {v : SV} {x : Int} (h : v.Holds ν x) : v.trim.Holds ν x :=
+  ⟨fun l hl => h.1 l (List.mem_filter.mp hl).1, fun u hu => h.2.1 u (List.mem_filter.mp hu).1,
+    fun p hp => h.2.2 p (List.mem_filter.mp hp).1⟩
+
+/-- **The bounds of a binary integer operation of bounded size hold of its value** (`ibin`, from
+`Lemmas.ibinCore_sound`), when the state after it is good; and the state before it is good. -/
+theorem Lemmas.ibin_sound (hν : Coh ν) (op : IBin) {a b : SV} {s : St} {x y : Int}
+    (hg : (ibin op a b s).2.Good ν pos epos) (hx : a.Holds ν x) (hy : b.Holds ν y) :
+    s.Good ν pos epos ∧ ∀ v, (ibin op a b s).1 = some v → v.Holds ν (op.eval x y) := by
+  have h := Lemmas.ibinCore_sound ν pos epos hν op hg (Lemmas.holds_trim ν hx) (Lemmas.holds_trim ν hy)
+  refine ⟨h.1, fun v hv => ?_⟩
+  simp only [ibin, Option.map_eq_some_iff] at hv
+  obtain ⟨w, hw, rfl⟩ := hv
+  exact Lemmas.holds_trim ν (h.2 w hw)
+
+/-- A good state after a binary operation is a good state before it. -/
+theorem Lemmas.ibin_good_before (op : IBin) {a b : SV} {s : St} (hg : (ibin op a b s).2.Good ν pos epos) :
+    s.Good ν pos epos :=
+  Lemmas.ibinCore_good_before ν pos epos op hg
 
 /-- The conditions kept by `pruneFwd` imply all of them. -/
 theorem Lemmas.pruneFwd_sound (cs : List Cond) (h : ∀ c ∈ pruneFwd cs, c.holds ν pos epos = true) :

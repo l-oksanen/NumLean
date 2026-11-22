@@ -81,6 +81,14 @@ by.
 
 A kernel that forms one of these has no polynomial (`Kernel.bound = none`):
 
+* **an integer whose bound is too large a polynomial**: an arithmetic operation is bounded only when the bounds
+  of its operands and its result are of bounded size (`Bound.ibinS`, `Bound.Poly.small`: at most `64` terms, of
+  degree at most `16`, with coefficients and literal intervals below `2 ^ 64`). A product doubles the degree and
+  squares the number of terms, so this is what makes the analysis end quickly on every kernel: in a loop that
+  multiplies a variable by something that depends on it, every round of the search for an invariant would square
+  the bound (`Tests/Kernel/Machine/Ends.lean`). A bound with a coefficient of `2 ^ 64` gives no machine integers
+  anyway;
+
 * an `int` variable that a loop changes otherwise than by adding or subtracting, and for which no invariant is
   found (`x := 2 * x`, `x := x + x`: the step would depend on the variable); a counter that a loop inside the loop
   changes;
@@ -206,6 +214,20 @@ def ibin (op : IBin) (a b : BV) : BV :=
   | some i, some j => .ofItv (Range.ibin op i j)
   | _, _ => ibinMag op a b
 
+/-- A bound of bounded size: its polynomial is `Poly.small` and its literal interval, if any, has a magnitude
+below `Poly.maxCoeff`. -/
+def BV.small (v : BV) : Bool := v.p.small && v.lit.all fun i => decide (i.mag < Poly.maxCoeff)
+
+/-- **The bound of a binary integer operation, kept of bounded size**: `ibin` when both operands and the result
+are `BV.small`, else nothing (no bound). This keeps every polynomial the analysis forms small, so the analysis
+ends quickly whatever the kernel: a loop that multiplies a variable by something that depends on it would
+otherwise double the degree of its bound at every round of the search for an invariant. -/
+def ibinS (op : IBin) (a b : BV) : Option BV :=
+  if a.small && b.small then
+    let r := ibin op a b
+    if r.small then some r else none
+  else none
+
 /-- The loop variable of `for i in [lo:hi]`: the values `lo, …, hi - 1`. From `0` it is below `hi`, so it keeps
 what is known of `hi` as a quotient; between literal intervals it lies in a literal interval. -/
 def loopVar : Option BV → Option BV → Option BV
@@ -303,7 +325,7 @@ def exprBound (c : Launch) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ 
   | _, .ibin op a b, acc =>
     let ra := exprBound c ρ a acc
     let rb := exprBound c ρ b ra.2
-    note (lift2 (ibin op) ra.1 rb.1) rb.2
+    note (ra.1.bind fun x => rb.1.bind (ibinS op x)) rb.2
   | _, .rcmp _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
   | _, .icmp _ a b, acc => (none, (exprBound c ρ b (exprBound c ρ a acc).2).2)
   | _, .not a, acc => (none, (exprBound c ρ a acc).2)

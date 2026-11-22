@@ -190,6 +190,7 @@ public import Tests.Kernel.Host.RingRun
 public import Tests.Kernel.Lib.GemmTile
 public import Tests.Kernel.Machine.BoundAt
 public import Tests.Kernel.Machine.ReduceChunk
+public import Tests.Kernel.Machine.Ends
 public import Tests.Kernel.Ring.ReduceChunk
 public import Tests.Scalar.FloatTensorRingOpsDiamonds
 public import Tests.Scalar.FloatTensorScatterDiamonds
