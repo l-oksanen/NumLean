@@ -44,6 +44,7 @@ public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.Reduce
 public import NumLean.Kernel.Host.Lib.ReduceChunk
+public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.OpsLemmas
@@ -51,6 +52,9 @@ public import NumLean.Kernel.Host.ReduceFast
 public import NumLean.Kernel.Host.ReduceFastLemmas
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.RingLemmas
+public import NumLean.Kernel.Host.ScatterAdd
+public import NumLean.Kernel.Host.ScatterAddCode
+public import NumLean.Kernel.Host.ScatterAddLemmas
 public import NumLean.Kernel.Host.Test
 public import NumLean.Kernel.Host.TestLemmas
 public import NumLean.Kernel.Host.TestText

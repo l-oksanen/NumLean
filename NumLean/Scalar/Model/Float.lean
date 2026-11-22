@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.ComplexAuto
 public import NumLean.Kernel.Host.ComplexAutoLemmas
+public import NumLean.Kernel.Host.ScatterAddCode
 public import NumLean.Scalar.Model
 
 /-!
@@ -29,6 +30,11 @@ dispatch, by the two `@[csimp]` theorems below. The dispatch is equal to the gen
 complex scalars no bit of a result depends on it, and the instance is declared below the kernel language, where
 every module sees the same one. (For `Float64` and `Float32` the dispatch is not equal to the generic instance:
 the compiled kernels fuse and reorder. So there the dispatch is the instance itself, and nothing is replaced.)
+
+**The ordered scatter-add of `Float32` and `Float64`** (`TensorScatterAddOps`, not a parent of the models) is, in the
+same way, the generic instance for the logic and the dispatch `KernelLang.Host.tensorScatterAddOpsAuto32`,
+`tensorScatterAddOpsAuto64` for the code (the `@[csimp]` theorems of `Kernel/Host/ScatterAddCode.lean`, imported
+here so that every program that imports `NumLean` runs it).
 
 Proof obligations kept here, both `@[csimp]` (they must be imported where the code is compiled):
 `Lemmas.instTensorRingOpsBufferComplex64_eq_auto`, `Lemmas.instTensorRingOpsBufferComplex32_eq_auto`.

@@ -3,7 +3,11 @@ module
 public import NumLean.Kernel.Scatter.AccessPattern
 public import NumLean.Kernel.Scatter.AccessPatternLemmas
 public import NumLean.Kernel.Scatter.Internal.AccessPattern
+public import NumLean.Kernel.Scatter.Internal.Entries
+public import NumLean.Kernel.Scatter.Internal.Ordered
 public import NumLean.Kernel.Scatter.Internal.Relation
+public import NumLean.Kernel.Scatter.Ordered
+public import NumLean.Kernel.Scatter.OrderedLemmas
 public import NumLean.Kernel.Scatter.Relation
 public import NumLean.Kernel.Scatter.RelationLemmas
 

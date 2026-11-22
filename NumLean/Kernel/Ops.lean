@@ -35,6 +35,7 @@ public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.ReduceChunk
 public import NumLean.Kernel.Ops.Internal.ReduceD
 public import NumLean.Kernel.Ops.Internal.Scatter
+public import NumLean.Kernel.Ops.Internal.ScatterAdd
 public import NumLean.Kernel.Ops.Internal.Update
 public import NumLean.Kernel.Ops.Once
 public import NumLean.Kernel.Ops.OnceLemmas
@@ -45,6 +46,8 @@ public import NumLean.Kernel.Ops.ReduceD
 public import NumLean.Kernel.Ops.ReduceDLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter
+public import NumLean.Kernel.Ops.ScatterAdd
+public import NumLean.Kernel.Ops.ScatterAddLemmas
 public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Ops.UpdateLemmas

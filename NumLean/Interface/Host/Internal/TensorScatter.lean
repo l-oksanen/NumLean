@@ -21,8 +21,10 @@ bounds: sound because arrays have fewer than `USize.size` elements and the offse
 by the layout hypotheses of the logical function.
 
 The instance has `low` priority (storage-specific kernels take precedence). The lawful instance is
-registered only at the specification storage `Array K`: the ordered accumulation is observable for
-floating-point scalars, so float storages deliberately have no `LawfulTensorScatterAddOps`.
+registered here at the specification storage `Array K`; the ordered accumulation is observable for
+floating-point scalars, so a float storage has the exact law only where its implementation keeps the order:
+the instances of `Float32`, `Float64`, `Complex32`, `Complex64` (`Interface/Host/FloatTensorScatter.lean`),
+whose compiled code adds into each destination in the order of the indices (`Kernel/Host/ScatterAdd.lean`).
 -/
 
 @[expose] public section
@@ -89,8 +91,8 @@ end ArrayType
 
 attribute [local instance] Internal.instTensorScatterAddOpsOfArrayType
 
-/-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). There is deliberately no lawful
-instance for `Buffer` storages: float accumulation order is observable. -/
+/-- Lawful at the specification storage `Array K` (`ℝ`, `ℂ`). The `Buffer` storages of the float scalars have
+theirs in `Interface/Host/FloatTensorScatter.lean`. -/
 instance instLawfulTensorScatterAddOpsArray {K : Type} [Add K] [HasDefaultFlatRepr K (Array K)] :
     LawfulTensorScatterAddOps (Array K) K where
   toVector_tensorScatterAdd := ArrayType.toVector_tensorScatterAdd

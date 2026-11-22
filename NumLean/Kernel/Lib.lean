@@ -54,6 +54,7 @@ public import NumLean.Kernel.Lib.Internal.ReduceRun
 public import NumLean.Kernel.Lib.Internal.ScalN
 public import NumLean.Kernel.Lib.Internal.ScatterN
 public import NumLean.Kernel.Lib.Internal.ScatterOpN
+public import NumLean.Kernel.Lib.Internal.ScatterRed
 public import NumLean.Kernel.Lib.Internal.Slice
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Lib.Internal.UpdateN
@@ -73,6 +74,8 @@ public import NumLean.Kernel.Lib.ScatterN
 public import NumLean.Kernel.Lib.ScatterNLemmas
 public import NumLean.Kernel.Lib.ScatterOpN
 public import NumLean.Kernel.Lib.ScatterOpNLemmas
+public import NumLean.Kernel.Lib.ScatterRed
+public import NumLean.Kernel.Lib.ScatterRedLemmas
 public import NumLean.Kernel.Lib.Slice
 public import NumLean.Kernel.Lib.SliceLemmas
 public import NumLean.Kernel.Lib.UInt
