@@ -12,6 +12,7 @@ public import Tests.Tensor.HasFlatReprLemmas
 public import Tests.Storage.ByteRepr
 public import Tests.Tensor.BucketScatter
 public import Tests.Storage.Buffer
+public import Tests.Storage.CompiledAgreement
 public import Tests.Storage.BufferPushAt
 public import Tests.SmallTensor.Basic
 public import Tests.SmallTensor.Convert
@@ -338,6 +339,7 @@ def main : IO Unit := do
   NumLean.Tests.Bucket.run
   NumLean.Tests.BucketScatter.run
   NumLean.Tests.Buffer.run
+  NumLean.Tests.CompiledAgreement.run
   NumLean.Tests.IndexArray.run
   NumLean.Tests.IndexArrayKernels.run
   NumLean.Tests.IndexArrayPredicates.run

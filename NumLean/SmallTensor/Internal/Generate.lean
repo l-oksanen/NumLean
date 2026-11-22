@@ -480,10 +480,11 @@ syntax (name := generateSmallTensorFamily) "generate_small_tensor_family " ident
   | _ => throwUnsupportedSyntax
 
 /-- The straight-line flat writer `NumLean.SmallTensor.writeFlatImpl`, generic in the scalar and the
-storage, dispatched with the alternatives of `Rep`: at a covered shape one
-`ArrayType.uset ks (base + k) (x.get ix) lcProof` per component, `ix` the literal multi-index of the
-row-major offset `k` and `base` the `USize` offset (converted once); elsewhere the `USize` loop
-`HasFlatRepr.writeFlatImpl` of the flat view `SmallTensor.getFlat x`. -/
+storage, dispatched with the alternatives of `Rep`: at a covered shape, in the branch on `fitsWord`,
+one `ArrayType.uset ks (base + k) (x.get ix) lcProof` per component, `ix` the literal multi-index of
+the row-major offset `k` and `base` the `USize` offset (converted once), and the logical body
+`HasFlatRepr.writeFlatNat` in the other; elsewhere `HasFlatRepr.writeFlatImpl` of the flat view
+`SmallTensor.getFlat x`. The block is in range by the hypothesis of `SmallTensor.writeFlat`. -/
 meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
   let ksId := mkIdent `ks
   let offId := mkIdent `off
@@ -497,29 +498,36 @@ meta def genFlatWriter (as : Array Alt) : CommandElabM Unit := do
         let v ← `(NumLean.SmallTensor.get $xId $(← literalIndex s k))
         body ← `(let $ksId:ident := NumLean.ArrayType.uset $ksId ($baseId + $(natLit k)) $v lcProof;
           $body)
-      `(fun $ksId $offId $xId =>
-          let $baseId:ident := Nat.toUSize $offId
-          $body)
+      `(fun $ksId $offId $xId _ =>
+          if $(mkCIdent `NumLean.fitsWord) $ksId then
+            let $baseId:ident := Nat.toUSize $offId
+            $body
+          else
+            $(mkCIdent `NumLean.HasFlatRepr.writeFlatNat) ($(mkCIdent `NumLean.SmallTensor.getFlat) $xId)
+              $ksId $offId $(natLit (numelOf s)))
     | none =>
-      `(fun $ksId $offId $xId =>
+      `(fun $ksId $offId $xId _ =>
           $(mkCIdent `NumLean.HasFlatRepr.writeFlatImpl) ($(mkCIdent `NumLean.SmallTensor.getFlat) $xId)
             $ksId $offId (NumLean.HTuple.numel $(a.pat)))
   let doc := mkDoc "Run-time body of `SmallTensor.writeFlat`: at the covered shapes one \
     `ArrayType.uset` per component at `off + k`, straight-line, reading `x` at the literal \
-    multi-index of the row-major offset `k`; at the other shapes the `USize` loop \
+    multi-index of the row-major offset `k`, in the branch on `fitsWord`; at the other shapes \
     `HasFlatRepr.writeFlatImpl` of `getFlat x`.\n\n\
     Logical definition: `SmallTensor.writeFlat ks off x`, i.e. \
-    `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`. Sound because the block \
-    `off, …, off + numel s - 1` lies in range at every call (the hypothesis of `HasFlatRepr.set`) \
-    and arrays have fewer than `USize.size` elements, so `base + k` is the `Nat` offset `off + k` \
-    and `lcProof` discharges the bounds of `uset`; component `k` is `getFlat x k`, the component \
-    at `unflatten k`, which is the literal multi-index written here."
+    `HasFlatRepr.writeFlat (getFlat x) ks off s.numel`. Sound because the straight-line writes \
+    run only when the block `off, …, off + numel s - 1` lies in range (the hypothesis) and `fitsWord ks` \
+    (the constant `true` at run time, under the assumption stated there), so the size of `ks` is \
+    below `USize.size / 2`; otherwise the logical body `HasFlatRepr.writeFlatNat` runs. Then \
+    `base + k` is the `Nat` offset `off + k` and `lcProof` discharges the bounds of `uset`; \
+    component `k` is `getFlat x k`, the component at `unflatten k`, which is the literal \
+    multi-index written here."
   elabCommand (← `($doc:docComment
     @[inline] unsafe def $(declIdent `NumLean.SmallTensor `writeFlatImpl) {R : Type}
         {Rs : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type}
         [NumLean.SmallTensorOps R Rs] {$rId : NumLean.Tensor.Rank} {$sId : NumLean.Tensor.Shape $rId}
         {Ks : Type} [NumLean.ArrayType Ks R] :
-        Ks → Nat → NumLean.SmallTensor R $sId → Ks :=
+        (ks : Ks) → (off : Nat) → NumLean.SmallTensor R $sId →
+          off + NumLean.HTuple.numel $sId ≤ NumLean.ArrayType.size ks → Ks :=
       match $rId:term, $sId:term with $ms:matchAlt*))
 
 /-- `generate_small_tensor_flat_writer`: the straight-line flat writer `NumLean.SmallTensor.writeFlatImpl`

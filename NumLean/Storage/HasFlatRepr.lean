@@ -161,11 +161,28 @@ logically `decide (ArrayType.size ks < USize.size / 2)`, at run time the constan
 of `IndexType.toUSize_eq`, so offset formulas may compute values up to twice the size (a packed
 triangle divides `i * (i + 1)` by two).
 
-Trusted: the run-time body is `true` for every storage that exists in memory, since a storage of
-`USize.size / 2` or more scalars, each at least a byte, does not fit the address space. The
-assumption is about the value `ks`, so it cannot be instantiated at a `Nat` that no storage has.
-`Tensor.getImpl` and `Tensor.setImpl` branch on it and compute offsets in `USize` in the `true`
-branch, with the `Nat` specification in the other. -/
+Trusted. The belief: **`ArrayType.size ks` is below `USize.size / 2` for every storage `ks` that
+compiled code reads or writes**. It holds for a storage that exists in memory with at least a byte
+per scalar (an `Array`, a `Buffer`): a larger one does not fit the address space. It
+does not hold for every lawful `ArrayType` (the class is open): an instance whose storage stands for
+its elements without holding them (a number `n` for `n` units, say) has `fitsWord` `true` at run
+time and `false` in the logic at `n ≥ USize.size / 2` (NumLeanNativeFalse,
+`storage/lazy-storage/fits-word`). Nor does it hold where the compiler erases the storage: the
+run-time body ignores `ks`, so in `fitsWord (Array.replicate (2 ^ 64) ())` the array is never
+built. `Tensor.getImpl` and `Tensor.setImpl` branch on it and compute offsets in `USize` in the
+`true` branch, with the `Nat` specification in the other; the run-time bodies of `readFlat`,
+`writeFlat`, `SmallTensor.readFlat` and `SmallTensor.writeFlat` branch on it in the same way, and
+the other `USize` loops over a generic `ArrayType` (`readBlock`, the strided host kernels) assume it
+without a branch.
+
+Why not exact: an exact test (`lean_is_scalar` of the size, which also forces the storage to be
+built) is folded to `true` by the C compiler for an `Array` or a `Buffer`, whose size is boxed from
+a machine word, so it costs nothing in the C; but the Lean compiler cannot fold it, so every caller
+keeps the `Nat` branch in its IR (tried: about 50 code-generation pins of `Tests/IR/` and
+`Tests/Kernel/Host/` fail, with closures and `Nat` arithmetic in the dead branch). A constant `true`
+for the in-memory instances only is as open: the argument of a constant body is erased, so the
+instance can be applied to a storage that is never built. Closing it needs the exact test with the
+`Nat` branches moved out of line in every caller and the pins moved to the C. -/
 @[implemented_by fitsWordImpl]
 def fitsWord {Ks : Type u} {K : Type w} [ArrayType Ks K] (ks : Ks) : Bool :=
   decide (ArrayType.size ks < USize.size / 2)

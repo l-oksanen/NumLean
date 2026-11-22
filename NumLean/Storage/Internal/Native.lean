@@ -16,8 +16,10 @@ ones at `off.toNat`, so `ByteRepr.uread_eq`/`uwrite_eq` hold by `rfl`.
 
 * Little endian is the native byte order on every supported platform, so the memcpy and the
   logical codec agree.
-* `Float`/`Float32` go through `toBits`/`ofBits`. Core's caveat applies: the runtime keeps `NaN`
-  payloads, the logic canonicalises them.
+* `Float`/`Float32` go through `toBits`/`ofBits` in the logic and are a memcpy of the value at run
+  time. A read agrees: the memcpy is core's run-time `ofBits`. A write agrees except on a `NaN`:
+  `toBits` (also core's run-time `lean_float_to_bits`) gives the one canonical `NaN` for every
+  `NaN`, while the memcpy keeps its sign and payload. See "The bytes of a `NaN`" below.
 * The offsets are small scalars at runtime because `off + k ≤ bs.size` (as for core's
   `lean_byte_array_fset`), so `lean_unbox` is correct. Writes copy a shared array
   (`lean_sarray_ensure_exclusive`) and mutate an exclusive one in place.
@@ -142,6 +144,18 @@ are in range. -/
 @[extern c inline "((#3) != 0 && lean_is_scalar(#2) && lean_unbox(#2) < lean_sarray_size(#1) / (#3))"]
 unsafe opaque ltSizeDiv (bs : @& ByteArray) (i : @& Nat) (n : USize) : Bool
 
+/-! ### Machine words -/
+
+/-- `n` as a machine word when `n < USize.size` (so `(wordOf n).toNat = n`), and `0` otherwise. The
+first test is against a literal below every word size, so that at a literal `n` (an element size)
+the Lean compiler folds it and `wordOf n` is the literal; the second, for a larger `n`, is that the
+conversion round-trips. -/
+@[inline] def wordOf (n : Nat) : USize :=
+  if n < 4294967296 then n.toUSize
+  else
+    let w := n.toUSize
+    if w.toNat = n then w else 0
+
 /-! ### `UInt16` -/
 
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]
@@ -198,6 +212,22 @@ def ureadUInt64 (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size
 def uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
   writeUInt64 bs off.toNat x h
+
+/-! ### The bytes of a `NaN`
+
+Trusted, not closed: `writeFloat`, `uwriteFloat`, `writeFloat32` and `uwriteFloat32` store the bytes
+of the value (a memcpy), and their logical bodies the bytes of `toBits`, which differ on a `NaN`
+whose sign bit is set or whose payload is not the canonical one (`-(0.0 / 0.0)`, say, or a value of
+`Float.ofBits`): NumLeanNativeFalse `storage/nan-bytes`, pinned in
+`Tests/Storage/CompiledAgreement.lean`. The difference shows only where the bytes are read as
+integers: these functions (and the `write`/`uwrite` of their `ByteRepr` instances) applied to a
+`ByteArray`, then `readUInt64`, `ByteArray.get`, …. A `Buffer` hides its bytes behind its quotient
+and decodes them as floats (`readFloat`, which is core's `ofBits`), and `toBits` of the decoded
+value is canonical again, so the `Buffer` API agrees with its logic.
+
+Why not exact: storing the canonical `NaN` (a test of the bits per write) costs 10–60 % in loops
+bound by their writes (measured: `Tensor.set` of `Float` +15 %, of `Complex64` +30 %, `Buffer.ofFn`
++45 %, the stencils of `Benchmarks/IdxStencilBenchmark.lean` +15 %), with a branch or without. -/
 
 /-! ### `Float32` -/
 

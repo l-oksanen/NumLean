@@ -46,7 +46,8 @@ theorem Lemmas.rel_write {a b : ByteArray} (hab : Rel K a b) (i : Nat) (x : K)
 /-- `set!` at run time: one scalar bounds test (`Bytes.ltSizeDiv`) and the unchecked write, in place
 when the buffer is exclusive (`uwriteElem` copies a shared array first); out of bounds the buffer
 itself is returned, with no panic. Not inlined by Lean but specialised to `K`, like `getBangImpl`.
-Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / n`: the `lcProof` bound of
+Sound because `Bytes.ltSizeDiv` has just checked `i < bs.size / nUSize`, which is `i < bs.size / n`
+(`ByteRepr.nUSize_eq`; a byte array has fewer than `USize.size` bytes): the `lcProof` bound of
 `uwriteElem` holds and the index is a scalar below the byte size, as `Bytes.unboxIndex` needs. The
 byte array is the representation of `xs`, and the result is again the representation of a buffer
 (`ofByteArray`). -/

@@ -1,6 +1,7 @@
 module
 
 public import Init.Data.ByteArray
+public import NumLean.Storage.Internal.Native
 
 /-!
 # `ByteRepr`: fixed-size byte encodings of values
@@ -79,11 +80,14 @@ class ByteRepr (X : Type) (n : outParam Nat) where
   uwrite : (bs : ByteArray) → (off : USize) → X → off.toNat + n ≤ bs.size → ByteArray :=
     fun bs off x h => write bs off.toNat x h
   uwrite_eq : ∀ {bs off x h}, uwrite bs off x h = write bs off.toNat x h := by intros; rfl
-  /-- `n` as a `USize`, for the offset arithmetic of the `unsafe` run-time implementations
-  (`ureadElem`, `Buffer` loops). It is data with no law; instances keep the default. Being a field
-  of the (inlined) instance, it is a literal in specialised loops, where `n` itself is a run-time
-  `Nat` argument. -/
-  nUSize : USize := n.toUSize
+  /-- `n` as a `USize`, for the offset arithmetic and the bounds tests of the `unsafe` run-time
+  implementations (`ureadElem`, `Buffer.getD`, `Buffer` loops): `Bytes.wordOf n`, which is `n` when
+  `n < USize.size` and `0` otherwise (`nUSize_eq`), so the bounds test `i < size / nUSize` of
+  compiled code is the logical `i < size / n` on every byte array in memory (a larger `n` has no
+  element in one, and `0` makes the test fail). Being a field of the (inlined) instance, it is a
+  literal in specialised loops, where `n` itself is a run-time `Nat` argument. -/
+  nUSize : USize := Bytes.wordOf n
+  nUSize_eq : nUSize = Bytes.wordOf n := by rfl
 
 namespace ByteRepr
 

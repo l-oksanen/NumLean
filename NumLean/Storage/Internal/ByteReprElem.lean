@@ -29,8 +29,8 @@ the `USize` arithmetic therefore lives in `unsafe` implementations (`implemented
 `lcProof` for the bounds), and the logical definitions use `Nat` offsets. -/
 
 /-- `uread` at byte offset `i * n`, computed in `USize`.
-Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
-`USize` offsets do not wrap (`lcProof`). -/
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so
+`nUSize` is `n` (`nUSize_eq`) and the `USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def ureadElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (_h : i.toNat * n + n ≤ bs.size) : X :=
   uread bs (i * nUSize (X := X)) lcProof
@@ -41,8 +41,8 @@ Sound at run time: `_h` bounds the access by the byte size, which is below `USiz
   read bs (i.toNat * n) h
 
 /-- `uwrite` at byte offset `i * n`, computed in `USize`.
-Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so the
-`USize` offsets do not wrap (`lcProof`). -/
+Sound at run time: `_h` bounds the access by the byte size, which is below `USize.size`, so
+`nUSize` is `n` (`nUSize_eq`) and the `USize` offsets do not wrap (`lcProof`). -/
 @[inline] unsafe def uwriteElemImpl {X : Type} {n : Nat} [ByteRepr X n] (bs : ByteArray) (i : USize)
     (x : X) (_h : i.toNat * n + n ≤ bs.size) : ByteArray :=
   uwrite bs (i * nUSize (X := X)) x lcProof

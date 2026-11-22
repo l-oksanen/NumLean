@@ -39,25 +39,39 @@ variable {Ks : Type} {K : Type w} [ArrayType Ks K] {n : Nat}
 /-- `ks[off + j] := g j` for `j` from the current index to `m`, with `USize` offsets.
 
 Logical definition: none (`unsafe`); it is only the run-time body of `writeFlat`. Sound under the
-assumptions of `writeFlatImpl`: every `off + j` is in bounds of `ks`, `j < n`, and the offsets do
-not overflow `USize`. -/
+test of `writeFlatImpl`: `m ≤ n`, every `off + j` is in bounds of `ks`, and the size of `ks` is
+below `USize.size / 2` (`fitsWord`), so the offsets do not wrap. -/
 @[specialize] unsafe def writeFlatLoop (g : Fin n → K) (off m : USize) (ks : Ks) (j : USize) : Ks :=
   if j < m then
     writeFlatLoop g off m
       (ArrayType.uset ks (off + j) (g ⟨j.toNat, lcProof⟩) lcProof) (j + 1)
   else ks
 
+/-- The logical body of `writeFlat` as a function of its own, for the run-time body to fall back
+to (`writeFlat` itself would call its run-time body again): `writeFlatNat_eq`. -/
+def writeFlatNat (g : Fin n → K) (ks : Ks) (off : Nat) : Nat → Ks
+  | 0 => ks
+  | j + 1 =>
+    let ks' := writeFlatNat g ks off j
+    if h : j < n ∧ off + j < ArrayType.size ks' then
+      ArrayType.set ks' (off + j) (g ⟨j, h.1⟩) h.2
+    else ks'
+
 /-- Run-time body of `writeFlat`.
 
 Logical definition: `writeFlat g ks off j` (`ArrayType.set` of `g 0, …, g (j - 1)` at
-`off, …, off + j - 1`). Sound because the block lies in range at every call (the hypothesis of
-`HasFlatRepr.set`), `j ≤ n`, and arrays have fewer than `USize.size` elements, so the `USize`
-offsets are the `Nat` ones and `lcProof` discharges the bounds of `uset`. -/
+`off, …, off + j - 1`, skipping a position past `g` or past `ks`). It tests that the block is in
+range, `j ≤ n` and `off + j ≤ size ks` (two scalar comparisons, once per block), and branches on
+`fitsWord ks` (the constant `true` at run time, under the assumption stated there); then the `USize`
+offsets are the `Nat` ones, no position is skipped, and `lcProof` discharges the bounds of `uset`
+and of `Fin n` in `writeFlatLoop`. Otherwise it runs the logical body (`writeFlatNat`). -/
 @[inline] unsafe def writeFlatImpl (g : Fin n → K) (ks : Ks) (off : Nat) (j : Nat) : Ks :=
-  writeFlatLoop g off.toUSize j.toUSize ks 0
+  if j ≤ n && off + j ≤ ArrayType.size ks && fitsWord ks then
+    writeFlatLoop g off.toUSize j.toUSize ks 0
+  else writeFlatNat g ks off j
 
 /-- Write `g 0, …, g (j - 1)` at `off, …, off + j - 1` of `ks` (positions out of range are
-skipped, the callers keep everything in range). Run time: `writeFlatImpl`. -/
+skipped). Run time: `writeFlatImpl`. -/
 @[implemented_by writeFlatImpl]
 def writeFlat (g : Fin n → K) (ks : Ks) (off : Nat) : Nat → Ks
   | 0 => ks
@@ -66,6 +80,12 @@ def writeFlat (g : Fin n → K) (ks : Ks) (off : Nat) : Nat → Ks
     if h : j < n ∧ off + j < ArrayType.size ks' then
       ArrayType.set ks' (off + j) (g ⟨j, h.1⟩) h.2
     else ks'
+
+theorem writeFlatNat_eq (g : Fin n → K) (ks : Ks) (off j : Nat) :
+    writeFlatNat g ks off j = writeFlat g ks off j := by
+  induction j with
+  | zero => rfl
+  | succ j ih => simp only [writeFlatNat, writeFlat, ih]
 
 @[simp] theorem size_writeFlat (g : Fin n → K) (ks : Ks) (off j : Nat) :
     ArrayType.size (writeFlat g ks off j) = ArrayType.size ks := by
@@ -111,13 +131,17 @@ theorem get_writeFlat_of_mem (g : Fin n → K) (ks : Ks) (off j k : Nat) (hk : k
 
 /-- Run-time body of `readFlat`.
 
-Logical definition: `readFlat ofFlat ks off h`. Sound because `off + n ≤ size ks` (`h`) and arrays
-have fewer than `USize.size` elements, so `off.toUSize + k.toUSize` is the `Nat` offset `off + k`
-and is in bounds, which `lcProof` supplies to `uget`. The offset is converted once. -/
+Logical definition: `readFlat ofFlat ks off h`. Sound because `off + n ≤ size ks` (`h`) and, in
+the branch on `fitsWord` (the constant `true` at run time, under the assumption stated there), the
+size is below `USize.size / 2`, so `off.toUSize + k.toUSize` is the `Nat` offset `off + k` and is in
+bounds, which `lcProof` supplies to `uget`. The offset is converted once. The other branch is the
+logical body. -/
 @[inline] unsafe def readFlatImpl {X : Type} (ofFlat : (Fin n → K) → X) (ks : Ks) (off : Nat)
-    (_h : off + n ≤ ArrayType.size ks) : X :=
-  let o := off.toUSize
-  ofFlat fun k => ArrayType.uget ks (o + k.val.toUSize) lcProof
+    (h : off + n ≤ ArrayType.size ks) : X :=
+  if fitsWord ks then
+    let o := off.toUSize
+    ofFlat fun k => ArrayType.uget ks (o + k.val.toUSize) lcProof
+  else ofFlat fun k => ArrayType.get ks (off + k.val) (by have := k.2; omega)
 
 /-- `ofFlat` of the `n` components `ks[off], …, ks[off + n - 1]`. Run time: `readFlatImpl`. -/
 @[implemented_by readFlatImpl, inline]

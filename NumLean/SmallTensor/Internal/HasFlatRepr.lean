@@ -111,13 +111,16 @@ of loads. (Through `HasFlatRepr.readFlatImpl`, i.e. `ofFlat` of a loader, the lo
 function applied once per component, which the compiler lambda-lifts.)
 
 Logical definition: `readFlat ks off h`, i.e. `HasFlatRepr.readFlat ofFlat ks off h`. Sound
-because `off + numel s ≤ size ks` (`h`) and arrays have fewer than `USize.size` elements, so
+because `off + numel s ≤ size ks` (`h`) and, in the branch on `fitsWord` (the constant `true` at
+run time, under the assumption stated there), the size is below `USize.size / 2`, so
 `off.toUSize + (flatIndex i).toUSize` is the `Nat` offset `off + flatIndex i` and is in bounds,
-which `lcProof` supplies to `uget`. -/
+which `lcProof` supplies to `uget`. The other branch is the logical body. -/
 @[inline] unsafe def readFlatImpl {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat)
-    (_h : off + s.numel ≤ ArrayType.size ks) : SmallTensor R s :=
-  let o := off.toUSize
-  ofFn fun i => ArrayType.uget ks (o + (flatIndex i).val.toUSize) lcProof
+    (h : off + s.numel ≤ ArrayType.size ks) : SmallTensor R s :=
+  if fitsWord ks then
+    let o := off.toUSize
+    ofFn fun i => ArrayType.uget ks (o + (flatIndex i).val.toUSize) lcProof
+  else HasFlatRepr.readFlat ofFlat ks off h
 
 /-- The small tensor stored row-major at `off, …, off + numel s - 1` of `ks`. Run time:
 `readFlatImpl`. -/
@@ -130,10 +133,12 @@ def readFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat)
 
 generate_small_tensor_flat_writer
 
-/-- Write the components of `x` row-major at `off, …, off + numel s - 1` of `ks`. Run time:
-`writeFlatImpl`, one `ArrayType.uset` per component at a covered shape. -/
+/-- Write the components of `x` row-major at `off, …, off + numel s - 1` of `ks`, a block in range
+(`_h`, which the run-time body relies on). Run time: `writeFlatImpl`, one `ArrayType.uset` per
+component at a covered shape. -/
 @[implemented_by writeFlatImpl]
-def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : SmallTensor R s) : Ks :=
+def writeFlat {Ks : Type} [ArrayType Ks R] (ks : Ks) (off : Nat) (x : SmallTensor R s)
+    (_h : off + s.numel ≤ ArrayType.size ks) : Ks :=
   HasFlatRepr.writeFlat (getFlat x) ks off s.numel
 
 /-! ### Reads and writes at a `USize` offset -/
@@ -192,7 +197,7 @@ straight-line writer `writeFlat` as `set`. -/
     HasFlatRepr (SmallTensor R s) Ks s.numel :=
   HasFlatRepr.ofFlatFnWithGetSet Ks getFlat ofFlat getFlat_ofFlat ofFlat_getFlat
     (fun ks off h => readFlat ks off h) (fun _ _ _ => rfl)
-    (fun ks off x _ => writeFlat ks off x) (fun _ _ _ _ => rfl)
+    (fun ks off x h => writeFlat ks off x h) (fun _ _ _ _ => rfl)
 
 /-- The default storage of a small tensor is the default storage of its scalar. -/
 @[instance_reducible] def Internal.hasDefaultFlatRepr {Ks : Type} [HasDefaultFlatRepr R Ks] :
