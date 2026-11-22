@@ -173,12 +173,23 @@ it runs through `runHost`/`runArrHost`.
 
 Next for this: the launch on the operands with buffers of integers (`plainSig`, `addPlain` in `Host/Attr.lean`).
 
+## Compile time (2026-11-22, second look)
+
+Measured on ba's whole reprojection at `Float64` (one `ofFnK`): the translation and its proof take ~120–150 ms;
+**`@[kernel_extern]`'s handler took ~1000 ms**, all native (the library is loaded as a plugin: precompiling changes
+nothing here). Its parts at one scalar: the checks and analyses ~140 ms, the plan and the test text (elaborated from
+generated Lean text, an `rfl` equation) ~125 ms, the two C texts and their externs ~195 ms, the launch on the
+operands (`addPlain`) ~190 ms. Done: `Opts.only` (not in the attribute's syntax) compiles the code of one scalar
+only; `compile_ofFn` asks for the scalar of the call: the handler 1000 → 650 ms per kernel, the benchmark module
+(~25 `ofFnK`) 11.8 → 9.4 s. The rest is the attribute's design (generated Lean text, `rfl` checks); left for the
+`kernel-backend` rework of the registration (`HasCode`).
+
 ## Next
 
 0. Done: the direct launch for kernels of `real[s]` (`Host.plainSig` accepts an output of small arrays: its
    storage is a buffer of reals; `Compile.ofLaunchArr`, `ofLaunchArr_eq`). ba's reprojection, ns per observation:
    1 obs 190 → 140, 10 obs 57 → 38, 1000 obs 52.4 → 23.0. `lake test` passes (exit 0). Left: the rest of the
-   compile time (`node`).
+   compile time: see "Compile time" above (the translation is no longer the cost).
 1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
    tiny launches, a Lean-native lowering of the same IR.
 2. Phase 2, rest: integer buffers (`LookupMap.get`, ht's `pos[corr.get i, j]`, ba's camera gather). Waits on

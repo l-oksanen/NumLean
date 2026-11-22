@@ -85,9 +85,10 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   -- exported with their bodies, as `@[kernel_extern]` needs, whatever the visibility of the declaration
   withExporting do
     addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type r.kernel (.regular 0) .safe [name]))
-    -- the checks of the handler reduce the kernel (its plan, its test): their cost grows with the kernel
+    -- the checks of the handler reduce the kernel (its plan, its test): their cost grows with the kernel. Only the
+    -- code of the scalar of the call is compiled.
     withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
-      Host.Attr.addKernelExtern name {}
+      Host.Attr.addKernelExtern name { only := some tag }
   let launchName := name ++ Name.mkSimple s!"launch{tag}"
   let X := mkConst name
   let a := r.args
