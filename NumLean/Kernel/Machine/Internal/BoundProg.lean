@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Machine.Internal.BoundStmt
 public import NumLean.Kernel.Machine.IntLemmas
-public import NumLean.Kernel.Run.Internal.GroupState
+public import NumLean.Kernel.Run.TensorLemmas
 
 /-!
 # Soundness of the bound of a kernel: programs and the launch

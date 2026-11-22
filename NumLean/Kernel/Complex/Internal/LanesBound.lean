@@ -1,17 +1,32 @@
 module
 
 public import NumLean.Kernel.Complex.Internal.Lanes
-public import NumLean.Kernel.Complex.LanesBound
 public import NumLean.Kernel.Ring.Internal.Reduce
+public import NumLean.Rounding.Scalar
 public import NumLean.Mathlib.Algebra.Star.StarIf
 public import NumLean.Rounding.Internal.ComplexLoopBounds
 public import NumLean.Kernel.Ring.Internal.ReduceBound
 public import NumLean.Rounding.ScalarLemmas
 
 /-!
-# The error of a complex lane reduction: the proofs
+# The error of a complex lane reduction
 
-The theorems of `Complex/LanesBoundLemmas.lean`.
+The complex lane reductions (`Complex/Lib/Lanes.lean`) compute on pairs, part by part: the real part of a sum of
+lanes added by the halving tree is the real tree of the real parts of the lanes. So the error of each part is the
+error of a real padded reduction (`Ring/Internal/ReduceBound.lean`), and the bound of the norm follows from the
+bounds of the two parts. The values and the invariant (proof helpers, in the namespace `Cx`):
+
+* `Cx.toC p`: **the complex number a pair represents**, `toReal (re p) + toReal (im p) i`;
+* `Cx.Finite p`: both parts are finite;
+* `Cx.ProdBound u κ m s S T`: **the invariant of a part of a sum of `m` unfused complex products**, computed `s`,
+  exact `S`, with `T` the sum of the absolute values of the two real products of every term:
+  `|s - S| ≤ γ (m + 1) T + loopUnderflow u κ m`, and all of them `0` when there is no product. A part of one
+  product errs by `γ 2 T + κ` (`LawfulRoundingRCOps.re_mul_error_le`, with `κ = 2 (1 + u) η`), and an addition of
+  the tree or of a lane adds one rounding: the family is kept by additions.
+
+The theorems, in the namespace `Cx.Internal`, for a real scalar with `LawfulRoundingROps` where adding a zero is
+exact (`AddZeroExact`); the bounds of the rounding law of `Cx.tensorRingOpsLanes`
+(`Complex/Internal/LanesRounding.lean`) are built from the last ones:
 
 * `ProdBound.add`, `ProdBound.addClosed`: the invariant of a part of a sum of unfused complex products is kept
   by additions;
@@ -20,13 +35,43 @@ The theorems of `Complex/LanesBoundLemmas.lean`.
 * `real2_bound`: the real two launches keep a family of invariants (`Reduce.Internal.groups_bound` for an
   abstract second stage);
 * `mul_re_leaf`, `mul_im_leaf`: a part of one product `op(x) * y` has the invariant of one product;
-* `reduce2_sum_error_le`, `reduce2_dot_error_le`, `tree_dot_error_le`: the norm bounds;
 * `toComplex_ofPair`, `isFinite_ofPair`, `toC_toPair`: pairs and scalars;
-* `norm_affine_mul_error_le_of_approx`, `norm_scaled_mul_error_le_of_approx`: `α * D + β * y` and `α * D` for an
-  approximate `D`.
+* `reduce2_sum_error_le`: **the two launches of a sum** of `n` pairs err, in norm, by at most
+  `γ (n - 1) Σ ‖rdᵢ‖`, for every number of groups;
+* `reduce2_dot_error_le`: **the two launches of a sum of `n` products** `op(xᵢ) * yᵢ` (unfused) err by at most
+  `√2 γ (n + 1) Σ ‖xᵢ‖ ‖yᵢ‖ + cdotAbsErr R n`, for a complex scalar that computes on pairs with
+  `LawfulRoundingRCOps`; `tree_dot_error_le`: the same bound for one tree over the lanes of the `n` products (a
+  row of a matrix-vector product);
+* `norm_affine_mul_error_le_of_approx`, `norm_scaled_mul_error_le_of_approx`: `α * D + β * y` and `α * D` for a
+  computed `D` within that bound of `S` (any summation order).
 -/
 
 @[expose] public section
+
+namespace NumLean.KernelLang.Cx
+
+section Values
+
+open NumLean.Tensor NumLean.Rounding
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- **The complex number a pair represents**: `toReal (re p) + toReal (im p) i`. -/
+noncomputable def toC [ToReal R] (p : SmallTensor R h(2)) : ℂ := ⟨toReal (re p), toReal (im p)⟩
+
+/-- Both parts of the pair are finite. -/
+def Finite (p : SmallTensor R h(2)) : Prop := ROps.IsFinite (re p) ∧ ROps.IsFinite (im p)
+
+/-- The invariant of a part `s` of a computed sum of `m` unfused complex products, with the exact value `S` and
+the sum `T` of the absolute values of the real products: `|s - S| ≤ γ (m + 1) T + (1 + γ (m - 1)) m κ` (whenever
+`(m + 1) u < 1`), `|S| ≤ T`, and with no product all three are `0`. -/
+def ProdBound (u κ : ℝ) (m : ℕ) (s S T : ℝ) : Prop :=
+  (m = 0 → s = 0 ∧ S = 0 ∧ T = 0) ∧ |S| ≤ T ∧
+    (GammaValid u (m + 1) → |s - S| ≤ gamma u (m + 1) * T + loopUnderflow u κ m)
+
+end Values
+
+end NumLean.KernelLang.Cx
 
 namespace NumLean.KernelLang.Cx.Internal
 

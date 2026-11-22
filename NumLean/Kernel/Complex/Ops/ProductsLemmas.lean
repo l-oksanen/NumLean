@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.Entries
+public import NumLean.Loop.Range.HTupleLemmas
 public import NumLean.Kernel.Complex.Internal.Products
 public import NumLean.Kernel.Complex.Internal.ProductsSpec
 
@@ -32,16 +32,15 @@ included):
 * `cdotR_eq_spec`, `csumR_eq_spec`: the reductions are the left folds `cdotSpec`, `csumSpec`.
 
 **The `Vector` specifications, in every model** (`Complex/Internal/ProductsSpec.lean`; these are the laws of
-`LawfulTensorRingOps`, collected in `Cx.lawfulTensorRingOps`, `Complex/Instance.lean`):
+`LawfulTensorRingOps`, collected in `Cx.Lemmas.lawfulTensorRingOps`, `Complex/TensorRingOps.lean`):
 
 * `toVector_cgemvR`, `toVector_cgemvNewR`, `toVector_cgemmR`, `toVector_cgemmNewR`: the products compute
   `Vector.tensorGemv`, `tensorGemvNew`, `tensorGemm`, `tensorGemmNew`;
 * `cdotR_eq_vector_tensorDot`, `csumR_eq_vector_tensorSum`: the reductions compute `Vector.tensorDot`,
   `Vector.tensorSum`;
 * `cgemvEntry_eq_foldl_entries`, `cgemmEntry_eq_foldl_entries`: the specifications as folds over the entries of
-  NumLean's ranges; `Cx.Lemmas.entries_rowMajorIndex`, `entries_map_ofEntry`, `foldl_entries_eq_fin_foldl`
-  (`Complex/Internal/Entries.lean`): the entries of `0...ns` are in row-major order, so a left fold over them is
-  the left fold over the row-major positions.
+  NumLean's ranges (the entries of `0...ns` are in row-major order, so a left fold over them is the left fold
+  over the row-major positions: `FinHTuple.Lemmas.foldl_entries_eq_fin_foldl`, `Loop/Range/HTupleLemmas.lean`).
 
 **Over `ℂ`** (the exact model; the storages are any with `PairStorage ℝ ℂ Rs Ks`, the instance is `Array`):
 

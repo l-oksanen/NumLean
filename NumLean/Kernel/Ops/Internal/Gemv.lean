@@ -6,7 +6,7 @@ public import NumLean.Kernel.Lib.ReduceChunkLemmas
 public import NumLean.Kernel.Lib.ReduceNLemmas
 public import NumLean.Kernel.Lib.ReduceRealLemmas
 public import NumLean.Kernel.Ops.Gemv
-public import NumLean.Kernel.Ops.Internal.Gemm
+public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
@@ -30,7 +30,7 @@ The reference forms and the proofs of the theorems of `Ops/GemvLemmas.lean`, in 
 * `gemvNewByChunksRef A amap x xmap zero`, `gemvByChunksRef`: **the reference forms** of the products by chunks:
   the rows of `gemvRowsByChunks` for every shape; `getElem_gemvRowsByChunks`, `gemvRowsByChunks_real`,
   `gemvNewByChunksRef_eq_tensorGemvNew`, `gemvByChunksRef_eq_tensorGemv`;
-* `Layout.Internal.mat_pos`, `vec_pos`, `getElem_gemvRowsMat`, `gemvRowsMat_eq`, `getElem_gemvNewMat`,
+* `getElem_gemvRowsMat`, `gemvRowsMat_eq`, `getElem_gemvNewMat`,
   `gemvNewMat_eq`, `getElem_run_untouched`, `gemvSetMat_eq`: the launches for a matrix are the rows by chunks;
   `gemvRowsByChunksMat_eq`, `gemvNewByChunks_eq`, `gemvByChunks_eq`: **`gemvNewByChunks` and `gemvByChunks` are
   their reference forms** with the tensor of zeros they make, in every model.
@@ -431,32 +431,6 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- **The entry of the layout of a matrix**: the index `(i, k)` is at `offset + i * matAR + k * matAC`. -/
-theorem Layout.Internal.mat_pos {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m)) (i k : Nat) :
-    (((l.eval (.prod (.leaf i) (.leaf k))).toScalar : Nat) : Int)
-      = Layout.offZ l + (i : Int) * Layout.matAR l + (k : Int) * Layout.matAC l := by
-  obtain ⟨⟨off, str⟩, hb⟩ := l
-  cases off with | leaf o =>
-  cases str with | prod sr sc =>
-  cases sr with | leaf sr =>
-  cases sc with | leaf sc =>
-  cases sr with | leaf sr =>
-  cases sc with | leaf sc =>
-  show ((o + (i * sr + k * sc) : Nat) : Int) = (o : Int) + (i : Int) * (sr : Int) + (k : Int) * (sc : Int)
-  push_cast
-  ring
-
-/-- **The entry of the layout of a vector**: the index `k` is at `offset + k * vecS`. -/
-theorem Layout.Internal.vec_pos {K m : Nat} (l : Layout (.leaf K) h(m)) (k : Nat) :
-    (((l.eval (.leaf k)).toScalar : Nat) : Int) = Layout.offZ l + (k : Int) * Layout.vecS l := by
-  obtain ⟨⟨off, str⟩, hb⟩ := l
-  cases off with | leaf o =>
-  cases str with | leaf s =>
-  cases s with | leaf s =>
-  show ((o + k * s : Nat) : Int) = (o : Int) + (k : Int) * (s : Int)
-  push_cast
-  rfl
-
 namespace Ops
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -470,7 +444,7 @@ theorem Internal.getElem_gemvRowsMat {I K an xn : Nat} (A : R^[an])
     (i : Fin I) :
     (gemvRowsMat A amap x xmap zero)[i]
       = Reduce.tree 4 (fun v => Reduce.matLane (AnyBuf.ofTensor A).view (AnyBuf.ofTensor x).view (K : Int) (2 ^ 4)
-          (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap) (Layout.vecS xmap)
+          (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap) (Layout.leafStride xmap)
           (i.val : Int) (v : Int)) 4 0 := by
   refine Kernel.Lemmas.getElem_run_of_store (gemvMatChunk 4) _ _ _ _ _ i.val _ i.isLt ?_
   show _ ∈ (gemvMatChunk 4).outStores _ ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor x).view, ())) [I] 0
@@ -504,13 +478,13 @@ theorem Internal.gemvRowsMat_eq {I K an xn : Nat} (A : R^[an])
     have hft : IndexType.fromFin (I := FinHTuple (HTuple.prod (HTuple.leaf I) (HTuple.leaf K)))
         ⟨(IndexType.toFin (ti.prod tk)).val, hlt⟩ = ti.prod tk := IndexType.fromFin_toFin _
     rw [hft]
-    exact congrArg _ (Layout.Internal.mat_pos amap i.val e).symm
+    exact congrArg _ (Layout.Lemmas.pos_mat amap i.val e).symm
   · -- the entry of `x`
     let tk : FinHTuple (HTuple.leaf K) := ⟨.leaf e, he⟩
     have h0 := Layout.Lemmas.read_gather x xmap tk
     have hk : ((IndexType.toFin tk).val : Nat) = e := rfl
     rw [hk] at h0
-    rw [h0, ← Layout.Internal.vec_pos xmap e]
+    rw [h0, ← Layout.Lemmas.pos_vec xmap e]
     exact AnyBuf.Lemmas.read_ofTensor x ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ tk.isLt⟩
 
 /-- **The rows of `gemvNewMat`, in every model**: `alpha` times the halving tree over the `16` lanes of the row
@@ -520,7 +494,7 @@ theorem Internal.getElem_gemvNewMat {I K an xn : Nat} (alpha : R) (A : R^[an])
     (i : Fin I) :
     (gemvNewMat alpha A amap x xmap zero)[i]
       = alpha * Reduce.tree 4 (fun v => Reduce.matLane (AnyBuf.ofTensor A).view (AnyBuf.ofTensor x).view (K : Int)
-          (2 ^ 4) (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap) (Layout.vecS xmap)
+          (2 ^ 4) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap) (Layout.leafStride xmap)
           (i.val : Int) (v : Int)) 4 0 := by
   refine Kernel.Lemmas.getElem_run_of_store (gemvMatSet 4) _ _ _ _ _ i.val _ i.isLt ?_
   show _ ∈ (gemvMatSet 4).outStores _ ((AnyBuf.ofTensor A).view, ((AnyBuf.ofTensor x).view, ())) [I] 0
@@ -568,11 +542,11 @@ theorem Internal.gemvSetMat_eq {I K an xn yn : Nat} (alpha : R) (A : R^[an])
     exact congrArg FinHTuple.val h1
   have hpos : ∀ i : Fin I,
       (((ymap.eval (IndexType.fromFin (I := FinHTuple (HTuple.leaf I)) i).val).toScalar : Nat) : Int)
-        = Layout.offZ ymap + (i.val : Int) * Layout.vecS ymap := by
+        = Layout.offZ ymap + (i.val : Int) * Layout.leafStride ymap := by
     intro i
     rw [hfrom i]
-    exact Layout.Internal.vec_pos ymap i.val
-  by_cases hj : ∃ i : Fin I, Layout.offZ ymap + (i.val : Int) * Layout.vecS ymap = (j.val : Int)
+    exact Layout.Lemmas.pos_vec ymap i.val
+  by_cases hj : ∃ i : Fin I, Layout.offZ ymap + (i.val : Int) * Layout.leafStride ymap = (j.val : Int)
   · obtain ⟨i, hi⟩ := hj
     have hd : (ymap.eval (IndexType.fromFin (I := FinHTuple (HTuple.leaf I)) i).val).toScalar = j.val := by
       have := (hpos i).trans hi

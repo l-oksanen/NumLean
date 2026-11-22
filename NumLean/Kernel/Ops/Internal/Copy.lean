@@ -8,7 +8,8 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # `copySlice` through NumLean's layouts as one launch: the proofs
 
-The theorems about `copySliceR` (`Ops/Copy.lean`), in the namespace `Ops.Lemmas`; `Ops/CopyLemmas.lean` lists them.
+The proofs of the theorems about `copySliceR` (`Ops/Copy.lean`), in the namespace `Ops.Internal`; they are stated
+in `Ops/CopyLemmas.lean`.
 
 * `toVector_copySliceR`: the result is `Vector.copySlice`, in every model: the entries of `update .set`
   (`Ops.Internal.getElem_updateRef`).
@@ -16,7 +17,7 @@ The theorems about `copySliceR` (`Ops/Copy.lean`), in the namespace `Ops.Lemmas`
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -42,4 +43,4 @@ theorem toVector_copySliceR {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n
   · rw [Tensor.Lemmas.getElem_toVector]
     rfl
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

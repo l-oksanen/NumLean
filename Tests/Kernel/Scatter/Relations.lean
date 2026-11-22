@@ -32,8 +32,8 @@ that gathers through the connectivity itself.
 Each kernel is run on host tensors (the interpreter) in `Float64` and compared with a plain Lean reference that
 mirrors its order of operations (bit for bit), and with a textbook reference written as the loop one would write
 by hand (for the adjoints: the **scatter-add** loop), within rounding. The transpose identities
-`⟨J v, w⟩ = ⟨v, Jᵀ w⟩` are checked on the results. The device half of the source test (the same launches on device
-tensors, bit for bit against the host, and the integer widths of the launches) is in NumLeanOpenCL's tests.
+`⟨J v, w⟩ = ⟨v, Jᵀ w⟩` are checked on the results. The same launches on device tensors, bit for bit against the
+host, and the integer widths of the launches are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

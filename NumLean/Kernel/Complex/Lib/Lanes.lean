@@ -17,7 +17,7 @@ stores the value of the group at `part[g]`.
 
 What is added to what is fixed by the number of entries, `G` and `L`, so the result does not depend on the
 device. It is **not the left fold of NumLean's specification**: on floats these kernels satisfy the rounding law
-(`LawfulRoundingComplexTensorRingOps`, `Complex/LanesLemmas.lean`), not `LawfulTensorRingOps`. The exact-order
+(`LawfulRoundingComplexTensorRingOps`, `Complex/TensorRingOpsLemmas.lean`), not `LawfulTensorRingOps`. The exact-order
 kernels are `csumK`, `cdotK`, `cgemvK` (`Complex/Lib/Dense.lean`).
 
 **The arithmetic is that of `Complex/Pair.lean`, with nothing fused**: an entry of a sum is added by `Cx.add`, a

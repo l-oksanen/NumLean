@@ -16,7 +16,7 @@ The reference forms and the proofs of the theorems of `Ops/UpdateLemmas.lean`.
 * `scalRef`, `mulRef`, `axpySelfRef`: **the reference forms** of `scal`, `mul` and `axpySelf`: `scalRef` the launch
   of `scalN` on the grid and the integers named by the functions of the layout; `mulRef` is `updateRef .mul`;
   `axpySelfRef` the source gathered first and `scatterOp .axpy` (it does not use the disjointness of the layouts);
-* `Ops.Lemmas.getElem_scatterOp_dest`, `getElem_scatterOp_other`, `getElem_scatterOp`: every entry of `scatterOp`,
+* `Internal.getElem_scatterOp_dest`, `getElem_scatterOp_other`, `getElem_scatterOp`: every entry of `scatterOp`,
   in every model;
 * `Ops.Internal.mul_eq`, `scalWith_eq`, `scal_eq`, `axpySelf_eq`: `mul`, `scal` and `axpySelf` are their reference
   forms, in every model;
@@ -57,7 +57,7 @@ def axpySelfRef {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h
 
 end NumLean.KernelLang.Ops
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -129,7 +129,7 @@ theorem getElem_scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.nume
     refine getElem_scatterOp_other op c P C cmap hc ⟨idx, hidx⟩ fun i he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) i, he⟩
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal
 
 namespace NumLean.KernelLang.Ops.Internal
 

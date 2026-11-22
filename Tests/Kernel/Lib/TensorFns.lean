@@ -17,8 +17,8 @@ kernel's integers are `Int`; the backend picks a machine width per launch):
   literal `2.0`; `laplace1DT_real` is the statement over `ℝ` with `2`;
 * `sumLoopT_real`: over `ℝ` the loop is `m * x[i]`.
 
-The device half of the source test (the same theorems instantiated at the device scalar `CL Float32`, and the
-`KernelOps` instances of the device) is in NumLeanOpenCL's tests.
+The same theorems instantiated at the device scalar `CL Float32`, and the `KernelOps` instances of the device,
+are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

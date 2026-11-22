@@ -14,8 +14,7 @@ One launch each, as a function on tensors, and its equality with NumLean's opera
 * `outerT_eq_outer`: `outerT u v = u.outer v`;
 * `axpyT_eq`: `axpyT a x y = a • x + y`; `addT_eq`, `subT_eq`, `negT_eq`, `scalT_eq`: `x + y`, `x - y`, `-x`, `a • x`.
 
-The source test also ran the launches on device tensors against the host evaluation, bit for bit: that half is in
-NumLeanOpenCL's tests.
+The launches on device tensors against the host evaluation, bit for bit, are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

@@ -1,0 +1,95 @@
+module
+
+public import NumLean.Interface.TensorAlgebra
+public import NumLean.Kernel.Complex.Ops
+public import NumLean.Kernel.Complex.Ops.Lanes
+public import NumLean.Kernel.Complex.Ops.LanesGemm
+public import NumLean.Kernel.Complex.Ops.Products
+public import NumLean.Kernel.Ring.TensorRingOps
+
+/-!
+# The complex kernels as `TensorRingOps`
+
+Two structures of NumLean's interface `TensorRingOps Ks K` for a complex scalar `K` over its real scalar `R`, whose
+storage can be read as pairs (`PairStorage R K Rs Ks`) and whose reals run kernels (`KernelOps R`); every method
+is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
+
+* `Cx.tensorRingOps`: **the exact-order structure**: the operations of `Complex/Ops.lean` and
+  `Complex/Ops/Products.lean`, each of which does the operations of NumLean's `Vector` specification in its order
+  and fuses nothing; it satisfies **every law of `LawfulTensorRingOps`** (`Cx.Lemmas.lawfulTensorRingOps`), in the
+  float models too, and is NumLean's generic instance. The host compiles it (`Host/Complex/Ring.lean`);
+* `Cx.tensorRingOpsLanes`: **the same structure with the reductions and the products in parallel**: the sum, the
+  dot product and the matrix-vector products by lanes (`Complex/Ops/Lanes.lean`), the matrix products by tiles
+  (`Complex/Ops/LanesGemm.lean`); the updates are those of `Cx.tensorRingOps`. A device runs it.
+
+| method | operation of `Cx.tensorRingOpsLanes` | launches |
+|---|---|---|
+| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 2 |
+| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 2 |
+| `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ 8` lanes per row) | 1 |
+| `tensorGemv` | `cgemvL` (the same, then the update into `y`) | 2 |
+| `tensorGemmNew` | `cgemmNewL` (tiles of `16 x 16` entries per work-group, the operands staged in shared arrays; the two operands gathered) | 3 |
+| `tensorGemm` | `cgemmL` (the same, then the update into `C`) | 4 |
+| `tensorAxpy`, `tensorScal`, `tensorMul` | `caxpyR`, `cscalR`, `cmulR` | 1 |
+| `tensorAxpySelf` | `caxpySelfR` | 2 |
+| `tensorGer` | `cgerR` | 4 |
+
+The number of groups of a reduction is `reduceGroups n` (`Ring/TensorRingOps.lean`: `1` below `2 ^ 14` entries,
+else `min 1024 (max 64 (n / 2 ^ 13))`), so what is added to what is fixed by the number of entries and the result
+does not depend on the device.
+
+**What `Cx.tensorRingOpsLanes` satisfies.** The reductions and the matrix-vector product reorder their sums, so on
+floats it does not satisfy `LawfulTensorRingOps` (the matrix products do not reorder: every entry is the left fold
+of the exact-order kernel, and `cgemmNewL`, `cgemmL` are equal to `cgemmNewR`, `cgemmR` in every model). It
+satisfies **the rounding law** `LawfulRoundingComplexTensorRingOps`, every field as the class states it, for every
+complex scalar that computes on pairs over a real scalar where adding a zero is exact (`Complex64`, `Complex32`,
+the exact model), and over `ℂ` it is equal to every lawful `TensorRingOps`.
+
+Both are **definitions, not instances**: which structure a scalar uses is the choice of the backend
+(`Complex64` and `Complex32` run the compiled host dispatch `Host.Cx.tensorRingOpsAuto64`, `tensorRingOpsAuto32`,
+`Host/Complex/Auto.lean`). To use one locally: `attribute [local instance] Cx.tensorRingOps`.
+
+The theorems are in `Complex/TensorRingOpsLemmas.lean`, proved in `Complex/Internal/TensorRingOps.lean`.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Cx
+
+open NumLean.Tensor
+
+variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
+  [KernelOps R]
+
+/-- **The complex kernels as NumLean's `TensorRingOps`** at the complex scalar `K`: every method is a launch of
+kernels on buffers of `real[2]` over the storage of the tensor. -/
+@[instance_reducible] def tensorRingOps : TensorRingOps Ks K where
+  tensorSum xs xmap := Ops.csumR xs xmap
+  tensorAxpy a xs xmap ys ymap hymap := Ops.caxpyR a xs xmap ys ymap hymap
+  tensorAxpySelf a data srcMap dstMap hdst _ := Ops.caxpySelfR a data srcMap dstMap hdst
+  tensorScal a xs xmap hxmap := Ops.cscalR a xs xmap hxmap
+  tensorDot xs xmap ys ymap := Ops.cdotR xs xmap ys ymap
+  tensorMul xs xmap ys ymap hymap := Ops.cmulR xs xmap ys ymap hymap
+  tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemvR conjA alpha beta A amap x xmap y ymap hymap
+  tensorGer alpha x xmap y ymap A amap hamap := Ops.cgerR alpha x xmap y ymap A amap hamap
+  tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
+    Ops.cgemmR conjA conjB alpha beta A amap B bmap C cmap hcmap
+  tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewR conjA alpha A amap x xmap
+  tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewR conjA conjB alpha A amap B bmap
+
+/-- **The complex kernels as NumLean's `TensorRingOps`, with the reductions and the matrix-vector product by
+lanes**: the sum, the dot product and the matrix-vector products are the parallel operations of
+`Complex/Ops/Lanes.lean`; the matrix products are the tiled ones of `Complex/Ops/LanesGemm.lean`; the updates in
+place are those of `Cx.tensorRingOps`. -/
+@[instance_reducible] def tensorRingOpsLanes : TensorRingOps Ks K :=
+  { tensorRingOps (R := R) with
+    tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups shape.numel) xs xmap
+    tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups shape.numel) xs xmap ys ymap
+    tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap
+    tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
+      Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap
+    tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewL conjA alpha A amap x xmap
+    tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewL conjA conjB alpha A amap B bmap }
+
+end NumLean.KernelLang.Cx

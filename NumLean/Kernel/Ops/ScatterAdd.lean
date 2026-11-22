@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Lib.ScatterRedLemmas
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.StoreKernel.Run
-public import NumLean.Kernel.Scatter.OrderedLemmas
+public import NumLean.Kernel.Ops.ScatterAdd.PlanLemmas
 
 /-!
 # The ordered scatter-add through NumLean's layouts as one launch
@@ -11,9 +11,9 @@ public import NumLean.Kernel.Scatter.OrderedLemmas
 `scatterAddRed src srcMap dst dstMap h`: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]` for the indices `i` of
 the shape in their row-major order (repeated destinations allowed): **NumLean's `tensorScatterAdd`, bit for bit**,
 as one launch in place of the store kernel `scatterRedN` (`Lib/ScatterRed.lean`), when the plan applies
-(`h : ScatterAdd.ok (scatterAxes srcMap dstMap)`, `Scatter/Ordered.lean`):
+(`h : ScatterAdd.ok (Layout.axes2 srcMap dstMap)`, `Ops/ScatterAdd/Plan.lean`; the normalised axes of the two
+layouts, the source first):
 
-* `scatterAxes srcMap dstMap`: the normalised axes of the two layouts (`Axes.normOf`, the source first);
 * `scatterGrid A`: the launch, one work item per destination: the axes along which the destination moves
   (`ScatterAdd.kept`);
 * `scatterInts A so do`: the integers of the launch: the offset and the strides of the destination on those axes,
@@ -29,7 +29,7 @@ The theorems are in `Ops/ScatterAddLemmas.lean`, proved in `Ops/Internal/Scatter
 **`Ops.Lemmas.toVector_scatterAddRed`, the result is `Vector.tensorScatterAdd`**, in every model.
 
 No theorem is kept here: the proofs the launch takes are `ScatterAdd.Lemmas.posN_inj`
-(`Scatter/OrderedLemmas.lean`) and `Update.Lemmas.scatterRedN_inPlace` (`Lib/ScatterRedLemmas.lean`).
+(`Ops/ScatterAdd/PlanLemmas.lean`) and `Update.Lemmas.scatterRedN_inPlace` (`Lib/ScatterRedLemmas.lean`).
 -/
 
 @[expose] public section
@@ -39,10 +39,6 @@ namespace NumLean.KernelLang.Ops
 open NumLean.Tensor
 
 variable {q : Rank} {shape : Shape q}
-
-/-- **The normalised axes of the two layouts of a scatter-add**, the source first. -/
-def scatterAxes {m n : Nat} (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m)) : List (Nat × List Int) :=
-  Axes.normOf shape.toList [Layout.strsZ srcMap, Layout.strsZ dstMap]
 
 /-- **The launch of the scatter-add**: one work item per destination, over the axes along which the destination
 moves. -/
@@ -62,11 +58,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 the indices `i` in their row-major order, when the plan applies (`h`). It is `Vector.tensorScatterAdd` on the
 `Vector`s (`Ops.Lemmas.toVector_scatterAddRed`). -/
 def scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
-    (h : ScatterAdd.ok (scatterAxes srcMap dstMap) = true) : R^[m] :=
-  (scatterRedN (scatterGrid (scatterAxes srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)
-    (Env.ints (fun j => (scatterInts (scatterAxes srcMap dstMap) (Layout.offZ srcMap) (Layout.offZ dstMap)).getD j 0)
+    (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) : R^[m] :=
+  (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)
+    (Env.ints (fun j => (scatterInts (Layout.axes2 srcMap dstMap) (Layout.offZ srcMap) (Layout.offZ dstMap)).getD j 0)
       _)
-    (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (scatterAxes srcMap dstMap)) .here
+    (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (Layout.axes2 srcMap dstMap)) .here
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
       (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
     (Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)

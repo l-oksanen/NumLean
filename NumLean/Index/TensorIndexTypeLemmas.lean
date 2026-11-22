@@ -5,7 +5,8 @@ public import NumLean.Index.TensorIndexTypeInstances
 /-!
 # Lemmas of `Index/TensorIndexTypeInstances.lean`
 
-The theorems about the instances of `Index/TensorIndexTypeInstances.lean` that the instances do not need.
+The theorems about the instances of `Index/TensorIndexTypeInstances.lean` that the instances do not need; among
+them the sums over the indices of a shape (`FinHTuple.Lemmas.sum_fromFin`, `sum_range_numel`, `sum_ofIndex`).
 -/
 
 @[expose] public section
@@ -43,6 +44,15 @@ theorem _root_.NumLean.FinHTuple.Lemmas.sum_fromFin {M : Type*} [AddCommMonoid M
     (shape : HTuple Nat r) (g : FinHTuple shape → M) :
     ∑ j : Fin shape.numel, g (fromFin j) = ∑ i : FinHTuple shape, g i :=
   Fintype.sum_equiv (FinHTuple.equivFin shape).symm _ _ fun _ => rfl
+
+/-- **A sum over the row-major positions of a shape is the sum over its indices**: `g` at the position `k` is
+`f` at the index `fromFin k`. -/
+theorem _root_.NumLean.FinHTuple.Lemmas.sum_range_numel {M : Type*} [AddCommMonoid M] {r} (shape : HTuple Nat r)
+    (g : Nat → M) (f : FinHTuple shape → M)
+    (h : ∀ (k : Nat) (hk : k < shape.numel), g k = f (fromFin ⟨k, hk⟩)) :
+    ∑ k ∈ Finset.range shape.numel, g k = ∑ t : FinHTuple shape, f t := by
+  rw [Finset.sum_range, ← FinHTuple.Lemmas.sum_fromFin shape]
+  exact Finset.sum_congr rfl fun k _ => h k.val k.isLt
 
 /-- A sum over the leaf tuples `FinHTuple h(n)` is the sum over an index type `I` with `n` elements,
 at `FinHTuple.ofIndex`. -/

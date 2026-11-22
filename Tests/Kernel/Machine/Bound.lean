@@ -210,7 +210,7 @@ def valAt (k : Kernel) (hp : k.sig.params = [.int]) (hb : k.sig.bufs = []) (n : 
 
 /-! ### Literal intervals: signs, small arrays of integers, primitives -/
 
--- `3 - 5` is `-2`: the greatest magnitude of the kernel is `5` (it was `8`)
+-- `3 - 5` is `-2`: the greatest magnitude of the kernel is `5`
 #guard valAt (storeAt (.ibin .sub (.litInt 3) (.litInt 5))) rfl rfl 0 == some (5 + 2)
 -- `(3 - 5) * (0 - 4)` is `8`
 #guard valAt (storeAt (.ibin .mul (.ibin .sub (.litInt 3) (.litInt 5)) (.ibin .sub (.litInt 0) (.litInt 4)))) rfl rfl 0

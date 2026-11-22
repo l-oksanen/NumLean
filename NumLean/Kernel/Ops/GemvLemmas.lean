@@ -5,7 +5,7 @@ public import NumLean.Kernel.Ops.Internal.Gemv
 /-!
 # `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank: what they compute
 
-The theorems about the operations of `Ops/Gemv.lean`, in the namespaces `Ops.Lemmas` and `Layout.Lemmas`, proved
+The theorems about the operations of `Ops/Gemv.lean`, in the namespace `Ops.Lemmas`, proved
 in `Ops/Internal/Gemv.lean`:
 
 * `gemvNewByLanes_eq_tensorGemvNew`, `gemvByLanes_eq_tensorGemv`, `gemvNewByChunks_eq_tensorGemvNew`,
@@ -14,8 +14,6 @@ in `Ops/Internal/Gemv.lean`:
 * `getElem_gemvRowsByChunks`: **in every model**, the row `i` of `gemvRowsByChunks` is the halving tree over the
   `16` lanes of the row (`Reduce.rowLane`); `gemvRowsByChunks_real`: over `ℝ` the row of the index `ti` is
   `∑ₖ A[amap (ti, k)] * x[xmap k]`;
-* `Layout.Lemmas.mat_pos`, `vec_pos`: the entry a layout of a matrix (of a vector) sends an index to:
-  `offset + i * matAR + k * matAC` (`offset + k * vecS`);
 * `getElem_gemvRowsMat`, `getElem_gemvNewMat`: **in every model**, the row `i` of the launches for a matrix is
   (`alpha` times) the halving tree over the `16` lanes `Reduce.matLane` of the row;
 * `gemvRowsMat_eq`, `gemvNewMat_eq`, `gemvSetMat_eq`, `gemvRowsByChunksMat_eq`: for a matrix the launches are the
@@ -28,17 +26,6 @@ in `Ops/Internal/Gemv.lean`:
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
-
-/-- **The entry of the layout of a matrix**: the index `(i, k)` is at `offset + i * matAR + k * matAC`. -/
-theorem Layout.Lemmas.mat_pos {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m)) (i k : Nat) :
-    (((l.eval (.prod (.leaf i) (.leaf k))).toScalar : Nat) : Int)
-      = Layout.offZ l + (i : Int) * Layout.matAR l + (k : Int) * Layout.matAC l :=
-  Layout.Internal.mat_pos l i k
-
-/-- **The entry of the layout of a vector**: the index `k` is at `offset + k * vecS`. -/
-theorem Layout.Lemmas.vec_pos {K m : Nat} (l : Layout (.leaf K) h(m)) (k : Nat) :
-    (((l.eval (.leaf k)).toScalar : Nat) : Int) = Layout.offZ l + (k : Int) * Layout.vecS l :=
-  Layout.Internal.vec_pos l k
 
 namespace Ops.Lemmas
 
@@ -55,7 +42,7 @@ theorem getElem_gemvRowsMat {I K an xn : Nat} (A : R^[an])
     (i : Fin I) :
     (gemvRowsMat A amap x xmap zero)[i]
       = Reduce.tree 4 (fun v => Reduce.matLane (AnyBuf.ofTensor A).view (AnyBuf.ofTensor x).view (K : Int) (2 ^ 4)
-          (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap) (Layout.vecS xmap)
+          (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap) (Layout.leafStride xmap)
           (i.val : Int) (v : Int)) 4 0 :=
   Internal.getElem_gemvRowsMat A amap x xmap zero i
 
@@ -72,7 +59,7 @@ theorem getElem_gemvNewMat {I K an xn : Nat} (alpha : R) (A : R^[an])
     (i : Fin I) :
     (gemvNewMat alpha A amap x xmap zero)[i]
       = alpha * Reduce.tree 4 (fun v => Reduce.matLane (AnyBuf.ofTensor A).view (AnyBuf.ofTensor x).view (K : Int)
-          (2 ^ 4) (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap) (Layout.vecS xmap)
+          (2 ^ 4) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap) (Layout.leafStride xmap)
           (i.val : Int) (v : Int)) 4 0 :=
   Internal.getElem_gemvNewMat alpha A amap x xmap zero i
 

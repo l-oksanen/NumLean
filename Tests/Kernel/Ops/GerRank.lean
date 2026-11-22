@@ -8,9 +8,9 @@ public meta import Tests.Kernel.Util
 /-!
 # The rank-one update through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Ger.lean` and `GerLemmas.lean`. What is left here: the
-axioms of the equality with NumLean's `tensorGer`, and `gerGathered` on host tensors (the interpreter) against NumLean's
-`tensorGer` on small integers, bit for bit. The device half of the source test is in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Ger.lean` and `GerLemmas.lean`. This file tests the axioms
+of the equality with NumLean's `tensorGer`, and `gerGathered` on host tensors (the interpreter) against NumLean's
+`tensorGer` on small integers, bit for bit. The same on device tensors is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

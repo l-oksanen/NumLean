@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
-public import NumLean.Kernel.Complex.Internal.Entries
+public import NumLean.Loop.Range.HTupleLemmas
 public import NumLean.Kernel.Complex.Internal.Products
 
 /-!
@@ -10,7 +10,7 @@ public import NumLean.Kernel.Complex.Internal.Products
 The proofs that the complex products and reductions of `Complex/Ops/Products.lean` compute NumLean's `Vector`
 specifications (`Vector.tensorGemv`, `tensorGemm`, `tensorDot`, `tensorSum` and the fresh forms) for every complex
 scalar that computes on pairs, floats included: the kernels fold over the row-major positions, which is the order
-of the entries of NumLean's ranges (`Cx.Lemmas.foldl_entries_eq_fin_foldl`). In the namespace `Ops.Lemmas`;
+of the entries of NumLean's ranges (`FinHTuple.Lemmas.foldl_entries_eq_fin_foldl`). In the namespace `Ops.Lemmas`;
 `Complex/Ops/ProductsLemmas.lean` lists the theorems.
 -/
 
@@ -40,7 +40,7 @@ theorem cgemvEntry_eq_foldl_entries {an xn : Nat} (conjA : Bool) (alpha : K) (A 
           acc + starIf conjA (A.atLayout amap (i.prod (FinHTuple.ofEntry j)))
             * x.atLayout xmap (FinHTuple.ofEntry j)) 0 := by
   unfold cgemvEntry
-  rw [Cx.Lemmas.foldl_entries_eq_fin_foldl cols
+  rw [FinHTuple.Lemmas.foldl_entries_eq_fin_foldl cols
     (fun acc t => acc + starIf conjA (A.atLayout amap (i.prod t)) * x.atLayout xmap t) 0]
 
 open Classical in
@@ -103,7 +103,7 @@ theorem cgemmEntry_eq_foldl_entries {an bn : Nat} (conjA conjB : Bool) (alpha : 
           acc + starIf conjA (A.atLayout amap (b.prod (i.prod (FinHTuple.ofEntry k))))
             * starIf conjB (B.atLayout bmap (b.prod ((FinHTuple.ofEntry k).prod j)))) 0 := by
   unfold cgemmEntry
-  rw [Cx.Lemmas.foldl_entries_eq_fin_foldl ks
+  rw [FinHTuple.Lemmas.foldl_entries_eq_fin_foldl ks
     (fun acc t => acc + starIf conjA (A.atLayout amap (b.prod (i.prod t)))
       * starIf conjB (B.atLayout bmap (b.prod (t.prod j)))) 0]
 
@@ -189,7 +189,7 @@ theorem cdotR_eq_vector_tensorDot {n m : Nat} (xs : Tensor K (Fin n)) (xmap : La
     cdotR xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap := by
   rw [cdotR_eq_spec, Vector.tensorDot_eq_foldl]
   unfold cdotSpec
-  rw [← Cx.Lemmas.foldl_entries_eq_fin_foldl shape
+  rw [← FinHTuple.Lemmas.foldl_entries_eq_fin_foldl shape
     (fun acc t => acc + star (xs.atLayout xmap t) * ys.atLayout ymap t) 0]
   simp only [Tensor.atLayout, Tensor.Lemmas.getElem_nat_eq_getElem_toVector]
   rfl
@@ -200,7 +200,7 @@ theorem csumR_eq_vector_tensorSum {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layo
     csumR xs xmap = Vector.tensorSum xs.toVector xmap := by
   rw [csumR_eq_spec, Vector.tensorSum_eq_foldl]
   unfold csumSpec
-  rw [← Cx.Lemmas.foldl_entries_eq_fin_foldl shape (fun acc t => acc + xs.atLayout xmap t) 0]
+  rw [← FinHTuple.Lemmas.foldl_entries_eq_fin_foldl shape (fun acc t => acc + xs.atLayout xmap t) 0]
   simp only [Tensor.atLayout, Tensor.Lemmas.getElem_nat_eq_getElem_toVector]
   rfl
 

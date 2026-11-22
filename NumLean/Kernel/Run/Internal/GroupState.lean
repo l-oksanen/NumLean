@@ -8,13 +8,13 @@ public import NumLean.Kernel.IR.EvalLemmas
 /-!
 # The state of a group, step by step
 
-Lemmas about `Prog.eval` along the structure of a program, in the namespace `Prog.Lemmas`: the equations of
+Lemmas about `Prog.eval` along the structure of a program, in the namespace `Prog.Internal`: the equations of
 `eval` at each constructor (`eval_skip`, `eval_seq`, `eval_letMut`, `pv_eval_step`, `eval_forRange_inv`), the
 stores to the outputs (`out_eval_letMut`, `out_eval_step`, `out_eval_of_noOut`), what a shared array holds and
-its size after a step (`get_sh_step`, `size_sh_eval`, `get_applyShared`, `foldl_applyShared`, `get_freeze`,
-`valueAt_of_none`, `valueAt_of_forall`), and `sharedKeysAll_eq`. The lemmas on variables of two lists
-(`Var.Lemmas.split_inl`, `split_idx`) are in `IR/EvalLemmas.lean`. The proofs about the kernels of `Lib/` are written
-with them.
+its size after a step (`get_sh_step`, `size_sh_eval`, `get_set_write`, `get_applyShared`, `foldl_applyShared`,
+`get_freeze`, `valueAt_of_none`, `valueAt_of_forall`), and `sharedKeysAll_eq`. The ones the proofs about the
+kernels of `Lib/` are written with are stated in `Run/TensorLemmas.lean`, in the namespace `Prog.Lemmas`. The
+lemmas on variables of two lists (`Var.Lemmas.split_inl`, `split_idx`) are in `IR/EvalLemmas.lean`.
 -/
 
 @[expose] public section
@@ -23,7 +23,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-namespace Prog.Lemmas
+namespace Prog.Internal
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
 
@@ -385,6 +385,6 @@ theorem valueAt_of_forall {τ : Ty} (v : Var shared τ) (p : Nat) (ws : List (Wr
           · exact Or.inr ⟨w', hin, hs⟩
   exact key ws old h (Or.inr hex)
 
-end Prog.Lemmas
+end Prog.Internal
 
 end NumLean.KernelLang

@@ -56,7 +56,7 @@ driver runs the copy with bounds tests (5870 against 4923 µs at `4096³`).
 
 `gemmRegB` also multiplies **a batch in one launch** (rows of groups `GY` per batch element; ported with its
 proofs from NumLeanKernel `856c6dc`, by the renames `WStmt` → `Prog`, `wctx`) and stores **`alpha * acc`** (the
-value of `scalAll alpha` afterwards, bit for bit). `gemmNew` passes a plain row-major operand as it is (`plainD`,
+value of `scalAll alpha` afterwards, bit for bit). `gemmNew` passes a plain row-major operand as it is (`Layout.plain`,
 `operandD`; else it is gathered).
 
 **The tile** (`gemmTileD`), measured per size (`lake exe ringBenchmark --gemm-tiles` in NumLeanOpenCL, device µs):
@@ -86,4 +86,3 @@ entries one group: one launch (`sumByLanes`, `dotByLanes`), into a fresh output 
 ## Open
 
 * The complex lane product `cgemmTiled16` still gathers both operands (3–4 launches).
-* `Layout.plain` (`Host/GemmFast.lean`) and `Ops.plainD` are the same test in two layers.

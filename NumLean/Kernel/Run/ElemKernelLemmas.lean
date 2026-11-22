@@ -7,7 +7,8 @@ public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 /-!
 # The launch of a per-element kernel returns its elements
 
-`ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
+`ElemKernel.Lemmas.outStores_toKernel`: the launch of `k.toKernel` stores, for every work item `g`, the scalars of
+its element at `w g, …, w g + w - 1`. `ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
 per-element kernel is the scalar `c` of the element `k.evalAt … g` of the work item `g`. The specification of a
 per-element kernel is therefore `ElemKernel.evalAt`: `ElemKernel.Lemmas.getElem_run` says so for the tensor over
 an index type (`ElemKernel.Lemmas.getElem_runArr` for a kernel of small arrays), and a proof about one never looks at the work-group program
@@ -29,6 +30,15 @@ open NumLean.Tensor
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] {out : Ty}
+
+/-- **What the launch of the kernel of a per-element kernel stores to its output**: for every work item `g`, the
+scalars of its element at `w g, …, w g + w - 1`, `w` the width of the element type. -/
+theorem ElemKernel.Lemmas.outStores_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
+    k.toKernel.outStores params bufs gdims 0
+      = (List.range (axesSize gdims)).flatMap fun g => (List.range out.outWidth).map fun c =>
+          (((out.outWidth * g + c : Nat) : Int), out.scalar (k.evalAt params bufs g gdims) c) :=
+  ElemKernel.Internal.outStores_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims)
 
 /-- The scalar `c` of the work item `g` is inside the flat storage of the output. -/
 theorem ElemKernel.Lemmas.scalar_lt {w G g c : Nat} (hg : g < G) (hc : c < w) : w * g + c < G * w :=

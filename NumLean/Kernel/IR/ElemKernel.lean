@@ -13,7 +13,7 @@ axes: `Expr.gid`, `Expr.gaxis` and `Expr.odim` mean the same in both.
 
 So a backend, an analysis and a printer are written for `Kernel` only. The specification of a per-element kernel
 stays `ElemKernel.evalAt`: `ElemKernel.itemStores` is what a work item stores (its element at its position), and
-`ElemKernel.Lemmas.evalGroup_toKernel` (`IR/Internal/ElemKernel.lean`) says that the group `g` of `toKernel` issues
+`ElemKernel.Lemmas.evalGroup_toKernel` (`IR/ElemKernelLemmas.lean`) says that the group `g` of `toKernel` issues
 exactly these stores.
 -/
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Complex.Instance
+public import NumLean.Kernel.Complex.TensorRingOps
 public import NumLean.Kernel.Host.Complex.Ops
 public import NumLean.Kernel.Host.Lib
 

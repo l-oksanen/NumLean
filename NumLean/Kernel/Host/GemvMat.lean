@@ -63,16 +63,16 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 AVX-512 for consecutive memory, the code without it for other strides. -/
 def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
-  if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
+  if Layout.colStride amap == 1 && Layout.leafStride xmap == 1 then
     M.gemvMatChunk4.run
-      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-        (Layout.vecS xmap)) 5)
+      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+        (Layout.leafStride xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
   else
     M.gemvMatChunk4N.run
-      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-        (Layout.vecS xmap)) 5)
+      ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+        (Layout.leafStride xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
 
@@ -81,16 +81,16 @@ layout**, into `zero`: one launch. The two branches launch the same kernel, as i
 def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) :
     R^[I] :=
-  if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
+  if Layout.colStride amap == 1 && Layout.leafStride xmap == 1 then
     M.gemvMatSet4.run
-      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-        (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
+      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+        (Layout.offZ xmap) (Layout.leafStride xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
   else
     M.gemvMatSet4N.run
-      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-        (Layout.offZ xmap) (Layout.vecS xmap)) 0 1 alpha)
+      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+        (Layout.offZ xmap) (Layout.leafStride xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
 
@@ -99,16 +99,16 @@ def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
 def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf I) h(yn)) (hy : ymap.Injective) : R^[yn] :=
-  if Layout.matAC amap == 1 && Layout.vecS xmap == 1 then
+  if Layout.colStride amap == 1 && Layout.leafStride xmap == 1 then
     M.gemvMatSet4.run
-      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-        (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+        (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
   else
     M.gemvMatSet4N.run
-      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-        (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+      (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+        (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
       (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
 

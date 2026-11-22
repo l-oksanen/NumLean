@@ -8,10 +8,10 @@ public meta import Tests.Kernel.Util
 /-!
 # `y := a x + y` through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Axpy.lean` and `AxpyLemmas.lean`. What is left here:
-the axioms of the equality with NumLean's `tensorAxpy`, and `axpy` on host tensors (the interpreter) against
-NumLean's `tensorAxpy` on data on which `a * x + y` is exact, bit for bit. The device half of the source test
-(the device against the semantics on the host) is in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Axpy.lean` and `AxpyLemmas.lean`. This file tests the axioms
+of the equality with NumLean's `tensorAxpy`, and `axpy` on host tensors (the interpreter) against NumLean's `tensorAxpy`
+on data on which `a * x + y` is exact, bit for bit. The launch on device tensors against the semantics on the
+host is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

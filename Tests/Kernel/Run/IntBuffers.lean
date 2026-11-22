@@ -15,9 +15,8 @@ public meta import Tests.Kernel.Util
   from `X`. The result is a `real[3, 3]` per triangle.
 * `hashed`: a buffer of `u32`.
 
-Each on host tensors (the interpreter) against the same computation in plain Lean. The device half of the source
-test (the same on device tensors, the integer width of the launch, index buffers resident on the device) is in
-NumLeanOpenCL's tests.
+Each on host tensors (the interpreter) against the same computation in plain Lean. The same kernels on device
+tensors (the integer width of the launch, index buffers resident on the device) are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

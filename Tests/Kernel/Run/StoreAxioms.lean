@@ -5,8 +5,9 @@ public import NumLean
 /-!
 # The theorems of store kernels depend only on the standard axioms (pinned)
 
-Not ported from the source test: the pins of `StoreKernel.Lemmas.scatter_independent`, `rows_independent`,
-`InjIdx.ofTensor?` and `RowPtr.ofTensor?` (the certified index structures are not in the library yet).
+The certified index structures `InjIdx` and `RowPtr` are not in the library yet, so the theorems about them
+(`StoreKernel.Lemmas.scatter_independent`, `rows_independent`, `InjIdx.ofTensor?`, `RowPtr.ofTensor?`) are not
+pinned here.
 -/
 
 @[expose] public section

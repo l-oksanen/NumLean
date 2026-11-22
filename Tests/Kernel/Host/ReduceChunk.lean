@@ -105,7 +105,7 @@ def chunkDot1 (T : Tally) (X : PrecOps R) (C : Host.ChunkCodes R) {q : Rank} {sh
     if h : i < shape.numel then y.atLayout ymap (IndexType.fromFin (I := FinHTuple shape) ⟨i, h⟩) else X.ofFloat 0
   sameScalar X s!"dotByChunks {name} against the sum written out" got[(0 : Fin 1)] (refDot shape.numel ex ey)
   T.launches.modify (· + 1)
-  match C.dotChunkN4 (Ops.dotDims xmap ymap).length with
+  match C.dotChunkN4 (Layout.dims2 xmap ymap).length with
   | some c =>
     check T X s!"dotChunkN4 {name}" c ((shape.numel : Int), Env.ints (Ops.dotInts xmap ymap) _)
       (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] z1 true

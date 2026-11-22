@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Ring.Internal.Entries
+public import NumLean.Kernel.Ring.Internal.Lawful
 public import NumLean.Kernel.Ring.Internal.Reduce
 public import NumLean.Kernel.Ring.Internal.ReduceBound
 public import NumLean.Kernel.Ring.Internal.RoundingGemm
@@ -20,5 +21,6 @@ instance. `TensorRingOpsLemmas`: it satisfies `LawfulTensorRingOps` over `ℝ` a
 `NumLean/Rounding/Scalar.lean`: the IEEE floats and the exact models). `RoundingLemmas`: the rounding bounds of
 every operation of `Kernel/Ops/` that a method of the structure, or of the host model, is (`Ops.Lemmas.…_error_le`).
 `Internal/`: the invariants of a padded reduction, the lanes and the halving tree, the bounds of the reference
-forms.
+forms; `Internal/Lawful`: two lawful `TensorRingOps` are equal, and the generic instance is lawful on every
+storage (used by the complex structures of `Complex/` and `Host/Complex/`).
 -/

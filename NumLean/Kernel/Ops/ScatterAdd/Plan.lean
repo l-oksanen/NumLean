@@ -33,7 +33,7 @@ order**, with no sort and no colouring, and the result is the reference bit for 
   along the axes after it (or, for `injCheck`, before it): then the positions of the indices of the axes are
   different (`ScatterAdd.Lemmas.dot_inj`).
 
-The theorems are in `Scatter/OrderedLemmas.lean`, proved in `Scatter/Internal/Ordered.lean`. There are no theorems
+The theorems are in `Ops/ScatterAdd/PlanLemmas.lean`, proved in `Ops/Internal/ScatterAdd/Plan.lean`. There are no theorems
 here.
 -/
 

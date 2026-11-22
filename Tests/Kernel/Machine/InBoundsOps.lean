@@ -51,7 +51,7 @@ def sumPartialsROK {q : Rank} {shape : Shape q} (G : Nat) {n : Nat} (xs : Float3
 /-- The test of the launch of `Ops.dotPartialsRef G xs xmap ys ymap zero` (`Ops/Gemv.lean`). -/
 def dotPartialsROK {q : Rank} {shape : Shape q} (G : Nat) {n m : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n))
     (ys : Float32^[m]) (ymap : Layout shape h(m)) : Bool :=
-  (dotLanesN8 (dotDims xmap ymap).length).launchInBounds
+  (dotLanesN8 (Layout.dims2 xmap ymap).length).launchInBounds
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [G] [G] true
 
@@ -103,7 +103,7 @@ def dotROK {q : Rank} (shape : Shape q) (G : Nat) : Bool × Nat :=
   let col : Layout shape h(shape.numel) := Layout.colMajor shape
   (dotPartialsROK G xs row xs row && dotPartialsROK G xs row xs col && dotPartialsROK G xs col xs row &&
       dotPartialsROK G xs col xs col && sumPartialsOK 1 (zeros G),
-    (dotDims row col).length)
+    (Layout.dims2 row col).length)
 
 #guard dotROK h(7) 1 = (true, 1)
 #guard dotROK h(1000) 3 = (true, 1)

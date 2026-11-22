@@ -36,14 +36,10 @@ public import NumLean.Kernel.Host.GemvMat
 public import NumLean.Kernel.Host.GemvMatLemmas
 public import NumLean.Kernel.Host.GerRows
 public import NumLean.Kernel.Host.GerRowsLemmas
-public import NumLean.Kernel.Host.Internal.ComplexRing
 public import NumLean.Kernel.Host.Internal.ComplexScatterAdd
 public import NumLean.Kernel.Host.Internal.Dispatch
 public import NumLean.Kernel.Host.Internal.GemmFast
-public import NumLean.Kernel.Host.Internal.Layout
 public import NumLean.Kernel.Host.Internal.Test
-public import NumLean.Kernel.Host.Layout
-public import NumLean.Kernel.Host.LayoutLemmas
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
 public import NumLean.Kernel.Host.Lib.Complex
@@ -94,7 +90,8 @@ gathers, through layouts), `ReduceFast` (the reductions in the order of the host
 product), `GerRows` (the rank-one update), `AxpySelf`, `GemmFast` (the matrix product by tiles), `Direct` (the
 launches on the operands of one axis, a class with its instances in `Lib/Direct`), `Copy` (`copySlice`),
 `ScatterAdd` (the ordered scatter-add), `RealAction` (the real action on `Complex64`), `Map` (element-wise maps,
-a prototype not attached to an instance), `Complex/Ops`; `Layout`: the layout predicates they decide by a walk.
+a prototype not attached to an instance), `Complex/Ops`. The layout helpers they read (`Layout.leafStride`,
+`rowStride`, `colStride`, the walk `Layout.plain`, `Layout.isRowMajor`) are in `Kernel/Run/Layout.lean`.
 
 **The structures of the classes.** `Ring` (`Host.tensorRingOps`, real), `Complex/Ring` (complex), `CopyAuto`
 (`TensorType`), `ScatterAdd`, `Complex/ScatterAdd`; **the dispatch** between NumLean's loops and the compiled

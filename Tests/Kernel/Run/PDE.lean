@@ -10,9 +10,8 @@ public meta import Tests.Kernel.Util
 
 All three are per-element kernels on a row-major grid: the work item turns `gid` into `(ix, iy)` with `%` and `/`.
 Each goes through `ElemKernel.run` on host tensors (the interpreter) and is compared against a reference written
-in plain Lean without the kernel language (the device half of the source test, the same launches on device
-tensors compared bit for bit with the host, is in NumLeanOpenCL's tests; the sizes here are small, because the
-checks run when the file is compiled):
+in plain Lean without the kernel language (the same launches on device tensors, compared bit for bit with the
+host, are tested in NumLeanOpenCL; the sizes here are small, because the checks run when the file is compiled):
 
 * `laplace`: the 5-point Laplacian with zero values outside the grid; the reference repeats the operations in the
   same order, so it agrees bit for bit;

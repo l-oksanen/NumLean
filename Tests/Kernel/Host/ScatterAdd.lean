@@ -45,7 +45,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[specialize] def verdictOf (F : Host.Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} {q : Rank}
     {shape : Shape q} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) :
     Option Host.Verdict :=
-  let A := Ops.scatterAxes srcMap dstMap
+  let A := Layout.axes2 srcMap dstMap
   match F (Ops.scatterGrid A).dims.length with
   | none => none
   | some c => some (testOf c (Env.ints (fun j => (Ops.scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)).getD j 0) _)
@@ -60,7 +60,7 @@ the launch when the plan applies (`applies`, checked against `ScatterAdd.ok`). -
   let want := ArrayType.tensorScatterAdd src srcMap dst dstMap
   check s!"scatterAdd {label} {prec}: equal to NumLean's loop" <|
     got.toVector.toList.map bits == want.toVector.toList.map bits
-  let A := Ops.scatterAxes srcMap dstMap
+  let A := Layout.axes2 srcMap dstMap
   check s!"scatterAdd {label} {prec}: the plan applies = {applies}" (ScatterAdd.ok A == applies)
   if applies then
     match verdictOf F src srcMap dst dstMap with

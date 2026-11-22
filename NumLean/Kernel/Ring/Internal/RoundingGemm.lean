@@ -49,11 +49,11 @@ theorem newVal_gemmNewRef_error_le {an bn : Nat} (alpha : R) (beta : Option R) (
   rw [e] at hfin ⊢
   have key := newVal_mul_error_le beta (Finset.abs_sum_le_sum_abs _ _)
     (Rounding.Lemmas.fmaSum_zero_approx _ _ ks.numel (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
-  have hS := sum_range_numel ks (fun k => toReal (if h : k < ks.numel then
+  have hS := FinHTuple.Lemmas.sum_range_numel ks (fun k => toReal (if h : k < ks.numel then
       A.atLayout amap (b.prod (i.prod (IndexType.fromFin ⟨k, h⟩))) else 0) * toReal (if h : k < ks.numel then
       B.atLayout bmap (b.prod ((IndexType.fromFin ⟨k, h⟩ : FinHTuple ks).prod j)) else 0)) p
     (fun k hk => by simp only [hk, ↓reduceDIte, p])
-  have hT := sum_range_numel ks (fun k => |toReal (if h : k < ks.numel then
+  have hT := FinHTuple.Lemmas.sum_range_numel ks (fun k => |toReal (if h : k < ks.numel then
       A.atLayout amap (b.prod (i.prod (IndexType.fromFin ⟨k, h⟩))) else 0) * toReal (if h : k < ks.numel then
       B.atLayout bmap (b.prod ((IndexType.fromFin ⟨k, h⟩ : FinHTuple ks).prod j)) else 0)|) (fun k => |p k|)
     (fun k hk => by simp only [hk, ↓reduceDIte, p])

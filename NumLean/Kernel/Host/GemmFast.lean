@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Layout
+public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Lib.GemmTileRun
 
@@ -36,8 +36,9 @@ three vectors from that text, and one by one (`vgatherdps`) from the text with 3
 index arithmetic hides that they are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`,
 `Float32`: 300 against 40 to 75 GFLOP/s).
 
-`Layout.plain` and its specification are in `Host/Layout.lean`. Proof obligation kept here: `Host.numel_of_batch_one` (without a batch the product has the entries
-of one matrix), for the type of `Host.gemmNewTile`. The theorems are in `Host/GemmFastLemmas.lean`.
+`Layout.plain` and its specification are in `Run/Layout.lean`. Proof obligation kept here:
+`Host.numel_of_batch_one` (without a batch the product has the entries of one matrix), for the type of
+`Host.gemmNewTile`. The theorems are in `Host/GemmFastLemmas.lean`.
 -/
 
 @[expose] public section

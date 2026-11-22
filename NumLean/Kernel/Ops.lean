@@ -19,6 +19,7 @@ public import NumLean.Kernel.Ops.Internal.Map
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
+public import NumLean.Kernel.Ops.Internal.ScatterAdd.Plan
 public import NumLean.Kernel.Ops.Internal.Update
 public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Ops.MapLemmas
@@ -26,6 +27,8 @@ public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Ops.ScatterAdd
+public import NumLean.Kernel.Ops.ScatterAdd.Plan
+public import NumLean.Kernel.Ops.ScatterAdd.PlanLemmas
 public import NumLean.Kernel.Ops.ScatterAddLemmas
 public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Kernel.Ops.Update
@@ -66,6 +69,9 @@ Every update of a destination layout from an operand is one launch of the one fa
 row-major operand as the layout `Layout.rowMajor`, for the scatters of a product into its destination.
 
 The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout, `scatterOp .set` or
-`scatterOp .xpby`), `ScatterAdd`, `Copy` (`copySliceR`, `update .set`), `Map` (the operations of the other tensor
-classes).
+`scatterOp .xpby`), `ScatterAdd` (`scatterAddRed`: the ordered scatter-add of `TensorScatterAddOps`, one launch,
+with its axis plan `ScatterAdd/Plan.lean`: which entries add into which destination), `Copy` (`copySliceR`,
+`update .set`), `Map` (the operations of the other tensor classes). The layout helpers the operations share
+(`Layout.axes2`, `Layout.leafStride`, `Layout.rowStride`, `Layout.colStride`, `Layout.plain`) are in
+`Run/Layout.lean`.
 -/

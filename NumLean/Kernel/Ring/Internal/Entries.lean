@@ -19,8 +19,7 @@ The entries of the operations of `NumLean/Kernel/Ops/` in every model, in the fo
   `atLayout_scatterOpt`: one expression per entry;
 * `getElem_gemmNewRef_idx`: `alpha` times `Rounding.fmaSum` of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`
   in the row-major order of `k`;
-* `fmaSum_eq`: the fused fold of the kernels (`Update.fmaSum`) is `Rounding.fmaSum … 0`;
-* `sum_range_numel`: a sum over the row-major positions of a shape is the sum over its indices.
+* `fmaSum_eq`: the fused fold of the kernels (`Update.fmaSum`) is `Rounding.fmaSum … 0`.
 -/
 
 @[expose] public section
@@ -102,13 +101,6 @@ theorem atLayout_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (
   rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
   exact getElem_scatterOpt_dest beta P C cmap hc (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin])
-
-/-- A sum over the row-major positions of a shape is the sum over its indices. -/
-theorem sum_range_numel {p : Rank} (s : Shape p) (g : Nat → ℝ) (f : FinHTuple s → ℝ)
-    (h : ∀ (k : Nat) (hk : k < s.numel), g k = f (IndexType.fromFin ⟨k, hk⟩)) :
-    ∑ k ∈ Finset.range s.numel, g k = ∑ t : FinHTuple s, f t := by
-  rw [Finset.sum_range, ← FinHTuple.Lemmas.sum_fromFin s]
-  exact Finset.sum_congr rfl fun k _ => h k.val k.isLt
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 

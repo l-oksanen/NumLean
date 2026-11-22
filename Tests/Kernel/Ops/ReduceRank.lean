@@ -8,10 +8,9 @@ public meta import Tests.Kernel.Util
 /-!
 # The sum through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Reduce.lean` and `ReduceLemmas.lean`. What is left
-here: the axioms of the equality with NumLean's `tensorSum`, and `sumByLanes` on host tensors (the interpreter) against
-NumLean's `tensorSum` on small integers (every sum is exact), bit for bit. The device half of the source test is
-in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Reduce.lean` and `ReduceLemmas.lean`. This file tests the
+axioms of the equality with NumLean's `tensorSum`, and `sumByLanes` on host tensors (the interpreter) against NumLean's
+`tensorSum` on small integers (every sum is exact), bit for bit. The same on device tensors is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

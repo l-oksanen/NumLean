@@ -9,6 +9,7 @@ public import NumLean.Index.Layout
 public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.Internal.LayoutInjective
 public import NumLean.Index.Internal.LayoutRange
+public import NumLean.Index.TensorIndexTypeInstances
 public import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 public import Mathlib.Data.List.Intervals
 
@@ -18,7 +19,10 @@ public import Mathlib.Data.List.Intervals
 The row-major equivalences `FinHTuple.zeroRangeEquivFin` and `zeroRangeEquivNatRange` between
 `FinHTuple ns` and the zero-origin range `0...ns`, and the sums over its entries
 (`sum_entries_zeroRange`, `sum_map_entries_ofEntry`, `length_entries_zeroRange`), and the order of the entries
-(`HTuple.Lemmas.entries_rowMajorIndex`: the entries of `0...ns` have the row-major positions `0, 1, …`). It serves
+(`HTuple.Lemmas.entries_rowMajorIndex`: the entries of `0...ns` have the row-major positions `0, 1, …`;
+`FinHTuple.Lemmas.entries_map_ofEntry`: as index tuples they are `fromFin 0, fromFin 1, …`;
+`FinHTuple.Lemmas.foldl_entries_eq_fin_foldl`: a left fold over them is the left fold over the row-major
+positions). It serves
 `NumLean/Loop/Range/HTuple.lean` and the bounded tuples of `NumLean/Index/FinHTuple.lean`.
 -/
 
@@ -128,5 +132,34 @@ theorem HTuple.Lemmas.entries_rowMajorIndex {p : HTuple.Profile} (shape : HTuple
     (NumLean.entries ((0 : HTuple Nat p)...shape)).map (fun x => x.1.rowMajorIndex shape)
       = List.range shape.numel :=
   HTuple.Internal.entries_rowMajorIndex shape
+
+/-- **The entries of `0...ns`, as index tuples, are `fromFin 0, fromFin 1, …`.** -/
+theorem FinHTuple.Lemmas.entries_map_ofEntry {p : HTuple.Profile} (ns : HTuple Nat p) :
+    (NumLean.entries ((0 : HTuple Nat p)...ns)).map FinHTuple.ofEntry
+      = (List.finRange ns.numel).map (IndexType.fromFin (I := FinHTuple ns)) := by
+  have hinj : Function.Injective fun t : FinHTuple ns => (IndexType.toFin t).val := fun a b h => by
+    rw [← IndexType.fromFin_toFin a, ← IndexType.fromFin_toFin b, Fin.ext h]
+  refine List.map_injective_iff.2 hinj ?_
+  refine List.map_map.trans (Eq.trans ?_ List.map_map.symm)
+  refine (HTuple.Lemmas.entries_rowMajorIndex ns).trans ?_
+  have h2 : ((fun t : FinHTuple ns => (IndexType.toFin t).val) ∘ IndexType.fromFin (I := FinHTuple ns))
+      = fun k : Fin ns.numel => k.val := by
+    funext k
+    show (IndexType.toFin (IndexType.fromFin (I := FinHTuple ns) k)).val = k.val
+    rw [IndexType.toFin_fromFin]
+  rw [h2, List.map_coe_finRange_eq_range]
+
+/-- **A left fold over the entries of `0...ns` is the left fold over the row-major positions**,
+`Fin.foldl ns.numel (fun acc k => F acc (fromFin k)) init`. -/
+theorem FinHTuple.Lemmas.foldl_entries_eq_fin_foldl {β : Type} {p : HTuple.Profile} (ns : HTuple Nat p)
+    (F : β → FinHTuple ns → β) (init : β) :
+    (NumLean.entries ((0 : HTuple Nat p)...ns)).foldl (fun acc j => F acc (FinHTuple.ofEntry j)) init
+      = Fin.foldl ns.numel (fun acc k => F acc (IndexType.fromFin k)) init := by
+  rw [Fin.foldl_eq_foldl_finRange]
+  have h1 := List.foldl_map (f := FinHTuple.ofEntry (ns := ns)) (g := F)
+    (l := NumLean.entries ((0 : HTuple Nat p)...ns)) (init := init)
+  have h2 := List.foldl_map (f := IndexType.fromFin (I := FinHTuple ns)) (g := F)
+    (l := List.finRange ns.numel) (init := init)
+  rw [← h1, FinHTuple.Lemmas.entries_map_ofEntry, h2]
 
 end NumLean

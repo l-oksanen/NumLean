@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.GemmFast
-public import NumLean.Kernel.Host.LayoutLemmas
+public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Host.Internal.GemmFast
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Lib.GemmTileLemmas
@@ -28,7 +28,7 @@ The theorems about `Host/GemmFast.lean`. The one to use:
 
 What it stands on:
 
-* `Layout.Lemmas.pos_plain` (`Host/LayoutLemmas.lean`): a plain layout sends the index at the row-major position
+* `Layout.Lemmas.pos_plain` (`Run/LayoutLemmas.lean`): a plain layout sends the index at the row-major position
   `e` to the entry `e`;
 * `Host.Ops.Lemmas.tiledC_eq`, `entries_eq`: the compiled launches are `Gemm.tiledC`, `Gemm.entries`;
 * `Host.Ops.Lemmas.read_rowMajorBuf`: inside the shape, the row-major buffer of an operand is read as its

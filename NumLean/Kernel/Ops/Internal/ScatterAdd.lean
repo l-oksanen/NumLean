@@ -11,13 +11,13 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # The ordered scatter-add through NumLean's layouts as one launch: the proofs
 
-The theorems about `scatterAddRed` (`Ops/ScatterAdd.lean`), in the namespace `Ops.Lemmas`; `Ops/ScatterAddLemmas.lean`
-lists the ones to use.
+The proofs of the theorems about `scatterAddRed` (`Ops/ScatterAdd.lean`), in the namespace `Ops.Internal`;
+`Ops/ScatterAddLemmas.lean` states the one to use.
 
 * `Internal.tensorScatterAddAt_eq_fold`: the reference for one destination (`Vector.tensorScatterAddAt`) as a fold
   over the row-major positions of the normalised axes;
 * `Internal.posN_dst`, `posN_src`, `ints_count`, `ints_red`: the integers of the launch;
-* `Lemmas.toVector_scatterAddRed`: **the launch is `Vector.tensorScatterAdd`**, in every model.
+* `Internal.toVector_scatterAddRed`: **the launch is `Vector.tensorScatterAdd`**, in every model.
 -/
 
 @[expose] public section
@@ -35,21 +35,21 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 omit [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
 /-- The number of positions of the normalised axes of a scatter-add is the number of indices of the shape. -/
-theorem Internal.prod_scatterAxes {m n : Nat} (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m)) :
-    ((scatterAxes srcMap dstMap).map (·.1)).prod = shape.numel := by
-  rw [scatterAxes, Lemmas.prod_normOf, ← Axes.Lemmas.numel_eq_prod]
+theorem Internal.prod_axes2 {m n : Nat} (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m)) :
+    ((Layout.axes2 srcMap dstMap).map (·.1)).prod = shape.numel := by
+  rw [Layout.axes2, Lemmas.prod_normOf, ← HTuple.Lemmas.numel_eq_prod]
 
 omit [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
 /-- **The position of the index at the row-major position `e` in a layout of a scatter-add**, on the normalised
 axes (`l = 0`: the source; `l = 1`: the destination). -/
-theorem Internal.pos_scatterAxes {m n : Nat} (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m)) (e : Nat)
+theorem Internal.pos_axes2 {m n : Nat} (srcMap : Layout shape h(n)) (dstMap : Layout shape h(m)) (e : Nat)
     (he : e < shape.numel) :
-    Layout.offZ srcMap + dot (dig ((scatterAxes srcMap dstMap).map (·.1)) e) (strides (scatterAxes srcMap dstMap) 0)
+    Layout.offZ srcMap + dot (dig ((Layout.axes2 srcMap dstMap).map (·.1)) e) (strides (Layout.axes2 srcMap dstMap) 0)
         = (((srcMap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).val).toScalar : Nat) : Int) ∧
-      Layout.offZ dstMap + dot (dig ((scatterAxes srcMap dstMap).map (·.1)) e) (strides (scatterAxes srcMap dstMap) 1)
+      Layout.offZ dstMap + dot (dig ((Layout.axes2 srcMap dstMap).map (·.1)) e) (strides (Layout.axes2 srcMap dstMap) 1)
         = (((dstMap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).val).toScalar : Nat) : Int) := by
-  have he' : e < shape.toList.prod := by rw [← Axes.Lemmas.numel_eq_prod]; exact he
-  have hA : e < ((scatterAxes srcMap dstMap).map (·.1)).prod := by rw [Internal.prod_scatterAxes]; exact he
+  have he' : e < shape.toList.prod := by rw [← HTuple.Lemmas.numel_eq_prod]; exact he
+  have hA : e < ((Layout.axes2 srcMap dstMap).map (·.1)).prod := by rw [Internal.prod_axes2]; exact he
   rw [← Lemmas.digits_eq_dig _ _ hA]
   refine ⟨?_, ?_⟩
   · rw [← Axes.Lemmas.layout_pos_fromFin srcMap e he]
@@ -66,14 +66,14 @@ position `e` adds the source at its source position when its destination positio
 theorem Internal.tensorScatterAddAt_eq_fold {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
     (dstMap : Layout shape h(m)) (d : Fin m) :
     Vector.tensorScatterAddAt src.toVector srcMap dst.toVector dstMap d
-      = (List.range ((scatterAxes srcMap dstMap).map (·.1)).prod).foldl (fun acc e =>
-          if Layout.offZ dstMap + dot (dig ((scatterAxes srcMap dstMap).map (·.1)) e)
-              (strides (scatterAxes srcMap dstMap) 1) = (d.val : Int)
+      = (List.range ((Layout.axes2 srcMap dstMap).map (·.1)).prod).foldl (fun acc e =>
+          if Layout.offZ dstMap + dot (dig ((Layout.axes2 srcMap dstMap).map (·.1)) e)
+              (strides (Layout.axes2 srcMap dstMap) 1) = (d.val : Int)
           then acc + (AnyBuf.ofTensor src).view.read (Layout.offZ srcMap +
-            dot (dig ((scatterAxes srcMap dstMap).map (·.1)) e) (strides (scatterAxes srcMap dstMap) 0))
+            dot (dig ((Layout.axes2 srcMap dstMap).map (·.1)) e) (strides (Layout.axes2 srcMap dstMap) 0))
           else acc) dst[d] := by
   unfold Vector.tensorScatterAddAt
-  rw [LawfulFold.fold_eq_foldl, Internal.prod_scatterAxes, ← HTuple.Lemmas.entries_rowMajorIndex shape, List.foldl_map]
+  rw [LawfulFold.fold_eq_foldl, Internal.prod_axes2, ← HTuple.Lemmas.entries_rowMajorIndex shape, List.foldl_map]
   have hd0 : dst.toVector[d] = dst[d] := Tensor.Lemmas.getElem_toVector dst d.1 d.2
   rw [hd0]
   refine ScatterAdd.Internal.foldl_congr' _ _ _ _ fun acc x _ => ?_
@@ -82,7 +82,7 @@ theorem Internal.tensorScatterAddAt_eq_fold {m n : Nat} (src : R^[n]) (srcMap : 
       (⟨x.1, hlt⟩ : FinHTuple shape)).isLt⟩ = ⟨x.1, hlt⟩ := by
     have := IndexType.fromFin_toFin (I := FinHTuple shape) (⟨x.1, hlt⟩ : FinHTuple shape)
     exact this
-  obtain ⟨hs, hdst⟩ := Internal.pos_scatterAxes srcMap dstMap (x.1.rowMajorIndex shape)
+  obtain ⟨hs, hdst⟩ := Internal.pos_axes2 srcMap dstMap (x.1.rowMajorIndex shape)
     (IndexType.toFin (⟨x.1, hlt⟩ : FinHTuple shape)).isLt
   rw [hft] at hs hdst
   rw [hs, hdst]
@@ -177,8 +177,8 @@ variable [KernelOps R]
 
 /-- **The ordered scatter-add as one launch is the reference**: the `Vector` of `scatterAddRed` is
 `Vector.tensorScatterAdd`, in every model. -/
-theorem Lemmas.toVector_scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
-    (dstMap : Layout shape h(m)) (h : ScatterAdd.ok (scatterAxes srcMap dstMap) = true) :
+theorem Internal.toVector_scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
+    (dstMap : Layout shape h(m)) (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) :
     (scatterAddRed src srcMap dst dstMap h).toVector = Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap := by
   apply Vector.ext
   intro d hd
@@ -187,12 +187,12 @@ theorem Lemmas.toVector_scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout
     Vector.getElem_tensorScatterAdd src.toVector srcMap dst.toVector dstMap ⟨d, hd⟩,
     Internal.tensorScatterAddAt_eq_fold, Tensor.Lemmas.getElem_toVector]
   unfold scatterAddRed
-  refine (StoreKernel.Lemmas.getElem_runInPlace (scatterRedN (scatterGrid (scatterAxes srcMap dstMap)).dims.length)
-    _ (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (scatterAxes srcMap dstMap)) .here _ _
+  refine (StoreKernel.Lemmas.getElem_runInPlace (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length)
+    _ (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (Layout.axes2 srcMap dstMap)) .here _ _
     ⟨d, hd⟩).trans ?_
   -- names
   have hok := h
-  generalize hA : scatterAxes srcMap dstMap = A at hok ⊢
+  generalize hA : Layout.axes2 srcMap dstMap = A at hok ⊢
   generalize hsO : Layout.offZ srcMap = sOff
   generalize hdO : Layout.offZ dstMap = dOff
   generalize hf : (fun j => (scatterInts A sOff dOff).getD j 0) = f

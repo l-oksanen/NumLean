@@ -30,7 +30,7 @@ The theorems about the operations of `Complex/Ops/Lanes.lean`. They are proved i
 `cgemvNewL_error_le`, `cgemvL_error_le`; `cgemvRowL_approx`: a row approximates the sum of its products within the
 bound of a sum of `N` complex products.
 
-**Over `ℂ`** (namespace `Ops.Internal`, `Complex/Internal/LanesInstance.lean`, listed in
-`Complex/LanesLemmas.lean`): `csumL_eq_tensorSum`, `cdotL_eq_tensorDot`, `cgemvNewL_eq_tensorGemvNew`,
+**Over `ℂ`** (namespace `Ops.Internal`, `Complex/Internal/TensorRingOpsLanes.lean`, listed in
+`Complex/TensorRingOpsLemmas.lean`): `csumL_eq_tensorSum`, `cdotL_eq_tensorDot`, `cgemvNewL_eq_tensorGemvNew`,
 `cgemvL_eq_tensorGemv`: the operations are NumLean's `TensorRingOps` methods.
 -/

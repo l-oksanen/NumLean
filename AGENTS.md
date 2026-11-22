@@ -118,13 +118,11 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Complex/`: Complex: complex scalars as `real[2]` in kernels
     - `Kernel/Complex/Expr.lean`: Complex arithmetic as expressions on `real[2]`
     - `Kernel/Complex/Fn.lean`: Complex arithmetic as kernel functions on `real[2]`
-    - `Kernel/Complex/Instance.lean`: The complex kernels as `TensorRingOps`
-    - `Kernel/Complex/Lanes.lean`: The complex kernels as `TensorRingOps`, with parallel reductions and products
-    - `Kernel/Complex/LanesBound.lean`: The error of a complex lane reduction: the values and the invariant
     - `Kernel/Complex/Lib.lean`: Complex kernels on buffers of `real[2]`: updates in place through layouts
     - `Kernel/Complex/Ops.lean`: Complex operations through NumLean's layouts of any rank: updates in place
     - `Kernel/Complex/Pair.lean`: Complex numbers as pairs of reals
     - `Kernel/Complex/Repr.lean`: Complex tensors as tensors of `real[2]`
+    - `Kernel/Complex/TensorRingOps.lean`: The complex kernels as `TensorRingOps`
     - `Kernel/Complex/Internal/`: tier 3, 15 files
     - `Kernel/Complex/Lib/`: Complex kernels on buffers of `real[2]`: updates in place through layouts
       - `Kernel/Complex/Lib/Dense.lean`: Complex kernels on buffers of `real[2]`: per-element kernels
@@ -152,7 +150,6 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Host/GemmFast.lean`: The fast matrix product on the host: tiles, on NumLean's layouts
     - `Kernel/Host/GemvMat.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
     - `Kernel/Host/GerRows.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
-    - `Kernel/Host/Layout.lean`: Layouts that are row-major
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/Map.lean`: Element-wise maps by the compiled kernel of their tree
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
@@ -170,7 +167,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Complex/Ops.lean`: Complex operations with compiled launches
       - `Kernel/Host/Complex/Ring.lean`: `TensorRingOps` of a complex scalar from the compiled kernels
       - `Kernel/Host/Complex/ScatterAdd.lean`: The ordered scatter-add of complex scalars, by the real one on their parts
-    - `Kernel/Host/Internal/`: tier 3, 6 files
+    - `Kernel/Host/Internal/`: tier 3, 4 files
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host, and the tables of their code
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
       - `Kernel/Host/Lib/Complex.lean`: The complex kernels of the library, compiled on the host
@@ -199,7 +196,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
     - `Kernel/IR/Subst.lean`: Substitution: placing a tree in another signature, among other locals, at another item
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
-    - `Kernel/IR/Internal/`: tier 3, 8 files
+    - `Kernel/IR/Internal/`: tier 3, 7 files
   - `Kernel/Lib/`: Lib: functions to call from kernels
     - `Kernel/Lib/Fma.lean`: Fused multiply-add
     - `Kernel/Lib/Gather.lean`: Gathering the entries of a layout
@@ -260,10 +257,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 10 files
+    - `Kernel/Ops/Internal/`: tier 3, 11 files
+      - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
+    - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch
+      - `Kernel/Ops/ScatterAdd/Plan.lean`: The ordered scatter-add through layouts: which entries add into which destination
   - `Kernel/Ring/`: Ring: `TensorRingOps` from the kernels
     - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels
-    - `Kernel/Ring/Internal/`: tier 3, 6 files
+    - `Kernel/Ring/Internal/`: tier 3, 7 files
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/Cached.lean`: Families of kernels, built once
@@ -273,14 +273,13 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores
     - `Kernel/Run/Tensor.lean`: Work-group programs on tensors
-    - `Kernel/Run/Internal/`: tier 3, 5 files
+    - `Kernel/Run/Internal/`: tier 3, 6 files
     - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
       - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
   - `Kernel/Scatter/`: Scatter: writes through index maps, and adjoints
     - `Kernel/Scatter/AccessPattern.lean`: Access patterns: the index maps of a relation as expressions
-    - `Kernel/Scatter/Ordered.lean`: The ordered scatter-add through layouts: which entries add into which destination
     - `Kernel/Scatter/Relation.lean`: Relations that come with their transpose
-    - `Kernel/Scatter/Internal/`: tier 3, 3 files
+    - `Kernel/Scatter/Internal/`: tier 3, 2 files
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`

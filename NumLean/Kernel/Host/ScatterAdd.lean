@@ -51,7 +51,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The compiled ordered scatter-add** on the normalised axes `A` of the two layouts (the plan applies, `hA`):
 `Ops.scatterAddRed` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
-(`Env.ofList`). It is `Ops.scatterAddRed` when `A` is `scatterAxes srcMap dstMap`
+(`Env.ofList`). It is `Ops.scatterAddRed` when `A` is `Layout.axes2 srcMap dstMap`
 (`Host.Ops.Lemmas.scatterRedWith_eq`). -/
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))
@@ -86,7 +86,7 @@ def serves (A : List (Nat × List Int)) (numel : Nat) : Bool :=
 A function of its own, not inlined, so that a call below the threshold computes none of it. -/
 @[specialize] def scatterAddLarge (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat}
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
-  let A := scatterAxes srcMap dstMap
+  let A := Layout.axes2 srcMap dstMap
   if hA : ScatterAdd.ok A = true then
     if serves A shape.numel then Ops.scatterRedWith F src srcMap dst dstMap A hA
     else ArrayType.tensorScatterAdd src srcMap dst dstMap

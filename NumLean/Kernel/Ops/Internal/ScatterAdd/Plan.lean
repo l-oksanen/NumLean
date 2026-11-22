@@ -4,12 +4,12 @@ public import NumLean.Loop.Internal.HTupleEntries
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.Internal.Update.Layout
 public import NumLean.Kernel.Run.Layout
-public import NumLean.Kernel.Scatter.Ordered
+public import NumLean.Kernel.Ops.ScatterAdd.Plan
 
 /-!
 # The ordered scatter-add through layouts: the proofs
 
-The theorems about the definitions of `Scatter/Ordered.lean`, listed in `Scatter/OrderedLemmas.lean`:
+The theorems about the definitions of `Ops/ScatterAdd/Plan.lean`, listed in `Ops/ScatterAdd/PlanLemmas.lean`:
 
 * `Internal.fold_eq`: **the fold of the scatter-add over the positions of the axes, restricted to the positions
   whose indices along the axes along which the destination moves are `u`, is the fold over the axis along which

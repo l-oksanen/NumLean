@@ -17,10 +17,9 @@ through `StoreKernel.runInPlace`, with their proofs of independence and of `Stor
 semantics on host tensors (the interpreter) against the same update written as a loop in plain Lean, bit for bit,
 for strides and offsets that leave entries untouched.
 
-Changed from the source: `StoreKernel.runInPlace` takes all the inputs (the updated buffer `y` is the first one)
-and the position of that buffer, and `StoreKernel.InPlace` is about loads, so its proofs take no hypothesis on
-the strides. The device half (one launch that reads and writes the buffer of `y`, with no allocation) is in
-NumLeanOpenCL's tests.
+`StoreKernel.runInPlace` takes all the inputs (the updated buffer `y` is the first one) and the position of that
+buffer, and `StoreKernel.InPlace` is about loads, so its proofs take no hypothesis on the strides. One launch on
+device tensors that reads and writes the buffer of `y`, with no allocation, is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section
@@ -49,8 +48,7 @@ def scalT {m : Nat} (a : R) (yo ys : Int) (hys : ys ≠ 0) (n : Nat) (y : R^[m])
 
 omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] in
 /-- `mulS` is independent when the stride of the destination is not zero. (The library has this for `axpyS`,
-`scalS`, `axpySelfS`, `gemvS`; the one for `mulS` was in the source's `Lib/UpdateLemmas.lean` and is not in
-`NumLean/Kernel/Lib/Internal/Update.lean`.) -/
+`scalS`, `axpySelfS`, `gemvS`, and none for `mulS`.) -/
 theorem mulS_independent (xo xs yo ys : Int) (hys : ys ≠ 0) (y x : BufView R .real) (n m : Nat) :
     mulS.Independent (R := R) (xo, (xs, (yo, (ys, ())))) (y, (x, ())) n m := by
   refine StoreKernel.Lemmas.independent_of_inj _ _ _ _ _ fun i s i' s' _ hs _ hs' _ he => ?_

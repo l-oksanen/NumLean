@@ -194,7 +194,7 @@ theorem read_pairs_pos {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(
 theorem read_pairs_dotX {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ymap : Layout shape h(m))
     (e : Nat) (he : e < shape.numel) :
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (e : Int))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (e : Int))
       = Cx.toPair (xs.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
   rw [Ops.Internal.dot_posX xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
@@ -204,7 +204,7 @@ theorem read_pairs_dotX {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape
 theorem read_pairs_dotY {n m : Nat} (xmap : Layout shape h(n)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
     (e : Nat) (he : e < shape.numel) :
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (e : Int))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (e : Int))
       = Cx.toPair (ys.atLayout ymap (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩)) := by
   rw [Ops.Internal.dot_posY xmap ymap e he, ← atLayout_toPairs, Cx.Lemmas.atLayout_eq_fin]
   exact read_ofTensorArr _ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
@@ -229,10 +229,10 @@ theorem getElem_cdotPartialsL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xma
     (cdotPartialsL (R := R) G xs xmap ys ymap)[g]
       = Cx.tree 8 (fun v => Cx.laneDotF (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view
           (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) ((g.val : Int) * 2 ^ 8 + (v : Int))) 8 0 :=
-  Cx.Lemmas.getElem_pairs_runNew (cdotLanesN 8 (dotDims xmap ymap).length) _ _ G _ _
+  Cx.Lemmas.getElem_pairs_runNew (cdotLanesN 8 (Layout.dims2 xmap ymap).length) _ _ G _ _
     (Cx.Lemmas.outStores_cdotN 8 _ _ _ _ _ _ G) g
 
 /-- **The second launch on the values of the first**: `Cx.sumPairs` of `G` pairs that are the trees over the
@@ -270,9 +270,9 @@ theorem cdotL_eq_reduce2 (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : L
     cdotL G xs xmap ys ymap = Cx.ofPair (Cx.reduce2 G fun p =>
       Cx.laneMulAdd
         (fun e => Cx.conjIf true ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) e)))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)))
         (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) e))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e))
         (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) (p : Int)) := by
   unfold cdotL
   refine congrArg Cx.ofPair (sumPairs_eq_reduce2 _ _ fun g => ?_)

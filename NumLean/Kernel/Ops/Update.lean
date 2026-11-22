@@ -72,7 +72,7 @@ def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.In
     if he : e = 1 then
       scalWith a xs xmap hx (Layout.grid1 xmap) rfl (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
     else
-      scalWith a xs xmap hx ⟨e, [e], rfl⟩ (Lemmas.one_grid1 xmap he) [Layout.offZ xmap, leafStride xmap]
+      scalWith a xs xmap hx ⟨e, [e], rfl⟩ (Lemmas.one_grid1 xmap he) [Layout.offZ xmap, Layout.leafStride xmap]
         (Lemmas.one_ints0 xmap he)
   | _, shape, xmap, hx =>
     let ax := Layout.axes1 xmap

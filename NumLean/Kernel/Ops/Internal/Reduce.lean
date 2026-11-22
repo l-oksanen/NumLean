@@ -58,7 +58,7 @@ def sumRef (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero : R
 /-- The partial dot products of the entries of two layouts over `G` groups of `256` lanes, into `zero`. -/
 def dotPartialsRef (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (zero : R^[G]) : R^[G] :=
-  (dotLanesN8 (dotDims xmap ymap).length).run
+  (dotLanesN8 (Layout.dims2 xmap ymap).length).run
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [G] zero (Reduce.Lemmas.dotN_independent 8 _ _ _ _ _ _ G G)
 
@@ -130,30 +130,30 @@ theorem sumRef_eq_tensorSum {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [
 
 /-- The position `dotLanesN` computes in the layout of `x` for the row-major position `e`. -/
 theorem dot_posX {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (e : Nat) (he : e < shape.numel) :
-    Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (e : Int)
+    Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (e : Int)
       = (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).val).toScalar : Nat) : Int) := by
   rw [← Axes.Lemmas.layout_pos_fromFin]
-  have h := Axes.Lemmas.posZ_axesInts (dotDims xmap ymap) [] (Layout.offZ ymap :: Axes.strides (dotAxes xmap ymap) 1)
-    (Layout.offZ xmap) (Axes.strides (dotAxes xmap ymap) 0) (by simp [Axes.strides, dotDims]) e
+  have h := Axes.Lemmas.posZ_axesInts (Layout.dims2 xmap ymap) [] (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)
+    (Layout.offZ xmap) (Axes.strides (Layout.axes2 xmap ymap) 0) (by simp [Axes.strides, Layout.dims2]) e
   rw [List.length_nil, Nat.add_zero] at h
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 0 (by simp)
-    (Axes.Lemmas.length_strsZ xmap) e (by rw [← Axes.Lemmas.numel_eq_prod]; exact he)
+    (Axes.Lemmas.length_strsZ xmap) e (by rw [← HTuple.Lemmas.numel_eq_prod]; exact he)
   exact h.trans (congrArg (Layout.offZ xmap + ·) hd)
 
 /-- The position `dotLanesN` computes in the layout of `y` for the row-major position `e`. -/
 theorem dot_posY {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (e : Nat) (he : e < shape.numel) :
-    Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (e : Int)
+    Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (e : Int)
       = (((ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).val).toScalar : Nat) : Int) := by
   rw [← Axes.Lemmas.layout_pos_fromFin]
-  have h := Axes.Lemmas.posZ_axesInts (dotDims xmap ymap) (Layout.offZ xmap :: Axes.strides (dotAxes xmap ymap) 0) []
-    (Layout.offZ ymap) (Axes.strides (dotAxes xmap ymap) 1) (by simp [Axes.strides, dotDims]) e
+  have h := Axes.Lemmas.posZ_axesInts (Layout.dims2 xmap ymap) (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) []
+    (Layout.offZ ymap) (Axes.strides (Layout.axes2 xmap ymap) 1) (by simp [Axes.strides, Layout.dims2]) e
   rw [List.append_nil] at h
-  have el : 2 * (dotDims xmap ymap).length + (Layout.offZ xmap :: Axes.strides (dotAxes xmap ymap) 0).length
-      = 3 * (dotDims xmap ymap).length + 1 := by
-    simp [Axes.strides, dotDims]; omega
+  have el : 2 * (Layout.dims2 xmap ymap).length + (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0).length
+      = 3 * (Layout.dims2 xmap ymap).length + 1 := by
+    simp [Axes.strides, Layout.dims2]; omega
   rw [el] at h
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 1 (by simp)
-    (Axes.Lemmas.length_strsZ ymap) e (by rw [← Axes.Lemmas.numel_eq_prod]; exact he)
+    (Axes.Lemmas.length_strsZ ymap) e (by rw [← HTuple.Lemmas.numel_eq_prod]; exact he)
   exact h.trans (congrArg (Layout.offZ ymap + ·) hd)
 
 section
@@ -167,11 +167,11 @@ theorem getElem_dotPartialsRef (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout
     (ymap : Layout shape h(m)) (zero : R^[G]) (g : Fin G) :
     (dotPartialsRef G xs xmap ys ymap zero)[g]
       = Reduce.tree 8 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) ((g.val : Int) * 2 ^ 8 + (v : Int))) 8 0 := by
-  refine Kernel.Lemmas.getElem_run_of_store (dotLanesN 8 (dotDims xmap ymap).length) _ _ _ _ _ g.val _ g.isLt ?_
-  show _ ∈ (dotLanesN 8 (dotDims xmap ymap).length).outStores _
+  refine Kernel.Lemmas.getElem_run_of_store (dotLanesN 8 (Layout.dims2 xmap ymap).length) _ _ _ _ _ g.val _ g.isLt ?_
+  show _ ∈ (dotLanesN 8 (Layout.dims2 xmap ymap).length).outStores _
     ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) [G] 0
   rw [Reduce.Lemmas.outStores_dotN]
   exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
@@ -191,23 +191,23 @@ theorem dotRef_eq_tensorDot {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [
   simp only [getElem_dotPartialsRef]
   rw [← Finset.sum_range (fun g => Reduce.tree 8 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view
       (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) ((g : Int) * 2 ^ 8 + (v : Int))) 8 0),
     Reduce.Lemmas.sum_groups 8 (fun p => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) p) G,
     Reduce.Lemmas.sum_laneDotF _ _ _ _ shape.numel (G * 2 ^ 8) (by positivity),
     Finset.sum_range (fun i => (AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i : Int)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i : Int)) *
       (AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i : Int)))]
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (i : Int)))]
   have hterm : ∀ i : Fin shape.numel,
       (AnyBuf.ofTensor xs).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i.val : Int)) *
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i.val : Int)) *
         (AnyBuf.ofTensor ys).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i.val : Int))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (i.val : Int))
       = xs[xmap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
             (IndexType.fromFin (I := FinHTuple shape) i).isLt) *
           ys[ymap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
@@ -263,13 +263,13 @@ theorem dotPartialsByLanes_eq (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout 
     (ymap : Layout shape h(m)) (zero : R^[G]) :
     dotPartialsByLanes G xs xmap ys ymap = dotPartialsRef G xs xmap ys ymap zero := by
   have h1 : dotPartialsRef G xs xmap ys ymap zero
-      = (dotLanesN 8 (dotDims xmap ymap).length).runNew
+      = (dotLanesN 8 (Layout.dims2 xmap ymap).length).runNew
           ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
           (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [G] G
           (Reduce.Lemmas.dotN_independent 8 _ _ _ _ _ _ G G) := by
-    refine Kernel.Lemmas.run_eq_runNew_of_covers (dotLanesN 8 (dotDims xmap ymap).length) _ _ _ _ _ fun g => ?_
+    refine Kernel.Lemmas.run_eq_runNew_of_covers (dotLanesN 8 (Layout.dims2 xmap ymap).length) _ _ _ _ _ fun g => ?_
     constructor
-    show _ ∈ (dotLanesN 8 (dotDims xmap ymap).length).outStores _
+    show _ ∈ (dotLanesN 8 (Layout.dims2 xmap ymap).length).outStores _
       ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) [G] 0
     rw [Reduce.Lemmas.outStores_dotN]
     exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
@@ -323,8 +323,8 @@ theorem getElem_dotPartialsRef_one {n m : Nat} (xs : R^[n]) (xmap : Layout shape
     (ymap : Layout shape h(m)) (zero : R^[1]) :
     (dotPartialsRef 1 xs xmap ys ymap zero)[(0 : Fin 1)]
       = Reduce.tree 8 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0 := by
   rw [getElem_dotPartialsRef]
   have e1 : (((1 * 2 ^ 8 : ℕ)) : Int) = ((2 ^ 8 : ℕ) : Int) := by norm_num
@@ -371,21 +371,21 @@ theorem dotPartialsRef_one_eq_tensorDot (hstar : ∀ x : ℝ, star x = x) {n m :
     (dotPartialsRef 1 xs xmap ys ymap zero)[(0 : Fin 1)] = TensorRingOps.tensorDot (Ks := Rs) xs xmap ys ymap := by
   rw [getElem_dotPartialsRef_one]
   have hg := Reduce.Lemmas.sum_groups 8 (fun p => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) ((2 ^ 8 : Nat) : Int) p) 1
   rw [Finset.sum_range_one] at hg
   simp only [Nat.cast_zero, zero_mul, zero_add, Nat.one_mul] at hg
   rw [hg, Reduce.Lemmas.sum_laneDotF _ _ _ _ shape.numel (2 ^ 8) (by positivity),
     Finset.sum_range (fun i => (AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i : Int)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i : Int)) *
       (AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i : Int)))]
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (i : Int)))]
   have hterm : ∀ i : Fin shape.numel,
       (AnyBuf.ofTensor xs).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i.val : Int)) *
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i.val : Int)) *
         (AnyBuf.ofTensor ys).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i.val : Int))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (i.val : Int))
       = xs[xmap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
             (IndexType.fromFin (I := FinHTuple shape) i).isLt) *
           ys[ymap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _
@@ -441,11 +441,11 @@ products; the lane `v` adds the products of the entries of the two layouts at th
 theorem getElem_dotByChunks {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) :
     (dotByChunks xs xmap ys ymap)[(0 : Fin 1)]
       = Reduce.tree 4 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 := by
-  refine Kernel.Lemmas.getElem_run_of_store (dotChunkN 4 (dotDims xmap ymap).length) _ _ _ _ _ 0 _ (by omega) ?_
-  show _ ∈ (dotChunkN 4 (dotDims xmap ymap).length).outStores _
+  refine Kernel.Lemmas.getElem_run_of_store (dotChunkN 4 (Layout.dims2 xmap ymap).length) _ _ _ _ _ 0 _ (by omega) ?_
+  show _ ∈ (dotChunkN 4 (Layout.dims2 xmap ymap).length).outStores _
     ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) [1] 0
   rw [Reduce.Lemmas.outStores_dotChunkN]
   exact List.mem_flatMap.mpr ⟨0, List.mem_range.mpr (by omega), List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
@@ -479,20 +479,20 @@ theorem dotByChunks_eq_tensorDot {Rs : Type} {Rt : {r : Rank} → Shape r → Ty
     (dotByChunks xs xmap ys ymap)[(0 : Fin 1)] = TensorRingOps.tensorDot (Ks := Rs) xs xmap ys ymap := by
   rw [getElem_dotByChunks, Reduce.Lemmas.tree_eq_sum]
   have h := Reduce.Lemmas.sum_laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-    (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-    (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1)) shape.numel
+    (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+    (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1)) shape.numel
     (2 ^ 4) (by norm_num)
   have hL : (((2 ^ 4 : Nat)) : Int) = (2 : Int) ^ 4 := by norm_num
   rw [hL] at h
   rw [h, Finset.sum_range (fun i => (AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i : Int)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i : Int)) *
       (AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (i : Int)))]
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (i : Int)))]
   have hterm : ∀ i : Fin shape.numel,
       (AnyBuf.ofTensor xs).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (i.val : Int)) *
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (i.val : Int)) *
         (AnyBuf.ofTensor ys).view.read
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1)
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1)
             (i.val : Int))
       = xs[xmap (IndexType.fromFin (I := FinHTuple shape) i).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
             (IndexType.fromFin (I := FinHTuple shape) i).isLt) *

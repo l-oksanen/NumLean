@@ -48,7 +48,7 @@ loop, `ai/notes/kernel_host_benchmarks.md`). Equal to NumLean's loop (`Host.Lemm
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : R^[m] :=
   if shape.numel < thr then ArrayType.copySlice src srcMap dst dstMap hdst
   else
-    let ax := axpyAxes srcMap dstMap
+    let ax := Layout.axes2 srcMap dstMap
     if ax.length < 2 then ArrayType.copySlice src srcMap dst dstMap hdst
     else
       Ops.updateWith .set F 0 src srcMap dst dstMap hdst (Ops.gridD shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl

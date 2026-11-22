@@ -13,14 +13,14 @@ index type `J`, and `ElemKernel.runArr k params ins J` as a tensor of small arra
 (`Ty.scalar`). There is no class for per-element kernels: this is `Kernel.run`, so a backend that runs kernels
 runs these.
 
-The launch takes no proof from the caller: `ElemKernel.Lemmas.independent_toKernel`
-(`Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel. The width of an element type
+The launch takes no proof from the caller: `ElemKernel.Lemmas.independent_toKernel` (kept here, proved in
+`Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel. The width of an element type
 and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the theorems about the result are in
 `Run/ElemKernelLemmas.lean`.
 
 The output of a launch is fresh: logically `runFlat` is `Kernel.run` from a tensor of zeros, and its compiled
 code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNew`). Proof obligations kept
-here: `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new` and `runFlat_eq_runFlatNew` (the
+here: `ElemKernel.Lemmas.independent_toKernel`, `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new` and `runFlat_eq_runFlatNew` (the
 `@[csimp]` equation),
 `Lemmas.axesSize_shape`.
 
@@ -38,6 +38,21 @@ launch is that of `k.toKernel` (`Kernel.built`); its compiled code launches the 
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
+
+/-! ### Proof obligation: the launch of a per-element kernel is independent -/
+
+section Independent
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {out : Ty}
+
+/-- **The launch of the kernel of a per-element kernel is independent**, for every kernel, parameters, inputs,
+axes and size of the output: a work item stores only the scalars of its own element. -/
+theorem ElemKernel.Lemmas.independent_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (m : Nat) :
+    k.toKernel.Independent params bufs gdims m :=
+  ElemKernel.Internal.independent_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims) (m := m)
+
+end Independent
 
 section Tensor
 
@@ -93,7 +108,7 @@ is the number of its indices), for `ElemKernel.run`. -/
 /-- The axes of a tensor index type have as many positions as the type has indices. -/
 theorem Lemmas.axesSize_shape (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
     [TensorIndexType J nJ q sh] : axesSize sh.toList = nJ := by
-  rw [Lemmas.axesSize_eq_prod, ← Axes.Lemmas.numel_eq_prod]
+  rw [Lemmas.axesSize_eq_prod, ← HTuple.Lemmas.numel_eq_prod]
   exact (TensorIndexTypeOfRank.card_eq_numel (I := J) (rank := q)).symm
 
 /-- **The launch of a per-element kernel of reals over an index type**: one work item per index of `J` (at its

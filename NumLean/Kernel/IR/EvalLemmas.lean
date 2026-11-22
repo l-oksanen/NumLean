@@ -10,6 +10,7 @@ The evaluation functions unfold by `simp` (`ElemKernel.evalAt`, `Body.eval`, `St
 `Env.set` and the operation tables). What is left is about loops and loads:
 
 * `Lemmas.forLoop_zero`, `Lemmas.forLoop_succ`: a loop is its last iteration after the loop without it;
+* `Lemmas.forLoop_congr_states`: a loop computes the same with a step that agrees on the states it goes through;
 * `Lemmas.forLoop_map`: a function of the state that commutes with the step commutes with the loop (the projection
   from the environment to the variables a loop really changes);
 * `Lemmas.forLoop_acc`, `Lemmas.forLoop_acc_fst`: a loop `acc := acc + f i` leaves the left-associated sum `accSum` in `acc`;
@@ -43,6 +44,16 @@ theorem Lemmas.forLoop.go_succ (lo : Int) (step : Int → α → α) (k n : Nat)
 theorem Lemmas.forLoop_succ (lo : Int) (n : Nat) (step : Int → α → α) (a : α) :
     forLoop lo (n + 1) step a = step (lo + n) (forLoop lo n step a) :=
   Internal.forLoop_succ lo n step a
+
+/-- A loop computes the same with another step that agrees with its step on the states the loop goes through. -/
+theorem Lemmas.forLoop_congr_states (lo : Int) (n : Nat) (step step' : Int → α → α) (a : α)
+    (h : ∀ j : Nat, j < n → step' (lo + j) (forLoop lo j step a) = step (lo + j) (forLoop lo j step a)) :
+    forLoop lo n step' a = forLoop lo n step a := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [Lemmas.forLoop_succ, Lemmas.forLoop_succ, ih fun j hj => h j (Nat.lt_succ_of_lt hj)]
+    exact h n (Nat.lt_succ_self n)
 
 /-- A function of the state that commutes with every step commutes with the loop. -/
 theorem Lemmas.forLoop_map (g : α → β) (lo : Int) (n : Nat) (step : Int → α → α) (step' : Int → β → β)

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Run.Internal.StoreKernel
+public import NumLean.Kernel.Run.StoreKernelLemmas
 
 /-!
 # Store kernels on tensors

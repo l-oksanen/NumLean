@@ -79,7 +79,7 @@ parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
     Tensor K (Fin m) :=
   if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
   else
-    let A := Ops.scatterAxes srcMap dstMap
+    let A := Layout.axes2 srcMap dstMap
     if ScatterAdd.ok A && serves A shape.numel && redInner A then
       KernelLang.Cx.scatterAddVia (Rs := Rs) (fun s sm d dm => Host.scatterAddAuto F 0 s sm d dm) src srcMap dst dstMap
     else ArrayType.tensorScatterAdd src srcMap dst dstMap

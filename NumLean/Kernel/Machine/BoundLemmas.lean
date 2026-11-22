@@ -2,8 +2,8 @@ module
 
 public import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.Internal.BoundProg
-public import NumLean.Kernel.Run.Internal.ElemKernel
-public import NumLean.Kernel.Run.Internal.StoreKernel
+public import NumLean.Kernel.Run.ElemKernelLemmas
+public import NumLean.Kernel.Run.StoreKernelLemmas
 
 /-!
 # The test of a launch is sound: machine integers compute the semantics

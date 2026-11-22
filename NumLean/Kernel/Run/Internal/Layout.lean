@@ -1,13 +1,13 @@
 module
 
-public import NumLean.Kernel.Host.Layout
+public import NumLean.Kernel.Run.Layout
 
 /-!
 # Layouts that are row-major: the proof of the walk
 
 `Layout.Lemmas.Internal.rowGo_spec`: when the walk `Layout.rowGo` does not fail, the strides are the row-major
 ones (`Layout.rowStridesAcc`) and the walk counts the entries; with `rowStridesAcc_one`, `rowStridesAcc_append`.
-For `Layout.Lemmas.rowMajorStrides_of_rowGo` (`Host/LayoutLemmas.lean`).
+For `Layout.Lemmas.rowMajorStrides_of_rowGo` (`Run/LayoutLemmas.lean`).
 -/
 
 @[expose] public section

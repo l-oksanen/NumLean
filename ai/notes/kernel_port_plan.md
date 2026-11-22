@@ -645,7 +645,7 @@ Streams A to F2, G (stages 1 and 2) and H are done as the table says; of F3 the 
 **`TensorScatterAddOps`.** The law (`LawfulTensorScatterAddOps`, `Vector.tensorScatterAdd`) fixes the order:
 every destination receives its contributions in the row-major order of the indices. It is kept exactly, so the
 float scalars now have the exact lawful instance. The destinations are given by an affine layout, not an index
-array, so no sort or colouring is needed: on the normalised axes of the two layouts (`Ops.scatterAxes`) the axes
+array, so no sort or colouring is needed: on the normalised axes of the two layouts (`Layout.axes2`) the axes
 split into those along which the destination moves (`ScatterAdd.kept`) and those along which it does not
 (`ScatterAdd.red`). When at most one axis is of the second kind and the destination strides of the first kind pass
 `ScatterAdd.injCheck` (nested strides, descending or ascending), the contributions to the destination of the
@@ -686,7 +686,7 @@ complex scalars stay NumLean's loops.
 **For the GPU driver (NumLeanOpenCL).**
 
 * Scatter-add: launch `scatterRedN p` on the device with the integers `Ops.scatterInts A sOff dOff` and the grid
-  `Ops.scatterGrid A` for `A = Ops.scatterAxes srcMap dstMap` when `ScatterAdd.ok A` (one thread per destination; a
+  `Ops.scatterGrid A` for `A = Layout.axes2 srcMap dstMap` when `ScatterAdd.ok A` (one thread per destination; a
   work item's reads are coalesced across threads when the axis along which the destination moves is the innermost
   of the source, the opposite of the host's preference). The theorem `Ops.Lemmas.toVector_scatterAddRed` is about
   any `KernelOps R`, so the device instance has the **exact** law with the order of the specification

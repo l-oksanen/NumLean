@@ -11,7 +11,9 @@ public import NumLean.Kernel.Run.LayoutLemmas
 # Complex products and reductions through NumLean's layouts: the proofs
 
 The theorems about the operations of `Complex/Ops/Products.lean`, in the namespaces `Cx.Lemmas` (the gather and
-the folds on pairs) and `Ops.Lemmas`; `Complex/Ops/ProductsLemmas.lean` lists the ones to use.
+the folds on pairs) and `Ops.Lemmas`; `Complex/Ops/ProductsLemmas.lean` lists the ones to use. The entries are
+stated with the specifications on the complex scalar defined here: `Ops.cgemvEntry`, `cgemmEntry`, `cdotSpec`,
+`csumSpec`.
 -/
 
 @[expose] public section
@@ -19,6 +21,67 @@ the folds on pairs) and `Ops.Lemmas`; `Complex/Ops/ProductsLemmas.lean` lists th
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
+
+/-! ### The specifications on the complex scalar
+
+The left folds from `0` over the row-major order of the summation index, which the kernels compute in every
+model; the statements of the entries of the operations (`Ops.Lemmas.getElem_cgemvNewR`, `cdotR_eq_spec`, …). -/
+
+namespace Ops
+
+variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+  [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
+  [KernelOps R]
+
+section Update
+
+variable {q : Rank} {shape : Shape q}
+
+/-- **The specification of `cdotR`**: the left fold from `0` of `star xs[xmap t] * ys[ymap t]` over the indices `t`
+in row-major order, on the complex scalar. -/
+def cdotSpec {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
+    (ymap : Layout shape h(m)) : K :=
+  Fin.foldl shape.numel (fun acc e =>
+    acc + star (xs.atLayout xmap (IndexType.fromFin e)) * ys.atLayout ymap (IndexType.fromFin e)) 0
+
+/-- **The specification of `csumR`**: the left fold from `0` of `xs[xmap t]` over the indices `t` in row-major
+order, on the complex scalar. -/
+def csumSpec {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
+  Fin.foldl shape.numel (fun acc e => acc + xs.atLayout xmap (IndexType.fromFin e)) 0
+
+end Update
+
+section Ger
+
+variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
+
+/-- **The specification of an entry of the matrix-vector product**: `alpha` times the left fold from `0` of
+`op(A[amap (i, k)]) * x[xmap k]` over the column indices `k` in row-major order, on the complex scalar. -/
+def cgemvEntry {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
+    (i : FinHTuple rows) : K :=
+  alpha * Fin.foldl cols.numel (fun acc k =>
+    acc + starIf conjA (A.atLayout amap (i.prod (IndexType.fromFin k))) * x.atLayout xmap (IndexType.fromFin k)) 0
+
+end Ger
+
+section Gemm
+
+variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+
+/-- **The specification of an entry of the batched matrix product**: `alpha` times the left fold from `0` of
+`op(A[amap (b, i, k)]) * op(B[bmap (b, k, j)])` over the indices `k` in row-major order, on the complex
+scalar. -/
+def cgemmEntry {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) : K :=
+  alpha * Fin.foldl ks.numel (fun acc k =>
+    acc + starIf conjA (A.atLayout amap (b.prod (i.prod (IndexType.fromFin k))))
+      * starIf conjB (B.atLayout bmap (b.prod ((IndexType.fromFin k : FinHTuple ks).prod j)))) 0
+
+end Gemm
+
+end Ops
 
 namespace Cx.Lemmas
 

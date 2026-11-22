@@ -14,10 +14,9 @@ public meta import Tests.Kernel.Util
 * The stores in another order: two stores to one location depend on the order (`Stores.runArray`), and the stores
   of an independent launch do not (the theorem `Stores.Lemmas.run_perm`), seen on the host.
 
-Not ported from the source test: `StoreKernel.scatter` and `StoreKernel.rows` with the certified index
-structures `InjIdx` and `RowPtr` and their checkers (not in the library yet), and the device half (the launch on
-device tensors against the specification, where the output buffer comes from): that half is in NumLeanOpenCL's
-tests.
+`StoreKernel.scatter` and `StoreKernel.rows` with the certified index structures `InjIdx` and `RowPtr` and their
+checkers are not in the library yet and are not tested. The launch on device tensors against the specification
+(where the output buffer comes from) is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

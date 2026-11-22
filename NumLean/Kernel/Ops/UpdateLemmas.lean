@@ -10,8 +10,7 @@ The theorems about `scatterOp`, `scal` and `mul` (`Ops/Update.lean`), in the nam
 
 * `getElem_scatterOp`: **every entry of `scatterOp`, in every model**: inside the range of the layout the update
   `op.eval c C[idx] P[t]` for the index `t` that goes to `idx` (the operand is read at the row-major position of
-  `t`), outside it `C[idx]`; `getElem_scatterOp_dest`, `getElem_scatterOp_other`: the same by work item (declared
-  in `Ops/Internal/Update.lean`);
+  `t`), outside it `C[idx]`; `getElem_scatterOp_dest`, `getElem_scatterOp_other`: the same by work item;
 * `getElem_scal`: **every entry of `scal`, in every model**: inside the range of the layout `a * xs[idx]`, outside
   it `xs[idx]`; `getElem_scal_dest`, `getElem_scal_other`: the two cases;
 * `getElem_mul`: **every entry of `mul`, in every model, in the form of NumLean's `getElem_tensorMul`**;
@@ -24,6 +23,42 @@ The theorems about `scatterOp`, `scal` and `mul` (`Ops/Update.lean`), in the nam
 namespace NumLean.KernelLang.Ops.Lemmas
 
 open NumLean.Tensor
+
+/-! ### Proved in `Ops/Internal/Update.lean` -/
+
+section
+
+variable {q : Rank} {shape : Shape q}
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R] [KernelOps R]
+
+/-- **The entry of `scatterOp` at the position of the work item `i`.** -/
+theorem getElem_scatterOp_dest {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
+    (hj : (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar = j.val) :
+    (scatterOp op c P C cmap hc)[j] = op.eval c C[j] P[i] :=
+  Internal.getElem_scatterOp_dest op c P C cmap hc i j hj
+
+/-- **An entry of `scatterOp` outside the destination layout is the entry of `C`.** -/
+theorem getElem_scatterOp_other {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (j : Fin cn)
+    (hno : ∀ i : Fin shape.numel,
+      (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar ≠ j.val) :
+    (scatterOp op c P C cmap hc)[j] = C[j] :=
+  Internal.getElem_scatterOp_other op c P C cmap hc j hno
+
+open Classical in
+/-- **Every entry of `scatterOp`, in every model**: inside the range of the layout the update for the index `t`
+that goes to `idx` (the operand is read at the row-major position of `t`), outside it `C[idx]`. -/
+theorem getElem_scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (idx : Nat) (hidx : idx < cn) :
+    (scatterOp op c P C cmap hc)[idx]
+      = if hi : idx ∈ cmap.rangeNat then op.eval c C[idx] P[IndexType.toFin (cmap.rangeNatInv idx hi)]
+        else C[idx] :=
+  Internal.getElem_scatterOp op c P C cmap hc idx hidx
+
+end
 
 variable {q : Rank} {shape : Shape q}
 

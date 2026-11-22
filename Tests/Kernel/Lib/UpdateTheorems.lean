@@ -14,8 +14,8 @@ For `axpyT` and `scalT` (`Tests/Kernel/Lib/Update.lean`: `axpyS` and `scalS` thr
   `fma a x[xo + i xs] y[yo + i ys]`; `getElem_axpyT_other`: an entry that is no destination is the entry of `y`;
 * `getElem_scalT_dest`, `getElem_scalT_other`: the same for `a * y[yo + i ys]`.
 
-So the result is determined entry by entry: on the floats this fixes the bits. The helper lemmas of the source
-(`read_ofTensor`, `initFn_fin`) are the library's `AnyBuf.Lemmas.read_ofTensor` and `Lemmas.initFn_fin`.
+So the result is determined entry by entry: on the floats this fixes the bits. The proofs use the library's
+`AnyBuf.Lemmas.read_ofTensor` and `Lemmas.initFn_fin`.
 -/
 
 @[expose] public section

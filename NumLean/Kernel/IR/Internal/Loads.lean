@@ -8,7 +8,7 @@ public import NumLean.Kernel.IR.EvalLemmas
 
 `Ctx.AgreeOn`, and the proofs of `Expr.Lemmas.eval_congr_of_loads`, `Stmt.Lemmas.congr_of_loads` and of
 `Expr.Lemmas.loads_of_mem`, `Stmt.Lemmas.loads_of_mem` (`IR/LoadsLemmas.lean`), by induction over the expression
-and the statement; `Lemmas.forLoop_congr_states` for the loop.
+and the statement (`Lemmas.forLoop_congr_states`, `IR/EvalLemmas.lean`, for the loop).
 -/
 
 @[expose] public section
@@ -27,16 +27,6 @@ structure Ctx.AgreeOn (P : {σ : Ty} → Var S.bufs σ → Int → Prop) (c c' :
   size : ∀ {σ : Ty} (b : Var S.bufs σ), (c'.bufs.get b).size = (c.bufs.get b).size
   dims : ∀ {σ : Ty} (b : Var S.bufs σ), (c'.bufs.get b).dims = (c.bufs.get b).dims
   read : ∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), P b i → (c'.bufs.get b).read i = (c.bufs.get b).read i
-
-/-- A loop computes the same with another step that agrees with its step on the states the loop goes through. -/
-theorem Lemmas.forLoop_congr_states {α : Type} (lo : Int) (n : Nat) (step step' : Int → α → α) (a : α)
-    (h : ∀ j : Nat, j < n → step' (lo + j) (forLoop lo j step a) = step (lo + j) (forLoop lo j step a)) :
-    forLoop lo n step' a = forLoop lo n step a := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    rw [Lemmas.forLoop_succ, Lemmas.forLoop_succ, ih fun j hj => h j (Nat.lt_succ_of_lt hj)]
-    exact h n (Nat.lt_succ_self n)
 
 /-- **An expression whose loads satisfy `P` evaluates to the same** in two contexts that agree on `P`. -/
 theorem Internal.eval_congr_of_loads {P : {σ : Ty} → Var S.bufs σ → Int → Prop} {c c' : Ctx R S}

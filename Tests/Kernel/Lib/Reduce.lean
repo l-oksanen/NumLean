@@ -12,8 +12,7 @@ The two launches of a sum (`sumPartials G`, then `sumPartials 1` on the partial 
 through `Kernel.run` with the proof of independence of `Lib/ReduceLemmas.lean`) on host tensors (the interpreter)
 against the value the theorems state: the halving tree (`Reduce.tree`) over the lane sums (`Reduce.laneSum`),
 evaluated in plain Lean, bit for bit. For a length that is no multiple of the number of lanes, and for a length
-below it. The device half of the source test (the same on device tensors, at larger sizes) is in NumLeanOpenCL's
-tests.
+below it. The same on device tensors, at larger sizes, is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

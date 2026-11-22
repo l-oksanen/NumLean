@@ -57,24 +57,24 @@ def matOne (T : Tally) (X : PrecOps R) (M : Host.MatCodes R) (L : Host.LibCodes 
     (Ops.gemvByChunksRef alpha (some beta) A amap x xmap y ymap hy zero)
   T.launches.modify (· + 4)
   check T X s!"gemvMatChunk4 {name}" M.gemvMatChunk4
-    ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) 5)
+    ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+      (Layout.leafStride xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
   check T X s!"gemvMatChunk4N {name}" M.gemvMatChunk4N
-    ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) 5)
+    ((K : Int), Env.ints (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+      (Layout.leafStride xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
   -- the kernel that stores `alpha * row` through the layout of `y`, into `y`
   check T X s!"gemvMatSet4 {name}" M.gemvMatSet4
-    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-      (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+      (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
   check T X s!"gemvMatSet4N {name}" M.gemvMatSet4N
-    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap)
-      (Layout.offZ xmap) (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+    (Reduce.paramsS (K : Int) (Ops.matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
+      (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y true
     (expect := if I = 0 ∨ K = 0 then none else some .i32In)
 

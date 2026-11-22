@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
-public import NumLean.Kernel.IR.Internal.AxesLoads
+public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.Lib.Update.Layout
@@ -28,7 +28,7 @@ destination it reads (`StoreKernel.InPlace`): a work item loads the destination 
   the entry the layout sends the index to, so an injective layout gives the hypothesis of the independence.
 
 That the index expressions of the kernels over `r` axes (`IR/Axes.lean`) perform no load
-(`Expr.Lemmas.loads_layoutPos`, …) is in `IR/Internal/AxesLoads.lean`.
+(`Expr.Lemmas.loads_layoutPos`, …) is in `IR/LoadsLemmas.lean`.
 -/
 
 @[expose] public section
@@ -72,7 +72,7 @@ theorem Layout.Lemmas.posN_ints0 {q : Rank} {shape : Shape q} {m : Nat} (l : Lay
     (by simp [Axes.strides, Layout.grid1, Layout.dims1]) i
   rw [List.append_nil] at h
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ l] 0 (by simp) (Axes.Lemmas.length_strsZ l) i
-    (by rw [← Axes.Lemmas.numel_eq_prod]; exact hi)
+    (by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi)
   exact h.trans (congrArg (Layout.offZ l + ·) hd)
 
 omit [ROps R] [SmallTensorOps R Rt] in

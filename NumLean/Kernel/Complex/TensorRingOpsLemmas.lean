@@ -1,17 +1,23 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.LanesInstance
-public import NumLean.Kernel.Complex.Lanes
-public import NumLean.Kernel.Complex.LanesBoundLemmas
+public import NumLean.Kernel.Complex.Internal.TensorRingOpsLanes
 
 /-!
-# The complex kernels by lanes as `TensorRingOps`: the laws
+# The complex kernels as `TensorRingOps`: the laws
 
-The theorems about `Cx.tensorRingOpsLanes` (`Complex/Lanes.lean`), in the namespace `Cx.Lemmas`; the proofs are in
-`Complex/Internal/LanesInstance.lean`, `Complex/Internal/LanesRounding.lean` and
-`Complex/Internal/LanesBound.lean`.
+The theorems about `Cx.tensorRingOps` and `Cx.tensorRingOpsLanes` (`Complex/TensorRingOps.lean`), in the namespace
+`Cx.Lemmas`; the proofs are in `Complex/Internal/TensorRingOps.lean`, `Complex/Internal/TensorRingOpsLanes.lean`,
+`Complex/Internal/LanesRounding.lean` and `Complex/Internal/LanesBound.lean`.
 
-## Rounding
+## The exact-order structure
+
+* `lawfulTensorRingOps`: **`Cx.tensorRingOps` satisfies every law of `LawfulTensorRingOps`**: each method computes
+  its `Vector` specification, for every complex scalar that computes on pairs (`ComplexPairArith`: `Complex64`,
+  `Complex32`, `ℂ`), floats included;
+* `lawfulRoundingComplexTensorRingOps_exact`: hence it satisfies the rounding law (it is NumLean's generic
+  instance).
+
+## The structure by lanes: rounding
 
 * `lawfulRoundingComplexTensorRingOpsLanes`: **`LawfulRoundingComplexTensorRingOps Ks K` for the structure**,
   every field as the class states it, for a complex scalar `K` that computes on pairs (`ComplexPairArith R K`)
@@ -39,9 +45,9 @@ with the statement of the field of the class:
 
 `csumL_error_le` and `cdotL_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
 and of the tree is a real padded reduction (`Cx.Lemmas.re_tree`, `im_tree`), the invariants `Reduce.Internal.SumBound` and
-`Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/LanesBoundLemmas.lean`).
+`Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/Internal/LanesBound.lean`).
 
-## Exact model
+## The structure by lanes: the exact model
 
 * `tensorRingOpsLanes_complex_eq`: **over `ℂ` the structure is equal to every `TensorRingOps Ks ℂ` that satisfies
   `LawfulTensorRingOps`**;
@@ -58,6 +64,14 @@ On floats the reductions reorder, and `LawfulTensorRingOps` does not hold.
 namespace NumLean.KernelLang.Cx.Lemmas
 
 open NumLean.Tensor
+
+/-- **The complex kernels satisfy every law of `LawfulTensorRingOps`**: each method computes its `Vector`
+specification, for every complex scalar that computes on pairs, floats included. -/
+theorem lawfulTensorRingOps {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
+    [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
+    [PairStorage R K Rs Ks] [KernelOps R] [ComplexPairArith R K] :
+    @LawfulTensorRingOps Ks K _ _ _ _ (tensorRingOps (R := R)) :=
+  Internal.lawfulTensorRingOps
 
 /-- **The exact-order complex kernels satisfy the rounding law**: `LawfulRoundingComplexTensorRingOps Ks K` for
 `Cx.tensorRingOps`, which is NumLean's generic instance. -/

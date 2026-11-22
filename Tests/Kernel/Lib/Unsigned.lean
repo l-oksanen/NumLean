@@ -16,8 +16,8 @@ public meta import Tests.Kernel.Util
   agree with Lean's.
 * `scramble`: an index computed with unsigned arithmetic and converted back to `int`.
 
-The host half of the source test. The device half (the same on device tensors, and the 64-bit integer width of
-the launch of `scramble`) is in NumLeanOpenCL's tests.
+The same on device tensors, and the 64-bit integer width of the launch of `scramble`, are tested in
+NumLeanOpenCL.
 -/
 
 @[expose] public section

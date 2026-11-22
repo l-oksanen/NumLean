@@ -9,12 +9,13 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # Element-wise maps of tensors by the kernel of their tree: the proofs
 
-The theorems about `mapK`, `zipK` (`Ops/Map.lean`), in the namespace `Ops.Lemmas`; `Ops/MapLemmas.lean` lists them.
+The proofs of the theorems about `mapK`, `zipK` (`Ops/Map.lean`), in the namespace `Ops.Internal`; they are
+stated in `Ops/MapLemmas.lean`.
 -/
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -65,4 +66,4 @@ theorem toVector_zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin np
     Tensor.Lemmas.getElem_toVector]
   exact (getElem_zipK k params xs ys ⟨i, hi⟩).trans (hk _)
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

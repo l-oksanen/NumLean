@@ -93,7 +93,7 @@ work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launch
   It was "the result does not depend on the buffer where other slots store". Prove it with
   `StoreKernel.Lemmas.inPlace_of_own` (the three bodies load the buffer only at the destination of the slot),
   by the tactic `inplace_of_own k` for a kernel that is a constant, and with the no-load lemmas of the index
-  expressions for a family (`Expr.Lemmas.loads_layoutPos`, `loads_posAt`, … in `IR/Internal/AxesLoads.lean`).
+  expressions for a family (`Expr.Lemmas.loads_layoutPos`, `loads_posAt`, … in `IR/LoadsLemmas.lean`).
   No injectivity or stride hypothesis is needed. A kernel that also loads the buffer elsewhere needs the
   hypothesis that those locations are not destinations (`axpySelfS_inPlace`, with
   `StoreKernel.Lemmas.mem_dests`). `Update.Lemmas.read_withGet` and `own` are gone.
@@ -144,7 +144,7 @@ work item `(IndexType.toFin e).val` is `e.val` by definition. A file that launch
     `scalS_*` (they were in `Ops/Internal/Gemm.lean` and `Ops/Gemm.lean`). `mulS` has no `_valAt` and no
     `_independent` lemma.
   * `Expr.Lemmas.loads_axisSum`, `loads_layoutPos`, `loads_linSum`, `loads_digitAt`, `loads_posAt` (the index
-    expressions of `IR/Axes.lean` perform no load): `IR/Internal/AxesLoads.lean` (they were in
+    expressions of `IR/Axes.lean` perform no load): `IR/LoadsLemmas.lean` (they were in
     `Lib/Internal/UpdateN.lean`, which imports it).
   * `Lemmas.getElem_sumPartials`, `Lemmas.getElem_dotPartials`, `Lemmas.sumPartials_one'` (the launches of
     `Lib/ReduceRun.lean`): `Lib/Internal/ReduceRun.lean`, listed in `Lib/ReduceRunLemmas.lean`. They were

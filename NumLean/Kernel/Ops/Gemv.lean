@@ -28,8 +28,9 @@ which add in different orders (both have the rounding bounds of the class, `Ring
 ```
 
 * `gemvInts amap xmap`: the integers of `gemvLanesAN`: those of the layout of `A`, then those of the layout of `x`;
-* `Layout.matAR`, `Layout.matAC`: the strides of the rows and of the columns of the layout of a matrix;
-  `Layout.vecS`: the stride of the layout of a vector; `matF`: the five integers of a launch for a matrix;
+* `matF`: the five integers of a launch for a matrix: the offset and the strides of its layout
+  (`Layout.rowStride`, `Layout.colStride`, `Run/Layout.lean`), the offset and the stride of the layout of the
+  vector (`Layout.leafStride`);
 * `gemvRowsMat`, `gemvNewMat`, `gemvSetMat`: the launches for a matrix (the rows; `alpha` times the rows into a
   fresh output; into `y` through its layout); `gemvRowsByChunksMat`: the rows of `A x` by chunks for any shape.
 
@@ -37,9 +38,8 @@ The tensors of zeros the launches by chunks store into are made here. The theore
 proved in `Ops/Internal/Gemv.lean`: over `ℝ` the four are NumLean's `tensorGemvNew` and `tensorGemv`, and the
 launches for a matrix are the rows by chunks, bit for bit in every model.
 
-Proof obligations kept here: `Lemmas.gemvList_ints` (the list of the integers of the two layouts has the entries
-`gemvInts`), `Layout.Lemmas.vec_inj` (an injective layout of a vector sends different entries to different
-positions `offset + i * vecS`: the independence of the launch of `gemvSetMat`).
+Proof obligation kept here: `Lemmas.gemvList_ints` (the list of the integers of the two layouts has the entries
+`gemvInts`). The launch of `gemvSetMat` is independent by `Layout.Lemmas.vec_inj` (`Run/LayoutLemmas.lean`).
 -/
 
 @[expose] public section
@@ -47,44 +47,6 @@ positions `offset + i * vecS`: the independence of the launch of `gemvSetMat`).
 namespace NumLean.KernelLang
 
 open NumLean.Tensor
-
-/-- The stride of the rows of the layout of a matrix: the entry `(i, k)` is at
-`offset + i * matAR + k * matAC`. -/
-def Layout.matAR {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m)) : Int :=
-  match l.stride with
-  | .prod (.leaf s) _ => ((s.toScalar : Nat) : Int)
-
-/-- The stride of the columns of the layout of a matrix. -/
-def Layout.matAC {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m)) : Int :=
-  match l.stride with
-  | .prod _ (.leaf s) => ((s.toScalar : Nat) : Int)
-
-/-- The stride of the layout of a vector: the entry `k` is at `offset + k * vecS`. -/
-def Layout.vecS {K m : Nat} (l : Layout (.leaf K) h(m)) : Int :=
-  match l.stride with
-  | .leaf s => ((s.toScalar : Nat) : Int)
-
-/-! ### Proof obligations -/
-
-/-- **An injective layout of a vector sends different entries to different positions**: the positions
-`offset + g * vecS` of the entries below the length are different (for the independence of the launch of
-`Ops.gemvSetMat`). -/
-theorem Layout.Lemmas.vec_inj {I m : Nat} (l : Layout (.leaf I) h(m)) (h : l.Injective) :
-    ∀ g g' : Nat, g < I → g' < I →
-      Layout.offZ l + (g : Int) * Layout.vecS l = Layout.offZ l + (g' : Int) * Layout.vecS l → g = g' := by
-  intro g g' hg hg' he
-  have key : l.evalFin ⟨.leaf g, hg⟩ = l.evalFin ⟨.leaf g', hg'⟩ := by
-    obtain ⟨⟨off, str⟩, hb⟩ := l
-    cases off with | leaf o =>
-    cases str with | leaf s =>
-    cases s with | leaf s =>
-    have he' : ((o + g * s : Nat) : Int) = ((o + g' * s : Nat) : Int) := by
-      push_cast
-      exact he
-    have he'' : o + g * s = o + g' * s := by exact_mod_cast he'
-    exact FinHTuple.Lemmas.ext (congrArg HTuple.leaf he'')
-  have := congrArg FinHTuple.val (h key)
-  injection this
 
 namespace Ops
 
@@ -176,8 +138,8 @@ per row, `16` lanes over the columns; `x` is read through its layout. -/
 def gemvRowsMat {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn])
     (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   gemvMatChunk4.run
-    ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) 5)
+    ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+      (Layout.leafStride xmap)) 5)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
     (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
 
@@ -187,8 +149,8 @@ def gemvRowsMat {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (
 def gemvNewMat {I K an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   gemvMatSet4.run
-    (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) 0 1 alpha)
+    (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+      (Layout.leafStride xmap)) 0 1 alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
     (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
 
@@ -200,8 +162,8 @@ def gemvSetMat {I K an xn yn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.pr
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf I) h(yn))
     (hy : ymap.Injective) : R^[yn] :=
   gemvMatSet4.run
-    (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.matAR amap) (Layout.matAC amap) (Layout.offZ xmap)
-      (Layout.vecS xmap)) (Layout.offZ ymap) (Layout.vecS ymap) alpha)
+    (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
+      (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
     (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
 

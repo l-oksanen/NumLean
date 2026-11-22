@@ -6,8 +6,8 @@ public import NumLean.Kernel.Ops.Scatter
 /-!
 # Scattering a row-major tensor into a destination given by a NumLean layout: the proofs
 
-The theorems about `scatterOpt` (`Ops/Scatter.lean`), in the namespace `Ops.Lemmas`; `Ops/ScatterLemmas.lean` lists
-the ones to use.
+The proofs of the theorems about `scatterOpt` (`Ops/Scatter.lean`), in the namespace `Ops.Internal`; they are
+stated in `Ops/ScatterLemmas.lean`.
 
 * `getElem_scatterOpt_dest`: the entry at the position of the work item `i`;
 * `getElem_scatterOpt_other`: an entry outside the destination layout is the entry of `C`;
@@ -16,7 +16,7 @@ the ones to use.
 
 @[expose] public section
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -64,4 +64,4 @@ theorem getElem_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C
     refine getElem_scatterOpt_other beta P C cmap hc ⟨idx, hidx⟩ fun i he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) i, he⟩
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal

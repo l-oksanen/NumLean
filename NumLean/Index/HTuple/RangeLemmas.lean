@@ -7,9 +7,9 @@ public import NumLean.Index.HTuple.Range
 /-!
 # Lemmas on ranges of hierarchical tuples
 
-The simp lemmas of `HTuple.numel`, `dot_map_mul_left`, the agreement of `rowMajorIndex`,
-`colMajorIndex` with the dot product against their strides, the lemmas on the membership in
-`lo...hi` (`lt_of_mem_zero_range`, `mem_zero_iff_lt`, `mem_prod_iff`, `mem_rco_mono`, …) and on
+The simp lemmas of `HTuple.numel` and `numel_eq_prod` (the product of the leaves), `dot_map_mul_left`, the
+agreement of `rowMajorIndex`, `colMajorIndex` with the dot product against their strides, the lemmas on the
+membership in `lo...hi` (`lt_of_mem_zero_range`, `mem_zero_iff_lt`, `mem_prod_iff`, `mem_rco_mono`, …) and on
 `Range.card` and `Range.linearIndex`. They are tagged `grind_htuple_order` where the tactic in
 `NumLean/Tactic/GetTensorElem.lean` uses them. It serves `NumLean/Index/HTuple/Range.lean`.
 -/
@@ -31,6 +31,13 @@ theorem Lemmas.numel_unit : (h() : HTuple Nat .unit).numel = 1 := rfl
 @[simp]
 theorem Lemmas.numel_prod {p q : Profile} (ns : HTuple Nat p) (ms : HTuple Nat q) :
     (HTuple.prod ns ms).numel = ns.numel * ms.numel := rfl
+
+/-- The number of indices of a shape is the product of its leaves. -/
+theorem Lemmas.numel_eq_prod {p : Profile} (s : HTuple Nat p) : s.numel = s.toList.prod := by
+  induction s with
+  | unit => rfl
+  | leaf n => simp [HTuple.numel, HTuple.toList]
+  | prod l r hl hr => simp [HTuple.numel, hl, hr]
 
 @[simp]
 theorem Lemmas.rowMajorIndex_prod_leaf_leaf (i j n m : Nat) :

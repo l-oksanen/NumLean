@@ -20,8 +20,8 @@ public meta import Tests.Kernel.Util
   `SmallTensor.matMul` of the elements. The test checks it on host tensors (the interpreter), bit for bit, against
   NumLean's own small-tensor code.
 
-The host half of the source test, at small sizes. The device half (every kernel on device tensors against host
-tensors, bit for bit) is in NumLeanOpenCL's tests.
+The sizes are small. Every kernel on device tensors against host tensors, bit for bit, is tested in
+NumLeanOpenCL.
 -/
 
 @[expose] public section

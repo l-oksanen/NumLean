@@ -36,7 +36,7 @@ here too; they were measured slower than the forms on the instance path and reti
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
 `scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the parameters built from a list, `Env.ofList`,
 `Ops.layoutList`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
-(`Ops.leafStride`, `Ops.Lemmas.one_grid2`, …).
+(`Layout.leafStride`, `Ops.Lemmas.one_grid2`, …).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
@@ -89,14 +89,14 @@ of one axis. -/
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
       updateWith op F c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
-        ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
-          (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
+        ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
+          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl
     else
       updateWith op F c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
-        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap]
+        [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap]
         (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
-    let ax := axpyAxes xmap ymap
+    let ax := Layout.axes2 xmap ymap
     updateWith op F c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
 
@@ -149,7 +149,7 @@ once, and not at all for a shape of one axis. -/
         (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
     else
       scalWith L a xs xmap hx ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid1 xmap he)
-        [Layout.offZ xmap, leafStride xmap] (KernelLang.Ops.Lemmas.one_ints0 xmap he)
+        [Layout.offZ xmap, Layout.leafStride xmap] (KernelLang.Ops.Lemmas.one_ints0 xmap he)
   | _, shape, xmap, hx =>
     let ax := Layout.axes1 xmap
     scalWith L a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl

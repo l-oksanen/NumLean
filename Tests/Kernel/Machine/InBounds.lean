@@ -538,7 +538,7 @@ def sumN2All : List (Bool × Bool) :=
 #guard sumN2All.length = 5040 && sound sumN2All && accepted sumN2All = 1316 && (sumN2All.filter (·.2)).length = 3096
 
 /-- **A launch as `Ops.dotPartialsRef` makes it** (`Ops/Gemv.lean`): `dotLanesN lg r` on the normalised axes of
-the shape `dims` for the two layouts (`Axes.normOf`, as in `Ops.dotAxes`), the parameters `n`, `P = G * 2 ^ lg`
+the shape `dims` for the two layouts (`Axes.normOf`, as in `Layout.axes2`), the parameters `n`, `P = G * 2 ^ lg`
 and the integers of `Ops.dotInts`, over `G` groups, on buffers of `sx` and `sy` elements. -/
 def dotNL (lg G : Nat) (dims : List Nat) (xoff : Int) (xstrs : List Int) (yoff : Int) (ystrs : List Int)
     (sx sy : Nat) : Nat × Bool × Bool :=

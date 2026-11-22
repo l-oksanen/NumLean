@@ -20,13 +20,12 @@ work items and one shared array `s` of four reals; the stores are ordinary state
 So the work item `lid` of the group `g` writes `x[4 g + lid] + x[4 g + (lid + 1) % 4]`: it reads what its neighbour
 stored in an earlier step, and keeps its sum in a private variable across the steps.
 
-Changed from the source: in a work-group program `gid` is now the position of the **group** (it was the position
-of the work item, `group * 4 + lid`), so the programs write `gid * 4 + lid` where the source wrote `gid`, and `gid`
-where it wrote `group`; `demoN_outKeys` is about the scalar stores `Write.scalarsAt` (it was `Write.scalarsAt`).
+In a work-group program `gid` is the position of the **group**, so the programs write `gid * 4 + lid` for the
+position of the work item. `demoN_outKeys` states the destinations of the scalar stores (`Write.scalarsAt`) of a
+group.
 
-The host half of the source test: the reference semantics (`Kernel.stores`) and `Kernel.run` on host tensors
-against plain Lean. The device half (the printed kernel on the device, its barriers and vector loads) is in
-NumLeanOpenCL's tests.
+The test checks the reference semantics (`Kernel.stores`) and `Kernel.run` on host tensors against plain Lean. The
+printed kernel on the device, its barriers and vector loads are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

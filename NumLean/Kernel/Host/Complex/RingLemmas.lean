@@ -3,7 +3,8 @@ module
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Host.Complex.OpsLemmas
 public import NumLean.Kernel.Host.Complex.Ring
-public import NumLean.Kernel.Host.Internal.ComplexRing
+public import NumLean.Kernel.Complex.Internal.TensorRingOps
+public import NumLean.Kernel.Ring.Internal.Lawful
 public import NumLean.Rounding.ScalarInstances
 public import NumLean.Rounding.Internal.ComplexHost
 
@@ -20,7 +21,7 @@ In the namespace `Host.Cx.Lemmas`:
   scalar that computes on pairs (`ComplexPairArith`), floats included: each method computes its `Vector`
   specification, bit for bit. `lawfulTensorRingOps32`, `lawfulTensorRingOps64`: at `Complex32` and `Complex64`;
 * `tensorRingOps_eq_generic`: hence it **is NumLean's generic instance** `instTensorRingOpsOfArrayType` (two
-  lawful structures are equal: `TensorRingOps.Internal.eq_of_lawful`, `Host/Internal/ComplexRing.lean`);
+  lawful structures are equal: `TensorRingOps.Internal.eq_of_lawful`, `Ring/Internal/Lawful.lean`);
   `tensorRingOps32_eq_generic`, `tensorRingOps64_eq_generic`;
 * `lawfulRoundingComplexTensorRingOps`: **the rounding laws `LawfulRoundingComplexTensorRingOps`** for
   `Host.Cx.tensorRingOps L`, from the proof for the generic instance
@@ -53,7 +54,7 @@ included. -/
 theorem lawfulTensorRingOps [ComplexPairArith R K] (L : CxCodes R) :
     @LawfulTensorRingOps Ks K _ _ _ _ (tensorRingOps L) :=
   tensorRingOps_eq (Ks := Ks) (K := K) (ops := instKernelOpsDefault) L ▸
-    KernelLang.Cx.lawfulTensorRingOps (R := R) (K := K) (Ks := Ks)
+    KernelLang.Cx.Internal.lawfulTensorRingOps (R := R) (K := K) (Ks := Ks)
 
 /-- **The tensor algebra of a complex scalar by compiled kernels is NumLean's generic instance**: the same
 tensors and scalars, bit for bit on floats. -/

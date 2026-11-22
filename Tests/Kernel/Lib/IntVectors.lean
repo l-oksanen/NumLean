@@ -16,8 +16,8 @@ public meta import Tests.Kernel.Util
   plain Lean, bit for bit.
 * `coords d`: the multi-index of every work item, as a `real[d]`.
 
-The host half of the source test (the interpreter on host tensors against the references). The device half (the
-same on device tensors, and the 32-bit integer width of the launches) is in NumLeanOpenCL's tests.
+Each runs in the interpreter on host tensors against the references. The same on device tensors, and the 32-bit
+integer width of the launches, are tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

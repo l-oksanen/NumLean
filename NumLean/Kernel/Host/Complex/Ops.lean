@@ -156,13 +156,13 @@ of one axis (its grid and its integers are read from the layouts: `Ops.Lemmas.on
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
       cupdWith L op a P xmap ys ymap hymap (axpyGrid xmap ymap) rfl
-        ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
-          (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
+        ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
+          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl
     else
       cupdWith L op a P xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
-        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
+        [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap] (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
-    let ax := axpyAxes xmap ymap
+    let ax := Layout.axes2 xmap ymap
     cupdWith L op a P xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
 

@@ -17,7 +17,7 @@ proved in `Ops/Internal/Ger.lean`:
   `gerGathered`;
 * `gerGathered_eq_tensorGer`, `gerByRows_eq_tensorGer`, `gerByEntry_eq_tensorGer`: **over `ℝ` they are NumLean's
   `tensorGer`**, for layouts of any rank;
-* `ger_posA`, `ger_posA_inj`, `pos_mat`, `gerRows_dest_inj`, `gerCols_dest_inj`, `gerByEntry_dest_inj` (in
+* `ger_posA`, `ger_posA_inj`, `gerCols_dest_inj`, `gerByEntry_dest_inj` (in
   `Ops/Ger.lean`): the positions the launches compute, and their independence.
 -/
 

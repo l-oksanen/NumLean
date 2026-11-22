@@ -26,8 +26,8 @@ In the namespace `Stores.Lemmas`: `run_cons`, `run_congr`, `independent_of_map_f
 
 In the namespace `Lemmas`: `getFlat_zero`, `getFlat_const` (the components of constant small arrays).
 
-The lemmas about the state of a work-group (`Prog.Lemmas.eval_seq`, `get_sh_step`, …, declared in
-`Run/Internal/GroupState.lean`) are listed in `Run/TensorLemmas.lean`, which this file imports.
+The lemmas about the state of a work-group (`Prog.Lemmas.eval_seq`, `get_sh_step`, …) are in
+`Run/TensorLemmas.lean`, which this file imports.
 -/
 
 @[expose] public section

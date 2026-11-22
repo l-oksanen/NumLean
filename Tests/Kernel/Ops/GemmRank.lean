@@ -8,12 +8,12 @@ public meta import Tests.Kernel.Util
 /-!
 # The batched matrix product through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Gemm.lean` and `GemmLemmas.lean`. What is left here:
-the axioms of the equalities with NumLean's `tensorGemmNew` and `tensorGemm`, and the operations on host tensors
-(the interpreter) with small integers (the arithmetic is exact): `gemmNew` (the one launch of the register-blocked
-kernel of a batch) for the four groups of axes and without and with a batch, against NumLean's `tensorGemmNew`, and
-`gemm` against NumLean's `tensorGemm`, bit for bit. The shapes are small, because the kernels run in the interpreter when the
-file is compiled; the device half of the source test is in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Gemm.lean` and `GemmLemmas.lean`. This file tests the axioms
+of the equalities with NumLean's `tensorGemmNew` and `tensorGemm`, and the operations on host tensors (the interpreter)
+with small integers (the arithmetic is exact): `gemmNew` (the one launch of the register-blocked kernel of a batch) for
+the four groups of axes and without and with a batch, against NumLean's `tensorGemmNew`, and `gemm` against NumLean's
+`tensorGemm`, bit for bit. The shapes are small, because the kernels run in the interpreter when the file is compiled;
+the same on device tensors is tested in NumLeanOpenCL.
 -/
 
 @[expose] public section

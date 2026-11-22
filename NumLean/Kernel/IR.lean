@@ -12,7 +12,6 @@ public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.IR.Index
 public import NumLean.Kernel.IR.IndexLemmas
 public import NumLean.Kernel.IR.Internal.Axes
-public import NumLean.Kernel.IR.Internal.AxesLoads
 public import NumLean.Kernel.IR.Internal.ElemKernel
 public import NumLean.Kernel.IR.Internal.Eval
 public import NumLean.Kernel.IR.Internal.Interval

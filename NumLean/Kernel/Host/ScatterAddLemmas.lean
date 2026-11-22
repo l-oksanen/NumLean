@@ -32,8 +32,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The compiled ordered scatter-add is `Ops.scatterAddRed`**, through any instance of `KernelOps R`. -/
 theorem Ops.Lemmas.scatterRedWith_eq [KernelOps R] (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat}
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
-    (hA : ScatterAdd.ok (scatterAxes srcMap dstMap) = true) :
-    Ops.scatterRedWith F src srcMap dst dstMap (scatterAxes srcMap dstMap) hA = Ops.scatterAddRed src srcMap dst dstMap hA := by
+    (hA : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) :
+    Ops.scatterRedWith F src srcMap dst dstMap (Layout.axes2 srcMap dstMap) hA = Ops.scatterAddRed src srcMap dst dstMap hA := by
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Ops.Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq]; rfl) _ _ _ _ _
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _

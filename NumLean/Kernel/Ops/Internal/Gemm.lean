@@ -22,14 +22,14 @@ The reference forms and the proofs of the theorems of `Ops/GemmLemmas.lean`.
 * `gemmNewRef alpha A amap B bmap`, `gemmRef …`: **the reference forms** of `gemmNew` and `gemm`: the two operands
   gathered through their layouts (`Layout.gather`), then one launch of `gemmBatch` that computes every entry by
   itself (and `scatterOpt` into the destination layout);
-* `Ops.Lemmas.fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: over `ℝ` the fused fold is the sum of the products,
+* `Internal.fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: over `ℝ` the fused fold is the sum of the products,
   in every model it depends on its terms below the count only, and the entry `Gemm.entry` of the kernels of
-  `Lib/Gemm.lean` is one; `Ops.Lemmas.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
-  `Ops.Lemmas.getElem_scalAll`: the entries of `scalAll`;
-* `Ops.Lemmas.pos_plainD`, `read_operandD`: a plain layout sends the index at the row-major position `e` to the
-  entry `e`, so an operand passed without a gather reads as its gathered tensor inside the shape;
-  `Ops.Lemmas.getElem_gemmLaunchD`, `getElem_gemmRunD`: the entry `b (I J) + i J + j` of the launch of a tile is
-  `alpha` times the fold over `k` of the matrices of the batch element `b`;
+  `Lib/Gemm.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
+  `Internal.getElem_scalAll`: the entries of `scalAll`;
+* `Internal.read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`)
+  reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmRunD`: the entry
+  `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the batch
+  element `b`;
 * `Ops.Internal.getElem_gemmNewRef`: in every model the entry of `gemmNewRef` at the row-major position `g` is
   `alpha` times the fused fold over `k` (`Update.fmaSum`) of the products of the gathered entries;
   `gemmNewRef_eq_tensorGemmNew`, `gemmRef_eq_tensorGemm`: over `ℝ` they are NumLean's;
@@ -67,7 +67,7 @@ end NumLean.KernelLang.Ops
 
 /-! ## The fused fold, the launches, the operands -/
 
-namespace NumLean.KernelLang.Ops.Lemmas
+namespace NumLean.KernelLang.Ops.Internal
 
 open NumLean.Tensor
 
@@ -125,19 +125,6 @@ theorem fmaSum_congr {f g f' g' : Nat → R} : ∀ (n : Nat), (∀ k, k < n → 
 
 end
 
-/-! ### Plain layouts -/
-
-/-- **A plain layout sends the index at the row-major position `e` to the entry `e`.** -/
-theorem pos_plainD {q : Rank} {shape : Shape q} {n : Nat} (l : Layout shape h(n)) (h : plainD l = true)
-    (e : Fin shape.numel) :
-    (l.eval (IndexType.fromFin (I := FinHTuple shape) e).val).toScalar = e.val := by
-  simp only [plainD, Bool.and_eq_true, beq_iff_eq] at h
-  have hi' : e.val < shape.toList.prod := by rw [← Axes.Lemmas.numel_eq_prod]; exact e.isLt
-  have := Axes.Lemmas.layout_pos_fromFin l e.val e.isLt
-  rw [h.1, h.2, Axes.Lemmas.digits_eq_dig _ _ hi', Axes.Lemmas.dot_rowStrides, Axes.Lemmas.flat_dig _ _ hi', Int.zero_add]
-    at this
-  exact_mod_cast this.symm
-
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -153,13 +140,13 @@ theorem read_operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap 
   · rename_i h
     have hlt : e < n := by
       have := FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) ⟨e, he⟩).isLt
-      rw [pos_plainD xmap h ⟨e, he⟩] at this
+      rw [Layout.Lemmas.pos_plain xmap h ⟨e, he⟩] at this
       exact this
     rw [AnyBuf.Lemmas.read_ofTensor _ ⟨e, he⟩, AnyBuf.Lemmas.read_ofTensor _ ⟨e, hlt⟩,
       Layout.Lemmas.getElem_gather, Tensor.Lemmas.getElem_fin_eq_getElem_nat]
     symm
     apply Tensor.Lemmas.getElem_nat_congr
-    exact pos_plainD xmap h ⟨e, he⟩
+    exact Layout.Lemmas.pos_plain xmap h ⟨e, he⟩
   · rfl
 
 /-! ### The launch -/
@@ -199,7 +186,7 @@ theorem getElem_gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al 
 
 end
 
-end NumLean.KernelLang.Ops.Lemmas
+end NumLean.KernelLang.Ops.Internal
 
 /-! ## The products -/
 

@@ -162,7 +162,7 @@ def sumCOK {q : Rank} {shape : Shape q} {n : Nat} (xs : Float32^[n]) (xmap : Lay
 /-- The test of the launch of `Ops.dotByChunks xs xmap ys ymap` (`Ops/Reduce.lean`). -/
 def dotCOK {q : Rank} {shape : Shape q} {n m : Nat} (xs : Float32^[n]) (xmap : Layout shape h(n))
     (ys : Float32^[m]) (ymap : Layout shape h(m)) : Bool :=
-  (dotChunkN4 (dotDims xmap ymap).length).launchInBounds
+  (dotChunkN4 (Layout.dims2 xmap ymap).length).launchInBounds
     ((shape.numel : Int), Env.ints (dotInts xmap ymap) _) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] [1] true
 
 /-- The test of the launch of `Ops.gemvRowsByChunks A amap x xmap zero` (`Ops/Reduce.lean`). -/
@@ -222,7 +222,7 @@ def dotOK {q : Rank} (shape : Shape q) : Bool × Nat :=
   let row : Layout shape h(shape.numel) := Layout.rowMajor shape
   let col : Layout shape h(shape.numel) := Layout.colMajor shape
   (dotCOK xs row xs row && dotCOK xs row xs col && dotCOK xs col xs row && dotCOK xs col xs col,
-    (dotDims row col).length)
+    (Layout.dims2 row col).length)
 
 #guard dotOK h(1) = (true, 0)
 #guard dotOK h(7) = (true, 1)

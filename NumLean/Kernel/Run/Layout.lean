@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Index.HTuple.RangeLemmas
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
 
@@ -7,23 +8,40 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 # NumLean's layouts as launches over axes
 
 A layout `Layout shape h(m)` of NumLean places the indices of `shape` (of any rank) in flat storage of `m`
-entries: an offset and one stride per axis. A store kernel over the axes of `shape` takes it as integers:
+entries: an offset and one stride per axis. A kernel over the axes of `shape` takes it as integers. The helpers
+are general: the operations of `Ops/`, the host code of `Host/` and the complex operations of `Complex/` use them.
 
 * `Grid.ofShape shape`: the launch over all the indices of `shape`: its axes are the leaves of `shape`, and the
   work item `i` is the index at the row-major position `i` (NumLean's `fromFin`);
-* `Layout.offZ l`, `Layout.strsZ l`, `Layout.intsZ l`: the offset and the strides of the layout, as the integers
-  of a kernel (`intsZ`: the offset followed by the strides);
-* `Layout.axes1 l`, `Layout.dims1 l`, `Layout.grid1 l`: the normalised axes of the shape for one layout, their
-  extents, and the launch over them;
+* `Layout.offZ l`, `Layout.strsZ l`: the offset and the strides of the layout, as integers of a kernel;
+* `Layout.axes1 l`, `Layout.dims1 l`, `Layout.grid1 l`: the normalised axes of the shape for one layout
+  (`Axes.normOf`: axes of extent `1` dropped, chained axes merged), their extents, and the launch over them;
+  `Layout.axes2 xl yl`, `Layout.dims2 xl yl`: the same for two layouts of one shape (an update, a dot product);
 * `Layout.ints1 l`: the integers of the layout on its normalised axes for `Expr.posAt` (the row-major strides,
   the extents, the offset and the strides: `Axes.layoutInts`); `Layout.ints0 l`: the offset and the strides for
-  `Expr.layoutPos` at the position of the work item.
+  `Expr.layoutPos` at the position of the work item;
+* `Layout.leafStride l` (a vector), `Layout.rowStride l`, `Layout.colStride l` (a matrix): the strides of a layout
+  of one or two axes, read without building a list: the entry `k` of a vector is at `offZ + k * leafStride`, the
+  entry `(i, j)` of a matrix at `offZ + i * rowStride + j * colStride` (`Layout.Lemmas.pos_vec`, `pos_mat`);
+
+## Row-major layouts
+
+Predicates decided by a walk over the strides, which builds no list:
+
+* `Layout.plain l`: **the layout is the row-major one from position `0`**: the entry of an index is at its
+  row-major position (`Layout.Lemmas.pos_plain`). An operand with a plain layout is read as it is, without a
+  gather (`Ops.operandD`, `Host.Ops.rowMajorBuf`);
+* `Layout.isRowMajor l`: the layout has the row-major strides of its shape, from any offset: its entries are
+  consecutive memory (the class `fast` of a dispatch, `Host/Dispatch.lean`);
+* `Layout.rowGo`: the walk; `Layout.rowStridesAcc`, `Layout.rowMajorStrides` (with `Axes.rowStrides`,
+  `IR/Axes.lean`): its specification.
 
 That the position `Expr.layoutPos` computes for the work item `i` is the entry the layout sends that index to:
-`Axes.Lemmas.layout_pos` (`Run/LayoutLemmas.lean`).
+`Axes.Lemmas.layout_pos` (`Run/LayoutLemmas.lean`). The theorems are in `Run/LayoutLemmas.lean`, in the
+namespaces `Layout.Lemmas` and `Axes.Lemmas`; the proof of the walk is in `Run/Internal/Layout.lean`.
 
-Proof obligations kept here: `Lemmas.axesSize_eq_prod` and `Axes.Lemmas.numel_eq_prod` (the number of work items
-of `Grid.ofShape` and `Layout.grid1` is the product of their axes).
+Proof obligation kept here: `Lemmas.axesSize_eq_prod` (the number of work items of `Grid.ofShape` and
+`Layout.grid1` is the product of their axes, with `HTuple.Lemmas.numel_eq_prod`).
 -/
 
 @[expose] public section
@@ -42,16 +60,9 @@ theorem Lemmas.axesSize_eq_prod : ∀ l : List Nat, axesSize l = l.prod
     have ih := Lemmas.axesSize_eq_prod (b :: rest)
     simp only [axesSize, ih, List.prod_cons]
 
-/-- The number of indices of a shape is the product of its leaves (for `Grid.ofShape`, `Layout.grid1`). -/
-theorem Axes.Lemmas.numel_eq_prod {p : HTuple.Profile} (s : HTuple Nat p) : s.numel = s.toList.prod := by
-  induction s with
-  | unit => rfl
-  | leaf n => simp [HTuple.numel, HTuple.toList]
-  | prod l r hl hr => simp [HTuple.numel, hl, hr]
-
 /-- **The launch over all the indices of a shape**: one axis per leaf of the shape. -/
 def Grid.ofShape {q : Rank} (shape : Shape q) : Grid :=
-  ⟨shape.numel, shape.toList, by rw [Lemmas.axesSize_eq_prod, Axes.Lemmas.numel_eq_prod]⟩
+  ⟨shape.numel, shape.toList, by rw [Lemmas.axesSize_eq_prod, HTuple.Lemmas.numel_eq_prod]⟩
 
 /-- The offset of a layout in flat storage, as an integer of a kernel. -/
 def Layout.offZ {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Int :=
@@ -60,10 +71,6 @@ def Layout.offZ {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) :
 /-- The strides of a layout in flat storage, one per axis, as integers of a kernel. -/
 def Layout.strsZ {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : List Int :=
   l.stride.toList.map fun s => ((s.toScalar : Nat) : Int)
-
-/-- The integer parameters of a layout: the offset, then the strides. -/
-def Layout.intsZ {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : List Int :=
-  Layout.offZ l :: Layout.strsZ l
 
 /-- The normalised axes of the shape for one layout (`Axes.normOf`). -/
 def Layout.axes1 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : List (Nat × List Int) :=
@@ -86,7 +93,71 @@ def Layout.ints0 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) 
 /-- The launch over all the indices of the shape, on the normalised axes of one layout. -/
 def Layout.grid1 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Grid :=
   ⟨shape.numel, Layout.dims1 l, by
-    rw [Lemmas.axesSize_eq_prod, Axes.Lemmas.numel_eq_prod]
+    rw [Lemmas.axesSize_eq_prod, HTuple.Lemmas.numel_eq_prod]
     exact (Axes.Lemmas.prod_normOf shape.toList [Layout.strsZ l]).symm⟩
+
+/-- The normalised axes of the shape for two layouts (`Axes.normOf`): axes of extent `1` dropped, chained axes
+merged. Two contiguous layouts of any rank are one axis. The axes of an update (`Ops.update`) and of a dot
+product (`Ops.dotByLanes`). -/
+def Layout.axes2 {q : Rank} {shape : Shape q} {n m : Nat} (xl : Layout shape h(n)) (yl : Layout shape h(m)) :
+    List (Nat × List Int) :=
+  Axes.normOf shape.toList [Layout.strsZ xl, Layout.strsZ yl]
+
+/-- The extents of the normalised axes of the shape for two layouts. -/
+def Layout.dims2 {q : Rank} {shape : Shape q} {n m : Nat} (xl : Layout shape h(n)) (yl : Layout shape h(m)) :
+    List Nat :=
+  (Layout.axes2 xl yl).map (·.1)
+
+/-! ### The strides of a vector and of a matrix -/
+
+/-- The stride of the layout of a vector, as an integer of a kernel: the entry `k` is at
+`offZ + k * leafStride` (`Layout.Lemmas.pos_vec`). -/
+@[inline] def Layout.leafStride {e n : Nat} (l : Layout (.leaf e) h(n)) : Int :=
+  ((l.stride.toScalar.toScalar : Nat) : Int)
+
+/-- The stride of the rows of the layout of a matrix: from an entry to the entry below it. The entry `(i, j)` is
+at `offZ + i * rowStride + j * colStride` (`Layout.Lemmas.pos_mat`). -/
+@[inline] def Layout.rowStride {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) : Int :=
+  ((l.stride.fst.toScalar.toScalar : Nat) : Int)
+
+/-- The stride of the columns of the layout of a matrix: from an entry to the entry on its right. -/
+@[inline] def Layout.colStride {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) : Int :=
+  ((l.stride.snd.toScalar.toScalar : Nat) : Int)
+
+/-! ## Row-major layouts -/
+
+/-- The row-major strides of axes with the extents `dims` that are followed by axes of `acc` entries. The
+specification side of `Layout.rowGo` (`Layout.Lemmas.Internal.rowGo_spec`). -/
+def Layout.rowStridesAcc : List Nat → Nat → List Int
+  | [], _ => []
+  | _ :: es, acc => ((es.prod * acc : Nat) : Int) :: Layout.rowStridesAcc es acc
+
+/-- The layout has the row-major strides of the shape: with its offset it is contiguous. The specification side
+of `Layout.plain` (`Layout.Lemmas.rowMajorStrides_of_rowGo`). -/
+def Layout.rowMajorStrides {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Bool :=
+  Layout.strsZ l == Axes.rowStrides shape.toList
+
+/-- The walk over the strides of a layout from the last axis: `c` is `0` when a stride was not the row-major one,
+else one more than the number of entries of the axes walked. No list is built. -/
+def Layout.rowGo : {p : HTuple.Profile} → HTuple Nat p → HTuple (HTuple Nat .leaf) p → Nat → Nat
+  | .unit, .unit, .unit, c => c
+  | .leaf, .leaf e, .leaf s, c => if c ≠ 0 ∧ s.toScalar = c - 1 then (c - 1) * e + 1 else 0
+  | .prod _ _, .prod a b, .prod sa sb, c => Layout.rowGo a sa (Layout.rowGo b sb c)
+
+/-- **The layout is the row-major one from position `0`**: the entry of an index is at its row-major position
+(`Layout.Lemmas.pos_plain`). A walk over the strides (it starts after no axis: one entry), and the offset.
+
+```
+shape 2 x 3, flat storage of 6:   strides (3, 1), offset 0     plain
+                                  strides (1, 2), offset 0     not plain (column-major)
+                                  strides (3, 1), offset 6     not plain (the second matrix of a batch)
+``` -/
+def Layout.plain {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Bool :=
+  Layout.rowGo shape l.stride 2 != 0 && l.offset.toScalar == 0
+
+/-- **The layout has the row-major strides of its shape** (from any offset): its entries are consecutive memory
+in the order of the indices. A walk over the strides (`Layout.rowGo`); nothing is built. -/
+@[inline] def Layout.isRowMajor {r : Rank} {shape : Shape r} {n : Nat} (l : Layout shape h(n)) : Bool :=
+  Layout.rowGo shape l.stride 2 != 0
 
 end NumLean.KernelLang

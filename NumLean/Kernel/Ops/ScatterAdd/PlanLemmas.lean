@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Kernel.Scatter.Internal.Ordered
+public import NumLean.Kernel.Ops.Internal.ScatterAdd.Plan
 
 /-!
 # The ordered scatter-add through layouts: the theorems
 
-The theorems about the definitions of `Scatter/Ordered.lean`, in the namespace `ScatterAdd.Lemmas`, proved in
-`Scatter/Internal/Ordered.lean`:
+The theorems about the definitions of `Ops/ScatterAdd/Plan.lean`, in the namespace `ScatterAdd.Lemmas`, proved in
+`Ops/Internal/ScatterAdd/Plan.lean`:
 
 * `fold_eq`: **the contributions to the destination of the indices `u` (along the axes along which the
   destination moves), in the row-major order of the positions on all the axes, are the entries along the axis

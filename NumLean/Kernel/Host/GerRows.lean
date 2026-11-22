@@ -14,7 +14,7 @@ public import NumLean.Kernel.Ops.Ger
 * For a **matrix** (`rows = .leaf I`, `cols = .leaf J`): `Host.Ops.gerByRowsMat G`, one compiled launch in place, of
   `gerRows` on the grid of the rows (`gerRowsMat`) when the stride of the columns is at most the stride of the
   rows, of `gerCols` on the grid of the columns (`gerColsMat`) otherwise. Its nine numbers are read from the three
-  layouts (`Layout.offZ`, `Ops.leafStride`, `Ops.rowStride`, `Ops.colStride`): no list is built, nothing is
+  layouts (`Layout.offZ`, `Layout.leafStride`, `Layout.rowStride`, `Layout.colStride`): no list is built, nothing is
   normalised, nothing is gathered, and when nothing else holds `A` nothing is copied;
 * otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerN`).
 
@@ -40,10 +40,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
   gerRows.runInPlaceHost G.rows
-    (alpha, ((J : Int), (Layout.offZ xmap, (leafStride xmap, (Layout.offZ ymap, (leafStride ymap,
-      (Layout.offZ amap, (rowStride amap, (colStride amap, ())))))))))
+    (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here
-    (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Ops.Lemmas.gerRows_dest_inj amap ha))
+    (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Layout.Lemmas.mat_inj amap ha))
     (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
 
 /-- `Ops.gerColsMat` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by columns**, in place. -/
@@ -51,8 +51,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
   gerCols.runInPlaceHost G.cols
-    (alpha, ((I : Int), (Layout.offZ xmap, (leafStride xmap, (Layout.offZ ymap, (leafStride ymap,
-      (Layout.offZ amap, (rowStride amap, (colStride amap, ())))))))))
+    (alpha, ((I : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here
     (Update.Lemmas.gerCols_independent alpha I _ _ _ _ _ _ _ _ _ _ _ an (Ops.Lemmas.gerCols_dest_inj amap ha))
     (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
@@ -62,7 +62,7 @@ stride of the columns is at most the stride of the rows, by columns otherwise. -
 @[specialize] def gerByRowsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
     (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
-  if colStride amap ≤ rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha
+  if Layout.colStride amap ≤ Layout.rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha
   else gerColsMat G alpha x xmap y ymap A amap ha
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}

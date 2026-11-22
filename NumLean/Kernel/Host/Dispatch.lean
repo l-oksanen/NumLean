@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Interface.Host.TensorAlgebra
-public import NumLean.Kernel.Host.Layout
+public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Host.Tuning
 
 /-!
@@ -19,7 +19,7 @@ the tuning table of the run (`Host.Tuning.current`, `Host/Tuning.lean`):
   not) and **the work** of the call. **The work is compared first** with the floor of the method (for a shape of
   one axis: one comparison of machine words), and below it the generic loop runs without a look at the layouts.
   From it on the layouts are classified by a walk over their strides that builds nothing (`Layout.isRowMajor`,
-  `Layout.plain`, `Host/Layout.lean`);
+  `Layout.plain`, `Run/Layout.lean`);
 * `Host.Choice.ofFloors t`: the decisions by the size of a call only (the floor of every method), for the
   complex scalars;
 * `Host.tensorRingOpsDispatch ch small big : TensorRingOps Rs R`: every method is

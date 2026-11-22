@@ -7,7 +7,9 @@ public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 /-!
 # Two lawful `TensorRingOps` are equal; the generic instance is lawful on every storage
 
-The proofs behind `Host/Complex/RingLemmas.lean` that do not mention a kernel.
+The facts about NumLean's interface that the complex structures of `Complex/TensorRingOps.lean` and
+`Host/Complex/Ring.lean` are proved equal to the generic instance with (`Complex/Internal/TensorRingOps.lean`,
+`Host/Complex/RingLemmas.lean`); they mention no kernel.
 
 * `TensorRingOps.Internal.eq_of_lawful`: two structures `TensorRingOps Ks K` that both satisfy
   `LawfulTensorRingOps` are equal (each method is its `Vector` specification, and `Tensor.toVector` is
@@ -16,7 +18,8 @@ The proofs behind `Host/Complex/RingLemmas.lean` that do not mention a kernel.
   `LawfulTensorRingOps` on every storage, also on the packed buffers of floats, where it is not registered as an
   instance (`Interface/Host/Internal/TensorAlgebra.lean` registers it at `Array` only).
 
-Both are statements about `NumLean/Interface/`; they are here because this is where they are first used.
+Both are statements about `NumLean/Interface/`; they are here, below `Complex/` and `Host/`, because the kernel
+structures are where they are used.
 -/
 
 @[expose] public section

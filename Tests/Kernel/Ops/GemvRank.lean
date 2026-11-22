@@ -8,10 +8,10 @@ public meta import Tests.Kernel.Util
 /-!
 # The matrix-vector product and the dot product through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Gemv.lean` and `GemvLemmas.lean`. What is left here:
-the axioms of the equalities with NumLean's `tensorGemv` and `tensorDot`, and `gemvByLanes` and `dotByLanes` on host tensors
-(the interpreter) against them on data where the arithmetic is exact, bit for bit. The device half of the source
-test is in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Gemv.lean` and `GemvLemmas.lean`. This file tests the axioms
+of the equalities with NumLean's `tensorGemv` and `tensorDot`, and `gemvByLanes` and `dotByLanes` on host tensors (the
+interpreter) against them on data where the arithmetic is exact, bit for bit. The same on device tensors is tested in
+NumLeanOpenCL.
 -/
 
 @[expose] public section

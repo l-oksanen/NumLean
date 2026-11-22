@@ -10,7 +10,7 @@ public import NumLean.Rounding.ComplexInterface
 For a complex scalar `K` over a real scalar `R` with `LawfulRoundingROps R`, `LawfulRoundingRCOps K`, that
 computes on pairs (`ComplexPairArith R K`), where adding a zero is exact (`AddZeroExact R`: the floats, the exact
 models): the bounds of `LawfulRoundingComplexTensorRingOps` for the operations of `Complex/Ops/Lanes.lean`, each
-with the statement of the field of the class. `Complex/LanesLemmas.lean` lists the theorems.
+with the statement of the field of the class. `Complex/TensorRingOpsLemmas.lean` lists the theorems.
 
 The operations compute the specifications on pairs of `Complex/Lib/Lanes.lean` (`Complex/Internal/LanesOps.lean`),
 whose error is bounded in `Complex/Internal/LanesBound.lean`; what is done here is the passage between the
@@ -27,13 +27,6 @@ attribute [local irreducible] Cx.tree
 
 variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
-
-/-- A sum over the row-major positions of a shape is the sum over its indices, in any commutative monoid. -/
-theorem sum_range_numel_monoid {M : Type} [AddCommMonoid M] {p : Rank} (s : Shape p) (g : Nat → M)
-    (f : FinHTuple s → M) (h : ∀ (k : Nat) (hk : k < s.numel), g k = f (IndexType.fromFin ⟨k, hk⟩)) :
-    ∑ k ∈ Finset.range s.numel, g k = ∑ t : FinHTuple s, f t := by
-  rw [Finset.sum_range, ← IndexType.sum_fromFin (I := FinHTuple s)]
-  exact Finset.sum_congr rfl fun k _ => h k.val k.isLt
 
 section Scatter
 
@@ -77,10 +70,10 @@ theorem csumL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (x
   rw [e] at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
   have key := Cx.Internal.reduce2_sum_error_le h0 hG shape.numel _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
-  have hS := sum_range_numel_monoid shape (fun k : Nat => Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
+  have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat => Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))) x'
     (fun k hk => by rw [read_pairs_pos xs xmap k hk, Cx.Internal.toC_toPair])
-  have hT := sum_range_numel_monoid shape (fun k : Nat => ‖Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
+  have hT := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat => ‖Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))‖)
     (fun j => ‖x' j‖) (fun k hk => by rw [read_pairs_pos xs xmap k hk, Cx.Internal.toC_toPair])
   rw [hS, hT] at key
@@ -107,21 +100,21 @@ theorem cdotL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat} 
   rw [Cx.Internal.toComplex_ofPair]
   have key := Cx.Internal.reduce2_dot_error_le K h0 hG shape.numel true _ _
     ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
-  have hS := sum_range_numel_monoid shape (fun k : Nat =>
+  have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat =>
       starIf true (Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (k : Int)))) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (k : Int)))) *
       Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (k : Int))))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (k : Int))))
     (fun j => (starRingEnd ℂ) (x' j) * y' j)
     (fun k hk => by
       rw [read_pairs_dotX xs xmap ymap k hk, read_pairs_dotY xmap ys ymap k hk, Cx.Internal.toC_toPair,
         Cx.Internal.toC_toPair]
       rfl)
-  have hT := sum_range_numel_monoid shape (fun k : Nat =>
+  have hT := FinHTuple.Lemmas.sum_range_numel shape (fun k : Nat =>
       ‖Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (k : Int)))‖ *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (k : Int)))‖ *
       ‖Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys)).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (k : Int)))‖)
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (k : Int)))‖)
     (fun j => ‖x' j‖ * ‖y' j‖)
     (fun k hk => by
       rw [read_pairs_dotX xs xmap ymap k hk, read_pairs_dotY xmap ys ymap k hk, Cx.Internal.toC_toPair,
@@ -180,7 +173,7 @@ theorem cgemvRowL_approx (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (A :
         ⟨(IndexType.toFin (i.prod (IndexType.fromFin (I := FinHTuple cols) ⟨k, hk⟩))).val, hlt⟩
         = i.prod (IndexType.fromFin (I := FinHTuple cols) ⟨k, hk⟩) := IndexType.fromFin_toFin _
     rw [hft]
-  have hS := sum_range_numel_monoid cols (fun k : Nat =>
+  have hS := FinHTuple.Lemmas.sum_range_numel cols (fun k : Nat =>
       starIf conjA (Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
         (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
           (((IndexType.toFin i).val : Int) * (cols.numel : Int) + (k : Int))))) *
@@ -188,7 +181,7 @@ theorem cgemvRowL_approx (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (A :
         (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int))))
     (fun j => A' j * x' j)
     (fun k hk => by rw [hA k hk, read_pairs_pos x xmap k hk, Cx.Internal.toC_toPair, Cx.Internal.toC_toPair])
-  have hT := sum_range_numel_monoid cols (fun k : Nat =>
+  have hT := FinHTuple.Lemmas.sum_range_numel cols (fun k : Nat =>
       ‖Cx.toC ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
         (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
           (((IndexType.toFin i).val : Int) * (cols.numel : Int) + (k : Int))))‖ *

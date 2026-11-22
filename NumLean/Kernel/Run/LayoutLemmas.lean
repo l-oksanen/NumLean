@@ -1,18 +1,26 @@
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
-public import NumLean.Kernel.Run.Layout
+public import NumLean.Kernel.Run.Internal.Layout
 
 /-!
 # NumLean's layouts as launches over axes: the theorems
 
-* `Axes.Lemmas.numel_eq_prod`, `rowMajorIndex_eq_flat`, `toList_lt`, `toScalar_dot`: NumLean's shapes and indices
-  (hierarchical tuples) on their leaves;
+* `Axes.Lemmas.rowMajorIndex_eq_flat`, `toList_lt`, `toScalar_dot`: NumLean's shapes and indices (hierarchical
+  tuples) on their leaves;
 * `Axes.Lemmas.digits_rowMajorIndex`: the indices of the work item at the row-major position of an index of a
   shape are the leaves of that index;
 * `Axes.Lemmas.layout_pos`: **the offset plus `Axes.dot` of the indices of that work item with the strides is the
   entry the layout sends the index to**;
-* `Axes.Lemmas.layout_pos_fromFin`: the same for the work item `i`, whose index is NumLean's `fromFin i`.
+* `Axes.Lemmas.layout_pos_fromFin`: the same for the work item `i`, whose index is NumLean's `fromFin i`;
+  `Axes.Lemmas.length_strsZ`, `posZ_ints1`, `toFin_prod`;
+* `Layout.Lemmas.pos_vec`, `pos_mat`: **the entry of the layout of a vector (of a matrix)**: the index `k` is at
+  `offZ + k * leafStride`, the index `(i, j)` at `offZ + i * rowStride + j * colStride`;
+  `Layout.Lemmas.vec_inj`, `mat_inj`: an injective layout of a vector (of a matrix) sends different indices to
+  different positions of that form (the independence of the launches that store through it);
+* `Layout.Lemmas.pos_rowMajorStrides`: with the row-major strides, the position of an index is the offset plus its
+  row-major position; `rowMajorStrides_of_rowGo`: a layout that passes the walk has the row-major strides;
+  **`Layout.Lemmas.pos_plain`**: a plain layout sends the index at the row-major position `e` to the entry `e`.
 -/
 
 @[expose] public section
@@ -33,7 +41,7 @@ theorem Lemmas.rowMajorIndex_eq_flat {p : HTuple.Profile} (s x : HTuple Nat p) :
     cases x with | prod xl xr =>
     show xr.rowMajorIndex r + r.numel * xl.rowMajorIndex l = flat (l.toList ++ r.toList) (xl.toList ++ xr.toList)
     rw [flat_append _ _ _ _ (by rw [HTuple.Lemmas.length_toList, HTuple.Lemmas.length_toList]), hl, hr,
-      numel_eq_prod]
+      HTuple.Lemmas.numel_eq_prod]
     ring
 
 /-- An index inside a shape is inside it leaf by leaf. -/
@@ -125,7 +133,7 @@ theorem Lemmas.posZ_ints1 {q : Rank} {shape : Shape q} {m : Nat} (l : Layout sha
   have h := posZ_layoutInts (Layout.dims1 l) (Layout.offZ l) (strides (Layout.axes1 l) 0)
     (by simp [strides, Layout.dims1]) e
   have hd := dot_normOf shape.toList [Layout.strsZ l] 0 (by simp) (length_strsZ l) e
-    (by rw [← numel_eq_prod]; exact he)
+    (by rw [← HTuple.Lemmas.numel_eq_prod]; exact he)
   exact h.trans (congrArg (Layout.offZ l + ·) hd)
 
 /-- The row-major position of an index of a product of shapes. -/
@@ -133,5 +141,103 @@ theorem Lemmas.toFin_prod {p q : Rank} {s : Shape p} {t : Shape q} (x : FinHTupl
     (IndexType.toFin (x.prod y)).val = (IndexType.toFin y).val + t.numel * (IndexType.toFin x).val := rfl
 
 end Axes
+
+namespace Layout.Lemmas
+
+variable {q : Rank} {shape : Shape q}
+
+/-! ### A vector and a matrix -/
+
+/-- **The entry of the layout of a vector**: the index `k` is at `offset + k * leafStride`. -/
+theorem pos_vec {K m : Nat} (l : Layout (.leaf K) h(m)) (k : Nat) :
+    (((l.eval (.leaf k)).toScalar : Nat) : Int) = Layout.offZ l + (k : Int) * Layout.leafStride l := by
+  obtain ⟨⟨off, str⟩, hb⟩ := l
+  cases off with | leaf o =>
+  cases str with | leaf s =>
+  cases s with | leaf s =>
+  show ((o + k * s : Nat) : Int) = (o : Int) + (k : Int) * (s : Int)
+  push_cast
+  rfl
+
+/-- **The entry of the layout of a matrix**: the index `(i, j)` is at `offset + i * rowStride + j * colStride`. -/
+theorem pos_mat {I J m : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(m)) (i j : Nat) :
+    (((l.eval (.prod (.leaf i) (.leaf j))).toScalar : Nat) : Int)
+      = Layout.offZ l + (i : Int) * Layout.rowStride l + (j : Int) * Layout.colStride l := by
+  obtain ⟨⟨off, str⟩, hb⟩ := l
+  cases off with | leaf o =>
+  cases str with | prod sr sc =>
+  cases sr with | leaf sr =>
+  cases sc with | leaf sc =>
+  cases sr with | leaf sr =>
+  cases sc with | leaf sc =>
+  show ((o + (i * sr + j * sc) : Nat) : Int) = (o : Int) + (i : Int) * (sr : Int) + (j : Int) * (sc : Int)
+  push_cast
+  ring
+
+/-- **An injective layout of a vector sends different entries to different positions**: the positions
+`offset + g * leafStride` of the entries below the length are different. -/
+theorem vec_inj {I m : Nat} (l : Layout (.leaf I) h(m)) (h : l.Injective) :
+    ∀ g g' : Nat, g < I → g' < I →
+      Layout.offZ l + (g : Int) * Layout.leafStride l = Layout.offZ l + (g' : Int) * Layout.leafStride l →
+        g = g' := by
+  intro g g' hg hg' he
+  rw [← pos_vec, ← pos_vec] at he
+  have key : l.evalFin (⟨.leaf g, hg⟩ : FinHTuple (.leaf I)) = l.evalFin ⟨.leaf g', hg'⟩ := by
+    unfold FinHTupleMap.evalFin
+    congr 1
+    apply HTuple.Lemmas.toScalar_injective
+    exact_mod_cast he
+  have := congrArg FinHTuple.val (h key)
+  injection this
+
+/-- **An injective layout of a matrix sends different pairs of a row and a column to different positions**
+`offset + i * rowStride + j * colStride`. -/
+theorem mat_inj {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) (hl : l.Injective) :
+    ∀ i j i' j' : Nat, i < I → j < J → i' < I → j' < J →
+      Layout.offZ l + (i : Int) * Layout.rowStride l + (j : Int) * Layout.colStride l
+        = Layout.offZ l + (i' : Int) * Layout.rowStride l + (j' : Int) * Layout.colStride l → i = i' ∧ j = j' := by
+  intro i j i' j' hi hj hi' hj' he
+  rw [← pos_mat, ← pos_mat] at he
+  have key : l.evalFin (⟨.prod (.leaf i) (.leaf j), ⟨hi, hj⟩⟩ : FinHTuple (.prod (.leaf I) (.leaf J)))
+      = l.evalFin ⟨.prod (.leaf i') (.leaf j'), ⟨hi', hj'⟩⟩ := by
+    unfold FinHTupleMap.evalFin
+    congr 1
+    apply HTuple.Lemmas.toScalar_injective
+    exact_mod_cast he
+  have h2 := congrArg FinHTuple.val (hl key)
+  simp only [HTuple.prod.injEq, HTuple.leaf.injEq] at h2
+  exact h2
+
+/-! ### Row-major layouts -/
+
+/-- **The position of the index at the row-major position `i` in a layout with the row-major strides is
+`offset + i`.** -/
+theorem pos_rowMajorStrides {m : Nat} (l : Layout shape h(m)) (h : Layout.rowMajorStrides l = true) (i : Nat)
+    (hi : i < shape.numel) :
+    (((l.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
+      = Layout.offZ l + (i : Int) := by
+  have hi' : i < shape.toList.prod := by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi
+  have hs : Layout.strsZ l = Axes.rowStrides shape.toList := by simpa [Layout.rowMajorStrides] using h
+  rw [← Axes.Lemmas.layout_pos_fromFin, hs, Axes.Lemmas.digits_eq_dig _ _ hi', Axes.Lemmas.dot_rowStrides,
+    Axes.Lemmas.flat_dig _ _ hi']
+
+/-- A layout that passes the walk has the row-major strides. -/
+theorem rowMajorStrides_of_rowGo {m : Nat} (l : Layout shape h(m)) (h : Layout.rowGo shape l.stride 2 ≠ 0) :
+    Layout.rowMajorStrides l = true := by
+  obtain ⟨_, h2, _⟩ := Internal.rowGo_spec shape l.stride 2 h
+  simp only [Layout.rowMajorStrides, beq_iff_eq, Layout.strsZ]
+  rw [h2]
+  exact Internal.rowStridesAcc_one _
+
+/-- **A plain layout sends the index at the row-major position `e` to the entry `e`.** -/
+theorem pos_plain {n : Nat} (l : Layout shape h(n)) (h : Layout.plain l = true) (e : Fin shape.numel) :
+    (l.eval (IndexType.fromFin (I := FinHTuple shape) e).val).toScalar = e.val := by
+  simp only [Layout.plain, Bool.and_eq_true, beq_iff_eq, bne_iff_ne] at h
+  have := pos_rowMajorStrides l (rowMajorStrides_of_rowGo l h.1) e.val e.isLt
+  have h0 : Layout.offZ l = 0 := by simp [Layout.offZ, h.2]
+  rw [h0, Int.zero_add] at this
+  exact_mod_cast this
+
+end Layout.Lemmas
 
 end NumLean.KernelLang

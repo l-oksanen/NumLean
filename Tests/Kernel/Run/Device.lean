@@ -12,9 +12,9 @@ public meta import Tests.Kernel.Lib.TensorFns
 /-!
 # The example kernels on host tensors
 
-The host half of the source's `Launch/Device.lean` (every kernel of `Tests/Kernel/IR/Examples.lean` through the
-launch on device tensors against host tensors, bit for bit: that comparison is in NumLeanOpenCL's tests, with the
-integer width of the launches, which is not in the library yet). What needs no device:
+Every kernel of `Tests/Kernel/IR/Examples.lean` launched on device tensors against host tensors, bit for bit, is
+tested in NumLeanOpenCL, with the integer width of the launches, which is not in the library yet. This file tests
+what needs no device:
 
 * every example kernel runs in the interpreter and returns one element per work item, also for an output longer
   and shorter than the input, and for an empty output;
@@ -24,7 +24,7 @@ integer width of the launches, which is not in the library yet). What needs no d
 * index arithmetic far outside the buffer (`farIndex`, with an offset larger than any machine integer), and an
   `int` assigned in a loop (`counter`, `argmaxK`): the semantics runs on `Int`.
 
-The helpers of the source file (`f32`, `mism32`, `v32`, …) are in `Tests/Kernel/Util.lean`.
+The helpers (`f32`, `mism32`, `v32`, …) are in `Tests/Kernel/Util.lean`.
 -/
 
 @[expose] public section

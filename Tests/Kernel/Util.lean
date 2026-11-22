@@ -5,10 +5,10 @@ public import NumLean
 /-!
 # Helpers of the kernel tests: deterministic data, inputs on host tensors, comparisons
 
-The host half of the source's `Util.lean` and `Launch/Device.lean`: deterministic data (`f32`, `f64`, `Util.g64`, all from the one generator `Util.gen`),
-host tensors as inputs of a launch (`v32`, `v64`), the scalars of the output of a per-element kernel run by the
-interpreter (`host32`, `host64`), and bit-for-bit comparison (`mism32`, `mism64`). The device half (transfers,
-`both32`, `exact32`: a kernel on device tensors against host tensors) is in NumLeanOpenCL's tests.
+Deterministic data (`f32`, `f64`, `Util.g64`, all from the one generator `Util.gen`), host tensors as inputs of a
+launch (`v32`, `v64`), the scalars of the output of a per-element kernel run by the interpreter (`host32`,
+`host64`), and bit-for-bit comparison (`mism32`, `mism64`). The helpers for device tensors (transfers, `both32`,
+`exact32`: a kernel on device tensors against host tensors) are in NumLeanOpenCL's tests.
 -/
 
 @[expose] public section

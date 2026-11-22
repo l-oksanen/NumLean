@@ -28,8 +28,8 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 
 All launch on the normalised axes of the shape (a contiguous layout of any rank is one axis), into fresh outputs
 or tensors of zeros made here, with the numbers of the launch computed once (`Env.ofList`, `layoutList`,
-`axesList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotAxes`,
-`dotDims`, `dotInts`: the normalised axes and the integers of two layouts.
+`axesList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
+the integers of two layouts on their normalised axes (`Layout.axes2`, `Layout.dims2`).
 
 The theorems are in `Ops/ReduceLemmas.lean`, proved in `Ops/Internal/Reduce.lean`: over `ℝ` the four are NumLean's
 `tensorSum` and `tensorDot` (`Lemmas.sumByLanes_eq_tensorSum`, `dotByLanes_eq_tensorDot`,
@@ -47,18 +47,10 @@ open NumLean.Tensor
 
 variable {q : Rank} {shape : Shape q}
 
-/-- The normalised axes of the shape for the two layouts of a dot product. -/
-def dotAxes {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : List (Nat × List Int) :=
-  Axes.normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap]
-
-/-- The extents of the normalised axes of a dot product. -/
-def dotDims {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : List Nat :=
-  (dotAxes xmap ymap).map (·.1)
-
 /-- The integers of `dotLanesN` for two layouts: the axes, then the layout of `x` and the layout of `y`. -/
 def dotInts {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Nat → Int :=
-  Axes.axesInts (dotDims xmap ymap)
-    (Layout.offZ xmap :: Axes.strides (dotAxes xmap ymap) 0 ++ Layout.offZ ymap :: Axes.strides (dotAxes xmap ymap) 1)
+  Axes.axesInts (Layout.dims2 xmap ymap)
+    (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0 ++ Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
@@ -89,7 +81,7 @@ def sumByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[
 /-- The launch of the partial dot products on the axes `d` and the integers `l` of the two layouts, into a
 fresh output. -/
 def dotPartialsByLanesWith (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (d : List Nat) (_hd : d = dotDims xmap ymap) (l : List Int)
+    (ymap : Layout shape h(m)) (d : List Nat) (_hd : d = Layout.dims2 xmap ymap) (l : List Int)
     (_hl : (fun j => l.getD j 0) = dotInts xmap ymap) : R^[G] :=
   (dotLanesN8 d.length).runNew ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ofList l _))
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [G] G
@@ -99,7 +91,7 @@ def dotPartialsByLanesWith (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout sha
 output**: every group stores its entry (`Kernel.runNew`). -/
 def dotPartialsByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) : R^[G] :=
-  let ax := dotAxes xmap ymap
+  let ax := Layout.axes2 xmap ymap
   let d := ax.map (·.1)
   dotPartialsByLanesWith G xs xmap ys ymap d rfl
     (axesList d (Layout.offZ xmap :: Axes.strides ax 0 ++ Layout.offZ ymap :: Axes.strides ax 1)) rfl
@@ -125,7 +117,7 @@ def sumByChunks {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
 fused multiply-add, and their halving tree; the result is the entry `0`. -/
 def dotByChunks {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) :
     R^[1] :=
-  (dotChunkN4 (dotDims xmap ymap).length).run ((shape.numel : Int), Env.ints (dotInts xmap ymap) _)
+  (dotChunkN4 (Layout.dims2 xmap ymap).length).run ((shape.numel : Int), Env.ints (dotInts xmap ymap) _)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [1] (Tensor.replicate 0)
     (Reduce.Lemmas.dotChunkN_independent 4 _ _ _ _ _ 1 1)
 

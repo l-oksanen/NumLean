@@ -2,41 +2,41 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Complex.Instance
-public meta import NumLean.Kernel.Complex.Instance
+public import NumLean.Kernel.Complex.TensorRingOps
+public meta import NumLean.Kernel.Complex.TensorRingOps
 public import Tests.Kernel.Complex.Util
 public meta import Tests.Kernel.Complex.Util
 
 /-!
 # The complex kernels as `TensorRingOps`
 
-`Cx.tensorRingOps` and `Cx.lawfulTensorRingOps` (`Complex/Instance.lean`): the axioms of the laws, the laws at
-`Complex64` and `Complex32` on packed buffers and at `ℂ`, and the methods of the kernel-backed interface used
+`Cx.tensorRingOps` and `Cx.Lemmas.lawfulTensorRingOps` (`Complex/TensorRingOps.lean`): the axioms of the laws,
+the laws at `Complex64` and `Complex32` on packed buffers and at `ℂ`, and the methods of the kernel-backed interface used
 through a local instance, against the native one.
 -/
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Cx.Instance
+namespace NumLean.Tests.KernelLang.Cx.TensorRingOps
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang NumLean.Tests.KernelLang.Cx
 
 /--
-info: 'NumLean.KernelLang.Cx.lawfulTensorRingOps' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Cx.Lemmas.lawfulTensorRingOps' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Cx.lawfulTensorRingOps
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.lawfulTensorRingOps
 
 /-- The kernels are a lawful `TensorRingOps` of `Complex64` on packed buffers: in the float model. -/
 example : @LawfulTensorRingOps (Buffer Complex64) Complex64 _ _ _ _ (Cx.tensorRingOps (R := Float64)) :=
-  Cx.lawfulTensorRingOps
+  Cx.Lemmas.lawfulTensorRingOps
 
 /-- The kernels are a lawful `TensorRingOps` of `Complex32` on packed buffers. -/
 example : @LawfulTensorRingOps (Buffer Complex32) Complex32 _ _ _ _ (Cx.tensorRingOps (R := Float32)) :=
-  Cx.lawfulTensorRingOps
+  Cx.Lemmas.lawfulTensorRingOps
 
 /-- The kernels are a lawful `TensorRingOps` of `ℂ` (the exact model). -/
 noncomputable example : @LawfulTensorRingOps (Array ℂ) ℂ _ _ _ _ (Cx.tensorRingOps (R := ℝ)) :=
-  Cx.lawfulTensorRingOps
+  Cx.Lemmas.lawfulTensorRingOps
 
 /-- The methods of the kernel-backed interface, called as methods, against the native interface of
 `Complex64`. -/
@@ -62,4 +62,4 @@ def testMethods : IO Unit := do
 
 #eval testMethods
 
-end NumLean.Tests.KernelLang.Cx.Instance
+end NumLean.Tests.KernelLang.Cx.TensorRingOps

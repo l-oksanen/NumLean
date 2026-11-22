@@ -77,7 +77,7 @@ instance ItemComps.instProd {A B : Type} {nA nB : Nat} [IndexType A nA] [IndexTy
     show (toFin b).val + nB * (toFin a).val = _
     simp only [HTuple.toList]
     rw [Axes.Lemmas.flat_append _ _ _ _ (ia.length_eq a).symm, ← ia.flat_eq, ← ib.flat_eq,
-      ← Axes.Lemmas.numel_eq_prod, ← TensorIndexTypeOfRank.card_eq_numel (I := B) (rank := q)]
+      ← HTuple.Lemmas.numel_eq_prod, ← TensorIndexTypeOfRank.card_eq_numel (I := B) (rank := q)]
     rw [Nat.add_comm, Nat.mul_comm]
 
 

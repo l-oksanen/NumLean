@@ -2,8 +2,8 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Complex.LanesLemmas
-public meta import NumLean.Kernel.Complex.LanesLemmas
+public import NumLean.Kernel.Complex.TensorRingOpsLemmas
+public meta import NumLean.Kernel.Complex.TensorRingOpsLemmas
 public import NumLean.Kernel.Complex.Lib.LanesLemmas
 public meta import NumLean.Kernel.Complex.Lib.LanesLemmas
 public import NumLean.Kernel.Complex.Ops.LanesLemmas
@@ -276,7 +276,7 @@ def sumInBounds {q : Rank} {shape : Shape q} (G : Nat) {n : Nat} (xs : Complex64
 /-- The launch of `cdotPartialsL` is in bounds. -/
 def dotInBounds {q : Rank} {shape : Shape q} (G : Nat) {n m : Nat} (xs : Complex64^[n]) (xmap : Layout shape h(n))
     (ys : Complex64^[m]) (ymap : Layout shape h(m)) : Bool :=
-  (cdotLanesN8 (dotDims xmap ymap).length).launchInBounds (R := Float64)
+  (cdotLanesN8 (Layout.dims2 xmap ymap).length).launchInBounds (R := Float64)
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
     (AnyBuf.ofTensorArr (KernelLang.Cx.toPairs (R := Float64) xs),
       (AnyBuf.ofTensorArr (KernelLang.Cx.toPairs (R := Float64) ys), ())) [G] [G] true

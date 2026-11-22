@@ -65,7 +65,7 @@ its own (`@[noinline]`): the launch on the operands of `Host.Ops.sumByChunksP` k
   C.sumChunkN4.run (ax.map (·.1)).length ((N : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor xs, ()) [1] zero1 (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
 
-/-- The launch of `dotByChunks` on the normalised axes `ax` of the two layouts (`Ops.dotAxes`), computed once. A function
+/-- The launch of `dotByChunks` on the normalised axes `ax` of the two layouts (`Layout.axes2`), computed once. A function
 of its own (`@[noinline]`, as `sumByChunksAxes`). -/
 @[noinline] def dotByChunksAxes (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (ys : R^[m]) (N : Nat) (offx offy : Int)
     (ax : List (Nat × List Int)) (zero1 : R^[1]) : R^[1] :=
@@ -82,7 +82,7 @@ def sumByChunks (C : ChunkCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h
 order of the host**. -/
 def dotByChunks (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) : R^[1] :=
-  dotByChunksAxes C xs ys shape.numel (Layout.offZ xmap) (Layout.offZ ymap) (dotAxes xmap ymap) (Tensor.replicate 0)
+  dotByChunksAxes C xs ys shape.numel (Layout.offZ xmap) (Layout.offZ ymap) (Layout.axes2 xmap ymap) (Tensor.replicate 0)
 
 end Ops
 

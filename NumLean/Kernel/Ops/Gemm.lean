@@ -16,8 +16,8 @@ public import NumLean.Kernel.Run.Tensor
   over `bs x (is x ks)` and `bs x (ks x js)`, the four groups of axes being shapes of **any rank**, into a fresh
   row-major tensor over `bs x (is x js)`. **One launch of the register-blocked product of a batch** (`gemmRegB`,
   `Lib/GemmRegB.lean`) on a grid of `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups, `alpha` in the kernel; an operand whose
-  layout is row-major from position `0` (`plainD`) is passed as it is, another one is gathered first (`operandD`,
-  one more launch);
+  layout is row-major from position `0` (`Layout.plain`, a walk over the strides that builds no list) is passed as
+  it is, another one is gathered first (`operandD`, one more launch);
 * `gemm alpha beta A amap B bmap C cmap hc wide`: the arguments of `tensorGemm`: the fresh product, then one launch
   that puts it into `C` through `cmap` (`scatterOpt`): overwriting for `beta = none`, `β * C + product` (fused, in
   place) for `beta = some β`;
@@ -179,27 +179,16 @@ end
 
 /-! ### The operands -/
 
-/-- **The layout is the row-major one from position `0`**: the entry of an index is at its row-major position
-(`Ops.Lemmas.pos_plainD`): the strides are the row-major ones and the offset is `0`.
-
-```
-shape 2 x 3, flat storage of 6:   strides (3, 1), offset 0     plain
-                                  strides (1, 2), offset 0     not plain (column-major)
-                                  strides (3, 1), offset 6     not plain (the second matrix of a batch)
-``` -/
-def plainD {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) : Bool :=
-  Layout.strsZ l == Axes.rowStrides shape.toList && Layout.offZ l == 0
-
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **An operand of the product as a row-major buffer**: the tensor itself when its layout is plain (`plainD`,
+/-- **An operand of the product as a row-major buffer**: the tensor itself when its layout is plain (`Layout.plain`,
 no launch), else its entries gathered through the layout (one launch). Read inside the shape, both are the
 gathered tensor (`Ops.Lemmas.read_operandD`). -/
 def operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : AnyBuf R .real :=
-  if plainD xmap then AnyBuf.ofTensor xs else AnyBuf.ofTensor (Layout.gather xs xmap)
+  if Layout.plain xmap then AnyBuf.ofTensor xs else AnyBuf.ofTensor (Layout.gather xs xmap)
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 

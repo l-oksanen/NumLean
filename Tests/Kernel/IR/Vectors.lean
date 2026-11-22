@@ -17,9 +17,9 @@ public meta import Tests.Kernel.Util
   axes (`for% a in [0:d] do …`), run at `d = 0 … 4` against a plain Lean reference.
 * `assembleQ1v`: the Q1 stiffness assembly with one `real[9]` row per node (no `gid / 9`).
 
-The host half of the source test: the kernels, the theorems, and the runs on host tensors (the interpreter)
-against a plain Lean reference, at small sizes. The device half (every kernel on device tensors against host
-tensors, bit for bit, and the integer width of the launches) is in NumLeanOpenCL's tests.
+The runs on host tensors (the interpreter) are against a plain Lean reference, at small sizes. Every kernel on
+device tensors against host tensors, bit for bit, and the integer width of the launches are tested in
+NumLeanOpenCL.
 -/
 
 @[expose] public section

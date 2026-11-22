@@ -31,7 +31,7 @@ code (`Host/Ops.lean`) takes the same helpers:
 
 * `Env.ofList l N`: the values of `N` integer parameters from a list, in one pass (`Lemmas.ofList_eq`: it is
   `Env.ints` of the entries of the list);
-* `gridD`: the grid of a launch over normalised axes; `leafStride`: the stride of a layout of one axis;
+* `gridD`: the grid of a launch over normalised axes (`Layout.axes2`, `Layout.axes1`);
 * `layoutList`, `axesList`: the integers of a layout (`Layout.ints1`), of axes followed by more integers
   (`Axes.axesInts`), as lists;
 * `updateWith`: the launch of `update` on a grid and a list of integers; `update` normalises the axes once, and not
@@ -39,10 +39,10 @@ code (`Host/Ops.lean`) takes the same helpers:
   the layouts, `Lemmas.one_axes2`, …).
 
 The theorems are in `Ops/AxpyLemmas.lean`, proved in `Ops/Internal/Axpy.lean`: every entry of the results in
-every model (`Lemmas.getElem_update`, `getElem_axpy`, `getElem_axpySelf`) and the equalities with NumLean's `tensorAxpy` and
-`tensorAxpySelf` over `ℝ`.
+every model (`Lemmas.getElem_update`, `getElem_axpy`, `getElem_axpySelf`) and the equalities with NumLean's
+`tensorAxpy` and `tensorAxpySelf` over `ℝ`.
 
-Proof obligations kept here: `Lemmas.axpy_length_strsZ`, `axpy_length_strides`, `axpy_posX`, `axpy_posY`,
+Proof obligations kept here: `Lemmas.axpy_length_strides`, `axpy_posX`, `axpy_posY`,
 `axpy_posY_inj` (the positions the kernel computes for the work item `i` are the entries the layouts send the
 index `fromFin i` to, and the independence of the launch); `KernelLang.Lemmas.ofList_eq`, `Lemmas.one_axes2`,
 `one_axes1`, `one_grid2`, `one_ints2`, `one_grid1`, `one_ints0` (a shape of one axis of an extent other than `1` is
@@ -58,32 +58,23 @@ open NumLean.Tensor
 
 variable {q : Rank} {shape : Shape q}
 
-/-- The normalised axes of the launch for two layouts (`Axes.normOf`): axes of extent 1 dropped, chained axes
-merged. Two contiguous layouts of any rank are one axis. -/
-def axpyAxes {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : List (Nat × List Int) :=
-  Axes.normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap]
-
 /-- The launch: all the indices of the shape, on the normalised axes. -/
 def axpyGrid {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Grid :=
-  ⟨shape.numel, (axpyAxes xmap ymap).map (·.1), by
-    rw [Lemmas.axesSize_eq_prod, Axes.Lemmas.numel_eq_prod]
+  ⟨shape.numel, (Layout.axes2 xmap ymap).map (·.1), by
+    rw [Lemmas.axesSize_eq_prod, HTuple.Lemmas.numel_eq_prod]
     exact (Axes.Lemmas.prod_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap]).symm⟩
 
 /-- The integer parameters of `updN` for two layouts: the layout of `x`, then the layout of `y`, each its offset
 and its strides on the normalised axes. -/
 def axpyInts {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Nat → Int :=
-  fun j => ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
-    (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)).getD j 0
+  fun j => ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
+    (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)).getD j 0
 
 /-! ### Proof obligations: the launch of `axpy` is independent -/
 
-/-- A layout has one stride per leaf of the shape. (For `Lemmas.axpy_posX`, `Lemmas.axpy_posY`.) -/
-theorem Lemmas.axpy_length_strsZ {m : Nat} (l : Layout shape h(m)) : (Layout.strsZ l).length = shape.toList.length := by
-  rw [Layout.strsZ, List.length_map, HTuple.Lemmas.length_toList, HTuple.Lemmas.length_toList]
-
 /-- The normalised strides are as many as the normalised axes. (For `Lemmas.axpy_posX`, `Lemmas.axpy_posY`.) -/
 theorem Lemmas.axpy_length_strides {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (l : Nat) :
-    (Axes.strides (axpyAxes xmap ymap) l).length = (axpyGrid xmap ymap).dims.length := by
+    (Axes.strides (Layout.axes2 xmap ymap) l).length = (axpyGrid xmap ymap).dims.length := by
   simp [Axes.strides, axpyGrid]
 
 /-- The position the kernel computes in the layout of `x`: the entry of the index `fromFin i`. -/
@@ -91,10 +82,10 @@ theorem Lemmas.axpy_posX {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout s
     Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length 0 (axpyGrid xmap ymap) i
       = (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int) := by
   rw [← Axes.Lemmas.layout_pos_fromFin]
-  have h := Update.Lemmas.posN_getD [] (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1) (Layout.offZ xmap)
-    (Axes.strides (axpyAxes xmap ymap) 0) (axpyGrid xmap ymap) (Lemmas.axpy_length_strides xmap ymap 0) i
+  have h := Update.Lemmas.posN_getD [] (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1) (Layout.offZ xmap)
+    (Axes.strides (Layout.axes2 xmap ymap) 0) (axpyGrid xmap ymap) (Lemmas.axpy_length_strides xmap ymap 0) i
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 0 (by simp)
-    (Lemmas.axpy_length_strsZ xmap) i (by rw [← Axes.Lemmas.numel_eq_prod]; exact hi)
+    (Axes.Lemmas.length_strsZ xmap) i (by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi)
   exact h.trans (congrArg (Layout.offZ xmap + ·) hd)
 
 /-- The position the kernel computes in the layout of `y`: the entry of the index `fromFin i`. (For
@@ -103,14 +94,14 @@ theorem Lemmas.axpy_posY {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout s
     Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length ((axpyGrid xmap ymap).dims.length + 1) (axpyGrid xmap ymap) i
       = (((ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int) := by
   rw [← Axes.Lemmas.layout_pos_fromFin]
-  have h := Update.Lemmas.posN_getD (Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) [] (Layout.offZ ymap)
-    (Axes.strides (axpyAxes xmap ymap) 1) (axpyGrid xmap ymap) (Lemmas.axpy_length_strides xmap ymap 1) i
+  have h := Update.Lemmas.posN_getD (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) [] (Layout.offZ ymap)
+    (Axes.strides (Layout.axes2 xmap ymap) 1) (axpyGrid xmap ymap) (Lemmas.axpy_length_strides xmap ymap 1) i
   rw [List.append_nil] at h
-  have e : (Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0).length = (axpyGrid xmap ymap).dims.length + 1 := by
+  have e : (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0).length = (axpyGrid xmap ymap).dims.length + 1 := by
     rw [List.length_cons, Lemmas.axpy_length_strides]
   rw [e] at h
   have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 1 (by simp)
-    (Lemmas.axpy_length_strsZ ymap) i (by rw [← Axes.Lemmas.numel_eq_prod]; exact hi)
+    (Axes.Lemmas.length_strsZ ymap) i (by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi)
   exact h.trans (congrArg (Layout.offZ ymap + ·) hd)
 
 /-- An injective layout sends different work items to different positions: the hypothesis of the independence of
@@ -164,10 +155,6 @@ variable {q : Rank} {shape : Shape q}
 @[specialize] def gridD (numel : Nat) (ax : List (Nat × List Int)) (h : numel = axesSize (ax.map (·.1))) : Grid :=
   ⟨numel, ax.map (·.1), h⟩
 
-/-- The stride of a layout of one axis, as an integer of a kernel. -/
-@[inline] def leafStride {e n : Nat} (l : Layout (.leaf e) h(n)) : Int :=
-  ((l.stride.toScalar.toScalar : Nat) : Int)
-
 /-- The integers of one layout on the axes `d` (`Axes.layoutInts`, `Layout.ints1`), as a list: the row-major
 strides of the axes, their extents, the offset and the strides of the layout. -/
 @[specialize] def layoutList (d : List Nat) (off : Int) (strs : List Int) : List Int :=
@@ -189,19 +176,19 @@ theorem Lemmas.layoutList_ints1 {n : Nat} (l : Layout shape h(n)) :
 
 /-- The normalised axes of two layouts of one axis of an extent other than `1`. -/
 theorem Lemmas.one_axes2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
-    axpyAxes xmap ymap = [(e, [leafStride xmap, leafStride ymap])] := by
+    Layout.axes2 xmap ymap = [(e, [Layout.leafStride xmap, Layout.leafStride ymap])] := by
   obtain ⟨⟨ox, sx⟩, hx⟩ := xmap
   obtain ⟨⟨oy, sy⟩, hy⟩ := ymap
   cases sx with | leaf sx =>
   cases sy with | leaf sy =>
-  simp [axpyAxes, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, leafStride]
+  simp [Layout.axes2, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, Layout.leafStride]
 
 /-- The normalised axes of a layout of one axis of an extent other than `1`. -/
 theorem Lemmas.one_axes1 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
-    Layout.axes1 l = [(e, [leafStride l])] := by
+    Layout.axes1 l = [(e, [Layout.leafStride l])] := by
   obtain ⟨⟨ox, sx⟩, hx⟩ := l
   cases sx with | leaf sx =>
-  simp [Layout.axes1, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, leafStride]
+  simp [Layout.axes1, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, Layout.leafStride]
 
 /-- The grid of two layouts of one axis. -/
 theorem Lemmas.one_grid2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
@@ -210,7 +197,7 @@ theorem Lemmas.one_grid2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : La
 
 /-- The integers of two layouts of one axis. -/
 theorem Lemmas.one_ints2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
-    (fun j => [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap].getD j 0) = axpyInts xmap ymap := by
+    (fun j => [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap].getD j 0) = axpyInts xmap ymap := by
   unfold axpyInts
   rw [Lemmas.one_axes2 xmap ymap he]
   rfl
@@ -222,7 +209,7 @@ theorem Lemmas.one_grid1 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) 
 
 /-- The integers of a layout of one axis, for a kernel that stores at the position of its work item. -/
 theorem Lemmas.one_ints0 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
-    (fun j => [Layout.offZ l, leafStride l].getD j 0) = Layout.ints0 l := by
+    (fun j => [Layout.offZ l, Layout.leafStride l].getD j 0) = Layout.ints0 l := by
   unfold Layout.ints0
   rw [Lemmas.one_axes1 l he]
   rfl
@@ -256,13 +243,13 @@ def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shap
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
       updateWith op c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
-        ((Layout.offZ xmap :: Axes.strides (axpyAxes xmap ymap) 0) ++
-          (Layout.offZ ymap :: Axes.strides (axpyAxes xmap ymap) 1)) rfl
+        ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
+          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl
     else
       updateWith op c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.one_grid2 xmap ymap he)
-        [Layout.offZ xmap, leafStride xmap, Layout.offZ ymap, leafStride ymap] (Lemmas.one_ints2 xmap ymap he)
+        [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap] (Lemmas.one_ints2 xmap ymap he)
   | _, shape, xmap, ymap, hymap =>
-    let ax := axpyAxes xmap ymap
+    let ax := Layout.axes2 xmap ymap
     updateWith op c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
 

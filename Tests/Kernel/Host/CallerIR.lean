@@ -14,9 +14,9 @@ Checks on the Lean IR (`NumLean/Meta/CodegenCheck.lean`) of code that calls the 
 `X.launchIn<p>` that `@[kernel_extern]` writes (`NumLean/Kernel/Host/Attr.lean`), at `Float64`, **as a user's
 code compiles them**: **no closure is built and no float is boxed** on the path that runs the C, and no tuple or
 list is built. `Tests/Kernel/Host/DirectIR.lean` checks the launches alone; here the launches are inlined into
-code that branches before them, which is where the compiler used to share the four calls of the C between the
-branches as closures (the scalar boxed into them): the calls of the C are now one function of their own,
-`X.callV<p>` (`X.callVIn<p>` for an update in place), called with every argument.
+code that branches before them, where the compiler can share the four calls of the C between the branches as
+closures (the scalar boxed into them): the calls of the C are one function of their own, `X.callV<p>`
+(`X.callVIn<p>` for an update in place), called with every argument.
 
 * `callerScal`, `callerAxpy`: the launches of the real action on the flat storage of a `Complex64` tensor
   (`Complex64.realScalK`, `realAxpyK`, `Host/Lib/RealAction.lean`): a branch (the reinterpretation of the

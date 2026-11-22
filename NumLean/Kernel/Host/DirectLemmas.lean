@@ -38,7 +38,7 @@ theorem axpyP_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (x
       unfold updateWith Family.runInPlaceS
       refine (Direct.axpy1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq L.updAxpy 1
-        (a, (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
+        (a, (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
 
@@ -55,7 +55,7 @@ theorem scalP_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xma
       simp only [he, ↓reduceDIte]
       unfold scalWith Family.runInPlaceS
       refine (Direct.scal1_eq _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.scalN 1 (a, (Layout.offZ _, (leafStride _, ())))
+      exact Family.Lemmas.runInPlace_eq L.scalN 1 (a, (Layout.offZ _, (Layout.leafStride _, ())))
         (AnyBuf.ofTensor xs, ()) [_] .here _ _
   · rfl
 
@@ -74,7 +74,7 @@ theorem mulP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Lay
       unfold updateWith Family.runInPlaceS
       refine (Direct.mul1_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq L.updMul 1
-        ((0 : R), (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
+        ((0 : R), (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
 
@@ -93,7 +93,7 @@ theorem axpySelfP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R)
       unfold axpySelfWith Family.runInPlaceS
       refine (Direct.axpySelf1_eq _ _ _ _ _ _ _).trans (Eq.symm ?_)
       exact Family.Lemmas.runInPlace_eq F 1
-        (a, (Layout.offZ _, (leafStride _, (Layout.offZ _, (leafStride _, ())))))
+        (a, (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor data, ()) [_] .here _ _
   · rfl
 
@@ -150,7 +150,7 @@ theorem dotByChunksP_eq [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[n]) (
     · rfl
     · next e xmap ymap he =>
       unfold dotByChunks
-      rw [show dotAxes xmap ymap = axpyAxes xmap ymap from rfl, KernelLang.Ops.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
+      rw [show Layout.axes2 xmap ymap = Layout.axes2 xmap ymap from rfl, KernelLang.Ops.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
         Direct.dot1_eq]
       rfl
   · rfl
@@ -168,7 +168,7 @@ theorem gerByRowsP_eq [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : N
   · next I J xmap ymap amap ha =>
     show _ = gerByRowsMat G alpha x xmap y ymap A amap ha
     unfold gerByRowsMat
-    by_cases hcs : colStride amap ≤ rowStride amap
+    by_cases hcs : Layout.colStride amap ≤ Layout.rowStride amap
     · simp only [hcs, ↓reduceIte]
       unfold gerRowsMat StoreKernel.runInPlaceHost
       refine (Direct.gerRows_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)

@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
-public import NumLean.Kernel.IR.Internal.AxesLoads
+public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.Lib.Internal.Update.Layout

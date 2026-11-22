@@ -8,10 +8,10 @@ public meta import Tests.Kernel.Util
 /-!
 # `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank: on host tensors, and the axioms
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. What is left
-here: the axioms of the equality with NumLean's `tensorAxpySelf`, and `scal`, `mul` and `axpySelf` on host
-tensors (the interpreter) against NumLean's operations on exact data, bit for bit. The device half of the source
-test is in NumLeanOpenCL's tests.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. This file tests the
+axioms of the equality with NumLean's `tensorAxpySelf`, and `scal`, `mul` and `axpySelf` on host tensors (the
+interpreter) against NumLean's operations on exact data, bit for bit. The same on device tensors is tested in
+NumLeanOpenCL.
 -/
 
 @[expose] public section

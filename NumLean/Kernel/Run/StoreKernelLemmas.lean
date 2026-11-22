@@ -7,8 +7,8 @@ public import NumLean.Kernel.Run.StoresLemmas
 /-!
 # Store kernels: the specification and the in-place condition
 
-The theorems about `StoreKernel out P` (`Run/StoreKernel.lean`), in the namespace `StoreKernel.Lemmas`. Proved in
-`Run/Internal/StoreKernel.lean`, under the names users call:
+The theorems about `StoreKernel out P` (`Run/StoreKernel.lean`), in the namespace `StoreKernel.Lemmas`. Stated
+here, proved in `Run/Internal/StoreKernel.lean`:
 
 * `mem_storesW`, `mem_destsW`: the stores of scalars of a launch, and their destinations: the scalar `c` of the
   value of the slot `s` of the work item `i` at `w * destAt i s + c` (`w = out.outWidth`); `scalar_dest_inj`: the
@@ -18,9 +18,9 @@ The theorems about `StoreKernel out P` (`Run/StoreKernel.lean`), in the namespac
 * `stores_real`: for an output of reals, one store per slot, of its value at its destination;
 * `outStores_toKernel`, `independent_toKernel`, `inPlace_toKernel`: the kernel of a store kernel issues its
   stores, is independent when the store kernel is, and may store into an input buffer when the store kernel may
-  (`Kernel.InPlaceW`).
+  (`Kernel.InPlaceW`); `PreBody.Lemmas.loads_mono`.
 
-Declared here:
+Proved here:
 
 * `inPlace_of_own`: **a store kernel that loads the buffer `j` only at the destination of the slot may store
   into it** (`StoreKernel.InPlaceW` with `w = out.outWidth`, so `StoreKernel.InPlace` for an output of reals): the
@@ -47,7 +47,84 @@ open NumLean.Tensor
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
+/-- The loads of a prelude body satisfy `Q'` when they satisfy `Q` and `Q` implies `Q'`. -/
+theorem PreBody.Lemmas.loads_mono {S : Sig} {Q Q' : {σ : Ty} → Var S.bufs σ → Int → Prop}
+    (h : ∀ {σ : Ty} (b : Var S.bufs σ) (i : Int), Q b i → Q' b i) :
+    {P : Option Ty} → (b : PreBody S P) → (c : Ctx R (ssig S)) → b.Loads Q c → b.Loads Q' c :=
+  PreBody.Internal.loads_mono h
+
 namespace StoreKernel.Lemmas
+
+/-! ### The stores of a launch (proved in `Run/Internal/StoreKernel.lean`) -/
+
+/-- **The scalar `w d + c` determines the element `d` and the component `c`.** -/
+theorem scalar_dest_inj {w : Nat} {d d' : Int} {c c' : Nat} (hc : c < w) (hc' : c' < w)
+    (h : (w : Int) * d + (c : Int) = (w : Int) * d' + (c' : Int)) : d = d' ∧ c = c' :=
+  Internal.scalar_dest_inj (hc := hc) (hc' := hc') (h := h)
+
+section Kernel
+
+variable {out : Ty} {P : Option Ty} (k : StoreKernel out P) (params : Env R k.sig.params)
+  (bufs : Bufs R k.sig.bufs) (n : Grid)
+
+/-- The stores of scalars of a slot. -/
+theorem mem_slotStores (i s : Nat) (x : Int × R) :
+    x ∈ k.slotStores params bufs n i s ↔
+      ∃ c, c < out.outWidth ∧
+        x = ((out.outWidth : Int) * k.destAt params bufs n i s + (c : Int),
+          out.scalar (k.valAt params bufs n i s) c) :=
+  Internal.mem_slotStores (k := k) (params := params) (bufs := bufs) (n := n) (i := i) (s := s) (x := x)
+
+/-- **The stores of scalars of a launch**: the scalar `c` of the value of the slot `s` of the work item `i`, at
+the scalar `w * dest + c` of the output. -/
+theorem mem_storesW (x : Int × R) :
+    x ∈ k.stores params bufs n ↔
+      ∃ i s c, i < n.n ∧ s < k.countAt params bufs n i ∧ c < out.outWidth ∧
+        x = ((out.outWidth : Int) * k.destAt params bufs n i s + (c : Int),
+          out.scalar (k.valAt params bufs n i s) c) :=
+  Internal.mem_storesW (k := k) (params := params) (bufs := bufs) (n := n) (x := x)
+
+/-- **The destinations of the stores of scalars of a launch**: the scalars of the elements at the destinations
+of the slots of its work items. -/
+theorem mem_destsW (p : Int) :
+    p ∈ (k.stores params bufs n).map Prod.fst ↔
+      ∃ i s c, i < n.n ∧ s < k.countAt params bufs n i ∧ c < out.outWidth ∧
+        (out.outWidth : Int) * k.destAt params bufs n i s + (c : Int) = p :=
+  Internal.mem_destsW (k := k) (params := params) (bufs := bufs) (n := n) (p := p)
+
+/-- **Independence from the destinations**: the element destination determines the work item and the slot. -/
+theorem independent_of_injW (m : Nat)
+    (h : ∀ i s i' s', i < n.n → s < k.countAt params bufs n i → i' < n.n → s' < k.countAt params bufs n i' →
+      k.destAt params bufs n i s = k.destAt params bufs n i' s' → i = i' ∧ s = s') :
+    k.Independent params bufs n m :=
+  Internal.independent_of_injW (k := k) (params := params) (bufs := bufs) (n := n) (m := m) (h := h)
+
+
+/-- **The stores of a store kernel of reals**: one store per slot, of its value at its destination. -/
+theorem stores_real (k : StoreKernel .real P) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) :
+    k.stores params bufs n = (List.range n.n).flatMap fun i => (List.range (k.countAt params bufs n i)).map
+      fun s => (k.destAt params bufs n i s, k.valAt params bufs n i s) :=
+  Internal.stores_real (k := k) (params := params) (bufs := bufs) (n := n)
+
+/-- **The launch of the kernel of a store kernel stores the stores of the store kernel**, in the same order. -/
+theorem outStores_toKernel :
+    k.toKernel.outStores params bufs n.dims 0 = k.stores params bufs n :=
+  Internal.outStores_toKernel (k := k) (params := params) (bufs := bufs) (n := n)
+
+/-- **An independent store kernel has an independent kernel.** -/
+theorem independent_toKernel (m : Nat) (h : k.Independent params bufs n m) :
+    k.toKernel.Independent params bufs n.dims m :=
+  Internal.independent_toKernel (k := k) (params := params) (bufs := bufs) (n := n) (m := m) (h := h)
+
+/-- **A store kernel that may store into its input buffer `j` of elements of `w` scalars has a kernel that
+may**: the loads of the step are the loads of the bodies, and the value of a slot loads the elements of the
+slot's own scalars before the step stores there. -/
+theorem inPlace_toKernel (m w j : Nat) (hi : k.Independent params bufs n m) (hs : k.InPlaceW params bufs n m w j) :
+    k.toKernel.InPlaceW params bufs n.dims w j m :=
+  Internal.inPlace_toKernel (k := k) (params := params) (bufs := bufs) (n := n) (m := m) (w := w) (j := j) (hi := hi)
+    (hs := hs)
+
+end Kernel
 
 section Generic
 

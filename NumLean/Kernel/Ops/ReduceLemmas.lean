@@ -50,8 +50,8 @@ theorem getElem_dotByChunks {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) 
     (ymap : Layout shape h(m)) :
     (dotByChunks xs xmap ys ymap)[(0 : Fin 1)]
       = Reduce.tree 4 (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) (2 ^ 4) (v : Int)) 4 0 :=
   Internal.getElem_dotByChunks xs xmap ys ymap
 

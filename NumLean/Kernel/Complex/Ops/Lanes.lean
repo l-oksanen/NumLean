@@ -30,7 +30,7 @@ operands are read **through their layouts** (nothing is gathered), every launch 
 **These are not the left folds of NumLean's specification**: what is added to what is fixed by the number of
 entries and `G` (lanes and a tree), so on floats the results differ from those of `csumR`, … in the last places.
 What holds: over `ℂ` they are NumLean's `TensorRingOps` methods, and on floats the rounding law
-`LawfulRoundingComplexTensorRingOps` (`Complex/LanesLemmas.lean`).
+`LawfulRoundingComplexTensorRingOps` (`Complex/TensorRingOpsLemmas.lean`).
 
 `cgemvRowL conjA A amap x xmap i`: the row `i` of the product before `alpha`, as the complex scalar of the tree
 over its lanes (the specification).
@@ -107,7 +107,7 @@ def csumL (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
 launch of `cdotLanesN8` into a fresh output. -/
 def cdotPartialsL (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : Tensor (SmallTensor R h(2)) (Fin G) :=
-  Cx.pairsOfFlat ((cdotLanesN8 (dotDims xmap ymap).length).runNew
+  Cx.pairsOfFlat ((cdotLanesN8 (Layout.dims2 xmap ymap).length).runNew
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (dotInts xmap ymap) _))
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs), (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys), ())) [G] (G * 2)
     (Cx.Lemmas.cdotN_independent 8 _ _ _ _ _ _ G (G * 2)))

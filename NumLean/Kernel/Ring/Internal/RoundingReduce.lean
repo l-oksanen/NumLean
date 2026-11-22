@@ -82,10 +82,10 @@ theorem lanesTree_sum_error_le (h0 : AddZeroExact R) (lg : ℕ) {n : Nat} (xs : 
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length))
       shape.numel (2 ^ lg) v hv hf) hfin
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at key
-  have hS := sum_range_numel shape (fun k => toReal ((AnyBuf.ofTensor xs).view.read
+  have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k => toReal ((AnyBuf.ofTensor xs).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))) x
     (fun k hk => by rw [read_pos xs xmap k hk]; rfl)
-  have hT := sum_range_numel shape (fun k => |toReal ((AnyBuf.ofTensor xs).view.read
+  have hT := FinHTuple.Lemmas.sum_range_numel shape (fun k => |toReal ((AnyBuf.ofTensor xs).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))|)
     (fun j => |x j|) (fun k hk => by rw [read_pos xs xmap k hk]; rfl)
   rw [hS, hT] at key
@@ -119,10 +119,10 @@ theorem sumRef_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (
       shape.numel (G * 2 ^ 8) p hp hf)
     (sumPartialsRef G xs xmap zero) hpart zero1 hfin
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at key
-  have hS := sum_range_numel shape (fun k => toReal ((AnyBuf.ofTensor xs).view.read
+  have hS := FinHTuple.Lemmas.sum_range_numel shape (fun k => toReal ((AnyBuf.ofTensor xs).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))) x
     (fun k hk => by rw [read_pos xs xmap k hk]; rfl)
-  have hT := sum_range_numel shape (fun k => |toReal ((AnyBuf.ofTensor xs).view.read
+  have hT := FinHTuple.Lemmas.sum_range_numel shape (fun k => |toReal ((AnyBuf.ofTensor xs).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) (k : Int)))|)
     (fun j => |x j|) (fun k hk => by rw [read_pos xs xmap k hk]; rfl)
   rw [hS, hT] at key
@@ -174,9 +174,9 @@ index `k`. -/
 theorem dot_term {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (k : ℕ) (hk : k < shape.numel) :
     toReal ((AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) (k : Int))) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) (k : Int))) *
       toReal ((AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) (k : Int)))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) (k : Int)))
     = (fun j : FinHTuple shape => toReal (xs.atLayout xmap j) * toReal (ys.atLayout ymap j))
         (IndexType.fromFin ⟨k, hk⟩) := by
   rw [dot_posX xmap ymap k hk, dot_posY xmap ymap k hk]
@@ -194,8 +194,8 @@ lanes. -/
 theorem lanesTree_dot_error_le (h0 : AddZeroExact R) (lg : ℕ) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
     (ys : R^[m]) (ymap : Layout shape h(m)) {s : R}
     (hs : s = Reduce.tree lg (fun v => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) (2 ^ lg) (v : Int)) lg 0) :
     let N := shape.numel
     let u := unitRoundoff R
@@ -212,20 +212,20 @@ theorem lanesTree_dot_error_le (h0 : AddZeroExact R) (lg : ℕ) {n m : Nat} (xs 
   have key := lanes_tree_bound h0
     (DotBound.addClosed (unitRoundoff_nonneg (R := R)) (underflowBound_nonneg (R := R))) shape.numel lg _ (fun _ => 1)
     (fun e => toReal ((AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) e)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)) *
       toReal ((AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) e)))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e)))
     (fun e => |toReal ((AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) e)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)) *
       toReal ((AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) e))|)
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e))|)
     (fun v _ hf => laneDotF_bound (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) ((2 ^ lg : ℕ) : Int) (v : Int) hf) hfin
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at key
-  have hS := sum_range_numel shape _ p (dot_term xs xmap ys ymap)
-  have hT := sum_range_numel shape _ (fun j => |p j|) (fun k hk => congrArg abs (dot_term xs xmap ys ymap k hk))
+  have hS := FinHTuple.Lemmas.sum_range_numel shape _ p (dot_term xs xmap ys ymap)
+  have hT := FinHTuple.Lemmas.sum_range_numel shape _ (fun j => |p j|) (fun k hk => congrArg abs (dot_term xs xmap ys ymap k hk))
   rw [hS, hT] at key
   exact key.2.2 hn
 
@@ -245,8 +245,8 @@ theorem dotRef_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat}
   intro N u η γ s p hfin hn
   have hpart : ∀ g : Fin G, (dotPartialsRef G xs xmap ys ymap zero)[g]
       = Reduce.tree 8 (fun v => (fun p : ℕ => Reduce.laneDotF (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-          (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+          (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
           (shape.numel : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int)) (g.val * 2 ^ 8 + v)) 8 0 := by
     intro g
     rw [getElem_dotPartialsRef]
@@ -254,21 +254,21 @@ theorem dotRef_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat}
   have key := groups_bound h0
     (DotBound.addClosed (unitRoundoff_nonneg (R := R)) (underflowBound_nonneg (R := R))) hG shape.numel _ (fun _ => 1)
     (fun e => toReal ((AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) e)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)) *
       toReal ((AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) e)))
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e)))
     (fun e => |toReal ((AnyBuf.ofTensor xs).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length) e)) *
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length) e)) *
       toReal ((AnyBuf.ofTensor ys).view.read
-        (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1) e))|)
+        (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1) e))|)
     (fun p _ hf => laneDotF_bound (AnyBuf.ofTensor xs).view (AnyBuf.ofTensor ys).view
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (2 * (dotDims xmap ymap).length))
-      (Axes.posZ (dotInts xmap ymap) (dotDims xmap ymap).length 0 (3 * (dotDims xmap ymap).length + 1))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (2 * (Layout.dims2 xmap ymap).length))
+      (Axes.posZ (dotInts xmap ymap) (Layout.dims2 xmap ymap).length 0 (3 * (Layout.dims2 xmap ymap).length + 1))
       (shape.numel : Int) ((G * 2 ^ 8 : ℕ) : Int) (p : Int) hf)
     (dotPartialsRef G xs xmap ys ymap zero) hpart zero1 hfin
   simp only [Finset.sum_const, Finset.card_range, smul_eq_mul, mul_one] at key
-  have hS := sum_range_numel shape _ p (dot_term xs xmap ys ymap)
-  have hT := sum_range_numel shape _ (fun j => |p j|) (fun k hk => congrArg abs (dot_term xs xmap ys ymap k hk))
+  have hS := FinHTuple.Lemmas.sum_range_numel shape _ p (dot_term xs xmap ys ymap)
+  have hT := FinHTuple.Lemmas.sum_range_numel shape _ (fun j => |p j|) (fun k hk => congrArg abs (dot_term xs xmap ys ymap k hk))
   rw [hS, hT] at key
   exact key.2.2 hn
 
@@ -329,9 +329,9 @@ theorem rows_dotBound (h0 : AddZeroExact R) (lg : ℕ) {an xn : Nat} (A : R^[an]
     refine congrArg₂ (fun a b => toReal a * toReal b) ?_ hx
     exact AnyBuf.Lemmas.read_ofTensor A ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt amap _
       (ti.prod (IndexType.fromFin (I := FinHTuple cols) ⟨k, hk⟩)).isLt⟩
-  have hS := sum_range_numel cols _ (fun j : FinHTuple cols =>
+  have hS := FinHTuple.Lemmas.sum_range_numel cols _ (fun j : FinHTuple cols =>
     toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j)) hterm
-  have hT := sum_range_numel cols _ (fun j : FinHTuple cols =>
+  have hT := FinHTuple.Lemmas.sum_range_numel cols _ (fun j : FinHTuple cols =>
     |toReal (A.atLayout amap (ti.prod j)) * toReal (x.atLayout xmap j)|) (fun k hk => congrArg abs (hterm k hk))
   rw [hS, hT] at key
   exact key

@@ -37,17 +37,20 @@ in every model, written with `kernel%`. The plan of the port from NumLeanKernel 
 * `Kernel/Notation/`: `kernel%` and `kernel_fn`;
 * `Kernel/Run/`: a kernel on tensors: the inputs of a launch, the reference `Kernel.evalTensor`, the proposition
   `Kernel.Independent`, the class `KernelOps` (the two launches of a backend) with `Kernel.run`, store kernels
-  and updates in place;
+  and updates in place, and NumLean's layouts as integers of a launch (`Run/Layout.lean`: offsets, strides,
+  normalised axes, the row-major test `Layout.plain`);
 * `Kernel/Lib/`: functions to call from kernels (`LinAlg`, `UInt`, `IVec`, `Fma`) and kernels with their proofs
   (updates, gathers and scatters, reductions, the matrix products);
-* `Kernel/Scatter/`: writes through index maps: relations with their transpose, access patterns (for NumLeanAD),
-  and the axis plan of the ordered scatter-add (`Ordered`);
+* `Kernel/Scatter/`: writes through index maps: relations with their transpose and access patterns (for
+  NumLeanAD);
 * `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
-  (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals;
+  (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals; the ordered
+  scatter-add of `TensorScatterAddOps` with its axis plan (`Ops/ScatterAdd/Plan.lean`);
 * `Kernel/Ring/`: `tensorRingOpsOfKernels`, the `TensorRingOps` of a real scalar from `Ops/`, with
   `LawfulRoundingTensorRingOps` for a scalar where adding a zero is exact (the IEEE floats);
-* `Kernel/Complex/`: complex scalars as `real[2]`: the complex kernels and operations, and `Cx.tensorRingOps`
-  with every law of `LawfulTensorRingOps`;
+* `Kernel/Complex/`: complex scalars as `real[2]`: the complex kernels and operations, and two structures
+  `TensorRingOps` (`Complex/TensorRingOps.lean`): `Cx.tensorRingOps` (exact order, every law of
+  `LawfulTensorRingOps`) and `Cx.tensorRingOpsLanes` (the reductions and products in parallel, the rounding law);
 * `Kernel/Machine/`: the semantics on machine integers, the bound of the integers of a kernel
   (`Kernel.bound`, `Kernel.width`) and the conditions under which the loads and stores of a launch are in bounds
   (`Kernel.boundsWhen`), found once per kernel, with their soundness;

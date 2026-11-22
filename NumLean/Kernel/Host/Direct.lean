@@ -106,7 +106,7 @@ layouts**, in place. -/
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if e = 1 then axpy L a xs xmap ys ymap hymap
-    else Direct.axpy1 Rt a (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
+    else Direct.axpy1 Rt a (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap) ys xs e
   | _, _, xmap, ymap, hymap => axpy L a xs xmap ys ymap hymap
 
 /-- `Host.Ops.scal` by the launch on the operands for a shape of one axis: **`xs[xmap t] := a * xs[xmap t]`**. -/
@@ -115,7 +115,7 @@ layouts**, in place. -/
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>
     if e = 1 then scal L a xs xmap hx
-    else Direct.scal1 Rt a (Layout.offZ xmap) (leafStride xmap) xs e
+    else Direct.scal1 Rt a (Layout.offZ xmap) (Layout.leafStride xmap) xs e
   | _, _, xmap, hx => scal L a xs xmap hx
 
 /-- `Host.Ops.mul` by the launch on the operands for a shape of one axis:
@@ -125,7 +125,7 @@ layouts**, in place. -/
   match q, shape, xmap, ymap, hy with
   | _, .leaf e, xmap, ymap, hy =>
     if e = 1 then mul L xs xmap ys ymap hy
-    else Direct.mul1 Rt 0 (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap) ys xs e
+    else Direct.mul1 Rt 0 (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap) ys xs e
   | _, _, xmap, ymap, hy => mul L xs xmap ys ymap hy
 
 /-- `Host.Ops.axpySelf` by the launch on the operands for a shape of one axis:
@@ -136,7 +136,7 @@ layouts**, in place. -/
   match q, shape, srcMap, dstMap, hd, h with
   | _, .leaf e, srcMap, dstMap, hd, h =>
     if e = 1 then axpySelf F a data srcMap dstMap hd h
-    else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (leafStride srcMap) (Layout.offZ dstMap) (leafStride dstMap) data e
+    else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (Layout.leafStride srcMap) (Layout.offZ dstMap) (Layout.leafStride dstMap) data e
   | _, _, srcMap, dstMap, hd, h => axpySelf F a data srcMap dstMap hd h
 
 /-- `Host.Ops.sumByChunks` by the launch on the operands for a shape of one axis: **the sum of the entries of a
@@ -146,7 +146,7 @@ layout, in the order of the host**. -/
   match q, shape, xmap with
   | _, .leaf e, xmap =>
     if e = 1 then sumByChunks C xs xmap
-    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) xs (Tensor.replicate 0)
+    else Direct.sum1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (Layout.leafStride xmap) xs (Tensor.replicate 0)
   | _, _, xmap => sumByChunks C xs xmap
 
 /-- `Host.Ops.dotByChunks` by the launch on the operands for a shape of one axis: **the dot product of the entries
@@ -156,7 +156,7 @@ of two layouts, in the order of the host**. -/
   match q, shape, xmap, ymap with
   | _, .leaf e, xmap, ymap =>
     if e = 1 then dotByChunks C xs xmap ys ymap
-    else Direct.dot1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
+    else Direct.dot1 Rt (e : Int) 1 (e : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
       xs ys (Tensor.replicate 0)
   | _, _, xmap, ymap => dotByChunks C xs xmap ys ymap
 
@@ -169,12 +169,12 @@ when the stride of the columns is at most the stride of the rows, by columns oth
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
   | _, .leaf I, _, .leaf J, xmap, ymap, amap, _ =>
-    if colStride amap ≤ rowStride amap then
-      Direct.gerRows Rt alpha (J : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
-        (Layout.offZ amap) (rowStride amap) (colStride amap) A x y I
+    if Layout.colStride amap ≤ Layout.rowStride amap then
+      Direct.gerRows Rt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
+        (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y I
     else
-      Direct.gerCols Rt alpha (I : Int) (Layout.offZ xmap) (leafStride xmap) (Layout.offZ ymap) (leafStride ymap)
-        (Layout.offZ amap) (rowStride amap) (colStride amap) A x y J
+      Direct.gerCols Rt alpha (I : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
+        (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y J
   | _, _, _, _, xmap, ymap, amap, ha => gerByRows G L alpha x xmap y ymap A amap ha
 
 end Ops

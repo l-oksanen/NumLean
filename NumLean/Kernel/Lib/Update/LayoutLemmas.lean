@@ -22,6 +22,6 @@ The theorems about `updN op r`, `scalN r`, `axpySelfN r` and `gerN r` (`Lib/Upda
   entry the layout sends the index to, and the independence from an injective layout.
 
 For a kernel of one's own over `r` axes: `Expr.Lemmas.loads_layoutPos`, `Expr.Lemmas.loads_posAt` (the index
-expressions of `IR/Axes.lean` perform no load; `IR/Internal/AxesLoads.lean`), the hypotheses of
+expressions of `IR/Axes.lean` perform no load; `IR/LoadsLemmas.lean`), the hypotheses of
 `StoreKernel.Lemmas.inPlace_of_own`.
 -/

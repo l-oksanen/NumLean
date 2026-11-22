@@ -24,10 +24,8 @@ a kernel of this library**:
 tensors every step is a launch. The test checks that the solve on host tensors converged, with the residual
 computed in plain Lean.
 
-Changed from the source: the inner product was the program of group kernels `Groups.dotProgram` (`GroupKernel`
-is not ported); it is the library's `Ops.dotByLanes`. The comparison with the solve on device tensors, bit for bit, is in
-NumLeanOpenCL's tests; the grid here is small, because the solve runs in the interpreter when the file is
-compiled.
+The comparison with the solve on device tensors, bit for bit, is tested in NumLeanOpenCL; the grid here is small,
+because the solve runs in the interpreter when the file is compiled.
 -/
 
 @[expose] public section

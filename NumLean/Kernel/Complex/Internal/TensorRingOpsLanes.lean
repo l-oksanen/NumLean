@@ -1,19 +1,17 @@
 module
 
-public import NumLean.Kernel.Complex.Instance
 public import NumLean.Kernel.Complex.Internal.LanesGemmOps
 public import NumLean.Kernel.Complex.Internal.LanesRounding
-public import NumLean.Kernel.Complex.Lanes
-public import NumLean.Kernel.Host.Internal.ComplexRing
+public import NumLean.Kernel.Complex.Internal.TensorRingOps
 public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 public import NumLean.Rounding.Instances
 public import NumLean.Rounding.Internal.ComplexHost
 public import NumLean.Scalar.RealLemmas
 
 /-!
-# The complex kernels by lanes as `TensorRingOps`: the proofs of the laws
+# The complex kernels as `TensorRingOps`: the proofs of the rounding laws
 
-The proofs of the theorems of `Complex/LanesLemmas.lean`.
+The proofs of the rounding theorems of `Complex/TensorRingOpsLemmas.lean`.
 
 * `Cx.Internal.lawfulRoundingComplexTensorRingOps_exact`: the exact-order structure `Cx.tensorRingOps` satisfies
   the rounding law (it is NumLean's generic instance, which does);
@@ -36,13 +34,6 @@ namespace Cx.Internal
 variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
   [KernelOps R]
-
-/-- **The exact-order complex kernels are NumLean's generic instance**: the same tensors and scalars, bit for bit
-on floats (two lawful structures are equal). -/
-theorem tensorRingOps_eq_generic [ComplexPairArith R K] :
-    (tensorRingOps (R := R) : TensorRingOps Ks K) = instTensorRingOpsOfArrayType :=
-  TensorRingOps.Internal.eq_of_lawful _ _ (lawfulTensorRingOps (R := R) (K := K) (Ks := Ks))
-    TensorRingOps.Internal.lawfulOfArrayType
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K]
 

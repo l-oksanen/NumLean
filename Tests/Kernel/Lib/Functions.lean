@@ -19,9 +19,9 @@ Two functions that the kernel language does not have, defined here, in user code
 `traceFloor_getElem` is a theorem about the kernel that calls them, in every model. Its proof uses only the
 specifications: `KFun.eval_call` and `Prim.Lemmas.eval_call`.
 
-The host half of the source test: the kernels on host tensors (the interpreter) against NumLean's own functions,
-bit for bit, at small sizes. The device half (the same on device tensors, the printed OpenCL text, and the
-integer width of the launch of `shiftMax`) is in NumLeanOpenCL's tests.
+The test runs the kernels on host tensors (the interpreter) against NumLean's own functions, bit for bit, at small
+sizes. The same on device tensors, the printed OpenCL text, and the integer width of the launch of `shiftMax` are
+tested in NumLeanOpenCL.
 -/
 
 @[expose] public section
