@@ -1,13 +1,12 @@
 module
 
-public import NumLean.Kernel.Scatter.Internal.Entries
 public import NumLean.Kernel.Scatter.Internal.Ordered
 
 /-!
 # The ordered scatter-add through layouts: the theorems
 
 The theorems about the definitions of `Scatter/Ordered.lean`, in the namespace `ScatterAdd.Lemmas`, proved in
-`Scatter/Internal/Ordered.lean` and `Scatter/Internal/Entries.lean`:
+`Scatter/Internal/Ordered.lean`:
 
 * `fold_eq`: **the contributions to the destination of the indices `u` (along the axes along which the
   destination moves), in the row-major order of the positions on all the axes, are the entries along the axis
@@ -18,7 +17,9 @@ The theorems about the definitions of `Scatter/Ordered.lean`, in the namespace `
 * `inBox_dig`, `posN_inj`: the work items of the launch over the axes along which the destination moves have
   different destinations (the independence of `scatterRedN`);
 * `red_le_of_ok`, `injCheck_of_ok`: what `ScatterAdd.ok` says;
-* `entries_rowMajorIndex`: the entries of `0...shape` have the row-major positions `0, 1, …` in this order.
+
+The order of the entries of `0...shape` (row-major positions `0, 1, …`) is `HTuple.Lemmas.entries_rowMajorIndex`
+(`Loop/Range/HTupleLemmas.lean`).
 -/
 
 @[expose] public section
@@ -79,11 +80,5 @@ theorem Lemmas.posN_inj (A : List (Nat × List Int)) (h : injCheck (keptAxes A) 
       = Update.posN (fun j => (off :: strides (kept A) 1 ++ post).getD j 0)
         (Grid.ofDims ((kept A).map (·.1))).dims.length 0 (Grid.ofDims ((kept A).map (·.1))) w') : w = w' :=
   Internal.posN_inj A h off post w w' hw hw' he
-
-/-- **The entries of `0...shape` have the row-major positions `0, 1, …, shape.numel - 1`, in this order.** -/
-theorem Lemmas.entries_rowMajorIndex {p : HTuple.Profile} (shape : HTuple Nat p) :
-    (NumLean.entries ((0 : HTuple Nat p)...shape)).map (fun x => x.1.rowMajorIndex shape)
-      = List.range shape.numel :=
-  Internal.entries_rowMajorIndex shape
 
 end NumLean.KernelLang.ScatterAdd

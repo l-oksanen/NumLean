@@ -42,6 +42,79 @@ namespace NumLean.Tests.KernelLang.Relations
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 
+/-! ### The grid shift with two axes on points, the specification side of `shiftIdx` -/
+
+/-- One axis: the index `i + off` of an axis with `m` points, or nothing outside. -/
+def shift1 (m : Nat) (off : Int) (i : Nat) : Option (Fin m) :=
+  if h : 0 ≤ (i : Int) + off ∧ (i : Int) + off < m then some ⟨((i : Int) + off).toNat, by omega⟩ else none
+
+/-- Two axes: the point `(iy + dy, ix + dx)` of the grid `my x mx`, or nothing outside. -/
+def shiftPt (my mx : Nat) (dy dx : Int) (iy ix : Nat) : Option (Fin my × Fin mx) :=
+  (shift1 my dy iy).bind fun jy => (shift1 mx dx ix).map fun jx => (jy, jx)
+
+/-- An optional point of a grid `my x mx` as a row-major position: `-1` for nothing. -/
+def enc2 {my mx : Nat} : Option (Fin my × Fin mx) → Int
+  | some j => ((j.1.val * mx + j.2.val : Nat) : Int)
+  | none => -1
+
+theorem shift1_eq_some_iff (m : Nat) (off : Int) (i : Nat) (j : Fin m) :
+    shift1 m off i = some j ↔ (j.val : Int) = i + off := by
+  unfold shift1
+  split
+  · rw [Option.some.injEq, Fin.ext_iff]
+    simp only
+    omega
+  · simp only [reduceCtorEq, false_iff]
+    omega
+
+theorem shiftPt_eq_some_iff (my mx : Nat) (dy dx : Int) (iy ix : Nat) (j : Fin my × Fin mx) :
+    shiftPt my mx dy dx iy ix = some j ↔ (j.1.val : Int) = iy + dy ∧ (j.2.val : Int) = ix + dx := by
+  obtain ⟨jy, jx⟩ := j
+  simp only [shiftPt, Option.bind_eq_some_iff, Option.map_eq_some_iff, Prod.mk.injEq]
+  constructor
+  · rintro ⟨a, ha, b, hb, rfl, rfl⟩
+    exact ⟨(shift1_eq_some_iff _ _ _ _).mp ha, (shift1_eq_some_iff _ _ _ _).mp hb⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨jy, (shift1_eq_some_iff _ _ _ _).mpr h1, jx, (shift1_eq_some_iff _ _ _ _).mpr h2, rfl, rfl⟩
+
+/-- The forward enumeration of `Rel.shift2` is `shiftPt`. -/
+theorem shift2_fwd (ny nx my mx s : Nat) (off : Nat → Int × Int) (i : Fin ny × Fin nx) (k : Nat) :
+    (Rel.shift2 ny nx my mx s off).fwd i k = shiftPt my mx (off k).1 (off k).2 i.1.val i.2.val :=
+  Option.ext fun j => by rw [Rel.Lemmas.shift2_fwd_eq_some_iff, shiftPt_eq_some_iff]
+
+/-- The backward enumeration of `Rel.shift2` is `shiftPt` by the negated offsets. -/
+theorem shift2_bwd (ny nx my mx s : Nat) (off : Nat → Int × Int) (j : Fin my × Fin mx) (k : Nat) :
+    (Rel.shift2 ny nx my mx s off).bwd j k
+      = (shiftPt ny nx (-(off k).1) (-(off k).2) j.1.val j.2.val).map fun i => (i, k) := by
+  rw [Rel.Lemmas.shift2_bwd, shift2_fwd]
+
+/-- **The kernel side is the specification side**: on the row-major position of the point `(iy, ix)`, `shiftFlat`
+is the encoding of `shiftPt`. -/
+theorem shiftFlat_eq_enc2 (nx my mx : Nat) (dy dx : Int) (iy ix : Nat) (hix : ix < nx) :
+    Rel.shiftFlat ((iy * nx + ix : Nat) : Int) nx my mx dy dx = enc2 (shiftPt my mx dy dx iy ix) := by
+  have hd : ((iy * nx + ix : Nat) : Int).tdiv (nx : Int) = (iy : Int) := by
+    rw [Int.tdiv_eq_ediv_of_nonneg (Int.natCast_nonneg _)]
+    norm_cast
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hix, Nat.zero_add]
+  have hm : ((iy * nx + ix : Nat) : Int).tmod (nx : Int) = (ix : Int) := by
+    rw [Int.tmod_eq_emod_of_nonneg (Int.natCast_nonneg _)]
+    norm_cast
+    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hix]
+  unfold Rel.shiftFlat
+  rw [hd, hm]
+  unfold shiftPt shift1
+  by_cases hy : 0 ≤ (iy : Int) + dy ∧ (iy : Int) + dy < my
+  · by_cases hx : 0 ≤ (ix : Int) + dx ∧ (ix : Int) + dx < mx
+    · rw [ite_eq_left ⟨Int.natCast_nonneg _, hy.1, hy.2, hx.1, hx.2⟩, dite_eq_left hy, dite_eq_left hx]
+      simp only [Option.bind_some, Option.map_some, enc2]
+      push_cast
+      rw [Int.toNat_of_nonneg hy.1, Int.toNat_of_nonneg hx.1]
+    · rw [ite_eq_right (fun h => hx ⟨h.2.2.2.1, h.2.2.2.2⟩), dite_eq_left hy, dite_eq_right hx]
+      rfl
+  · rw [ite_eq_right (fun h => hy ⟨h.2.1, h.2.2.1⟩), dite_eq_right hy]
+    rfl
+
+
 /-! ### The grid kernels -/
 
 /-- `y = ∇·(κ∇u)`: nodes `[ny, nx]`, cells `[my, mx] = [ny - 1, nx - 1]`. -/

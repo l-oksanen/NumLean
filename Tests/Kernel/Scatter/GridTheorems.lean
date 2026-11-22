@@ -19,7 +19,7 @@ The pair of `RelationTheorems.lean` again, written with the loop over a point of
   offsets negated and the grids exchanged**.
 
 `gridMulT_getElem` and `gridMulAdjT_getElem` say what they compute entry by entry, in every model, in terms of the
-specification side `Rel.shiftPt`; `gridMul_adjoint` is the adjoint identity over `ℝ`, from
+specification side `shiftPt`; `gridMul_adjoint` is the adjoint identity over `ℝ`, from
 `Rel.Lemmas.shift2_transposed`. Unlike the `shiftIdx` form, a missing neighbour is skipped, not multiplied by zero.
 
 `runGridPair` checks the pair on host tensors against the specification side and the adjoint identity within
@@ -31,8 +31,6 @@ rounding (the same on device tensors is in NumLeanOpenCL's tests).
 namespace NumLean.Tests.KernelLang.Relations
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.PDE
-
-set_option linter.deprecated false
 
 /-- `y[i] = a[i] * u[i + (dy, dx)]` where the neighbour is a point of the grid of `u`. -/
 def gridMul : ElemKernel .real := kernel% (dy dx : int) [a, u[my, mx]] @[iy < _ny, ix < _nx] =>
@@ -63,20 +61,20 @@ theorem pos_tmod (iy ix nx : Nat) (h : ix < nx) : ((iy * nx + ix : Nat) : Int).t
 /-- The shifted point, when it is in the grid. -/
 theorem shiftPt_pos (my mx : Nat) (dy dx : Int) (iy ix : Nat)
     (h : 0 ≤ (iy : Int) + dy ∧ (iy : Int) + dy < my) (h' : 0 ≤ (ix : Int) + dx ∧ (ix : Int) + dx < mx) :
-    Rel.shiftPt my mx dy dx iy ix
+    shiftPt my mx dy dx iy ix
       = some (⟨((iy : Int) + dy).toNat, by omega⟩, ⟨((ix : Int) + dx).toNat, by omega⟩) := by
-  unfold Rel.shiftPt Rel.shift1
-  rw [dif_pos h, dif_pos h']
+  unfold shiftPt shift1
+  rw [dite_eq_left h, dite_eq_left h']
   rfl
 
 /-- The shifted point is nothing outside the grid. -/
 theorem shiftPt_neg (my mx : Nat) (dy dx : Int) (iy ix : Nat)
     (h : ¬((0 ≤ (iy : Int) + dy ∧ (iy : Int) + dy < my) ∧ 0 ≤ (ix : Int) + dx ∧ (ix : Int) + dx < mx)) :
-    Rel.shiftPt my mx dy dx iy ix = none := by
-  unfold Rel.shiftPt Rel.shift1
+    shiftPt my mx dy dx iy ix = none := by
+  unfold shiftPt shift1
   by_cases h1 : 0 ≤ (iy : Int) + dy ∧ (iy : Int) + dy < my
-  · rw [dif_pos h1, dif_neg (fun h2 => h ⟨h1, h2⟩)]; rfl
-  · rw [dif_neg h1]; rfl
+  · rw [dite_eq_left h1, dite_eq_right (fun h2 => h ⟨h1, h2⟩)]; rfl
+  · rw [dite_eq_right h1]; rfl
 
 section
 
@@ -93,7 +91,7 @@ def gridMulAdjT [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : Int) (a w : R
 theorem gridMulT_getElem [KernelOps R] {ny nx my mx : Nat} (dy dx : Int) (a : R^[ny, nx]) (u : R^[my, mx])
     (i : Fin ny × Fin nx) :
     (gridMulT dy dx a u)[i]
-      = match Rel.shiftPt my mx dy dx i.1.val i.2.val with
+      = match shiftPt my mx dy dx i.1.val i.2.val with
         | some j => a[i] * u[j]
         | none => 0 := by
   refine (ElemKernel.Lemmas.getElem_run gridMul _ _ _ i).trans ?_
@@ -107,7 +105,7 @@ theorem gridMulT_getElem [KernelOps R] {ny nx my mx : Nat} (dy dx : Int) (a : R^
   simp only [e1, pos_div _ _ _ i.2.isLt, pos_tmod _ _ _ i.2.isLt]
   by_cases h : (0 ≤ (i.1.val : Int) + dy ∧ (i.1.val : Int) + dy < my) ∧ 0 ≤ (i.2.val : Int) + dx ∧ (i.2.val : Int) + dx < mx
   · rw [shiftPt_pos _ _ _ _ _ _ h.1 h.2]
-    simp only [h.1.1, h.1.2, h.2.1, h.2.2, decide_true, Bool.and_self, cond_true]
+    simp only [h.1.1, h.1.2, h.2.1, h.2.2, decide_true, Bool.and_self, Bool.cond_true]
     have eu : ((i.1.val : Int) + dy) * mx + ((i.2.val : Int) + dx)
         = ((((i.1.val : Int) + dy).toNat * mx + ((i.2.val : Int) + dx).toNat : Nat) : Int) := by
       push_cast
@@ -123,7 +121,7 @@ theorem gridMulT_getElem [KernelOps R] {ny nx my mx : Nat} (dy dx : Int) (a : R^
       intro hc
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
       exact h hc
-    simp only [hc, cond_false]
+    simp only [hc, Bool.cond_false]
     rfl
 
 /-- **What `gridMulAdj` computes, in every model**: the product at the node that reads `j`, zero when no node
@@ -131,7 +129,7 @@ does. -/
 theorem gridMulAdjT_getElem [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : Int) (a w : R^[ny, nx])
     (j : Fin my × Fin mx) :
     (gridMulAdjT my mx dy dx a w)[j]
-      = match Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
+      = match shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
         | some i => a[i] * w[i]
         | none => 0 := by
   refine (ElemKernel.Lemmas.getElem_run gridMulAdj _ _ _ j).trans ?_
@@ -145,7 +143,7 @@ theorem gridMulAdjT_getElem [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : I
   simp only [e1, pos_div _ _ _ j.2.isLt, pos_tmod _ _ _ j.2.isLt, Int.sub_eq_add_neg]
   by_cases h : (0 ≤ (j.1.val : Int) + -dy ∧ (j.1.val : Int) + -dy < ny) ∧ 0 ≤ (j.2.val : Int) + -dx ∧ (j.2.val : Int) + -dx < nx
   · rw [shiftPt_pos _ _ _ _ _ _ h.1 h.2]
-    simp only [h.1.1, h.1.2, h.2.1, h.2.2, decide_true, Bool.and_self, cond_true]
+    simp only [h.1.1, h.1.2, h.2.1, h.2.2, decide_true, Bool.and_self, Bool.cond_true]
     have ei : ((j.1.val : Int) + -dy) * nx + ((j.2.val : Int) + -dx)
         = ((((j.1.val : Int) + -dy).toNat * nx + ((j.2.val : Int) + -dx).toNat : Nat) : Int) := by
       push_cast
@@ -163,7 +161,7 @@ theorem gridMulAdjT_getElem [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : I
       intro hc
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
       exact h hc
-    simp only [hc, cond_false]
+    simp only [hc, Bool.cond_false]
     rfl
 
 end
@@ -182,15 +180,15 @@ theorem gridMul_adjoint {ny nx my mx : Nat} (dy dx : Int) (a w : ℝ^[ny, nx]) (
     (Finset.sum_congr rfl fun i _ => (e1 i).symm).trans (key.trans (Finset.sum_congr rfl fun j _ => e2 j))
   refine Eq.trans (Finset.sum_congr rfl fun i _ => ?_) (key'.trans (Finset.sum_congr rfl fun j _ => ?_))
   · rw [gridMulT_getElem]
-    have hf : r.fwd i 0 = Rel.shiftPt my mx dy dx i.1.val i.2.val := rfl
+    have hf : r.fwd i 0 = shiftPt my mx dy dx i.1.val i.2.val := shift2_fwd _ _ _ _ _ _ i 0
     unfold Rel.fterm
     rw [hf]
-    cases Rel.shiftPt my mx dy dx i.1.val i.2.val <;> simp [φ]
+    cases shiftPt my mx dy dx i.1.val i.2.val <;> simp [φ]
   · rw [gridMulAdjT_getElem]
-    have hb : r.bwd j 0 = (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val).map fun i => (i, 0) := rfl
+    have hb : r.bwd j 0 = (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val).map fun i => (i, 0) := shift2_bwd _ _ _ _ _ _ j 0
     unfold Rel.bterm
     rw [hb]
-    cases Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
+    cases shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
     | none => simp
     | some i => simp only [Option.map_some, φ]; ring
 
@@ -209,7 +207,7 @@ info: 'NumLean.Tests.KernelLang.Relations.gridMulAdjT_getElem' depends on axioms
 -/
 #guard_msgs in #print axioms gridMulAdjT_getElem
 
-/-- The pair on host tensors (the interpreter) against the specification side (`Rel.shiftPt`), bit for bit, and
+/-- The pair on host tensors (the interpreter) against the specification side (`shiftPt`), bit for bit, and
 the adjoint identity within rounding. -/
 def runGridPair : IO Unit := do
   let (ny, nx, my, mx) := (13, 9, 11, 14)
@@ -220,14 +218,14 @@ def runGridPair : IO Unit := do
     let yH : Float64^[ny, nx] := gridMulT dy dx a u
     let y := yH.data.toArray
     let yS : Float64^[ny, nx] := Tensor.ofFn fun i =>
-      match Rel.shiftPt my mx dy dx i.1.val i.2.val with
+      match shiftPt my mx dy dx i.1.val i.2.val with
       | some j => a[i] * u[j]
       | none => 0
     check (mism64 y yS.data.toArray == 0) s!"gridMul ({dy}, {dx}) differs from its specification"
     let bH : Float64^[my, mx] := gridMulAdjT my mx dy dx a w
     let b := bH.data.toArray
     let bS : Float64^[my, mx] := Tensor.ofFn fun j =>
-      match Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
+      match shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
       | some i => a[i] * w[i]
       | none => 0
     check (mism64 b bS.data.toArray == 0) s!"gridMulAdj ({dy}, {dx}) differs from its specification"

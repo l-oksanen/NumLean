@@ -14,7 +14,7 @@ parameters and buffers hold the relation:
 * `identity_computes`, `identity_readsOnly`;
 * `shiftN_computes`, `shiftN_readsOnly`: the grid shift for any number of axes, for `Rel.shiftN` with the items
   and the sources numbered row-major (`Rel.encN`); `shift2_computes`, `shift2_readsOnly`: two axes, for
-  `Rel.shift2` (`Rel.encPt`);
+  `Rel.shift2` (`Rel.encPt`), the case of `shiftN_computes` (`Computes.relabel` along `Rel.pairEquiv`);
 * `table_computes`, `table_readsOnly`: a table in three buffers that satisfy `Rel.TableOk`;
   `table_computes_of_check`: for the buffers of a `Table` that passes `Table.check`;
   `table_computes_of_slots`: the same for a pattern whose number of slots is a number of the program;
@@ -57,7 +57,7 @@ parameters and buffers hold the relation:
 (`Stmt.StepInPlace`, in bounds); `mono`.
 
 **The building blocks** (`Expr.Lemmas`): `eval_slotCase`, `eval_shiftOk`, `eval_shiftVal`, `eval_shiftFlatN`;
-and the arithmetic of the grid shift on row-major positions (`Rel.Lemmas`): `shiftFlatN_encN`, `shiftFlatN_pair`.
+and the arithmetic of the grid shift on row-major positions (`Rel.Lemmas`): `shiftFlatN_encN`, `encPt_pair`.
 -/
 
 @[expose] public section
@@ -120,12 +120,11 @@ theorem Lemmas.shiftFlatN_encN {d : Nat} (n m : Fin d → Nat) (off : Fin d → 
       = encSrc (encN m) (shiftAxes m off fun a => (i a).val) :=
   Internal.shiftFlatN_encN n m off i
 
-/-- **The grid shift on row-major positions, two axes, is the grid shift on points**, encoded. -/
-theorem Lemmas.shiftFlatN_pair (ny nx my mx : Nat) (dy dx : Int) (i : Fin ny × Fin nx) :
-    shiftFlatN (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-        (AccessPattern.pair2 dy dx) (encPt nx i : Int)
-      = encSrc (encPt mx) (shiftPt my mx dy dx i.1.val i.2.val) :=
-  Internal.shiftFlatN_pair ny nx my mx dy dx i
+/-- The row-major position of a point of a grid with two axes is the row-major position of its multi-index. -/
+theorem Lemmas.encPt_pair {ny : Nat} (nx : Nat) (i : Fin ny × Fin nx) :
+    encPt nx i = encN (pair2 ny nx) (pairEquiv ny nx i) := by
+  show i.1.val * nx + i.2.val = (0 * ny + i.1.val) * nx + i.2.val
+  rw [Nat.zero_mul, Nat.zero_add]
 
 /-- The row-major position of a point of a line is the point. -/
 theorem Lemmas.encN_line (n : Nat) (i : Fin n) : encN (fun _ : Fin 1 => n) (lineEquiv n i) = i.val := by
@@ -263,7 +262,14 @@ theorem Lemmas.shift2_computes (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE 
     (hdy : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dyE q (Γ := Γ)).eval c ρ = (off q.val).1)
     (hdx : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dxE q (Γ := Γ)).eval c ρ = (off q.val).2) :
     (shift2 nyE nxE myE mxE s dyE dxE).Computes (Rel.shift2 ny nx my mx s off) (Rel.encPt nx) (Rel.encPt mx) c :=
-  Internal.shift2_computes nyE nxE myE mxE s dyE dxE ny nx my mx off c hny hnx hmy hmx hdy hdx
+  Internal.computes_relabel
+    (Lemmas.shiftN_computes (d := 2) _ _ s _ (Rel.pair2 ny nx) (Rel.pair2 my mx)
+      (fun k => Rel.pair2 (off k).1 (off k).2) c
+      (fun a {_} ρ => match a with | ⟨0, _⟩ => hny ρ | ⟨1, _⟩ => hnx ρ)
+      (fun a {_} ρ => match a with | ⟨0, _⟩ => hmy ρ | ⟨1, _⟩ => hmx ρ)
+      (fun q a {_} ρ => match a with | ⟨0, _⟩ => hdy q ρ | ⟨1, _⟩ => hdx q ρ))
+    (Rel.pairEquiv ny nx) (Rel.pairEquiv my mx) (Rel.encPt nx) (Rel.encPt mx) (Rel.Lemmas.encPt_pair nx)
+    (Rel.Lemmas.encPt_pair mx)
 
 /-- The grid shift pattern with two axes reads no buffer, when its extents and offsets read none. -/
 theorem Lemmas.shift2_readsOnly (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)

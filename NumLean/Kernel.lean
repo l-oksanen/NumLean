@@ -39,7 +39,8 @@ in every model, written with `kernel%`. The plan of the port from NumLeanKernel 
   `Kernel.Independent`, the class `KernelOps` with `Kernel.run`, store kernels and updates in place;
 * `Kernel/Lib/`: functions to call from kernels (`LinAlg`, `UInt`, `IVec`, `Fma`) and kernels with their proofs
   (updates, gathers and scatters, reductions, the matrix products);
-* `Kernel/Scatter/`: writes through index maps: relations with their transpose, access patterns;
+* `Kernel/Scatter/`: writes through index maps: relations with their transpose, access patterns (for NumLeanAD),
+  and the axis plan of the ordered scatter-add (`Ordered`);
 * `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
   (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals;
 * `Kernel/Ring/`: `tensorRingOpsOfKernels`, the `TensorRingOps` of a real scalar from `Ops/`, with

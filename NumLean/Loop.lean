@@ -14,6 +14,7 @@ public import NumLean.Loop.Internal.Filter
 public import NumLean.Loop.Internal.ForAllElab
 public import NumLean.Loop.Internal.ForAllRcoNative
 public import NumLean.Loop.Internal.ForAllSimpAttr
+public import NumLean.Loop.Internal.HTupleEntries
 public import NumLean.Loop.Internal.HTupleFold
 public import NumLean.Loop.Internal.HTupleForAllIn
 public import NumLean.Loop.Internal.ProdFold

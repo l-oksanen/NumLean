@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.ReduceN
-public import NumLean.Kernel.Scatter.Internal.Relation
+public import NumLean.Kernel.Scatter.RelationLemmas
 
 /-!
 # The reductions over `ℝ`: the tree of the lane sums is the sum

@@ -17,7 +17,7 @@ of `u` may have different extents. `shiftMulAdj`: `ū[j] = a[i] * w[i]` with `i 
 backward enumeration. Every linear stencil with variable coefficients is a sum of such terms.
 
 * `shiftMulT_getElem`, `shiftMulAdjT_getElem`: what the two kernels compute, entry by entry, **in every model**
-  (so bit for bit on the floats and on the device): the specification side of the relation, `Rel.shiftPt`.
+  (so bit for bit on the floats and on the device): the specification side of the relation, `shiftPt`.
 * `shiftMul_adjoint`: over `ℝ`, `∑ i, w[i] * (shiftMul a u)[i] = ∑ j, u[j] * (shiftMulAdj a w)[j]`, for all
   extents and offsets. The proof is the transposition law of the grid shift (`Rel.Lemmas.shift2_transposed`) through
   `Rel.Lemmas.Transposed.sum_eq`; it does not look at indices again.
@@ -31,8 +31,6 @@ backward enumeration. Every linear stencil with variable coefficients is a sum o
 namespace NumLean.Tests.KernelLang.Relations
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.PDE
-
-set_option linter.deprecated false
 
 /-- `y[i] = a[i] * u[i + (dy, dx)]`: a launch over the grid of `a`; the grid of `u` has its own extents. -/
 def shiftMul : ElemKernel .real := kernel% (dy dx : int) [a, u] =>
@@ -75,7 +73,7 @@ theorem getZ_flat_pos {my mx : Nat} (u : R^[my, mx]) (j : Fin my × Fin mx) :
     exact this
   have hlt' : ((j.1.val * mx + j.2.val : Nat) : Int).toNat < my * mx := by rw [Int.toNat_natCast]; exact hlt
   unfold getZ
-  rw [dif_pos ⟨Int.natCast_nonneg _, hlt'⟩]
+  rw [dite_eq_left ⟨Int.natCast_nonneg _, hlt'⟩]
   have e : (⟨((j.1.val * mx + j.2.val : Nat) : Int).toNat, hlt'⟩ : Fin (my * mx)) = IndexType.toFin j := by
     apply Fin.ext
     show ((j.1.val * mx + j.2.val : Nat) : Int).toNat = j.2.val + mx * j.1.val
@@ -85,13 +83,13 @@ theorem getZ_flat_pos {my mx : Nat} (u : R^[my, mx]) (j : Fin my × Fin mx) :
 
 /-- A load at the encoding of an optional point: the entry, or zero for nothing. -/
 theorem getZ_enc2 {my mx : Nat} (u : R^[my, mx]) (o : Option (Fin my × Fin mx)) :
-    getZ (flatT u) (Rel.enc2 o) = optGet u o := by
+    getZ (flatT u) (enc2 o) = optGet u o := by
   cases o with
   | some j => exact getZ_flat_pos u j
   | none =>
     show getZ (flatT u) (-1) = 0
     unfold getZ
-    rw [dif_neg (fun h => absurd h.1 (by decide))]
+    rw [dite_eq_right (fun h => absurd h.1 (by decide))]
 
 /-- The work item of a point of a grid. -/
 theorem toFin_grid {ny nx : Nat} (i : Fin ny × Fin nx) :
@@ -101,7 +99,7 @@ theorem toFin_grid {ny nx : Nat} (i : Fin ny × Fin nx) :
 
 theorem shiftMulT_getElem [KernelOps R] {ny nx my mx : Nat} (dy dx : Int) (a : R^[ny, nx]) (u : R^[my, mx])
     (i : Fin ny × Fin nx) :
-    (shiftMulT dy dx a u)[i] = a[i] * optGet u (Rel.shiftPt my mx dy dx i.1.val i.2.val) := by
+    (shiftMulT dy dx a u)[i] = a[i] * optGet u (shiftPt my mx dy dx i.1.val i.2.val) := by
   refine (ElemKernel.Lemmas.getElem_run shiftMul _ _ _ i).trans ?_
   have hu : (AnyBuf.ofTensor u).view.dims = [my, mx] := rfl
   have ho : (h(ny, nx) : Shape _).toList = [ny, nx] := rfl
@@ -109,14 +107,14 @@ theorem shiftMulT_getElem [KernelOps R] {ny nx my mx : Nat} (dy dx : Int) (a : R
     Vars.vals, RBin.eval, Ins.views, Expr.loadN, hu, ho, List.getD_cons_zero, List.getD_cons_succ,
     read_view_flat', toFin_grid, getZ_flat_pos]
   show a[i] * getZ (flatT u) (Rel.shiftFlat ((i.1.val * nx + i.2.val : Nat) : Int) nx my mx dy dx) = _
-  rw [Rel.Lemmas.shiftFlat_eq_enc2 _ _ _ _ _ _ _ i.2.isLt, getZ_enc2]
+  rw [shiftFlat_eq_enc2 _ _ _ _ _ _ _ i.2.isLt, getZ_enc2]
 
 /-- What the adjoint kernel computes, in every model: the entries of `a` and of `w` at the node that reads `j`,
 or zeros when no node does. -/
 theorem shiftMulAdjT_getElem [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : Int) (a w : R^[ny, nx])
     (j : Fin my × Fin mx) :
     (shiftMulAdjT my mx dy dx a w)[j]
-      = optGet a (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) * optGet w (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) := by
+      = optGet a (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) * optGet w (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) := by
   refine (ElemKernel.Lemmas.getElem_run shiftMulAdj _ _ _ j).trans ?_
   have ha : (AnyBuf.ofTensor a).view.dims = [ny, nx] := rfl
   have ho : (h(my, mx) : Shape _).toList = [my, mx] := rfl
@@ -125,7 +123,7 @@ theorem shiftMulAdjT_getElem [KernelOps R] {ny nx : Nat} (my mx : Nat) (dy dx : 
     read_view_flat', toFin_grid]
   show getZ (flatT a) (Rel.shiftFlat ((j.1.val * mx + j.2.val : Nat) : Int) mx ny nx (-dy) (-dx))
     * getZ (flatT w) (Rel.shiftFlat ((j.1.val * mx + j.2.val : Nat) : Int) mx ny nx (-dy) (-dx)) = _
-  rw [Rel.Lemmas.shiftFlat_eq_enc2 _ _ _ _ _ _ _ j.2.isLt, getZ_enc2, getZ_enc2]
+  rw [shiftFlat_eq_enc2 _ _ _ _ _ _ _ j.2.isLt, getZ_enc2, getZ_enc2]
 
 end
 
@@ -143,15 +141,15 @@ theorem shiftMul_adjoint {ny nx my mx : Nat} (dy dx : Int) (a w : ℝ^[ny, nx]) 
     (Finset.sum_congr rfl fun i _ => (e1 i).symm).trans (key.trans (Finset.sum_congr rfl fun j _ => e2 j))
   refine Eq.trans (Finset.sum_congr rfl fun i _ => ?_) (key'.trans (Finset.sum_congr rfl fun j _ => ?_))
   · rw [shiftMulT_getElem]
-    have hf : r.fwd i 0 = Rel.shiftPt my mx dy dx i.1.val i.2.val := rfl
+    have hf : r.fwd i 0 = shiftPt my mx dy dx i.1.val i.2.val := shift2_fwd _ _ _ _ _ _ i 0
     unfold Rel.fterm
     rw [hf]
-    cases Rel.shiftPt my mx dy dx i.1.val i.2.val <;> simp [optGet, φ]
+    cases shiftPt my mx dy dx i.1.val i.2.val <;> simp [optGet, φ]
   · rw [shiftMulAdjT_getElem]
-    have hb : r.bwd j 0 = (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val).map fun i => (i, 0) := rfl
+    have hb : r.bwd j 0 = (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val).map fun i => (i, 0) := shift2_bwd _ _ _ _ _ _ j 0
     unfold Rel.bterm
     rw [hb]
-    cases Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
+    cases shiftPt ny nx (-dy) (-dx) j.1.val j.2.val with
     | none => simp [optGet]
     | some i => simp only [optGet, Option.map_some, φ]; ring
 
@@ -175,7 +173,7 @@ info: 'NumLean.KernelLang.Table.Lemmas.transposed' depends on axioms: [propext, 
 -/
 #guard_msgs in #print axioms Table.Lemmas.transposed
 
-/-- The pair on host tensors (the interpreter) against the specification side (`Rel.shiftPt`), bit for bit, and
+/-- The pair on host tensors (the interpreter) against the specification side (`shiftPt`), bit for bit, and
 the adjoint identity within rounding: nodes `ny x nx`, sources `my x mx`, a few offsets. -/
 def runPair : IO Unit := do
   let (ny, nx, my, mx) := (13, 9, 11, 14)
@@ -185,12 +183,12 @@ def runPair : IO Unit := do
   for (dy, dx) in [((0 : Int), (0 : Int)), (1, -2), (-3, 4), (0, 5), (-12, 1), (2, 2)] do
     let yH : Float64^[ny, nx] := shiftMulT dy dx a u
     let y := yH.data.toArray
-    let yS : Float64^[ny, nx] := Tensor.ofFn fun i => a[i] * optGet u (Rel.shiftPt my mx dy dx i.1.val i.2.val)
+    let yS : Float64^[ny, nx] := Tensor.ofFn fun i => a[i] * optGet u (shiftPt my mx dy dx i.1.val i.2.val)
     check (mism64 y yS.data.toArray == 0) s!"shiftMul ({dy}, {dx}) differs from its specification"
     let bH : Float64^[my, mx] := shiftMulAdjT my mx dy dx a w
     let b := bH.data.toArray
     let bS : Float64^[my, mx] := Tensor.ofFn fun j =>
-      optGet a (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) * optGet w (Rel.shiftPt ny nx (-dy) (-dx) j.1.val j.2.val)
+      optGet a (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val) * optGet w (shiftPt ny nx (-dy) (-dx) j.1.val j.2.val)
     check (mism64 b bS.data.toArray == 0) s!"shiftMulAdj ({dy}, {dx}) differs from its specification"
     let d := (dotA y w.data.toArray - dotA u.data.toArray b).abs
     check (d ≤ 1e-13) s!"shiftMul ({dy}, {dx}): the adjoint identity fails by {d}"

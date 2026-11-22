@@ -4,6 +4,7 @@ public import NumLean.Index.FinHTuple
 public import NumLean.Index.FinHTupleLemmas
 public import NumLean.Index.Internal.Descriptor
 public import NumLean.Loop.Range.HTupleLoops
+public import NumLean.Loop.Internal.HTupleEntries
 public import NumLean.Index.Layout
 public import NumLean.Index.FinHTuple.MapLemmas
 public import NumLean.Index.Internal.LayoutInjective
@@ -16,7 +17,8 @@ public import Mathlib.Data.List.Intervals
 
 The row-major equivalences `FinHTuple.zeroRangeEquivFin` and `zeroRangeEquivNatRange` between
 `FinHTuple ns` and the zero-origin range `0...ns`, and the sums over its entries
-(`sum_entries_zeroRange`, `sum_map_entries_ofEntry`, `length_entries_zeroRange`). It serves
+(`sum_entries_zeroRange`, `sum_map_entries_ofEntry`, `length_entries_zeroRange`), and the order of the entries
+(`HTuple.Lemmas.entries_rowMajorIndex`: the entries of `0...ns` have the row-major positions `0, 1, …`). It serves
 `NumLean/Loop/Range/HTuple.lean` and the bounded tuples of `NumLean/Index/FinHTuple.lean`.
 -/
 
@@ -119,5 +121,12 @@ theorem Lemmas.length_entries_zeroRange {p : HTuple.Profile} (ns : HTuple Nat p)
 end EntriesZeroRange
 
 end FinHTuple
+
+/-- **The entries of `0...shape` have the row-major positions `0, 1, …, shape.numel - 1`, in this order**: the order
+of `for_all i in 0...shape`. -/
+theorem HTuple.Lemmas.entries_rowMajorIndex {p : HTuple.Profile} (shape : HTuple Nat p) :
+    (NumLean.entries ((0 : HTuple Nat p)...shape)).map (fun x => x.1.rowMajorIndex shape)
+      = List.range shape.numel :=
+  HTuple.Internal.entries_rowMajorIndex shape
 
 end NumLean

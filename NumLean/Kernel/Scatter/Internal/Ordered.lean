@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Loop.Internal.HTupleEntries
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.Internal.UpdateN
 public import NumLean.Kernel.Run.Layout
@@ -27,14 +28,6 @@ namespace NumLean.KernelLang.ScatterAdd
 open Axes
 
 /-! ### Lists -/
-
-theorem Internal.range_mul (a b : Nat) :
-    List.range (a * b) = (List.range a).flatMap fun i => (List.range b).map fun j => i * b + j := by
-  induction a with
-  | zero => simp
-  | succ a ih =>
-    rw [Nat.succ_mul, List.range_add, ih, List.range_succ, List.flatMap_append]
-    simp
 
 theorem Internal.foldl_flatMap' {α β γ : Type} (l : List α) (h : α → List β) (f : γ → β → γ) (v : γ) :
     (l.flatMap h).foldl f v = l.foldl (fun acc a => (h a).foldl f acc) v := by
@@ -103,7 +96,7 @@ theorem Internal.fold_eq {R : Type} [Add R] : ∀ (A : List (Nat × List Int)) (
     simp [count, red, redStride, keptDig, dig, dot]
   | a :: A, hred, g, u, hu, v => by
     simp only [List.map_cons, List.prod_cons]
-    rw [Internal.range_mul, Internal.foldl_flatMap']
+    rw [HTuple.Internal.range_mul, Internal.foldl_flatMap']
     by_cases ha : dstr a ≠ 0
     · -- the destination moves along the first axis
       have hk : kept (a :: A) = a :: kept A := List.filter_cons_of_pos (by simpa using ha)

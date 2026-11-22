@@ -42,8 +42,6 @@ namespace NumLean.Tests.KernelLang.Relations
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.PDE
 
-set_option linter.deprecated false
-
 /-- `y[i] = ∑ k < s, a[i, k] * u[conn[i, k]]`: a launch over the rows of the table; `a` and `conn` are read at
 the row-major position `i * s + k`. A load of `u` outside its extent is zero: an entry of `conn` outside `[0, n)`
 is nothing. -/
@@ -117,24 +115,24 @@ theorem getZ_dec {n : Nat} (u : R^[n]) (v : Int) : getZ u v = optGet u (Rel.dec 
   unfold getZ Rel.dec
   by_cases h : 0 ≤ v ∧ v < n
   · have h' : 0 ≤ v ∧ v.toNat < n := by omega
-    rw [dif_pos h', dif_pos h]
+    rw [dite_eq_left h', dite_eq_left h]
     rfl
   · have h' : ¬(0 ≤ v ∧ v.toNat < n) := by omega
-    rw [dif_neg h', dif_neg h]
+    rw [dite_eq_right h', dite_eq_right h]
     rfl
 
 /-- A load at a position in bounds. -/
 theorem getZ_natCast {n : Nat} (u : R^[n]) (i : Nat) (hi : i < n) : getZ u (i : Int) = u[(⟨i, hi⟩ : Fin n)] := by
   have h' : 0 ≤ (i : Int) ∧ (i : Int).toNat < n := by omega
   unfold getZ
-  rw [dif_pos h']
+  rw [dite_eq_left h']
   rfl
 
 /-- The flat form of the weights at the row-major position of a slot. -/
 theorem getZ_flat_slot {m s : Nat} (a : R^[m, s]) (i : Fin m) (k : Nat) (hk : k < s) :
     getZ (flatT a) ((i.val * s + k : Nat) : Int) = slotW a i k := by
   unfold slotW
-  rw [dif_pos hk]
+  rw [dite_eq_left hk]
   exact getZ_flat_pos a (i, ⟨k, hk⟩)
 
 /-- **What `tableMul` computes, in every model**: the sum over the slots of the row, in their order, of the
@@ -202,7 +200,7 @@ theorem tableMulT_eq_gather {m s n : Nat} (connB ptrB itemsB : AnyBuf ℝ .int) 
   refine Finset.sum_congr rfl fun k hk => ?_
   have hk : k < s := Finset.mem_range.mp hk
   have hf : (Rel.table m s n connB.entry ptrB.entry itemsB.entry).fwd i k
-      = Rel.dec n (connB.entry (i.val * s + k)) := if_pos hk
+      = Rel.dec n (connB.entry (i.val * s + k)) := ite_eq_left hk
   unfold Rel.fterm
   rw [hf]
   cases Rel.dec n (connB.entry (i.val * s + k)) <;> simp [optGet]
@@ -265,9 +263,19 @@ into `n` sources, a seventh of its entries nothing, its transpose built and chec
 def runTablePair : IO Unit := do
   let (m, s, n) := (57, 5, 23)
   let conn : Array Int32 := Array.ofFn fun (p : Fin (m * s)) =>
-    if p.val % 7 == 3 then -1 else Int32.ofNat ((p.val * 7919 + 13) % 4001 % n)
+    if p.val % 7 == 3 then -1 else Int32.ofNat (Util.gen 0 p.val % n)
   let T := Table.transpose m s n conn
   check T.check "the transpose of the table fails the check"
+  -- the transpose is the stable counting sort of the positions by their entry (the positions of a source in order)
+  let itemsRef : Array Int32 := ((List.range n).flatMap fun j =>
+    (List.range (m * s)).filter fun p => conn[p]!.toInt == (j : Int)).toArray.map Int32.ofNat
+  check (T.items == itemsRef) "the items of the transpose are not the positions sorted by source"
+  -- an index array as a buffer of integers: its entries, in 32-bit words
+  let idx := IndexArray.ofArray (T.items.map fun v => v.toInt.toNat)
+  let some idxB := AnyBuf.ofIndexArray? (R := Float64) idx | throw (IO.userError "the items do not fit a word")
+  check ((List.range (T.items.size + 2)).all fun q => idxB.entry q == (T.items.getD q 0).toInt)
+    "AnyBuf.ofIndexArray? does not read the entries of the index array"
+  check ((idxB.store?.map (·.kind)) == some (4, false)) "AnyBuf.ofIndexArray? of small entries is not in 32-bit words"
   let some connH := T.connBuf? (R := Float64) | throw (IO.userError "the table is out of range")
   let some ptrH := T.ptrBuf? (R := Float64) | throw (IO.userError "the pointer is out of range")
   let some itemsH := T.itemsBuf? (R := Float64) | throw (IO.userError "the items are out of range")

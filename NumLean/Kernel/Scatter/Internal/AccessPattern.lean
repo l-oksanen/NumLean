@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Scatter.AccessPattern
-public import NumLean.Kernel.Scatter.Internal.Relation
+public import NumLean.Kernel.Scatter.RelationLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.SubstLemmas
 
@@ -11,10 +11,10 @@ public import NumLean.Kernel.IR.SubstLemmas
 The proofs behind `Scatter/AccessPatternLemmas.lean`:
 
 * the arithmetic of the grid shift on row-major positions (`Rel.Internal.shiftOkZ_encN`, `shiftValZ_encN`,
-  `shiftFlatN_encN`, `shiftSlot_encN`, and the case of two axes `shiftFlatN_pair`, `shiftSlot_pair`);
+  `shiftFlatN_encN`, `shiftSlot_encN`);
 * the values and the loads of the building blocks (`Expr.Internal.eval_slotCase`, `eval_shiftOk`,
   `eval_shiftVal`, `loads_slotCase`, `loads_shiftOk`, `loads_shiftVal`);
-* `AccessPattern.Internal.identity_computes`, `shiftN_computes`, `shift2_computes`, `table_computes`, and the
+* `AccessPattern.Internal.identity_computes`, `shiftN_computes`, `table_computes`, and the
   `…_readsOnly` statements;
 * `AccessPattern.Internal.computes_relabel`, `block_computes`, `computes_lift`, `readsOnly_lift`: a pattern on
   a renamed relation, the block pattern, a pattern in another signature.
@@ -105,81 +105,6 @@ theorem Internal.shiftSlot_encN {d : Nat} (n m : Fin d → Nat) (off : Fin d →
     push_cast
     rfl
   · rw [ite_eq_right fun hh => h ((Internal.shiftOkZ_encN n m off i).mp hh.2), dite_eq_right h]
-    rfl
-
-/-- The extent or offset of the last of two axes. -/
-theorem Internal.pair2_last {α : Sort u} (y x : α) : AccessPattern.pair2 y x (Fin.last 1) = x := rfl
-
-/-- The extent or offset of the first of two axes. -/
-theorem Internal.pair2_first {α : Sort u} (y x : α) : AccessPattern.pair2 y x (Fin.last 0).castSucc = y := rfl
-
-/-- The grid shift on row-major positions with two axes, unfolded. -/
-theorem Internal.shiftOkZ_pair (ny nx my mx dy dx g : Int) :
-    shiftOkZ (AccessPattern.pair2 ny nx) (AccessPattern.pair2 my mx) (AccessPattern.pair2 dy dx) g
-      = ((decide (0 ≤ g.tmod nx + dx) && decide (g.tmod nx + dx < mx)) &&
-          ((decide (0 ≤ (g.tdiv nx).tmod ny + dy) && decide ((g.tdiv nx).tmod ny + dy < my)) && true)) := rfl
-
-/-- The position of the shifted point with two axes, unfolded. -/
-theorem Internal.shiftValZ_pair (ny nx my mx dy dx g : Int) :
-    shiftValZ (AccessPattern.pair2 ny nx) (AccessPattern.pair2 my mx) (AccessPattern.pair2 dy dx) g
-      = (0 * my + ((g.tdiv nx).tmod ny + dy)) * mx + (g.tmod nx + dx) := rfl
-
-/-- The shifted point of a grid with two axes exists when both indices are inside, and then its position is the
-row-major position of the point. -/
-theorem Internal.shift_pair (ny nx my mx : Nat) (dy dx : Int) (i : Fin ny × Fin nx) :
-    (shiftOkZ (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-        (AccessPattern.pair2 dy dx) (encPt nx i : Int) = true ↔
-      (0 ≤ (i.1.val : Int) + dy ∧ (i.1.val : Int) + dy < my) ∧ (0 ≤ (i.2.val : Int) + dx ∧ (i.2.val : Int) + dx < mx)) ∧
-    shiftValZ (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-        (AccessPattern.pair2 dy dx) (encPt nx i : Int)
-      = ((i.1.val : Int) + dy) * mx + ((i.2.val : Int) + dx) := by
-  have e1 := Internal.tmod_mul_add i.1.val nx i.2.val i.2.isLt
-  have e2 := Internal.tdiv_mul_add i.1.val nx i.2.val i.2.isLt
-  have e3 : (i.1.val : Int).tmod (ny : Int) = (i.1.val : Int) := by
-    rw [Int.tmod_eq_emod_of_nonneg (Int.natCast_nonneg _)]
-    exact Int.emod_eq_of_lt (Int.natCast_nonneg _) (by exact_mod_cast i.1.isLt)
-  rw [Internal.shiftOkZ_pair, Internal.shiftValZ_pair]
-  simp only [encPt, e1, e2, e3, Bool.and_true, Bool.and_eq_true, decide_eq_true_eq, Int.zero_mul, Int.zero_add]
-  exact ⟨⟨fun h => ⟨h.2, h.1⟩, fun h => ⟨h.2, h.1⟩⟩, trivial⟩
-
-/-- **The grid shift on row-major positions, two axes, is the grid shift on points**, encoded. -/
-theorem Internal.shiftFlatN_pair (ny nx my mx : Nat) (dy dx : Int) (i : Fin ny × Fin nx) :
-    shiftFlatN (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-        (AccessPattern.pair2 dy dx) (encPt nx i : Int)
-      = encSrc (encPt mx) (shiftPt my mx dy dx i.1.val i.2.val) := by
-  obtain ⟨hok, hval⟩ := Internal.shift_pair ny nx my mx dy dx i
-  unfold shiftFlatN shiftPt shift1
-  by_cases hy : 0 ≤ (i.1.val : Int) + dy ∧ (i.1.val : Int) + dy < my
-  · by_cases hx : 0 ≤ (i.2.val : Int) + dx ∧ (i.2.val : Int) + dx < mx
-    · rw [ite_eq_left ⟨Int.natCast_nonneg _, hok.mpr ⟨hy, hx⟩⟩, hval, dite_eq_left hy, dite_eq_left hx]
-      simp only [Option.bind_some, Option.map_some, encSrc, encPt]
-      push_cast
-      rw [Int.toNat_of_nonneg hy.1, Int.toNat_of_nonneg hx.1]
-    · rw [ite_eq_right fun h => hx (hok.mp h.2).2, dite_eq_left hy, dite_eq_right hx]
-      rfl
-  · rw [ite_eq_right fun h => hy (hok.mp h.2).1, dite_eq_right hy]
-    rfl
-
-/-- **The backward form, two axes**: the position in a slot buffer of the shifted point with the slot `k`. -/
-theorem Internal.shiftSlot_pair (ny nx my mx : Nat) (dy dx : Int) (i : Fin ny × Fin nx) (s k : Nat) :
-    (if 0 ≤ (encPt nx i : Int) ∧
-        shiftOkZ (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-          (AccessPattern.pair2 dy dx) (encPt nx i : Int) = true
-      then shiftValZ (AccessPattern.pair2 (ny : Int) (nx : Int)) (AccessPattern.pair2 (my : Int) (mx : Int))
-          (AccessPattern.pair2 dy dx) (encPt nx i : Int) * (s : Int) + (k : Int)
-      else -1)
-      = encSlot (encPt mx) s ((shiftPt my mx dy dx i.1.val i.2.val).map fun j => (j, k)) := by
-  obtain ⟨hok, hval⟩ := Internal.shift_pair ny nx my mx dy dx i
-  unfold shiftPt shift1
-  by_cases hy : 0 ≤ (i.1.val : Int) + dy ∧ (i.1.val : Int) + dy < my
-  · by_cases hx : 0 ≤ (i.2.val : Int) + dx ∧ (i.2.val : Int) + dx < mx
-    · rw [ite_eq_left ⟨Int.natCast_nonneg _, hok.mpr ⟨hy, hx⟩⟩, hval, dite_eq_left hy, dite_eq_left hx]
-      simp only [Option.bind_some, Option.map_some, encSlot, encPt]
-      push_cast
-      rw [Int.toNat_of_nonneg hy.1, Int.toNat_of_nonneg hx.1]
-    · rw [ite_eq_right fun h => hx (hok.mp h.2).2, dite_eq_left hy, dite_eq_right hx]
-      rfl
-  · rw [ite_eq_right fun h => hy (hok.mp h.2).1, dite_eq_right hy]
     rfl
 
 /-- The selection of an entry of a connectivity: the entry when it is a source, else `-1`. -/
@@ -421,75 +346,6 @@ theorem Internal.shiftN_computes {d : Nat} (nE mE : Fin d → IntExpr S) (s : Na
     simp only [Expr.eval, Cmp.evalInt, IBin.eval, Expr.Internal.eval_shiftOk, Expr.Internal.eval_shiftVal, ho, hj,
       hk, funext fun a => hn a ρ, funext fun a => hm a ρ]
     cases hh : Rel.shiftOkZ (fun a => (m a : Int)) (fun a => (n a : Int)) (fun a => -off k' a) (Rel.encN m j : Int) <;>
-      simp
-
-/-- The values of a pair of expressions are the pair of the values. -/
-theorem Internal.eval_pair2 (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) (y x : IntExpr S) (vy vx : Int)
-    (hy : (y (Γ := Γ)).eval c ρ = vy) (hx : (x (Γ := Γ)).eval c ρ = vx) :
-    (fun a : Fin 2 => (pair2 (α := IntExpr S) y x a (Γ := Γ)).eval c ρ) = pair2 vy vx := by
-  funext a
-  match a with
-  | ⟨0, _⟩ => exact hy
-  | ⟨1, _⟩ => exact hx
-
-/-- The grid shift pattern with two axes computes `Rel.shift2`, when the extents and the offsets evaluate to
-those of the relation. -/
-theorem Internal.shift2_computes (nyE nxE myE mxE : IntExpr S) (s : Nat) (dyE dxE : Fin s → IntExpr S)
-    (ny nx my mx : Nat) (off : Nat → Int × Int) (c : Ctx R S)
-    (hny : ∀ {Γ : List Ty} (ρ : Env R Γ), (nyE (Γ := Γ)).eval c ρ = (ny : Int))
-    (hnx : ∀ {Γ : List Ty} (ρ : Env R Γ), (nxE (Γ := Γ)).eval c ρ = (nx : Int))
-    (hmy : ∀ {Γ : List Ty} (ρ : Env R Γ), (myE (Γ := Γ)).eval c ρ = (my : Int))
-    (hmx : ∀ {Γ : List Ty} (ρ : Env R Γ), (mxE (Γ := Γ)).eval c ρ = (mx : Int))
-    (hdy : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dyE q (Γ := Γ)).eval c ρ = (off q.val).1)
-    (hdx : ∀ (q : Fin s) {Γ : List Ty} (ρ : Env R Γ), (dxE q (Γ := Γ)).eval c ρ = (off q.val).2) :
-    (shift2 nyE nxE myE mxE s dyE dxE).Computes (Rel.shift2 ny nx my mx s off) (Rel.encPt nx) (Rel.encPt mx) c where
-  transposed := Rel.Lemmas.shift2_transposed ny nx my mx s off
-  fcount_le _ := Nat.le_refl s
-  eval_fcount _ _ _ _ := rfl
-  eval_fwd {Γ} ρ ie ke i k hi hk hlt := by
-    have hlt' : k < s := hlt
-    have ho : (fun a : Fin 2 => (Expr.slotCase s (fun q => pair2 (α := IntExpr S) (dyE q) (dxE q) a (Γ := Γ)) ke).eval c ρ)
-        = pair2 (off k).1 (off k).2 := by
-      funext a
-      rw [Expr.Internal.eval_slotCase c ρ s _ ke ⟨k, hlt'⟩ hk]
-      exact congrFun (Internal.eval_pair2 c ρ _ _ _ _ (hdy ⟨k, hlt'⟩ ρ) (hdx ⟨k, hlt'⟩ ρ)) a
-    show (Expr.shiftFlatN (fun a => pair2 (α := IntExpr S) nyE nxE a) (fun a => pair2 (α := IntExpr S) myE mxE a)
-        (fun a => Expr.slotCase s (fun q => pair2 (α := IntExpr S) (dyE q) (dxE q) a) ke) ie).eval c ρ
-      = Rel.encSrc (Rel.encPt mx) (Rel.shiftPt my mx (off k).1 (off k).2 i.1.val i.2.val)
-    rw [Expr.Internal.eval_shiftFlatN, ho, hi, Internal.eval_pair2 c ρ _ _ _ _ (hny ρ) (hnx ρ),
-      Internal.eval_pair2 c ρ _ _ _ _ (hmy ρ) (hmx ρ)]
-    exact Rel.Internal.shiftFlatN_pair ny nx my mx (off k).1 (off k).2 i
-  eval_bcount _ _ _ _ := rfl
-  eval_bwd {Γ} ρ je ke j k' hj hk hlt := by
-    have hlt' : k' < s := hlt
-    have ho : (fun a : Fin 2 =>
-        -(Expr.slotCase s (fun q => pair2 (α := IntExpr S) (dyE q) (dxE q) a (Γ := Γ)) ke).eval c ρ)
-        = pair2 (-(off k').1) (-(off k').2) := by
-      funext a
-      rw [Expr.Internal.eval_slotCase c ρ s _ ke ⟨k', hlt'⟩ hk,
-        congrFun (Internal.eval_pair2 c ρ _ _ _ _ (hdy ⟨k', hlt'⟩ ρ) (hdx ⟨k', hlt'⟩ ρ)) a]
-      match a with
-      | ⟨0, _⟩ => rfl
-      | ⟨1, _⟩ => rfl
-    have key := Rel.Internal.shiftSlot_pair my mx ny nx (-(off k').1) (-(off k').2) j s k'
-    show (Expr.select
-        (.and (.icmp .le (.litInt 0) je)
-          (Expr.shiftOk (fun a => pair2 (α := IntExpr S) myE mxE a) (fun a => pair2 (α := IntExpr S) nyE nxE a)
-            (fun a => .ineg (Expr.slotCase s (fun q => pair2 (α := IntExpr S) (dyE q) (dxE q) a) ke)) je))
-        (.ibin .add
-          (.ibin .mul
-            (Expr.shiftVal (fun a => pair2 (α := IntExpr S) myE mxE a) (fun a => pair2 (α := IntExpr S) nyE nxE a)
-              (fun a => .ineg (Expr.slotCase s (fun q => pair2 (α := IntExpr S) (dyE q) (dxE q) a) ke)) je)
-            (.litInt (s : Int)))
-          ke)
-        (.litInt (-1))).eval c ρ
-      = Rel.encSlot (Rel.encPt nx) s
-          ((Rel.shiftPt ny nx (-(off k').1) (-(off k').2) j.1.val j.2.val).map fun i => (i, k'))
-    rw [← key]
-    simp only [Expr.eval, Cmp.evalInt, IBin.eval, Expr.Internal.eval_shiftOk, Expr.Internal.eval_shiftVal, ho, hj,
-      hk, Internal.eval_pair2 c ρ _ _ _ _ (hny ρ) (hnx ρ), Internal.eval_pair2 c ρ _ _ _ _ (hmy ρ) (hmx ρ)]
-    cases hh : Rel.shiftOkZ (pair2 (my : Int) (mx : Int)) (pair2 (ny : Int) (nx : Int))
-        (pair2 (-(off k').1) (-(off k').2)) (Rel.encPt mx j : Int) <;>
       simp
 
 /-- The table pattern computes `Rel.table` of the contents of its three buffers, when they pass the check and

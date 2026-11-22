@@ -27,26 +27,26 @@ per output element, a fixed order of additions, nothing checked at a launch.
 
 Instances:
 
-* `Rel.shiftN`, `Rel.shift2`: a stencil on a grid, slot `k` reads at the constant offset `off k`, nothing outside
-  the extents (the grids of the two sides may have different extents: nodes and cells). The backward enumeration
-  is the shift by `-off k`; no index array exists. `shiftN` is any number of axes.
+* `Rel.shiftN`: a stencil on a grid with any number of axes, slot `k` reads at the constant offset `off k`, nothing
+  outside the extents (the grids of the two sides may have different extents: nodes and cells). The backward
+  enumeration is the shift by `-off k`; no index array exists. `Rel.shift2` is its case of two axes, with the
+  points as pairs (`Rel.relabel` along `Rel.pairEquiv`).
 * `Rel.table`: an explicit table (`conn`, a row of `s` slots per destination) with its transpose in CSR form
   (`ptr`, `items`). The law is a decidable property of the three arrays (`Rel.TableOk`, `Rel.Lemmas.table_transposed`),
   checked once when the table is built (`Table.transpose`, `Table.check`).
 
-The kernel side of the grid shift is the kernel function `shiftIdx` (specification `shiftFlat`): the row-major
-position of the shifted index, or `-1` for nothing; a load at `-1` is zero.
+The kernel side of the grid shift is `Expr.shiftFlatN` (`Scatter/AccessPattern.lean`): the row-major position of
+the shifted index, or `-1` for nothing; a load at `-1` is zero. For kernels written in the notation the two-axis
+form is the kernel function `shiftIdx` (specification `Rel.shiftFlat`). Proof obligation kept here:
+`Rel.Lemmas.cond_and5`, which the proof of `shiftIdx` uses.
 
 The theorems are in `Scatter/RelationLemmas.lean`, in the namespaces `Rel.Lemmas` (with `Rel.Lemmas.Transposed`,
-`Rel.Lemmas.TableOk`), `Table.Lemmas` and `NumLean.KernelLang.Lemmas`. Proof obligation kept here: `Rel.Lemmas.cond_and5`,
-which the proof of the kernel function `shiftIdx` uses.
+`Rel.Lemmas.TableOk`), `Table.Lemmas` and `NumLean.KernelLang.Lemmas`.
 -/
 
 @[expose] public section
 
 namespace NumLean.KernelLang
-
-set_option linter.deprecated false
 
 /-- A relation between destinations `I` and sources `J`, enumerated from both sides. -/
 structure Rel (I J : Type) where
@@ -61,7 +61,7 @@ structure Rel (I J : Type) where
 
 namespace Rel
 
-variable {I J : Type}
+variable {I J I' J' : Type}
 
 /-- **The transposition law**: the backward enumeration of `j` lists exactly the forward pairs `(i, k)` with
 `fwd i k = some j`, each once. -/
@@ -103,10 +103,6 @@ def ofSlots (s : Nat) (f : Nat → I → Option J) (g : Nat → J → Option I) 
 
 /-! ### The grid shift -/
 
-/-- One axis: the index `i + off` of an axis with `m` points, or nothing outside. -/
-def shift1 (m : Nat) (off : Int) (i : Nat) : Option (Fin m) :=
-  if h : 0 ≤ (i : Int) + off ∧ (i : Int) + off < m then some ⟨((i : Int) + off).toNat, by omega⟩ else none
-
 /-- Any number of axes: the multi-index `i + off` in the grid with the extents `m`, or nothing when it is outside
 on some axis. -/
 def shiftAxes {d : Nat} (m : Fin d → Nat) (off : Fin d → Int) (i : Fin d → Nat) : Option ((a : Fin d) → Fin (m a)) :=
@@ -121,15 +117,36 @@ def shiftN {d : Nat} (n m : Fin d → Nat) (s : Nat) (off : Nat → Fin d → In
     Rel ((a : Fin d) → Fin (n a)) ((a : Fin d) → Fin (m a)) :=
   ofSlots s (fun k i => shiftAxes m (off k) fun a => (i a).val) (fun k j => shiftAxes n (fun a => -off k a) fun a => (j a).val)
 
-/-- Two axes: the point `(iy + dy, ix + dx)` of the grid `my x mx`, or nothing outside. -/
-def shiftPt (my mx : Nat) (dy dx : Int) (iy ix : Nat) : Option (Fin my × Fin mx) :=
-  (shift1 my dy iy).bind fun jy => (shift1 mx dx ix).map fun jx => (jy, jx)
+/-- **The relation with its items and sources renamed** along two equivalences. -/
+def relabel (r : Rel I' J') (eI : I ≃ I') (eJ : J ≃ J') : Rel I J where
+  fcount i := r.fcount (eI i)
+  fwd i k := (r.fwd (eI i) k).map eJ.symm
+  bcount j := r.bcount (eJ j)
+  bwd j k := (r.bwd (eJ j) k).map fun p => (eI.symm p.1, p.2)
+
+/-- The two extents or offsets of a grid with two axes, as a family over the axes. -/
+def pair2 {α : Type _} (y x : α) : Fin 2 → α
+  | ⟨0, _⟩ => y
+  | ⟨_ + 1, _⟩ => x
+
+/-- A point of a grid with two axes as a multi-index. -/
+def pairEquiv (ny nx : Nat) : Fin ny × Fin nx ≃ ((a : Fin 2) → Fin (pair2 ny nx a)) where
+  toFun i
+    | ⟨0, _⟩ => i.1
+    | ⟨_ + 1, _⟩ => i.2
+  invFun f := (f ⟨0, by omega⟩, f ⟨1, by omega⟩)
+  left_inv _ := rfl
+  right_inv f := funext fun a =>
+    match a with
+    | ⟨0, _⟩ => rfl
+    | ⟨1, _⟩ => rfl
 
 /-- **The stencil on a grid with two axes**, over the index type of NumLean's `R^[ny, nx]`: slot `k` of the node
-`(iy, ix)` reads `(iy + (off k).1, ix + (off k).2)` of the grid `my x mx`. -/
+`(iy, ix)` reads `(iy + (off k).1, ix + (off k).2)` of the grid `my x mx`. It is `shiftN` with two axes, with the
+points as pairs (`pairEquiv`). -/
 def shift2 (ny nx my mx : Nat) (s : Nat) (off : Nat → Int × Int) : Rel (Fin ny × Fin nx) (Fin my × Fin mx) :=
-  ofSlots s (fun k i => shiftPt my mx (off k).1 (off k).2 i.1.val i.2.val)
-    (fun k j => shiftPt ny nx (-(off k).1) (-(off k).2) j.1.val j.2.val)
+  (shiftN (pair2 ny nx) (pair2 my mx) s fun k => pair2 (off k).1 (off k).2).relabel (pairEquiv ny nx)
+    (pairEquiv my mx)
 
 /-! ### The explicit table -/
 
@@ -171,20 +188,16 @@ instance (m s n : Nat) (conn ptr items : Nat → Int) : Decidable (TableOk m s n
 
 end Rel
 
-/-! ### The kernel side of the grid shift -/
+/-! ### The kernel side of the grid shift, two axes -/
 
 /-- The grid shift on row-major positions: `g` is a position in a grid with rows of `nx` points; the result is the
 position of the point at the offset `(dy, dx)` in the grid `my x mx`, or `-1` when that point is outside (or when
-`g` is itself negative: nothing stays nothing). -/
+`g` is itself negative: nothing stays nothing). The two-axis case of `Rel.shiftFlatN` (`Scatter/AccessPattern.lean`)
+without the extent of the first axis of the grid of `g`, as the specification of the kernel function `shiftIdx`. -/
 def Rel.shiftFlat (g nx my mx dy dx : Int) : Int :=
   if 0 ≤ g ∧ 0 ≤ g.tdiv nx + dy ∧ g.tdiv nx + dy < my ∧ 0 ≤ g.tmod nx + dx ∧ g.tmod nx + dx < mx then
     (g.tdiv nx + dy) * mx + (g.tmod nx + dx)
   else -1
-
-/-- An optional point of a grid `my x mx` as a row-major position: `-1` for nothing. -/
-def Rel.enc2 {my mx : Nat} : Option (Fin my × Fin mx) → Int
-  | some j => ((j.1.val * mx + j.2.val : Nat) : Int)
-  | none => -1
 
 /-- Proof obligation of the kernel function `shiftIdx` (its field `correct`): five nested conditionals with one
 `else` value are one conditional on the conjunction. -/
@@ -194,9 +207,9 @@ theorem Rel.Lemmas.cond_and5 {α : Type} (a b c d e : Prop) [Decidable a] [Decid
       = if a ∧ b ∧ c ∧ d ∧ e then x else y := by
   by_cases a <;> by_cases b <;> by_cases c <;> by_cases d <;> by_cases e <;> simp [*]
 
-/-- **The grid shift in a kernel**: `shiftIdx(g, nx, my, mx, dy, dx)` is the row-major position of the neighbour of
-`g` at the offset `(dy, dx)`, or `-1` (a load there is zero). The forward enumeration of the stencil relation is
-`shiftIdx(i, nx, my, mx, dy, dx)`, the backward one `shiftIdx(j, mx, ny, nx, -dy, -dx)`. -/
+/-- **The grid shift in a kernel written in the notation**: `shiftIdx(g, nx, my, mx, dy, dx)` is the row-major
+position of the neighbour of `g` at the offset `(dy, dx)`, or `-1` (a load there is zero). The forward enumeration
+of `Rel.shift2` is `shiftIdx(i, nx, my, mx, dy, dx)`, the backward one `shiftIdx(j, mx, ny, nx, -dy, -dx)`. -/
 kernel_fn shiftIdx (g nx my mx dy dx : int) : int where
   spec := Rel.shiftFlat g nx my mx dy dx
   impl :=
@@ -225,24 +238,26 @@ structure Table where
 
 namespace Table
 
-/-- **The builder of the transpose**: a stable counting sort of the positions of `conn` by their entry. The items
-of a source come in increasing position, so the order of the additions of a gather over them is fixed. -/
-def transpose (m s n : Nat) (conn : Array Int32) : Table := Id.run do
-  let entry (p : Nat) : Option Nat :=
-    let v := (conn.getD p (-1)).toInt
-    if 0 ≤ v ∧ v < n then some v.toNat else none
-  let mut ptr : Array Nat := Array.replicate (n + 1) 0
-  for p in [0:m * s] do
-    if let some j := entry p then ptr := ptr.modify (j + 1) (· + 1)
-  for j in [0:n] do
-    ptr := ptr.modify (j + 1) (· + ptr[j]!)
-  let mut next := ptr
-  let mut items : Array Int32 := Array.replicate ptr[n]! 0
-  for p in [0:m * s] do
-    if let some j := entry p then
-      items := items.set! next[j]! (Int32.ofNat p)
-      next := next.modify j (· + 1)
-  return { m, s, n, conn, ptr := ptr.map Int32.ofNat, items }
+/-- **The builder of the transpose**: the stable bucketing of the positions of `conn` by their entry
+(`Tensor.bucket?`, a counting sort with a proof of its certificate), an entry outside `[0, n)` in an extra last
+bucket. The items of a source come in increasing position, so the order of the additions of a gather over them is
+fixed; the pointer is the offsets of the first `n` buckets, the items their sorted positions. -/
+def transpose (m s n : Nat) (conn : Array Int32) : Table :=
+  let key (p : Fin (m * s)) : Nat :=
+    let v := (conn.getD p.val (-1)).toInt
+    if 0 ≤ v ∧ v < n then v.toNat else n
+  let keys := IndexArray.ofFn (n + 1) key fun p => by
+    simp only [key]
+    split <;> omega
+  match NumLean.Tensor.bucket? (n + 1) keys with
+  | some b =>
+    let at? (x : IndexArray (n + 1 + 1)) (j : Nat) : Nat := if h : j < n + 1 + 1 then x[j] else 0
+    let ptr : Array Nat := Array.ofFn fun j : Fin (n + 1) => at? b.offsets.table j.val
+    let items : Array Int32 := Array.ofFn fun q : Fin (ptr.getD n 0) =>
+      if h : q.val < m * s then Int32.ofNat b.permutation[q.val] else 0
+    { m, s, n, conn, ptr := ptr.map Int32.ofNat, items }
+  -- every key is below `n + 1`: the bucketing exists
+  | none => { m, s, n, conn, ptr := Array.replicate (n + 1) 0, items := #[] }
 
 /-- The relation of the table. -/
 def rel (t : Table) : Rel (Fin t.m) (Fin t.n) :=
@@ -303,13 +318,6 @@ types, numbered by `IndexType.toFin`. `Rel.relabel` moves a relation along two e
 namespace Rel
 
 variable {I J I' J' : Type}
-
-/-- **The relation with its items and sources renamed** along two equivalences. -/
-def relabel (r : Rel I' J') (eI : I ≃ I') (eJ : J ≃ J') : Rel I J where
-  fcount i := r.fcount (eI i)
-  fwd i k := (r.fwd (eI i) k).map eJ.symm
-  bcount j := r.bcount (eJ j)
-  bwd j k := (r.bwd (eJ j) k).map fun p => (eI.symm p.1, p.2)
 
 /-- A point of a line as the multi-index of a grid with one axis. -/
 def lineEquiv (n : Nat) : Fin n ≃ ((a : Fin 1) → Fin ((fun _ : Fin 1 => n) a)) where

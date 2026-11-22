@@ -73,7 +73,7 @@ theorem Internal.tensorScatterAddAt_eq_fold {m n : Nat} (src : R^[n]) (srcMap : 
             dot (dig ((scatterAxes srcMap dstMap).map (·.1)) e) (strides (scatterAxes srcMap dstMap) 0))
           else acc) dst[d] := by
   unfold Vector.tensorScatterAddAt
-  rw [LawfulFold.fold_eq_foldl, Internal.prod_scatterAxes, ← Lemmas.entries_rowMajorIndex shape, List.foldl_map]
+  rw [LawfulFold.fold_eq_foldl, Internal.prod_scatterAxes, ← HTuple.Lemmas.entries_rowMajorIndex shape, List.foldl_map]
   have hd0 : dst.toVector[d] = dst[d] := Tensor.Lemmas.getElem_toVector dst d.1 d.2
   rw [hd0]
   refine ScatterAdd.Internal.foldl_congr' _ _ _ _ fun acc x _ => ?_

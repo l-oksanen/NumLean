@@ -123,8 +123,7 @@ def shiftValZ : {d : Nat} → (n m off : Fin d → Int) → Int → Int
 
 /-- **The grid shift on row-major positions, any number of axes**: the position in the grid with the extents `m`
 of the point at the offset `off` from the point at the position `g` of the grid with the extents `n`, or `-1`
-when that point is outside (or when `g` is negative: nothing stays nothing). `Rel.shiftFlat` is the case of two
-axes. -/
+when that point is outside (or when `g` is negative: nothing stays nothing). -/
 def shiftFlatN {d : Nat} (n m off : Fin d → Int) (g : Int) : Int :=
   if 0 ≤ g ∧ shiftOkZ n m off g = true then shiftValZ n m off g else -1
 
@@ -267,16 +266,11 @@ def shiftN {d : Nat} (n m : Fin d → IntExpr S) (s : Nat) (off : Fin s → Fin 
         k)
       (.litInt (-1))
 
-/-- The two extents or offsets of a grid with two axes, as a family over the axes. -/
-def pair2 {α : Sort u} (y x : α) : Fin 2 → α
-  | ⟨0, _⟩ => y
-  | ⟨_ + 1, _⟩ => x
-
 /-- **The grid shift, two axes** (`Rel.shift2`): the case of `shiftN` for the grids `ny x nx` and `my x mx` and
 the offsets `(dy k, dx k)` of the slots. -/
 def shift2 (ny nx my mx : IntExpr S) (s : Nat) (dy dx : Fin s → IntExpr S) : AccessPattern S :=
-  shiftN (d := 2) (pair2 (α := IntExpr S) ny nx) (pair2 (α := IntExpr S) my mx) s
-    (fun k => pair2 (α := IntExpr S) (dy k) (dx k))
+  shiftN (d := 2) (Rel.pair2 (α := IntExpr S) ny nx) (Rel.pair2 (α := IntExpr S) my mx) s
+    (fun k => Rel.pair2 (α := IntExpr S) (dy k) (dx k))
 
 /-- **A table** (`Rel.table`) in three buffers of integers: `conn` holds the source of slot `k < s` of the item
 `i` at `i * s + k` (anything outside `[0, n)` is nothing), and its transpose is in CSR form: the backward slots
