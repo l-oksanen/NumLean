@@ -555,7 +555,7 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
         let bv ← mkVar ec.bufTys b
         let ir := mkApp5 (mkConst ``Expr.load) ec.S (listTy sc.tys) tyReal bv eo
         let lhs ← mkAppM ``Bufs.get #[bv, ← mkAppM ``Ctx.bufs #[ec.c]]
-        let ab ← mkAppM ``AnyBuf.ofTensor #[x]
+        let ab ← mkAppM ``AnyBuf.ofTensor #[← mkAppM ``flatT #[x]]
         let view ← mkAppM ``AnyBuf.view #[ab]
         let hb := hint (← mkEqRefl view) (← mkEq lhs view)
         let pf ← mkAppOptM ``Lemmas.load #[none, none, none, none, ec.S, listTy sc.tys, ec.c, sc.ρ, none, none, none, none,
@@ -618,6 +618,9 @@ def mkTuple (tys : List Lean.Expr) (xs : List Lean.Expr) : MetaM Lean.Expr := do
 inputs, and the proof of the field `evalAt_eq`. -/
 structure Result where
   args : Array Lean.Expr
+  /-- The captured values of the parameters and the captured tensors, in order. -/
+  paramVals : Array Lean.Expr
+  bufVals : Array Lean.Expr
   kernel : Lean.Expr
   params : Lean.Expr
   ins : Lean.Expr
@@ -626,11 +629,11 @@ structure Result where
 /-- **`compile_ofFn`** on the goal `OfFnKernel R f`: the translation, not yet assigned. -/
 def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
   let ty ← whnfR (← instantiateMVars (← goal.getType))
-  unless ty.isAppOfArity ``OfFnKernel 14 do
+  unless ty.isAppOfArity ``OfFnKernel 15 do
     throwError "compile_ofFn: the goal is not `OfFnKernel R f`:{indentExpr ty}"
   let args := ty.getAppArgs
   let R := args[0]!; let Rt := args[3]!; let instST := args[4]!
-  let J := args[7]!; let sh := args[11]!; let f := args[13]!
+  let J := args[8]!; let sh := args[12]!; let f := args[14]!
   let jName := match f with | .lam n .. => n | _ => `j
   withLocalDeclD jName J fun j => do
     let body := (mkApp f j).headBeta
@@ -646,7 +649,7 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let S := mkApp3 (mkConst ``Sig.mk) (listTy paramTys) (listTy bufTys) (listTy [])
     let denote (τ : Lean.Expr) := mkApp4 (mkConst ``Ty.denote) R Rt instST τ
     let params ← mkTuple (paramTys.map denote) (st.params.toList.map (·.val))
-    let abs ← st.bufs.toList.mapM fun x => mkAppM ``AnyBuf.ofTensor #[x]
+    let abs ← st.bufs.toList.mapM fun x => do mkAppM ``AnyBuf.ofTensor #[← mkAppM ``flatT #[x]]
     let anyTys ← abs.mapM inferType
     let ins ← mkTuple anyTys abs
     let views ← mkAppM ``Ins.views #[listTy bufTys, ins]
@@ -661,7 +664,7 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let evalAt ← mkAppM ``ElemKernel.evalAt #[kernel, params, views, gid, odims]
     let pf := hint pf (← mkEq evalAt (mkApp f j))
     let pfAll ← mkLambdaFVars #[j] pf
-    return { args, kernel, params, ins, evalAtEq := pfAll }
+    return { args, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins, evalAtEq := pfAll }
 
 end
 

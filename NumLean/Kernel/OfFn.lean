@@ -1,7 +1,6 @@
 module
 
 public import NumLean.Kernel.Run.ElemKernel
-public import NumLean.Kernel.Host.Front
 
 /-!
 # `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
@@ -47,7 +46,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, and the proof
 that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`. -/
 structure OfFnKernel (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {J : Type} {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {J : Type} {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
     [TensorIndexType J nJ q sh] (f : J → R) : Type 2 where
   /-- The kernel. -/
   kernel : ElemKernel .real
@@ -58,9 +57,11 @@ structure OfFnKernel (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape 
   /-- The work item `j` computes `f j`. -/
   evalAt_eq : ∀ j : J,
     kernel.evalAt params (Ins.views kernel.sig.bufs ins) (IndexType.toFin j).val sh.toList = f j
-  /-- The kernel compiled to C on the host, when the scalar is `Float32` or `Float64` (`@[kernel_extern]` on a
-  constant that `compile_ofFn` declares). -/
-  host : Option (Host.Code kernel.toKernel R) := none
+  /-- **The launch**: by default `kernel.run` through `KernelOps R`. At `Float32` and `Float64`, `compile_ofFn`
+  writes here the launch of the compiled C on the operands themselves (`X.launch64` of `@[kernel_extern]`). -/
+  result : Tensor R J := kernel.run params ins J
+  /-- The launch is the launch of the kernel. -/
+  result_eq : result = kernel.run params ins J := by rfl
 
 end NumLean.KernelLang
 
@@ -72,10 +73,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] {J : Type} {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh]
 
 /-- **`Tensor.ofFn f` as one kernel launch** (`Tensor.Lemmas.ofFnK_eq`): the kernel is translated from the body of
-`f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J` through `KernelOps R`. -/
-def ofFnK [KernelOps R] (f : J → R) (c : OfFnKernel R f := by compile_ofFn) : Tensor R J :=
-  match c.host with
-  | some h => c.kernel.runHost h c.params c.ins J
-  | none => c.kernel.run c.params c.ins J
+`f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J`. Inlined, so that a caller
+builds only what the launch reads (the tuples of the parameters and of the buffers are dead code when the launch
+is the compiled one). -/
+@[inline] def ofFnK [KernelOps R] (f : J → R) (c : OfFnKernel R f := by compile_ofFn) : Tensor R J :=
+  c.result
 
 end NumLean.Tensor

@@ -2,7 +2,6 @@ module
 
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.Run.ElemKernelLemmas
-public import NumLean.Kernel.Host.FrontLemmas
 
 /-!
 # `Tensor.ofFnK` is `Tensor.ofFn`
@@ -22,12 +21,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`Tensor.ofFnK f` is `Tensor.ofFn f`.** -/
 theorem Lemmas.ofFnK_eq [KernelOps R] (f : J → R) (c : OfFnKernel R f) : ofFnK f c = ofFn f := by
-  have h : ofFnK f c = c.kernel.run c.params c.ins J := by
-    unfold ofFnK
-    cases c.host with
-    | none => rfl
-    | some h => exact ElemKernel.Lemmas.runHost_eq c.kernel h c.params c.ins J
-  rw [h]
+  rw [show ofFnK f c = c.kernel.run c.params c.ins J from c.result_eq]
   ext j
   rw [Lemmas.getElem_ofFn, ← c.evalAt_eq j]
   exact ElemKernel.Lemmas.getElem_run c.kernel c.params c.ins J j

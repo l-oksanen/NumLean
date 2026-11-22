@@ -131,7 +131,7 @@ theorem Lemmas.cos {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
 /-- **A read of a captured tensor** `x[t]`: the load of its buffer at the flat position of `t`. -/
 theorem Lemmas.load {Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {I : Type} {nI : Nat} {q : Rank}
     {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh] (b : Var S.bufs .real) (x : Tensor R I)
-    (hb : c.bufs.get b = (AnyBuf.ofTensor x).view) {e : Expr S Γ .int} {t : I}
+    (hb : c.bufs.get b = (AnyBuf.ofTensor (flatT x)).view) {e : Expr S Γ .int} {t : I}
     (he : e.eval c ρ = ((toFin t).val : Int)) : (Expr.load b e).eval c ρ = x[t] := by
   show (c.bufs.get b).read (e.eval c ρ) = x[t]
   rw [hb, he, BufView.Lemmas.read_natCast _ _ (toFin t).isLt]
@@ -331,5 +331,33 @@ theorem Lemmas.letMut {σ τ : Ty} {v : Expr S Γ σ} {B : Body S (σ :: Γ) τ}
   rw [hv, hb]
 
 end Steps
+
+/-! ### The launch -/
+
+section Launch
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- The flat output of a launch over the axes of `J` as a tensor over `J` (a view, no copy), as
+`ElemKernel.run` makes it. -/
+@[inline] def ofLaunch (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh]
+    (L : Tensor R (Fin (axesSize sh.toList * Ty.real.outWidth))) : Tensor R J :=
+  L.reindex (J := J) (by
+    show axesSize sh.toList * 1 = nJ
+    rw [Nat.mul_one, Lemmas.axesSize_shape J])
+
+/-- **A launch that computes the reference is the launch of the kernel**: `X.launch64 … = Kernel.evalTensorAt …`
+(`@[kernel_extern]`) gives `ElemKernel.run`. -/
+theorem Lemmas.ofLaunch_eq [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
+    [TensorIndexType J nJ q sh] (L : Tensor R (Fin (axesSize sh.toList * Ty.real.outWidth)))
+    (hL : L = k.toKernel.evalTensorAt params ins sh.toList 0 (Tensor.ofFn fun _ => 0)) :
+    ofLaunch J L = k.run params ins J := by
+  unfold ofLaunch ElemKernel.run ElemKernel.runFlat Kernel.run
+  rw [KernelOps.run_eq, hL]
+  rfl
+
+end Launch
 
 end NumLean.KernelLang.Compile

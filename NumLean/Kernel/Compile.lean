@@ -46,13 +46,26 @@ namespace NumLean.KernelLang
 
 open Lean Meta Elab Lean.Elab.Tactic
 
-/-- At `Float32` or `Float64`, in a declaration: the kernel as a constant compiled by `@[kernel_extern]`, and its
-compiled code. -/
-meta def Compile.hostCode? (R kernel : Lean.Expr) : TermElabM (Option (Lean.Expr × Lean.Expr)) := do
-  let R ← whnfR R
-  let some tag := (if R.isConstOf ``Float then some "64" else if R.isConstOf ``Float32 then some "32" else none)
+/-- The extents of the axes of a launch over `J`: the `n` of its leaves `Fin n`. -/
+meta partial def Compile.extents (J : Lean.Expr) : MetaM (Option (Array Lean.Expr)) := do
+  let J ← whnfR J
+  if J.isAppOfArity ``Prod 2 then
+    let some a ← extents J.appFn!.appArg! | return none
+    let some b ← extents J.appArg! | return none
+    return some (a ++ b)
+  if J.isAppOfArity ``Fin 1 then return some #[J.appArg!]
+  return none
+
+/-- At `Float32` or `Float64`, in a declaration: the kernel declared as a constant `X` and compiled by
+`@[kernel_extern]`, and the launch of its C on the operands, `ofLaunch J (X.launch<p> …)`, with the proof that it
+is `X.run params ins J`. `none` elsewhere, and for a kernel without a launch on its operands. -/
+meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
+  let R := r.args[0]!; let J := r.args[8]!
+  let R' ← whnfR R
+  let some tag := (if R'.isConstOf ``Float then some "64" else if R'.isConstOf ``Float32 then some "32" else none)
     | return none
   let some decl ← Term.getDeclName? | return none
+  let some gs ← Compile.extents J | return none
   -- the text that `@[kernel_extern]` generates names the constant: never a private name
   let decl := privateToUserName decl
   let env ← getEnv
@@ -62,20 +75,44 @@ meta def Compile.hostCode? (R kernel : Lean.Expr) : TermElabM (Option (Lean.Expr
   let type := mkApp (mkConst ``ElemKernel) (mkConst ``Ty.real)
   -- exported with their bodies, as `@[kernel_extern]` needs, whatever the visibility of the declaration
   withExporting do
-    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type kernel (.regular 0) .safe [name]))
+    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type r.kernel (.regular 0) .safe [name]))
     Host.Attr.addKernelExtern name {}
-  return some (mkConst name, mkConst (name ++ Name.mkSimple s!"host{tag}"))
+  let launchName := name ++ Name.mkSimple s!"launch{tag}"
+  unless (← getEnv).contains launchName do return none
+  let X := mkConst name
+  let sh := r.args[12]!
+  let odims ← mkAppM ``HTuple.toList #[sh]
+  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
+  let zero ← mkAppOptM ``Host.Compiled.zeroT #[R, none, none, none, none, m]
+  let xs ← r.bufVals.mapM fun x => mkAppM ``flatT #[x]
+  let launchArgs : Array (Option Lean.Expr) :=
+    r.paramVals.map some ++ r.bufVals.map (fun _ => none) ++ xs.map some ++ gs.map some ++ #[some m, some zero]
+  let L ← mkAppOptM launchName launchArgs
+  let hL ← mkAppOptM (launchName.appendAfter "_eq") launchArgs
+  let params := r.params; let ins := r.ins
+  -- `zeroT` is `Tensor.ofFn fun _ => 0` by definition: the kernel of Lean checks the statement of `ofLaunch_eq`
+  let zeroF := zero
+  let rhs ← mkAppM ``Kernel.evalTensorAt #[← mkAppM ``ElemKernel.toKernel #[X], params, ins, odims, mkNatLit 0, zeroF]
+  let hL := Compile.hint hL (← mkEq L rhs)
+  let a := r.args
+  let result := mkAppN (mkConst ``Compile.ofLaunch) #[a[0]!, a[1]!, a[5]!, a[6]!, a[8]!, a[9]!, a[10]!, a[11]!,
+    a[12]!, a[13]!, L]
+  let resultEq := mkAppN (mkConst ``Compile.Lemmas.ofLaunch_eq)
+    (a.extract 0 8 ++ #[X, params, ins] ++ a.extract 8 14 ++ #[L, hL])
+  return some (X, result, resultEq)
 
 @[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => do
   let goal ← getMainGoal
   let r ← Compile.compileOfFn goal
-  let R := r.args[0]!
-  let (kernel, host) ← match ← Compile.hostCode? R r.kernel with
-    | some (k, c) => pure (k, ← mkAppM ``Option.some #[c])
-    | none => do
-      let ty ← mkAppOptM ``Host.Code #[← mkAppM ``ElemKernel.toKernel #[r.kernel], R, none, none, none, none, none]
-      pure (r.kernel, ← mkAppOptM ``Option.none #[ty])
-  goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.args ++ #[kernel, r.params, r.ins, r.evalAtEq, host]))
+  match ← Compile.hostLaunch? r with
+  | some (X, result, resultEq) =>
+    goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.args ++ #[X, r.params, r.ins, r.evalAtEq, result, resultEq]))
+  | none =>
+    let a := r.args
+    let result := mkAppN (mkConst ``ElemKernel.run) (a.extract 0 8 ++ #[r.kernel, r.params, r.ins] ++ a.extract 8 14)
+    let resultEq ← mkEqRefl result
+    goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.args ++ #[r.kernel, r.params, r.ins, r.evalAtEq, result,
+      resultEq]))
   replaceMainGoal []
 
 end NumLean.KernelLang

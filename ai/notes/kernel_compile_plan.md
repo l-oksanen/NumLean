@@ -62,14 +62,31 @@ median of 31, ns per element; `ofFn` is `Tensor.ofFn` with the same body. Every 
 | any | 1 element | 30 ns | 110–240 ns | |
 
 So: large launches over pair indices gain 3.5–7×; one-dimensional bodies gain little (their `ofFn` is already
-a tight loop; `cell` is dominated by `exp`). **A launch has a fixed cost of about 100–200 ns** (the test of the
-plan, building the parameter tuple and the buffers), which loses below ~10–100 elements.
+a tight loop; `cell` is dominated by `exp`). **A launch had a fixed cost of about 100–200 ns** (the test of the
+plan, building the parameter tuple and the buffers), which lost below ~10–100 elements.
+
+**Fixed cost, 2026-11-22 (second commit).** `OfFnKernel` holds the launch itself (`result`, with
+`result_eq : result = kernel.run params ins J`), and at `Float32`/`Float64` `compile_ofFn` writes there the
+launch of the C on the operands (`X.launch<p>` of `@[kernel_extern]`: the straight-line test and one call; no
+tuple, list or closure), wrapped by `Compile.ofLaunch` (a view as `J`); `Tensor.ofFnK` is `@[inline]`, so the
+tuples of the structure are dead code. The buffers are passed as `AnyBuf.ofTensor (flatT x)`. Same machine:
+
+| case | size | `ofFn` | `ofFnK` before | `ofFnK` now |
+|---|---|---:|---:|---:|
+| any | 1 element | 30 ns | 110–240 ns | 40–60 ns |
+| `det` minor | 4×4 | 4.38 | 10.63 | 3.75 |
+| `det` minor | 11×11 | 2.89 | 1.98 | 0.91 |
+| `2 · A[i, j]` | 3×5 | 4.00 | 11.33 | 4.00 |
+| `2 · A[i, j]` | 64×64 | 2.21 | 0.32 | 0.29 |
+
+Break-even is now about 10–15 elements. What is left of the fixed cost: the straight-line test of the launch
+(the integer bound and the bounds of the loads; both are known from the typed source and could go), the zero
+fill of the fresh output, the call.
 
 ## Next
 
-1. The fixed cost of a launch: measure where it goes; the bounds and widths of an `ofFnK` launch are known from
-   the typed source (every load is in bounds by typing), so most of the run-time test can be dropped. For tiny
-   launches, a Lean-native lowering of the same IR (emitting Lean code with machine-integer index arithmetic).
+1. (Partly done.) The rest of the fixed cost: the run-time test (bounds known by typing), the zero fill. For
+   tiny launches, a Lean-native lowering of the same IR.
 2. Phase 2: reductions (`sum`, `Fin.foldl`, `∑`) as `forRange` with the order of NumLean's sums; natural
    arithmetic of `triIdx`; integer buffers (`LookupMap`); targets: gmm `qTimesX`, kmeans `sqDist`, ht
    `skinStep`/`boneStep`.
