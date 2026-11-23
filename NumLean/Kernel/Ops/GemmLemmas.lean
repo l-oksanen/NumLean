@@ -99,15 +99,15 @@ entries of the operands gathered through their layouts. -/
 theorem getElem_gemmNew {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (wide : Bool) (g : Fin (bs.prod (is.prod js)).numel) :
-    (gemmNew alpha A amap B bmap wide)[g]
+    (tune : DeviceTune) (g : Fin (bs.prod (is.prod js)).numel) :
+    (gemmNew alpha A amap B bmap tune)[g]
       = alpha * Update.fmaSum
           (fun k => (AnyBuf.ofTensor (Layout.gather A amap)).view.read
             (((g.val / (is.numel * js.numel) * (is.numel * ks.numel) + g.val / js.numel % is.numel * ks.numel + k : Nat) : Int)))
           (fun k => (AnyBuf.ofTensor (Layout.gather B bmap)).view.read
             (((g.val / (is.numel * js.numel) * (ks.numel * js.numel) + k * js.numel + g.val % js.numel : Nat) : Int)))
           ks.numel := by
-  rw [Internal.gemmNew_eq alpha A amap B bmap wide]
+  rw [Internal.gemmNew_eq alpha A amap B bmap tune]
   exact Internal.getElem_gemmNewRef alpha A amap B bmap g
 
 section Real
@@ -119,18 +119,18 @@ variable {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ 
 and either width of the tiles. -/
 theorem gemmNew_eq_tensorGemmNew {an bn : Nat} (alpha : ℝ) (A : ℝ^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (wide : Bool := false) :
-    gemmNew alpha A amap B bmap wide = TensorRingOps.tensorGemmNew (Ks := Rs) false false alpha A amap B bmap :=
-  (Internal.gemmNew_eq alpha A amap B bmap wide).trans (Internal.gemmNewRef_eq_tensorGemmNew alpha A amap B bmap)
+    (tune : DeviceTune := {}) :
+    gemmNew alpha A amap B bmap tune = TensorRingOps.tensorGemmNew (Ks := Rs) false false alpha A amap B bmap :=
+  (Internal.gemmNew_eq alpha A amap B bmap tune).trans (Internal.gemmNewRef_eq_tensorGemmNew alpha A amap B bmap)
 
 /-- **Over `ℝ`, `gemm` is NumLean's `tensorGemm`**: for layouts over groups of axes of any rank, any batch, and
 `beta` given or not. -/
 theorem gemm_eq_tensorGemm {an bn cn : Nat} (alpha : ℝ) (beta : Option ℝ) (A : ℝ^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : ℝ^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
-    gemm alpha beta A amap B bmap C cmap hc wide
+    (C : ℝ^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
+    gemm alpha beta A amap B bmap C cmap hc tune
       = TensorRingOps.tensorGemm (Ks := Rs) false false alpha beta A amap B bmap C cmap hc :=
-  (Internal.gemm_eq alpha beta A amap B bmap C cmap hc wide).trans
+  (Internal.gemm_eq alpha beta A amap B bmap C cmap hc tune).trans
     (Internal.gemmRef_eq_tensorGemm alpha beta A amap B bmap C cmap hc)
 
 end Real

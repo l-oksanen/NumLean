@@ -128,9 +128,9 @@ theorem lawfulRoundingTensorRingOpsModel [KernelOps R] (h0 : AddZeroExact R) :
     tensorGer_error_le := gerByEntry_error_le
     tensorGemv_error_le := fun _ => gemvByChunks_error_le h0
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap =>
-      gemm_error_le alpha beta A amap B bmap C cmap hcmap false
+      gemm_error_le alpha beta A amap B bmap C cmap hcmap {}
     tensorGemvNew_error_le := fun _ => gemvNewByChunks_error_le h0
-    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap false }
+    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap {} }
 
 /-- **The rounding laws of the tensor algebra by compiled kernels**: `LawfulRoundingTensorRingOps Rs R` for
 `Host.tensorRingOps T C`, for a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/

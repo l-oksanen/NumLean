@@ -19,6 +19,7 @@ public import NumLean.Kernel.Ring
 public import NumLean.Kernel.Run
 public import NumLean.Kernel.Scatter
 public import NumLean.Kernel.Tuning
+public import NumLean.Kernel.DeviceTune
 
 /-!
 # Kernel: expressions and programs that a backend runs as one kernel

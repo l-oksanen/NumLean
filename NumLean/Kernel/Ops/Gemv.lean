@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.DeviceTune
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
@@ -81,8 +82,8 @@ theorem Lemmas.gemvList_ints {an xn : Nat} (amap : Layout (.prod rows cols) h(an
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The number of lanes of a row of `gemvNewByLanes`** (`2 ^ lg`, `wide`: an 8-byte scalar), measured on the RTX
-5070 Ti (70 compute units; device µs of `gemvLanesAN lg` alone, row-major):
+/-- **The number of lanes of a row of `gemvNewByLanes`** (`2 ^ lg`, `tune`: the device tuning, `DeviceTune`),
+measured on the RTX 5070 Ti (70 compute units; device µs of `gemvLanesAN lg` alone, row-major):
 
 | rows x columns | `Float32` 256 / 64 / 32 lanes | `Float64` 256 / 64 / 32 lanes |
 |---|---|---|
@@ -96,10 +97,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 A row has `256` lanes when there are few rows (their groups are the parallelism), and `64` (`32` for an 8-byte
 scalar, which the device multiplies at a small fraction of the rate) from `512` rows on: then the groups are many,
-and the halving tree of `256` lanes (16 barriers) is most of the time of a short row. A tuning constant of one
-device (`Ops.gemmTileD`). -/
-def gemvLanesD (rows : Nat) (wide : Bool) : Nat :=
-  if 512 ≤ rows then (if wide then 5 else 6) else 8
+and the halving tree of `256` lanes (16 barriers) is most of the time of a short row. The rule reads the device
+tuning: `2 ^ tune.gemvLgSmall` lanes below `tune.gemvRows` rows, else `2 ^ tune.gemvLg` (the defaults `8`, `512`,
+`6`; `DeviceTune.f64`: `5`). -/
+def gemvLanesD (rows : Nat) (tune : DeviceTune) : Nat :=
+  if tune.gemvRows ≤ rows then tune.gemvLg else tune.gemvLgSmall
 
 /-- The launch of `gemvNewByLanes` with `2 ^ lg` lanes per row on the axes `da`, `dx` and the integers `l` of the
 two layouts, into a fresh output. -/
@@ -113,15 +115,15 @@ def gemvNewByLanesWith (lg : Nat) {an xn : Nat} (alpha : R) (A : R^[an]) (amap :
 
 /-- **The fresh product `alpha * A x`, row-major over `rows`, as one launch**: what NumLean's `tensorGemvNew`
 takes. `A` and `x` are read through their layouts, the rows are scaled in the kernel, and the output is fresh;
-`2 ^ lg` lanes per row, `lg = gemvLanesD rows wide` (`wide`: an 8-byte scalar). Every lane is that of the rows of
-`gemvLanesN lg` on the gathered `x`, bit for bit (`Ops.Internal.gemvNewByLanes_eq`). -/
+`2 ^ lg` lanes per row, `lg = gemvLanesD rows tune` (`tune`: the device tuning, `DeviceTune`). Every lane is that of
+the rows of `gemvLanesN lg` on the gathered `x`, bit for bit (`Ops.Internal.gemvNewByLanes_eq`). -/
 def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
-    (xmap : Layout cols h(xn)) (wide : Bool := false) : R^[rows.numel] :=
+    (xmap : Layout cols h(xn)) (tune : DeviceTune := {}) : R^[rows.numel] :=
   let axa := Layout.axes1 amap
   let da := axa.map (·.1)
   let axx := Layout.axes1 xmap
   let dx := axx.map (·.1)
-  gemvNewByLanesWith (gemvLanesD rows.numel wide) alpha A amap x xmap da rfl dx rfl
+  gemvNewByLanesWith (gemvLanesD rows.numel tune) alpha A amap x xmap da rfl dx rfl
     (layoutList da (Layout.offZ amap) (Axes.strides axa 0) ++ layoutList dx (Layout.offZ xmap) (Axes.strides axx 0))
     (Lemmas.gemvList_ints amap xmap)
 
@@ -129,8 +131,8 @@ def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
 product by one launch (`gemvNewByLanes`), then one launch that puts it into `y` through `ymap` (`scatterOpt`). -/
 def gemvByLanes {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective)
-    (wide : Bool := false) : R^[yn] :=
-  scatterOpt beta (gemvNewByLanes alpha A amap x xmap wide) y ymap hy
+    (tune : DeviceTune := {}) : R^[yn] :=
+  scatterOpt beta (gemvNewByLanes alpha A amap x xmap tune) y ymap hy
 
 /-! ## By chunks: the host -/
 

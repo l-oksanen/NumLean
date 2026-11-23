@@ -62,7 +62,7 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
   let alpha : Complex64 := ⟨1.1, 0.7⟩
   let amap : Layout (bs.prod (is.prod ks)) h(an) := if colA then Layout.colMajor _ else Layout.rowMajor _
   let bmap : Layout (bs.prod (ks.prod js)) h(bn) := Layout.rowMajor _
-  let P := cgemmNewLF conjA conjB alpha A amap B bmap wide
+  let P := cgemmNewLF conjA conjB alpha A amap B bmap (if wide then DeviceTune.c64 else DeviceTune.c32)
   let Q : Complex64^[(bs.prod (is.prod js)).numel] := Tensor.ofFn fun e =>
     Cx.ofPair (Cx.mul (Cx.toPair alpha) (Cx.Fused.entry conjA conjB (Internal.gview (R := Float64) A amap)
       (Internal.gview (R := Float64) B bmap) is.numel js.numel ks.numel (e.val / (is.numel * js.numel))
@@ -73,7 +73,7 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
   let beta : Complex64 := ⟨-0.3, 2.1⟩
   let cmap : Layout (bs.prod (is.prod js)) h(cn) := Layout.rowMajor _
   let U := cgemmLF conjA conjB alpha (some beta) A amap B bmap C cmap
-    (FinHTupleMap.Lemmas.injective_rowMajorMap _) wide
+    (FinHTupleMap.Lemmas.injective_rowMajorMap _) (if wide then DeviceTune.c64 else DeviceTune.c32)
   let V : Complex64^[cn] := Tensor.ofFn fun e =>
     Cx.ofPair (Cx.muladd (Cx.toPair Q[e]) (Cx.toPair beta) (Cx.toPair C[e]))
   same64 P Q && same64 U V
@@ -84,13 +84,13 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
 #guard gemmOK h(1) h(16) h(16) h(16) false true true false
 #guard gemmOK h(3) h(18) h(5) h(35) true true true true
 -- `2 x 2` entries per work item: `64` blocks of `32 x 32` (`Cx.fusedTile`)
-#guard Cx.fusedTile false 16 64 64 = 2
+#guard Cx.fusedTile DeviceTune.c32 16 64 64 = 2
 #guard gemmOK h(16) h(40) h(33) h(10) true false false false
 -- `4 x 4` entries per work item: `64` blocks of `64 x 64`
-#guard Cx.fusedTile false 64 3 5 = 4
+#guard Cx.fusedTile DeviceTune.c32 64 3 5 = 4
 #guard gemmOK h(64) h(3) h(5) h(10) false true false false
 -- with `wide` the tiles of `16`
-#guard Cx.fusedTile true 64 3 5 = 1
+#guard Cx.fusedTile DeviceTune.c64 64 3 5 = 1
 
 /-! ### The test of a launch -/
 

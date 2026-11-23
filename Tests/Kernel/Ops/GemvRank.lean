@@ -50,7 +50,7 @@ def testShapes {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String
     let nl : Float32^[yn] := TensorRingOps.tensorGemv false alpha beta Ae amap xe xmap ye ymap hy
     -- the lanes of a row by the number of rows and the width of the scalar (`Ops.gemvLanesD`)
     for wide in [false, true] do
-      let host := gemvByLanes alpha beta Ae amap xe xmap ye ymap hy wide
+      let host := gemvByLanes alpha beta Ae amap xe xmap ye ymap hy (if wide then DeviceTune.f64 else {})
       check (mism32 host.data.toArray nl.data.toArray == 0)
         s!"GemvRank: {name}, {lname}, wide = {wide}: gemvByLanes differs from NumLean's tensorGemv"
   one (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) none

@@ -13,11 +13,11 @@ fold of unfused products of `cgemmK`.
 * `Cx.regBF t conjA conjB nb I J K alpha A B N`: **one launch of `cgemmRegBFt t`** (`16 x 16` work items of
   `t x t` entries, blocks of `16 t`) over the grid of `nb ⌈I / 16 t⌉ x ⌈J / 16 t⌉` groups, into a fresh flat output
   read as `N` pairs; for `N = nb I J` without a fill (`Kernel.runNewCovered`);
-* `Cx.fusedTile wide nb I J`: the entries per work item, by the size and the width of the scalar;
+* `Cx.fusedTile tune nb I J`: the entries per work item, by the size and the width of the scalar;
   `Cx.gemmF`: `Cx.regBF` with that tile;
-* `cgemmNewLFP`, `cgemmNewLF conjA conjB alpha A amap B bmap wide`: the fresh batched product, the arguments of
+* `cgemmNewLFP`, `cgemmNewLF conjA conjB alpha A amap B bmap tune`: the fresh batched product, the arguments of
   `tensorGemmNew` (the operands as `Ops.coperandD`: one launch for plain operands);
-* `cgemmLF … C cmap hc wide`: the product into a destination layout, the arguments of `tensorGemm`: the fresh
+* `cgemmLF … C cmap hc tune`: the product into a destination layout, the arguments of `tensorGemm`: the fresh
   product, then the update `Ops.cscatterOpt`.
 
 The theorems are in `Complex/Ops/GemmFusedLemmas.lean`, proved in `Complex/Internal/GemmFusedOps.lean`: the entries
@@ -73,17 +73,17 @@ def Cx.regBF (t : Nat) (ht : 0 < t) (conjA conjB : Bool) (nb I J K : Nat) (alpha
 
 /-- **The entries per work item of the fused product**, `t x t`, the largest tile that leaves at least `64` groups
 for a 4-byte scalar: `4` (blocks of `64`) from `64` blocks of `64 x 64` (`Cx.regBPick`), `2` from `64` blocks of
-`32 x 32`, else `1` (blocks of `16`); `1` for an 8-byte scalar (`wide`: the device multiplies `double` at a small
-fraction of the `float` rate, and larger tiles only add registers). Measured on the RTX 5070 Ti (device µs,
+`32 x 32`, else `1` (blocks of `16`); `1` for an 8-byte scalar (`tune.cxRegB` false: the device multiplies `double` at
+a small fraction of the `float` rate, and larger tiles only add registers). Measured on the RTX 5070 Ti (device µs,
 `t = 1, 2, 4`): `Complex32` `256³` 26.0, 20.1, 38.6; `1024³` 1044, 573, 401; `4096³` 67548, 35527, 23928;
 `Complex64` `512³` 1399, 1493, 1503; `1024³` 10882, 11039, 11996. -/
-def Cx.fusedTile (wide : Bool) (nb I J : Nat) : Nat :=
-  if wide then 1
-  else if Cx.regBPick nb I J then 4
-  else if 64 ≤ nb * Cx.blocks 32 I * Cx.blocks 32 J then 2 else 1
+def Cx.fusedTile (tune : DeviceTune) (nb I J : Nat) : Nat :=
+  if !tune.cxRegB then 1
+  else if Cx.regBPick tune nb I J then 4
+  else if tune.cxMinGroups ≤ nb * Cx.blocks 32 I * Cx.blocks 32 J then 2 else 1
 
 /-- The tile of the fused product has entries. -/
-theorem Cx.Lemmas.fusedTile_pos (wide : Bool) (nb I J : Nat) : 0 < Cx.fusedTile wide nb I J := by
+theorem Cx.Lemmas.fusedTile_pos (tune : DeviceTune) (nb I J : Nat) : 0 < Cx.fusedTile tune nb I J := by
   unfold Cx.fusedTile
   split
   · decide
@@ -92,10 +92,10 @@ theorem Cx.Lemmas.fusedTile_pos (wide : Bool) (nb I J : Nat) : 0 < Cx.fusedTile 
     · split <;> decide
 
 /-- **The batched complex product with fused sums on a device**, as `N` pairs: `Cx.regBF` with the tile
-`Cx.fusedTile wide nb I J`. -/
+`Cx.fusedTile tune nb I J`. -/
 def Cx.gemmF (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
-    (N : Nat) (wide : Bool := false) : Tensor (SmallTensor R h(2)) (Fin N) :=
-  Cx.regBF (Cx.fusedTile wide nb I J) (Cx.Lemmas.fusedTile_pos wide nb I J) conjA conjB nb I J K alpha A B N
+    (N : Nat) (tune : DeviceTune := {}) : Tensor (SmallTensor R h(2)) (Fin N) :=
+  Cx.regBF (Cx.fusedTile tune nb I J) (Cx.Lemmas.fusedTile_pos tune nb I J) conjA conjB nb I J K alpha A B N
 
 end Pairs
 
@@ -111,28 +111,28 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 is gathered only when its layout is not plain (`coperandD`), then one launch of `Cx.gemmF`. -/
 def cgemmNewLFP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
   Cx.gemmF conjA conjB bs.numel is.numel js.numel ks.numel (Cx.toPair alpha)
-    (coperandD (R := R) A amap) (coperandD (R := R) B bmap) (bs.prod (is.prod js)).numel wide
+    (coperandD (R := R) A amap) (coperandD (R := R) B bmap) (bs.prod (is.prod js)).numel tune
 
 /-- **The fresh batched complex matrix product `alpha * op(A[b]) op(B[b])` with fused sums**, row-major over
 `bs x (is x js)`: what NumLean's `tensorGemmNew` takes when the backend wants fused products. One launch for plain
 operands. -/
 def cgemmNewLF {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     Tensor K (Fin (bs.prod (is.prod js)).numel) :=
-  Cx.ofPairs (cgemmNewLFP conjA conjB alpha A amap B bmap wide)
+  Cx.ofPairs (cgemmNewLFP conjA conjB alpha A amap B bmap tune)
 
 /-- **`C[b] := alpha * op(A[b]) op(B[b]) + beta * C[b]` with fused sums**, through layouts of any rank: the fresh
 product, then one update that puts it into `C` through `cmap`. Two launches for plain operands. -/
 def cgemmLF {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
     Tensor K (Fin cn) :=
-  cscatterOpt beta (cgemmNewLFP conjA conjB alpha A amap B bmap wide) C cmap hc
+  cscatterOpt beta (cgemmNewLFP conjA conjB alpha A amap B bmap tune) C cmap hc
 
 end Ops
 

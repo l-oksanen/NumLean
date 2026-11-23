@@ -89,25 +89,25 @@ theorem lawfulRoundingComplexTensorRingOpsLanes {R K Rs Ks : Type} [ROps R] [RCO
     {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K]
     [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks] [KernelOps R] [ToReal R]
     [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K] (h0 : AddZeroExact R)
-    (wide : Bool := false) (fused : Bool := false) :
-    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOpsLanes (R := R) wide fused) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes h0 wide fused
+    (tune : DeviceTune := {}) (fused : Bool := false) :
+    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOpsLanes (R := R) tune fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes h0 tune fused
 
 /-- **The rounding law of the complex kernels by lanes on `Complex64`**, for every `KernelOps Float64` (the
 interpreter, a backend). -/
-theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) (wide : Bool := false)
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) (tune : DeviceTune := {})
     (fused : Bool := false) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 Float64 _ _ _ _ _
-      (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops wide fused) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide fused
+      (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops tune fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary tune fused
 
 /-- **The rounding law of the complex kernels by lanes on `Complex32`**, for every `KernelOps Float32` (the
 interpreter, a backend). -/
-theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) (wide : Bool := false)
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) (tune : DeviceTune := {})
     (fused : Bool := false) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float32 _ _ _ _ _
-      (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops wide fused) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide fused
+      (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops tune fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary tune fused
 
 section Exact
 
@@ -116,15 +116,15 @@ variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps �
 
 /-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field
 (without `fused`: the matrix products of `fused` are not stated equal here). -/
-theorem tensorRingOpsLanes_complex_eq (wide : Bool := false) [inst : TensorRingOps Ks ℂ]
-    [LawfulTensorRingOps Ks ℂ] : (tensorRingOpsLanes (R := ℝ) wide : TensorRingOps Ks ℂ) = inst :=
-  Internal.tensorRingOpsLanes_complex_eq wide
+theorem tensorRingOpsLanes_complex_eq (tune : DeviceTune := {}) [inst : TensorRingOps Ks ℂ]
+    [LawfulTensorRingOps Ks ℂ] : (tensorRingOpsLanes (R := ℝ) tune : TensorRingOps Ks ℂ) = inst :=
+  Internal.tensorRingOpsLanes_complex_eq tune
 
 /-- **Over `ℂ` the structure of the lane kernels satisfies `LawfulTensorRingOps`**, on every storage that has a
 lawful `TensorRingOps`. -/
-theorem lawfulTensorRingOpsLanes_complex (wide : Bool := false) [inst : TensorRingOps Ks ℂ]
-    [L : LawfulTensorRingOps Ks ℂ] : @LawfulTensorRingOps Ks ℂ _ _ _ _ (tensorRingOpsLanes (R := ℝ) wide) :=
-  (tensorRingOpsLanes_complex_eq wide (inst := inst)).symm ▸ L
+theorem lawfulTensorRingOpsLanes_complex (tune : DeviceTune := {}) [inst : TensorRingOps Ks ℂ]
+    [L : LawfulTensorRingOps Ks ℂ] : @LawfulTensorRingOps Ks ℂ _ _ _ _ (tensorRingOpsLanes (R := ℝ) tune) :=
+  (tensorRingOpsLanes_complex_eq tune (inst := inst)).symm ▸ L
 
 end Exact
 

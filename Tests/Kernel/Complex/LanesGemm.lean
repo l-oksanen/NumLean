@@ -21,7 +21,7 @@ NumLean's `TensorRingOps` methods of the host: every conjugation flag, `beta` gi
 column-major layouts of the operands and of the destination (a column-major layout is a strided one in the
 row-major numbering the kernel works in), a batch, extents below, at and above the tile size `16`; with a batch of
 `64` elements the product has `64` blocks of `64 x 64` and the launch is the register-blocked `cgemmRegB64`
-(`Cx.regBPick`), with `wide` the tiles. Then the register-blocked kernel with small blocks against the tiles,
+(`Cx.regBPick`), with `DeviceTune.c64` the tiles. Then the register-blocked kernel with small blocks against the tiles,
 `Kernel.bound` of the kernels, the test `Kernel.launchInBounds` of the launches (`lz := true`) and of launches with
 a buffer one entry short, and the axioms of the theorems.
 -/
@@ -118,19 +118,19 @@ def regBPathOK : Bool :=
   let alpha : Complex32 := ⟨1.1, 0.7⟩
   let amap : Layout (h(64).prod (h(2).prod h(9))) h(64 * 2 * 9) := Layout.rowMajor _
   let bmap : Layout (h(64).prod (h(9).prod h(3))) h(64 * 9 * 3) := Layout.rowMajor _
-  Cx.regBPick 64 2 3 &&
+  Cx.regBPick {} 64 2 3 &&
     same32 (cgemmNewL true false alpha A amap B bmap) (cgemmNewR true false alpha A amap B bmap)
 
 #guard regBPathOK
 
-/-- `Cx.gemmD` with `wide` takes the tiles: the same bits as without (both are `cgemmK`). -/
+/-- `Cx.gemmD` with `DeviceTune.c64` takes the tiles: the same bits as without (both are `cgemmK`). -/
 def wideSame : Bool :=
   let A := t32 (64 * 3 * 10) (c32 5)
   let B := t32 (64 * 10 * 5) (c32 61)
   let pa := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) A)
   let pb := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) B)
   let al : SmallTensor Float32 h(2) := Cx.mk 1.1 0.7
-  let P := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5)) true
+  let P := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5)) DeviceTune.c64
   let Q := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5))
   same32 (Cx.ofPairs (K := Complex32) P) (Cx.ofPairs Q)
 

@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.DeviceTune
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Gemm.RegBLemmas
 public import NumLean.Kernel.Lib.Gemm.PipeLemmas
@@ -12,20 +13,20 @@ public import NumLean.Kernel.Run.Tensor
 /-!
 # `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank
 
-* `gemmNew alpha A amap B bmap wide`: the arguments of NumLean's `tensorGemmNew` (without the conjugation flags,
+* `gemmNew alpha A amap B bmap tune`: the arguments of NumLean's `tensorGemmNew` (without the conjugation flags,
   which change nothing on a real scalar): the batched product `alpha * A[b] B[b]` of two operands given by layouts
   over `bs x (is x ks)` and `bs x (ks x js)`, the four groups of axes being shapes of **any rank**, into a fresh
   row-major tensor over `bs x (is x js)`. **One launch of the register-blocked product of a batch** (`gemmRegB`,
   `Lib/Gemm/RegB.lean`) on a grid of `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups, `alpha` in the kernel; an operand whose
   layout is row-major from position `0` (`Layout.plain`, a walk over the strides that builds no list) is passed as
   it is, another one is gathered first (`operandD`, one more launch);
-* `gemm alpha beta A amap B bmap C cmap hc wide`: the arguments of `tensorGemm`: the fresh product, then one launch
+* `gemm alpha beta A amap B bmap C cmap hc tune`: the arguments of `tensorGemm`: the fresh product, then one launch
   that puts it into `C` through `cmap` (`scatterOpt`): overwriting for `beta = none`, `β * C + product` (fused, in
   place) for `beta = some β`;
 * `scalAll a y`: `y := a * y`, every entry, in place.
 
-The tile of the launch is chosen by the size and the scalar (`gemmTileD`, `wide`: an 8-byte scalar), among
-constant kernels (`gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16`, the variants `…e` with the
+The tile of the launch is chosen by the size and the scalar (`gemmTileD`, `tune`: the device tuning, `DeviceTune`),
+among constant kernels (`gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16`, the variants `…e` with the
 element-by-element loads and `…x` with the exact loads; `gemmPipe128`, `gemmPipe64`): the driver of a device keeps
 the compiled code per kernel object, so a launch uses the same object every time. Of the loads of a tile
 (`gemmPickD`, `gemmPickPD`):
@@ -113,21 +114,22 @@ def GemmTileD.size : GemmTileD → Nat
   | .t32 => 32
   | .t16 => 16
 
-/-- **The tile of a product of `nb` matrices of `I x J`** (`wide`: an 8-byte scalar), measured on the RTX 5070 Ti
-(70 compute units; `lake exe ringBenchmark --gemm-tiles` in NumLeanOpenCL, `ai/notes/kernel_device_parity.md`).
-With `G b = ⌈I / b⌉ ⌈J / b⌉ nb` the number of groups of blocks of `b x b`: for a scalar of 4 bytes **the largest
-block that leaves at least `64` groups** (square `Float32`: `16` at `64` and `128`, `32` at `256`, `64` at
-`512`, `128` from `1024`, each the fastest of the four there); for a scalar of 8 bytes, which the device multiplies
-at a small fraction of the rate, blocks of `16`, and of `32` from `4096` groups of them (`2048²`: 1 to 2 % faster).
+/-- **The tile of a product of `nb` matrices of `I x J`** (`tune`: the device tuning, `DeviceTune`), measured on
+the RTX 5070 Ti (70 compute units; `lake exe ringBenchmark --gemm-tiles` in NumLeanOpenCL,
+`ai/notes/kernel_device_parity.md`). With `G b = ⌈I / b⌉ ⌈J / b⌉ nb` the number of groups of blocks of `b x b`: for a
+scalar of 4 bytes **the largest block that leaves at least `64` groups** (square `Float32`: `16` at `64` and `128`,
+`32` at `256`, `64` at `512`, `128` from `1024`, each the fastest of the four there); for a scalar of 8 bytes, which
+the device multiplies at a small fraction of the rate, blocks of `16`, and of `32` from `4096` groups of them
+(`2048²`: 1 to 2 % faster).
 
-These are tuning constants of one device: a device tuning table (planned for the device phase) should supply
-them, as `Host/Tuning.lean` does for the host. -/
-def gemmTileD (I J nb : Nat) (wide : Bool) : GemmTileD :=
+The rule reads the device tuning `tune`: the largest block of at most `tune.gemmMaxTile` with at least
+`tune.gemmMinGroups` groups, else `16`. The defaults (`64`, `128`) are the rule of a 4-byte scalar above;
+`DeviceTune.f64` (`4096`, `32`) that of an 8-byte scalar. Every tile is lawful. -/
+def gemmTileD (I J nb : Nat) (tune : DeviceTune) : GemmTileD :=
   let G (b : Nat) : Nat := (I + b - 1) / b * ((J + b - 1) / b) * nb
-  if wide then (if 4096 ≤ G 32 then .t32 else .t16)
-  else if 64 ≤ G 128 then .t128
-  else if 64 ≤ G 64 then .t64
-  else if 64 ≤ G 32 then .t32
+  if 128 ≤ tune.gemmMaxTile ∧ tune.gemmMinGroups ≤ G 128 then .t128
+  else if 64 ≤ tune.gemmMaxTile ∧ tune.gemmMinGroups ≤ G 64 then .t64
+  else if 32 ≤ tune.gemmMaxTile ∧ tune.gemmMinGroups ≤ G 32 then .t32
   else .t16
 
 /-! ### The launch -/
@@ -275,12 +277,12 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 
 /-- **The batched product through layouts of any rank as one launch**, into a fresh row-major tensor: what
 NumLean's `tensorGemmNew` takes. One launch of `gemmRegB` for every batch size (with the tile of `gemmTileD`;
-`wide`: an 8-byte scalar), `alpha` in the kernel, an operand gathered only when its layout is not plain. Its
-entries do not depend on the tile (`Ops.Lemmas.getElem_gemmNew`). -/
+`tune`: the device tuning, `DeviceTune`), `alpha` in the kernel, an operand gathered only when its layout is not
+plain. Its entries do not depend on the tile (`Ops.Lemmas.getElem_gemmNew`). -/
 def gemmNew {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     R^[(bs.prod (is.prod js)).numel] :=
-  let t := gemmTileD is.numel js.numel bs.numel wide
+  let t := gemmTileD is.numel js.numel bs.numel tune
   if h : ks.numel % 4 = 0 ∧ js.numel % 4 = 0 then
     gemmRunD t true is.numel js.numel ks.numel bs.numel (fun _ => h) alpha (operandD A amap) (operandD B bmap) _
   else
@@ -292,8 +294,8 @@ one launch (`gemmNew`), then one launch that puts it into `C` through `cmap` (`s
 `beta = none` (`C` is not read), `β * C + product` (fused, in place) for `beta = some β`. -/
 def gemm {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : R^[cn])
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) : R^[cn] :=
-  scatterOpt beta (gemmNew alpha A amap B bmap wide) C cmap hc
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) : R^[cn] :=
+  scatterOpt beta (gemmNew alpha A amap B bmap tune) C cmap hc
 
 end
 

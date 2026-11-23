@@ -1,5 +1,6 @@
 module
 
+public import NumLean.Kernel.DeviceTune
 public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
 public import NumLean.Kernel.Complex.Lib.LanesGemm
 public import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
@@ -23,7 +24,7 @@ product is shared by a work-group of `256` work items, which stage the tiles of 
 * `Cx.regB conjA conjB nb I J K alpha A B N`: **one launch of the register-blocked `cgemmRegB64`** (blocks of
   `64 x 64` entries, `4 x 4` per work item) over the grid of `nb ⌈I / 64⌉ x ⌈J / 64⌉` groups, also without a fill;
   `Cx.gemmD`: `Cx.regB` for a 4-byte scalar and at least `64` blocks (`Cx.regBPick`), else `Cx.tiled`;
-* `cgemmNewLP`, `cgemmNewL conjA conjB alpha A amap B bmap wide`: the fresh batched product, the arguments of
+* `cgemmNewLP`, `cgemmNewL conjA conjB alpha A amap B bmap tune`: the fresh batched product, the arguments of
   `tensorGemmNew`. **One launch for plain operands** (each other operand gathered first, `coperandD`):
   `Cx.gemmD` with `alpha` as its parameter and every batch element in the one launch;
 * `cgemmL conjA conjB alpha beta A amap B bmap C cmap hc`: the product into a destination layout, the arguments
@@ -94,17 +95,17 @@ def Cx.regB (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (
 
 /-- **The register-blocked product is taken when it has at least `64` blocks of `64 x 64` entries**: fewer
 groups leave compute units of the device idle, and the tiles of `16` are then faster. -/
-def Cx.regBPick (nb I J : Nat) : Bool := 64 ≤ nb * Cx.blocks64 I * Cx.blocks64 J
+def Cx.regBPick (tune : DeviceTune) (nb I J : Nat) : Bool := tune.cxMinGroups ≤ nb * Cx.blocks64 I * Cx.blocks64 J
 
 /-- **The batched complex product of row-major operands on a device**, as `N` pairs: `Cx.regB` for products of at
 least `64` blocks of `64 x 64` (`Cx.regBPick`) of a 4-byte scalar, else `Cx.tiled`. With 8-byte scalars
-(`wide`) the tiles of `16`: the register-blocked product of `Complex64` measured 2–8 % slower on the RTX 5070 Ti
-(`1024³` 27.7 against 25.6 ms; the device multiplies `double` at a small fraction of the `float` rate, and four
-times the registers per work item cost more than the loads they save). The same tensor in every model
-(`Cx.Lemmas.gemmD_eq`). -/
+(`tune.cxRegB` false, as for `DeviceTune.c64`) the tiles of `16`: the register-blocked product of `Complex64` measured
+2–8 % slower on the RTX 5070 Ti (`1024³` 27.7 against 25.6 ms; the device multiplies `double` at a small fraction of
+the `float` rate, and four times the registers per work item cost more than the loads they save). The same tensor in
+every model (`Cx.Lemmas.gemmD_eq`). -/
 def Cx.gemmD (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
-    (N : Nat) (wide : Bool := false) : Tensor (SmallTensor R h(2)) (Fin N) :=
-  if !wide && Cx.regBPick nb I J then Cx.regB conjA conjB nb I J K alpha A B N
+    (N : Nat) (tune : DeviceTune := {}) : Tensor (SmallTensor R h(2)) (Fin N) :=
+  if tune.cxRegB && Cx.regBPick tune nb I J then Cx.regB conjA conjB nb I J K alpha A B N
   else Cx.tiled conjA conjB nb I J K alpha A B N
 
 end Pairs
@@ -126,23 +127,23 @@ def coperandD {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xm
   else AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap)
 
 /-- The fresh batched product on a device, as a row-major buffer of `real[2]` over `bs x (is x js)`: an operand is
-gathered only when its layout is not plain (`coperandD`), then one launch of `Cx.gemmD` (`wide`: an 8-byte
+gathered only when its layout is not plain (`coperandD`), then one launch of `Cx.gemmD` (`tune`: an 8-byte
 scalar). -/
 def cgemmNewLP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
   Cx.gemmD conjA conjB bs.numel is.numel js.numel ks.numel (Cx.toPair alpha)
-    (coperandD (R := R) A amap) (coperandD (R := R) B bmap) (bs.prod (is.prod js)).numel wide
+    (coperandD (R := R) A amap) (coperandD (R := R) B bmap) (bs.prod (is.prod js)).numel tune
 
 /-- **The fresh batched complex matrix product `alpha * op(A[b]) op(B[b])` by tiles**, row-major over
 `bs x (is x js)`: what NumLean's `tensorGemmNew` takes. It is `cgemmNewR` (`Lemmas.cgemmNewL_eq_cgemmNewR`).
 One launch for plain operands. -/
 def cgemmNewL {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     Tensor K (Fin (bs.prod (is.prod js)).numel) :=
-  Cx.ofPairs (cgemmNewLP conjA conjB alpha A amap B bmap wide)
+  Cx.ofPairs (cgemmNewLP conjA conjB alpha A amap B bmap tune)
 
 /-- **`C[b] := alpha * op(A[b]) op(B[b]) + beta * C[b]` on complex tensors through layouts of any rank, by
 tiles**: what NumLean's `tensorGemm` takes. The fresh product, then one update that puts it into `C` through
@@ -150,9 +151,9 @@ tiles**: what NumLean's `tensorGemm` takes. The fresh product, then one update t
 def cgemmL {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
     Tensor K (Fin cn) :=
-  cscatterOpt beta (cgemmNewLP conjA conjB alpha A amap B bmap wide) C cmap hc
+  cscatterOpt beta (cgemmNewLP conjA conjB alpha A amap B bmap tune) C cmap hc
 
 end Ops
 

@@ -54,10 +54,10 @@ theorem Cx.RegB.Lemmas.regB_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : Sm
 
 /-- **The product on a device is the launch of `cgemmK`**, whichever kernel it takes. For `N ≤ nb I J`. -/
 theorem Cx.Lemmas.gemmD_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
-    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (wide : Bool := false) :
-    Cx.gemmD conjA conjB nb I J K alpha A B N wide
+    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (tune : DeviceTune := {}) :
+    Cx.gemmD conjA conjB nb I J K alpha A B N tune
       = (cgemmK conjA conjB).runArr ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) (Fin N) :=
-  Cx.Internal.gemmD_eq conjA conjB nb I J K alpha A B hN wide
+  Cx.Internal.gemmD_eq conjA conjB nb I J K alpha A B hN tune
 
 end Pairs
 
@@ -72,18 +72,18 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 /-- **`cgemmNewL` is `cgemmNewR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmNewL_eq_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
-    cgemmNewL conjA conjB alpha A amap B bmap wide = cgemmNewR conjA conjB alpha A amap B bmap :=
-  Internal.cgemmNewL_eq_cgemmNewR conjA conjB alpha A amap B bmap wide
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
+    cgemmNewL conjA conjB alpha A amap B bmap tune = cgemmNewR conjA conjB alpha A amap B bmap :=
+  Internal.cgemmNewL_eq_cgemmNewR conjA conjB alpha A amap B bmap tune
 
 /-- **`cgemmL` is `cgemmR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmL_eq_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
-    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc wide
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
+    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc tune
       = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc :=
-  Internal.cgemmL_eq_cgemmR conjA conjB alpha beta A amap B bmap C cmap hc wide
+  Internal.cgemmL_eq_cgemmR conjA conjB alpha beta A amap B bmap C cmap hc tune
 
 end Ops.Lemmas
 

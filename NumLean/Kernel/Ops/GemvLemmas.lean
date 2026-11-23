@@ -123,19 +123,19 @@ variable [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ]
 /-- **Over `ℝ`, `gemvNewByLanes` is NumLean's `tensorGemvNew`**, for layouts of any rank and every value of the
 conjugation flag. -/
 theorem gemvNewByLanes_eq_tensorGemvNew {an xn : Nat} (conjA : Bool) (alpha : ℝ) (A : ℝ^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : ℝ^[xn]) (xmap : Layout cols h(xn)) (wide : Bool) :
-    gemvNewByLanes alpha A amap x xmap wide = TensorRingOps.tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap :=
-  (Internal.gemvNewByLanes_eq alpha A amap x xmap wide (Tensor.replicate 0)).trans
+    (amap : Layout (.prod rows cols) h(an)) (x : ℝ^[xn]) (xmap : Layout cols h(xn)) (tune : DeviceTune) :
+    gemvNewByLanes alpha A amap x xmap tune = TensorRingOps.tensorGemvNew (Ks := Rs) conjA alpha A amap x xmap :=
+  (Internal.gemvNewByLanes_eq alpha A amap x xmap tune (Tensor.replicate 0)).trans
     (Internal.gemvNewRef_eq_tensorGemvNew _ conjA alpha A amap x xmap _)
 
 /-- **Over `ℝ`, `gemvByLanes` is NumLean's `tensorGemv`**, for layouts of any rank, `beta` given or not, and every
 value of the conjugation flag. -/
 theorem gemvByLanes_eq_tensorGemv {an xn yn : Nat} (conjA : Bool) (alpha : ℝ) (beta : Option ℝ) (A : ℝ^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : ℝ^[xn]) (xmap : Layout cols h(xn)) (y : ℝ^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (wide : Bool) :
-    gemvByLanes alpha beta A amap x xmap y ymap hy wide
+    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (tune : DeviceTune) :
+    gemvByLanes alpha beta A amap x xmap y ymap hy tune
       = TensorRingOps.tensorGemv (Ks := Rs) conjA alpha beta A amap x xmap y ymap hy :=
-  (Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy wide (Tensor.replicate 0)).trans
+  (Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy tune (Tensor.replicate 0)).trans
     ((Internal.gemvRef_eq_tensorGemv _ alpha beta A amap x xmap y ymap hy _).trans
       (TensorRingOps.tensorGemv_conj_eq (fun _ => rfl) conjA alpha beta A amap x xmap y ymap hy).symm)
 

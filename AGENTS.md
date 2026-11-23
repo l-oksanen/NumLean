@@ -101,6 +101,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
+  - `Kernel/DeviceTune.lean`: The tuning of the device kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host, and the instances of the float scalars
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels

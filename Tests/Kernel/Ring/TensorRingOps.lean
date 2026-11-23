@@ -40,8 +40,8 @@ info: 'NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real' depends on axioms: [p
 
 /-- The rounding laws on `Float64` (the tiles for a scalar of 8 bytes), for every `KernelOps Float64`. -/
 example [KernelOps Float64] :
-    @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsOfKernels true) :=
-  Lemmas.lawfulRoundingTensorRingOps true AddZeroExact.of_ieeeBinary
+    @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsOfKernels DeviceTune.f64) :=
+  Lemmas.lawfulRoundingTensorRingOps DeviceTune.f64 AddZeroExact.of_ieeeBinary
 
 /-- The rounding laws on `Float32` (the tiles for a scalar of 4 bytes), for every `KernelOps Float32`. -/
 example [KernelOps Float32] :

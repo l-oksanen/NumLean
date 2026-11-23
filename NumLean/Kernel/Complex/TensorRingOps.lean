@@ -26,9 +26,9 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
 
 | method | operation of `Cx.tensorRingOpsLanes` | launches |
 |---|---|---|
-| `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
-| `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
-| `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ lg` lanes per row, `Ops.gemvLanesD`: `256`, or `64` resp. `32` with `wide` from `512` rows on) | 1 |
+| `tensorSum` | `csumL` with `reduceGroups tune shape.numel` groups (lanes and a tree) | 1 below `tune.reduceOne` entries, else 2 |
+| `tensorDot` | `cdotL` with `reduceGroups tune shape.numel` groups (lanes and a tree) | 1 below `tune.reduceOne` entries, else 2 |
+| `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ lg` lanes per row, `Ops.gemvLanesD`: `256`, or `64` resp. `32` from `512` rows on, by `tune`) | 1 |
 | `tensorGemv` | `cgemvL` (the same, then the update into `y`) | 2 |
 | `tensorGemmNew` | `cgemmNewL` (`Cx.gemmD`: register-blocked, `4 x 4` entries per work item, for a 4-byte scalar and at least `64` blocks of `64 x 64`, else tiles of `16 x 16`; the operands staged in shared arrays, an operand gathered only when its layout is not plain); with `fused`: `cgemmNewLF` (`Cx.gemmF`: the same with four fused sums per entry, `Cx.fusedTile`) | 1 |
 | `tensorGemm` | `cgemmL`, with `fused` `cgemmLF` (the same, then the update into `C`) | 2 |
@@ -36,9 +36,10 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
 | `tensorAxpySelf` | `caxpySelfR` | 2 |
 | `tensorGer` | `cgerByEntry` (a matrix: `cgerS`, a work item per entry, the vectors read through their layouts; else `cgerR`; the exact-order structure: `cgerR`) | 1 (else 4) |
 
-The number of groups of a reduction is `reduceGroups n (Cx.reduceOne wide)` (`Ring/TensorRingOps.lean`: `1` below
-`2 ^ 15` entries, `2 ^ 12` for a complex scalar of 8 bytes (`wide`), else `min 1024 (max 64 (n / 2 ^ 13))`), so
-what is added to what is fixed by the number of entries and the result does not depend on the device.
+The number of groups of a reduction is `reduceGroups tune n` (`Ring/TensorRingOps.lean`: `1` below
+`tune.reduceOne` entries, `2 ^ 15` by default and `2 ^ 12` for `DeviceTune.c64`, else `n / tune.reducePer` between
+`tune.reduceMin` and `tune.reduceMax`), so what is added to what is fixed by the number of entries and the table
+`tune` (a device tuning table, fixed for a run).
 
 **What `Cx.tensorRingOpsLanes` satisfies.** The reductions and the matrix-vector product reorder their sums, so on
 floats it does not satisfy `LawfulTensorRingOps` (without `fused` the matrix products do not reorder: every entry is
@@ -81,31 +82,27 @@ kernels on buffers of `real[2]` over the storage of the tensor. -/
   tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewR conjA alpha A amap x xmap
   tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewR conjA conjB alpha A amap B bmap
 
-/-- The number of entries from which a complex reduction has more than one group (`reduceGroups`): `2 ^ 12` for a
-complex scalar of 8 bytes (`wide`), `2 ^ 15` otherwise. -/
-def reduceOne (wide : Bool) : Nat := if wide then 2 ^ 12 else 2 ^ 15
-
 /-- **The complex kernels as NumLean's `TensorRingOps`, with the reductions and the matrix-vector product by
-lanes** (`wide`: a complex scalar of 8 bytes, the parts `Float64`, which takes the number of groups of the
+lanes** (`tune`: the device tuning, `DeviceTune.c64` for the parts `Float64`, which takes the number of groups of the
 reductions, `reduceOne`, and the tiles of the matrix products): the sum, the dot product and the matrix-vector
 products are the parallel operations of `Complex/Ops/Lanes.lean`; the matrix products are those of
 `Complex/Ops/LanesGemm.lean` (the left fold of unfused products, by tiles or register-blocked) or, with `fused`,
 those of `Complex/Ops/GemmFused.lean` (four chains of fused multiply-adds per entry); the updates in place are
 those of `Cx.tensorRingOps`. -/
-@[instance_reducible] def tensorRingOpsLanes (wide : Bool := false) (fused : Bool := false) : TensorRingOps Ks K :=
+@[instance_reducible] def tensorRingOpsLanes (tune : DeviceTune := {}) (fused : Bool := false) : TensorRingOps Ks K :=
   { tensorRingOps (R := R) with
-    tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups shape.numel (reduceOne wide)) xs xmap
-    tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups shape.numel (reduceOne wide)) xs xmap ys ymap
+    tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups tune shape.numel) xs xmap
+    tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups tune shape.numel) xs xmap ys ymap
     tensorGemv {_ _ _ _ _ rows _} conjA alpha beta A amap x xmap y ymap hymap :=
-      Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap (Ops.gemvLanesD rows.numel wide)
+      Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap (Ops.gemvLanesD rows.numel tune)
     tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
-      if fused then Ops.cgemmLF conjA conjB alpha beta A amap B bmap C cmap hcmap wide
-      else Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap wide
+      if fused then Ops.cgemmLF conjA conjB alpha beta A amap B bmap C cmap hcmap tune
+      else Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap tune
     tensorGemvNew {_ _ _ _ rows _} conjA alpha A amap x xmap := Ops.cgemvNewL conjA alpha A amap x xmap
-      (Ops.gemvLanesD rows.numel wide)
+      (Ops.gemvLanesD rows.numel tune)
     tensorGemmNew conjA conjB alpha A amap B bmap :=
-      if fused then Ops.cgemmNewLF conjA conjB alpha A amap B bmap wide
-      else Ops.cgemmNewL conjA conjB alpha A amap B bmap wide
+      if fused then Ops.cgemmNewLF conjA conjB alpha A amap B bmap tune
+      else Ops.cgemmNewL conjA conjB alpha A amap B bmap tune
     tensorGer alpha x xmap y ymap A amap hamap := Ops.cgerByEntry alpha x xmap y ymap A amap hamap }
 
 end NumLean.KernelLang.Cx
