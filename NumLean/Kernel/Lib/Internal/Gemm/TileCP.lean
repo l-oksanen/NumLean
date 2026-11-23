@@ -304,7 +304,7 @@ omit [ROps R] [SmallTensorOps R Rt] in
 theorem Internal.axisIndex_block (YB GX MB g : Nat) :
     axisIndex [YB, GX, MB] g 3 0 = g / (GX * MB) ∧ axisIndex [YB, GX, MB] g 3 1 = g / MB % GX
       ∧ axisIndex [YB, GX, MB] g 3 2 = g % MB := by
-  refine ⟨?_, ?_, ?_⟩ <;> simp [axisIndex, axisStride, List.range', Nat.mul_comm]
+  refine ⟨?_, ?_, ?_⟩ <;> simp [axisIndex, axisStride, List.range']
 
 omit [ROps R] [SmallTensorOps R Rt] in
 /-- **Two groups of a grid `[YB, GX, MB]` with the same tile are the same group.** -/
@@ -398,7 +398,7 @@ theorem Internal.block_of (YB GX MB gy gx : Nat) (hMB : 0 < MB) (hgy : gy < YB *
   have e2 : (gy / MB * (GX * MB) + gx * MB + gy % MB) % MB = gy % MB := by
     rw [Nat.add_mod, show gy / MB * (GX * MB) + gx * MB = (gy / MB * GX + gx) * MB by ring, Nat.mul_mod_left,
       Nat.zero_add, Nat.mod_mod]
-    all_goals simp
+    simp
   have e1 : (gy / MB * (GX * MB) + gx * MB + gy % MB) / MB % GX = gx := by
     rw [show gy / MB * (GX * MB) + gx * MB + gy % MB = gy % MB + (gy / MB * GX + gx) * MB by ring,
       Nat.add_mul_div_right _ _ hMB, Nat.div_eq_of_lt hm, Nat.zero_add, Nat.mul_add_mod_of_lt hgx]
