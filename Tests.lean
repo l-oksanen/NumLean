@@ -164,6 +164,7 @@ public import Tests.Kernel.Complex.Products
 public import Tests.Kernel.Complex.TensorRingOps
 public import Tests.Kernel.Complex.Lanes
 public import Tests.Kernel.Complex.LanesGemm
+public import Tests.Kernel.Complex.GemmFused
 public import Tests.Kernel.Host.Util
 public import Tests.Kernel.Host.Kernels
 public import Tests.Kernel.Host.Launch

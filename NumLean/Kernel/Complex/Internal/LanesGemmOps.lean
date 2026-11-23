@@ -90,6 +90,72 @@ theorem Cx.Tile.Internal.tiled_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha :
   refine (congrArg₂ Cx.mk h0 h1).trans ?_
   exact Cx.Lemmas.mk_re_im _
 
+/-- **The register-blocked product is the launch of `cgemmK`**: the same tensor, in every model and on every
+backend. The entry `e` of both is `alpha` times the fold `Cx.mulSum` of the terms `op(A[b, i, k]) * op(B[b, k, j])`, `k < K`,
+with `b = e / (I J)`, `i = e / J % I`, `j = e % J`. For `N ≤ nb I J`. -/
+theorem Cx.RegB.Internal.regB_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
+    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) :
+    Cx.regB conjA conjB nb I J K alpha A B N
+      = (cgemmK conjA conjB).runArr ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) (Fin N) := by
+  refine Tensor.Lemmas.ext fun e => ?_
+  refine Eq.trans ?_ (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ (Fin N) e).symm
+  show _ = (cgemmK conjA conjB).evalAt ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A.view, (B.view, ()))
+    e.val [N]
+  rw [Cx.Internal.cgemmK_evalAt]
+  have he : e.val < nb * (I * J) := Nat.lt_of_lt_of_le e.isLt hN
+  have hIJ : 0 < I * J := Nat.pos_of_ne_zero (fun h => by rw [h] at he; simp at he)
+  have hI : 0 < I := Nat.pos_of_ne_zero (fun h => by rw [h] at hIJ; simp at hIJ)
+  have hJ : 0 < J := Nat.pos_of_ne_zero (fun h => by rw [h] at hIJ; simp at hIJ)
+  have hb : e.val / (I * J) < nb := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact he)
+  have hi : e.val / J % I < I := Nat.mod_lt _ hI
+  have hj : e.val % J < J := Nat.mod_lt _ hJ
+  have hpos : (e.val / (I * J) * I + e.val / J % I) * J + e.val % J = e.val := by
+    have h1 : e.val / (I * J) = e.val / J / I := by rw [Nat.mul_comm, Nat.div_div_eq_div_mul]
+    rw [h1, Nat.div_add_mod' (e.val / J) I, Nat.div_add_mod' e.val J]
+  have hmem : ∀ c : Nat, c < 2 →
+      (((2 * e.val + c : Nat) : Int),
+        Cx.part c (Cx.mul alpha (Cx.Tile.entry conjA conjB A.view B.view I J K (e.val / (I * J)) (e.val / J % I)
+          (e.val % J) K)))
+      ∈ (cgemmRegB conjA conjB 16 16 4 4 8).outStores (R := R) (Cx.RegB.params I J K (Cx.blocks64 I) alpha)
+          (A.view, (B.view, ())) [nb * Cx.blocks64 I, Cx.blocks64 J] 0 := by
+    intro c hc
+    have h := Cx.RegB.Lemmas.store_mem conjA conjB 16 16 4 4 8 (by decide) I J K (Cx.blocks64 I) nb
+      (Cx.blocks64 J) alpha A.view B.view (e.val / (I * J)) (e.val / J % I) (e.val % J) c hb hi hj
+      (Cx.Tile.Internal.lt_tiles (by decide) hi) (Cx.Tile.Internal.lt_tiles (by decide) hj) hc
+    rw [hpos] at h
+    have ec : ((2 * e.val + c : Nat) : Int) = (2 : Int) * ((e.val : Nat) : Int) + (c : Int) := by push_cast; rfl
+    rw [ec]
+    exact h
+  have hnew : Cx.regB conjA conjB nb I J K alpha A B N
+      = Cx.pairsOfFlat ((cgemmRegB64 conjA conjB).runNew (Cx.RegB.params I J K (Cx.blocks64 I) alpha)
+          (A, (B, ())) [nb * Cx.blocks64 I, Cx.blocks64 J] (N * 2)
+          (Cx.RegB.Lemmas.independent conjA conjB 16 16 4 4 8 (by decide) I J K _ alpha _ _ _ _ (N * 2))) := by
+    unfold Cx.regB
+    split
+    · exact congrArg Cx.pairsOfFlat (Kernel.Lemmas.runNewCovered_eq_runNew _ _ _ _ _ _ _)
+    · rfl
+  rw [hnew, Cx.Lemmas.getElem_pairsOfFlat]
+  have h0 := Kernel.Lemmas.getElem_runNew_of_store (cgemmRegB conjA conjB 16 16 4 4 8)
+    (Cx.RegB.params I J K (Cx.blocks64 I) alpha) (A, (B, ())) [nb * Cx.blocks64 I, Cx.blocks64 J] (N * 2)
+    (Cx.RegB.Lemmas.independent conjA conjB 16 16 4 4 8 (by decide) I J K _ alpha _ _ _ _ (N * 2)) (2 * e.val + 0) _
+    (by have := e.isLt; omega) (hmem 0 (by decide))
+  have h1 := Kernel.Lemmas.getElem_runNew_of_store (cgemmRegB conjA conjB 16 16 4 4 8)
+    (Cx.RegB.params I J K (Cx.blocks64 I) alpha) (A, (B, ())) [nb * Cx.blocks64 I, Cx.blocks64 J] (N * 2)
+    (Cx.RegB.Lemmas.independent conjA conjB 16 16 4 4 8 (by decide) I J K _ alpha _ _ _ _ (N * 2)) (2 * e.val + 1) _
+    (by have := e.isLt; omega) (hmem 1 (by decide))
+  refine (congrArg₂ Cx.mk h0 h1).trans ?_
+  exact Cx.Lemmas.mk_re_im _
+
+/-- **The product on a device is the launch of `cgemmK`**, whichever kernel `Cx.regBPick` takes. -/
+theorem Cx.Internal.gemmD_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
+    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (wide : Bool := false) :
+    Cx.gemmD conjA conjB nb I J K alpha A B N wide
+      = (cgemmK conjA conjB).runArr ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) (Fin N) := by
+  unfold Cx.gemmD
+  split
+  · exact Cx.RegB.Internal.regB_eq conjA conjB nb I J K alpha A B hN
+  · exact Cx.Tile.Internal.tiled_eq conjA conjB nb I J K alpha A B hN
+
 end Pairs
 
 namespace Ops.Internal
@@ -124,11 +190,11 @@ theorem read_coperandD {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fi
 /-- The fresh product by tiles is the fresh product of `cgemmK`, as buffers of `real[2]`, in every model. -/
 theorem cgemmNewLP_eq_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap = cgemmNewP conjA conjB alpha A amap B bmap := by
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap wide = cgemmNewP conjA conjB alpha A amap B bmap := by
   unfold cgemmNewLP
-  rw [Cx.Tile.Internal.tiled_eq conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
-    (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _)]
+  rw [Cx.Internal.gemmD_eq conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
+    (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _) wide]
   unfold cgemmNewP
   refine Tensor.Lemmas.ext fun e => ?_
   refine (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ _ e).trans
@@ -158,17 +224,19 @@ theorem cgemmNewLP_eq_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (
 /-- **`cgemmNewL` is `cgemmNewR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmNewL_eq_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewL conjA conjB alpha A amap B bmap = cgemmNewR conjA conjB alpha A amap B bmap :=
-  congrArg Cx.ofPairs (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap)
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
+    cgemmNewL conjA conjB alpha A amap B bmap wide = cgemmNewR conjA conjB alpha A amap B bmap :=
+  congrArg Cx.ofPairs (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap wide)
 
 /-- **`cgemmL` is `cgemmR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmL_eq_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
-    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc :=
-  congrArg (fun P => cscatterOpt beta P C cmap hc) (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap)
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
+    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc wide
+      = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc :=
+  congrArg (fun P => cscatterOpt beta P C cmap hc)
+    (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap wide)
 
 end Ops.Internal
 

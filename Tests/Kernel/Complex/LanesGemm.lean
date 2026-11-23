@@ -6,6 +6,8 @@ public import NumLean.Kernel.Complex.Ops.LanesGemmLemmas
 public meta import NumLean.Kernel.Complex.Ops.LanesGemmLemmas
 public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
 public meta import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
+public import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
+public meta import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
 public import Tests.Kernel.Complex.Util
 public meta import Tests.Kernel.Complex.Util
 
@@ -17,9 +19,11 @@ public meta import Tests.Kernel.Complex.Util
 are equal by `Ops.Lemmas.cgemmNewL_eq_cgemmNewR`, `cgemmL_eq_cgemmR`; this runs the launches), and against
 NumLean's `TensorRingOps` methods of the host: every conjugation flag, `beta` given or not, row-major and
 column-major layouts of the operands and of the destination (a column-major layout is a strided one in the
-row-major numbering the kernel works in), a batch, extents below, at and above the tile size `16`. Then
-`Kernel.bound` of the four kernels, the test `Kernel.launchInBounds` of the launches (`lz := true`) and of launches
-with a buffer one entry short, and the axioms of the theorems.
+row-major numbering the kernel works in), a batch, extents below, at and above the tile size `16`; with a batch of
+`64` elements the product has `64` blocks of `64 x 64` and the launch is the register-blocked `cgemmRegB64`
+(`Cx.regBPick`), with `wide` the tiles. Then the register-blocked kernel with small blocks against the tiles,
+`Kernel.bound` of the kernels, the test `Kernel.launchInBounds` of the launches (`lz := true`) and of launches with
+a buffer one entry short, and the axioms of the theorems.
 -/
 
 @[expose] public section
@@ -105,15 +109,77 @@ def allFlags : List (Bool × Bool) := [(false, false), (true, false), (false, tr
 #eval testGemm64 h(2) h(17) h(33) h(19) "2 x (17 x 19) (19 x 33)" [(false, false), (true, true)]
 #eval testGemm32 h(3) h(18) h(5) h(35) "3 x (18 x 35) (35 x 5)" [(true, false)]
 
+/-- With 64 batch elements the product has `64` blocks of `64 x 64` and `cgemmNewL` launches the register-blocked
+kernel (`Cx.regBPick`): the same bits as `cgemmNewR`. (One launch of `64` groups of `256` work items takes the
+interpreter about ten seconds.) -/
+def regBPathOK : Bool :=
+  let A := t32 (64 * 2 * 9) (c32 5)
+  let B := t32 (64 * 9 * 3) (c32 61)
+  let alpha : Complex32 := ⟨1.1, 0.7⟩
+  let amap : Layout (h(64).prod (h(2).prod h(9))) h(64 * 2 * 9) := Layout.rowMajor _
+  let bmap : Layout (h(64).prod (h(9).prod h(3))) h(64 * 9 * 3) := Layout.rowMajor _
+  Cx.regBPick 64 2 3 &&
+    same32 (cgemmNewL true false alpha A amap B bmap) (cgemmNewR true false alpha A amap B bmap)
+
+#guard regBPathOK
+
+/-- `Cx.gemmD` with `wide` takes the tiles: the same bits as without (both are `cgemmK`). -/
+def wideSame : Bool :=
+  let A := t32 (64 * 3 * 10) (c32 5)
+  let B := t32 (64 * 10 * 5) (c32 61)
+  let pa := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) A)
+  let pb := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) B)
+  let al : SmallTensor Float32 h(2) := Cx.mk 1.1 0.7
+  let P := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5)) true
+  let Q := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5))
+  same32 (Cx.ofPairs (K := Complex32) P) (Cx.ofPairs Q)
+
+#guard wideSame
+
+/-! ### The register-blocked kernel with small blocks
+
+`cgemmRegB c c wy wx tm tn bk` with blocks smaller than the extents (several groups per batch element and several
+tiles of `k`, the last one partial) is the product by tiles bit for bit: both store `alpha` times `Cx.Tile.entry`.
+-/
+
+/-- The register-blocked product with `wy x wx` work items of `tm x tn` entries and tiles of `bk`, as host pairs. -/
+def regBSmall (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (nb I J K : Nat)
+    (A B : AnyBuf Float64 (.vec 2)) (al : SmallTensor Float64 h(2)) : Tensor Float64 (Fin (nb * (I * J) * 2)) :=
+  (cgemmRegB conjA conjB wy wx tm tn bk).runNew (Cx.RegB.params I J K ((I + wy * tm - 1) / (wy * tm)) al) (A, (B, ()))
+    [nb * ((I + wy * tm - 1) / (wy * tm)), (J + wx * tn - 1) / (wx * tn)] (nb * (I * J) * 2)
+    (Cx.RegB.Lemmas.independent conjA conjB wy wx tm tn bk hbk I J K _ al _ _ _ _ _)
+
+/-- The register-blocked product with small blocks is the product by tiles, bit for bit. -/
+def regBSmallOK (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (nb I J K : Nat) : Bool :=
+  let A := t64 (nb * I * K) (c64 5)
+  let B := t64 (nb * K * J) (c64 61)
+  let pa := AnyBuf.ofTensorArr (Cx.toPairs (R := Float64) A)
+  let pb := AnyBuf.ofTensorArr (Cx.toPairs (R := Float64) B)
+  let al : SmallTensor Float64 h(2) := Cx.mk 1.1 0.7
+  let P := Cx.pairsOfFlat (regBSmall conjA conjB wy wx tm tn bk hbk nb I J K pa pb al)
+  let Q := Cx.tiled conjA conjB nb I J K al pa pb (nb * (I * J))
+  same64 (Cx.ofPairs (K := Complex64) P) (Cx.ofPairs Q)
+
+#guard regBSmallOK false false 2 3 2 2 3 (by decide) 2 9 13 7
+#guard regBSmallOK true false 3 2 1 3 4 (by decide) 1 10 11 9
+#guard regBSmallOK false true 2 2 2 1 5 (by decide) 3 5 6 11
+#guard regBSmallOK true true 1 1 3 2 2 (by decide) 2 7 4 5
+
 /-! ### `Kernel.bound` and the test of a launch -/
 
 #guard (cgemmTiled16 false false).bound.isSome
 #guard (cgemmTiled16 true false).bound.isSome
 #guard (cgemmTiled16 false true).bound.isSome
 #guard (cgemmTiled16 true true).bound.isSome
+-- the register-blocked kernel has no polynomial (as `gemmRegB`): its launches are tested by their own analysis
+#guard (cgemmRegB64 false false).bound.isNone
 
 /-- A buffer of `n` pairs of zeros. -/
 def zeroPairs (n : Nat) : Tensor (SmallTensor Float32 h(2)) (Fin n) := Tensor.replicate 0
+
+#guard (cgemmRegB64 true true).widthAt (R := Float32) (Cx.RegB.params 512 512 512 8 0)
+    ((AnyBuf.ofTensorArr (zeroPairs (512 * 512))).view, ((AnyBuf.ofTensorArr (zeroPairs (512 * 512))).view, ()))
+    [8, 8] [2 * 512 * 512] [] == some .i32
 
 /-- The test of the launch of `Cx.tiled conjA conjB nb I J K` on operands of `na` and `nbB` entries, into an
 output of `no` entries of `real[2]`. -/
@@ -126,6 +192,18 @@ def tiledOK (conjA conjB : Bool) (nb I J K na nbB no : Nat) : Bool :=
 #guard tiledOK true false 2 17 33 19 (2 * 17 * 19) (2 * 19 * 33) (2 * 17 * 33)
 #guard tiledOK false true 3 16 16 16 (3 * 16 * 16) (3 * 16 * 16) (3 * 16 * 16)
 #guard tiledOK true true 1 40 50 70 (40 * 70) (70 * 50) (40 * 50)
+
+/-- The test of the launch of `Cx.regB conjA conjB nb I J K` on operands of `na` and `nbB` entries, into an
+output of `no` reals. -/
+def regBOK (conjA conjB : Bool) (nb I J K na nbB no : Nat) : Bool :=
+  (cgemmRegB64 conjA conjB).launchInBounds (Cx.RegB.params I J K (Cx.blocks64 I) (0 : SmallTensor Float32 h(2)))
+    (AnyBuf.ofTensorArr (zeroPairs na), (AnyBuf.ofTensorArr (zeroPairs nbB), ()))
+    [nb * Cx.blocks64 I, Cx.blocks64 J] [no] true
+
+#guard regBOK false false 1 512 512 512 (512 * 512) (512 * 512) (2 * 512 * 512)
+#guard regBOK true false 2 70 130 19 (2 * 70 * 19) (2 * 19 * 130) (2 * 2 * 70 * 130)
+#guard !regBOK true false 2 70 130 19 (2 * 70 * 19 - 1) (2 * 19 * 130) (2 * 2 * 70 * 130)
+#guard !regBOK true false 2 70 130 19 (2 * 70 * 19) (2 * 19 * 130) (2 * 2 * 70 * 130 - 1)
 -- an operand or the output one entry short: refused
 #guard !tiledOK true false 2 17 33 19 (2 * 17 * 19 - 1) (2 * 19 * 33) (2 * 17 * 33)
 #guard !tiledOK true false 2 17 33 19 (2 * 17 * 19) (2 * 19 * 33 - 1) (2 * 17 * 33)
@@ -142,6 +220,21 @@ info: 'NumLean.KernelLang.Cx.Tile.Lemmas.evalGroup_tiled' depends on axioms: [pr
 info: 'NumLean.KernelLang.Cx.Tile.Lemmas.independent' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.Tile.Lemmas.independent
+
+/--
+info: 'NumLean.KernelLang.Cx.RegB.Lemmas.evalGroup' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.RegB.Lemmas.evalGroup
+
+/--
+info: 'NumLean.KernelLang.Cx.RegB.Lemmas.independent' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.RegB.Lemmas.independent
+
+/--
+info: 'NumLean.KernelLang.Cx.RegB.Lemmas.regB_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.RegB.Lemmas.regB_eq
 
 /--
 info: 'NumLean.KernelLang.Ops.Lemmas.cgemmNewL_eq_cgemmNewR' depends on axioms: [propext, Classical.choice, Quot.sound]

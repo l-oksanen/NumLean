@@ -127,13 +127,16 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Complex/Pair.lean`: Complex numbers as pairs of reals
     - `Kernel/Complex/Repr.lean`: Complex tensors as tensors of `real[2]`
     - `Kernel/Complex/TensorRingOps.lean`: The complex kernels as `TensorRingOps`
-    - `Kernel/Complex/Internal/`: tier 3, 15 files
+    - `Kernel/Complex/Internal/`: tier 3, 19 files
     - `Kernel/Complex/Lib/`: Complex kernels on buffers of `real[2]`: updates in place through layouts
       - `Kernel/Complex/Lib/Dense.lean`: Complex kernels on buffers of `real[2]`: per-element kernels
+      - `Kernel/Complex/Lib/GemmFused.lean`: The register-blocked complex matrix product with fused sums
+      - `Kernel/Complex/Lib/GemmRegB.lean`: The register-blocked complex matrix product of a batch
       - `Kernel/Complex/Lib/Lanes.lean`: Complex reductions as a fixed tree: lanes on buffers of `real[2]`
       - `Kernel/Complex/Lib/LanesGemm.lean`: The batched complex matrix product as a work-group program
       - `Kernel/Complex/Lib/Strip.lean`: The complex products for a CPU: a strip of the result per work item
     - `Kernel/Complex/Ops/`: Complex operations through NumLean's layouts of any rank: updates in place
+      - `Kernel/Complex/Ops/GemmFused.lean`: The batched complex matrix product with fused sums through NumLean's layouts
       - `Kernel/Complex/Ops/Lanes.lean`: Complex reductions and the matrix-vector product through NumLean's layouts, in parallel
       - `Kernel/Complex/Ops/LanesGemm.lean`: The batched complex matrix product through NumLean's layouts, by tiles
       - `Kernel/Complex/Ops/Products.lean`: Complex operations through NumLean's layouts of any rank: products and reductions

@@ -172,16 +172,50 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   rank-one update 3.8 to 5.5x slower (`axpy` `10^5` 3.5 against 19.5 µs, `ger` `1000²` 41 against 203 ms); the
   best rows for 32 bits are strided `Float64` updates and `ger` (0.83–0.90x). So the default is unchanged.
 
+## The fourth pass
+
+Measured on the same device (end to end: NumLeanOpenCL's `ringBenchmark`, device µs; the tables are in
+NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The fourth pass").
+
+* **The register-blocked complex product `cgemmRegB`** (`Complex/Lib/GemmRegB.lean`, proofs
+  `Complex/Internal/GemmRegB.lean`): `gemmRegB`'s structure on pairs: work-groups of `wy x wx` work items of
+  `tm x tn` entries, the tiles of `op(A)` and `op(B)` staged in shared arrays of `real[2]` (conjugated once, at the
+  staging), two private matrices of reals (the parts of the sums), every term added as `Cx.muladd` adds it, then
+  `alpha * acc` (`Cx.mul`). Every entry is `Cx.Tile.entry` (the left fold of unfused products of `cgemmTiled`), so
+  the exact-order law and the rounding law are unchanged: `Cx.RegB.Lemmas.evalGroup`, `independent`, `store_mem`,
+  `covers`, and at the launch `Cx.RegB.Lemmas.regB_eq` (it is `cgemmK.runArr`). `Cx.gemmD` takes it
+  (`cgemmRegB64`: `16 x 16` work items of `4 x 4`, `bk = 8`) for a 4-byte scalar and at least `64` blocks of
+  `64 x 64` (`Cx.regBPick`), else `cgemmTiled16`; `Complex32` unfused `512³` 149 → 92 µs, `1024³` 1040 → 534,
+  `2048³` 8437 → 3924 (the unfused hand-written kernel: 129, 545, 4121). For `Complex64` (`wide`) it was 2–8 %
+  slower than the tiles (`1024³` 27.7 against 25.6 ms), so the unfused `Complex64` product keeps the tiles.
+* **The complex products with fused sums** (`Complex/Lib/GemmFused.lean`, `Complex/Ops/GemmFused.lean`): the same
+  kernel with **four private matrices** `P = Σ re a re b`, `Q = Σ im a im b`, `S = Σ re a im b`,
+  `T = Σ im a re b`, each a chain of fused multiply-adds (`Rounding.fmaSum`), the entry `alpha * (P - Q, S + T)`
+  (`Cx.fusedDot`, `Cx.Fused.entry`): four `fma` per term, the count of the fully fused hand-written kernel. Its
+  error per part is the one of a sum of `N + 1` roundings of the products of the part
+  (`Cx.Internal.fused_part_error_le`: two chains of `γ N`, then one addition), so the norm is within
+  `√2 γ (N + 1) Σ ‖a‖ ‖b‖ + cdotAbsErr R N` (`Cx.Internal.fusedDot_error_le`, through `norm_of_prod_parts`), the
+  bound of `LawfulRoundingComplexTensorRingOps`; a single chain per part (`2 N` roundings) is not. The fields
+  `tensorGemmNew_error_le` and `tensorGemm_error_le` are `Ops.Lemmas.cgemmNewLF_error_le` and `cgemmLF_error_le`
+  (the entries `Ops.Lemmas.getElem_cgemmNewLFP`, then `norm_scaled_mul_error_le_of_approx` and
+  `norm_affine_mul_error_le_of_approx` as for any sum of products). `Cx.tensorRingOpsLanes wide fused` takes them
+  with `fused = true` (`Cx.Lemmas.lawfulRoundingComplexTensorRingOpsLanes h0 wide fused`); the exact structure
+  `Cx.tensorRingOps` of the host and `tensorRingOpsLanes` without `fused` are unchanged (over `ℂ` only the
+  structure without `fused` is stated equal to every lawful one). The tile `Cx.fusedTile`: `4 x 4` entries per
+  work item from `64` blocks of `64 x 64`, `2 x 2` from `64` blocks of `32 x 32`, else `1 x 1`; `1 x 1` for an
+  8-byte scalar. Device µs, fused generated against the fully fused hand-written kernel and cuBLAS:
+
+  | | `256³` | `512³` | `1024³` | `2048³` | `4096³` |
+  |---|---|---|---|---|---|
+  | `Complex32` | 20.1 / 22.8 / 14.9 | 73.1 / 129 / 69.7 | 401 / 420 / 439 | 2954 / 3212 / 3631 | 23928 / 27579 / 29237 |
+  | `Complex64` | 212 / 193 / 227 | 1399 / 1394 / 1418 | 10882 / 10866 / 12502 | 86487 / 86415 / 97974 | |
+
 ## Open
 
-* **The complex tile is not register-blocked** (`cgemmTiled16`, a work item owns one entry): `Complex32` products
-  from `512²` are about 2x the hand-written kernel. A register-blocked complex product in the kernel language was
-  written and measured (third pass, lab, not in the library: `gemmRegB`'s structure on flat pairs, `4 x 4`
-  complex entries per work item, two real accumulator matrices, `bk = 8`, the fold of every entry in the order of
-  `Cx.muladd`): `1024³` 573 µs against 1043 (hand-written 549), `2048³` 4124 against 8445 (4126). Its proof (the
-  invariant of `RegB` on pairs, the stores of two reals per entry) is not written.
-* **Fused complex products** (`Complex64` products and matrix-vector products are 2x the fused hand-written kernel,
-  which is bound by the rate of `double` on this device). The bound of a complex dot product of `N` terms in
+* Done in the fourth pass: the register-blocked complex tile and the fused complex matrix products (above).
+* **Fused complex matrix-vector products** (`Complex64` `gemv` is 1.4–1.7x the fused hand-written kernel, which is
+  bound by the rate of `double` on this device): the lanes with four chains per entry, as `Cx.fusedDot`; not done.
+  The analysis of the bound, kept from the third pass: The bound of a complex dot product of `N` terms in
   `LawfulRoundingComplexTensorRingOps` is `√2 γ(N+1) Σ ‖x‖ ‖y‖ + cdotAbsErr`. Fusing inside the product only
   (`re = fma(a, c, -(b d))`, `im = fma(a, d, b c)`) keeps the law of the product of `LawfulRoundingRCOps`
   (per part `u |bd| + u (|ac| + (1 + u) |bd|) ≤ γ 2 (|ac| + |bd|)`) and saves 2 of 8 operations per term. The
@@ -190,9 +224,9 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   `x_k = y_k = (1 + i) / √2` the real part alone reaches `2 N u Σ ‖x‖ ‖y‖` against `√2 (N + 1) u Σ ‖x‖ ‖y‖`).
   Two accumulators per part (`Σ ac` and `Σ bd` each by a chain of `fma`, then one subtraction; four `fma` per
   term, the count of the hand-written kernel) has per part `γ(N+1) (Σ |ac| + Σ |bd|)` and in norm
-  `√2 γ(N+1) Σ ‖x‖ ‖y‖` (from `(|ac| + |bd|)² + (|ad| + |bc|)² ≤ 2 (a² + b²) (c² + d²)`): within the class. It
-  needs a specification of the lanes and tiles with four real chains per entry and its rounding proof (the real
-  fused-dot bound for each chain, then the norm); not done.
+  `√2 γ(N+1) Σ ‖x‖ ‖y‖` (from `(|ac| + |bd|)² + (|ad| + |bc|)² ≤ 2 (a² + b²) (c² + d²)`): within the class
+  (`Cx.Internal.fusedDot_error_le`, done for the matrix products in the fourth pass). The lanes of a row would need
+  four chains per lane and a tree of pairs: the bound of the tree of the parts is not the one of a chain.
 * `gemmPipe` with the next tile in registers before the terms (`gemm_rc`'s order, 2–3 % in the lab).
 * The host cost of a complex launch (`Complex32` `gemv` 11.8 µs against 8.3 for `Float32` with the same device
   time; `cupdK` 8.9 against 7.2 µs for `scal`). Not the placeholder operand of `cscalR` (a buffer made once: the

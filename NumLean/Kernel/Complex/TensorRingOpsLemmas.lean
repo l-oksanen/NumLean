@@ -40,7 +40,7 @@ with the statement of the field of the class:
 | `tensorDot_error_le` | `cdotL_error_le` | lanes `Cx.muladd acc (conj x) y`, the tree, two launches |
 | `tensorGemvNew_error_le` | `cgemvNewL_error_le` | `alpha * row`, `row` the tree over the lanes `Cx.muladd acc (op A) x` |
 | `tensorGemv_error_le` | `cgemvL_error_le` | `alpha * row`, or `alpha * row + beta * y` |
-| `tensorGemm_error_le`, `tensorGemmNew_error_le` | from the exact-order structure through `Ops.Lemmas.cgemmL_eq_cgemmR`, `cgemmNewL_eq_cgemmNewR` | the left fold of `cgemmK`, by tiles |
+| `tensorGemm_error_le`, `tensorGemmNew_error_le` | from the exact-order structure through `Ops.Lemmas.cgemmL_eq_cgemmR`, `cgemmNewL_eq_cgemmNewR`; with `fused`: `Ops.Lemmas.cgemmLF_error_le`, `cgemmNewLF_error_le` | the left fold of `cgemmK`, by tiles or register-blocked; with `fused` four chains of fused multiply-adds per entry (`Cx.fusedDot`) |
 | the five updates | from the exact-order structure (`lawfulRoundingComplexTensorRingOps_exact`): the same operations | `caxpyR`, `cscalR`, `cmulR`, `caxpySelfR`, `cgerR` |
 
 `csumL_error_le` and `cdotL_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
@@ -49,8 +49,8 @@ and of the tree is a real padded reduction (`Cx.Internal.re_tree`, `im_tree`), t
 
 ## The structure by lanes: the exact model
 
-* `tensorRingOpsLanes_complex_eq`: **over `ℂ` the structure is equal to every `TensorRingOps Ks ℂ` that satisfies
-  `LawfulTensorRingOps`**;
+* `tensorRingOpsLanes_complex_eq`: **over `ℂ` the structure (without `fused`) is equal to every
+  `TensorRingOps Ks ℂ` that satisfies `LawfulTensorRingOps`**;
 * `lawfulTensorRingOpsLanes_complex`: hence it satisfies `LawfulTensorRingOps` there;
 * in the namespace `Ops.Internal`: `csumL_eq_tensorSum`, `cdotL_eq_tensorDot`, `cgemvNewL_eq_tensorGemvNew`,
   `cgemvL_eq_tensorGemv`: the operations are NumLean's methods over `ℂ` (the rounding bounds with unit roundoff
@@ -89,30 +89,33 @@ theorem lawfulRoundingComplexTensorRingOpsLanes {R K Rs Ks : Type} [ROps R] [RCO
     {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K]
     [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks] [KernelOps R] [ToReal R]
     [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K] (h0 : AddZeroExact R)
-    (wide : Bool := false) :
-    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOpsLanes (R := R) wide) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes h0 wide
+    (wide : Bool := false) (fused : Bool := false) :
+    @LawfulRoundingComplexTensorRingOps Ks K R _ _ _ _ _ (tensorRingOpsLanes (R := R) wide fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes h0 wide fused
 
 /-- **The rounding law of the complex kernels by lanes on `Complex64`**, for every `KernelOps Float64` (the
 interpreter, a backend). -/
-theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) (wide : Bool := false) :
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex64 (ops : KernelOps Float64) (wide : Bool := false)
+    (fused : Bool := false) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 Float64 _ _ _ _ _
-      (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops wide) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide
+      (@tensorRingOpsLanes Float64 Complex64 (Buffer Float64) (Buffer Complex64) _ _ _ _ _ _ _ _ _ ops wide fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide fused
 
 /-- **The rounding law of the complex kernels by lanes on `Complex32`**, for every `KernelOps Float32` (the
 interpreter, a backend). -/
-theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) (wide : Bool := false) :
+theorem lawfulRoundingComplexTensorRingOpsLanes_complex32 (ops : KernelOps Float32) (wide : Bool := false)
+    (fused : Bool := false) :
     @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float32 _ _ _ _ _
-      (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops wide) :=
-  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide
+      (@tensorRingOpsLanes Float32 Complex32 (Buffer Float32) (Buffer Complex32) _ _ _ _ _ _ _ _ _ ops wide fused) :=
+  Internal.lawfulRoundingComplexTensorRingOpsLanes AddZeroExact.of_ieeeBinary wide fused
 
 section Exact
 
 variable {Rs Ks : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [ArrayType Rs ℝ] [ArrayType Ks ℂ]
   [HasDefaultFlatRepr ℝ Rs] [HasDefaultFlatRepr ℂ Ks] [PairStorage ℝ ℂ Rs Ks] [KernelOps ℝ]
 
-/-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field. -/
+/-- **Over `ℂ` the structure of the lane kernels is every lawful `TensorRingOps`**: equal to it, field by field
+(without `fused`: the matrix products of `fused` are not stated equal here). -/
 theorem tensorRingOpsLanes_complex_eq (wide : Bool := false) [inst : TensorRingOps Ks ℂ]
     [LawfulTensorRingOps Ks ℂ] : (tensorRingOpsLanes (R := ℝ) wide : TensorRingOps Ks ℂ) = inst :=
   Internal.tensorRingOpsLanes_complex_eq wide
