@@ -15,6 +15,7 @@ public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.Internal.Stores
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
+public import NumLean.Kernel.Run.Semantics
 public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.Run.StoreKernel.Run

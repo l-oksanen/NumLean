@@ -73,7 +73,11 @@ semantics otherwise (`Kernel.run k`: `Host.Lemmas.launch_eq`). -/
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
   match c.code with
   | some c => c.run params ins gdims init h
-  | Option.none => semantics fun _ => k.evalTensor params ins gdims init
+  | Option.none => semantics (fun _ => "a launch through the registry (`Host.launch`)")
+      (fun _ => "the kernel has no compiled code at this scalar: no `@[kernel_extern]` declaration gives it " ++
+        "(instance resolution found the default `HasCode.none`; a call site that is generic in the scalar finds " ++
+        "only the default)")
+      fun _ => k.evalTensor params ins gdims init
 
 /-- **The update in place of the kernel `k` through the registry**: its compiled code when the registry has it,
 the semantics otherwise (`Kernel.runInPlace k`: `Host.Lemmas.launchInPlace_eq`). -/
@@ -84,7 +88,11 @@ the semantics otherwise (`Kernel.runInPlace k`: `Host.Lemmas.launchInPlace_eq`).
     Tensor R (Fin (ins.get j).size) :=
   match c.code with
   | some c => c.runInPlace params ins gdims j h hs
-  | Option.none => semantics fun _ => k.evalTensor params ins gdims (ins.get j).tensor
+  | Option.none => semantics (fun _ => "a launch through the registry (`Host.launchInPlace`)")
+      (fun _ => "the kernel has no compiled code at this scalar: no `@[kernel_extern]` declaration gives it " ++
+        "(instance resolution found the default `HasCode.none`; a call site that is generic in the scalar finds " ++
+        "only the default)")
+      fun _ => k.evalTensor params ins gdims (ins.get j).tensor
 
 end Host
 

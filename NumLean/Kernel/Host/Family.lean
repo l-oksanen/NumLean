@@ -16,7 +16,7 @@ public import NumLean.Kernel.Host.Compiled
   `X : Nat → …` declares `X.host32`, `X.host64` with the members `0, …, n` compiled (`Family.nil`,
   `Family.cons`). A kernel that depends on a number of the launch (the number of normalised axes of two
   layouts) is launched through its family: `Family.run F r …`, `Family.runInPlace F r …`. The member `r` runs
-  its compiled code if it has one, and **the semantics otherwise** (with the message of `Host.semantics`).
+  its compiled code if it has one, and **the semantics otherwise** (`Host.semantics`: a stop of the program unless `NUMLEAN_ALLOW_SEMANTICS=1`).
 
 The kernel `fam r` is in the type of a launch only: a launch of a compiled member does not build it. (The
 functions here are `@[inline]`, so that the compiler sees that the kernel, an argument of `Code.run`, is not
@@ -87,11 +87,15 @@ def cons (i : Nat) (c : Code (fam i) R) (F : Family fam R) : Family fam R :=
   fun r => if h : i = r then some (h ▸ c) else F r
 
 /-- **The launch of a member without compiled code**: the reference of `fam r` for the output that starts as
-`init`, with the message of `Host.semantics`. A function of its own, not inlined: the kernel `fam r` is built
+`init`, through `Host.semantics` (a stop of the program unless `NUMLEAN_ALLOW_SEMANTICS=1`). A function of its own, not inlined: the kernel `fam r` is built
 here only. -/
 @[noinline] def slow (fam : Nat → Kernel) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  semantics fun _ => (fam r).evalTensor params ins gdims init
+  semantics (fun _ => s!"the member {r} of a family of compiled kernels")
+    (fun _ => s!"the family has no compiled code for the member {r} (`@[kernel_extern]` compiles the members " ++
+      "`0, …, n` of its option `members`; the families of the library compile 0 to 6, and a launch through a " ++
+      s!"layout of {r} axes asks for the member {r})")
+    fun _ => (fam r).evalTensor params ins gdims init
 
 /-- **The launch of the member `r` of a family**: `Kernel.run (fam r)` (`Family.Lemmas.run_eq`). The compiled
 code of the member if the table has it, the semantics otherwise. -/

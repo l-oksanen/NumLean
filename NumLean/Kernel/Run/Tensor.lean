@@ -4,6 +4,7 @@ public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Loads
 public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.Run.Stores
+public import NumLean.Kernel.Run.Semantics
 
 /-!
 # Work-group programs on tensors
@@ -424,12 +425,24 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) :
     launchNew k params ins gdims ms covered h hc = k.evalAll params ins gdims (Outs.zeros ms)
 
-/-- Without a backend the kernel is interpreted: the reference itself. -/
+/-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
+def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
+  s!"there is no backend for this scalar (no instance of `KernelOps` but the default, the interpreter), and the " ++
+    s!"launch has {axesSize gdims * k.lsize} work items, more than {semanticsSmall} (`semanticsSmall`), which " ++
+    "the interpreter runs silently"
+
+/-- **Without a backend the kernel is interpreted**: the reference itself. A launch of more than `semanticsSmall`
+work items stops the program unless `NUMLEAN_ALLOW_SEMANTICS=1` (`runSemanticsLarge`, `Kernel/Run/Semantics.lean`):
+the interpreter is slow, and a program that runs it at a large size looks hung. -/
 instance (priority := low) instKernelOpsDefault : KernelOps R where
-  launch k params ins gdims ds inits _ _ := k.evalAll params ins gdims (OutDecl.outs ins ds inits)
-  launch_eq _ _ _ _ _ _ _ _ := rfl
-  launchNew k params ins gdims ms _ _ _ := k.evalAll params ins gdims (Outs.zeros ms)
-  launchNew_eq _ _ _ _ _ _ _ _ := rfl
+  launch k params ins gdims ds inits _ _ :=
+    runSemanticsLarge (axesSize gdims * k.lsize) (fun _ => "a launch of a kernel by the default `KernelOps`")
+      (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (OutDecl.outs ins ds inits)
+  launch_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
+  launchNew k params ins gdims ms _ _ _ :=
+    runSemanticsLarge (axesSize gdims * k.lsize) (fun _ => "a launch of a kernel by the default `KernelOps`")
+      (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (Outs.zeros ms)
+  launchNew_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
 
 /-! ### A kernel that is built once
 

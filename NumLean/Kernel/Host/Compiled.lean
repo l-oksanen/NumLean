@@ -33,7 +33,8 @@ or up to 20 % slower. The text with 32-bit integers is still compiled and tested
 Every launch first asks `Host.Compiled.test`, which is `Host.Plan.test` of the plan of the kernel
 (`Host.Compiled.Lemmas.test_eq`): for the output `0` it is the straight-line code that `@[kernel_extern]` wrote
 for the kernel (`Host/TestText.lean`; the fields `lit`, `litOK`, `test0`). Its verdict chooses the C with 32-bit or 64-bit integers, with or
-without bounds tests; or the semantics (`Host.semantics`: the interpreter, with a message on standard error),
+without bounds tests; or the semantics (`Host.semantics`: the interpreter; the program stops with a message that
+names the kernel and the reason, unless `NUMLEAN_ALLOW_SEMANTICS=1`, `Kernel/Run/Semantics.lean`),
 when the grid has more axes than the host code serves, when a buffer of integers is not stored as the text reads
 it, or when the integers of the launch may not fit 64 bits.
 
@@ -159,20 +160,19 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   wide : Option (Wide k R) := none
   /-- The certificate that the calls are the compiled code of `k`, made by `@[kernel_extern]`. -/
   cert : Cert k R call32 call64 wide
+  /-- The name of the declaration that `@[kernel_extern]` compiled: the message of a launch that does not run the C
+  names it (`Host.Compiled.slowAt`). -/
+  name : String := "(a compiled kernel)"
   /-- The storage of the scalars gives memory that is not initialised (`UninitStorage`): a launch into a fresh
   output that it stores entirely runs on such memory (`Host.Code.runNew`, `Host/Fresh.lean`). `@[kernel_extern]`
   gives the instance of `Buffer`, the default. -/
   uninit : UninitStorage Rs R := by infer_instance
 
-/-- Printed on standard error when a launch of a compiled kernel runs the semantics instead of the C. -/
-def semanticsMessage : String :=
-  "NumLean.KernelLang.Host: a launch does not run its compiled kernel (its integers may not fit 64 bits, a " ++
-    "buffer of integers is not stored as the compiled code reads it, the grid has more axes than the compiled " ++
-    "code serves, or the kernel is a member of a family that is not compiled): running the semantics, which is slow"
-
-/-- **The launch that does not run the C**: the semantics `f ()`, with a message on standard error. A function of
-its own, not inlined, so that the code of a launch that runs the C does not contain the interpreter. -/
-@[noinline] def semantics {α : Type} (f : Unit → α) : α := dbgTrace semanticsMessage f
+/-- **The launch that does not run the C**: the semantics `f ()` (`runSemantics`, `Kernel/Run/Semantics.lean`):
+logically `f ()`; at run time the program stops with a message that names the launch (`what`) and the reason
+(`why`), unless `NUMLEAN_ALLOW_SEMANTICS=1` is given. A function of its own, not inlined, so that the code of a
+launch that runs the C does not contain the interpreter. -/
+@[noinline] def semantics {α : Type} (what why : Unit → String) (f : Unit → α) : α := runSemantics what why f
 
 namespace Compiled
 
@@ -347,9 +347,11 @@ definition over `store`. -/
 /-- **The launch that does not run the C**: the reference for the output number `o`, with the message of
 `Host.semantics`. A function of its own, not inlined: a launch that runs the C then builds nothing for this
 path (no closure that would hold the inputs of the launch). -/
-@[noinline] def slowAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+@[noinline, nospecialize] def slowAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  semantics fun _ => c.k.evalTensorAt params ins gdims o init
+  semantics (fun _ => s!"the compiled kernel `{c.name}` (output {o})")
+    (fun _ => (c.plan ()).whySemantics c.k params ins gdims o m)
+    fun _ => c.k.evalTensorAt params ins gdims o init
 
 /-- **The output number `o` of a launch of the compiled kernel**, from its contents `init`: the C when the test
 of the launch allows it, the semantics otherwise. -/

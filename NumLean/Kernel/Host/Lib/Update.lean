@@ -22,7 +22,7 @@ public meta import NumLean.Kernel.Lib.Update.Layout
 | `scalS` | `Ops.scalAll` | |
 
 **A family indexed by the number `r` of normalised axes of a launch** is a table of the members `0, …, 6`
-(`Host.Family`); a launch over more axes runs the semantics, with the message of `Host.semantics`. The number is
+(`Host.Family`); a launch over more axes runs the semantics through `Host.semantics` (a stop of the program unless `NUMLEAN_ALLOW_SEMANTICS=1`). The number is
 the rank of the launch after `Axes.normOf` (axes of extent 1 dropped, chained axes merged), so two contiguous
 layouts of any rank launch the member `1`. The one kernel `updN op` is compiled once per update `op`: the C of a
 member is the loop of that update, with nothing to choose at run time.

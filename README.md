@@ -82,6 +82,14 @@ that imports it when the setting or the selected file changes; a build without t
 default tables. Nothing is read when a program runs. A table changes speed and, at the real floats, the last bits of
 a result within its rounding bound; never more (`NumLean/README.md`, "Kernels and backends").
 
+## Fall-backs to the semantics
+
+A kernel launch that has no compiled code for its numbers (integers wider than 64 bits, a grid with more axes than
+the code serves, a family member that is not compiled, …) **stops the program** with a message that names the
+launch and the reason, instead of silently running the reference interpreter, which computes the same value many
+times slower. `NUMLEAN_ALLOW_SEMANTICS=1` (at run time; also for `lake build` when a `#eval` or `#guard` needs it)
+runs the interpreter instead: sound and slow (`NumLean/README.md`, "Fall-backs to the semantics").
+
 ## Documentation
 
 - [`NumLean/README.md`](NumLean/README.md): the naming convention, the layout, how the class families fit together.

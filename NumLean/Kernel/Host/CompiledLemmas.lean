@@ -30,8 +30,7 @@ that declaration's assumption is.
 namespace NumLean.KernelLang.Host
 
 /-- **The launch that does not run the C is the semantics it is given.** -/
-theorem Lemmas.semantics_eq {α : Type} (f : Unit → α) : semantics f = f () := by
-  unfold semantics dbgTrace
+theorem Lemmas.semantics_eq {α : Type} {what why : Unit → String} (f : Unit → α) : semantics what why f = f () :=
   rfl
 
 end NumLean.KernelLang.Host

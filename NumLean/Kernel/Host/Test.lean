@@ -290,6 +290,29 @@ def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
       else .semantics
   else .semantics
 
+/-- The number of the first input that is not stored as the text of a compiled kernel reads it (`storeOK`). -/
+@[nospecialize] def firstBadStore : (Γ : List Ty) → Ins R Γ → Nat → Option Nat
+  | [], _, _ => none
+  | _ :: Γ, ins, i => if storeOK ins.1 then firstBadStore Γ ins.2 (i + 1) else some i
+
+/-- **Why `Plan.test` gives `semantics`**, in words, for the message of the stop (`Host.Compiled.slowAt`). The
+conditions are those of `Plan.test`, in its order. -/
+@[nospecialize] def Plan.whySemantics (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (o m : Nat) : String :=
+  if !gridOK p.grid gdims then
+    s!"the grid of the launch has {gdims.length} axes and the compiled code serves {p.grid.getD 0}"
+  else match firstBadStore k.sig.bufs ins 0 with
+  | some i => s!"the input buffer {i} is integers not stored as the compiled code reads them (on the host: `int` " ++
+      "as 32-bit signed integers, `u32` and `u64` as such)"
+  | none =>
+    match p.bound with
+    | none => "the kernel has no polynomial bound of its integers (`Kernel.bound` is `none`)"
+    | some q =>
+      let wd := p.owidths.getD o 1
+      let b := polyVal (atom k params ins gdims (axesSize gdims) o (elemsUp m wd)) q.terms
+      if !below m 63 then s!"the output has {m} scalars, not below 2^63"
+      else s!"the integers of this launch are bounded by {b}, not below 2^63 (no integer width fits)"
+
 end Host
 
 end NumLean.KernelLang

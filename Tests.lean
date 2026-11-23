@@ -184,6 +184,7 @@ public import Tests.Kernel.Host.Map
 public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Tuning
+public import Tests.Kernel.Host.SemanticsStop
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
@@ -316,83 +317,115 @@ public import Tests.Sparse.SubmatrixRun
 
 @[expose] public section
 
-def main : IO Unit := do
-  NumLean.Tests.KernelLang.Host.Forged.run
-  NumLean.Tests.MapCompile.run
-  NumLean.Tests.ComplexMapCompile.run
-  NumLean.Tests.KernelLang.Host.TuningTest.run
-  NumLean.Tests.Complex64Buffer.run
-  NumLean.Tests.Complex64TensorAlgebraEval.run
-  NumLean.Tests.Complex64Kernels.run
-  NumLean.Tests.Complex64RealActionKernels.run
-  NumLean.Tests.GemmBatchConj.run
-  NumLean.Tests.BatchConjMatMul.run
-  NumLean.Tests.RankZeroKernels.run
-  NumLean.Tests.LayoutWalkKernels.run
-  NumLean.Tests.SliceRangeOps.run
-  NumLean.Tests.CopySliceContiguous.run
-  NumLean.Tests.Float64TensorAlgebraEval.run
-  NumLean.Tests.MatMulNoFill.run
-  NumLean.Tests.ViewMatMul.run
-  NumLean.Tests.Axpy.run
-  NumLean.Tests.IntegerTensors.run
-  NumLean.Tests.Complex32Tensor.run
-  NumLean.Tests.RealOnComplexEval.run
-  NumLean.Tests.FloatLiterals.run
-  NumLean.Tests.InverseTrig.run
-  NumLean.Tests.RealFunctions.run
-  NumLean.Tests.ComplexFunctions.run
-  NumLean.Tests.ComplexPow.run
-  NumLean.Tests.MachinePrec.run
-  NumLean.Tests.ScalarRoundingEval.run
-  NumLean.Tests.Lookup.run
-  NumLean.Tests.Bucket.run
-  NumLean.Tests.BucketScatter.run
-  NumLean.Tests.Buffer.run
-  NumLean.Tests.CompiledAgreement.run
-  NumLean.Tests.IndexArray.run
-  NumLean.Tests.IndexArrayKernels.run
-  NumLean.Tests.IndexArrayPredicates.run
-  NumLean.Tests.IndexArraySearch.run
-  NumLean.Tests.SparseVector.run
-  NumLean.Tests.SparseVectorOps.run
-  unsafe NumLean.Tests.Gather.run
-  unsafe NumLean.Tests.ScatterAdd.run
-  NumLean.Tests.SparseVectorAdd.run
-  NumLean.Tests.CooTensor.run
-  NumLean.Tests.CooTensorCompress.run
-  unsafe NumLean.Tests.CooTensorCompress.runKernelApplies
-  NumLean.Tests.CompressedPattern.run
-  NumLean.Tests.SparseMatrix.run
-  NumLean.Tests.CompressedOps.run
-  NumLean.Tests.CompressedRaw.run
-  NumLean.Tests.CompressedConversion.run
-  NumLean.Tests.Product.run
-  unsafe NumLean.Tests.IndexInteger.run
-  unsafe NumLean.Tests.RadixSort.run
-  unsafe NumLean.Tests.CompressedKernels.run
-  unsafe NumLean.Tests.ProductKernels.run
-  unsafe NumLean.Tests.BlockLayout.run
-  unsafe NumLean.Tests.BlockProduct.run
-  unsafe NumLean.Tests.BlockProductKernels.run
-  NumLean.Tests.Diagonal.run
-  NumLean.Tests.Symmetry.run
-  NumLean.Tests.Submatrix.run
-  NumLean.Tests.Triangular.run
-  NumLean.Tests.KernelLang.Host.EvalCompiled.runEvalCompiled
-  NumLean.Tests.KernelLang.Host.run
-  NumLean.Tests.KernelLang.Host.runOps
-  unsafe NumLean.Tests.KernelLang.Host.runInPlace
-  NumLean.Tests.KernelLang.Host.runRing
-  NumLean.Tests.KernelLang.Host.runGemmTile
-  NumLean.Tests.KernelLang.Host.runChunk
-  NumLean.Tests.KernelLang.Host.runGemvMat
-  NumLean.Tests.KernelLang.Host.runSelfGer
-  unsafe NumLean.Tests.KernelLang.Host.runSelfInPlace
-  NumLean.Tests.KernelLang.Host.runComplex
-  NumLean.Tests.KernelLang.Host.runComplexAuto
-  unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace
-  NumLean.Tests.KernelLang.Host.ScatterAdd.run
-  NumLean.Tests.KernelLang.Host.MapK.run
-  NumLean.Tests.KernelLang.Host.Copy.run
+/-- **The groups of the test program**, by name: `NUMLEAN_TEST_GROUP=<name>` runs one of them alone. -/
+def groups : List (String × IO Unit) := [
+  ("KernelLang.Host.Forged.run", NumLean.Tests.KernelLang.Host.Forged.run),
+  ("MapCompile.run", NumLean.Tests.MapCompile.run),
+  ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
+  ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
+  ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),
+  ("Complex64TensorAlgebraEval.run", NumLean.Tests.Complex64TensorAlgebraEval.run),
+  ("Complex64Kernels.run", NumLean.Tests.Complex64Kernels.run),
+  ("Complex64RealActionKernels.run", NumLean.Tests.Complex64RealActionKernels.run),
+  ("GemmBatchConj.run", NumLean.Tests.GemmBatchConj.run),
+  ("BatchConjMatMul.run", NumLean.Tests.BatchConjMatMul.run),
+  ("RankZeroKernels.run", NumLean.Tests.RankZeroKernels.run),
+  ("LayoutWalkKernels.run", NumLean.Tests.LayoutWalkKernels.run),
+  ("SliceRangeOps.run", NumLean.Tests.SliceRangeOps.run),
+  ("CopySliceContiguous.run", NumLean.Tests.CopySliceContiguous.run),
+  ("Float64TensorAlgebraEval.run", NumLean.Tests.Float64TensorAlgebraEval.run),
+  ("MatMulNoFill.run", NumLean.Tests.MatMulNoFill.run),
+  ("ViewMatMul.run", NumLean.Tests.ViewMatMul.run),
+  ("Axpy.run", NumLean.Tests.Axpy.run),
+  ("IntegerTensors.run", NumLean.Tests.IntegerTensors.run),
+  ("Complex32Tensor.run", NumLean.Tests.Complex32Tensor.run),
+  ("RealOnComplexEval.run", NumLean.Tests.RealOnComplexEval.run),
+  ("FloatLiterals.run", NumLean.Tests.FloatLiterals.run),
+  ("InverseTrig.run", NumLean.Tests.InverseTrig.run),
+  ("RealFunctions.run", NumLean.Tests.RealFunctions.run),
+  ("ComplexFunctions.run", NumLean.Tests.ComplexFunctions.run),
+  ("ComplexPow.run", NumLean.Tests.ComplexPow.run),
+  ("MachinePrec.run", NumLean.Tests.MachinePrec.run),
+  ("ScalarRoundingEval.run", NumLean.Tests.ScalarRoundingEval.run),
+  ("Lookup.run", NumLean.Tests.Lookup.run),
+  ("Bucket.run", NumLean.Tests.Bucket.run),
+  ("BucketScatter.run", NumLean.Tests.BucketScatter.run),
+  ("Buffer.run", NumLean.Tests.Buffer.run),
+  ("CompiledAgreement.run", NumLean.Tests.CompiledAgreement.run),
+  ("IndexArray.run", NumLean.Tests.IndexArray.run),
+  ("IndexArrayKernels.run", NumLean.Tests.IndexArrayKernels.run),
+  ("IndexArrayPredicates.run", NumLean.Tests.IndexArrayPredicates.run),
+  ("IndexArraySearch.run", NumLean.Tests.IndexArraySearch.run),
+  ("SparseVector.run", NumLean.Tests.SparseVector.run),
+  ("SparseVectorOps.run", NumLean.Tests.SparseVectorOps.run),
+  ("Gather.run", unsafe NumLean.Tests.Gather.run),
+  ("ScatterAdd.run", unsafe NumLean.Tests.ScatterAdd.run),
+  ("SparseVectorAdd.run", NumLean.Tests.SparseVectorAdd.run),
+  ("CooTensor.run", NumLean.Tests.CooTensor.run),
+  ("CooTensorCompress.run", NumLean.Tests.CooTensorCompress.run),
+  ("CooTensorCompress.runKernelApplies", unsafe NumLean.Tests.CooTensorCompress.runKernelApplies),
+  ("CompressedPattern.run", NumLean.Tests.CompressedPattern.run),
+  ("SparseMatrix.run", NumLean.Tests.SparseMatrix.run),
+  ("CompressedOps.run", NumLean.Tests.CompressedOps.run),
+  ("CompressedRaw.run", NumLean.Tests.CompressedRaw.run),
+  ("CompressedConversion.run", NumLean.Tests.CompressedConversion.run),
+  ("Product.run", NumLean.Tests.Product.run),
+  ("IndexInteger.run", unsafe NumLean.Tests.IndexInteger.run),
+  ("RadixSort.run", unsafe NumLean.Tests.RadixSort.run),
+  ("CompressedKernels.run", unsafe NumLean.Tests.CompressedKernels.run),
+  ("ProductKernels.run", unsafe NumLean.Tests.ProductKernels.run),
+  ("BlockLayout.run", unsafe NumLean.Tests.BlockLayout.run),
+  ("BlockProduct.run", unsafe NumLean.Tests.BlockProduct.run),
+  ("BlockProductKernels.run", unsafe NumLean.Tests.BlockProductKernels.run),
+  ("Diagonal.run", NumLean.Tests.Diagonal.run),
+  ("Symmetry.run", NumLean.Tests.Symmetry.run),
+  ("Submatrix.run", NumLean.Tests.Submatrix.run),
+  ("Triangular.run", NumLean.Tests.Triangular.run),
+  ("KernelLang.Host.EvalCompiled.runEvalCompiled", NumLean.Tests.KernelLang.Host.EvalCompiled.runEvalCompiled),
+  ("KernelLang.Host.run", NumLean.Tests.KernelLang.Host.run),
+  ("KernelLang.Host.runOps", NumLean.Tests.KernelLang.Host.runOps),
+  ("KernelLang.Host.runInPlace", unsafe NumLean.Tests.KernelLang.Host.runInPlace),
+  ("KernelLang.Host.runRing", NumLean.Tests.KernelLang.Host.runRing),
+  ("KernelLang.Host.runGemmTile", NumLean.Tests.KernelLang.Host.runGemmTile),
+  ("KernelLang.Host.runChunk", NumLean.Tests.KernelLang.Host.runChunk),
+  ("KernelLang.Host.runGemvMat", NumLean.Tests.KernelLang.Host.runGemvMat),
+  ("KernelLang.Host.runSelfGer", NumLean.Tests.KernelLang.Host.runSelfGer),
+  ("KernelLang.Host.runSelfInPlace", unsafe NumLean.Tests.KernelLang.Host.runSelfInPlace),
+  ("KernelLang.Host.runComplex", NumLean.Tests.KernelLang.Host.runComplex),
+  ("KernelLang.Host.runComplexAuto", NumLean.Tests.KernelLang.Host.runComplexAuto),
+  ("KernelLang.Host.runComplexInPlace", unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace),
+  ("KernelLang.Host.ScatterAdd.run", NumLean.Tests.KernelLang.Host.ScatterAdd.run),
+  ("KernelLang.Host.MapK.run", NumLean.Tests.KernelLang.Host.MapK.run),
+  ("KernelLang.Host.Copy.run", NumLean.Tests.KernelLang.Host.Copy.run),
+  ("KernelLang.Host.SemanticsStop.run", NumLean.Tests.KernelLang.Host.SemanticsStop.run)]
+
+/-- **The groups that run the reference semantics on purpose** (a launch without compiled code, which stops a
+program unless `NUMLEAN_ALLOW_SEMANTICS=1`, `NumLean/Kernel/Run/Semantics.lean`): each runs in a child process with
+the opt-in, its output forwarded. -/
+def semanticsGroups : List String :=
+  ["KernelLang.Host.Forged.run", "KernelLang.Host.run", "KernelLang.Host.runOps", "KernelLang.Host.runChunk",
+    "KernelLang.Host.runComplex"]
+
+/-- Runs the group `name` in a child process (this program, `NUMLEAN_TEST_GROUP=name`) with the opt-in. -/
+def runChild (name : String) : IO Unit := do
+  let app ← IO.appPath
+  let env := #[("NUMLEAN_TEST_GROUP", some name), ("NUMLEAN_ALLOW_SEMANTICS", some "1")]
+  let out ← IO.Process.output { cmd := app.toString, env := env }
+  IO.print out.stdout
+  IO.eprint out.stderr
+  unless out.exitCode == 0 do
+    throw <| IO.userError s!"the test group {name} (in a child process with NUMLEAN_ALLOW_SEMANTICS=1) exited with {out.exitCode}"
+
+def main : IO UInt32 := do
+  -- a case of `SemanticsStop` in a child process
+  if let some c ← IO.getEnv "NUMLEAN_TEST_STOP_CASE" then
+    NumLean.Tests.KernelLang.Host.SemanticsStop.child c
+    return 0
+  if let some g ← IO.getEnv "NUMLEAN_TEST_GROUP" then
+    match groups.lookup g with
+    | some act => act; return 0
+    | none => IO.eprintln s!"no test group {g}"; return 2
+  for (name, act) in groups do
+    if semanticsGroups.contains name then runChild name else act
   IO.println "tests done!"
+  return 0

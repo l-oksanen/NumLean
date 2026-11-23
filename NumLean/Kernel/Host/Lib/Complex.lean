@@ -30,7 +30,7 @@ buffer of its `2 n` reals, a vector load of two scalars (`Expr.loadv`, the old e
 the store of a `real[2]` are two loads and two stores.
 
 A family is a table of the members `0, …, 6` of the number `r` of normalised axes of a launch; a launch over more
-axes runs the semantics, with the message of `Host.semantics` (`Host/Lib/Update.lean`).
+axes runs the semantics through `Host.semantics` (a stop of the program unless `NUMLEAN_ALLOW_SEMANTICS=1`) (`Host/Lib/Update.lean`).
 
 `cupdN`, `cgatherN` and `couterK` have a second build for a CPU with AVX-512 (`wide := "avx512f"`): loops over
 contiguous entries, which the C compiler vectorises wider.
