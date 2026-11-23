@@ -166,7 +166,38 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   `1024²` against 8.8 for the hand-written kernel) is the host cost of the complex launch. The remaining gap of
   `Complex64` to the fused hand-written kernel is the fused complex product (below).
 
+* **The host text stays at 64-bit integers** (`Host.Verdict.to64`): with the verdicts of 32 bits run as 32 bits
+  (measured with `hostTableBench 5 impl=compiled layout=contig,strided`, two runs of each, core 3), the compiled
+  host kernels are 1.14x slower in the geometric mean over 360 rows, and the contiguous `Float32` updates and the
+  rank-one update 3.8 to 5.5x slower (`axpy` `10^5` 3.5 against 19.5 µs, `ger` `1000²` 41 against 203 ms); the
+  best rows for 32 bits are strided `Float64` updates and `ger` (0.83–0.90x). So the default is unchanged.
+
 ## Open
 
-* The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from
-  `512²` are about 2x the hand-written kernel.
+* **The complex tile is not register-blocked** (`cgemmTiled16`, a work item owns one entry): `Complex32` products
+  from `512²` are about 2x the hand-written kernel. A register-blocked complex product in the kernel language was
+  written and measured (third pass, lab, not in the library: `gemmRegB`'s structure on flat pairs, `4 x 4`
+  complex entries per work item, two real accumulator matrices, `bk = 8`, the fold of every entry in the order of
+  `Cx.muladd`): `1024³` 573 µs against 1043 (hand-written 549), `2048³` 4124 against 8445 (4126). Its proof (the
+  invariant of `RegB` on pairs, the stores of two reals per entry) is not written.
+* **Fused complex products** (`Complex64` products and matrix-vector products are 2x the fused hand-written kernel,
+  which is bound by the rate of `double` on this device). The bound of a complex dot product of `N` terms in
+  `LawfulRoundingComplexTensorRingOps` is `√2 γ(N+1) Σ ‖x‖ ‖y‖ + cdotAbsErr`. Fusing inside the product only
+  (`re = fma(a, c, -(b d))`, `im = fma(a, d, b c)`) keeps the law of the product of `LawfulRoundingRCOps`
+  (per part `u |bd| + u (|ac| + (1 + u) |bd|) ≤ γ 2 (|ac| + |bd|)`) and saves 2 of 8 operations per term. The
+  full fusion of the hand-written kernel (`acc_re = fma(a, c, fma(-b, d, acc_re))`: a chain of `2N` roundings per
+  part) has the first-order error `2 N u Σ (|ac| + |bd|)` per part, which the class does not admit (for
+  `x_k = y_k = (1 + i) / √2` the real part alone reaches `2 N u Σ ‖x‖ ‖y‖` against `√2 (N + 1) u Σ ‖x‖ ‖y‖`).
+  Two accumulators per part (`Σ ac` and `Σ bd` each by a chain of `fma`, then one subtraction; four `fma` per
+  term, the count of the hand-written kernel) has per part `γ(N+1) (Σ |ac| + Σ |bd|)` and in norm
+  `√2 γ(N+1) Σ ‖x‖ ‖y‖` (from `(|ac| + |bd|)² + (|ad| + |bc|)² ≤ 2 (a² + b²) (c² + d²)`): within the class. It
+  needs a specification of the lanes and tiles with four real chains per entry and its rounding proof (the real
+  fused-dot bound for each chain, then the norm); not done.
+* `gemmPipe` with the next tile in registers before the terms (`gemm_rc`'s order, 2–3 % in the lab).
+* The host cost of a complex launch (`Complex32` `gemv` 11.8 µs against 8.3 for `Float32` with the same device
+  time; `cupdK` 8.9 against 7.2 µs for `scal`). Not the placeholder operand of `cscalR` (a buffer made once: the
+  same time) nor the conversions of the pairs (0.1 µs). Callgrind of 3000 calls (`scal`, `n = 1000`): 33 against
+  12 thousand instructions per call, most of the difference in the OpenCL runtime's enqueue on PoCL; on the NVIDIA
+  runtime `clSetKernelArg` and `clEnqueueNDRangeKernel` take 2.2 thousand more per call (the complex kernel has
+  seven arguments against four: the parts of a complex parameter are two scalars with their device pointers, and
+  the operand that `scal` does not read). Not located further.
