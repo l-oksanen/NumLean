@@ -62,6 +62,17 @@ build therefore also compiles the shared libraries of the dependencies (Mathlib,
 (for Mathlib about 40 minutes of CPU time and 0.5 GB), and the elaboration of an importing file starts about 2.5 s
 later (the shared libraries are loaded and initialised).
 
+## Tasks and threads
+
+Compiled kernels may be called from many tasks at once: they keep no state of their own but a flag of their first
+call (read and written atomically), and a tensor shared with another task is never written in place (Lean marks it
+multi-threaded, so its first update copies it). The kernels assume that every thread that calls them has the FPU in
+its IEEE default state (round to nearest, subnormals kept). The check at the first call of a kernel runs once per
+process: it catches a program linked with `-ffast-math` (which flushes subnormals from startup), not a thread whose
+rounding mode or flush-to-zero bits native code of the program changes afterwards (an `@[extern]` or FFI call of its
+own); results computed on such a thread are that code's responsibility, not NumLean's. `Tests/Kernel/Host/Concurrent.lean`
+runs kernels from eight tasks against a sequential run, bit for bit.
+
 ## Tuning
 
 At `Float32` and `Float64` the tensor algebra chooses per call between NumLean's loops and compiled kernels, by

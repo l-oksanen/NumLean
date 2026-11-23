@@ -176,6 +176,7 @@ public import Tests.Kernel.Host.HazardHidden
 public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
 public import Tests.Kernel.Host.ComplexMapCompile
+public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
@@ -320,6 +321,7 @@ def main : IO Unit := do
   NumLean.Tests.KernelLang.Host.Forged.run
   NumLean.Tests.MapCompile.run
   NumLean.Tests.ComplexMapCompile.run
+  NumLean.Tests.Concurrent.run
   NumLean.Tests.KernelLang.Host.TuningTest.run
   NumLean.Tests.Complex64Buffer.run
   NumLean.Tests.Complex64TensorAlgebraEval.run

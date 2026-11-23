@@ -150,7 +150,7 @@ info: static void kmain(const double* b0, const double* b1, double* w0, __INT64_
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -159,7 +159,7 @@ info: static void kmain(const double* b0, const double* b1, double* w0, __INT64_
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I gid = (I)0; gid < ng; gid++) {
@@ -194,7 +194,7 @@ info: static void kmain(const float* b0, const float* b1, float* restrict w0, __
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -203,7 +203,7 @@ info: static void kmain(const float* b0, const float* b1, float* restrict w0, __
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I gid = (I)0; gid < ng; gid++) {
@@ -260,7 +260,7 @@ info: {
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -269,7 +269,7 @@ info: {
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I g0 = (I)0; g0 < gd0; g0++) {
@@ -357,7 +357,7 @@ info: {
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -366,7 +366,7 @@ info: {
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I gid = (I)0; gid < ng; gid++) {
@@ -498,7 +498,7 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -507,7 +507,7 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I gid = (I)0; gid < ng; gid++) {
@@ -741,7 +741,7 @@ info: {
     %:error "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these"
     %:endif
     static int hk_ieee = 0;
-    if (__builtin_expect(hk_ieee == 0, 0)) {
+    if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {
       static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
       static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
       double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
@@ -750,7 +750,7 @@ info: {
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
         lean_internal_panic("NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off");
-      hk_ieee = 1;
+      __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);
     }
     if (all_in != 0) {
         for (I g0 = (I)0; g0 < gd0; g0++) {

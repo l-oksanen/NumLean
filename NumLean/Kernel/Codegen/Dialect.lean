@@ -236,7 +236,17 @@ that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything
   precisions, `a * a + c` that a fused multiply-add rounds otherwise, `n != n` of a NaN, `inf - inf`,
   `-0 + 0`, `(1 + 2^53) - 2^53`, `3 / 10` against `3 * 0.1`, a subnormal plus itself. If one result is not the
   IEEE one the program stops (`lean_internal_panic`) before the kernel runs. The answer is kept in a `static`
-  of the function, so a call after the first costs one load and one branch.
+  of the function, so a call after the first costs one load and one branch. Tasks may make the first calls at
+  the same time: the flag is read and written with relaxed atomics (`__atomic_load_n`, `__atomic_store_n`; the
+  probe is idempotent, so two tasks that both see 0 both run it, and no ordering is needed), which is no data
+  race in the C memory model and compiles to the same plain load and store on x86-64 and AArch64.
+
+The probe runs once per function and process, not per call. The FPU state it reads (rounding mode, flush to
+zero, denormals are zero) is per thread: the compiled kernels assume every thread that calls them is in the IEEE
+default state, round to nearest with subnormals kept, which is the state of every thread Lean starts. The probe
+catches a process-wide misconfiguration (a library linked with `-ffast-math`, which sets FTZ/DAZ at startup); a
+thread whose state is changed afterwards by native code (one's own `@[extern]` or FFI calling `fesetround` or
+writing MXCSR) is outside what NumLean checks, and its results are that code's responsibility.
 
 A probe shows what the compiler did to the probe, not to the kernel; it is the same function, the same flags and
 the same pragmas, and each of these transformations is applied by the compilers wherever its pattern occurs
@@ -247,7 +257,7 @@ def hostGuards : List String :=
     "%:error \"NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these\"",
     "%:endif",
     "static int hk_ieee = 0;",
-    "if (__builtin_expect(hk_ieee == 0, 0)) {",
+    "if (__builtin_expect(__atomic_load_n(&hk_ieee, __ATOMIC_RELAXED) == 0, 0)) {",
     "  static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(\"\"), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };",
     "  static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(\"\"), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };",
     "  double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];",
@@ -256,7 +266,7 @@ def hostGuards : List String :=
     "        t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&",
     "        !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))",
     "    lean_internal_panic(\"NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off\");",
-    "  hk_ieee = 1;",
+    "  __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);",
     "}" ]
 
 /-- **GNU C for the host**: text for a function body, without preprocessor lines and without helper functions.
