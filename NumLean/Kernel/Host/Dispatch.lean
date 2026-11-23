@@ -114,7 +114,7 @@ the work is `batch * i * j * k` and the class `other`. -/
 
 /-- **The decisions of a tuning table** (`Host.Tuning.Table`, whose `Cls` documents the classes of every
 method). Every decision is lawful (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so the table may be any
-value: `Host.Tuning.current` is read when the program starts. -/
+value: `Host.Tuning.current` is fixed when NumLean is built (`Kernel/Host/Tuning/Built.lean`). -/
 @[inline] def Choice.ofTable (t : Tuning.Table) : Choice where
   sum {_ _ shape} xmap := vecSmall t .sum shape fun _ => Layout.isRowMajor xmap || Layout.isColDense xmap
   axpy {_ _ _ shape} xmap ymap := vecSmall t .axpy shape fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap

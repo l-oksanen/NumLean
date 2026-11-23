@@ -9,9 +9,12 @@
 #   --no-blas   skip OpenBLAS (no `libopenblas` on the machine)
 # Environment: CORE (the core everything is pinned to, default 3).
 #
-# Nothing is written into the cache of the user (`~/.cache/numlean`): the tuner writes into the machine directory and
-# the tuned run reads that file (`NUMLEAN_TUNING_HOST=<file>`). Run it on an idle machine on mains power; it takes
-# about 30 minutes (the tuner about a minute or two, each pass of the table about ten).
+# Nothing is written into the cache of the user (`~/.cache/numlean`): the tuner writes into the machine directory.
+# The tables are fixed when NumLean is built (`NumLean/Kernel/Tuning.lean`), so the benchmark is built twice, with
+# `NUMLEAN_TUNING_HOST=default` and with `NUMLEAN_TUNING_HOST=<that file>` (each build rebuilds the modules of NumLean
+# that import the table); the checkout is left built with the tuned table, and the next `lake build` without the
+# variable goes back to the default one. Run it on an idle machine on mains power; it takes about 40 minutes (the
+# tuner about a minute or two, the two builds some minutes, each pass of the table about ten).
 set -e
 cd "$(dirname "$0")/../.."
 CORE="${CORE:-3}"
@@ -34,7 +37,7 @@ DIR="Benchmarks/Tuning/machines/$SAFE"
 mkdir -p "$DIR"
 echo "collect.sh: $CPU -> $DIR" >&2
 
-lake build numleanTune hostTableBench >&2
+lake build numleanTune >&2
 BIN=.lake/build/bin
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -49,15 +52,21 @@ fi
 [ -e "$DIR/tuning-v1.txt" ] || { echo "collect.sh: no $DIR/tuning-v1.txt (run without --no-tune)" >&2; exit 1; }
 TUNED="$(pwd)/$DIR/tuning-v1.txt"
 
+# the benchmark under the two tables: two builds
+NUMLEAN_TUNING_HOST=default lake build hostTableBench >&2
+cp "$BIN/hostTableBench" "$TMP/bench-default"
+NUMLEAN_TUNING_HOST="$TUNED" lake build hostTableBench >&2
+cp "$BIN/hostTableBench" "$TMP/bench-tuned"
+
 # The two tables operation by operation, one right after the other, so that both see the same state of the machine
 # (two whole passes are ten minutes apart, and on a laptop the clock and the load change in between).
 : > "$DIR/table-default.txt"
 : > "$DIR/table-tuned.txt"
 for op in sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew; do
   echo "collect.sh: $op: the default tables (generic, compiled, auto), then the tuned tables (auto)" >&2
-  NUMLEAN_TUNING_HOST=default taskset -c "$CORE" "$BIN/hostTableBench" "$REPS" "op=$op" impl=generic,compiled,auto \
+  taskset -c "$CORE" "$TMP/bench-default" "$REPS" "op=$op" impl=generic,compiled,auto \
     >> "$DIR/table-default.txt" 2>> "$TMP/default.log"
-  NUMLEAN_TUNING_HOST="$TUNED" taskset -c "$CORE" "$BIN/hostTableBench" "$REPS" "op=$op" impl=auto \
+  taskset -c "$CORE" "$TMP/bench-tuned" "$REPS" "op=$op" impl=auto \
     >> "$DIR/table-tuned.txt" 2>> "$TMP/tuned.log"
 done
 BLASINFO="not measured"

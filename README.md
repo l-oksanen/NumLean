@@ -65,11 +65,22 @@ later (the shared libraries are loaded and initialised).
 ## Tuning
 
 At `Float32` and `Float64` the tensor algebra chooses per call between NumLean's loops and compiled kernels, by
-size, with a tuning table read when the program starts. The default tables are the ones measured on the
-development machine; `lake exe numleanTune` (in this repository) measures the tables of the CPU it runs on and
-writes them to the cache of the user, and `NUMLEAN_TUNING=native` makes programs read them (`NumLean/README.md`,
-"Kernels and backends"). A table changes speed and, at the real floats, the last bits of a result within its
-rounding bound; never more.
+size, with a tuning table. **The table is fixed when NumLean is built**: it is a literal constant of the library
+(`NumLean/Kernel/Host/Tuning/Built.lean`), the same for every module and every run, and changing it means
+rebuilding. The default tables are the ones measured on the development machine; `lake exe numleanTune` (in this
+repository) measures the tables of the CPU it runs on and writes them to the cache of the user, and a build with
+the setting `native` bakes them in:
+
+```sh
+lake exe numleanTune host                      # writes ~/.cache/numlean/host/<cpu>/tuning-v1.txt
+NUMLEAN_TUNING_HOST=native lake build          # or NUMLEAN_TUNING_HOST=/path/to/tuning-v1.txt
+```
+
+Lake reads the setting (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`; unset or `default`: the default tables) in
+every `lake build`, also when NumLean is built as a dependency, and rebuilds the module of the table and everything
+that imports it when the setting or the selected file changes; a build without the variable goes back to the
+default tables. Nothing is read when a program runs. A table changes speed and, at the real floats, the last bits of
+a result within its rounding bound; never more (`NumLean/README.md`, "Kernels and backends").
 
 ## Documentation
 

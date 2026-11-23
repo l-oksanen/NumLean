@@ -37,6 +37,103 @@ lean_lib NumLean.Storage.Internal.Native where
 lean_lib NumLean.Scalar.Internal.FastLiterals where
   precompileModules := true
 
+/-! ## The tuning tables of the build
+
+The tuning table of the host (`NumLean/Kernel/Tuning.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
+NumLean is built: the target `numleanTuningHost` reads the setting (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`:
+unset or `default`, `native`, or a path) and the file it selects, and writes the built file
+`.lake/numlean-tuning/host.txt`, which `Host.Tuning.Built` reads when it is elaborated. The target runs in every
+`lake build` (it reads one file); the content of the built file is the trace of the library `NumLeanTuningBuilt`,
+so a new setting rebuilds that module and, through it, every module that imports it, and nothing else. -/
+
+/-- The setting of the tuning of a backend: `NUMLEAN_TUNING_<BACKEND>`, else `NUMLEAN_TUNING` (as
+`NumLean.KernelLang.Tuning.envName`). -/
+def tuningSetting (backend : String) : IO (Option String) := do
+  match ← IO.getEnv ("NUMLEAN_TUNING_" ++ backend.toUpper) with
+  | some v => return some v
+  | none => IO.getEnv "NUMLEAN_TUNING"
+
+/-- A device name made safe as a directory (as `NumLean.KernelLang.Tuning.sanitize`). -/
+def tuningSanitize (s : String) : String :=
+  let t := s.trimAscii.toString.map fun c => if c.isAlphanum || c == '.' || c == '-' || c == '_' then c else '_'
+  if t.isEmpty then "unknown" else t
+
+/-- The cache of the tuning files of this user (as `NumLean.KernelLang.Tuning.cacheDir`). -/
+def tuningCacheDir : IO (Option System.FilePath) := do
+  if let some d ← IO.getEnv "XDG_CACHE_HOME" then
+    if d ≠ "" then return some (System.FilePath.mk d / "numlean")
+  if let some h ← IO.getEnv "HOME" then
+    if h ≠ "" then return some (System.FilePath.mk h / ".cache" / "numlean")
+  return none
+
+/-- The CPU of the machine that builds (as `NumLean.KernelLang.Host.Tuning.device`). -/
+def tuningCpu : IO String := do
+  try
+    let text ← IO.FS.readFile "/proc/cpuinfo"
+    for line in text.splitOn "\n" do
+      if line.startsWith "model name" then
+        match line.splitOn ":" with
+        | _ :: rest => return (":".intercalate rest).trimAscii.toString
+        | [] => pure ()
+    return "cpu"
+  catch _ => return "cpu"
+
+/-- **The built file of the host**: comments that name the setting, then, unless the setting is the default, the
+section `@device *` with the text of the file that the setting selects. A path that names no file is an error of
+the build; `native` without a file of this CPU in the cache is the default tables (the comment says so). -/
+def hostTuningText : IO String := do
+  let head := "# The tuning of the backend `host` for this build: written by NumLean's lakefile.lean (target\n" ++
+    "# numleanTuningHost) from NUMLEAN_TUNING_HOST, else NUMLEAN_TUNING; read by NumLean.Kernel.Host.Tuning.Built.\n"
+  let file (f : System.FilePath) (what : String) : IO String := do
+    let text ← IO.FS.readFile f
+    return head ++ s!"# setting: {what}, the file {f}\n@device *\n" ++ text
+  let cpu := tuningSanitize (← tuningCpu)
+  match ← tuningSetting "host" with
+  | none | some "" | some "default" => return head ++ "# setting: default (the default tables)\n"
+  | some "native" =>
+    match ← tuningCacheDir with
+    | some d =>
+      let f := d / "host" / cpu / "tuning-v1.txt"
+      if ← f.pathExists then file f "native"
+      else return head ++ s!"# setting: native, but no file {f}: the default tables\n"
+    | none => return head ++ "# setting: native, but neither XDG_CACHE_HOME nor HOME is set: the default tables\n"
+  | some p =>
+    let p : System.FilePath := p
+    if ← p.isDir then
+      let f := p / "host" / cpu / "tuning-v1.txt"
+      unless ← f.pathExists do
+        throw <| IO.userError s!"NumLean: the tuning setting names the directory {p}, which has no {f}"
+      file f s!"the directory {p}"
+    else
+      unless ← p.pathExists do
+        throw <| IO.userError s!"NumLean: the tuning setting names the file {p}, which does not exist"
+      file p "a path"
+
+/-- **The built file of the host tuning**: written (when its content changes) and traced by its content. -/
+target numleanTuningHost pkg : System.FilePath := do
+  let text ← hostTuningText
+  let f := pkg.dir / ".lake" / "numlean-tuning" / "host.txt"
+  IO.FS.createDirAll (pkg.dir / ".lake" / "numlean-tuning")
+  -- written only when it changes (the nested actions of `&&` would both run: no `(← …) && (← …)`)
+  let old ← if ← f.pathExists then some <$> IO.FS.readFile f else pure none
+  unless old == some text do
+    IO.FS.writeFile f text
+  inputTextFile f
+
+/-- The types of the tuning (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
+so that the library of the built tables can import them (their imports are Lean's only). -/
+lean_lib NumLeanTuning where
+  roots := #[`NumLean.Kernel.Tuning, `NumLean.Kernel.Host.Tuning]
+  precompileModules := true
+
+/-- The tables of the build (`Kernel/Host/Tuning/Built.lean`), whose trace is the built file. Declared after
+`NumLeanTuning`, whose root `NumLean.Kernel.Host.Tuning` is a prefix of its module: Lake gives a module to the last
+library that can build it. -/
+lean_lib NumLeanTuningBuilt where
+  roots := #[`NumLean.Kernel.Host.Tuning.Built]
+  precompileModules := true
+  extraDepTargets := #[`numleanTuningHost]
+
 lean_exe floatArrayTensorBenchmark where
   root := `Benchmarks.FloatArrayTensorBenchmark
   supportInterpreter := true

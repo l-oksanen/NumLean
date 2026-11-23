@@ -112,7 +112,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
   - `Kernel/Ring.lean`: Ring: `TensorRingOps` from the kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
   - `Kernel/Scatter.lean`: Scatter: writes through index maps, and adjoints
-  - `Kernel/Tuning.lean`: Tuning: tables that a backend reads when the program starts
+  - `Kernel/Tuning.lean`: Tuning: tables that a backend fixes when NumLean is built
   - `Kernel/Codegen/`: Codegen: a kernel as C text
     - `Kernel/Codegen/C.lean`: A small C tree
     - `Kernel/Codegen/Dialect.lean`: Dialects of C
@@ -195,6 +195,8 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Lib/ReduceChunk.lean`: The reductions for the host, compiled
       - `Kernel/Host/Lib/ScatterRed.lean`: The ordered scatter-add, compiled on the host
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
+    - `Kernel/Host/Tuning/`: Tuning: the table that chooses between the generic loops and the compiled kernels
+      - `Kernel/Host/Tuning/Built.lean`: The tuning tables of the host in this build
   - `Kernel/IR/`: IR: the kernel language and its semantics
     - `Kernel/IR/Axes.lean`: The axes of a launch as lists
     - `Kernel/IR/Basic.lean`: The kernel IR
@@ -291,6 +293,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel
     - `Kernel/Run/InPlace.lean`: Proving that a launch may store into a buffer it reads, step by step
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
+    - `Kernel/Run/Semantics.lean`: The reference semantics at run time: a stop, or an opt-in
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores
     - `Kernel/Run/Tensor.lean`: Work-group programs on tensors

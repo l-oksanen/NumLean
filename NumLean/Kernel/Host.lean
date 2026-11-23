@@ -80,6 +80,7 @@ public import NumLean.Kernel.Host.TestLemmas
 public import NumLean.Kernel.Host.TestText
 public import NumLean.Kernel.Host.Text
 public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Tuning.Built
 
 /-!
 # Host: kernels compiled to C on the host, and the instances of the float scalars
@@ -106,7 +107,7 @@ found in the registry `Registry`), `Complex/Ops`. The layout helpers they read (
 
 **The structures of the classes.** `Ring` (`Host.tensorRingOps`, real), `Complex/Ring` (complex), `CopyAuto`
 (`TensorType`), `ScatterAdd`, `Complex/ScatterAdd`; **the dispatch** between NumLean's loops and the compiled
-kernels: `Tuning` (the tuning table of the run, `Host.Tuning.current`), `Dispatch` (`Host.Choice`,
+kernels: `Tuning` (the tuning table; `Tuning/Built`: the table of the build, `Host.Tuning.current`), `Dispatch` (`Host.Choice`,
 `tensorRingOpsDispatch`), `Auto` (the real dispatch, which **is** the instance of `Float32` and `Float64`),
 `Complex/Auto`; **the code of the other float instances**: `Code` (every `@[csimp]` swap); `Model` (the scalar
 models of the float scalars).

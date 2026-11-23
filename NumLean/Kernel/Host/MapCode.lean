@@ -7,7 +7,7 @@ public meta import NumLean.Kernel.Host.Attr
 public import NumLean.Kernel.Host.MapLemmas
 public meta import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.Registry
-public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Host.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
 public import NumLean.Interface.Host.TensorKernel

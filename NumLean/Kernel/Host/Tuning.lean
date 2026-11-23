@@ -7,7 +7,7 @@ public import NumLean.Kernel.Tuning
 
 The tensor algebra of `Float32` and `Float64` (`Host.tensorRingOpsAuto32`, `Host.tensorRingOpsAuto64`,
 `Host/Auto.lean`) runs every call either through NumLean's generic loops or through a compiled kernel. **Which
-one is a tuning table**, like a compiler flag: chosen when the program starts and fixed for the whole run. The
+one is a tuning table**, like a compiler flag: chosen when NumLean is built and a constant of the library. The
 same table holds the threshold of the ordered scatter-add (`Host.tensorScatterAddOpsAuto32`, `…64`, and of the
 complex scalars, which run the real dispatch on their parts), of `copySlice` (`Host.tensorTypeAuto32`, `…64`) and
 of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCode`).
@@ -34,19 +34,20 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
   in the tables the file is read over (the default tables);
 * `Host.Tuning.spec`: the tables as the tuning of the backend `host` (`Kernel/Tuning.lean`), and
   `Host.Tuning.device`: the device of the host, the model of its CPU;
-* **`Host.Tuning.current`: the tables of this run**, read once when the program starts (an `initialize`) by
-  `Tuning.load`: the setting is `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING` (`default`, `native` or a path; see
-  `Kernel/Tuning.lean`). The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`) measures the
-  generic loops and the compiled kernels of this machine and writes its file.
+* **`Host.Tuning.current`: the tables of this build** (`Kernel/Host/Tuning/Built.lean`), a literal constant made when
+  NumLean is built from the setting `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING` (`default`, `native` or a path; see
+  `Kernel/Tuning.lean`), which Lake reads. The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`)
+  measures the generic loops and the compiled kernels of this machine and writes its file; a build with the setting
+  `native` (or the path of the file) bakes it in.
 
-**Determinism.** `Host.Tuning.current` has one value in a run, and the value is a function of the environment
-variable and of the file: the same machine with the same setting computes the same bits in every run. Two
-machines, or two settings, may compute different bits: the generic loops and the compiled kernels round
-differently. Both satisfy the rounding laws, and the dispatch is lawful for **every** decision
-(`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so nothing is proved about the value of the tables and a
-file cannot make a result wrong, only change its last bits within the bounds. For the logic,
-`Host.Tuning.current` is an opaque constant. No machine is promised the bits of another, also not with the
-default tables (the elementary functions of the C library, `exp`, `sin`, …, differ between machines).
+**Determinism.** `Host.Tuning.current` has one value per build of NumLean: every module that imports it and every
+run of a program sees that value, and a new setting rebuilds NumLean's modules that import it. Two builds, or two
+machines, may compute different bits: the generic loops and the compiled kernels round differently. Both satisfy
+the rounding laws, and the dispatch is lawful for **every** decision
+(`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so nothing is proved about the value of the tables and a file
+cannot make a result wrong, only change its last bits within the bounds. No machine is promised the bits of
+another, also not with the default tables (the elementary functions of the C library, `exp`, `sin`, …, differ
+between machines).
 -/
 
 @[expose] public section
@@ -418,7 +419,7 @@ def Tables.parse (base : Tables) (text : String) : Except String Tables := do
       | _ => throw s!"a line needs a scalar, a method and a class: `{line}`"
     return ts
 
-/-! ### The tables of this run -/
+/-! ### The tables as the tuning of a backend -/
 
 /-- **The tables of the host as the tuning of a backend**: the backend `host`, the format `1`
 (`Host.Tuning.header`), the default tables. -/
@@ -428,7 +429,8 @@ def spec : Tuning.Spec Tables where
   default := Tables.default
   parse := Tables.parse
 
-/-- **The device of the host**: the model of the CPU (`model name` of `/proc/cpuinfo`), else `cpu`. -/
+/-- **The device of the host**: the model of the CPU (`model name` of `/proc/cpuinfo`), else `cpu`. The tuner names
+its file by it; the build reads the file of the CPU of the machine that builds (`lakefile.lean`, the same rule). -/
 def device : IO String := do
   try
     let text ← IO.FS.readFile "/proc/cpuinfo"
@@ -439,11 +441,6 @@ def device : IO String := do
         | [] => pure ()
     return "cpu"
   catch _ => return "cpu"
-
-/-- **The tuning tables of this run**: `Tuning.load Host.Tuning.spec` on this device, run once when the program
-starts (the module documentation has the settings). For the logic an opaque constant: nothing is proved about its
-value, and every definition that reads it is lawful for every value. -/
-initialize current : Tables ← do Tuning.load spec (← device)
 
 end Tuning
 

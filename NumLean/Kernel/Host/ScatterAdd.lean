@@ -3,7 +3,7 @@ module
 public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Ops.ScatterAdd
 
 /-!
@@ -24,8 +24,8 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   the normalisation, or destination strides that `ScatterAdd.injCheck` does not accept), and for the calls the
   launch serves worse (`Host.serves`: an injective destination; a large source read across the cache); the
   compiled launch otherwise;
-* the threshold of `Float32` and of `Float64`: the floor of the key `scatterAdd` in the tuning tables of this run
-  (`Host.Tuning.current`, `Host/Tuning.lean`), by default the measured threshold `Host.Tuning.thresholdsOne
+* the threshold of `Float32` and of `Float64`: the floor of the key `scatterAdd` in the tuning tables of this build
+  (`Host.Tuning.current`, `Host/Tuning/Built.lean`), by default the measured threshold `Host.Tuning.thresholdsOne
   .scatterAdd` (`ai/notes/kernel_host_benchmarks.md`). The dispatch is equal to the generic loop for
   every threshold, so a tuning file changes its speed only;
 * `Host.tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32` and

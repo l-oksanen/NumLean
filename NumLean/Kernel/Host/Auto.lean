@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Dispatch
+public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Host.Ring
 
 /-!
@@ -10,8 +11,8 @@ The `TensorRingOps` of `Float32` and `Float64` is **a dispatch on the size of th
 between NumLean's generic loops and the compiled kernels:
 
 * `Host.choice32`, `Host.choice64`: the decisions of the two scalars, `Host.Choice.ofTable` of their tables **in
-  the tuning of this run** (`Host.Tuning.current`: the default tables, or the tables of a tuning file, chosen by
-  the environment variable `NUMLEAN_TUNING_HOST` or `NUMLEAN_TUNING` when the program starts). They are the same
+  the tuning of this build** (`Host.Tuning.current`: the default tables, or the tables of a tuning file, chosen by
+  the setting `NUMLEAN_TUNING_HOST` or `NUMLEAN_TUNING` when NumLean is built). They are the same
   in a compiled program and under the interpreter of Lean (`#eval`): the interpreter calls the compiled code of
   the library (`precompileLibrary` in `lakefile.lean`);
 * `Host.tensorRingOpsAuto ch T C X`: the dispatch between **NumLean's generic instance**
@@ -65,11 +66,11 @@ so, the compiled kernels `Host.tensorRingOps T C X` otherwise, the operations on
     (C : ChunkCodes R) (X : XCodes R) : TensorRingOps Rs R :=
   leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps T C X))
 
-/-- **The decisions of `Float32`**: `Host.Choice.ofTable` of its table in the tuning of this run
+/-- **The decisions of `Float32`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
 @[inline] def choice32 : Choice := Choice.ofTable Tuning.current.f32
 
-/-- **The decisions of `Float64`**: `Host.Choice.ofTable` of its table in the tuning of this run
+/-- **The decisions of `Float64`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
 @[inline] def choice64 : Choice := Choice.ofTable Tuning.current.f64
 

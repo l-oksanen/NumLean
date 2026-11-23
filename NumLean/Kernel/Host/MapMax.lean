@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Attr
 public import NumLean.Kernel.Host.Registry
-public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Host.Front
 public import NumLean.Kernel.Ops.MapReduce
 public meta import NumLean.Kernel.Lib.MapReduce

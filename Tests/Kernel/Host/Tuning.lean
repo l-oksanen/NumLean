@@ -2,6 +2,7 @@ module
 
 public import NumLean
 public import Benchmarks.Kernel.Host.TableLayouts
+meta import NumLean.Kernel.Host.Tuning.Built
 
 /-!
 # The tuning tables of the host
@@ -18,8 +19,12 @@ public import Benchmarks.Kernel.Host.TableLayouts
   the cutoff of its method;
 * the text format: the default tables read back from their text are the same tables; a file of one line changes
   one entry and keeps the others; the errors of a file;
-* the setting: `Tuning.load` with a file given by the environment cannot be tested in this process (the variable
-  is read when the program starts); `Tuning.loadFile` and `Tuning.fileIn` are tested instead.
+* **the tables of the build are a literal constant**: `Host.Tuning.current` is a definition whose value is made of
+  constructors and numerals only (no read of a file or of the environment, no parser), and it is the tables of the
+  built file (`Host.Tuning.builtText`) read over the default ones, also in the compiled program (`run`);
+  `Tuning.builtSections`, `Tuning.parseBuilt`; `Tuning.loadFile` and `Tuning.fileIn` (the files of the tuner);
+* that a new setting rebuilds the table and its importers, so that two modules of two settings cannot be imported
+  together: `Tests/Kernel/Host/tuning-build.sh` (Lake, in a subprocess).
 -/
 
 @[expose] public section
@@ -269,6 +274,42 @@ def refused (text : String) : Bool :=
   | .error _ => true
 
 
+/-! ### The tables of the build -/
+
+/-- **The tables of the built file**: those of its one section over the default tables, the default tables without
+a section. -/
+def fromBuilt : Option Tuning.Tables :=
+  match Tuning.parseBuilt Host.Tuning.spec Host.Tuning.builtText with
+  | .ok [] => some Tuning.Tables.default
+  | .ok [(_, t)] => some t
+  | _ => none
+
+/-- The constants a literal of the tables may use: the constructors, the numerals and the array literals. -/
+def literalConsts : List Lean.Name :=
+  [``Tuning.Tables.mk, ``Tuning.Table.mk, ``List.toArray, ``Array, ``Prod, ``Nat, ``List.cons, ``Prod.mk,
+    ``OfNat.ofNat, ``instOfNatNat, ``List.nil]
+
+-- `Host.Tuning.current` is a definition (not an opaque constant read when a program starts) whose value is a
+-- literal of the tables.
+open Lean Meta in
+#eval show MetaM Unit from do
+  let some (.defnInfo d) := (← getEnv).find? ``Host.Tuning.current
+    | throwError "Host.Tuning.current is not a definition"
+  for c in d.value.getUsedConstants do
+    unless literalConsts.contains c do
+      throwError "Host.Tuning.current is not a literal: it uses {c}"
+
+-- The constant of the build is the table of its built file (under the interpreter).
+#guard fromBuilt.map (·.toText) == some Host.Tuning.current.toText
+
+-- The sections of a built file: comments before the first, the device of each, the lines of each.
+#guard Tuning.builtSections "# c\n@device *\nnumlean-tuning 1\n" == [("*", "numlean-tuning 1\n\n")]
+#guard Tuning.builtSections "# only comments\n" == []
+#guard (Tuning.builtSections "@device a b\nx\n@device c\ny").map (·.1) == ["a b", "c"]
+#guard (Tuning.parseBuilt Host.Tuning.spec "@device d\nnumlean-tuning 1\nf64 dot fast 7:1\n").toOption.map
+  (·.map fun (d, t) => (d, t.f64.floor .dot, t.f32.floor .dot)) == some [("d", 7, 384)]
+#guard (Tuning.parseBuilt Host.Tuning.spec "@device d\nnumlean-tuning 2\n").toOption.isNone
+
 /-! ### Files and directories, and the test -/
 
 /-- **The test**: the checks above, and a file written and read back through `Tuning.loadFile` (a missing file
@@ -312,10 +353,9 @@ def run : IO Unit := do
   unless ts.toText == Tuning.Tables.default.toText do throw <| IO.userError "Tuning: a broken file was used"
   let ts ← Tuning.loadFile Host.Tuning.spec (dir / "missing.txt")
   unless ts.toText == Tuning.Tables.default.toText do throw <| IO.userError "Tuning: a missing file was used"
-  -- without a setting, the tables of this run are the default ones
-  if (← IO.getEnv "NUMLEAN_TUNING").isNone && (← IO.getEnv "NUMLEAN_TUNING_HOST").isNone then
-    unless Host.Tuning.current.toText == Tuning.Tables.default.toText do
-      throw <| IO.userError "Tuning: the tables of this run are not the default ones"
+  -- the compiled program has the tables of the build, as the interpreter has
+  unless fromBuilt.map (·.toText) == some Host.Tuning.current.toText do
+    throw <| IO.userError "Tuning: the tables of the program are not those of the built file"
   IO.println "Tuning: ok"
 
 end NumLean.Tests.KernelLang.Host.TuningTest

@@ -11,7 +11,7 @@ public import NumLean.Kernel.Host.Lib.GemvCol
 public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
-public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Tuning.Built
 
 /-!
 # The kernels of the library, compiled on the host, and the tables of their code

@@ -174,11 +174,17 @@ loops and the compiled kernels, by the size of the call and the class of its lay
 * `TensorKernelOps` (the maps and map-reductions) runs NumLean's loops at every scalar.
 
 **Tuning.** The thresholds of the dispatch are a tuning table (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`),
-read once when the program starts and fixed for the run, like a compiler flag. The setting is the environment
-variable `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`: unset or `default` (the measured default tables), `native`
-(the file of this CPU in the cache of the user, written by `lake exe numleanTune`), or a path. The same machine with
-the same setting computes the same bits in every run; two settings may differ in the last bits, within the bounds.
-A file cannot make a result wrong: the dispatch is lawful for every table.
+**fixed when NumLean is built**, like a compiler flag: `Host.Tuning.current` (`Kernel/Host/Tuning/Built.lean`) is a
+literal constant that an elaborator makes from the built file `.lake/numlean-tuning/host.txt`, which the
+`lakefile.lean` (target `numleanTuningHost`) writes from the setting: the environment variable
+`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`, at `lake build`: unset or `default` (the measured default tables),
+`native` (the file of this CPU in the cache of the user, written by `lake exe numleanTune`), or a path. The content
+of the built file is the trace of the library of the table (`NumLeanTuningBuilt`), so a new setting rebuilds the
+table and every module that imports it, and two modules of two settings are never imported together
+(`Tests/Kernel/Host/tuning-build.sh`); a table read when a program starts allowed a proof of `False` by
+`native_decide` from two modules built under two settings (NumLeanNativeFalse, `tuning/two-settings/f64`). One
+build computes the same bits in every run; two builds may differ in the last bits, within the bounds. A file cannot
+make a result wrong: the dispatch is lawful for every table.
 
 **`#eval`.** The library is built with `precompileLibrary := true`: Lake compiles it into a shared library and
 loads it for every module that imports it, so `#eval` and `#guard` run the same compiled kernels, with the same

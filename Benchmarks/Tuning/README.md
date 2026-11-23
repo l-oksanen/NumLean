@@ -3,7 +3,8 @@
 The host backend chooses, per call, between NumLean's generic loops and a compiled kernel by a **tuning table**
 (`NumLean/Kernel/Host/Tuning.lean`): for every scalar, method and class of layouts, the work from which the compiled
 kernel runs. `lake exe numleanTune host` measures a machine and writes its table (`Tools/Tune/Host.lean`);
-`NUMLEAN_TUNING=native` makes a program read it. This folder collects, per machine, the table, the measurements of
+a build with `NUMLEAN_TUNING=native` bakes it into NumLean (the table is fixed when NumLean is built, not read by a
+program: `NumLean/Kernel/Tuning.lean`). This folder collects, per machine, the table, the measurements of
 the tuner and the performance table of the host tensor algebra with the default table, with the tuned table and
 against OpenBLAS, so that
 
@@ -18,12 +19,15 @@ On an idle machine, on mains power, from the root of the repository:
 
 ```sh
 sudo apt install libopenblas-dev        # or your distribution's OpenBLAS; else pass --no-blas
-Benchmarks/Tuning/collect.sh            # about 30 minutes; CORE=5 to pin to another core
+Benchmarks/Tuning/collect.sh            # about 40 minutes; CORE=5 to pin to another core
 ```
 
 It writes `Benchmarks/Tuning/machines/<cpu>/` (the name is the CPU model as the tuner finds it). Commit that folder
 and open a pull request. Nothing is written into your cache (`~/.cache/numlean`); to use the table yourself copy
-`tuning-v1.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v1.txt`) or point `NUMLEAN_TUNING_HOST` at it.
+`tuning-v1.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v1.txt`) and build with `NUMLEAN_TUNING_HOST=native`,
+or build with `NUMLEAN_TUNING_HOST` set to the file. collect.sh builds the benchmark twice (the default and the
+tuned table) and leaves the checkout built with the tuned one: the next `lake build` without the variable rebuilds
+the default.
 
 **Hybrid CPUs** (Intel from the 12th generation on, ARM big.LITTLE): pin to a performance core, and keep its sibling
 thread idle. `cat /sys/devices/cpu_core/cpus` lists the performance cores (usually `0-11` on a 6+8 core part: two
