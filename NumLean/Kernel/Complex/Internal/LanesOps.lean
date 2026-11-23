@@ -325,27 +325,27 @@ section Gemv
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} [KernelOps R]
 
 /-- **The entries of the fresh product by lanes, on pairs, in every model**: `alpha` times the halving tree over
-the `2 ^ 8` lanes of the products `op(A[amap (i, k)]) * x[xmap k]` of the row, read at the positions of the two
+the `2 ^ lg` lanes of the products `op(A[amap (i, k)]) * x[xmap k]` of the row, read at the positions of the two
 layouts. -/
 theorem getElem_cgemvNewPL {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
-    (i : FinHTuple rows) :
-    (cgemvNewPL conjA alpha A amap x xmap)[IndexType.toFin i]
-      = Cx.mul (Cx.toPair alpha) (Cx.tree 8 (fun v => Cx.laneMulAdd
+    (i : FinHTuple rows) (lg : Nat := 8) :
+    (cgemvNewPL conjA alpha A amap x xmap lg)[IndexType.toFin i]
+      = Cx.mul (Cx.toPair alpha) (Cx.tree lg (fun v => Cx.laneMulAdd
           (fun e => Cx.conjIf conjA ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
             (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
               (((IndexType.toFin i).val : Int) * (cols.numel : Int) + e))))
           (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x)).view.read
             (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e))
-          (cols.numel : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0) := by
+          (cols.numel : Int) ((2 ^ lg : Nat) : Int) (v : Int)) lg 0) := by
   have h := Cx.Internal.getElem_pairs_runNew
-    (cgemvLanesN conjA 8 (Layout.dims1 amap).length (Layout.dims1 xmap).length)
+    (cgemvLanesN conjA lg (Layout.dims1 amap).length (Layout.dims1 xmap).length)
     ((cols.numel : Int), (Cx.toPair alpha, Env.ints (Cx.gemvInts amap xmap) _))
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) A), (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x), ()))
-    rows.numel (Cx.Internal.cgemvN_independent conjA 8 _ _ _ _ _ _ _ rows.numel (rows.numel * 2)) _
-    (Cx.Internal.outStores_cgemvN conjA 8 _ _ _ _ _ _ _ rows.numel) (IndexType.toFin i)
+    rows.numel (Cx.Internal.cgemvN_independent conjA lg _ _ _ _ _ _ _ rows.numel (rows.numel * 2)) _
+    (Cx.Internal.outStores_cgemvN conjA lg _ _ _ _ _ _ _ rows.numel) (IndexType.toFin i)
   unfold cgemvNewPL
-  refine h.trans (congrArg (Cx.mul (Cx.toPair alpha)) (Cx.Internal.tree_congr 8 fun v _ => ?_))
+  refine h.trans (congrArg (Cx.mul (Cx.toPair alpha)) (Cx.Internal.tree_congr lg fun v _ => ?_))
   unfold Cx.rowLane Cx.laneMulAdd
   simp only [Cx.Internal.posZ_gemvInts_A, Cx.Internal.posZ_gemvInts_x]
   rfl

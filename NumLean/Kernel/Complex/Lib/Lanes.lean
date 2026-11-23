@@ -336,4 +336,67 @@ def cgemvLanesN8.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
   funext conjA ra rx
   cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
 
+/-- The rows of a complex matrix-vector product through layouts over `ra` and `rx` axes, with `2 ^ 6` lanes per
+group. -/
+def cgemvLanesN6 (conjA : Bool) (ra rx : Nat) : Kernel := cgemvLanesN conjA 6 ra rx
+
+/-- The kernels `cgemvLanesN6 false ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN6.tablePlain : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN6 false)
+
+/-- The kernels `cgemvLanesN6 true ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN6.tableConj : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN6 true)
+
+/-- `cgemvLanesN6 conjA ra rx` from the table of the flag. -/
+def cgemvLanesN6.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
+  match conjA with
+  | false => Cached.get2 cgemvLanesN6.tablePlain (cgemvLanesN6 false) ra rx
+  | true => Cached.get2 cgemvLanesN6.tableConj (cgemvLanesN6 true) ra rx
+
+/-- The compiled `cgemvLanesN6` takes the kernel from the tables. -/
+@[csimp] theorem cgemvLanesN6.Lemmas.eq_cached : @cgemvLanesN6 = @cgemvLanesN6.cached := by
+  funext conjA ra rx
+  cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
+
+/-- The rows of a complex matrix-vector product through layouts over `ra` and `rx` axes, with `2 ^ 5` lanes per
+group. -/
+def cgemvLanesN5 (conjA : Bool) (ra rx : Nat) : Kernel := cgemvLanesN conjA 5 ra rx
+
+/-- The kernels `cgemvLanesN5 false ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN5.tablePlain : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN5 false)
+
+/-- The kernels `cgemvLanesN5 true ra rx` for `ra ≤ 4`, `rx ≤ 2`, built once. -/
+def cgemvLanesN5.tableConj : Array (Array Kernel) := Cached.table2 5 3 (cgemvLanesN5 true)
+
+/-- `cgemvLanesN5 conjA ra rx` from the table of the flag. -/
+def cgemvLanesN5.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
+  match conjA with
+  | false => Cached.get2 cgemvLanesN5.tablePlain (cgemvLanesN5 false) ra rx
+  | true => Cached.get2 cgemvLanesN5.tableConj (cgemvLanesN5 true) ra rx
+
+/-- The compiled `cgemvLanesN5` takes the kernel from the tables. -/
+@[csimp] theorem cgemvLanesN5.Lemmas.eq_cached : @cgemvLanesN5 = @cgemvLanesN5.cached := by
+  funext conjA ra rx
+  cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
+
+/-- **`cgemvLanesN conjA lg ra rx` with the kernels of `2 ^ 5`, `2 ^ 6` and `2 ^ 8` lanes from their tables**: the
+kernel of `Ops.cgemvNewPL`, whose number of lanes is chosen by the shape (`Ops.gemvLanesD`). -/
+def cgemvLanesNc (conjA : Bool) (lg ra rx : Nat) : Kernel := cgemvLanesN conjA lg ra rx
+
+/-- `cgemvLanesNc conjA lg ra rx` from the table of its number of lanes. -/
+def cgemvLanesNc.cached (conjA : Bool) (lg ra rx : Nat) : Kernel :=
+  if lg = 8 then cgemvLanesN8.cached conjA ra rx
+  else if lg = 6 then cgemvLanesN6.cached conjA ra rx
+  else if lg = 5 then cgemvLanesN5.cached conjA ra rx
+  else cgemvLanesN conjA lg ra rx
+
+/-- The compiled `cgemvLanesNc` takes the kernel from the table of its number of lanes. -/
+@[csimp] theorem cgemvLanesNc.Lemmas.eq_cached : @cgemvLanesNc = @cgemvLanesNc.cached := by
+  funext conjA lg ra rx
+  unfold cgemvLanesNc.cached
+  split_ifs with h8 h6 h5
+  · subst h8; exact congrFun (congrFun (congrFun cgemvLanesN8.Lemmas.eq_cached conjA) ra) rx
+  · subst h6; exact congrFun (congrFun (congrFun cgemvLanesN6.Lemmas.eq_cached conjA) ra) rx
+  · subst h5; exact congrFun (congrFun (congrFun cgemvLanesN5.Lemmas.eq_cached conjA) ra) rx
+  · rfl
+
 end NumLean.KernelLang

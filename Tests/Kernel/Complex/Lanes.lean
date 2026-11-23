@@ -155,9 +155,11 @@ def testMat64 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String)
       let A := t64 an (e64 5)
       let x := t64 cols.numel (e64 11)
       let y := t64 rows.numel (e64 23)
-      check (same64 (cgemvNewL conjA alphaE A amap x (Layout.colMajor _))
-          (cgemvNewR conjA alphaE A amap x (Layout.colMajor _)))
-        s!"Complex64 {name}, {lname}, conjA = {conjA}: cgemvNewL differs from cgemvNewR on exact data"
+      -- every number of lanes of a row (`Ops.gemvLanesD`: `2 ^ 8`, `2 ^ 6`, `2 ^ 5`)
+      for lg in [8, 6, 5] do
+        check (same64 (cgemvNewL conjA alphaE A amap x (Layout.colMajor _) lg)
+            (cgemvNewR conjA alphaE A amap x (Layout.colMajor _)))
+          s!"Complex64 {name}, {lname}, conjA = {conjA}, lanes 2 ^ {lg}: cgemvNewL differs from cgemvNewR on exact data"
       for beta in [none, some (⟨-1, 2⟩ : Complex64)] do
         check (same64
             (cgemvL conjA alphaE beta A amap x (Layout.rowMajor _) y (Layout.colMajor _)

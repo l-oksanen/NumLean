@@ -132,10 +132,10 @@ omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 /-- The pair of the fresh product by lanes at a row is the pair of `alpha` times the row. -/
 theorem getElem_cgemvNewPL_row {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
-    (i : FinHTuple rows) :
-    Cx.ofPair (cgemvNewPL conjA alpha A amap x xmap)[IndexType.toFin i]
-      = alpha * cgemvRowL (R := R) conjA A amap x xmap i := by
-  rw [getElem_cgemvNewPL, Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
+    (i : FinHTuple rows) (lg : Nat := 8) :
+    Cx.ofPair (cgemvNewPL conjA alpha A amap x xmap lg)[IndexType.toFin i]
+      = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
+  rw [getElem_cgemvNewPL (lg := lg), Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
   rfl
 
 omit [KernelOps R] in
@@ -143,19 +143,19 @@ omit [KernelOps R] in
 sum of `N` complex products, when it is finite; and the norm of the exact sum is at most the sum of the norms. -/
 theorem cgemvRowL_approx (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
-    (i : FinHTuple rows) (hn : GammaValid (unitRoundoff R) (cols.numel + 2)) :
+    (i : FinHTuple rows) (hn : GammaValid (unitRoundoff R) (cols.numel + 2)) (lg : Nat := 8) :
     let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
     let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
     ‖∑ j : FinHTuple cols, A' j * x' j‖ ≤ ∑ j : FinHTuple cols, ‖A' j‖ * ‖x' j‖ ∧
-    (RCOps.IsFinite (cgemvRowL (R := R) conjA A amap x xmap i) →
-      ‖RCOps.toComplex (cgemvRowL (R := R) conjA A amap x xmap i) - ∑ j : FinHTuple cols, A' j * x' j‖
+    (RCOps.IsFinite (cgemvRowL (R := R) conjA A amap x xmap i lg) →
+      ‖RCOps.toComplex (cgemvRowL (R := R) conjA A amap x xmap i lg) - ∑ j : FinHTuple cols, A' j * x' j‖
         ≤ Real.sqrt 2 * gamma (unitRoundoff R) (cols.numel + 1) * (∑ j : FinHTuple cols, ‖A' j‖ * ‖x' j‖)
           + cdotAbsErr R cols.numel) := by
   intro A' x'
   refine ⟨(norm_sum_le _ _).trans (le_of_eq (Finset.sum_congr rfl fun j _ => norm_mul _ _)), fun hfin => ?_⟩
   unfold cgemvRowL at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
-  have key := Cx.Internal.tree_dot_error_le K h0 cols.numel 8 conjA _ _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
+  have key := Cx.Internal.tree_dot_error_le K h0 cols.numel lg conjA _ _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
   have hA : ∀ (k : Nat) (hk : k < cols.numel),
       (AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
         (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
@@ -198,13 +198,13 @@ theorem cgemvRowL_approx (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (A :
 position of the index `i`, with `N = cols.numel`. -/
 theorem cgemvNewL_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
-    (i : FinHTuple rows) :
+    (i : FinHTuple rows) (lg : Nat := 8) :
     let N := cols.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemvNewL conjA alpha A amap x xmap)[toFin i]
+    let out := (cgemvNewL conjA alpha A amap x xmap lg)[toFin i]
     let α' := RCOps.toComplex alpha
     let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
     let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
@@ -214,11 +214,11 @@ theorem cgemvNewL_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (a
           ∑ j : FinHTuple cols, ‖A' j‖ * ‖x' j‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) := by
   intro N u γ μ κ out α' A' x' hfin hn
-  have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i := by
-    show (Cx.ofPairs (cgemvNewPL conjA alpha A amap x xmap))[toFin i] = _
-    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemvNewPL_row]
+  have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
+    show (Cx.ofPairs (cgemvNewPL conjA alpha A amap x xmap lg))[toFin i] = _
+    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemvNewPL_row (lg := lg)]
   rw [e] at hfin ⊢
-  obtain ⟨hST, hD⟩ := cgemvRowL_approx h0 conjA A amap x xmap i hn
+  obtain ⟨hST, hD⟩ := cgemvRowL_approx h0 conjA A amap x xmap i hn lg
   exact Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
 
 /-- **`cgemvL`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemv_error_le` at the entry `i` of the
@@ -226,13 +226,13 @@ destination layout, with `N = cols.numel`; `beta = none` is the value `β = 0`. 
 theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn))
     (xmap : Layout cols h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective)
-    (i : FinHTuple rows) :
+    (i : FinHTuple rows) (lg : Nat := 8) :
     let N := cols.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemvL conjA alpha beta A amap x xmap y ymap hymap).atLayout ymap i
+    let out := (cgemvL conjA alpha beta A amap x xmap y ymap hymap lg).atLayout ymap i
     let α' := RCOps.toComplex alpha
     let β' := (beta.map RCOps.toComplex).getD 0
     let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
@@ -245,22 +245,23 @@ theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (a
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖y'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) := by
   intro N u γ μ κ out α' β' A' x' y' hfin hn
-  obtain ⟨hST, hD⟩ := cgemvRowL_approx h0 conjA A amap x xmap i hn
+  obtain ⟨hST, hD⟩ := cgemvRowL_approx h0 conjA A amap x xmap i hn lg
   cases beta with
   | none =>
-    have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i := by
-      show (cscatterOpt none (cgemvNewPL conjA alpha A amap x xmap) y ymap hymap).atLayout ymap i = _
+    have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
+      show (cscatterOpt none (cgemvNewPL conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
       rw [atLayout_cscatterOpt]
-      exact getElem_cgemvNewPL_row conjA alpha A amap x xmap i
+      exact getElem_cgemvNewPL_row conjA alpha A amap x xmap i lg
     rw [e] at hfin ⊢
     have key := Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
     simpa [β'] using key
   | some β =>
-    have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i + β * y.atLayout ymap i := by
-      show (cscatterOpt (some β) (cgemvNewPL conjA alpha A amap x xmap) y ymap hymap).atLayout ymap i = _
+    have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg + β * y.atLayout ymap i := by
+      show (cscatterOpt (some β) (cgemvNewPL conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
       rw [atLayout_cscatterOpt]
       show Cx.ofPair (Cx.muladd _ _ _) = _
-      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemvNewPL_row, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
+      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemvNewPL_row (lg := lg), Cx.Lemmas.ofPair_toPair,
+        Cx.Lemmas.ofPair_toPair]
     rw [e] at hfin ⊢
     exact Cx.Internal.norm_affine_mul_error_le_of_approx _ alpha β _ _ _ N hST hD hfin hn
 

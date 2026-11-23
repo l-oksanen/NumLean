@@ -159,6 +159,13 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   one compute unit adds at a small rate. `Complex64` `dot` `10 ^ 4` 24.8 → 17.3 µs (hand-written 16.3, fused
   14.9). The table is in the docstring of `reduceGroups`.
 
+* **The lanes of a row of the complex matrix-vector product by the shape** (`Ops.cgemvNewL … lg`,
+  `cgemvLanesNc` from tables of `2 ^ 8`, `2 ^ 6`, `2 ^ 5` lanes; `Cx.tensorRingOpsLanes wide` passes
+  `Ops.gemvLanesD rows wide`): `Complex64` `1024²` 47.3 → 35.1 µs (hand-written 37.1, fused 20.8), `512²`
+  19.4 → 12.6; `Complex32` unchanged on the device (it was not bound by the tree), its wall time (11.8 µs up to
+  `1024²` against 8.8 for the hand-written kernel) is the host cost of the complex launch. The remaining gap of
+  `Complex64` to the fused hand-written kernel is the fused complex product (below).
+
 ## Open
 
 * The complex tile `cgemmTiled16` is not register-blocked (a work item owns one entry): `Complex32` products from

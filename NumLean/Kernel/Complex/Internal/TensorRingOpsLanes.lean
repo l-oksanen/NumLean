@@ -67,8 +67,9 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) (wide : Bo
       rw [show out = (Ops.cgerR alpha x xmap y ymap A amap hamap).atLayout amap (i.prod j) from
         congrArg (fun T => T.atLayout amap (i.prod j)) e]
       exact L.tensorGer_error_le alpha x xmap y ymap A amap hamap i j
-    tensorGemv_error_le := fun conjA alpha beta A amap x xmap y ymap hymap i =>
+    tensorGemv_error_le := fun {_ _ _ _ _ rows _} conjA alpha beta A amap x xmap y ymap hymap i =>
       Ops.Internal.cgemvL_error_le h0 conjA alpha beta A amap x xmap y ymap hymap i
+        (Ops.gemvLanesD rows.numel wide)
     tensorGemm_error_le := fun conjA conjB alpha beta A amap B bmap C cmap hcmap b i j => by
       intro N u γ μ κ out
       have e : out = (Ops.cgemmR conjA conjB alpha beta A amap B bmap C cmap hcmap).atLayout cmap
@@ -77,8 +78,8 @@ theorem lawfulRoundingComplexTensorRingOpsLanes (h0 : AddZeroExact R) (wide : Bo
           (Ops.Internal.cgemmL_eq_cgemmR (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap)
       rw [e]
       exact L.tensorGemm_error_le conjA conjB alpha beta A amap B bmap C cmap hcmap b i j
-    tensorGemvNew_error_le := fun conjA alpha A amap x xmap i =>
-      Ops.Internal.cgemvNewL_error_le h0 conjA alpha A amap x xmap i
+    tensorGemvNew_error_le := fun {_ _ _ _ rows _} conjA alpha A amap x xmap i =>
+      Ops.Internal.cgemvNewL_error_le h0 conjA alpha A amap x xmap i (Ops.gemvLanesD rows.numel wide)
     tensorGemmNew_error_le := fun conjA conjB alpha A amap B bmap b i j => by
       intro N u γ μ κ out
       have e : out = (Ops.cgemmNewR conjA conjB alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] :=
@@ -150,12 +151,12 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- **Over `ℂ`, `cgemvNewL` is NumLean's `tensorGemvNew`**, for layouts over groups of axes of any rank and either
 conjugation flag. -/
 theorem cgemvNewL_eq_tensorGemvNew {an xn : Nat} (conjA : Bool) (alpha : ℂ) (A : Tensor ℂ (Fin an))
-    (amap : Layout (.prod rows cols) h(an)) (x : Tensor ℂ (Fin xn)) (xmap : Layout cols h(xn)) :
-    cgemvNewL conjA alpha A amap x xmap = TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap := by
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor ℂ (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
+    cgemvNewL conjA alpha A amap x xmap lg = TensorRingOps.tensorGemvNew (Ks := Ks) conjA alpha A amap x xmap := by
   refine Tensor.Lemmas.ext fun g => ?_
   obtain ⟨t, rfl⟩ : ∃ t : FinHTuple rows, g = IndexType.toFin t :=
     ⟨IndexType.fromFin g, (IndexType.toFin_fromFin g).symm⟩
-  have key := cgemvNewL_error_le (R := ℝ) (K := ℂ) addZeroExact_real conjA alpha A amap x xmap t
+  have key := cgemvNewL_error_le (R := ℝ) (K := ℂ) addZeroExact_real conjA alpha A amap x xmap t lg
     (isFinite_complex _) (gammaValid_real _)
   simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero,
     mul_one, sub_self, RCOps.toComplex_eq_self, cdotAbsErr, cmulRelErr, cmulAbsErr, Rounding.loopUnderflow] at key
@@ -167,16 +168,17 @@ open Classical in
 `beta` given or not. -/
 theorem cgemvL_eq_tensorGemv {an xn yn : Nat} (conjA : Bool) (alpha : ℂ) (beta : Option ℂ) (A : Tensor ℂ (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor ℂ (Fin xn)) (xmap : Layout cols h(xn))
-    (y : Tensor ℂ (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
-    cgemvL conjA alpha beta A amap x xmap y ymap hy
+    (y : Tensor ℂ (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) (lg : Nat := 8) :
+    cgemvL conjA alpha beta A amap x xmap y ymap hy lg
       = TensorRingOps.tensorGemv (Ks := Ks) conjA alpha beta A amap x xmap y ymap hy := by
   refine Tensor.Lemmas.ext fun j => ?_
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
     TensorRingOps.getElem_tensorGemv]
   by_cases h : j.val ∈ ymap.rangeNat
-  · rw [dite_eq_left h, ← atLayout_rangeNatInv (cgemvL conjA alpha beta A amap x xmap y ymap hy) ymap j.val h j.isLt]
+  · rw [dite_eq_left h, ← atLayout_rangeNatInv (cgemvL conjA alpha beta A amap x xmap y ymap hy lg) ymap j.val h
+      j.isLt]
     have key := cgemvL_error_le (R := ℝ) (K := ℂ) addZeroExact_real conjA alpha beta A amap x xmap y ymap hy
-      (ymap.rangeNatInv j.val h) (isFinite_complex _) (gammaValid_real _)
+      (ymap.rangeNatInv j.val h) lg (isFinite_complex _) (gammaValid_real _)
     simp only [unitRoundoff_real, underflowBound_real, Rounding.gamma_zero_left, zero_mul, mul_zero, add_zero,
       mul_one, sub_self, RCOps.toComplex_eq_self, cdotAbsErr, cmulRelErr, cmulAbsErr, Rounding.loopUnderflow] at key
     rw [eq_of_sub_eq_zero (norm_le_zero_iff.mp key), atLayout_rangeNatInv y ymap j.val h j.isLt]
@@ -215,7 +217,7 @@ theorem tensorRingOpsLanes_complex_eq (wide : Bool := false) [inst : TensorRingO
   · funext r m n shape xs xmap ys ymap hymap
     exact Ops.Internal.cmulR_eq_tensorMul xs xmap ys ymap hymap
   · funext an xn yn ra rc rows cols conjA alpha beta A amap x xmap y ymap hymap
-    exact Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap
+    exact Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hymap _
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact (Ops.Internal.cgerByEntry_eq alpha x xmap y ymap A amap hamap).trans
       (Ops.Internal.cgerR_eq_tensorGer alpha x xmap y ymap A amap hamap)
@@ -223,7 +225,7 @@ theorem tensorRingOpsLanes_complex_eq (wide : Bool := false) [inst : TensorRingO
     exact (Ops.Internal.cgemmL_eq_cgemmR (R := ℝ) conjA conjB alpha beta A amap B bmap C cmap hcmap).trans
       (Ops.Internal.cgemmR_eq_tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap)
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
-    exact Ops.Internal.cgemvNewL_eq_tensorGemvNew conjA alpha A amap x xmap
+    exact Ops.Internal.cgemvNewL_eq_tensorGemvNew conjA alpha A amap x xmap _
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
     exact (Ops.Internal.cgemmNewL_eq_cgemmNewR (R := ℝ) conjA conjB alpha A amap B bmap).trans
       (Ops.Internal.cgemmNewR_eq_tensorGemmNew conjA conjB alpha A amap B bmap)

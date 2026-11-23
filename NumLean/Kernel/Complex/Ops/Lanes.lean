@@ -134,40 +134,41 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 `i`. The entry of `cgemvNewL` is `alpha` times it
 (`Ops.Lemmas.getElem_cgemvNewPL_row`): the specification of the lanes of a row, on the complex scalar. -/
 def cgemvRowL {an xn : Nat} (conjA : Bool) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
-    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) : K :=
-  Cx.ofPair (Cx.tree 8 (fun v => Cx.laneMulAdd
+    (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (i : FinHTuple rows) (lg : Nat := 8) : K :=
+  Cx.ofPair (Cx.tree lg (fun v => Cx.laneMulAdd
     (fun e => Cx.conjIf conjA ((AnyBuf.ofTensorArr (Cx.toPairs (R := R) A)).view.read
       (Axes.posZ (Layout.ints1 amap) (Layout.dims1 amap).length 0 (2 * (Layout.dims1 amap).length)
         (((IndexType.toFin i).val : Int) * (cols.numel : Int) + e))))
     (fun e => (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x)).view.read
       (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e))
-    (cols.numel : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0)
+    (cols.numel : Int) ((2 ^ lg : Nat) : Int) (v : Int)) lg 0)
 
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`: one launch of
-`cgemvLanesN8 conjA`, a group of `2 ^ 8` lanes per row, the operands read through their layouts. -/
+`cgemvLanesNc conjA lg`, a group of `2 ^ lg` lanes per row, the operands read through their layouts. -/
 def cgemvNewPL {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
-    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
-  Cx.pairsOfFlat ((cgemvLanesN8 conjA (Layout.dims1 amap).length (Layout.dims1 xmap).length).runNew
+  Cx.pairsOfFlat ((cgemvLanesNc conjA lg (Layout.dims1 amap).length (Layout.dims1 xmap).length).runNew
     ((cols.numel : Int), (Cx.toPair alpha, Env.ints (Cx.gemvInts amap xmap) _))
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) A), (AnyBuf.ofTensorArr (Cx.toPairs (R := R) x), ()))
     [rows.numel] (rows.numel * 2)
-    (Cx.Lemmas.cgemvN_independent conjA 8 _ _ _ _ _ _ _ rows.numel (rows.numel * 2)))
+    (Cx.Lemmas.cgemvN_independent conjA lg _ _ _ _ _ _ _ rows.numel (rows.numel * 2)))
 
 /-- **The fresh complex matrix-vector product `alpha * op(A) x`, in parallel**, row-major over `rows`: what
-NumLean's `tensorGemvNew` takes; `op` conjugates the entries of `A` when `conjA` is set. One launch. -/
+NumLean's `tensorGemvNew` takes; `op` conjugates the entries of `A` when `conjA` is set. One launch, `2 ^ lg` lanes
+per row. -/
 def cgemvNewL {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
-    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
+    (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
     Tensor K (Fin rows.numel) :=
-  Cx.ofPairs (cgemvNewPL conjA alpha A amap x xmap)
+  Cx.ofPairs (cgemvNewPL conjA alpha A amap x xmap lg)
 
 /-- **`y := alpha * op(A) x + beta * y` on complex tensors through layouts of any rank, in parallel**: what
 NumLean's `tensorGemv` takes. The fresh product by lanes, then one update that puts it into `y` through `ymap`:
 two launches. -/
 def cgemvL {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
-    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) : Tensor K (Fin yn) :=
-  cscatterOpt beta (cgemvNewPL conjA alpha A amap x xmap) y ymap hy
+    (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) (lg : Nat := 8) : Tensor K (Fin yn) :=
+  cscatterOpt beta (cgemvNewPL conjA alpha A amap x xmap lg) y ymap hy
 
 end Gemv
 

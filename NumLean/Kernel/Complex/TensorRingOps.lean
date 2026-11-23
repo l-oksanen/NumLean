@@ -27,7 +27,7 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
 |---|---|---|
 | `tensorSum` | `csumL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
 | `tensorDot` | `cdotL` with `reduceGroups shape.numel` groups (lanes and a tree) | 1 below `2 ^ 15` entries (`2 ^ 12` with `wide`), else 2 |
-| `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ 8` lanes per row) | 1 |
+| `tensorGemvNew` | `cgemvNewL` (a group of `2 ^ lg` lanes per row, `Ops.gemvLanesD`: `256`, or `64` resp. `32` with `wide` from `512` rows on) | 1 |
 | `tensorGemv` | `cgemvL` (the same, then the update into `y`) | 2 |
 | `tensorGemmNew` | `cgemmNewL` (tiles of `16 x 16` entries per work-group, the operands staged in shared arrays; the two operands gathered) | 3 |
 | `tensorGemm` | `cgemmL` (the same, then the update into `C`) | 4 |
@@ -92,10 +92,12 @@ place are those of `Cx.tensorRingOps`. -/
   { tensorRingOps (R := R) with
     tensorSum {_ _ shape} xs xmap := Ops.csumL (reduceGroups shape.numel (reduceOne wide)) xs xmap
     tensorDot {_ _ _ shape} xs xmap ys ymap := Ops.cdotL (reduceGroups shape.numel (reduceOne wide)) xs xmap ys ymap
-    tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap
+    tensorGemv {_ _ _ _ _ rows _} conjA alpha beta A amap x xmap y ymap hymap :=
+      Ops.cgemvL conjA alpha beta A amap x xmap y ymap hymap (Ops.gemvLanesD rows.numel wide)
     tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
       Ops.cgemmL conjA conjB alpha beta A amap B bmap C cmap hcmap
-    tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewL conjA alpha A amap x xmap
+    tensorGemvNew {_ _ _ _ rows _} conjA alpha A amap x xmap := Ops.cgemvNewL conjA alpha A amap x xmap
+      (Ops.gemvLanesD rows.numel wide)
     tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewL conjA conjB alpha A amap B bmap
     tensorGer alpha x xmap y ymap A amap hamap := Ops.cgerByEntry alpha x xmap y ymap A amap hamap }
 
