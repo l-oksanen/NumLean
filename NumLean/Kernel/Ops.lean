@@ -30,6 +30,8 @@ public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Ops.MapLemmas
 public import NumLean.Kernel.Ops.MapReduce
 public import NumLean.Kernel.Ops.MapReduceLemmas
+public import NumLean.Kernel.Ops.MapSum
+public import NumLean.Kernel.Ops.MapSumLemmas
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter
@@ -78,7 +80,9 @@ row-major operand as the layout `Layout.rowMajor`, for the scatters of a product
 The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout, `scatterOp .set` or
 `scatterOp .xpby`), `ScatterAdd` (`scatterAddRed`: the ordered scatter-add of `TensorScatterAddOps`, one launch,
 with its axis plan `ScatterAdd/Plan.lean`: which entries add into which destination), `Copy` (`copySliceR`,
-`update .set`), `Map` (the operations of the other tensor classes). The layout helpers the operations share
+`update .set`), `Map` (the operations of the other tensor classes), `MapReduce` (the gather of a tree, the folds of
+the maximum), `MapSum` (the sum of a tree by lanes with the tree at the loads, `mapSumByLanes`: `sumByLanes` of the
+gather without it). The layout helpers the operations share
 (`Layout.axes2`, `Layout.leafStride`, `Layout.rowStride`, `Layout.colStride`, `Layout.plain`) are in
 `Run/Layout.lean`.
 -/

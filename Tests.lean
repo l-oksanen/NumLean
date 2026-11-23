@@ -150,6 +150,7 @@ public import Tests.Kernel.Ops.GerRank
 public import Tests.Kernel.Ops.GemmRank
 public import Tests.Kernel.Ops.GemvRank
 public import Tests.Kernel.Ops.ReduceRank
+public import Tests.Kernel.Ops.MapSum
 public import Tests.Kernel.Machine.Bound
 public import Tests.Kernel.Machine.InBounds
 public import Tests.Kernel.Machine.InBoundsOps

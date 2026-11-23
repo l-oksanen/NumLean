@@ -210,6 +210,15 @@ NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The fourth pass").
   | `Complex32` | 20.1 / 22.8 / 14.9 | 73.1 / 129 / 69.7 | 401 / 420 / 439 | 2954 / 3212 / 3631 | 23928 / 27579 / 29237 |
   | `Complex64` | 212 / 193 / 227 | 1399 / 1394 / 1418 | 10882 / 10866 / 12502 | 86487 / 86415 / 97974 | |
 
+* **The sum of an element-wise map with the tree at the loads** (`Ops.mapSumByLanes`, `MapExpr.sumLanesN`): the lanes
+  of `sumByLanes` with `acc + k(x[pos e])`, without the fresh tensor of the gather; the same tensor as the device's
+  sum of the gather (`Ops.Lemmas.mapSumByLanes_eq`, from `Reduce.Internal.lanesBody_group` and
+  `MapExpr.Lemmas.laneMapSumF_eq`). `Float32` `exp (v - c)`, device µs, `4097 / 10^6 + 1 / 10^7 + 1`: 12.2 / 24.2 /
+  626 → 5.0 / 9.7 / 21.4 (hand-written tree 7.8 / 12.2 / 27.8). Most of the 626 µs was not the gather but the fill
+  of its fresh output: NumLeanOpenCL's fill was launched over exactly `10^7 + 1` work items, and the driver chose
+  work-groups of `11` (`10^7 + 1 = 11 · 909091`): 458 µs against 28 for `10^7` (fixed there: the global sizes of its
+  guarded launches are rounded up to a multiple of `64`).
+
 ## Open
 
 * Done in the fourth pass: the register-blocked complex tile and the fused complex matrix products (above).

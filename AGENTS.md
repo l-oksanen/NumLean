@@ -219,6 +219,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
     - `Kernel/Lib/MapLayout.lean`: The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
     - `Kernel/Lib/MapReduce.lean`: The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`)
+    - `Kernel/Lib/MapSum.lean`: The sum of an element-wise map by lanes, the tree at the loads (`MapExpr.sumLanesN`)
     - `Kernel/Lib/Prim.lean`: Primitives: the fused multiply-add and the hyperbolic tangent
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree, and lane programs
     - `Kernel/Lib/ScatterRed.lean`: The ordered scatter-add of one destination per work item
@@ -230,7 +231,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Lib/Gemm/RegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
       - `Kernel/Lib/Gemm/TileC.lean`: The matrix product on the host: a tile of the product per work item
       - `Kernel/Lib/Gemm/Tiled.lean`: The matrix product as a work-group program
-    - `Kernel/Lib/Internal/`: tier 3, 20 files
+    - `Kernel/Lib/Internal/`: tier 3, 21 files
       - `Kernel/Lib/Internal/Gemm/`: The matrix product, the specification side: the proofs
       - `Kernel/Lib/Internal/Reduce/`: Reductions: the proofs of the halving tree and of the lane programs
       - `Kernel/Lib/Internal/Update/`: The updates in place: what they store, independence, and that they may store into what they read
@@ -265,11 +266,12 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/Ger.lean`: `tensorGer` through NumLean's layouts of any rank
     - `Kernel/Ops/Map.lean`: Element-wise maps of tensors by the kernel of their tree
     - `Kernel/Ops/MapReduce.lean`: The reductions of an element-wise map by the kernels of their tree
+    - `Kernel/Ops/MapSum.lean`: The sum of an element-wise map on a device: the tree at the loads of the lanes
     - `Kernel/Ops/Reduce.lean`: `tensorSum` and `tensorDot` through NumLean's layouts of any rank
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 14 files
+    - `Kernel/Ops/Internal/`: tier 3, 15 files
       - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
     - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch
       - `Kernel/Ops/ScatterAdd/Plan.lean`: The ordered scatter-add through layouts: which entries add into which destination

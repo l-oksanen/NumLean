@@ -110,11 +110,15 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
 * **Open: the host's complex map-reductions** (`cmapMax`, `cmapSum`) run NumLean's loops; a compiled `cmapMax` of
   `cabs` would gain about what the compiled map of `cabs` gains (2.8 times at `10^6`), the call site compile of a
   reduction (a `map_code` for the reductions) is not built: only `maxEntry`, `minEntry` have compiled code on the host.
-* **Open: the device's fused map-sum.** NumLeanOpenCL's `mapSum` gathers the tree into a fresh tensor and sums it
-  with the device's sum (2 to 22 times the hand-written fused tree at `10^6`–`10^7`); a lane reduction with the tree
-  at its loads (a variant of `Lib/Reduce/Lanes.lean`) would avoid the gather. The device's fold of the maximum by
-  segments is about 3 times the hand-written tree (each work item walks consecutive entries, the loads of a group
-  are not coalesced).
+* **Done: the device's fused map-sum (fourth pass).** `Ops.mapSumByLanes G k params xs xmap`
+  (`Ops/MapSum.lean`): the lanes of `sumByLanes` with the tree evaluated at the loads (`MapExpr.sumLanesN`,
+  `Lib/MapSum.lean`), the same tensor as `sumByLanes G (gmap k params xs xmap) (Layout.id _)`
+  (`Ops.Lemmas.mapSumByLanes_eq`): NumLeanOpenCL's `tensorMapSum` runs it with unchanged theorems. `Float32`
+  `exp (v - c)` at `10^7 + 1`: 629 → 37 µs (hand-written 29). Open: the complex `cmapSum` (its real tree of pairs is
+  a body of statements, not one expression, so the lanes need an update by a statement) and the fold of the
+  maximum by segments, whose work items walk consecutive entries (2.7–3.2 times the hand-written tree; coalesced
+  loads keep the left fold only if a group stages its block in shared memory and every work item folds its segment
+  there).
 * **NumLeanAD on a device**: its device test (`Tests/NumLeanADKernelDevice.lean`, not a default target) still
   imports the former `NumLeanKernelOpenCL`; it is not ported to NumLeanOpenCL's `KernelOps`.
 * **`Ty.width` and `Ty.outWidth`** (`IR/Basic.lean`, `IR/ElemKernel.lean`) are two widths of an element type;
