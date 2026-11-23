@@ -194,6 +194,29 @@ example : fitsWord (K := Unit) (2 ^ 64 : Nat) = false := by
   simp only [fitsWord, ArrayType.size, id]
   rcases USize.size_eq with h | h <;> rw [h] <;> decide
 
+/-! ### `uninit/through-fits-word` (NumLeanNativeFalse): the same belief, through `withUninit`
+
+`Buffer.withUninit m f hf` runs `f` on memory that is not initialised when `f` does not depend on the contents
+for the logic. `peek` is such a function only because of `fitsWord` of the lazy storage, so at run time it reads
+the middle entry, which an earlier allocation left (`Storage/Uninit.lean`, "What it rests on besides"). Documented,
+not closed (`fitsWord` in `Storage/HasFlatRepr.lean` says what an exact test costs): the input elaborates. -/
+
+/-- The middle entry of the buffer, as bits, if the lazy storage of `2 ^ 64` units fits a word; `0` otherwise. -/
+def peek (m : Nat) (xs : Buffer Float32) (_ : xs.size = m) : UInt32 :=
+  if fitsWord (K := Unit) (2 ^ 64 : Nat) then (xs.getD (m / 2) 0).toBits else 0
+
+/-- `peek` is constant for the logic: `fitsWord` of the lazy storage is `false`. -/
+theorem peek_const (m : Nat) (xs ys : Buffer Float32) (hx : xs.size = m) (hy : ys.size = m) :
+    peek m xs hx = peek m ys hy := by
+  have h : fitsWord (K := Unit) (2 ^ 64 : Nat) = false := by
+    simp only [fitsWord, ArrayType.size, id]
+    rcases USize.size_eq with e | e <;> rw [e] <;> decide
+  simp only [peek, h]
+  rfl
+
+/-- `withUninit` accepts it. -/
+example (m : Nat) : UInt32 := Buffer.withUninit (K := Float32) m (peek m) (peek_const m)
+
 /-! ### A block written past its function or its storage -/
 
 /-- The logical body of `HasFlatRepr.writeFlat`, copied. -/

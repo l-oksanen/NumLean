@@ -182,7 +182,17 @@ keeps the `Nat` branch in its IR (tried: about 50 code-generation pins of `Tests
 `Tests/Kernel/Host/` fail, with closures and `Nat` arithmetic in the dead branch). A constant `true`
 for the in-memory instances only is as open: the argument of a constant body is erased, so the
 instance can be applied to a storage that is never built. Closing it needs the exact test with the
-`Nat` branches moved out of line in every caller and the pins moved to the C. -/
+`Nat` branches moved out of line in every caller and the pins moved to the C.
+
+Tried again (branch `harden3`, NumLeanNativeFalse `uninit/through-fits-word`), and measured: an exact test in
+machine words, `n.toUSize.toNat = n ∧ (n.toUSize + n.toUSize).toNat = n + n` (no closed term), is folded to
+`true` by the C compiler for a `Buffer` in memory where the reads are simple (`finIndexBench` B and E: as fast as
+before), but not everywhere: the five-point stencil of `idxStencilBenchmark` became 30 to 60 % slower and the
+kmeans distance of `finIndexBench` 30 %. With the `Nat` branch out of line (`getCold`, not inlined), the index of
+a read is built for the call and the reads became 5 to 28 times slower. A comparison with the closed constant
+`USize.size / 2 - 1` (read from a cell) made them 2 to 7 times slower. So the belief stays, with its known
+counterexample: the lazy storage, and, through it, a function that `Buffer.withUninit` runs on memory that is
+not initialised (`Storage/Uninit.lean`). -/
 @[implemented_by fitsWordImpl]
 def fitsWord {Ks : Type u} {K : Type w} [ArrayType Ks K] (ks : Ks) : Bool :=
   decide (ArrayType.size ks < USize.size / 2)

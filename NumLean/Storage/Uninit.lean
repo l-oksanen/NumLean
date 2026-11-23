@@ -33,7 +33,15 @@ variable {K : Type} {n : Nat} [ByteRepr K n] [NeZero n]
 bytes, so the buffer `f` receives is `ofByteArray bs` for some `bs` of that size: a buffer of `m` elements of the
 logic (every byte array of the size decodes to `m` elements, by `ByteRepr.read`). By `hf`, `f` of it is `f` of the
 buffer of zero bytes, the logical definition. The run-time value is therefore the logical one whatever the bytes
-are; the bytes only have to be stable while `f` runs (memory that no one else writes). -/
+are; the bytes only have to be stable while `f` runs (memory that no one else writes).
+
+**What it rests on besides**: `hf` is a statement about the logical `f`, and the run-time value of `f` is its
+logical value on every buffer only if every trusted declaration that `f` reaches computes its logical value. A
+broken belief of the library is thereby turned into a read of the memory that was not initialised: `f` that is
+constant for the logic only because of `fitsWord` of a storage that is not in memory (`true` at run time,
+`false` for the logic, `Storage/HasFlatRepr.lean`) reads what an earlier allocation left there
+(NumLeanNativeFalse `uninit/through-fits-word`, pinned in `Tests/Storage/CompiledAgreement.lean`). `withUninit`
+adds no belief of its own: with every trusted declaration exact, its run-time value is its logical one. -/
 @[inline] unsafe def withUninitImpl {α : Type} (m : Nat) (f : (xs : Buffer K) → xs.size = m → α)
     (_hf : ∀ xs ys hx hy, f xs hx = f ys hy) : α :=
   f (ofByteArray (Bytes.allocUninit (m * n))) lcProof
