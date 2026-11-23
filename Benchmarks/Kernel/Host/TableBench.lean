@@ -26,8 +26,13 @@ and `Float64` on `Buffer Float64`, by three implementations:
 
 **Sizes.** Vectors (`sum`, `dot`, `axpy`, `axpySelf`, `scal`, `mul`): `n = 1, 4, 16, 64, 256, 1000, 10^4, 10^5,
 10^6, 10^7` entries. Matrices `n x n` (`gemv`, `gemvNew`, `ger`, `gemm`, `gemmNew`): `n = 4, 16, 64, 288, 1000,
-2000`. A `gemm` or `gemmNew` is skipped (the line has `-` for its time) when the time per multiply-add of the
-previous size of the same series predicts more than 20 s per call.
+2000`.
+
+**Time budget.** A row is skipped (the line has `-` for its time, and a line `# skipped op layout prec n impl:
+reason` follows) when the previous size of its series (operation, precision, layout, implementation) predicts, by
+its time per unit of work (entries; `n ^ 2`; the multiply-adds `n ^ 3`), a call longer than `maxcall=MS`
+(default 20 s; `call-cap`), or when the process has run longer than `deadline=S` seconds (`budget`).
+`Benchmarks/Tuning/collect.sh` sets both from its budget.
 
 **Layouts** (the definitions are in `TableLayouts.lean`):
 
@@ -53,7 +58,7 @@ nanoseconds per call or `-`); on stderr a checksum per measurement. The results 
 differ in bits (the kernels fuse and reorder), so nothing is compared here.
 
 **Arguments.** `REPS` (a number), then filters `op=…`, `prec=…`, `layout=…`, `impl=…` (comma-separated lists of
-the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`).
+the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`), `maxcall=MS`, `deadline=S` (the time budget).
 -/
 
 @[expose] public section
@@ -79,7 +84,13 @@ structure Config where
   minN : Nat := 0
   /-- The largest `n` to run. -/
   maxN : Nat := 1000000000
-  /-- Nanoseconds per multiply-add of the last matrix product of a series. -/
+  /-- The cap on the predicted time of one call, in ns (`maxcall=<ms>`; default 20 s). -/
+  maxCall : Float := 20e9
+  /-- The time the process may measure, in ns from `start` (`deadline=<s>`; `0`: none). -/
+  deadline : Nat := 0
+  /-- The start of the process (`IO.monoNanosNow`). -/
+  start : Nat := 0
+  /-- Nanoseconds per unit of work of the last measured size of every series (`op prec layout impl`). -/
   est : IO.Ref (List (String × Float))
 
 /-- A filter: an empty list selects everything. -/
@@ -105,13 +116,38 @@ def emit (c : Ctx) (op : String) (n : Nat) (ns : String) : IO Unit := do
   IO.println s!"{op} {c.lay} {c.prec} {n} {c.impl} {ns}"
   (← IO.getStdout).flush
 
+/-- The work of a call of `op` at `n`: the entries of a vector, `n ^ 2` for `gemv`, `gemvNew`, `ger`, `n ^ 3` (the
+multiply-adds) for `gemm`, `gemmNew`. -/
+def workOf (op : String) (n : Nat) : Float :=
+  if op == "gemm" || op == "gemmNew" then n.toFloat * n.toFloat * n.toFloat
+  else if op == "gemv" || op == "gemvNew" || op == "ger" then n.toFloat * n.toFloat
+  else n.toFloat
+
+/-- **Whether the time budget cuts a row**, and why: the process is past its deadline (`budget`), or the last
+measured size of the series predicts, by its time per unit of work, a call longer than the cap (`call-cap`). -/
+def cut (c : Ctx) (op : String) (n : Nat) : IO (Option String) := do
+  if c.cfg.deadline > 0 && (← IO.monoNanosNow) - c.cfg.start > c.cfg.deadline then return some "budget"
+  match (← c.cfg.est.get).lookup s!"{op} {c.prec} {c.lay} {c.impl}" with
+  | some e =>
+    let p := e * workOf op n
+    if p > c.cfg.maxCall then
+      return some s!"call-cap (predicted {(p / 1e6).toUInt64} ms > {(c.cfg.maxCall / 1e6).toUInt64} ms)"
+    return none
+  | none => return none
+
 /-- **One row**: the time of a call of `f`, in nanoseconds, the best of `c.cfg.reps` measurements (see the module
-documentation); prints its line. The state starts at `init` and goes through every call. -/
+documentation); prints its line. The state starts at `init` and goes through every call. A row that the time
+budget cuts (`cut`) prints `-` and a line `# skipped op layout prec n impl: reason`, and returns `0`. -/
 @[specialize] def measure {α : Type} (c : Ctx) (op : String) (n : Nat) (init : α) (f : α → α)
     (sink : α → Float) : IO Float := do
+  if let some why ← cut c op n then
+    emit c op n "-"
+    IO.println s!"# skipped {op} {c.lay} {c.prec} {n} {c.impl}: {why}"
+    return 0
   let (best, x, iters) ← timeCall c.cfg.reps init f
   emit c op n (toString best)
   IO.eprintln s!"# {op} {c.lay} {c.prec} {n} {c.impl}: {iters} calls per measurement, checksum {sink x}"
+  c.cfg.est.modify fun es => (s!"{op} {c.prec} {c.lay} {c.impl}", best / workOf op n) :: es
   pure best
 
 section
@@ -170,7 +206,7 @@ entries, for every operand; `tensorAxpySelf` from `src` to `dst` in a tensor of 
 
 /-- **The operations on matrices `n x n` at one size**: every matrix operand through the layout `amap` in a
 tensor of `AN` entries, every vector through `vmap` in a tensor of `XN` entries. The matrix products have the
-rank-0 batch; they are skipped when the last product of the series predicts more than 20 s per call. -/
+rank-0 batch. A row is skipped when the time budget cuts it (`measure`). -/
 @[inline] def matOps (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 n : Nat) {AN XN : Nat}
     (amap : Layout (h(n).prod h(n)) h(AN)) (hamap : amap.Injective)
     (vmap : Layout h(n) h(XN)) (hvmap : vmap.Injective) : IO Unit := do
@@ -192,30 +228,18 @@ rank-0 batch; they are skipped when the last product of the series predicts more
     discard <| measure c "ger" n0 (mk ofFloat AN 3)
       (fun A => TensorRingOps.tensorGer a x vmap y vmap A amap hamap) (first toFloat)
   -- the matrix products
-  let key := s!"{c.prec} {c.lay} {c.impl}"
-  let madds := n0.toFloat * n0.toFloat * n0.toFloat
   let pmap := amap.unitBatch
   have hpmap : pmap.Injective := FinHTupleMap.Lemmas.injective_unitBatch hamap
   if c.op "gemm" then
-    let tooLong := ((← c.cfg.est.get).lookup key).any fun e => e * madds > 20e9
-    if tooLong then
-      emit c "gemm" n0 "-"
-    else
-      let A : R^[AN] := mk ofFloat AN 3
-      let B : R^[AN] := mk ofFloat AN 4
-      let t ← measure c "gemm" n0 (mk ofFloat AN 6)
-        (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (first toFloat)
-      c.cfg.est.modify fun es => (key, t / madds) :: es
+    let A : R^[AN] := mk ofFloat AN 3
+    let B : R^[AN] := mk ofFloat AN 4
+    discard <| measure c "gemm" n0 (mk ofFloat AN 6)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (first toFloat)
   if c.op "gemmNew" then
-    let tooLong := ((← c.cfg.est.get).lookup key).any fun e => e * madds > 20e9
-    if tooLong then
-      emit c "gemmNew" n0 "-"
-    else
-      let A : R^[AN] := mk ofFloat AN 3
-      let B : R^[AN] := mk ofFloat AN 4
-      let t ← measure c "gemmNew" n0 (0 : Float)
-        (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
-      c.cfg.est.modify fun es => (key, t / madds) :: es
+    let A : R^[AN] := mk ofFloat AN 3
+    let B : R^[AN] := mk ofFloat AN 4
+    discard <| measure c "gemmNew" n0 (0 : Float)
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
 
 /-- The operations on matrices `n x n` through the row-major layouts. -/
 @[specialize] def matContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
@@ -283,7 +307,7 @@ def matSizes : List Nat := [4, 16, 64, 288, 1000, 2000]
 
 /-- Reads the arguments `REPS` and `key=value` into a configuration. -/
 def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Config := do
-  let mut cfg : Config := { est }
+  let mut cfg : Config := { est, start := ← IO.monoNanosNow }
   for arg in args do
     match arg.splitOn "=" with
     | [r] =>
@@ -296,13 +320,16 @@ def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Conf
     | ["impl", v] => cfg := { cfg with impls := v.splitOn "," }
     | ["maxn", v] => cfg := { cfg with maxN := v.toNat?.getD cfg.maxN }
     | ["minn", v] => cfg := { cfg with minN := v.toNat?.getD cfg.minN }
+    | ["maxcall", v] => cfg := { cfg with maxCall := (v.toNat?.getD 20000).toFloat * 1e6 }
+    | ["deadline", v] => cfg := { cfg with deadline := (v.toNat?.getD 0) * 1000000000 }
     | _ => throw <| IO.userError s!"TableBench: unknown argument {arg}"
   pure cfg
 
 end NumLean.Benchmarks.Host.Table
 
 open NumLean.Benchmarks.Host.Table in
-/-- The program of the performance table: `[REPS] [op=…] [prec=…] [layout=…] [impl=…] [maxn=N] [minn=N]`. -/
+/-- The program of the performance table: `[REPS] [op=…] [prec=…] [layout=…] [impl=…] [maxn=N] [minn=N]
+[maxcall=MS] [deadline=S]`. -/
 def main (args : List String) : IO Unit := do
   let cfg ← parse args (← IO.mkRef [])
   for lay in ["contig", "strided", "colmajor"] do

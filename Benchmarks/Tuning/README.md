@@ -19,7 +19,7 @@ On an idle machine, on mains power, from the root of the repository:
 
 ```sh
 sudo apt install libopenblas-dev        # or your distribution's OpenBLAS; else pass --no-blas
-Benchmarks/Tuning/collect.sh            # about 40 minutes; CORE=5 to pin to another core
+Benchmarks/Tuning/collect.sh            # at most 15 minutes; CORE=5 to pin to another core; --budget=SECONDS
 ```
 
 It writes `Benchmarks/Tuning/machines/<cpu>/` (the name is the CPU model as the tuner finds it). Commit that folder
@@ -37,6 +37,29 @@ one to measure.
 
 Close the browser and stop builds first: the run is pinned to one core but a busy machine still shares caches,
 memory bandwidth and the turbo budget. `info.md` records the load average at the start and the end.
+
+## The time budget
+
+A collection takes at most its budget, builds included: 900 s by default, `--budget=SECONDS` or
+`NUMLEAN_COLLECT_BUDGET=SECONDS`. On a fast machine nothing is cut; on a slow one the largest sizes are, and the
+tables say which:
+
+* **A cap on one call** (`NUMLEAN_COLLECT_MAX_CALL_MS`, default the budget / 150: 6 s for 900 s). A series of the
+  table (operation, precision, layout, implementation) stops growing at the first size whose call the last measured
+  size predicts longer than the cap, by its time per unit of work (entries; `n ^ 2`; `n ^ 3`)
+  (`hostTableBench maxcall=MS`). The tuner gets a quarter of the cap (`NUMLEAN_TUNE_MAX_CALL_MS`): its vectors,
+  matrices, `gemmPack` sizes and the `gemmRowBlock` measurement stop the same way, and the breakpoints are chosen
+  over the sizes it measured (the entries it could not measure keep their default).
+* **Fewer repetitions for slow calls**: a call of more than 1 s is measured twice, of more than 5 s once.
+* **A share per operation**: after the builds and the tuner, each of the 11 operations gets an equal share of what
+  is left (a fifteenth of the budget is kept for OpenBLAS), three quarters for the pass with the default tables and
+  the rest for the tuned one (`hostTableBench deadline=S`); at least 5 s per operation. OpenBLAS runs under
+  `timeout` with what is left (the rows it printed are kept).
+
+A row that is cut is the line `op layout prec n impl -` followed by `# skipped op layout prec n impl: reason`
+(`call-cap (predicted … ms > … ms)` or `budget`); `summary.md` shows it as `cut` and lists every cut row in its last
+section, so the tables of all machines have the same rows. `info.md` records the budget, the cap, the time taken
+and the number of rows cut. The data of the machines collected before the budget (2026-11-22/23) are complete runs.
 
 ## The files of a machine
 

@@ -3,31 +3,46 @@
 # the default tables, with the tuned tables and against OpenBLAS, and writes everything into
 # `Benchmarks/Tuning/machines/<cpu>/` (`Benchmarks/Tuning/README.md` says what the files are and how to send them).
 #
-# Usage: Benchmarks/Tuning/collect.sh [--no-tune] [--no-blas] [REPS]
+# Usage: Benchmarks/Tuning/collect.sh [--no-tune] [--no-blas] [--budget=SECONDS] [REPS]
 #   REPS        the measurements per row of the table, the best is kept (default 5)
 #   --no-tune   keep the `tuning-v1.txt` that the machine directory already has (do not run the tuner again)
 #   --no-blas   skip OpenBLAS (no `libopenblas` on the machine)
-# Environment: CORE (the core everything is pinned to, default 3).
+#   --budget=S  the time of the whole collection, builds included (default 900 s, or NUMLEAN_COLLECT_BUDGET)
+# Environment: CORE (the core everything is pinned to, default 3); NUMLEAN_COLLECT_BUDGET the budget in seconds;
+# NUMLEAN_COLLECT_MAX_CALL_MS the cap on one call (default: budget / 150, 6 s for 900 s).
+#
+# **The time budget.** A series (operation, precision, layout, implementation) stops growing at the first size whose
+# call the last measured size predicts longer than the cap (`hostTableBench maxcall=`; the tuner the same with a
+# quarter of it, `NUMLEAN_TUNE_MAX_CALL_MS`); a call longer than 1 s is measured once or twice; and every operation
+# gets an equal share of what is left of the budget after the builds and the tuner, three quarters for the pass with
+# the default tables (three implementations) and the rest for the tuned one (`hostTableBench deadline=`). A row cut
+# either way is a `-` line followed by `# skipped … reason`, `cut` in `summary.md`, so the tables of all machines
+# have the same rows.
 #
 # Nothing is written into the cache of the user (`~/.cache/numlean`): the tuner writes into the machine directory.
 # The tables are fixed when NumLean is built (`NumLean/Kernel/Tuning.lean`), so the benchmark is built twice, with
 # `NUMLEAN_TUNING_HOST=default` and with `NUMLEAN_TUNING_HOST=<that file>` (each build rebuilds the modules of NumLean
 # that import the table); the checkout is left built with the tuned table, and the next `lake build` without the
-# variable goes back to the default one. Run it on an idle machine on mains power; it takes about 40 minutes (the
-# tuner about a minute or two, the two builds some minutes, each pass of the table about ten).
+# variable goes back to the default one. Run it on an idle machine on mains power; it takes at most its budget (15
+# minutes by default; the rows that do not fit are marked as cut, see below).
 set -e
 cd "$(dirname "$0")/../.."
 CORE="${CORE:-3}"
 REPS=5
 TUNE=1
 BLAS=1
+BUDGET="${NUMLEAN_COLLECT_BUDGET:-900}"
 for a in "$@"; do
   case "$a" in
     --no-tune) TUNE=0 ;;
     --no-blas) BLAS=0 ;;
+    --budget=*) BUDGET="${a#--budget=}" ;;
     *) REPS="$a" ;;
   esac
 done
+START=$(date +%s)
+elapsed() { echo $(( $(date +%s) - START )); }
+MAXCALL_MS="${NUMLEAN_COLLECT_MAX_CALL_MS:-$(( BUDGET * 1000 / 150 ))}"
 
 # the device name as `Host.Tuning.device` finds it, made safe as `Tuning.sanitize` does
 CPU="$(sed -n 's/^model name[^:]*: *//p' /proc/cpuinfo | head -1)"
@@ -45,7 +60,8 @@ trap 'rm -rf "$TMP"' EXIT
 LOAD0="$(cut -d' ' -f1-3 /proc/loadavg)"
 if [ "$TUNE" = 1 ]; then
   T0=$(date +%s)
-  NUMLEAN_TUNE_RAW="$(pwd)/$DIR/tune-raw.txt" taskset -c "$CORE" "$BIN/numleanTune" --out "$TMP" host >&2
+  NUMLEAN_TUNE_MAX_CALL_MS=$(( MAXCALL_MS / 4 )) NUMLEAN_TUNE_RAW="$(pwd)/$DIR/tune-raw.txt" \
+    taskset -c "$CORE" "$BIN/numleanTune" --out "$TMP" host >&2
   echo "$(( $(date +%s) - T0 ))" > "$TMP/tune-seconds"
   cp "$TMP"/host/*/tuning-v1.txt "$DIR/tuning-v1.txt"
 fi
@@ -59,25 +75,44 @@ NUMLEAN_TUNING_HOST="$TUNED" lake build hostTableBench >&2
 cp "$BIN/hostTableBench" "$TMP/bench-tuned"
 
 # The two tables operation by operation, one right after the other, so that both see the same state of the machine
-# (two whole passes are ten minutes apart, and on a laptop the clock and the load change in between).
+# (two whole passes are ten minutes apart, and on a laptop the clock and the load change in between). Each operation
+# gets an equal share of what is left of the budget (a reserve kept for OpenBLAS), three quarters of it for the
+# default pass; at least 5 s per operation.
 : > "$DIR/table-default.txt"
 : > "$DIR/table-tuned.txt"
+RESERVE=0
+[ "$BLAS" = 1 ] && RESERVE=$(( BUDGET / 15 ))
+TMEAS=$(elapsed)
+LEFT=11
 for op in sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew; do
-  echo "collect.sh: $op: the default tables (generic, compiled, auto), then the tuned tables (auto)" >&2
-  taskset -c "$CORE" "$TMP/bench-default" "$REPS" "op=$op" impl=generic,compiled,auto \
-    >> "$DIR/table-default.txt" 2>> "$TMP/default.log"
-  taskset -c "$CORE" "$TMP/bench-tuned" "$REPS" "op=$op" impl=auto \
+  SHARE=$(( (BUDGET - $(elapsed) - RESERVE) / LEFT ))
+  [ "$SHARE" -ge 5 ] || SHARE=5
+  DDL=$(( SHARE * 3 / 4 ))
+  echo "collect.sh: $op: the default tables (generic, compiled, auto; ${DDL} s), then the tuned tables (auto)" >&2
+  T1=$(date +%s)
+  taskset -c "$CORE" "$TMP/bench-default" "$REPS" "op=$op" impl=generic,compiled,auto "maxcall=$MAXCALL_MS" \
+    "deadline=$DDL" >> "$DIR/table-default.txt" 2>> "$TMP/default.log"
+  TDL=$(( SHARE - ($(date +%s) - T1) ))
+  [ "$TDL" -ge $(( SHARE / 4 )) ] || TDL=$(( SHARE / 4 ))
+  taskset -c "$CORE" "$TMP/bench-tuned" "$REPS" "op=$op" impl=auto "maxcall=$MAXCALL_MS" "deadline=$TDL" \
     >> "$DIR/table-tuned.txt" 2>> "$TMP/tuned.log"
+  LEFT=$(( LEFT - 1 ))
 done
+TMEAS=$(( $(elapsed) - TMEAS ))
 BLASINFO="not measured"
 if [ "$BLAS" = 1 ]; then
-  echo "collect.sh: OpenBLAS" >&2
+  BB=$(( BUDGET - $(elapsed) ))
+  [ "$BB" -ge 30 ] || BB=30
+  echo "collect.sh: OpenBLAS (at most ${BB} s)" >&2
   FLAGS="$(pkg-config --cflags --libs openblas 2>/dev/null || echo -lopenblas)"
   # shellcheck disable=SC2086
   cc -O2 Benchmarks/Kernel/Host/TableOpenBLAS.c $FLAGS -o "$TMP/tableOpenBLAS"
-  OPENBLAS_NUM_THREADS=1 taskset -c "$CORE" "$TMP/tableOpenBLAS" "$REPS" > "$DIR/table-openblas.txt" 2> "$TMP/blas.log"
-  BLASINFO="$(sed -n 's/^# \(OpenBLAS.*\)$/\1/p' "$TMP/blas.log" | head -1)"
+  BLASCUT=""
+  OPENBLAS_NUM_THREADS=1 timeout "$BB" stdbuf -oL taskset -c "$CORE" "$TMP/tableOpenBLAS" "$REPS" \
+    > "$DIR/table-openblas.txt" 2> "$TMP/blas.log" || BLASCUT=" (cut by the budget after ${BB} s; the rows it printed are kept)"
+  BLASINFO="$(sed -n 's/^# \(OpenBLAS.*\)$/\1/p' "$TMP/blas.log" | head -1)$BLASCUT"
 fi
+CUT="$(cat "$DIR/table-default.txt" "$DIR/table-tuned.txt" | grep -c '^# skipped' || true)"
 LOAD1="$(cut -d' ' -f1-3 /proc/loadavg)"
 
 flags() { grep -o -w -E "$1" /proc/cpuinfo | sort -u | tr '\n' ' '; }
@@ -101,6 +136,7 @@ coretype() {
   echo "* Kernel builds: $(grep -q -w avx512f /proc/cpuinfo && echo 'the CPU has `avx512f`: the kernels with a second build for it (`@[kernel_extern (wide := "avx512f")]`, the AVX-512 GEMM tiles) run that build' || echo 'no `avx512f`: every kernel runs its baseline build (256-bit vectors at most)')."
   echo "* Lean: $(lake env lean --version | sed 's/^Lean (version \([^,]*\),.*/\1/'); leanc: $(lake env leanc --version 2>/dev/null | head -1 | sed 's/ (.*//'); \`moreLeancArgs\`: \`$(sed -n 's/.*moreLeancArgs := #\[\(.*\)\].*/\1/p' lakefile.lean | head -1)\`."
   echo "* OpenBLAS: $BLASINFO."
+  echo "* Time budget: ${BUDGET} s (\`--budget\`, \`NUMLEAN_COLLECT_BUDGET\`), the cap on one call ${MAXCALL_MS} ms (the tuner $(( MAXCALL_MS / 4 )) ms); the collection took $(elapsed) s, the tables ${TMEAS} s; ${CUT} rows cut (\`summary.md\`, the last section)."
   [ -e "$TMP/tune-seconds" ] && echo "* The tuner took $(cat "$TMP/tune-seconds") s."
   echo "* Load average (1, 5, 15 min) at the start: $LOAD0; at the end: $LOAD1."
 } > "$DIR/info.md"

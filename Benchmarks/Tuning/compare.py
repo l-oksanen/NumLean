@@ -41,6 +41,28 @@ def read(path, rename=None):
     return data
 
 
+def read_skipped(path, rename=None):
+    """{(op, layout, prec, n, impl): reason}: the rows that the time budget cut (`# skipped` lines of
+    `hostTableBench`)."""
+    data = {}
+    if not os.path.exists(path):
+        return data
+    with open(path) as f:
+        for line in f:
+            if not line.startswith("# skipped "):
+                continue
+            head, _, why = line[len("# skipped "):].partition(":")
+            p = head.split()
+            if len(p) != 5:
+                continue
+            impl = rename.get(p[4], p[4]) if rename else p[4]
+            try:
+                data[(p[0], p[1], p[2], int(p[3]), impl)] = why.strip()
+            except ValueError:
+                continue
+    return data
+
+
 def fmt(t):
     if t is None:
         return "-"
@@ -67,7 +89,11 @@ def summary(d):
     data.update(read(os.path.join(d, "table-default.txt")))
     data.update(read(os.path.join(d, "table-tuned.txt"), {"auto": "tuned"}))
     data.update(read(os.path.join(d, "table-openblas.txt")))
-    rows = sorted({k[:4] for k in data}, key=lambda k: (k[2], LAYOUTS.index(k[1]), OPS.index(k[0]), k[3]))
+    cut = {}
+    cut.update(read_skipped(os.path.join(d, "table-default.txt")))
+    cut.update(read_skipped(os.path.join(d, "table-tuned.txt"), {"auto": "tuned"}))
+    rows = sorted({k[:4] for k in list(data) + list(cut)},
+                  key=lambda k: (k[2], LAYOUTS.index(k[1]), OPS.index(k[0]), k[3]))
     get = lambda k, impl: data.get(k + (impl,))
     out = []
     w = out.append
@@ -213,9 +239,21 @@ def summary(d):
     w("## Every row\n")
     w("| op | layout | prec | n | generic | compiled | auto (default) | auto (tuned) | openblas |")
     w("|---|---|---|---:|---:|---:|---:|---:|---:|")
+    cell = lambda k, x: "cut" if get(k, x) is None and k + (x,) in cut else fmt(get(k, x))
     for k in rows:
         w("| " + " | ".join([k[0], k[1], k[2], str(k[3])] +
-                            [fmt(get(k, x)) for x in ("generic", "compiled", "auto", "tuned", "openblas")]) + " |")
+                            [cell(k, x) for x in ("generic", "compiled", "auto", "tuned", "openblas")]) + " |")
+    w("")
+    w("## Rows cut by the time budget\n")
+    if not cut:
+        w("None: every row was measured.")
+    else:
+        w("`call-cap`: the last measured size of the series predicted a call longer than the cap; `budget`: the")
+        w("process was past its share of the budget (`collect.sh`). Rows that the tables of faster machines have.\n")
+        w("| op | layout | prec | n | impl | reason |")
+        w("|---|---|---|---:|---|---|")
+        for k, why in sorted(cut.items(), key=lambda kv: (kv[0][2], kv[0][1], kv[0][0], kv[0][3], kv[0][4])):
+            w(f"| {k[0]} | {k[1]} | {k[2]} | {k[3]} | {k[4]} | {why} |")
     return "\n".join(out) + "\n"
 
 

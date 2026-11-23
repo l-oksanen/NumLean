@@ -36,7 +36,11 @@ NumLean's generic loops against `Host.Cx.tensorRingOps32`, `Host.Cx.tensorRingOp
 `gemmCols`, `gemvRows` and the real action (`realScal`, `realAxpy`) are not measured.
 
 The entries that are not measured (`many` and `other` of the matrix methods, a batch of products, `strided` of
-`ger`) are not in the file and keep their default value. One thread; the time of a call is the best of three loops
+`ger`) are not in the file and keep their default value. With `NUMLEAN_TUNE_MAX_CALL_MS=<ms>` (the time budget of
+`Benchmarks/Tuning/collect.sh`) the sizes of the vectors, of the matrices, of `gemmPack` and the measurement of
+`gemmRowBlock` stop at the first one that the last measured size predicts longer than `<ms>` per call (lines
+`# skipped …` in the raw measurements; the breakpoints are chosen over the measured sizes, the entries not measured
+keep their default). One thread; the time of a call is the best of three loops
 of at least a millisecond. The whole run takes about a minute.
 -/
 
@@ -57,6 +61,30 @@ millisecond, then the best of three loops (`Benchmarks.Host.timeCall`). The stat
 
 /-- One measurement: the method, the class, the work, the time. -/
 abbrev Row := Tuning.Op × Tuning.Cls × Nat × Float
+
+/-- The cap on one call in ns (`NUMLEAN_TUNE_MAX_CALL_MS`; `0`: none), the time budget of
+`Benchmarks/Tuning/collect.sh`: a series of sizes stops growing at the first size that the last measured one
+predicts longer than it (`cappedNext`). -/
+initialize maxCallNs : IO.Ref Float ← IO.mkRef 0
+
+/-- What the cap cut since the last `takeSkipped`. -/
+initialize skippedRef : IO.Ref (List String) ← IO.mkRef []
+
+/-- Whether the cap cuts the size `n` of a series whose last measured size `n'` had a slowest call of `t` ns
+(`last`), a call growing as `(n / n') ^ e`; a cut is noted as `what`. -/
+def cappedNext (last : Option (Nat × Float)) (n e : Nat) (what : String) : IO Bool := do
+  let cap ← maxCallNs.get
+  match last with
+  | some (n', t) =>
+    let p := t * Float.pow (n.toFloat / n'.toFloat) e.toFloat
+    if cap > 0 && p > cap then
+      skippedRef.modify (· ++ [s!"{what}: call-cap (predicted {(p / 1e6).toUInt64} ms > {(cap / 1e6).toUInt64} ms)"])
+      return true
+    return false
+  | none => return false
+
+/-- The slowest call of some rows. -/
+def slowest (rs : List Row) : Float := rs.foldl (fun m (_, _, _, t) => max m t) 0
 
 section
 
@@ -240,10 +268,13 @@ panels (`packFrom := 0`, the variant `1`), one right after the other. The same b
 def measurePack (f32 : Bool) : IO (List Row × List Row) := do
   let mut g : List Row := []
   let mut c : List Row := []
+  let mut last : Option (Nat × Float) := none
   for n in packSizes do
+    if ← cappedNext last n 3 s!"gemmPack {n}^3" then break
     let (p, q) ← if f32 then packRows Host.tiles32 Float.toFloat32 Float32.toFloat n else packRows Host.tiles64 id id n
     g := g ++ [p]
     c := c ++ [q]
+    last := some (n, slowest [p, q])
   return (g, c)
 
 /-- The rows of tiles per block (`gemmRowBlock`) that the tuner tries, besides one block (`never`). -/
@@ -295,12 +326,20 @@ temperature over the minutes of a run; measuring one implementation after the ot
 def measureWith (gen comp : Impl) : IO (List Row × List Row) := do
   let mut g : List Row := []
   let mut c : List Row := []
+  let mut last : Option (Nat × Float) := none
   for n in vecSizes do
-    g := g ++ (← gen.vec n) ++ (← gen.move n)
-    c := c ++ (← comp.vec n) ++ (← comp.move n)
+    if ← cappedNext last n 1 s!"vectors {n}" then break
+    let (gv, gm, cv, cm) := (← gen.vec n, ← gen.move n, ← comp.vec n, ← comp.move n)
+    g := g ++ gv ++ gm
+    c := c ++ cv ++ cm
+    last := some (n, slowest (gv ++ gm ++ cv ++ cm))
+  last := none
   for n in matSizes do
-    g := g ++ (← gen.mat n (decide (n ≤ 128)))
-    c := c ++ (← comp.mat n (decide (n ≤ 128)))
+    if ← cappedNext last n (if n ≤ 128 then 3 else 2) s!"matrices {n}" then break
+    let (gr, cr) := (← gen.mat n (decide (n ≤ 128)), ← comp.mat n (decide (n ≤ 128)))
+    g := g ++ gr
+    c := c ++ cr
+    last := some (n, slowest (gr ++ cr))
   return (g, c)
 
 /-- The measurements of one precision (`f32` or not): the generic loops and the compiled kernels. -/
@@ -371,6 +410,8 @@ def lines (prec : String) (classes : List Tuning.Cls) (gen comp : List Row) : St
 /-- **The text of the tuning file of this machine**: the header, and a line for every measured method and class
 of the real scalars, and for every measured method (class `fast`) of the complex scalars. -/
 def tune (_device : String) : IO String := do
+  if let some v ← IO.getEnv "NUMLEAN_TUNE_MAX_CALL_MS" then
+    maxCallNs.set ((v.toNat?.getD 0).toFloat * 1e6)
   let mut out := Tuning.header ++ "\n"
   let mut raw := ""
   for (prec, f32) in [("f32", true), ("f64", false)] do
@@ -381,10 +422,14 @@ def tune (_device : String) : IO String := do
     out := out ++ lines prec Tuning.Cls.all (gen ++ pgen) (comp ++ pcomp)
     raw := raw ++ rawLines prec (gen ++ pgen) (comp ++ pcomp)
     IO.eprintln s!"numleanTune: host {prec}: the blocks of rows of the packed matrix product"
-    let ts ← if f32 then rowBlockRows Host.tiles32 Float.toFloat32 Float32.toFloat else rowBlockRows Host.tiles64 id id
+    -- predicted from the largest packed product measured
+    let lastPack := (pcomp.getLast?).map fun (_, _, w, t) => (Float.cbrt w.toFloat |>.round.toUInt64.toNat, t)
+    let ts ← if ← cappedNext lastPack rowBlockN 3 s!"gemmRowBlock {rowBlockN}^3" then pure []
+      else if f32 then rowBlockRows Host.tiles32 Float.toFloat32 Float32.toFloat else rowBlockRows Host.tiles64 id id
     let (l, r) := rowBlockLine prec ts
     out := out ++ l
     raw := raw ++ r
+    raw := raw ++ String.join ((← skippedRef.modifyGet fun s => (s, [])).map (s!"# skipped {prec} " ++ · ++ "\n"))
   -- the complex scalars choose by size only: the class `fast` (contiguous operands); `gemmCols` and `gemvRows`
   -- are not measured and keep their defaults
   for (prec, is32) in [("c32", true), ("c64", false)] do
@@ -392,6 +437,7 @@ def tune (_device : String) : IO String := do
     let (gen, comp) ← measureComplex is32
     out := out ++ lines prec [.fast] gen comp
     raw := raw ++ rawLines prec gen comp
+    raw := raw ++ String.join ((← skippedRef.modifyGet fun s => (s, [])).map (s!"# skipped {prec} " ++ · ++ "\n"))
   if let some f ← IO.getEnv "NUMLEAN_TUNE_RAW" then
     if f ≠ "" then
       IO.FS.writeFile f ("# prec op class work generic_ns compiled_ns\n" ++ raw)
