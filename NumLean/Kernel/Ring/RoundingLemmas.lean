@@ -168,13 +168,13 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 destination layout, with `N = ks.numel`, for either width of the tiles; `beta = none` is the value `β = 0`. -/
 theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool)
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune)
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemm alpha beta A amap B bmap C cmap hc wide).atLayout cmap (b.prod (i.prod j))
+    let out := (gemm alpha beta A amap B bmap C cmap hc tune).atLayout cmap (b.prod (i.prod j))
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     let β := (beta.map toReal).getD 0
@@ -183,26 +183,26 @@ theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]
     |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemm_eq alpha beta A amap B bmap C cmap hc wide]
+  rw [Internal.gemm_eq alpha beta A amap B bmap C cmap hc tune]
   exact Internal.gemmRef_error_le alpha beta A amap B bmap C cmap hc b i j
 
 /-- **`gemmNew`**: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of
 the index `(b, i, j)`, with `N = ks.numel`, for either width of the tiles. -/
 theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool)
+    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune)
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemmNew alpha A amap B bmap wide)[IndexType.toFin (b.prod (i.prod j))]
+    let out := (gemmNew alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemmNew_eq alpha A amap B bmap wide]
+  rw [Internal.gemmNew_eq alpha A amap B bmap tune]
   exact Internal.gemmNewRef_error_le alpha A amap B bmap b i j
 
 end Gemm
@@ -286,19 +286,19 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 position of the index `i`, with `N = cols.numel`: a row is the halving tree over `2 ^ lg` lanes
 (`Ops.gemvLanesD`). -/
 theorem gemvNewByLanes_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R) (A : R^[an])
-    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (wide : Bool)
+    (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (tune : DeviceTune)
     (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvNewByLanes alpha A amap x xmap wide)[IndexType.toFin i]
+    let out := (gemvNewByLanes alpha A amap x xmap tune)[IndexType.toFin i]
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - toReal alpha * ∑ j : FinHTuple cols, p j| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemvNewByLanes_eq alpha A amap x xmap wide (Tensor.replicate 0)]
+  rw [Internal.gemvNewByLanes_eq alpha A amap x xmap tune (Tensor.replicate 0)]
   exact Internal.gemvNew_rows_error_le alpha A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 _ A amap x xmap _) i
 
 /-- **`gemvNewByChunks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemvNew_error_le` at the row-major
@@ -323,12 +323,12 @@ theorem gemvNewByChunks_error_le (h0 : AddZeroExact R) {an xn : Nat} (alpha : R)
 destination layout, with `N = cols.numel`; `beta = none` is the value `β = 0`. -/
 theorem gemvByLanes_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
-    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (wide : Bool) (i : FinHTuple rows) :
+    (ymap : Layout rows h(yn)) (hy : ymap.Injective) (tune : DeviceTune) (i : FinHTuple rows) :
     let N := cols.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemvByLanes alpha beta A amap x xmap y ymap hy wide).atLayout ymap i
+    let out := (gemvByLanes alpha beta A amap x xmap y ymap hy tune).atLayout ymap i
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let β := (beta.map toReal).getD 0
     let βy := β * toReal (y.atLayout ymap i)
@@ -336,7 +336,7 @@ theorem gemvByLanes_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (alpha : R) 
     |toReal out - (toReal alpha * ∑ j : FinHTuple cols, p j + βy)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy wide (Tensor.replicate 0)]
+  rw [Internal.gemvByLanes_eq alpha beta A amap x xmap y ymap hy tune (Tensor.replicate 0)]
   exact Internal.gemv_rows_error_le alpha beta A amap x xmap _ (Internal.gemvRowsRef_dotBound h0 _ A amap x xmap _)
     y ymap hy i
 

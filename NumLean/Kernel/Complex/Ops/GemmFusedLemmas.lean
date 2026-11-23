@@ -53,13 +53,13 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 the fused sums of the terms read from the operands gathered through their layouts. -/
 theorem getElem_cgemmNewLFP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool) (tb : FinHTuple bs) (ti : FinHTuple is)
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap wide)[IndexType.toFin (tb.prod (ti.prod tj))]
+    (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
       = Cx.mul (Cx.toPair alpha) (Cx.Fused.entry conjA conjB (Internal.gview (R := R) A amap)
           (Internal.gview (R := R) B bmap) is.numel js.numel ks.numel (IndexType.toFin tb).val
           (IndexType.toFin ti).val (IndexType.toFin tj).val ks.numel) :=
-  Internal.getElem_cgemmNewLFP conjA conjB alpha A amap B bmap wide tb ti tj
+  Internal.getElem_cgemmNewLFP conjA conjB alpha A amap B bmap tune tb ti tj
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K]
 
@@ -68,13 +68,13 @@ position of `(b, i, j)`, with `N = ks.numel`. -/
 theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js)
-    (wide : Bool := false) :
+    (tune : DeviceTune := {}) :
     let N := ks.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmNewLF (R := R) conjA conjB alpha A amap B bmap wide)[IndexType.toFin (b.prod (i.prod j))]
+    let out := (cgemmNewLF (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
     let α' := RCOps.toComplex alpha
     let A' := fun k : FinHTuple ks =>
       starIf conjA (RCOps.toComplex (A.atLayout amap (b.prod (i.prod k))))
@@ -85,7 +85,7 @@ theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : 
       ((1 + u) * (1 + μ) * (1 + Real.sqrt 2 * γ (N + 1)) - 1) * ‖α'‖ *
           ∑ k : FinHTuple ks, ‖A' k‖ * ‖B' k‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) :=
-  Internal.cgemmNewLF_error_le conjA conjB alpha A amap B bmap b i j wide
+  Internal.cgemmNewLF_error_le conjA conjB alpha A amap B bmap b i j tune
 
 /-- **`cgemmLF`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)`
 of the destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
@@ -93,13 +93,13 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is)
-    (j : FinHTuple js) (wide : Bool := false) :
+    (j : FinHTuple js) (tune : DeviceTune := {}) :
     let N := ks.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmLF (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap wide).atLayout cmap
+    let out := (cgemmLF (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap tune).atLayout cmap
       (b.prod (i.prod j))
     let α' := RCOps.toComplex alpha
     let β' := (beta.map RCOps.toComplex).getD 0
@@ -114,7 +114,7 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
           ∑ k : FinHTuple ks, ‖A' k‖ * ‖B' k‖ +
         ((1 + u) * (1 + μ) - 1) * ‖β'‖ * ‖C'‖ +
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) :=
-  Internal.cgemmLF_error_le conjA conjB alpha beta A amap B bmap C cmap hcmap b i j wide
+  Internal.cgemmLF_error_le conjA conjB alpha beta A amap B bmap C cmap hcmap b i j tune
 
 end Ops.Lemmas
 

@@ -248,10 +248,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`gemvNewByLanes` is `gemvNewRef`**, in every model, for any tensor of zeros: the same lanes, the same tree, the same
 product with `alpha`. -/
 theorem gemvNewByLanes_eq {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
-    (xmap : Layout cols h(xn)) (wide : Bool) (zero : R^[rows.numel]) :
-    gemvNewByLanes alpha A amap x xmap wide = gemvNewRef (gemvLanesD rows.numel wide) alpha A amap x xmap zero := by
-  generalize hlg : gemvLanesD rows.numel wide = lg
-  have hrun : gemvNewByLanes alpha A amap x xmap wide
+    (xmap : Layout cols h(xn)) (tune : DeviceTune) (zero : R^[rows.numel]) :
+    gemvNewByLanes alpha A amap x xmap tune = gemvNewRef (gemvLanesD rows.numel tune) alpha A amap x xmap zero := by
+  generalize hlg : gemvLanesD rows.numel tune = lg
+  have hrun : gemvNewByLanes alpha A amap x xmap tune
       = (gemvLanesAN lg (Layout.dims1 amap).length (Layout.dims1 xmap).length).runNew
           ((cols.numel : Int), (alpha, Env.ints (gemvInts amap xmap) _))
           (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [rows.numel] rows.numel
@@ -308,11 +308,11 @@ theorem gemvNewByLanes_eq {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout 
 /-- **`gemvByLanes` is `gemvRef`**, in every model, for any tensor of zeros. -/
 theorem gemvByLanes_eq {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective)
-    (wide : Bool) (zero : R^[rows.numel]) :
-    gemvByLanes alpha beta A amap x xmap y ymap hy wide
-      = gemvRef (gemvLanesD rows.numel wide) alpha beta A amap x xmap y ymap hy zero := by
+    (tune : DeviceTune) (zero : R^[rows.numel]) :
+    gemvByLanes alpha beta A amap x xmap y ymap hy tune
+      = gemvRef (gemvLanesD rows.numel tune) alpha beta A amap x xmap y ymap hy zero := by
   unfold gemvByLanes gemvRef
-  rw [gemvNewByLanes_eq alpha A amap x xmap wide zero]
+  rw [gemvNewByLanes_eq alpha A amap x xmap tune zero]
 
 end LanesD
 

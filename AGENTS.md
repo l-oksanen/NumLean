@@ -101,6 +101,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
+  - `Kernel/DeviceTune.lean`: The tuning of the device kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host, and the instances of the float scalars
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
@@ -187,6 +188,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Host/Lib/Direct.lean`: The launches on the operands at `Float32` and `Float64`
       - `Kernel/Host/Lib/Gemm.lean`: The kernels of the matrix product of the library, compiled on the host
       - `Kernel/Host/Lib/GemmTile.lean`: The kernels of the matrix product by tiles, compiled on the host
+      - `Kernel/Host/Lib/GemvCol.lean`: The matrix-vector product of a matrix stored by columns, compiled on the host
       - `Kernel/Host/Lib/GemvMat.lean`: The rows of a matrix through any layout, compiled
       - `Kernel/Host/Lib/GerRows.lean`: The rank-one update by rows and by columns, compiled on the host
       - `Kernel/Host/Lib/RealAction.lean`: The kernels of the real action on `Complex64` tensors
@@ -227,16 +229,20 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Lib/Update.lean`: Updates in place through strided layouts
     - `Kernel/Lib/Gemm/`: The matrix product: the specification side
       - `Kernel/Lib/Gemm/Entry.lean`: The matrix product entry by entry, and the launches on flat matrices
+      - `Kernel/Lib/Gemm/Packed.lean`: The matrix product on packed panels of `B`: the launches
       - `Kernel/Lib/Gemm/Pipe.lean`: The pipelined register-blocked product of a batch
       - `Kernel/Lib/Gemm/RegB.lean`: The register-blocked matrix product of a batch, with `alpha` in the kernel
       - `Kernel/Lib/Gemm/TileC.lean`: The matrix product on the host: a tile of the product per work item
+      - `Kernel/Lib/Gemm/TileCP.lean`: The matrix product on the host with `B` packed into panels
       - `Kernel/Lib/Gemm/Tiled.lean`: The matrix product as a work-group program
-    - `Kernel/Lib/Internal/`: tier 3, 21 files
+    - `Kernel/Lib/Internal/`: tier 3, 24 files
       - `Kernel/Lib/Internal/Gemm/`: The matrix product, the specification side: the proofs
       - `Kernel/Lib/Internal/Reduce/`: Reductions: the proofs of the halving tree and of the lane programs
       - `Kernel/Lib/Internal/Update/`: The updates in place: what they store, independence, and that they may store into what they read
     - `Kernel/Lib/Reduce/`: Reductions: the sum as a fixed tree, and lane programs
       - `Kernel/Lib/Reduce/Chunk.lean`: Reductions on the host: the lanes over consecutive memory
+      - `Kernel/Lib/Reduce/Col.lean`: The matrix-vector product of a matrix stored by columns, in the order of the host
+      - `Kernel/Lib/Reduce/ColRun.lean`: The rows of a matrix stored by columns: the launch
       - `Kernel/Lib/Reduce/Lanes.lean`: Reductions on a device: lanes through layouts of any rank
       - `Kernel/Lib/Reduce/Run.lean`: The sum on tensors: the partial sums of the lanes
     - `Kernel/Lib/Update/`: Updates in place through strided layouts
@@ -268,6 +274,7 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
     - `Kernel/Ops/MapReduce.lean`: The reductions of an element-wise map by the kernels of their tree
     - `Kernel/Ops/MapSum.lean`: The sum of an element-wise map on a device: the tree at the loads of the lanes
     - `Kernel/Ops/Reduce.lean`: `tensorSum` and `tensorDot` through NumLean's layouts of any rank
+    - `Kernel/Ops/ReduceDense.lean`: Reductions of a matrix stored by columns, in the order of its memory
     - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
     - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank

@@ -11,19 +11,19 @@ public import NumLean.Kernel.Ops.Update
 /-!
 # `TensorRingOps` from the kernels
 
-`tensorRingOpsOfKernels wide : TensorRingOps Rs R`: the tensor algebra interface of NumLean
+`tensorRingOpsOfKernels tune : TensorRingOps Rs R`: the tensor algebra interface of NumLean
 (`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, every method one of the operations of
-`NumLean/Kernel/Ops/`, which are launches of kernels (`[KernelOps R]`: a backend, or the interpreter). `wide`
-chooses the tiles of the matrix products for a scalar of 8 bytes (`Ops.gemmTileD`; `false`, the default: 4
-bytes).
+`NumLean/Kernel/Ops/`, which are launches of kernels (`[KernelOps R]`: a backend, or the interpreter). `tune`
+(`DeviceTune`, `Kernel/DeviceTune.lean`) chooses the groups of the reductions, the lanes of the matrix-vector
+products and the tiles of the matrix products; every choice is lawful.
 
 It is a **definition, not an instance**: the library has the generic instance
 `instTensorRingOpsOfArrayType` already, and which of the two a scalar uses is chosen per scalar.
 
 | method | operation of `Ops/` |
 |---|---|
-| `tensorSum` | `sumByLanes` with `reduceGroups shape.numel` groups, entry `0` of the result: one launch for one group (fewer than `2 ^ 15` entries), else two; fresh outputs |
-| `tensorDot` | `dotByLanes` with `reduceGroups shape.numel` groups, entry `0` of the result |
+| `tensorSum` | `sumByLanes` with `reduceGroups tune shape.numel` groups, entry `0` of the result: one launch for one group (fewer than `tune.reduceOne` entries), else two; fresh outputs |
+| `tensorDot` | `dotByLanes` with `reduceGroups tune shape.numel` groups, entry `0` of the result |
 | `tensorAxpy` | `axpy`: one launch, the numbers of the launch computed once |
 | `tensorAxpySelf` | `axpySelf`: one launch in place, nothing gathered |
 | `tensorScal` | `scal`: one launch of the kernel with the one buffer |
@@ -32,7 +32,7 @@ It is a **definition, not an instance**: the library has the generic instance
 | `tensorGer` | `gerByEntry`: for a matrix one launch in place with a work item per entry (`gerS`), the vectors read through their layouts |
 | `tensorGemm` | `gemm`: the fresh product by one launch (`gemmNew`), then one launch into `C` through its layout |
 | `tensorGemvNew` | `gemvNewByLanes`: one launch into a fresh output, `A` and `x` read through their layouts, `alpha` in the kernel |
-| `tensorGemmNew` | `gemmNew`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `wide` |
+| `tensorGemmNew` | `gemmNew`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `tune` |
 
 No method falls back to the generic implementation. The arguments of the class that `Ops/` does not take:
 
@@ -58,12 +58,14 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor NumLean.KernelLang.Ops
 
-/-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries: one group below
-`one` entries (`2 ^ 15` by default), so one launch (`Ops.sumByLanes`, `Ops.dotByLanes`); else a group of `256`
-lanes for every `2 ^ 13` entries (a lane adds `32` entries or more), at least `64` and at most `1024`: the rule of
-the hand-written reduction of NumLeanOpenCL. Few groups leave a device bound by the latency of its memory: on the
-RTX 5070 Ti the sum of `10 ^ 7` `Float32` took `32` µs with at most `64` groups against `25` with `1024`, and a sum
-of `10 ^ 5` `Float64` with `12` groups was `1.1` times the one with `64` (`ai/notes/kernel_device_parity.md`).
+/-- The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries, by the device
+tuning `tune` (`DeviceTune`): one group below `tune.reduceOne` entries, so one launch (`Ops.sumByLanes`,
+`Ops.dotByLanes`); else a group of `256` lanes for every `tune.reducePer` entries, at least `tune.reduceMin` and at
+most `tune.reduceMax` (and at least `1`, whatever the table). The default values (`2 ^ 15`; `2 ^ 13`, a lane adds
+`32` entries or more; `64`; `1024`) are the rule of the hand-written reduction of NumLeanOpenCL. Few groups leave a
+device bound by the latency of its memory: on the RTX 5070 Ti the sum of `10 ^ 7` `Float32` took `32` µs with at most
+`64` groups against `25` with `1024`, and a sum of `10 ^ 5` `Float64` with `12` groups was `1.1` times the one with
+`64` (`ai/notes/kernel_device_parity.md`).
 
 One group against `64` (µs per call, the dot product on the RTX 5070 Ti; two launches cost about `15` µs of the
 host whatever the size):
@@ -76,33 +78,32 @@ host whatever the size):
 | `6 · 10 ^ 4` | 15.9 / **14.7** | 20.9 / **15.2** | 18.5 / **16.7** | 114 / **16.6** |
 
 So one group below `2 ^ 15` entries, and below `2 ^ 12` for a complex scalar of 8 bytes (one group of complex
-`double` products is bound by the rate of one compute unit): `Cx.tensorRingOpsLanes` passes `one`. What is added
-to what is fixed by `n` and this number, so the result does not depend on the device. It is positive
-(`Lemmas.reduceGroups_pos`).
-
-These are tuning constants of one device (`Ops.gemmTileD`). -/
-def reduceGroups (n : Nat) (one : Nat := 2 ^ 15) : Nat := if n < one then 1 else min 1024 (max 64 (n / 2 ^ 13))
+`double` products is bound by the rate of one compute unit; `DeviceTune.c64`). What is added to what is fixed by
+`n` and the table, which a backend fixes for a run. It is positive (`Lemmas.reduceGroups_pos`). -/
+def reduceGroups (tune : DeviceTune) (n : Nat) : Nat :=
+  if n < tune.reduceOne then 1 else max 1 (min tune.reduceMax (max tune.reduceMin (n / tune.reducePer)))
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
 /-- **The tensor algebra interface of a real scalar, by kernels**: every method is the operation of
 `NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring), the tiles of the matrix
-products and the lanes of a row of the matrix-vector products chosen for a scalar of 8 bytes (`wide = true`:
-`Ops.gemmTileD`, `Ops.gemvLanesD`) or of 4 bytes (the default). The
+products, the lanes of a row of the matrix-vector products and the groups of the reductions chosen by the device
+tuning `tune` (`DeviceTune`: `Ops.gemmTileD`, `Ops.gemvLanesD`, `reduceGroups`; the default: a scalar of 4 bytes on
+the RTX 5070 Ti, `DeviceTune.f64` for 8 bytes). The
 conjugation flags are ignored (a real scalar); nothing falls back to the generic implementation. Not an
 instance. -/
-@[instance_reducible] def tensorRingOpsOfKernels (wide : Bool := false) : TensorRingOps Rs R where
-  tensorSum {_ _ shape} xs xmap := (sumByLanes (reduceGroups shape.numel) xs xmap)[(0 : Fin 1)]
+@[instance_reducible] def tensorRingOpsOfKernels (tune : DeviceTune := {}) : TensorRingOps Rs R where
+  tensorSum {_ _ shape} xs xmap := (sumByLanes (reduceGroups tune shape.numel) xs xmap)[(0 : Fin 1)]
   tensorAxpy a xs xmap ys ymap hymap := axpy a xs xmap ys ymap hymap
   tensorAxpySelf a data srcMap dstMap hdst h := axpySelf a data srcMap dstMap hdst h
   tensorScal a xs xmap hxmap := scal a xs xmap hxmap
-  tensorDot {_ _ _ shape} xs xmap ys ymap := (dotByLanes (reduceGroups shape.numel) xs xmap ys ymap)[(0 : Fin 1)]
+  tensorDot {_ _ _ shape} xs xmap ys ymap := (dotByLanes (reduceGroups tune shape.numel) xs xmap ys ymap)[(0 : Fin 1)]
   tensorMul xs xmap ys ymap hymap := mul xs xmap ys ymap hymap
-  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvByLanes alpha beta A amap x xmap y ymap hymap wide
+  tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvByLanes alpha beta A amap x xmap y ymap hymap tune
   tensorGer alpha x xmap y ymap A amap hamap := gerByEntry alpha x xmap y ymap A amap hamap
-  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemm alpha beta A amap B bmap C cmap hcmap wide
-  tensorGemvNew _ alpha A amap x xmap := gemvNewByLanes alpha A amap x xmap wide
-  tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap wide
+  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemm alpha beta A amap B bmap C cmap hcmap tune
+  tensorGemvNew _ alpha A amap x xmap := gemvNewByLanes alpha A amap x xmap tune
+  tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap tune
 
 end NumLean.KernelLang

@@ -148,8 +148,8 @@ theorem Cx.RegB.Internal.regB_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : 
 
 /-- **The product on a device is the launch of `cgemmK`**, whichever kernel `Cx.regBPick` takes. -/
 theorem Cx.Internal.gemmD_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
-    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (wide : Bool := false) :
-    Cx.gemmD conjA conjB nb I J K alpha A B N wide
+    (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (tune : DeviceTune := {}) :
+    Cx.gemmD conjA conjB nb I J K alpha A B N tune
       = (cgemmK conjA conjB).runArr ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) (Fin N) := by
   unfold Cx.gemmD
   split
@@ -190,11 +190,11 @@ theorem read_coperandD {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fi
 /-- The fresh product by tiles is the fresh product of `cgemmK`, as buffers of `real[2]`, in every model. -/
 theorem cgemmNewLP_eq_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
-    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap wide = cgemmNewP conjA conjB alpha A amap B bmap := by
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
+    cgemmNewLP (R := R) conjA conjB alpha A amap B bmap tune = cgemmNewP conjA conjB alpha A amap B bmap := by
   unfold cgemmNewLP
   rw [Cx.Internal.gemmD_eq conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
-    (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _) wide]
+    (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _) tune]
   unfold cgemmNewP
   refine Tensor.Lemmas.ext fun e => ?_
   refine (ElemKernel.Lemmas.getElem_runArr (cgemmK conjA conjB) _ _ _ e).trans
@@ -224,19 +224,19 @@ theorem cgemmNewLP_eq_cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (
 /-- **`cgemmNewL` is `cgemmNewR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmNewL_eq_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
-    cgemmNewL conjA conjB alpha A amap B bmap wide = cgemmNewR conjA conjB alpha A amap B bmap :=
-  congrArg Cx.ofPairs (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap wide)
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
+    cgemmNewL conjA conjB alpha A amap B bmap tune = cgemmNewR conjA conjB alpha A amap B bmap :=
+  congrArg Cx.ofPairs (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap tune)
 
 /-- **`cgemmL` is `cgemmR`**: the same tensor, in every model (floats included) and on every backend. -/
 theorem cgemmL_eq_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
-    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc wide
+    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
+    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc tune
       = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc :=
   congrArg (fun P => cscatterOpt beta P C cmap hc)
-    (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap wide)
+    (cgemmNewLP_eq_cgemmNewP (R := R) conjA conjB alpha A amap B bmap tune)
 
 end Ops.Internal
 

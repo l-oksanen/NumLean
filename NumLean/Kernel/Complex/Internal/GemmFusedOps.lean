@@ -129,9 +129,9 @@ abbrev gview {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xma
 the fused sums of the terms read from the operands gathered through their layouts. -/
 theorem getElem_cgemmNewLFP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool) (tb : FinHTuple bs) (ti : FinHTuple is)
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap wide)[IndexType.toFin (tb.prod (ti.prod tj))]
+    (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
       = Cx.mul (Cx.toPair alpha) (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
           is.numel js.numel ks.numel (IndexType.toFin tb).val (IndexType.toFin ti).val (IndexType.toFin tj).val
           ks.numel) := by
@@ -269,9 +269,9 @@ omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 times the fused entry. -/
 theorem getElem_cgemmNewLFP_ofPair {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
-    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool) (tb : FinHTuple bs) (ti : FinHTuple is)
+    (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    Cx.ofPair (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap wide)[IndexType.toFin (tb.prod (ti.prod tj))]
+    Cx.ofPair (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
       = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
           is.numel js.numel ks.numel (IndexType.toFin tb).val (IndexType.toFin ti).val (IndexType.toFin tj).val
           ks.numel) : K) := by
@@ -282,13 +282,13 @@ position of `(b, i, j)`, with `N = ks.numel`. -/
 theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js)
-    (wide : Bool := false) :
+    (tune : DeviceTune := {}) :
     let N := ks.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmNewLF (R := R) conjA conjB alpha A amap B bmap wide)[IndexType.toFin (b.prod (i.prod j))]
+    let out := (cgemmNewLF (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
     let α' := RCOps.toComplex alpha
     let A' := fun k : FinHTuple ks =>
       starIf conjA (RCOps.toComplex (A.atLayout amap (b.prod (i.prod k))))
@@ -303,7 +303,7 @@ theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : 
   have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
       is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val (IndexType.toFin j).val
       ks.numel) : K) := by
-    show (Cx.ofPairs (cgemmNewLFP conjA conjB alpha A amap B bmap wide))[IndexType.toFin (b.prod (i.prod j))] = _
+    show (Cx.ofPairs (cgemmNewLFP conjA conjB alpha A amap B bmap tune))[IndexType.toFin (b.prod (i.prod j))] = _
     rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemmNewLFP_ofPair]
   rw [e] at hfin ⊢
   obtain ⟨hST, hD⟩ := fusedEntry_approx (R := R) conjA conjB A amap B bmap b i j hn
@@ -315,13 +315,13 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is)
-    (j : FinHTuple js) (wide : Bool := false) :
+    (j : FinHTuple js) (tune : DeviceTune := {}) :
     let N := ks.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmLF (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap wide).atLayout cmap
+    let out := (cgemmLF (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap tune).atLayout cmap
       (b.prod (i.prod j))
     let α' := RCOps.toComplex alpha
     let β' := (beta.map RCOps.toComplex).getD 0
@@ -343,10 +343,10 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap)
         (gview (R := R) B bmap) is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val
         (IndexType.toFin j).val ks.numel) : K) := by
-      show (cscatterOpt none (cgemmNewLFP conjA conjB alpha A amap B bmap wide) C cmap hcmap).atLayout cmap
+      show (cscatterOpt none (cgemmNewLFP conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
         (b.prod (i.prod j)) = _
       rw [atLayout_cscatterOpt]
-      exact getElem_cgemmNewLFP_ofPair conjA conjB alpha A amap B bmap wide b i j
+      exact getElem_cgemmNewLFP_ofPair conjA conjB alpha A amap B bmap tune b i j
     rw [e] at hfin ⊢
     have key := Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
     simpa [β'] using key
@@ -354,7 +354,7 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap)
         (gview (R := R) B bmap) is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val
         (IndexType.toFin j).val ks.numel) : K) + β * C.atLayout cmap (b.prod (i.prod j)) := by
-      show (cscatterOpt (some β) (cgemmNewLFP conjA conjB alpha A amap B bmap wide) C cmap hcmap).atLayout cmap
+      show (cscatterOpt (some β) (cgemmNewLFP conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
         (b.prod (i.prod j)) = _
       rw [atLayout_cscatterOpt]
       show Cx.ofPair (Cx.muladd _ _ _) = _

@@ -394,8 +394,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`gemmNew` is `gemmNewRef`**, in every model, entry by entry: both are `alpha` times the same fused fold over
 `k` of the gathered entries. -/
 theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (wide : Bool := false) :
-    gemmNew alpha A amap B bmap wide = gemmNewRef alpha A amap B bmap := by
+    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
+    gemmNew alpha A amap B bmap tune = gemmNewRef alpha A amap B bmap := by
   refine Tensor.Lemmas.ext fun g => ?_
   have hg : g.val < bs.numel * (is.numel * js.numel) := g.isLt
   have hIJ : 0 < is.numel * js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hg; omega
@@ -418,12 +418,12 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
       _ = g.val := by rw [h2, h1]
   have hd : g.val / (is.numel * js.numel) * (is.numel * js.numel) + g.val / js.numel % is.numel * js.numel
       + g.val % js.numel < (bs.prod (is.prod js)).numel := by rw [hpos]; exact g.isLt
-  have key : (gemmNew alpha A amap B bmap wide)[g]
+  have key : (gemmNew alpha A amap B bmap tune)[g]
       = alpha * Gemm.entry (Gemm.drop (operandD A amap).view (g.val / (is.numel * js.numel) * (is.numel * ks.numel)))
           (Gemm.drop (operandD B bmap).view (g.val / (is.numel * js.numel) * (ks.numel * js.numel)))
           js.numel ks.numel (g.val / js.numel % is.numel) (g.val % js.numel) ks.numel := by
     have hgd : g = ⟨_, hd⟩ := Fin.ext hpos.symm
-    refine (congrArg (fun x : Fin _ => (gemmNew alpha A amap B bmap wide)[x]) hgd).trans ?_
+    refine (congrArg (fun x : Fin _ => (gemmNew alpha A amap B bmap tune)[x]) hgd).trans ?_
     unfold gemmNew
     split
     · exact getElem_gemmRunD _ true _ _ _ _ _ alpha _ _ _ _ _ _ _ hb hi hj hd
@@ -439,10 +439,10 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
 /-- **`gemm` is `gemmRef`**, in every model. -/
 theorem gemm_eq {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
-    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (wide : Bool := false) :
-    gemm alpha beta A amap B bmap C cmap hc wide = gemmRef alpha beta A amap B bmap C cmap hc := by
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
+    gemm alpha beta A amap B bmap C cmap hc tune = gemmRef alpha beta A amap B bmap C cmap hc := by
   unfold gemm gemmRef
-  rw [gemmNew_eq alpha A amap B bmap wide]
+  rw [gemmNew_eq alpha A amap B bmap tune]
 
 end
 
