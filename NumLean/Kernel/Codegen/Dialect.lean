@@ -231,7 +231,8 @@ that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything
   default for GNU C, `-funsafe-math-optimizations`, `-fassociative-math`, `-freciprocal-math`,
   `-fno-signed-zeros`, `-fno-honor-nans`, and an FPU that flushes subnormals, as a program linked with
   `-ffast-math` sets it): a probe compiled with the text, in the same function and under the same pragmas,
-  computes one operation of each kind on operands it reads through `volatile` (so that nothing is folded) at both
+  computes one operation of each kind on operands it reads from `static const volatile` arrays (so that nothing
+  is folded, and nothing is on the stack of the function) at both
   precisions, `a * a + c` that a fused multiply-add rounds otherwise, `n != n` of a NaN, `inf - inf`,
   `-0 + 0`, `(1 + 2^53) - 2^53`, `3 / 10` against `3 * 0.1`, a subnormal plus itself. If one result is not the
   IEEE one the program stops (`lean_internal_panic`) before the kernel runs. The answer is kept in a `static`
@@ -247,11 +248,10 @@ def hostGuards : List String :=
     "%:endif",
     "static int hk_ieee = 0;",
     "if (__builtin_expect(hk_ieee == 0, 0)) {",
-    "  volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(\"\"), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };",
-    "  volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(\"\"), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };",
-    "  volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;",
-    "  double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;",
-    "  float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;",
+    "  static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(\"\"), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };",
+    "  static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(\"\"), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };",
+    "  double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];",
+    "  float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];",
     "  if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&",
     "        t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&",
     "        !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))",

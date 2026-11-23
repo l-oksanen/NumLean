@@ -151,11 +151,10 @@ info: static void kmain(const double* b0, const double* b1, double* w0, __INT64_
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
@@ -196,11 +195,10 @@ info: static void kmain(const float* b0, const float* b1, float* restrict w0, __
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
@@ -263,11 +261,10 @@ info: {
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
@@ -361,11 +358,10 @@ info: {
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
@@ -503,11 +499,10 @@ info: static void kmain(const double* b0, double* w0, __INT64_TYPE__ n0, __INT64
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
@@ -747,11 +742,10 @@ info: {
     %:endif
     static int hk_ieee = 0;
     if (__builtin_expect(hk_ieee == 0, 0)) {
-      volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };
-      volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };
-      volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;
-      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;
-      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;
+      static const volatile double hk_d[8] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(""), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074, 3.0 };
+      static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(""), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };
+      double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];
+      float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];
       if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&
             t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&
             !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))
