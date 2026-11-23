@@ -53,14 +53,19 @@ A value of `Host.Compiled R` is made by `@[kernel_extern]`: the fields `call32`,
 functions for the logic, and the assumption is about the ones the attribute generates. **No other value can be
 made in safe Lean**: the field `cert` is a `Host.Cert k R call32 call64 wide`, an opaque type without a
 constructor, indexed by the kernel and the calls, of which only an `@[extern]`, `@[implemented_by]` or `unsafe`
-declaration has a value; the attribute declares one such `extern` per compiled kernel, for its calls. The belief
-that remains: **every `Host.Cert` is made by `@[kernel_extern]`**, i.e. a program that declares no `@[extern]`,
-`@[implemented_by]` or `unsafe` constant of the type `Host.Cert` of its own has no `Host.Compiled` but the
-attribute's (`Tests/Kernel/Host/Forged.lean`); in the library, `scripts/check_trusted.py` rejects a trusted
-declaration that mentions `Host.Cert` outside this file and `Host/Attr.lean`. And the kernel the attribute
-certifies is the kernel the C was printed from: the attribute computes the kernel with the interpreter, so it
-refuses a kernel whose definition reaches run-time code whose compiled value is not its logical value
-(`Host.Attr.runtimeHazards`).
+declaration has a value; the attribute declares one such `extern` per compiled kernel, for its calls, and records
+it (`Host.Attr.issuedCerts`). The belief that remains: **every `Host.Cert` is made by `@[kernel_extern]`**. It is
+checked, not assumed, for the code a program writes: `#check_host_certificates` (`Host.Attr.foreignCertificates`)
+fails on every trusted constant (`@[extern]`, `@[implemented_by]`, `unsafe`, `opaque`, an initializer, a
+definition whose module hides its body) whose type mentions `Host.Cert` and that the attribute did not issue
+(NumLeanNativeFalse `forged/compiled-with-own-certificate`; `Tests/Kernel/Host/Forged.lean`, and the library
+itself in `Tests/Kernel/Host/Axioms.lean`); in the library, `scripts/check_trusted.py` also rejects a trusted
+declaration that mentions `Host.Cert` outside this file and `Host/Attr.lean`. What no check sees: trusted code of
+the program's own that returns a value of any type (`(α : Type) → α`), and a metaprogram that declares constants
+or entries of `issuedCerts` itself; such code proves `False` by `native_decide` without NumLean. And the kernel
+the attribute certifies is the kernel the C was printed from: the attribute computes the kernel with the
+interpreter, so it refuses a kernel whose definition reaches run-time code whose compiled value is not its
+logical value (`Host.Attr.runtimeHazards`).
 
 Proof obligation kept here: `Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`@[csimp]`: the tensor of zeros of a
 fresh output is one fill).

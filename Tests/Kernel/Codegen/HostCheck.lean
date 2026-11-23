@@ -27,12 +27,19 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
    stores are all inside, once with `all_in = 1` (the code without them);
 3. the program is compiled with `cc -O2 -ffp-contract=off -mfma` and run (and, when the compiler has them, again
    with the address and undefined-behaviour sanitizers, which catch a read outside a buffer, and, with `clang`,
-   with `-O3 -ffast-math -ffp-contract=fast`: the pragmas of the text keep its IEEE meaning under such flags);
+   with the flags whose transformations the pragmas of the text undo, `-fno-honor-nans`, `-fassociative-math`,
+   `-fno-signed-zeros`, `-freciprocal-math`);
 4. the printed bits are compared with the interpreter, `Kernel.evalTensor`, **bit for bit** (two NaNs count as
    equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
    on x86, is the C compiler's).
 
-5. when `clang` is there, the OpenCL text of the same kernel (`Kernel.toOpenCL`) is given to its OpenCL C front
+5. **the flags that change the meaning of the text and that the pragmas do not cover are refused**
+   (`Dialect.hostGuards`, finding `config/*` of NumLeanNativeFalse; `refusals`): with `clang` and with GCC,
+   `-ffast-math` and `-ffinite-math-only` stop the compilation with NumLean's message, and `-ffp-contract=fast`
+   (GCC's default), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
+   first call, before the kernel runs;
+
+6. when `clang` is there, the OpenCL text of the same kernel (`Kernel.toOpenCL`) is given to its OpenCL C front
    end (`clang -x cl -fsyntax-only`): the text is well-formed and well-typed OpenCL C. It is **not run**: no
    device is assumed here.
 
@@ -180,7 +187,9 @@ def program (X : PrecOps R) (fn : String) (sig : LaunchSig) (ins : List CArr) (o
   let outName := match inPlace with
     | some i => s!"in{i}"
     | none => "out0"
-  "#include <stdio.h>\n#include <stdint.h>\n#include <string.h>\n#include <math.h>\n" ++ fn ++
+  "#include <stdio.h>\n#include <stdint.h>\n#include <string.h>\n#include <math.h>\n#include <stdlib.h>\n" ++
+  -- what the probe of the text (`Dialect.hostGuards`) calls when the arithmetic is not IEEE: Lean's, in a program
+  "static void lean_internal_panic(const char* m) { fputs(m, stderr); fputc('\\n', stderr); exit(3); }\n" ++ fn ++
   "static void run(int flag) {\n" ++
   String.join (ins.zipIdx.map fun (a, i) => a.decl s!"in{i}") ++
   (if inPlace.isNone then out.decl "out0" else "") ++
@@ -197,10 +206,15 @@ structure CC where
   ccs : List (String × String × Array String)
   /-- The number of programs run so far. -/
   count : IO.Ref Nat
+  /-- The compilations that must be refused: a name, the command, its flags, and whether the compiler refuses
+  (`true`) or the program at its first call (`false`). -/
+  refused : List (String × String × Array String × Bool)
   /-- `clang` has an OpenCL C front end: the OpenCL text of every launch is checked with it. -/
   openCL : Bool
   /-- The number of OpenCL sources checked so far. -/
   countCL : IO.Ref Nat
+  /-- The number of refused compilations checked so far. -/
+  countRefused : IO.Ref Nat
 
 /-- Compile and run a program; its output, line by line. -/
 def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) : IO (List String) := do
@@ -261,6 +275,41 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
       throw (IO.userError
         (s!"host check: {tag} ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); first: " ++
           s!"{bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
+
+/-- The message of `Dialect.hostGuards` when the compiler refuses the text. -/
+def compileMessage : String := "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only"
+
+/-- The message of `Dialect.hostGuards` when the program stops at the first call. -/
+def runMessage : String := "NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written"
+
+/-- **The refused compilations** of the C of one launch (`CC.refused`): the compiler stops with the message of
+`Dialect.hostGuards`, or the program it built stops with the other message before it prints anything. -/
+def refusals (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : IO Unit := do
+  let istore := Ins.istore k.sig.bufs ins
+  let sig := k.launchSig istore
+  let out : CArr :=
+    { cty := X.cty, bitsTy := some X.bitsTy, elems := m, dims := [m]
+      vals := (List.finRange m).map fun i => hex (X.bits init[i]).toNat }
+  let tag := s!"{name}_{match X.prec with | .f32 => "f32" | .f64 => "f64"}_{match w with | .i32 => "i32" | .i64 => "i64"}"
+  let fn := s!"static void {sig.name}({", ".intercalate (sig.proto .hostC X.prec w)}) \{\n(\{\n" ++
+    k.toHostC X.prec w istore ++ "});\n}\n"
+  let src := program X fn sig (insArrs X k.sig.bufs ins) out gdims (paramVals X k.sig.params params) none [0]
+  for (ccName, cmd, cflags, atCompile) in cc.refused do
+    let c := cc.dir / s!"{tag}_{ccName}.c"
+    let exe := cc.dir / s!"{tag}_{ccName}.exe"
+    IO.FS.writeFile c src
+    let r ← IO.Process.output { cmd := cmd, args := cflags ++ #["-o", exe.toString, c.toString, "-lm"] }
+    if atCompile then
+      unless r.exitCode != 0 && (r.stderr.splitOn compileMessage).length > 1 do
+        throw (IO.userError s!"host check: {tag} ({ccName}): the compiler does not refuse the text with NumLean's message\n{r.stderr}\n(source kept in {c})")
+    else
+      if r.exitCode != 0 then
+        throw (IO.userError s!"host check: {tag} ({ccName}): the C compiler failed\n{r.stderr}\n(source kept in {c})")
+      let o ← IO.Process.output { cmd := exe.toString }
+      unless o.exitCode != 0 && o.stdout.isEmpty && (o.stderr.splitOn runMessage).length > 1 do
+        throw (IO.userError s!"host check: {tag} ({ccName}): the program does not stop at its first call (exit {o.exitCode})\n{o.stderr}\n(source kept in {c})")
+    cc.countRefused.modify (· + 1)
 
 /-! ### The launches -/
 
@@ -349,12 +398,15 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
   -- a work-group program with a loop of the group
   -- the floating-point semantics that `-ffast-math` changes: a NaN, a negative zero, a large and a small operand
-  let xf := vec 15 fun i => match i % 5 with
+  let xf := vec 21 fun i => match i % 7 with
     | 0 => X.ofFloat 0.1 | 1 => X.ofFloat 1.0000000000000004 | 2 => X.ofFloat (0.0 / 0.0) | 3 => X.ofFloat (-0.0)
+    | 4 => (if i < 7 then X.ofFloat (0.0 / 0.0) else g X 21 i) | 5 => X.ofFloat 1.0e10
     | _ => g X 21 i
-  let yf := vec 15 fun i => match i % 5 with
-    | 0 => X.ofFloat 3.0 | 1 => X.ofFloat 1.0e16 | 4 => X.ofFloat 1.0e10 | _ => g X 22 i
-  check cc X w "fastMath" fastMath.toKernel ((5 : Int), ()) (↑xf, ↑yf, ()) [15] (z 15) true
+  let yf := vec 21 fun i => match i % 7 with
+    | 0 => X.ofFloat 3.0 | 1 => X.ofFloat 1.0e16 | 4 => (if i < 14 then X.ofFloat 0.5 else X.ofFloat (0.0 / 0.0))
+    | 6 => X.ofFloat 1.0e10 | _ => g X 22 i
+  check cc X w "fastMath" fastMath.toKernel ((5 : Int), ()) (↑xf, ↑yf, ()) [21] (z 21) true
+  refusals cc X w "fastMath" fastMath.toKernel ((5 : Int), ()) (↑xf, ↑yf, ()) [21] (z 21)
   for rounds in [(3 : Int), 0] do
     check cc X w s!"twoSteps_{rounds}" twoSteps (rounds, ((2 : Int), ())) (↑(vec 24 (g X 20)), ()) [2, 2] (z 24) true
 
@@ -365,6 +417,14 @@ def hasCmd (cmd : String) : IO Bool := do
   try
     let r ← IO.Process.output { cmd := cmd, args := #["--version"] }
     pure (r.exitCode == 0)
+  catch _ => pure false
+
+/-- The command is GCC (not clang under the name `gcc`). -/
+def isGcc (cmd : String) : IO Bool := do
+  try
+    let r ← IO.Process.output { cmd := cmd, args := #["--version"] }
+    pure (r.exitCode == 0 && (r.stdout.splitOn "Free Software Foundation").length > 1 &&
+      (r.stdout.splitOn "clang").length == 1)
   catch _ => pure false
 
 /-- The compiler accepts the flags (on a trivial program that it also runs). -/
@@ -389,11 +449,31 @@ def main : IO Unit := do
     if ← hasCmd cmd then
       ccs := ccs ++ [(cmd, cmd, base)]
       if ← flagsWork dir cmd san then ccs := ccs ++ [(cmd ++ "_san", cmd, san)]
-  -- the flags a package that wants speed might set (NumLeanNativeFalse `config/fast-math/*`): the pragmas of the
-  -- text (`Dialect.bodyPragmas`, clang's: Lean compiles with clang) keep the bits
+  -- the flags a package that wants speed might set (NumLeanNativeFalse `config/*`): those whose transformations the
+  -- pragmas of the text undo (`Dialect.bodyPragmas`, clang's) keep the bits; the others are refused
+  -- (`Dialect.hostGuards`), by the compiler or by the program at its first call
+  let mut refused : List (String × String × Array String × Bool) := []
   if ← hasCmd "clang" then
-    let fast : Array String := #["-O3", "-mfma", "-ffast-math", "-ffp-contract=fast", "-Wno-nan-infinity-disabled"]
-    if ← flagsWork dir "clang" fast then ccs := ccs ++ [("clang_fastmath", "clang", fast)]
+    for (nm, fl) in [("clang_nonans", #["-fno-honor-nans"]),
+        ("clang_assoc", #["-fassociative-math", "-fno-signed-zeros", "-fno-trapping-math", "-freciprocal-math"])] do
+      let fl := base ++ fl
+      if ← flagsWork dir "clang" fl then ccs := ccs ++ [(nm, "clang", fl)]
+    for (nm, fl, atCompile) in [
+        ("clang_fastmath", #["-O3", "-mfma", "-ffast-math", "-ffp-contract=fast"], true),
+        ("clang_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
+        ("clang_contract_fast", #["-O2", "-mfma", "-ffp-contract=fast"], false),
+        ("clang_unsafe", #["-O2", "-mfma", "-funsafe-math-optimizations"], false),
+        ("clang_fastmath_finite", #["-O3", "-mfma", "-ffast-math", "-fno-finite-math-only"], false)] do
+      if ← flagsWork dir "clang" fl then refused := refused ++ [(nm, "clang", fl, atCompile)]
+  -- GCC ignores the pragmas of clang, and contracts by default (`-ffp-contract=fast` for GNU C)
+  if ← isGcc "gcc" then
+    for (nm, fl, atCompile) in [
+        ("gcc_fastmath", #["-O3", "-mfma", "-ffast-math"], true),
+        ("gcc_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
+        ("gcc_default", #["-O2", "-mfma"], false),
+        ("gcc_contract_fast", #["-O3", "-mfma", "-ffp-contract=fast"], false),
+        ("gcc_fastmath_finite", #["-O3", "-mfma", "-ffast-math", "-fno-finite-math-only"], false)] do
+      if ← flagsWork dir "gcc" fl then refused := refused ++ [(nm, "gcc", fl, atCompile)]
   if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")
   -- the OpenCL C front end of `clang`, when it is there
   let openCL ← (do
@@ -403,12 +483,14 @@ def main : IO Unit := do
       let r ← IO.Process.output { cmd := "clang", args := #["-x", "cl", "-cl-std=CL1.2", "-fsyntax-only", f.toString] }
       pure (r.exitCode == 0)
     catch _ => pure false : IO Bool)
-  let cc : CC := { dir := dir, ccs := ccs, count := ← IO.mkRef 0, openCL := openCL, countCL := ← IO.mkRef 0 }
+  let cc : CC := { dir := dir, ccs := ccs, refused := refused, count := (← IO.mkRef 0), openCL := openCL,
+                   countCL := (← IO.mkRef 0), countRefused := (← IO.mkRef 0) }
   launches cc p64 .i64
   launches cc p32 .i32
   launches cc p64 .i32
   launches cc p32 .i64
   IO.println s!"host check: {← cc.count.get} programs ({", ".intercalate (ccs.map (·.1))}) agree with the interpreter bit for bit"
+  IO.println s!"host check: {← cc.countRefused.get} compilations ({", ".intercalate (refused.map (·.1))}) are refused with NumLean's message"
   if openCL then
     IO.println s!"host check: {← cc.countCL.get} OpenCL sources are accepted by `clang -x cl` (syntax and types; not run)"
   else IO.println "host check: `clang -x cl` is not available; the OpenCL text was not checked"

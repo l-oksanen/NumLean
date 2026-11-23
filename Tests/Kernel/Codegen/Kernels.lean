@@ -152,19 +152,21 @@ def mixedAxes : ElemKernel .real where
       (.ibin .add (.ibin .mul (.gaxis 3 0) (.litInt 10000)) (.ibin .add (.gaxis 3 2) (.ibin .mul (.gaxis 2 1) (.odim 2))))))
     (.load .here (.ibin .add (.gaxis 2 0) .gid)))
 
-/-- **What `-ffast-math` changes** (NumLeanNativeFalse `config/fast-math/*`): by the work item modulo 5, a
-product and a sum (contraction), `(u + v) - v` (reassociation), `u != u` (a NaN), `u + 0` (a negative zero) and a
-sum along a loop (reassociation, vectorisation). The host text keeps their IEEE meaning under any flags of the
-compilation (`Dialect.bodyPragmas`); the host check compiles it with `-ffast-math` too. -/
+/-- **What `-ffast-math` changes** (NumLeanNativeFalse `config/*`): by the work item modulo 7, a product and a sum
+(contraction), `(u + v) - v` (reassociation), `u != u` (a NaN), `u + 0` (a negative zero), `max(u, v)` (whose
+text tests for a NaN), `u * 1e300 - u * 1e300` (`inf - inf`) and a sum along a loop (reassociation,
+vectorisation). The host text keeps their IEEE meaning under the flags its pragmas cover
+(`Dialect.bodyPragmas`) and refuses the others (`Dialect.hostGuards`); the host check compiles it under both. -/
 def fastMath : ElemKernel .real := kernel% (m : int) [x, y] =>
   let u := x[gid]
   let v := y[gid]
-  let k := gid % 5
+  let k := gid % 7
   let mut acc : real := 0.0
   for j in [0 : m] do
     acc := acc + x[j] * y[j]
   return select(k == 0, u * v + u, select(k == 1, (u + v) - v, select(k == 2, select(u != u, 1.0, 0.0),
-    select(k == 3, u + 0.0, acc + exp(u) * 0.5))))
+    select(k == 3, u + 0.0, select(k == 4, max(u, v), select(k == 5, u * 1e300 - u * 1e300,
+      acc + exp(u) * 0.5))))))
 
 /-- A work-group of 2 x 3 work items: every work item stores its entry of `x` to the shared array, then, in a
 loop of the group, adds the entry of its neighbour (cyclically) to a private sum and to a private vector. -/

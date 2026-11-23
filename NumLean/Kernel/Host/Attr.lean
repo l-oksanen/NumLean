@@ -588,6 +588,14 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         s!"(`{base}.launchIn{tag}_eq`); that the launch may store in place is the caller's proof " ++
         "(`Kernel.InPlace`, the hypothesis (4) of `Host.Compiled.store`).")
 
+/-- **The certificates that `@[kernel_extern]` issued** (`B.cert<p>`, one `extern` per compiled kernel and
+precision), in this module and in every module it imports: what `#check_host_certificates` compares the trusted
+constants of the type `Host.Cert` with. -/
+initialize issuedCerts : SimplePersistentEnvExtension Name NameSet ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := NameSet.insert
+    addImportedFn := fun as => as.foldl (fun s a => a.foldl NameSet.insert s) {} }
+
 /-- **The declarations of one kernel** `kTerm`, under the name `base` (see the module documentation). Returns
 the constants `base.compiled32` and `base.compiled64`. -/
 def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List Name) := do
@@ -788,6 +796,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     addExtern certName certFnTy (← instantiateMVars certVal) "lean_box(0)"
       (s!"The certificate that the calls `{calls[0]!}`, `{calls[1]!}` are the compiled code of `{kernelName}` at " ++
         s!"`{pi.real}` (`Host.Cert`): an `extern`, the only way to have a value of that type.")
+    modifyEnv (issuedCerts.addEntry · certName)
     let stx ← `({ k := $(mkCIdent kernelName), plan := $(mkCIdent planName), plan_eq := rfl,
                   lit := $(mkCIdent litName), litOK := $(mkCIdent okName), litOK_eq := $(mkCIdent okEqName),
                   test0 := $(mkCIdent testName), test0_eq := $(mkCIdent testEqName),
@@ -822,59 +831,143 @@ def addRegistryInstance (name cls : Name) (K R val : Lean.Expr) (doc : String) :
   setReducibleAttribute name
   addInstance name .global (eval_prio default)
 
+/-- The module of a constant, by the header of the environment (`none` for a constant of the current module). -/
+def moduleOf? (env : Environment) (c : Name) : Option Name := do
+  let idx ← env.getModuleIdxFor? c
+  env.header.moduleNames[idx.toNat]?
+
+/-- **The `ctorIdx` that Lean generates for an inductive type** (`Lean.mkCtorIdx`), recognised by its shape, not
+by its name: `T.ctorIdx` of an inductive `T`, whose logical value is `T.casesOn` of the last argument with the
+alternative number `i` the literal `i`, and whose run-time body (`implemented_by`) is `T.ctorIdx._impl`, the
+tag of the object (`getObjTagNat`) of the last argument. Lean trusts the two to agree. A definition of the same
+name that is anything else (a user who turned `genCtorIdx` off, a constant `Hz.ctorIdx` of a namespace that is
+no inductive: finding `hazards/bypass/ctor-idx-name` of NumLeanNativeFalse) is not this. -/
+def isGeneratedCtorIdx (env : Environment) (c : Name) : Bool := Id.run do
+  let .str indName "ctorIdx" := c | return false
+  let some (.inductInfo info) := env.find? indName | return false
+  let some (.defnInfo v) := env.find? c | return false
+  let implName := c ++ `_impl
+  unless Compiler.implementedByAttr.getParam? env c == some implName do return false
+  let some (.defnInfo impl) := env.find? implName | return false
+  let nargs := info.numParams + info.numIndices + 1
+  -- strip exactly `nargs` binders
+  let rec strip (e : Lean.Expr) : Nat → Option Lean.Expr
+    | 0 => some e
+    | n + 1 => match e with
+      | .lam _ _ b _ => strip b n
+      | _ => none
+  -- the run-time body: the tag of the last argument
+  let some ib := strip impl.value nargs | return false
+  unless ib.isAppOfArity ``getObjTagNat 2 && ib.appArg! == .bvar 0 do return false
+  -- the logical value: `T.casesOn` of the last argument, the alternative `i` the literal `i`
+  let some vb := strip v.value nargs | return false
+  unless vb.getAppFn.isConstOf (mkCasesOnName indName) do return false
+  let args := vb.getAppArgs
+  let nalts := info.ctors.length
+  -- params, motive, indices, the major premise, the alternatives
+  unless args.size == info.numParams + 1 + info.numIndices + 1 + nalts do return false
+  unless args[info.numParams + 1 + info.numIndices]! == .bvar 0 do return false
+  let mut i := 0
+  for ctor in info.ctors do
+    let some (.ctorInfo ci) := env.find? ctor | return false
+    let some alt := strip args[args.size - nalts + i]! ci.numFields | return false
+    unless alt == .lit (.natVal i) do return false
+    i := i + 1
+  return true
+
 /-- **The run-time code whose value the logic does not have.** The handler computes the kernel with the
 interpreter, which runs the compiled code of every constant it reaches: an `@[implemented_by]` or `@[extern]`
-constant runs its run-time body, not its logical definition. The C is printed from that value and the certificate
-is issued for the kernel of the logic, so the two must be the same kernel: a run-time body whose value differs
-from its logical definition (a belief that holds for data in memory only, such as `fitsWord`, the constant `true`
-at run time) would certify C for another kernel (finding `forged/certificate-of-native-kernel` of
-NumLeanNativeFalse). The handler therefore refuses a kernel whose definition reaches such a constant, outside
-Lean's own library (`Init`, `Std`, `Lean`: their `extern`s are the trust of Lean itself), the `ctorIdx` that Lean
-generates for an inductive type (an `extern`: the tag of the constructor) and the namespaces of `evalExact`. The walk follows the definitions (not the proofs) and the `@[csimp]` replacements of the compiler. -/
-def runtimeHazards (env : Environment) (roots : Array Name) : Array Name := Id.run do
+constant runs its run-time body, not its logical definition; an `opaque` constant has no logical value at all,
+and one with an initializer (`initialize`, `builtin_initialize`) has the value that the process computed when it
+started. The C is printed from the value the interpreter computes and the certificate is issued for the kernel
+of the logic, so the two must be the same kernel: a run-time body whose value differs from its logical
+definition (`forged/certificate-of-native-kernel` of NumLeanNativeFalse), or a value that another process
+computes otherwise (`hazards/bypass/initialize`), would certify C for another kernel. The handler therefore
+refuses a kernel whose definition reaches such a constant (`hazardOf?`), except
+
+* the constants of Lean's own library (a module with the root `Init`, `Std` or `Lean`: their `extern`s are the
+  trust of Lean itself; a package cannot add a module there, its `Lean.X` would shadow Lean's on the search path);
+* the `ctorIdx` that Lean generates for an inductive type, recognised by its shape (`isGeneratedCtorIdx`), not by
+  its name;
+* the constants of `evalExact`, by their exact names and the module that declares them, not by a namespace.
+
+A definition of another module whose body that module does not expose (`module` without `@[expose]`) appears here
+as an axiom: the walk cannot see what it computes, so it is refused too unless it is a proof (`@[expose]` it).
+
+The walk follows the definitions (also of proofs inside them; not theorems) and the `@[csimp]` replacements of
+the compiler. It visits every constant once and ends (the environment is finite); it **fails** rather than
+answers when it has visited `maxSteps` constants (finding `hazards/bypass/fuel`: a walk that stopped early
+answered "nothing found"). -/
+def runtimeHazards (roots : Array Name) : MetaM (Except String (Array Name)) := do
+  -- the bodies of this module's definitions, exposed or not; another module's that it does not expose are axioms
+  let env := (← getEnv).setExporting false
   let csimp := (Compiler.CSimp.ext.getState env).map
   let core (c : Name) : Bool :=
-    match env.getModuleIdxFor? c with
-    | some idx => match env.header.moduleNames[idx.toNat]? with
-      | some m => [`Init, `Std, `Lean].contains m.getRoot
-      | none => false
+    match moduleOf? env c with
+    | some m => [`Init, `Std, `Lean].contains m.getRoot
     | none => false
+  let exact (c : Name) : Bool :=
+    evalExact.contains c && moduleOf? env c == some evalExactModule
   let mut seen : NameSet := {}
   let mut todo := roots.toList
   let mut out : Array Name := #[]
-  let mut fuel := 1000000
-  while fuel > 0 do
-    fuel := fuel - 1
+  let mut steps := 0
+  repeat
     match todo with
     | [] => break
     | c :: rest =>
       todo := rest
       if seen.contains c then continue
       seen := seen.insert c
-      if core c || evalExact.any (·.isPrefixOf c) || c.isStr && c.getString! == "ctorIdx" then continue
-      if (Compiler.implementedByAttr.getParam? env c).isSome || isExtern env c then
+      steps := steps + 1
+      if steps > maxSteps then
+        return .error s!"the walk visited {maxSteps} constants without reaching its end"
+      if core c || exact c || isGeneratedCtorIdx env c then continue
+      if hazardOf? env c then
         out := out.push c
+        continue
+      -- the definition of another module whose body that module does not expose: an axiom here, whose value
+      -- the walk cannot see (a theorem is one too, and no code runs it)
+      if let some (.axiomInfo v) := env.find? c then
+        unless ← isProp v.type do out := out.push c
         continue
       if let some e := csimp.find? c then todo := e.toDeclName :: todo
       match env.find? c with
       | some (.defnInfo v) => todo := v.value.getUsedConstants.toList ++ todo
-      | some (.opaqueInfo v) => todo := v.value.getUsedConstants.toList ++ todo
       | _ => pure ()
-  return out
+  return .ok out
 where
-  /-- The namespaces of run-time code whose value is its logical value for every argument (not a belief about
-  data in memory): the fast literals of the float scalars (`NumLean/Scalar/Internal/FastLiterals.lean`), which a
-  tree of a map may hold. -/
-  evalExact : List Name := [`NumLean.FastLiterals]
+  /-- The run-time code of NumLean whose value is its logical value for every argument (not a belief about data
+  in memory): the fast literals of the float scalars, which a tree of a map may hold. Exact names, and they must be
+  declared by `evalExactModule`. -/
+  evalExact : List Name := [``NumLean.FastLiterals.floatOfScientificFast, ``NumLean.FastLiterals.floatOfNatFast,
+    ``NumLean.FastLiterals.float32OfScientificFast, ``NumLean.FastLiterals.float32OfNatFast]
+  /-- The module of the fast literals. -/
+  evalExactModule : Name := `NumLean.Scalar.Internal.FastLiterals
+  /-- The number of constants the walk may visit: more than any environment of NumLean and its dependents holds. -/
+  maxSteps : Nat := 4000000
+  /-- A constant whose compiled value is not (or need not be) its logical value: `@[implemented_by]`,
+  `@[extern]`, `opaque` (no logical value; the `opaque` of an `initialize` is computed by the process), a
+  constant with an initializer, an `unsafe` definition. (An axiom is checked by the walk itself: a theorem of an
+  imported module appears as one, and so does a definition whose module does not expose its body.) -/
+  hazardOf? (env : Environment) (c : Name) : Bool :=
+    (Compiler.implementedByAttr.getParam? env c).isSome || isExtern env c || hasInitAttr env c ||
+      match env.find? c with
+      | some (.opaqueInfo _) => true
+      | some (.defnInfo v) => v.safety != .safe && v.safety != .partial
+      | _ => false
 
 /-- The handler of `@[kernel_extern]` on `declName`. -/
 def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
   let info ← getConstInfo declName
   unless info.levelParams.isEmpty do
     throwError "kernel_extern: `{declName}` has universe parameters"
-  let hazards := runtimeHazards (← getEnv) #[declName]
-  unless hazards.isEmpty do
-    throwError "kernel_extern: the kernel `{declName}` reaches run-time code whose compiled value is not its logical value ({hazards.toList.map (m!"`{·}`")}): the C printed from the value that the interpreter computes would be certified for another kernel. Write the kernel without it (`Host.Attr.runtimeHazards`)."
+  match ← runtimeHazards #[declName] with
+  | .error msg =>
+    throwError "kernel_extern: the definitions that the kernel `{declName}` reaches could not be checked for run-time code ({msg}): refused (`Host.Attr.runtimeHazards`)."
+  | .ok hazards =>
+    unless hazards.isEmpty do
+      throwError "kernel_extern: the kernel `{declName}` reaches run-time code whose compiled value is not its logical value ({hazards.toList.map (m!"`{·}`")}: `implemented_by`, `extern`, `opaque`, an initializer, or a definition whose module does not expose its body): the C printed from the value that the interpreter computes would be certified for another kernel. Write the kernel without it (`Host.Attr.runtimeHazards`)."
   let X := mkConst declName
   let ty ← whnfR info.type
   match ty with
@@ -938,5 +1031,44 @@ initialize registerBuiltinAttribute {
       | _ => throwUnsupportedSyntax
     ((addKernelExtern declName opts).run' {} {}).run' {} {}
 }
+
+/-- **The trusted constants that make a `Host.Cert` and that `@[kernel_extern]` did not issue**: every constant of
+the environment (imported or of this module), not a theorem, declared outside `NumLean.Kernel.Host.Compiled` (the
+type itself), whose type mentions `Host.Cert` or `Host.CertPointed`, and which is run-time code whose compiled
+value is not its logical value (`implemented_by`, `extern`, `opaque`, an initializer, `unsafe`; or a definition of
+a module that does not expose its body, whose value cannot be seen). Such a constant is a certificate the program
+made for itself (finding `forged/compiled-with-own-certificate` of NumLeanNativeFalse): a `Host.Compiled` built
+with it runs any code as the C of a kernel. Safe code cannot make a `Host.Cert` (the type has no constructor and
+`Classical.choice` is not compiled), so a program in which this list is empty has no certificate but the
+attribute's, **unless trusted code of its own returns a value of any type** (an `implemented_by` whose type is
+`(α : Type) → α`, say): that is not found here, and such code proves `False` by `native_decide` without NumLean.
+The certificates the attribute issued are recorded in `issuedCerts`; a metaprogram can add to it, as it can add
+any declaration, so the check is about the code a program writes, not about its metaprograms. -/
+def foreignCertificates : MetaM (Array Name) := do
+  let env := (← getEnv).setExporting false
+  let issued := issuedCerts.getState env
+  let certTypes := [``Host.Cert, ``Host.CertPointed]
+  let mut out : Array Name := #[]
+  for (c, info) in env.constants.toList do
+    if info matches .thmInfo _ then continue
+    if issued.contains c then continue
+    if moduleOf? env c == some `NumLean.Kernel.Host.Compiled then continue
+    unless certTypes.any info.type.getUsedConstants.contains do continue
+    let hidden ← match info with
+      | .axiomInfo v => pure !(← isProp v.type)
+      | _ => pure false
+    if hidden || runtimeHazards.hazardOf? env c then out := out.push c
+  return out.qsort Name.lt
+
+/-- `#check_host_certificates`: an error naming every trusted constant of the environment that makes a
+`Host.Cert` and that `@[kernel_extern]` did not issue (`Host.Attr.foreignCertificates`); a message with the number
+of the issued ones otherwise. A package that launches compiled kernels puts it in a module that imports all of
+its own (its test root, say). -/
+elab "#check_host_certificates" : command => do
+  let (foreign, issued) ← Command.liftTermElabM do
+    pure (← foreignCertificates, (issuedCerts.getState (← getEnv)).size)
+  unless foreign.isEmpty do
+    throwError "#check_host_certificates: trusted code makes a `Host.Cert` that `@[kernel_extern]` did not issue: {foreign.toList.map (m!"`{·}`")}. A `Host.Compiled` with it would run that code as the C of a kernel."
+  logInfo m!"#check_host_certificates: every certificate is one of the {issued} that `@[kernel_extern]` issued"
 
 end NumLean.KernelLang.Host.Attr

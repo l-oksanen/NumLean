@@ -92,4 +92,9 @@ run_meta do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains a do
         throwError "{n} depends on the axiom {a}"
 
+-- Every certificate of the library is one that `@[kernel_extern]` issued (`Host.Attr.foreignCertificates`): no
+-- trusted code of NumLean makes a `Host.Cert` of its own.
+#guard_msgs (drop info) in
+#check_host_certificates
+
 end NumLean.Tests.KernelLang.Host.Axioms

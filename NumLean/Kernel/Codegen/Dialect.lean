@@ -12,8 +12,8 @@ helper (`C.Helper`) is written, and whether helper functions can be defined befo
 * `Dialect.openCL`: OpenCL C. The helpers are functions of a prelude (`k_min`, `k_idiv`, `k_load`, …), the
   position comes from `get_global_id`, `get_group_id`, `get_local_id`, the shared arrays are `__local`.
 * `Dialect.hostC`: GNU C that can be spliced into a function body, for the inline `extern` of a Lean function.
-  **No preprocessor line** (`#` is the placeholder character of an inline `extern`) and **no function outside
-  the text**: the fixed-width integers are the compiler's own names (`__INT64_TYPE__`, …), a function of the C
+  **No `#`** (the placeholder character of an inline `extern`: the one preprocessor test, of the flags the text is
+  compiled with, `Dialect.hostGuards`, is spelled with the digraph `%:`) and **no function outside the text**: the fixed-width integers are the compiler's own names (`__INT64_TYPE__`, …), a function of the C
   library is the compiler's built-in at the precision (`__builtin_sqrtf`, `__builtin_fma`), and every other
   helper is a statement expression in place, which evaluates each argument once.
 
@@ -49,6 +49,9 @@ structure Dialect where
   keep the floating-point semantics of the text whatever the flags of the compilation (`-ffast-math`,
   `-ffp-contract=fast`, …). -/
   bodyPragmas : List String := []
+  /-- Lines after the type names at the start of the body of every function: on the host the checks that the
+  text is compiled and run as IEEE 754 arithmetic (`hostGuards`). -/
+  guards : List String := []
   /-- The machine name of the integer of the index arithmetic of the code without bounds tests (`P`), for the
   integers of the launch of 32 (`false`) or 64 (`true`) bits. -/
   pdiff : Bool → String
@@ -215,6 +218,47 @@ def hostTy (elem : C.Ty) : String :=
 /-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
 def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh"]
 
+/-- **The checks of the host text that its floating-point operations compute what they say** (finding `config/*`
+of NumLeanNativeFalse). The text is compiled with the flags of the package that tags the kernel, by the C compiler
+that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets
+`-ffp-contract=fast` fuse `a * b + c` whatever a pragma says, and `-ffinite-math-only` folds the tests for a NaN.
+
+* **When the text is compiled** (a preprocessor test, spelled with the digraph `%:`, since `#` is the placeholder
+  of an inline `extern`): the flags that the compiler announces, `-ffast-math` (`__FAST_MATH__`),
+  `-ffinite-math-only` (`__FINITE_MATH_ONLY__`, also set by `-ffast-math`) and excess precision
+  (`__FLT_EVAL_METHOD__`), stop the compilation with an error that names them.
+* **When the function first runs** (the flags that no macro announces: `-ffp-contract=fast`, which is GCC's
+  default for GNU C, `-funsafe-math-optimizations`, `-fassociative-math`, `-freciprocal-math`,
+  `-fno-signed-zeros`, `-fno-honor-nans`, and an FPU that flushes subnormals, as a program linked with
+  `-ffast-math` sets it): a probe compiled with the text, in the same function and under the same pragmas,
+  computes one operation of each kind on operands it reads through `volatile` (so that nothing is folded) at both
+  precisions, `a * a + c` that a fused multiply-add rounds otherwise, `n != n` of a NaN, `inf - inf`,
+  `-0 + 0`, `(1 + 2^53) - 2^53`, `3 / 10` against `3 * 0.1`, a subnormal plus itself. If one result is not the
+  IEEE one the program stops (`lean_internal_panic`) before the kernel runs. The answer is kept in a `static`
+  of the function, so a call after the first costs one load and one branch.
+
+A probe shows what the compiler did to the probe, not to the kernel; it is the same function, the same flags and
+the same pragmas, and each of these transformations is applied by the compilers wherever its pattern occurs
+(clang 18 and 23, GCC 13: `Tests/Kernel/Codegen/HostCheck.lean` compiles the kernels under each of these flags,
+and each compilation is refused or agrees bit for bit). -/
+def hostGuards : List String :=
+  [ "%:if defined(__FAST_MATH__) || __FINITE_MATH_ONLY__ || __FLT_EVAL_METHOD__ != 0",
+    "%:error \"NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only (or with excess precision), which change what its floating-point operations compute; compile it with NumLean's flags, -mfma -ffp-contract=off, and without these\"",
+    "%:endif",
+    "static int hk_ieee = 0;",
+    "if (__builtin_expect(hk_ieee == 0, 0)) {",
+    "  volatile double hk_d[7] = { 0x1.0000002p0, -0x1.0000004p0, __builtin_nan(\"\"), __builtin_inf(), -0.0, 0x1p53, 0x1p-1074 };",
+    "  volatile float hk_f[7] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(\"\"), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f };",
+    "  volatile double hk_t = 3.0; volatile float hk_tf = 9.0f;",
+    "  double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_t;",
+    "  float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_tf;",
+    "  if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&",
+    "        t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&",
+    "        !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))",
+    "    lean_internal_panic(\"NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off\");",
+    "  hk_ieee = 1;",
+    "}" ]
+
 /-- **GNU C for the host**: text for a function body, without preprocessor lines and without helper functions.
 A helper is a statement expression that evaluates every argument once; the names it declares (`a_`, `b_`, `i_`)
 are local to it, and an argument is evaluated before they are in scope or is a variable or a literal. -/
@@ -228,10 +272,12 @@ def hostC : Dialect where
   -- the host computes indices in `ptrdiff_t`: no conversion between the index and the address
   pdiff _ := "__PTRDIFF_TYPE__"
   -- the text is compiled with the flags of the package that tags the kernel: these pragmas of clang (the C compiler
-  -- of Lean) keep IEEE semantics in the body (no contraction, no reassociation, NaNs, infinities and signed zeros
-  -- as written, exact library functions) even under `-ffast-math` or `-ffp-contract=fast`
+  -- of Lean) keep IEEE semantics in the body (no contraction, no reassociation, signed zeros as written, exact
+  -- library functions) under the flags that they cover
   bodyPragmas := ["_Pragma(\"float_control(precise, on)\")", "_Pragma(\"clang fp contract(off)\")",
     "_Pragma(\"clang fp reassociate(off)\")"]
+  -- and what the pragmas do not cover (GCC, `-ffp-contract=fast`, `-ffinite-math-only`) is refused
+  guards := hostGuards
   bool := "_Bool"
   litTrue := "1"
   litFalse := "0"

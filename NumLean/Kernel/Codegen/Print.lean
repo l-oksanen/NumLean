@@ -178,10 +178,11 @@ def Param.print (x : PrintCfg) (p : Param) : String :=
   s!"{x.ty (!x.d.hasPrelude) p.ty}{if p.restrict then x.d.restrict else ""} {p.name}"
 
 /-- **The body of a function as a block** `{ … }`: it starts with the pragmas of the dialect (`Dialect.bodyPragmas`:
-on the host, the floating-point semantics of the text under any flags), then, in a dialect without a prelude, the
-definitions of the type names. -/
+on the host, the floating-point semantics of the text under the flags they cover), then, in a dialect without a
+prelude, the definitions of the type names, then the checks of the dialect (`Dialect.guards`: on the host, the
+refusal of the flags the pragmas do not cover, `Dialect.hostGuards`). -/
 def Fn.printBody (x : PrintCfg) (f : Fn) : String :=
-  "{\n" ++ String.join ((x.d.bodyPragmas ++ x.d.typedefs x.prec x.w).map fun l => s!"{indent 1}{l}\n") ++
+  "{\n" ++ String.join ((x.d.bodyPragmas ++ x.d.typedefs x.prec x.w ++ x.d.guards).map fun l => s!"{indent 1}{l}\n") ++
     f.body.print x 1 ++ "}\n"
 
 /-- The head of a function: the qualifiers, the result type, the name and the parameters. -/

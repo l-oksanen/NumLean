@@ -42,8 +42,9 @@ The pointer of an input buffer is the data of its argument, except for the input
 of the output: an update in place reads the buffer it stores to. Sizes, extents and `int` parameters are converted
 to the integer type of the text; the caller has checked that they fit (`Host/Test.lean`).
 
-The text contains no `#` but the placeholders (`Host.textIssues`): the generated code of `Codegen/` has no
-preprocessor line. A buffer of `int` is read as 32-bit signed integers (`Kernel.toHostC` with its default
+The text contains no `#` but the placeholders (`Host.textIssues`): the one preprocessor test of the generated
+code of `Codegen/` (that the text is not compiled with `-ffast-math` or `-ffinite-math-only`,
+`Dialect.hostGuards`) is spelled with the digraph `%:`. A buffer of `int` is read as 32-bit signed integers (`Kernel.toHostC` with its default
 storage).
 
 **A second build for wider vectors.** `Host.pushTarget t` and `Host.popTarget` are the texts of two expressions

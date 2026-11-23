@@ -172,6 +172,7 @@ public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
 public import Tests.Kernel.Host.IR
 public import Tests.Kernel.Host.Errors
+public import Tests.Kernel.Host.HazardHidden
 public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
 public import Tests.Kernel.Host.ComplexMapCompile

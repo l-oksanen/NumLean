@@ -76,9 +76,13 @@ primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spe
 `exp`, `log`, `sin`, `cos` being the model's; and the two decisions of the caller (the integers fit, the flag).
 
 **Compilers that change the floating-point meaning of the text.** The host text starts every body with pragmas of
-clang (`Dialect.bodyPragmas`: precise floating point, no contraction, no reassociation), so a package that
-compiles its kernels with `-ffast-math` or `-ffp-contract=fast` gets the bits of the semantics (NumLeanNativeFalse
-`config/fast-math/*`; tested by the host check). A device compiler may evaluate an elementary function of
+clang (`Dialect.bodyPragmas`: precise floating point, no contraction, no reassociation), which undo
+`-fassociative-math`, `-fno-signed-zeros`, `-freciprocal-math` and `-fno-honor-nans`; what they do not cover is
+refused (`Dialect.hostGuards`, NumLeanNativeFalse `config/*`): `-ffast-math` and `-ffinite-math-only` when the text
+is compiled (a preprocessor error), and `-ffp-contract=fast` (which clang applies whatever a pragma says, and which
+is GCC's default), `-funsafe-math-optimizations` and an FPU that flushes subnormals at the first call of the
+compiled function (a probe of each transformation, then `lean_internal_panic`). The host check compiles the
+kernels under each of these flags with clang and GCC: each compilation agrees bit for bit or is refused. A device compiler may evaluate an elementary function of
 constants when it builds the kernel, with other bits than the device computes at run time (NVIDIA:
 `exp(0.7f)`, NumLeanNativeFalse `device/device-fn/literals`): an argument of an elementary function that reads no
 memory is printed behind `Helper.opaque` (`elemArg`; on a device a `volatile` local, on the host the value).
