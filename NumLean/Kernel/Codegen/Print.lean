@@ -225,4 +225,10 @@ the types of `LaunchSig.proto`, and stores into the outputs. -/
 def Kernel.toHostC (k : Kernel) (p : Prec) (w : IntW) (istore : List (Nat × Bool) := []) : String :=
   (k.lowerHost istore).printBody { d := .hostC, prec := p, w := w }
 
+/-- **The groups `hk_lo, …, hk_hi - 1` of the kernel as a block of GNU C** (`Kernel.lowerHostRange`): the body of a
+range of a parallel launch, as `Kernel.toHostC` is the body of the whole launch. It reads the arguments of
+`Kernel.launchSig k istore` by their names and the `size_t` variables `hk_lo`, `hk_hi`. -/
+def Kernel.toHostCRange (k : Kernel) (p : Prec) (w : IntW) (istore : List (Nat × Bool) := []) : String :=
+  (k.lowerHostRange istore).printBody { d := .hostC, prec := p, w := w }
+
 end NumLean.KernelLang

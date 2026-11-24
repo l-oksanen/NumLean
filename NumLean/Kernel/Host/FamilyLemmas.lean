@@ -28,8 +28,8 @@ variable {k : Kernel}
 
 /-- **The launch of the compiled code of `k` is the reference.** -/
 theorem Lemmas.run_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    c.run params ins gdims init h = k.evalTensor params ins gdims init := by
+    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    {team : Nat} : c.run params ins gdims init h team = k.evalTensor params ins gdims init := by
   obtain ⟨c, rfl⟩ := c
   exact Compiled.Lemmas.run_eq c params ins gdims init h
 
@@ -43,16 +43,16 @@ theorem Lemmas.runAt_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins 
 /-- **The launch of the compiled code of `k` is the launch of `k`**, through any instance of `KernelOps`. -/
 theorem Lemmas.run_eq_run [KernelOps R] (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    c.run params ins gdims init h = k.run params ins gdims init h :=
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) {team : Nat} :
+    c.run params ins gdims init h team = k.run params ins gdims init h :=
   (Lemmas.run_eq c params ins gdims init h).trans (Kernel.Lemmas.run_eq k params ins gdims init h).symm
 
 /-- **The update in place of the compiled code of `k` is the reference.** -/
 theorem Lemmas.runInPlace_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
-    c.runInPlace params ins gdims j h hs = k.evalTensor params ins gdims (ins.get j).tensor := by
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    c.runInPlace params ins gdims j h hs team = k.evalTensor params ins gdims (ins.get j).tensor := by
   obtain ⟨c, rfl⟩ := c
   exact Compiled.Lemmas.runInPlace_eq c params ins gdims j h hs
 
@@ -61,8 +61,8 @@ theorem Lemmas.runInPlace_eq (c : Code k R) (params : Env R k.sig.params) (ins :
 theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Code k R) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
-    c.runInPlace params ins gdims j h hs = k.runInPlace params ins gdims j h hs :=
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    c.runInPlace params ins gdims j h hs team = k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq k params ins gdims j h hs).symm
 
 end Code

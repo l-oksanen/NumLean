@@ -11,7 +11,7 @@ import all Init.Util
 For a compiled kernel `c : Host.Compiled R`, in the namespace `Host.Compiled.Lemmas`:
 
 * `runAt_eq`, `run_eq`, `runInPlace_eq`: every launch is the reference semantics
-  of `c.k` (`Kernel.evalTensorAt`, `Kernel.evalTensor`, `Kernel.evalAll`);
+  of `c.k` (`Kernel.evalTensorAt`, `Kernel.evalTensor`, `Kernel.evalAll`), for every team word;
 * `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the
   launch of `c.k` through any instance of `KernelOps R`;
 * `test_sound`: the C is called only for a launch that passed the tests of `Host/Test.lean`
@@ -66,11 +66,11 @@ omit [ROps R] in
 call of its text on the launch. -/
 theorem Lemmas.plain_eq (c : Compiled R) (v : Verdict) (m o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (f32 f64 fw32 fw64 : UInt8 → Rs → Rs)
-    (h32 : ∀ flag out, f32 flag out = c.callAt .c32 out m o inp flag params ins gdims)
-    (h64 : ∀ flag out, f64 flag out = c.callAt .c64 out m o inp flag params ins gdims)
-    (hw32 : ∀ flag out, fw32 flag out = c.callAt .w32 out m o inp flag params ins gdims)
-    (hw64 : ∀ flag out, fw64 flag out = c.callAt .w64 out m o inp flag params ins gdims) :
-    (fun out => c.plain v f32 f64 fw32 fw64 out) = fun out => c.callOf v out m o inp v.flag params ins gdims := by
+    (h32 : ∀ flag out, f32 flag out = c.callAt .c32 out m o inp flag params ins gdims 1)
+    (h64 : ∀ flag out, f64 flag out = c.callAt .c64 out m o inp flag params ins gdims 1)
+    (hw32 : ∀ flag out, fw32 flag out = c.callAt .w32 out m o inp flag params ins gdims 1)
+    (hw64 : ∀ flag out, fw64 flag out = c.callAt .w64 out m o inp flag params ins gdims 1) :
+    (fun out => c.plain v f32 f64 fw32 fw64 out) = fun out => c.callOf v out m o inp v.flag params ins gdims 1 := by
   funext out
   rw [Lemmas.callOf_eq_callAt]
   unfold plain
@@ -101,7 +101,7 @@ theorem Lemmas.test_plain (c : Compiled R) (params : Env R c.k.sig.params) (ins 
 theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict)
     (ht : t = c.test params ins gdims o m) (run : Verdict → Rs → Rs)
-    (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
+    (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims 1)
     (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
     c.runBy params ins gdims o inp init t ht run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
   unfold runBy
@@ -110,26 +110,29 @@ theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : 
     exact Host.Lemmas.semantics_eq _
   · rfl
 
-/-- **The launch of a compiled kernel is the reference.** -/
+/-- **The launch of a compiled kernel is the reference**, for every team word. -/
 theorem Lemmas.run_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) :
-    c.run params ins gdims init h = c.k.evalTensor params ins gdims init :=
-  Lemmas.runAt_eq c params ins gdims 0 init
+    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) {team : Nat} :
+    c.run params ins gdims init h team = c.k.evalTensor params ins gdims init := by
+  unfold run
+  split
+  · exact Host.Lemmas.semantics_eq _
+  · rfl
 
 /-- **The launch of a compiled kernel is the launch of its kernel**, through any instance of `KernelOps`. -/
 theorem Lemmas.run_eq_run [KernelOps R] (c : Compiled R) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) :
-    c.run params ins gdims init h = c.k.run params ins gdims init h :=
+    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) {team : Nat} :
+    c.run params ins gdims init h team = c.k.run params ins gdims init h :=
   (Lemmas.run_eq c params ins gdims init h).trans (Kernel.Lemmas.run_eq c.k params ins gdims init h).symm
 
 /-- **The update in place of a compiled kernel is the reference.** -/
 theorem Lemmas.runInPlace_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (j : Var c.k.sig.bufs .real)
     (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
-    c.runInPlace params ins gdims j h hs = c.k.evalTensor params ins gdims (ins.get j).tensor := by
+    (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    c.runInPlace params ins gdims j h hs team = c.k.evalTensor params ins gdims (ins.get j).tensor := by
   unfold runInPlace
   split
   · exact Host.Lemmas.semantics_eq _
@@ -140,8 +143,8 @@ theorem Lemmas.runInPlace_eq (c : Compiled R) (params : Env R c.k.sig.params) (i
 theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Compiled R) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (j : Var c.k.sig.bufs .real)
     (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
-    c.runInPlace params ins gdims j h hs = c.k.runInPlace params ins gdims j h hs :=
+    (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    c.runInPlace params ins gdims j h hs team = c.k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq c.k params ins gdims j h hs).symm
 
 omit [ROps R] in

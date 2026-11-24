@@ -221,8 +221,8 @@ example : Host.Compiled Float32 where
   litOK_eq := rfl
   test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
   test0_eq := fun _ _ _ _ => rfl
-  call32 := fun out _ _ _ _ _ _ _ => out
-  call64 := fun out _ _ _ _ _ _ _ => out
+  call32 := fun out _ _ _ _ _ _ _ _ => out
+  call64 := fun out _ _ _ _ _ _ _ _ => out
 
 /-- A certificate by choice is no code: the definition does not compile, so no program and no `native_decide`
 runs it. -/
@@ -235,19 +235,19 @@ noncomputable def forgedByChoice : Host.Compiled Float32 where
   litOK_eq := rfl
   test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
   test0_eq := fun _ _ _ _ => rfl
-  call32 := fun out _ _ _ _ _ _ _ => out
-  call64 := fun out _ _ _ _ _ _ _ => out
+  call32 := fun out _ _ _ _ _ _ _ _ => out
+  call64 := fun out _ _ _ _ _ _ _ _ => out
   cert := Classical.choice inferInstance
 
 /-! ### `compiled-with-own-certificate` -/
 
 /-- **A certificate made by trusted code of this module's own** (`implemented_by` an `unsafe` constant). -/
-unsafe def userCertImpl : Host.Cert copy.toKernel Float32 (fun out _ _ _ _ _ _ _ => out)
-    (fun out _ _ _ _ _ _ _ => out) none := unsafeCast ()
+unsafe def userCertImpl : Host.Cert copy.toKernel Float32 (fun out _ _ _ _ _ _ _ _ => out)
+    (fun out _ _ _ _ _ _ _ _ => out) none := unsafeCast ()
 
 /-- The certificate of this module's own. -/
 @[implemented_by userCertImpl]
-opaque userCert : Host.Cert copy.toKernel Float32 (fun out _ _ _ _ _ _ _ => out) (fun out _ _ _ _ _ _ _ => out) none
+opaque userCert : Host.Cert copy.toKernel Float32 (fun out _ _ _ _ _ _ _ _ => out) (fun out _ _ _ _ _ _ _ _ => out) none
 
 /-- A `Host.Compiled` with it: its launch would return the output untouched. -/
 def forgedCompiled : Host.Compiled Float32 where
@@ -259,8 +259,8 @@ def forgedCompiled : Host.Compiled Float32 where
   litOK_eq := rfl
   test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
   test0_eq := fun _ _ _ _ => rfl
-  call32 := fun out _ _ _ _ _ _ _ => out
-  call64 := fun out _ _ _ _ _ _ _ => out
+  call32 := fun out _ _ _ _ _ _ _ _ => out
+  call64 := fun out _ _ _ _ _ _ _ _ => out
   cert := userCert
 
 -- `#check_host_certificates` names both trusted constants

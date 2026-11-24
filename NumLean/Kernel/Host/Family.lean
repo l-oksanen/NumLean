@@ -45,12 +45,13 @@ namespace Code
 
 variable {k : Kernel}
 
-/-- **The launch of the compiled kernel `k`**: `Kernel.run k` (`Code.Lemmas.run_eq`). -/
+/-- **The launch of the compiled kernel `k`**: `Kernel.run k` (`Code.Lemmas.run_eq`). `team`: the team word
+(`Host.Compiled.run`; the result does not depend on it). -/
 @[inline] def run (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    Tensor R (Fin m) :=
+    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (team : Nat := 1) : Tensor R (Fin m) :=
   match k, c, params, ins, h with
-  | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h
+  | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h team
 
 /-- **The output number `o` of a launch of the compiled kernel `k`**, from its contents `init`:
 `Kernel.evalTensorAt k` (`Code.Lemmas.runAt_eq`). It takes no proof: one pass of a kernel with several outputs. -/
@@ -62,10 +63,10 @@ variable {k : Kernel}
 /-- **The update in place of the compiled kernel `k`**: `Kernel.runInPlace k` (`Code.Lemmas.runInPlace_eq`). -/
 @[inline] def runInPlace (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (j : Var k.sig.bufs .real) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) (team : Nat := 1) :
     Tensor R (Fin (ins.get j).size) :=
   match k, c, params, ins, j, h, hs with
-  | _, ⟨c, rfl⟩, params, ins, j, h, hs => c.runInPlace params ins gdims j h hs
+  | _, ⟨c, rfl⟩, params, ins, j, h, hs => c.runInPlace params ins gdims j h hs team
 
 end Code
 

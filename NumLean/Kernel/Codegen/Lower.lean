@@ -865,6 +865,51 @@ def Kernel.lowerHost (k : Kernel) (istore : List (Nat × Bool) := []) (noAlias :
     params := Codegen.fnParams k istore noAlias
     body := C.Stmt.seqOf (Codegen.paramLocals k ++ [Codegen.underFlag nest]) }
 
+/-- The name of the first group of the range of `Kernel.lowerHostRange`. -/
+def Codegen.rangeLoName : String := "hk_lo"
+
+/-- The name of the end (exclusive) of the range of `Kernel.lowerHostRange`. -/
+def Codegen.rangeHiName : String := "hk_hi"
+
+/-- **The groups `hk_lo, …, hk_hi - 1` of a launch, as `Kernel.lowerHost` runs them**: the body of a range of a
+parallel launch (`@[kernel_extern (parallel := true)]`, `Host.bodyText`). The same code of a group as
+`Kernel.lowerHost`, twice under the flag, in the same order within the range; the groups of a launch are the
+union of its ranges. For a kernel whose host grid has `r` axes (`Codegen.gridRank`), the indices `g0, …` of the
+first group are recovered once from `hk_lo` by divisions, then advanced like an odometer after every group (the
+last axis fastest, as the nested loops of `Kernel.lowerHost` go); `gid` is the loop counter. `hk_lo` and `hk_hi`
+are `size_t` variables of the context (`0 ≤ hk_lo ≤ hk_hi ≤ ng`). Its arguments are those of `Kernel.launchSig k
+istore`; the function is never printed with its head (`C.Fn.printBody`). -/
+def Kernel.lowerHostRange (k : Kernel) (istore : List (Nat × Bool) := []) : C.Fn :=
+  let lo : C.Expr := .cast .int (.var Codegen.rangeLoName .uns)
+  let hi : C.Expr := .cast .int (.var Codegen.rangeHiName .uns)
+  let g (a : Nat) : C.Expr := .var s!"g{a}" .int
+  let one : C.Expr := C.Expr.int 1
+  let nest (tests : Bool) : C.Stmt :=
+    let group := Codegen.hostGroup k istore tests
+    match Codegen.gridRank k with
+    | some r =>
+      -- the index of the first group along the axis `a`: `(hk_lo / (gd(a+1) * … * gd(r-1))) % gd(a)`
+      let start (a : Nat) : C.Expr :=
+        let q := match List.range' (a + 1) (r - (a + 1)) with
+          | [] => lo
+          | l :: ls => .bin .div lo (ls.foldl (fun acc l => .bin .mul acc (Codegen.gdim l)) (Codegen.gdim l))
+        if a == 0 then q else .bin .mod q (Codegen.gdim a)
+      let decls := (List.range r).map fun a => C.Stmt.decl false .priv .int s!"g{a}" [] (.expr (start a))
+      -- after a group: the last axis advances, and an axis that reaches its extent goes back to 0 and advances
+      -- the one before it (the first axis is never reset: the range ends before it would pass its extent)
+      let rec step : Nat → C.Stmt
+        | 0 => .skip
+        | a + 1 =>
+          let adv := C.Stmt.assign (g a) (.bin .add (g a) one)
+          if a == 0 then adv
+          else .seq adv (.ite (.bin .eq (g a) (Codegen.gdim a))
+            (.seq (.assign (g a) (C.Expr.int 0)) (step a)) .skip)
+      .block (C.Stmt.seqOf (decls ++ [.loop .int "gid" lo hi 1 (.seq (.block group) (step r))]))
+    | none => .loop .int "gid" lo hi 1 group
+  { name := Codegen.fnName
+    params := Codegen.fnParams k istore false
+    body := C.Stmt.seqOf (Codegen.paramLocals k ++ [Codegen.underFlag nest]) }
+
 /-- **The kernel as the code of one work item** of a device (see the module documentation), twice under the
 flag. Its arguments are those of `Kernel.launchSig k istore`, and it must be launched as that signature says
 (`LaunchSig.deviceRank`, `deviceGrid`, `wgSize`). `copy = some tests`: one copy of the code alone, with or
