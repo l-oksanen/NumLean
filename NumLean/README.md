@@ -186,6 +186,14 @@ table and every module that imports it, and two modules of two settings are neve
 build computes the same bits in every run; two builds may differ in the last bits, within the bounds. A file cannot
 make a result wrong: the dispatch is lawful for every table.
 
+**Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (in stage 1 the tiles of the matrix product)
+runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Par.lean`): every group exactly once,
+on one thread, the groups of an independent launch (`Kernel.Independent`) in any order, so **the bits do not depend
+on the threads** (clause (6) of `Host.Compiled.store`). How many threads a launch may use is a schedule of the tuning
+table (`Host.Tuning.Sched`: a floor of work and a team relative to the machine, two end points, compute-bound and
+memory-bound), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),
+the allowed CPUs and the threads that are free. `NUMLEAN_THREADS` is inert: it changes the speed, never a result.
+
 **Fall-backs to the semantics.** A launch that has no compiled code for its numbers could run the reference
 semantics of the kernel language (`Kernel.evalTensor`, the interpreter): the same value, orders of magnitude
 slower. **Such a launch stops the program** (`runSemantics`, `Kernel/Run/Semantics.lean`), with a message on

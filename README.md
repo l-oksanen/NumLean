@@ -56,6 +56,11 @@ imports all of its own (`NumLean/Kernel/Host/Attr.lean`).
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
+NumLean has one C file of its own, the pool of threads of the compiled kernels (`c/numlean_par.c`, Linux): Lake
+compiles it with the system C compiler (`cc`, with the headers of the C library) and links it into the shared
+library of NumLean and into every program that imports NumLean, also in a package that requires NumLean; nothing is
+needed in that package's lakefile.
+
 The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads
 it for every module that imports NumLean, so that `#eval` runs the same compiled kernels as a program. The first
 build therefore also compiles the shared libraries of the dependencies (Mathlib, Batteries, Aesop, …) from their C
@@ -73,6 +78,21 @@ rounding mode or flush-to-zero bits native code of the program changes afterward
 own); results computed on such a thread are that code's responsibility, not NumLean's. `Tests/Kernel/Host/Concurrent.lean`
 runs kernels from eight tasks against a sequential run, bit for bit.
 
+**Parallel kernels.** A large matrix product at `Float32` or `Float64` runs its tiles on several threads, a pool of
+NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Par.lean`). **The result is the same bits for every number
+of threads**: every entry of the product is computed by the same code in the same order on whichever thread runs it;
+the threads decide only who computes which tiles. Whether a call uses threads, and how many at most, is decided by
+its size and the tuning table, relative to the machine (all performance cores, one L3 domain, …), and capped when
+the program runs. The helper threads always run in the IEEE default state, whatever the calling thread does.
+
+* `NUMLEAN_THREADS`: the most threads that work on one call. Unset: the performance cores this process may use (its
+  affinity, `taskset`, and the CPU quota of its cgroup count; hyper-threads do not); `1`: no thread is ever
+  created, every call runs on the calling thread; `N` (1 to 4096): at most `N`, and never more than the allowed CPUs;
+  anything else stops the program with a message. **It changes the speed only, never a result.** Read once per
+  process.
+* Calls from many tasks share the threads (a call takes only the threads that are free and runs on its own thread
+  otherwise), and a call made from inside a parallel call runs on its own thread: no oversubscription, no deadlock.
+
 ## Tuning
 
 At `Float32` and `Float64` the tensor algebra chooses per call between NumLean's loops and compiled kernels, by
@@ -83,9 +103,16 @@ repository) measures the tables of the CPU it runs on and writes them to the cac
 the setting `native` bakes them in:
 
 ```sh
-lake exe numleanTune host                      # writes ~/.cache/numlean/host/<cpu>/tuning-v1.txt
-NUMLEAN_TUNING_HOST=native lake build          # or NUMLEAN_TUNING_HOST=/path/to/tuning-v1.txt
+taskset -c 3 lake exe numleanTune host         # writes ~/.cache/numlean/host/<cpu>/tuning-v2.txt
+NUMLEAN_TUNING_HOST=native lake build          # or NUMLEAN_TUNING_HOST=/path/to/tuning-v2.txt
 ```
+
+A table also holds the schedules of the parallel kernels (from which size a call uses threads, and at most how many,
+relative to the machine: `cores`, `l3`, …); they never change a bit. The file records the machine it was tuned on
+(the line `machine …`: CPU, vector features, cores, SMT, L3 domains, caches; `lake exe numleanTune --describe` prints
+that of this machine). A table of another machine is accepted (it is a constant of the build like any other);
+`numleanTune` says when the table of the build was tuned elsewhere, and its thresholds and schedules are then only
+as good for this machine as the two machines are alike. Files of the older format (`tuning-v1.txt`) are still read.
 
 Lake reads the setting (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`; unset or `default`: the default tables) in
 every `lake build`, also when NumLean is built as a dependency, and rebuilds the module of the table and everything

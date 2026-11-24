@@ -81,11 +81,32 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
   `LawfulRoundingTensorRingOps` only, so kernels may fuse and choose the order of additions.
 * One integer analysis (`Machine/`); a kernel that it cannot bound runs the semantics.
 * A tuning table is like a compiler flag: read once when the program starts, fixed for the run; every variant is
-  lawful, so a table can change only the last bits of a result within its bounds.
+  lawful, so a table can change only the last bits of a result within its bounds. Its schedules (threads) change no
+  bit at all, and `NUMLEAN_THREADS` is inert.
 * Compiled code is found statically: the registry `HasCode` (decided, `kernel_backend_plan.md`, stage 2), no
   table keyed by the C text, no JIT.
 
 ## Open
+
+* **Parallel host kernels: stage 1 done (branch `par`, 2026-11-24).** The pool `c/numlean_par.c` (fork-join,
+  launch slots with generations, a budget of threads, futex parking, `pthread_atfork`, topology from sysfs with an
+  injectable root for tests), `@[kernel_extern (parallel := true)]` (a driver per text and an exported body of a
+  range of groups, `Host.driverText`, `Host.bodyText`, `Kernel.lowerHostRange`), the team word in `Host.Call` and
+  clause (6) of `Host.Compiled.store`, the schedules of the tuning table (format 2: `par` lines with two end points,
+  a `machine` line), and the matrix product's tiles, packed tiles and panels on the pool from `gemm fast`'s floor.
+  Later stages:
+  * **Stage 2**: the other independent kernels tagged `parallel := true` (gemv, ger, the updates, maps, copies,
+    scatter-add, the complex products), each dispatch choosing its team by `teamOf` from its schedule; the
+    per-element kernels get an **arithmetic intensity** counted from their IR (operations per byte loaded and stored
+    per work item, transcendentals weighted), by which the dispatch interpolates between the memory-bound end point
+    of `Host.Tuning.Sched` (a low thread cap: bandwidth) and the compute-bound one, and scales the floor by the cost
+    per element; the table format already has both end points per method and class.
+  * **Stage 3**: the tuner measures `parFloor`/`parMax` (both end points per method; the floor as a multiple of the
+    launch overhead), the packing threshold and the row blocks per thread count (in parallel the unpacked tiles beat
+    the packed ones at `Float32` up to `n = 1000` here), recruiting from the caller's L3 domain first (the workers
+    already know their domain and class, `numlean_par_worker_l3`, `_perf`), optional pinning, the spin time.
+  * **Stage 4**: sums and dot products by a fixed number of groups (the bits change once, within the rounding law,
+    and then not with the threads).
 
 * **The device backlog**: the speed of the generated kernels against the hand-written ones and cuBLAS, per
   operation and size, and what NumLean must change for it: NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`.

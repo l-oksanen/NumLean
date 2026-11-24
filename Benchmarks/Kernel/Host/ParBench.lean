@@ -88,9 +88,11 @@ def benchMain (args : List String) : IO UInt32 := do
     let n := 512
     let A := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 1).toFloat32)
     let B := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 2).toFloat32)
+    -- a first round that is not reported: the data, the pool and the dedicated threads exist afterwards
+    discard <| together 8 fun i => run32 "c" n Tuning.ParMax.cores.word A B i.toFloat
     for k in [1, 8, 32] do
       for (name, team) in [("serial", 1), ("cores", Tuning.ParMax.cores.word)] do
-        let calls := 4
+        let calls := 8
         let ns ← together k fun i => Id.run do
           let mut s : Float := i.toFloat
           for _ in [0:calls] do s := run32 "c" n team A B s

@@ -1423,3 +1423,51 @@ compiled fold of the library (`Kernel/Host/MapMax.lean`), `Float64`:
 
 The floor of the key `mapMax` is `512`. `Float32` is the same. `mapSum` stays NumLean's loop: the compiled fold of
 one work item is not faster (the sequential sum is the bound).
+
+## The matrix product on several threads (stage 1, branch `par`, 2026-11-24)
+
+`lake exe hostParBench 5` (`Benchmarks/Kernel/Host/ParBench.lean`): GFLOP/s of one product `n x n x n`, the best of
+5 loops, a fresh output per call; `c` the tiles reading `B` (`Host.Ops.tiledC`), `p` the tiles on packed panels
+(`tiledCP`, the panels with the same team), `auto` the dispatch of the instance (`tiledAuto`: the floor of the
+schedule `gemm fast`, `2097152` multiply-adds, and `gemmPack` of the table). AMD Ryzen 9 9950X3D, `NUMLEAN_THREADS`
+unset (16 threads), load average below 1 at the start; the team `32` with `NUMLEAN_THREADS=32`.
+
+| prec | n | c, team 1 | c, 2 | c, 4 | c, 8 | c, 16 | c, 32 | p, 16 | auto, default table | auto, tuned table |
+|---|---|---|---|---|---|---|---|---|---|---|
+| f32 | 64 | 178 | 103 | 113 | 122 | 129 | | 35 | 177 | 179 |
+| f32 | 100 | 206 | 232 | 221 | 244 | 273 | | 92 | 203 | 207 |
+| f32 | 128 | 266 | 351 | 383 | 421 | 507 | | 166 | 448 | 464 |
+| f32 | 160 | 266 | 418 | 588 | 621 | 729 | | 259 | 712 | 739 |
+| f32 | 200 | 272 | 471 | 718 | 787 | 1008 | | 368 | 417 | 1031 |
+| f32 | 288 | 328 | 605 | 836 | 1429 | 1703 | 1762 | 690 | 703 | 1725 |
+| f32 | 512 | 305 | 594 | 1107 | 1738 | 2391 | 2701 | 1167 | 1132 | 2304 |
+| f32 | 1000 | 332 | 636 | 1244 | 2090 | 3318 | 3254 | 2072 | 2021 | 3328 |
+| f32 | 2000 | 330 | 647 | 1229 | 2328 | 3729 | 3627 | 3409 | 3436 | 3472 |
+| f64 | 64 | 125 | 79 | 93 | 98 | 94 | | 25 | 125 | 123 |
+| f64 | 128 | 140 | 215 | 300 | 281 | 347 | | 121 | 348 | 353 |
+| f64 | 288 | 158 | 307 | 533 | 754 | 914 | 945 | 376 | 390 | 936 |
+| f64 | 512 | 139 | 252 | 482 | 786 | 1157 | 882 | 622 | 640 | 617 |
+| f64 | 1000 | 159 | 305 | 562 | 1048 | 1492 | 1574 | 1245 | 1223 | 1222 |
+| f64 | 2000 | 130 | 259 | 525 | 994 | 1651 | 1584 | 1533 | 1581 | 1110–1298 |
+
+* **Against the prototype** (`par/out/c1_gemm.txt` of the investigation, the same tiles extracted into C): f32 `c`
+  n=1000 3052/3529 (16/32 threads, median), n=2000 3139/3574; f64 `p` n=1000 1230/1443, n=2000 1366/1478. The
+  library reaches them (the tuned table of this machine reads `B` in place at `Float32`, packs at `Float64` from
+  `512^3`, as the prototype's `a`).
+* **The packed tiles do not scale like the others**: at 16 threads `p` is 1.5 to 2.5 times slower than `c` from
+  `n = 200` to `1000` (at one thread they are equal). With the default table (`gemmPack` from `161^3`) the dispatch
+  packs there, so between `n ≈ 200` and `1000` it gets half to two thirds of the unpacked speed (still 1.5 to 6
+  times the single thread). The threshold of the packing per thread count is for the tuner (stage 3).
+* **Below the floor** nothing changed: `hostTableBench` `gemmNew` auto at `n = 64` 3.03 against 3.12 µs (`Float32`)
+  and 4.30 against 4.40 µs (`Float64`) before and after (+2 to 3 %: the body of a parallel kernel is a function of
+  its own and reads its arguments from the context array), `n ≤ 16` within 1 %.
+* **Teams**: 16 threads (the physical cores) beat or equal 32 at every size but f32 `c` 288 and 512; the default
+  team is `cores`.
+* **The build**: the C of `Kernel/Host/Lib/GemmTile.lean` (the only module with parallel kernels) 44.1 → 46.0 MB,
+  its compilation 47.5 → 50.6 s, its object 9.76 → 10.32 MB; `libNumLean_NumLean.so` 76.5 → 78.1 MB. The texts of the
+  other kernels are unchanged (`Tests/Kernel/Codegen/Text.lean`).
+* **Tasks that each run products at once** (`hostParBench nest=1`: `k` dedicated tasks, 8 products `512^3` at
+  `Float32` each, the team of the table against the calling thread alone; multiply-adds of all tasks per second):
+  1 task 1646 against 231 GFLOP/s, 8 tasks 2299 against 1698, 32 tasks 3229 against 2859. The budget of the pool
+  keeps concurrent launches from oversubscribing the cores: the parallel launches are never slower than the serial
+  ones per task, and no launch waits on another (no deadlock, `Tests/Kernel/Host/Par.lean`).
