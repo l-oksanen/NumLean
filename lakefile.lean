@@ -255,6 +255,9 @@ lean_lib Benchmarks.Kernel.Host.TableLayouts where
 lean_exe hostTableBench where
   root := `Benchmarks.Kernel.Host.TableBench
 
+lean_exe hostParBench where
+  root := `Benchmarks.Kernel.Host.ParBench
+
 lean_exe hostLaunchBench where
   root := `Benchmarks.Kernel.Host.LaunchBench
 

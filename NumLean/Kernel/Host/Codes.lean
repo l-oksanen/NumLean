@@ -152,6 +152,22 @@ structure TileCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type
   multiplied by every panel of `B` before the next one, so that its rows of `A` stay in the cache. Any value gives
   the same product; a tuning entry (`gemmRowBlock`, `Host.Tuning`). -/
   rowBlock : Nat
+  /-- The work (`I J K`) from which the launch of the tiles may use several threads (`0`: never), and the team word
+  it then passes (`Host.Tuning.ParMax.word`): the compute-bound end point of the schedule `gemm fast`
+  (`Host.Tuning.Sched`). Any values give the same product. -/
+  parFloor : Nat := 0
+  /-- The team word of the tiles from `parFloor` on. -/
+  parTeam : Nat := 1
+  /-- The entries of `B` (`K J`) from which the launch of the panels (`gemmPackB`) may use several threads (`0`:
+  never), and its team word: the memory-bound end point of the schedule `gemmPack fast`. Any values give the same
+  product. -/
+  packParFloor : Nat := 0
+  /-- The team word of the panels from `packParFloor` on. -/
+  packParTeam : Nat := 1
+
+/-- **The team word of a launch of work `work`**: `team` from the floor `floor` on (`0`: never), else `1` (the
+calling thread). A function of the shape of the call and of the tuning table only. -/
+@[inline] def teamOf (floor team work : Nat) : Nat := if floor != 0 && floor ≤ work then team else 1
 
 /-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
 256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/

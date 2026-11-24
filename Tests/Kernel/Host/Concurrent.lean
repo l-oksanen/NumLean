@@ -13,7 +13,10 @@ sequentially afterwards. The cases:
   the probe of each compiled function (`Dialect.hostGuards`, the flag `hk_ieee`), race; fresh inputs per task.
 * `mapsShared`: the same maps on one input shared by every task (marked multi-threaded: read, never written).
 * `ring`, `ringShared`: `a • x + y`, `inner`, `x - a • y` on fresh and on shared operands.
-* `gemm`, `gemmShared`: `matMul` and `matVecMul`.
+* `gemm`, `gemmShared`: `matMul` and `matVecMul` (`128 x 128`: at the floor of the schedule `gemm fast`, so the tiles
+  run on the pool of threads, `Host/Par.lean`);
+* `gemmPar`, `gemmParShared`: `matMul` of `288 x 200` by `200 x 300` (well above the floor): eight tasks launch parallel
+  products at once, sharing the threads of the pool (the budget), the first launches of the process among them.
 * `inplace`: an accumulator of the task updated in place 50 times (`a • x + y`, a map).
 * `inplaceShared`: the same from a shared start: its first update copies it (a shared tensor is not exclusive, Lean's
   rule), the others are in place, and the shared tensor is unchanged (its hash is part of the result).
@@ -63,6 +66,8 @@ structure Shared where
   ys : Float^[100000]
   A : Float^[128, 128]
   B : Float^[128, 128]
+  C : Float^[288, 200]
+  D : Float^[200, 300]
 
 /-- One unit of work of task `i` (its seed), hashed. -/
 @[noinline] def work (test : String) (i : Nat) (S : Shared) : UInt64 :=
@@ -81,6 +86,8 @@ structure Shared where
     let B := mat 128 128 (i + 1)
     mixHash (hm (Tensor.matMul A B)) (h64 (Tensor.matVecMul A (dat 128 i)))
   | "gemmShared" => mixHash (hm (Tensor.matMul S.A S.B)) (h64 (Tensor.matVecMul S.A (dat 128 i)))
+  | "gemmPar" => hm (Tensor.matMul (mat 288 200 i) (mat 200 300 (i + 1)))
+  | "gemmParShared" => mixHash (hm (Tensor.matMul S.C S.D)) (h64 (Tensor.matVecMul S.A (dat 128 i)))
   | "inplace" =>
     let x := dat 100000 i
     let y := Id.run do
@@ -118,9 +125,12 @@ def together (n : Nat) (act : Nat → UInt64) : IO (Array UInt64) := do
 public def run : IO Unit := do
   let N := 8
   let S ← IO.lazyPure fun _ =>
-    ({ xs := dat 100000 0, ys := dat 100000 1, A := mat 128 128 0, B := mat 128 128 1 } : Shared)
+    ({ xs := dat 100000 0, ys := dat 100000 1, A := mat 128 128 0, B := mat 128 128 1, C := mat 288 200 2,
+       D := mat 200 300 3 } : Shared)
   let mut bad := #[]
-  for test in ["maps", "mapsShared", "ring", "ringShared", "gemm", "gemmShared", "inplace", "inplaceShared"] do
+  -- the parallel products first: their first launches (and the start of the pool) race
+  for test in ["gemmPar", "gemmParShared", "maps", "mapsShared", "ring", "ringShared", "gemm", "gemmShared", "inplace",
+      "inplaceShared"] do
     for r in [0:2] do
       let got ← together N fun i => work test (i + r * N) S
       for i in [0:N] do
@@ -128,6 +138,6 @@ public def run : IO Unit := do
         if got[i]! != want then bad := bad.push s!"{test} task {i} round {r}: {got[i]!} vs {want}"
   unless bad.isEmpty do
     throw <| IO.userError s!"concurrent compiled kernels differ from a sequential run: {bad}"
-  IO.println s!"concurrent compiled kernels: {N} tasks, 8 cases, bit for bit"
+  IO.println s!"concurrent compiled kernels: {N} tasks, 10 cases, bit for bit"
 
 end NumLean.Tests.Concurrent

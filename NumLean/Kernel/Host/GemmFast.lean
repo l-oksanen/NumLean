@@ -64,31 +64,39 @@ variable {q : Rank} {shape : Shape q}
 
 /-- `Gemm.tiledC` with the compiled launch: **`alpha` times the product of two
 row-major matrices, by tiles stored into the product**, the entry `(i, j)` at `i * J + j`. -/
-def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
+def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (team : Nat := 1) :
+    Tensor R (Fin (I * J)) :=
   T.code.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
     [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] Host.Compiled.zeroT
-    (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J))
+    (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J)) team
 
 /-- `Gemm.packB` with the compiled launch: **the panels of `B`** for the tiles `T`. -/
-def packB (T : Tile R) (J K : Nat) (B : AnyBuf R .real) : Tensor R (Fin ((J + T.tn - 1) / T.tn * K * T.tn)) :=
+def packB (T : Tile R) (J K : Nat) (B : AnyBuf R .real) (team : Nat := 1) :
+    Tensor R (Fin ((J + T.tn - 1) / T.tn * K * T.tn)) :=
   T.pack.run ((J : Int), ((K : Int), ())) (B, ()) [K, (J + T.tn - 1) / T.tn] Host.Compiled.zeroT
-    (Gemm.Lemmas.packB_independent T.tn J K _ B.view _)
+    (Gemm.Lemmas.packB_independent T.tn J K _ B.view _) team
 
 /-- `Gemm.tiledCP` with the compiled launches: **`tiledC` on the panels of `B`**, the rows of tiles in blocks of
 about `mb` (`Gemm.rowBlocks`), the same tensor (`Gemm.Lemmas.getElem_tiledCP`); two launches. -/
-def tiledCP (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
-  T.pcode.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (AnyBuf.ofTensor (packB T J K B), ()))
+def tiledCP (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (packTeam team : Nat := 1) :
+    Tensor R (Fin (I * J)) :=
+  T.pcode.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (AnyBuf.ofTensor (packB T J K B packTeam), ()))
     [(Gemm.rowBlocks ((I + T.tm - 1) / T.tm) mb).1, (J + T.tn - 1) / T.tn,
       (Gemm.rowBlocks ((I + T.tm - 1) / T.tm) mb).2] Host.Compiled.zeroT
-    (Gemm.Lemmas.tileCP_independent T.tm T.tn I J K _ _ _ alpha A.view (AnyBuf.ofTensor (packB T J K B)).view
-      (I * J))
+    (Gemm.Lemmas.tileCP_independent T.tm T.tn I J K _ _ _ alpha A.view
+      (AnyBuf.ofTensor (packB T J K B packTeam)).view (I * J)) team
 
 /-- **The tiles of a product of `I J K` multiply-adds**: on packed panels of `B` from the work `L.packFrom` on
 (`tiledCP`, the rows of tiles in blocks of about `L.rowBlock`), else reading `B` itself (`tiledC`). The same tensor
-either way. -/
+either way. The launches run on several threads from the floors of the schedules on (`L.parFloor` for the tiles,
+the work `I J K`; `L.packParFloor` for the panels, the entries `K J` of `B`): a decision by the shape and the table
+only, which changes no bit (`teamOf`). -/
 def tiledAuto (L : TileCodes R) (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
     Tensor R (Fin (I * J)) :=
-  if L.packFrom ≤ I * J * K then tiledCP T L.rowBlock I J K alpha A B else tiledC T I J K alpha A B
+  if L.packFrom ≤ I * J * K then
+    tiledCP T L.rowBlock I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J))
+      (teamOf L.parFloor L.parTeam (I * J * K))
+  else tiledC T I J K alpha A B (teamOf L.parFloor L.parTeam (I * J * K))
 
 /-- `Gemm.entries` with the compiled launch: **`alpha` times the product of two row-major matrices, entry by
 entry**. -/
