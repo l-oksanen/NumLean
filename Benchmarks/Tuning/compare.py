@@ -260,7 +260,9 @@ def summary(d):
 def machines(root):
     tabs = {}
     for m in sorted(os.listdir(root)):
-        f = os.path.join(root, m, "tuning-v1.txt")
+        f = os.path.join(root, m, "tuning-v2.txt")
+        if not os.path.exists(f):
+            f = os.path.join(root, m, "tuning-v1.txt")
         if not os.path.exists(f):
             continue
         t = {}

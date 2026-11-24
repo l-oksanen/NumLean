@@ -5,6 +5,9 @@ public import Tools.Tune.Host
 /-!
 # `numleanTune`: the tuners of NumLean's backends
 
+`lake exe numleanTune --describe` prints the machine descriptor of this machine (the line `machine …` of a tuning
+file: the CPU, its vector features, the topology that the pool of threads sees).
+
 `lake exe numleanTune [--out DIR] [--print] [BACKEND ...]` runs the tuners of the named backends (all when none is
 named) and writes their tuning files into the cache of this user (`Tuning.main`, `Kernel/Tuning.lean`). After it,
 `NUMLEAN_TUNING=native` (or `NUMLEAN_TUNING_<BACKEND>=native`) makes a program read them. Run it on an idle
@@ -15,5 +18,9 @@ this one with its tuner added to the list.
 -/
 
 open NumLean.KernelLang in
-public def main (args : List String) : IO UInt32 :=
+public def main (args : List String) : IO UInt32 := do
+  -- `--describe`: the machine descriptor of this machine (the line `machine …` of a tuning file), for scripts
+  if args == ["--describe"] then
+    IO.println (← NumLean.Tools.Tune.Host.machineDescriptor)
+    return 0
   Tuning.main [NumLean.Tools.Tune.Host.tuner] args

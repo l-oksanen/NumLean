@@ -5,7 +5,8 @@
 #
 # Usage: Benchmarks/Tuning/collect.sh [--no-tune] [--no-blas] [--budget=SECONDS] [REPS]
 #   REPS        the measurements per row of the table, the best is kept (default 5)
-#   --no-tune   keep the `tuning-v1.txt` that the machine directory already has (do not run the tuner again)
+#   --no-tune   keep the `tuning-v2.txt` (or the older `tuning-v1.txt`) that the machine directory already has (do not
+#               run the tuner again)
 #   --no-blas   skip OpenBLAS (no `libopenblas` on the machine)
 #   --budget=S  the time of the whole collection, builds included (default 900 s, or NUMLEAN_COLLECT_BUDGET)
 # Environment: CORE (the core everything is pinned to, default 3); NUMLEAN_COLLECT_BUDGET the budget in seconds;
@@ -63,10 +64,13 @@ if [ "$TUNE" = 1 ]; then
   NUMLEAN_TUNE_MAX_CALL_MS=$(( MAXCALL_MS / 4 )) NUMLEAN_TUNE_RAW="$(pwd)/$DIR/tune-raw.txt" \
     taskset -c "$CORE" "$BIN/numleanTune" --out "$TMP" host >&2
   echo "$(( $(date +%s) - T0 ))" > "$TMP/tune-seconds"
-  cp "$TMP"/host/*/tuning-v1.txt "$DIR/tuning-v1.txt"
+  cp "$TMP"/host/*/tuning-v2.txt "$DIR/tuning-v2.txt"
 fi
-[ -e "$DIR/tuning-v1.txt" ] || { echo "collect.sh: no $DIR/tuning-v1.txt (run without --no-tune)" >&2; exit 1; }
-TUNED="$(pwd)/$DIR/tuning-v1.txt"
+# the table of the format 2; the `tuning-v1.txt` of an older collection is read as well (it has no schedules)
+TFILE="$DIR/tuning-v2.txt"
+[ -e "$TFILE" ] || TFILE="$DIR/tuning-v1.txt"
+[ -e "$TFILE" ] || { echo "collect.sh: no $DIR/tuning-v2.txt (run without --no-tune)" >&2; exit 1; }
+TUNED="$(pwd)/$TFILE"
 
 # the benchmark under the two tables: two builds
 NUMLEAN_TUNING_HOST=default lake build hostTableBench >&2
@@ -129,6 +133,7 @@ coretype() {
   echo
   echo "* Collected $(date -u '+%Y-%m-%d %H:%M UTC') by \`Benchmarks/Tuning/collect.sh $*\`, NumLean commit \`$(git rev-parse --short HEAD)\`$(git diff --quiet HEAD -- lakefile.lean NumLean Tools Benchmarks/Kernel || echo ' (with local changes)')."
   echo "* CPU: $CPU; $(nproc) hardware threads; vector flags: $(flags 'sse4_2|avx|avx2|fma|avx512f|avx512vl|avx512bw|avx512dq|neon|asimd|sve')"
+  echo "* Topology as the pool of threads of the kernels sees it (\`numleanTune --describe\`): \`$("$BIN/numleanTune" --describe 2>/dev/null || echo unknown)\`."
   echo "* Caches: L1d $(lscpu 2>/dev/null | sed -n 's/^L1d cache:[[:space:]]*//p'), L2 $(lscpu 2>/dev/null | sed -n 's/^L2 cache:[[:space:]]*//p'), L3 $(lscpu 2>/dev/null | sed -n 's/^L3 cache:[[:space:]]*//p')."
   echo "* OS: $(uname -sr); $( [ -r /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor ] && echo "governor of core $CORE: $(cat /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor)" || echo 'governor unknown'); power: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 | sed 's/1/mains/; s/0/battery/' || echo unknown)."
   echo "* Pinned to core $CORE (\`taskset -c $CORE\`), one thread; best of $REPS measurements per row; the default and the tuned tables measured one operation after the other."
@@ -142,4 +147,4 @@ coretype() {
 } > "$DIR/info.md"
 
 python3 -I Benchmarks/Tuning/compare.py summary "$DIR" > "$DIR/summary.md"
-echo "collect.sh: wrote $DIR (info.md, summary.md, tuning-v1.txt, tune-raw.txt, table-*.txt)" >&2
+echo "collect.sh: wrote $DIR (info.md, summary.md, $(basename "$TFILE"), tune-raw.txt, table-*.txt)" >&2

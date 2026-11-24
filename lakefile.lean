@@ -95,6 +95,15 @@ def tuningCpu : IO String := do
     return "cpu"
   catch _ => return "cpu"
 
+/-- The tuning file of a directory of a CPU: `tuning-v2.txt` (the format of `Host.Tuning.spec`), else the
+`tuning-v1.txt` of an older tuner, which the format 2 reads (it has no schedules: the default ones apply). -/
+def tuningFileIn (dir : System.FilePath) : IO System.FilePath := do
+  let v2 := dir / "tuning-v2.txt"
+  if ← v2.pathExists then return v2
+  let v1 := dir / "tuning-v1.txt"
+  if ← v1.pathExists then return v1
+  return v2
+
 /-- **The built file of the host**: comments that name the setting, then, unless the setting is the default, the
 section `@device *` with the text of the file that the setting selects. A path that names no file is an error of
 the build; `native` without a file of this CPU in the cache is the default tables (the comment says so). -/
@@ -110,14 +119,14 @@ def hostTuningText : IO String := do
   | some "native" =>
     match ← tuningCacheDir with
     | some d =>
-      let f := d / "host" / cpu / "tuning-v1.txt"
+      let f ← tuningFileIn (d / "host" / cpu)
       if ← f.pathExists then file f "native"
       else return head ++ s!"# setting: native, but no file {f}: the default tables\n"
     | none => return head ++ "# setting: native, but neither XDG_CACHE_HOME nor HOME is set: the default tables\n"
   | some p =>
     let p : System.FilePath := p
     if ← p.isDir then
-      let f := p / "host" / cpu / "tuning-v1.txt"
+      let f ← tuningFileIn (p / "host" / cpu)
       unless ← f.pathExists do
         throw <| IO.userError s!"NumLean: the tuning setting names the directory {p}, which has no {f}"
       file f s!"the directory {p}"

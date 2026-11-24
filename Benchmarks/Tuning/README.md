@@ -24,7 +24,7 @@ Benchmarks/Tuning/collect.sh            # at most 15 minutes; CORE=5 to pin to a
 
 It writes `Benchmarks/Tuning/machines/<cpu>/` (the name is the CPU model as the tuner finds it). Commit that folder
 and open a pull request. Nothing is written into your cache (`~/.cache/numlean`); to use the table yourself copy
-`tuning-v1.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v1.txt`) and build with `NUMLEAN_TUNING_HOST=native`,
+`tuning-v2.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v2.txt`) and build with `NUMLEAN_TUNING_HOST=native`,
 or build with `NUMLEAN_TUNING_HOST` set to the file. collect.sh builds the benchmark twice (the default and the
 tuned table) and leaves the checkout built with the tuned one: the next `lake build` without the variable rebuilds
 the default.
@@ -34,6 +34,10 @@ thread idle. `cat /sys/devices/cpu_core/cpus` lists the performance cores (usual
 threads each); `info.md` says which kind of core the run was pinned to. The table is per CPU model, and a program
 that runs on an efficiency core runs slower kernels and loops alike, so the table of the performance cores is the
 one to measure.
+
+The run is pinned to one core, so the kernels of the matrix product run on one thread too (the pool of threads uses
+the CPUs the process may run on): the tables are single-thread tables. The schedules of the parallel kernels (`par`
+lines) are not measured yet; the file keeps the default ones.
 
 Close the browser and stop builds first: the run is pinned to one core but a busy machine still shares caches,
 memory bandwidth and the turbo budget. `info.md` records the load average at the start and the end.
@@ -65,8 +69,8 @@ and the number of rows cut. The data of the machines collected before the budget
 
 | file | what |
 |---|---|
-| `info.md` | CPU, vector flags, caches, which kernel builds ran (AVX-512 or not), OS, governor, Lean and compiler, flags, OpenBLAS, load, commit |
-| `tuning-v1.txt` | the table the tuner wrote |
+| `info.md` | CPU, vector flags, caches, the topology the pool of threads sees (`numleanTune --describe`: allowed CPUs, cores, SMT, L3 domains, NUMA, quota), which kernel builds ran (AVX-512 or not), OS, governor, Lean and compiler, flags, OpenBLAS, load, commit |
+| `tuning-v2.txt` | the table the tuner wrote (format 2, with the line `machine …`; the collections before 2026-11-24 have `tuning-v1.txt`, format 1, which the build and the scripts still read) |
 | `tune-raw.txt` | every measurement of the tuner: `prec op class work generic_ns compiled_ns` |
 | `table-default.txt` | `hostTableBench`: `generic`, `compiled` and `auto` with the default table |
 | `table-tuned.txt` | `hostTableBench`: `auto` with the tuned table |

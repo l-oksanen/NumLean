@@ -42,6 +42,16 @@ The entries that are not measured (`many` and `other` of the matrix methods, a b
 `# skipped …` in the raw measurements; the breakpoints are chosen over the measured sizes, the entries not measured
 keep their default). One thread; the time of a call is the best of three loops
 of at least a millisecond. The whole run takes about a minute.
+
+**One thread.** The tables are measured on one thread: run the tuner pinned to one core (`taskset -c 3`), which also
+keeps the parallel launches of the matrix product on that thread (the pool runs on the CPUs the process may use,
+`Host/Par.lean`); the tuner says so when it would use more. The schedules (`par` lines, `Host.Tuning.Sched`) are not
+measured yet: the file keeps the default ones.
+
+**The machine.** The file starts with the line `machine …` (`machineDescriptor`: the model of the CPU, its vector
+features and the topology that the pool sees, `Host.Par.describe`). The tuner also reports when the table of the
+build that runs it was tuned on another machine (`foreignReport`): such a table is accepted (a table never changes
+a result, only speed), but its thresholds were measured elsewhere.
 -/
 
 @[expose] public section
@@ -407,12 +417,54 @@ def lines (prec : String) (classes : List Tuning.Cls) (gen comp : List Row) : St
       out := out ++ s!"{prec} {op.name} {cls.name}" ++ (if b.isEmpty then "" else " " ++ b.toText) ++ "\n"
   return out
 
-/-- **The text of the tuning file of this machine**: the header, and a line for every measured method and class
-of the real scalars, and for every measured method (class `fast`) of the complex scalars. -/
+/-- The vector features of the CPU that the kernels care about (the flags of `/proc/cpuinfo`), comma-separated. -/
+def vectorFeatures : IO String := do
+  let wanted := ["sse4_2", "avx", "avx2", "fma", "avx512f", "avx512vl", "avx512bw", "avx512dq", "neon", "asimd", "sve"]
+  try
+    let text ← IO.FS.readFile "/proc/cpuinfo"
+    let fl := (text.splitOn "\n").find? (fun l => l.startsWith "flags" || l.startsWith "Features")
+    let have_ := match fl with
+      | some l => ((l.splitOn ":").getD 1 "").splitOn " "
+      | none => []
+    return ",".intercalate (wanted.filter have_.contains)
+  catch _ => return ""
+
+/-- **The machine descriptor of this machine**, the content of the line `machine …` of a tuning file: `model=` the
+model of the CPU (spaces as `_`), `features=` its vector features, and the topology that the pool of threads sees
+(`Host.Par.describe`: allowed CPUs, cores, SMT, L3 domains and caches, NUMA nodes, quota). -/
+def machineDescriptor : IO String := do
+  let model := (← Host.Tuning.device).map fun c => if c == ' ' then '_' else c
+  return s!"model={model} features={← vectorFeatures} {← (Host.Par.describe : BaseIO String)}"
+
+/-- The words of a descriptor that describe the hardware (the model, the features, the cores, SMT, the L3 domains
+and caches): what two descriptors of one machine share, whatever affinity or quota the two processes had. -/
+def hardwareWords (d : String) : List String :=
+  (d.splitOn " ").filter fun w =>
+    ["model=", "features=", "smt=", "l2=", "l3=", "hybrid="].any (w.startsWith ·)
+
+/-- **Whether the table of this build was tuned on another machine**: a message for the tuner's output; `none` when
+the table records this machine. The default tables were tuned on no machine (their thresholds were measured on the
+machines that `Host/Tuning.lean` names). -/
+def foreignReport : IO (Option String) := do
+  let here ← machineDescriptor
+  let built := Host.Tuning.current.machine
+  if built.isEmpty then
+    return some s!"the tables of this build are the default tables (no machine recorded); this machine: {here}"
+  if hardwareWords built == hardwareWords here then return none
+  return some s!"the tables of this build were tuned on another machine ({built}); this machine: {here}. \
+    They are used as they are (a table changes the speed only, never a result)"
+
+/-- **The text of the tuning file of this machine**: the header, the line `machine …`, and a line for every measured
+method and class of the real scalars, and for every measured method (class `fast`) of the complex scalars. -/
 def tune (_device : String) : IO String := do
   if let some v ← IO.getEnv "NUMLEAN_TUNE_MAX_CALL_MS" then
     maxCallNs.set ((v.toNat?.getD 0).toFloat * 1e6)
-  let mut out := Tuning.header ++ "\n"
+  if let some msg ← foreignReport then IO.eprintln s!"numleanTune: {msg}"
+  let threads ← (Host.Par.threads : BaseIO UInt32)
+  if threads > 1 then
+    IO.eprintln s!"numleanTune: the parallel launches may use {threads} threads here; the tables are meant for one \
+      thread: run the tuner pinned to one core (`taskset -c 3`) or with NUMLEAN_THREADS=1"
+  let mut out := Tuning.header ++ "\n" ++ s!"machine {← machineDescriptor}\n"
   let mut raw := ""
   for (prec, f32) in [("f32", true), ("f64", false)] do
     IO.eprintln s!"numleanTune: host {prec}: the generic loops and the compiled kernels"
