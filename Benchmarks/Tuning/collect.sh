@@ -133,7 +133,7 @@ coretype() {
   echo
   echo "* Collected $(date -u '+%Y-%m-%d %H:%M UTC') by \`Benchmarks/Tuning/collect.sh $*\`, NumLean commit \`$(git rev-parse --short HEAD)\`$(git diff --quiet HEAD -- lakefile.lean NumLean Tools Benchmarks/Kernel || echo ' (with local changes)')."
   echo "* CPU: $CPU; $(nproc) hardware threads; vector flags: $(flags 'sse4_2|avx|avx2|fma|avx512f|avx512vl|avx512bw|avx512dq|neon|asimd|sve')"
-  echo "* Topology as the pool of threads of the kernels sees it (\`numleanTune --describe\`): \`$("$BIN/numleanTune" --describe 2>/dev/null || echo unknown)\`."
+  echo "* The machine (\`numleanTune --describe\`, the line \`machine\` of the table): \`$("$BIN/numleanTune" --describe 2>/dev/null | head -1 || echo unknown)\`; the pool of threads of a process pinned to core $CORE: \`$(taskset -c "$CORE" "$BIN/numleanTune" --describe 2>/dev/null | sed -n 's/^# this process: //p')\`."
   echo "* Caches: L1d $(lscpu 2>/dev/null | sed -n 's/^L1d cache:[[:space:]]*//p'), L2 $(lscpu 2>/dev/null | sed -n 's/^L2 cache:[[:space:]]*//p'), L3 $(lscpu 2>/dev/null | sed -n 's/^L3 cache:[[:space:]]*//p')."
   echo "* OS: $(uname -sr); $( [ -r /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor ] && echo "governor of core $CORE: $(cat /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor)" || echo 'governor unknown'); power: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 | sed 's/1/mains/; s/0/battery/' || echo unknown)."
   echo "* Pinned to core $CORE (\`taskset -c $CORE\`), one thread; best of $REPS measurements per row; the default and the tuned tables measured one operation after the other."

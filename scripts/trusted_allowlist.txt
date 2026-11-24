@@ -25,7 +25,7 @@ NumLean/Interface/Host/Internal/TensorType.lean implemented_by 3
 NumLean/Kernel/Host/Attr.lean implemented_by 1
 NumLean/Kernel/Host/Attr.lean unsafe 1
 NumLean/Kernel/Host/Compiled.lean implemented_by 1
-NumLean/Kernel/Host/Par.lean extern 3
+NumLean/Kernel/Host/Par.lean extern 4
 NumLean/Kernel/Run/Semantics.lean implemented_by 1
 NumLean/Kernel/Run/Semantics.lean unsafe 1
 NumLean/Meta/Visualize/Command.lean unsafe 2

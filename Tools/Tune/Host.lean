@@ -49,7 +49,7 @@ keeps the parallel launches of the matrix product on that thread (the pool runs 
 measured yet: the file keeps the default ones.
 
 **The machine.** The file starts with the line `machine …` (`machineDescriptor`: the model of the CPU, its vector
-features and the topology that the pool sees, `Host.Par.describe`). The tuner also reports when the table of the
+features and the topology of the machine, `Host.Par.describeMachine`, whatever the affinity of the tuner). The tuner also reports when the table of the
 build that runs it was tuned on another machine (`foreignReport`): such a table is accepted (a table never changes
 a result, only speed), but its thresholds were measured elsewhere.
 -/
@@ -430,17 +430,19 @@ def vectorFeatures : IO String := do
   catch _ => return ""
 
 /-- **The machine descriptor of this machine**, the content of the line `machine …` of a tuning file: `model=` the
-model of the CPU (spaces as `_`), `features=` its vector features, and the topology that the pool of threads sees
-(`Host.Par.describe`: allowed CPUs, cores, SMT, L3 domains and caches, NUMA nodes, quota). -/
+model of the CPU (spaces as `_`), `features=` its vector features, and its topology (`Host.Par.describeMachine`:
+every online CPU, cores, SMT, L3 domains and caches, NUMA nodes; not the affinity of this process, so a tuner
+pinned to one core records the machine). -/
 def machineDescriptor : IO String := do
   let model := (← Host.Tuning.device).map fun c => if c == ' ' then '_' else c
-  return s!"model={model} features={← vectorFeatures} {← (Host.Par.describe : BaseIO String)}"
+  return s!"model={model} features={← vectorFeatures} {← (Host.Par.describeMachine : BaseIO String)}"
 
-/-- The words of a descriptor that describe the hardware (the model, the features, the cores, SMT, the L3 domains
-and caches): what two descriptors of one machine share, whatever affinity or quota the two processes had. -/
+/-- The words of a descriptor that describe the hardware (the model, the features, the CPUs and cores, SMT, the L3
+domains and caches): what two descriptors of one machine share (`machineDescriptor` ignores the affinity and the
+quota of the process). -/
 def hardwareWords (d : String) : List String :=
   (d.splitOn " ").filter fun w =>
-    ["model=", "features=", "smt=", "l2=", "l3=", "hybrid="].any (w.startsWith ·)
+    ["model=", "features=", "cpus=", "cores=", "smt=", "l2=", "l3=", "l3_domains=", "hybrid="].any (w.startsWith ·)
 
 /-- **Whether the table of this build was tuned on another machine**: a message for the tuner's output; `none` when
 the table records this machine. The default tables were tuned on no machine (their thresholds were measured on the

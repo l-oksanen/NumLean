@@ -24,14 +24,15 @@ is computed.
 cores (Intel hybrid, ARM capacities), L3 domains, NUMA nodes, cache sizes and the cgroup quota, read from sysfs once
 per process, with fallbacks when sysfs cannot be read (`sysconf`, no SMT, one L3 domain). The workers are created in
 the order performance cores first, grouped by L3 domain; they are not pinned. `Host.Par.describe` is the machine as
-one line of `key=value` words, the descriptor a tuning file records (`Host/Tuning.lean`).
+this process sees it, one line of `key=value` words; `Host.Par.describeMachine` the machine itself, the descriptor a
+tuning file records (`Host/Tuning.lean`).
 
 **Floating point.** A worker starts in the default floating-point environment (`fesetenv(FE_DFL_ENV)`): round to
 nearest, no flush of subnormals, the environment the kernels assume of every thread that runs them
 (`Dialect.hostGuards`). A program that changes the environment of its own threads is outside that assumption, as
 before.
 
-The three functions here ask the C; they are `BaseIO` actions, so that two processes with two settings of
+The functions here ask the C; they are `BaseIO` actions, so that two processes with two settings of
 `NUMLEAN_THREADS` give two results without contradicting each other. There are no theorems.
 -/
 
@@ -56,5 +57,11 @@ cgroup's CPU limit, `0`: none), `l2` and `l3` (bytes), `team` (the default of `N
 fallbacks) (`numlean_par_describe`). -/
 @[extern "numlean_par_lean_describe"]
 opaque describe : BaseIO String
+
+/-- **The machine itself**, in the words of `describe`: every online CPU, whatever the affinity mask and the cgroup
+quota of this process (`numlean_par_lean_describe_machine`): the descriptor that a tuning file records, the same
+for a tuner pinned to one core as for a program that runs on all. -/
+@[extern "numlean_par_lean_describe_machine"]
+opaque describeMachine : BaseIO String
 
 end NumLean.KernelLang.Host.Par

@@ -406,7 +406,7 @@ structure Tables where
   /-- `Complex64` on `Buffer Complex64`. -/
   c64 : Table
   /-- **The machine the tables were tuned on**: the line `machine …` of the file (the model of the CPU, its
-  vector features and the topology that the pool sees, `Host.Par.describe`), empty for the default tables. Read by
+  vector features and the topology of the machine, `Host.Par.describeMachine`), empty for the default tables. Read by
   people and tools only (`numleanTune` reports a table of another machine); nothing dispatches on it. -/
   machine : String := ""
   deriving Inhabited, Repr

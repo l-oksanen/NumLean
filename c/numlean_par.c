@@ -685,6 +685,19 @@ uint32_t numlean_par_lean_threads(void) { return (uint32_t)numlean_par_threads()
 /* `Host.Par.workers : BaseIO UInt32`: the worker threads created so far. */
 uint32_t numlean_par_lean_workers(void) { return (uint32_t)numlean_par_workers(); }
 
+/* `Host.Par.describeMachine : BaseIO String`: the descriptor of the machine itself: every online CPU, whatever
+   the affinity mask and the cgroup quota of this process (what a tuning file records). */
+lean_obj_res numlean_par_lean_describe_machine(void) {
+  static numlean_par_topo m; /* large: not on the stack */
+  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+  char buf[512];
+  pthread_mutex_lock(&lock);
+  detect("/sys", NULL, "/", &m);
+  numlean_par_describe(&m, buf, sizeof buf);
+  pthread_mutex_unlock(&lock);
+  return lean_mk_string(buf);
+}
+
 /* `Host.Par.describe : BaseIO String`: the machine descriptor of this process (`numlean_par_describe`). */
 lean_obj_res numlean_par_lean_describe(void) {
   char buf[512];
