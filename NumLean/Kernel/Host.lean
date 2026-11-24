@@ -58,6 +58,7 @@ public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Map
+public import NumLean.Kernel.Host.Par
 public import NumLean.Kernel.Host.MapCode
 public import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.MapMax

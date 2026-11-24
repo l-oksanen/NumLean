@@ -1,0 +1,60 @@
+module
+
+public import Init.System.IO
+
+/-!
+# The threads of the compiled host kernels
+
+A kernel tagged `@[kernel_extern (parallel := true)]` (`Host/Attr.lean`) runs its groups on a **fork-join pool of
+threads** written in C, `c/numlean_par.c` (`c/numlean_par.h`), which the library links (the target `numleanPar` of
+`lakefile.lean`, in the shared library of NumLean and in every program that imports it). A launch of such a kernel
+gives the pool its number of groups, the body that runs a range of them, and a **team word** (at most how many
+threads, `Host.Tuning.ParMax.word`); the pool runs every group exactly once and returns when all have run. The
+groups of such a kernel are independent (`Kernel.Independent`), so the result is the same bits for every team
+and every schedule: **the threads change the speed only**. What is trusted of it is stated at
+`Host.Compiled.store` (`Host/Compiled.lean`), clause (6).
+
+**`NUMLEAN_THREADS`**, read once per process by the C: unset, the number of performance cores this process may run
+on (its affinity mask, within the CPU quota of its cgroup); `1`, no thread is ever created and every launch runs on
+the thread that calls it; `N` (1 to 4096), at most `N` threads on one launch (and never more than the allowed
+CPUs); anything else stops the program with a message. It is an **inert** variable: it changes how fast, never what
+is computed.
+
+**The machine** (`numlean_par_topo`): the allowed CPUs, physical cores (SMT siblings), performance and efficiency
+cores (Intel hybrid, ARM capacities), L3 domains, NUMA nodes, cache sizes and the cgroup quota, read from sysfs once
+per process, with fallbacks when sysfs cannot be read (`sysconf`, no SMT, one L3 domain). The workers are created in
+the order performance cores first, grouped by L3 domain; they are not pinned. `Host.Par.describe` is the machine as
+one line of `key=value` words, the descriptor a tuning file records (`Host/Tuning.lean`).
+
+**Floating point.** A worker starts in the default floating-point environment (`fesetenv(FE_DFL_ENV)`): round to
+nearest, no flush of subnormals, the environment the kernels assume of every thread that runs them
+(`Dialect.hostGuards`). A program that changes the environment of its own threads is outside that assumption, as
+before.
+
+The three functions here ask the C; they are `BaseIO` actions, so that two processes with two settings of
+`NUMLEAN_THREADS` give two results without contradicting each other. There are no theorems.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Host.Par
+
+/-- **The most threads that work on one launch** in this process: `NUMLEAN_THREADS` (at most the allowed CPUs), or
+its default, the performance cores this process may run on (`numlean_par_threads`). Stops the program with a
+message when `NUMLEAN_THREADS` is not a number from 1 to 4096. -/
+@[extern "numlean_par_lean_threads"]
+opaque threads : BaseIO UInt32
+
+/-- **The worker threads that the pool has created so far** in this process: `0` until the first launch with a team
+of more than one thread, and always `0` with `NUMLEAN_THREADS=1` (`numlean_par_workers`). -/
+@[extern "numlean_par_lean_workers"]
+opaque workers : BaseIO UInt32
+
+/-- **The machine as the pool sees it**, one line of `key=value` words: `cpus` (allowed logical CPUs), `cores`,
+`perf_cores`, `hybrid`, `smt`, `l3_domains`, `l3_cores` (cores of the largest L3 domain), `numa`, `quota` (the
+cgroup's CPU limit, `0`: none), `l2` and `l3` (bytes), `team` (the default of `NUMLEAN_THREADS`), `sysfs` (`0`: the
+fallbacks) (`numlean_par_describe`). -/
+@[extern "numlean_par_lean_describe"]
+opaque describe : BaseIO String
+
+end NumLean.KernelLang.Host.Par

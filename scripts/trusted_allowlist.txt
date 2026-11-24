@@ -3,6 +3,9 @@
 # `extern` or `lcProof`; the count is the number of sites in the file, comments and strings not counted.
 # A new site needs its line here (a new file, a new line; a removed site, a smaller count). Every `unsafe`
 # declaration has a docstring with the logical definition it implements and the assumption that makes it sound.
+# `c-file`: a hand-written C file of the library (`c/`), one site per file; what is trusted of it is documented in
+# `scripts/lint-layout.sh` ("Trusted run-time code").
+c/numlean_par.c c-file 1
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean implemented_by 2
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean lcProof 1
 NumLean/Interface/Host/Internal/BufferTensorKernel.lean unsafe 2
@@ -22,6 +25,7 @@ NumLean/Interface/Host/Internal/TensorType.lean implemented_by 3
 NumLean/Kernel/Host/Attr.lean implemented_by 1
 NumLean/Kernel/Host/Attr.lean unsafe 1
 NumLean/Kernel/Host/Compiled.lean implemented_by 1
+NumLean/Kernel/Host/Par.lean extern 3
 NumLean/Kernel/Run/Semantics.lean implemented_by 1
 NumLean/Kernel/Run/Semantics.lean unsafe 1
 NumLean/Meta/Visualize/Command.lean unsafe 2
