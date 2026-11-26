@@ -110,8 +110,11 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
     Measured and rejected (`kernel_host_benchmarks.md`, stage 3): the serial text inline in the driver of a parallel
     kernel (1 % at `n = 64` for twice the C), recruiting from the caller's L3 domain and pinning the workers (up to
     1.57 times for teams of one domain on cached data, but 0.72 for team 8 at `n = 512` and up to 11 % lost by the
-    full team). Left: the spin time; recruiting by domain for launches that do not get the full team (concurrent
-    launches, stage 2's memory-bound kernels), with a rule that knows the bandwidth of a CCD.
+    full team). The spin time (done, 2026-11-26): a worker spins about twice the average of its own idle times
+    below 200 µs, else 2 µs (was a fixed 50 µs: the same speed, a seventh of the CPU burnt after long gaps;
+    `kernel_host_benchmarks.md`, "The spin time of the pool's workers"). Left: recruiting by domain for launches
+    that do not get the full team (concurrent launches, stage 2's memory-bound kernels), with a rule that knows the
+    bandwidth of a CCD.
   * **Stage 4**: sums and dot products by a fixed number of groups (the bits change once, within the rounding law,
     and then not with the threads).
 

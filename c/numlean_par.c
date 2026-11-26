@@ -22,9 +22,10 @@
    **Workers.** `cap - 1` threads, created at the first launch that recruits (never with NUMLEAN_THREADS=1), in the
    order of `numlean_par_topo.order_*` (performance cores first, grouped by L3 domain); not pinned. A worker starts
    in the default floating-point environment (fesetenv(FE_DFL_ENV)) and never touches a Lean object. It looks for a
-   slot that wants helpers, spinning for about 50 us after its last work, then parks on a futex until a launch wakes
-   it. After fork() the child has no workers: the handler of pthread_atfork resets the pool, and the next launch of
-   the child creates its own.
+   slot that wants helpers, spinning after its last work for about twice the average of its idle times when that is
+   below 200 us and for 2 us otherwise, then parks on a futex until a launch wakes it (`Benchmarks/Par/spin.c`;
+   `ai/notes/kernel_host_benchmarks.md`, "The spin time"). After fork() the child has no workers: the handler of
+   pthread_atfork resets the pool, and the next launch of the child creates its own.
 
    **Determinism.** Nothing here decides what a group computes: the chunks, the team and the order of the chunks
    change which thread runs a group and when, never the code it runs or its inputs (the kernels that use the pool
@@ -454,16 +455,14 @@ static _Atomic int pool_started = 0;
 static pthread_mutex_t pool_lock = PTHREAD_MUTEX_INITIALIZER;
 static short worker_l3[MAXCPU];
 static unsigned char worker_perf[MAXCPU];
-/* how long an idle worker spins before it parks (ns); a compile-time setting for `Benchmarks/Par/spin.c` */
+/* The spin of an idle worker before it parks: about twice the average of its own idle times (from the end of its
+   work to its next claim, parked or not; a local of the worker) when that is below `spin_ns`, and 2 us otherwise.
+   Speed only. Compile-time settings for `Benchmarks/Par/spin.c`: the cap `NUMLEAN_PAR_SPIN_NS`, and
+   `NUMLEAN_PAR_SPIN_FIXED` for a fixed spin of `spin_ns` (the rule before, with 50 us). */
 #ifndef NUMLEAN_PAR_SPIN_NS
-#define NUMLEAN_PAR_SPIN_NS 50000
+#define NUMLEAN_PAR_SPIN_NS 200000
 #endif
 static const long spin_ns = NUMLEAN_PAR_SPIN_NS;
-#ifdef NUMLEAN_PAR_SPIN_ADAPTIVE
-/* the adaptive variant: an average of the gaps between recruiting launches (ns), and the end of the last one; a
-   worker spins about twice the average gap when it is below `spin_ns`, else briefly. Speed only. */
-static _Atomic long gap_avg = 0, last_end = 0;
-#endif
 
 int numlean_par_workers(void) { return atomic_load(&nworkers); }
 int numlean_par_worker_l3(int i) { return i >= 0 && i < atomic_load(&nworkers) ? worker_l3[i] : -1; }
@@ -529,8 +528,9 @@ static void help(int si, uint64_t gen) {
 
 #define GEN_MASK (((uint64_t)1 << 47) - 1)
 
-/* A worker looks for a launch that wants helpers; 1 if it helped one. */
-static int try_claim(void) {
+/* A worker looks for a launch that wants helpers; 1 if it helped one, and then `*claimed` is the time it claimed
+   it. */
+static int try_claim(long* claimed) {
   for (int w = 0; w < NSLOTS / 64; w++) {
     uint64_t u = atomic_load_explicit(&slot_used[w], memory_order_relaxed);
     while (u) {
@@ -540,6 +540,7 @@ static int try_claim(void) {
       uint64_t r = atomic_load_explicit(&s->recruit, memory_order_relaxed);
       while ((r & 0xffff) != 0) {
         if (atomic_compare_exchange_weak(&s->recruit, &r, r - 1)) {
+          *claimed = now_ns();
           help(w * 64 + b, r >> 16);
           return 1;
         }
@@ -553,26 +554,33 @@ static void* worker_main(void* arg) {
   (void)arg;
   fesetenv(FE_DFL_ENV);
   in_region = 0;
+  long avg = spin_ns / 4; /* the average idle time (ns) */
+  long idle0 = now_ns();  /* the end of the last work */
   for (;;) {
-    long t0 = now_ns();
-    int it = 0, got = 0;
-#ifdef NUMLEAN_PAR_SPIN_ADAPTIVE
-    long g = atomic_load_explicit(&gap_avg, memory_order_relaxed);
-    long lim = g < spin_ns ? 2 * g + 2000 : 2000;
-    if (lim > spin_ns) lim = spin_ns;
-#else
+#ifdef NUMLEAN_PAR_SPIN_FIXED
     long lim = spin_ns;
+#else
+    long lim = avg < spin_ns ? 2 * avg + 2000 : 2000;
+    if (lim > spin_ns) lim = spin_ns;
 #endif
+    long t0 = now_ns(), claimed = 0;
+    int it = 0, got = 0;
     for (;;) {
-      if (try_claim()) { got = 1; break; }
+      if (try_claim(&claimed)) { got = 1; break; }
       cpu_relax();
       if ((++it & 63) == 0 && now_ns() - t0 > lim) break;
     }
-    if (got) continue;
-    uint32_t seq = atomic_load(&wake_seq);
-    atomic_fetch_add(&sleeping, 1);
-    if (!try_claim()) futex(&wake_seq, FUTEX_WAIT_PRIVATE, seq);
-    atomic_fetch_sub(&sleeping, 1);
+    if (!got) {
+      uint32_t seq = atomic_load(&wake_seq);
+      atomic_fetch_add(&sleeping, 1);
+      if (try_claim(&claimed)) got = 1;
+      else futex(&wake_seq, FUTEX_WAIT_PRIVATE, seq);
+      atomic_fetch_sub(&sleeping, 1);
+    }
+    if (got) {
+      avg = (3 * avg + (claimed - idle0)) / 4;
+      idle0 = now_ns();
+    }
   }
   return NULL;
 }
@@ -658,14 +666,6 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
     return;
   }
   if (!atomic_load_explicit(&pool_started, memory_order_acquire)) start_pool();
-#ifdef NUMLEAN_PAR_SPIN_ADAPTIVE
-  {
-    long t = now_ns(), gap = t - atomic_load_explicit(&last_end, memory_order_relaxed);
-    if (gap < 0) gap = 0;
-    long g = atomic_load_explicit(&gap_avg, memory_order_relaxed);
-    atomic_store_explicit(&gap_avg, (3 * g + gap) / 4, memory_order_relaxed);
-  }
-#endif
   /* chunks of about an eighth of a thread's share: enough to even out, few enough to be cheap */
   int64_t grain = n / ((int64_t)(r + 1) * 8);
   if (grain < 1) grain = 1;
@@ -706,9 +706,6 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
   }
   slot_release(si);
   atomic_fetch_sub(&busy, 1 + r);
-#ifdef NUMLEAN_PAR_SPIN_ADAPTIVE
-  atomic_store_explicit(&last_end, now_ns(), memory_order_relaxed);
-#endif
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */

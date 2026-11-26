@@ -1527,3 +1527,44 @@ of the campaigns: the scratchpad of the stage (not kept); the data of the machin
   706) and loses as much where one CCD's bandwidth is the limit (`f64 512`, team 8: 524 → 376); pinning costs the
   full team (the default, `cores`) up to 11 %. The products of the library run with the full team, where neither
   pays: the pool stays unpinned, recruiting in creation order.
+
+## The spin time of the pool's workers (branch `parallel-host`, 2026-11-26)
+
+An idle worker of the pool (`c/numlean_par.c`) spins before it parks on the futex; a launch that finds its helpers
+parked pays the wake (a `FUTEX_WAKE` and the scheduler). Before: a fixed 50 µs. Now: **each worker spins about twice
+the average of its own idle times** (from the end of its work to its next claim, parked or not, an average with
+weight 1/4 for the newest, a local of the worker) **when that is below 200 µs, and 2 µs otherwise**. Speed only: it
+decides when a worker claims a chunk, never which groups run or what they compute.
+
+`Benchmarks/Par/spin.sh` (`spin.c` built per setting: fixed spins `NUMLEAN_PAR_SPIN_FIXED` 0 to 1 ms, the rule with
+caps 50, 200, 1000 µs): 64 groups of busy work (1 or 10 µs each), teams 8 and 16 of `NUMLEAN_THREADS=16`, between
+launches a fixed amount of serial computation of the caller (0 to 3 ms, or bursts of nine launches 10 µs apart then
+3 ms). Per launch, medians of 7 rounds of about 30 ms: the time of a round above its serial work and the ideal of the
+launch (`total`), and the CPU time of the process above the useful work (`waste`). The load average of other
+processes 2-3 (a 3D application of another session kept two CPUs busy). The fixed 50 µs (three campaigns) against
+the rule (cap 200 µs, one campaign; the two before measured the rejected rule below), µs:
+
+| gap | team | total, fixed 50 | total, rule | waste, fixed 50 | waste, rule |
+|---|---|---|---|---|---|
+| 0 | 8 / 16 | 3.8-5.3 | 3.6-5.3 | 60-405 | 56-74 |
+| 10 µs | 8 / 16 | 3.6-6.3 | 3.7-5.5 | 202-478 | 137-210 |
+| 30 µs | 8 / 16 | 3.8-6.1 | 4.2-5.5 | 469-619 | 296-529 |
+| 100 µs | 8 / 16 | 6.7-16.7 | 5.2-7.0 | 380-826 | 840-1590 |
+| 300 µs | 8 / 16 | 4.4-16.9 | 8.7-11.3 | 378-833 | 53-114 |
+| 1-3 ms | 8 / 16 | noise | noise | 330-820 | 49-123 |
+
+* A spin that covers the gap saves 2-12 µs of a launch (the wake); it costs `(team - 1) × min(gap, spin)` of CPU,
+  which the old fixed spin paid after every launch whatever came next: about 800 µs of CPU for a launch of team 16
+  after a long gap, more than the work of a launch of 640 µs of busy work.
+* The rule spins where the next launch comes soon (it pays at gaps up to about 100 µs, there more than before) and
+  parks at once otherwise (a seventh of the waste from 300 µs on). Bursts: the waste of a fixed 0-5 µs spin.
+* The totals at gaps of 1 ms and more are noise: the clock of the core that runs the serial work drifts by ±2 %
+  (±50 µs in 3 ms) between campaigns, in either direction for the same setting; whether spinning workers slow the
+  caller (SMT, the power budget) is not resolved by this benchmark.
+* A first rule from the caller's gap between launches (the end of one to the start of the next, shared by all
+  callers) was **rejected**: a worker that runs out of chunks waits for the imbalance of the launch plus the gap, so
+  it parked before the next launch of a product (2-12 % slower than the fixed 50 µs at `f32 n ≥ 512`, `f64 512`).
+* The matrix product (`hostParBench 9 variant=auto team=cores`, GFLOP/s, fixed 50 µs / rule, two interleaved
+  rounds each): `f32` 128 600-613 / 616-624, 512 2826-2870 / 2973-3139, 1000 3539-3591 / 3526-3587, 2000 3694-3743
+  / 3671-3858; `f64` 128 406-421 / 428, 256 1204-1224 / 1213-1261, 512 1183-1347 / 1324-1409, 1000 1695-1698 /
+  1640-1722: equal or better, within the noise above `n = 512`.
