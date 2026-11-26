@@ -55,6 +55,8 @@ public import NumLean.Kernel.Lib.MapReduce
 public import NumLean.Kernel.Lib.MapReduceLemmas
 public import NumLean.Kernel.Lib.MapSum
 public import NumLean.Kernel.Lib.MapSumLemmas
+public import NumLean.Kernel.Lib.Floor
+public import NumLean.Kernel.Lib.FloorLemmas
 public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Lib.PrimLemmas
 public import NumLean.Kernel.Lib.Reduce

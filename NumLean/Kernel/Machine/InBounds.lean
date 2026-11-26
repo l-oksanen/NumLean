@@ -524,6 +524,12 @@ def symVar (l : Nat) : Option SV → Option SV
     else some v
   | none => none
 
+/-- The bounds of the result of an integer primitive from the range its rule gives without knowing the arguments:
+the two literals of the interval. -/
+def callSV : Option Range.Itv → Option SV
+  | some r => some { lo := [SPoly.const r.lo], hi := [SPoly.const r.hi] }
+  | none => none
+
 /-- The value of an expression (`AV`: bounds for an `int`, facts for a condition), and the state after the loads
 of the expression. `ρ` are the bounds of the locals and `F` the facts that hold where the expression is
 evaluated. -/
@@ -610,6 +616,10 @@ def exprSV (cx : Cx) {Γ : List Ty} (ρ : AEnv) : {τ : Ty} → Expr S Γ τ →
     (.none, (exprSV cx ρ b (cx.guard rk.1.ff F) ra.2).2)
   | _, .toReal a, F, s => (.none, (exprSV cx ρ a F s).2)
   | _, .vofFn f, F, s => (.none, (List.finRange _).foldl (fun s j => (exprSV cx ρ (f j) F s).2) s)
+  -- an integer primitive whose rule gives a range without knowing the arguments (a literal interval, such as
+  -- `floorIn lo hi`, `int(u)`): those constant bounds (sound under the precondition of the call)
+  | .int, .call f xs, F, s =>
+    (.ofSV (callSV (f.range fun _ => none)), (List.finRange _).foldl (fun s j => (exprSV cx ρ (xs j) F s).2) s)
   | _, .call _ xs, F, s => (.none, (List.finRange _).foldl (fun s j => (exprSV cx ρ (xs j) F s).2) s)
   | _, .vconst a, F, s => (.none, (exprSV cx ρ a F s).2)
   | _, .vuna _ a, F, s => (.none, (exprSV cx ρ a F s).2)

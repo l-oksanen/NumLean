@@ -72,8 +72,16 @@ tell the difference. On a device the stores of a step must also go to different 
 **Trusted base.** That this lowering and the printers compute the semantics is **tested, not proved**
 (`Tests/Kernel/Codegen/`: the host text is compiled and compared bit for bit with `Kernel.evalTensor`). Trusted
 are: this file, `Codegen/Share.lean`, `Codegen/Dialect.lean`, `Codegen/Print.lean`; the text of every library
-primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec`; the C compiler with `-ffp-contract=off` and the C library's
+primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec` whenever its condition
+`LibOp.Pre` holds of the arguments; the C compiler with `-ffp-contract=off` and the C library's
 `exp`, `log`, `sin`, `cos` being the model's; and the two decisions of the caller (the integers fit, the flag).
+The texts of `fma` and `tanh` are the C library's (`fma`/`fmaf`, `tanh`/`tanhf`), which `Float.fma` and
+`Float.tanh` call. The texts of the conversions to `int` (`LibOp.truncI32`, `floorI32`, the primitive
+`Lib.floorIn`) are trusted under their conditions, at `float` and `double`: `(int)x` truncates toward zero and is
+defined when the truncated value fits `int` (C11 6.3.1.4; a cast in OpenCL C rounds toward zero), which a finite
+`x` with `0 ≤ ⌊x⌋ < 2^31` (truncation is then the floor) or `-2^31 ≤ ⌊x⌋ < 2^31` (with the correction
+`t - (x < (T)t)`, `(T)t` exact) satisfies; the arguments are in the docstring of `LibOp.Pre`. A launch runs them
+only with a proof of the conditions (`Kernel.CallsPre`).
 
 **Compilers that change the floating-point meaning of the text.** The host text starts every body with pragmas of
 clang (`Dialect.bodyPragmas`: precise floating point, no contraction, no reassociation), which undo
@@ -95,7 +103,9 @@ undeclared name, so that a text with it does not compile; `Kernel.codegenIssues`
 such a kernel. The text is a template (`Codegen.primC`): a constant (no arguments); `#set:K` and `#setd` (a small array
 with a component replaced); a text with `{i}` (argument `i`), `{i@}` (the component of argument `i` that is being
 computed) and `{i@k}` (its component `k`), which becomes a verbatim node `C.Expr.tmpl`; or the name of a
-function. The templates of `Lib/` use the type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines.
+function; `#floor32` (the floor of a real by a conversion to `int` and a correction, `LibOp.floorI32`) is the text
+`t - (I)(x < (T)t)` with `t = (I)(int)(x)` one node, which `C.share` computes once. The templates of `Lib/` use the
+type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines.
 
 ## Names
 
@@ -244,6 +254,12 @@ def primC (ty : C.Ty) (tag : String) (j : Nat) (comps : List (List C.Expr)) : C.
     if j == ((tag.splitOn ":").getD 1 "").toNat?.getD 0 then args.getD 1 zero else comp 0 j
   else if tag == "#setd" then
     .cond (.bin .eq (args.getD 1 zero) (C.Expr.int j)) (args.getD 2 zero) (comp 0 j)
+  else if tag == "#floor32" then
+    -- `t - (x < t)` with `t = (int)x`: the conversion is one node that occurs twice, so that `C.share` computes
+    -- it once (a temporary), as the argument `x`
+    let x := args.getD 0 zero
+    let t : C.Expr := .tmpl .int ["((I)(int)(", "))"] [x]
+    .tmpl .int ["(", " - (I)((", ") < (T)", "))"] [t, x, t]
   else if (tag.splitOn "{").length > 1 then
     let pieces := tag.splitOn "{"
     let (texts, as, cur) := (pieces.drop 1).foldl

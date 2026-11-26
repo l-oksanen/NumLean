@@ -346,6 +346,42 @@ non-atomic argument: exactly one conversion per call, no `rmin`/`rmax`/`imin`/`i
 `out[gid] := tile[floorIn 0 B (xs[gid] * s)]` has `Kernel.bound ≠ none`, `boundsWhen true` without a condition
 on `tile`'s size beyond `B ≤ size`, and its launch verdict (before `to64`) is `.i32In`.
 
+*Findings (Phase 2, 2026-11-26).* Done: `LibOp.truncI32`/`floorI32` (spec `ROps.floorInt`, `LibOp.Pre` now a
+`match`, the trust argument in its docstring and in `Codegen/Lower.lean`'s "Trusted base"), `Lib/Floor.lean`
+(`Lib.floorIn`, its library operation `Lib.floorInOp lo hi`), `Lib/FloorLemmas.lean` (`floorIn_pre_iff`,
+`floorIn_pre_of_mem`, `floorIn_pre_real`, `floorIn_spec_of_isFinite`), the sugar, the argument-free call ranges in
+`Kernel.boundsWhen` (`InBounds.callSV`; the call case of `InBounds.Lemmas.expr_sound` uses `f.range_sound` with the
+precondition from `CallsPre`). Tests: `Tests/Kernel/Codegen/Floor.lean`. Against the text above:
+
+* **`floorI32`'s text is not a plain template.** The table's `((I)(int)({0}) - (I)(({0}) < (T)(int)({0})))` prints
+  the conversion twice (and the argument three times): two conversions per call, against the exit criterion. Its
+  tag is `#floor32`, a form of `Codegen.primC` like `#set:K`/`#setd`: `t - (I)(x < (T)t)` with `t = (I)(int)(x)`
+  one `C.Expr.tmpl` node that occurs twice, which `C.share` computes once (`const I t1 = ((I)(int)(t0));`), as a
+  non-atomic argument. `(T)t` is exact (at `float`, `t` is `x` itself when `|x| ≥ 2^23`). The temporary has the
+  type `I` (64 bits on the host): phase 4 checks the vector code (risk "vectorisation").
+* **Sugar.** `&"floorIn"` (a non-reserved keyword) is never tried at the start of a `kexpr` (the category's leading
+  identifiers are only identifiers), and `behavior := both` breaks other quotations. The syntax is
+  `atomic(ident noWs "[" term ", " term "]" noWs "(") kexpr ")"`, named `kexprFloorIn`, with the head checked to be
+  `floorIn` (another name is an error); the `atomic` prefix keeps `x[i]`, `x[i, j]` on the index parser. The
+  expansion names `NumLean.KernelLang.Lib.floorIn` by `mkCIdent` (the notation is built before `Lib/`).
+* **`Prim.ofLib`** takes `hpre : ∀ xs, op.Pre xs` with the default proof `by intros; trivial` (closes for every
+  operation whose `Pre` reduces to `True`).
+* **Launch verdict.** `Plan.test` of a `floorIn` kernel is `.semantics` (phase 1's gate), so the exit check is
+  `{ Plan.of k with pre := false }.test … = .i32In` for `tileK 16` (the test a proof-taking launch of phase 3 will
+  run), next to `(Plan.of k).test … = .semantics`. `boundsWhen true` of `tileK 16` has the conditions
+  `groups ≤ size xs`, `16 ≤ size tile`, `groups ≤ size out` and nothing else.
+* **`@[kernel_extern]` on a kernel with a precondition** failed before this phase: `Host.testText`/`testTextP` (the
+  straight-line test) had no branch for `p.pre`, so the `rfl` check against `Plan.test` failed. Both now emit
+  `Verdict.semantics` when `p.pre`; `Tests/Kernel/Codegen/Floor.lean` compiles `tileK16`. Phase 3 adds the
+  `proved` branch there too.
+* **Sharing and guards.** `C.share` works per statement, so a call under a statement `if` or in a loop body is
+  computed there (pinned: the OpenCL text of `guarded`, a call under `if` and one in a loop over `[0, n)`). Inside
+  one statement a call that is not `partial` may be computed ahead of a `?:` side or a right operand of `&&`/`||`,
+  which the eager obligation covers.
+* **`sub_floorIn_exact` not done** (optional): `LawfulRoundingROps` has no law that the model's `Int` cast is exact
+  for small integers (`toReal ((n : Int) : R) = n` for `|n| ≤ 2^p`); with it the lemma is Sterbenz
+  (`IEEE/Exact.lean`). Left for phase 4 if the AMR weights need it.
+
 **Phase 3 — launches.** `Plan.pre`, `Plan.test (proved)`, `whySemantics` message, `store` with `_hp`,
 `Code/Compiled/Family.runAtPre`, `runPre`, `runInPlacePre`, `runAtIn` with their `_eq` lemmas; `KernelOps.
 launchPre`/`launchNewPre` with defaults; `@[kernel_extern]` emits `X.hasPre_eq` and, when `preLoads` succeeds,

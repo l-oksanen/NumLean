@@ -339,6 +339,11 @@ inductive LibOp : List Ty → Ty → Type where
   | ibin (op : IVBin) {r : Rank} (s : Shape r) : LibOp [.iarr s, .iarr s] (.iarr s)
   /-- The array of zeros. -/
   | izero {r : Rank} (s : Shape r) : LibOp [] (.iarr s)
+  /-- `ROps.floorInt x` for a finite `x` with `0 ≤ ⌊x⌋ < 2^31`: a truncating conversion to `int` (`LibOp.Pre`). -/
+  | truncI32 : LibOp [.real] .int
+  /-- `ROps.floorInt x` for a finite `x` with `-2^31 ≤ ⌊x⌋ < 2^31`: a truncating conversion to `int` and a
+  correction by one for a negative non-integer (`LibOp.Pre`). -/
+  | floorI32 : LibOp [.real] .int
 
 /-- **The meaning of a library primitive**, in every model. -/
 def LibOp.spec : {args : List Ty} → {ret : Ty} → LibOp args ret → {R : Type} → [ROps R] →
@@ -368,6 +373,8 @@ def LibOp.spec : {args : List Ty} → {ret : Ty} → LibOp args ret → {R : Typ
   | _, _, .ibin op _, _, _, _, _, xs =>
     SmallTensor.ofFlat fun k => op.eval ((xs.1 : SmallTensor Int _).getFlat k) ((xs.2.1 : SmallTensor Int _).getFlat k)
   | _, _, .izero s, _, _, _, _, _ => (0 : SmallTensor Int s)
+  | _, _, .truncI32, _, _, _, _, xs => ROps.floorInt xs.1
+  | _, _, .floorI32, _, _, _, _, xs => ROps.floorInt xs.1
 
 /-- **The text that a backend prints for a call of a library primitive**: a template of `Codegen.primC`. The
 templates use the type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines. -/
@@ -392,13 +399,32 @@ def LibOp.tag : {args : List Ty} → {ret : Ty} → LibOp args ret → String
   | _, _, .iset _ => "#setd"
   | _, _, .ibin op _ => op.tag
   | _, _, .izero _ => "((I)0)"
+  | _, _, .truncI32 => "((I)(int)({0}))"
+  | _, _, .floorI32 => "#floor32"
 
 /-- **The condition under which the text of a library primitive computes its meaning** (`LibOp.tag` computes
-`LibOp.spec` for the argument values `xs` that satisfy it): `True` for every operation, whose text is right for
-every argument. A primitive that is the operation implies it from its own precondition (`Prim.lib_pre`). -/
-def LibOp.Pre {args : List Ty} {ret : Ty} (_op : LibOp args ret) {R : Type} [ROps R]
-    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (_xs : Env R args) : Prop :=
-  True
+`LibOp.spec` for the argument values `xs` that satisfy it). A primitive that is the operation implies it from its
+own precondition (`Prim.lib_pre`). It is `True` for every operation whose text is right for every argument, and
+for the conversions to `int`:
+
+* `truncI32`: `x` is finite and `0 ≤ ⌊x⌋ < 2^31`. Then `x ≥ 0` or `x = -0`, where truncation toward zero is the
+  floor, and `x < 2^31`, so the C conversion `(int)x` of a `double` or a `float` is defined (C11 6.3.1.4: undefined
+  only when the truncated value is not representable; in OpenCL C a cast rounds toward zero) and is `⌊x⌋`;
+* `floorI32`: `x` is finite and `-2^31 ≤ ⌊x⌋ < 2^31`. Then `t = (int)x` (truncation) is in `[-2^31, 2^31)`,
+  `(T)t` is exact (`t` is `x` itself when `|x| ≥ 2^23`, at `float`), and `x < t` exactly when `x` is a negative
+  non-integer, where `⌊x⌋ = t - 1`.
+
+NaN, `±∞` and values out of range are undefined or implementation-defined in C: that is why the condition excludes
+them, and why a launch of a kernel that calls such a primitive needs a proof (`Kernel.CallsPre`). The conversion
+does not depend on the rounding mode (it truncates) nor on flushing subnormals (a subnormal truncates to `0`
+either way). -/
+def LibOp.Pre : {args : List Ty} → {ret : Ty} → LibOp args ret → {R : Type} → [ROps R] →
+    {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] → Env R args → Prop
+  | _, _, .truncI32, _, _, _, _, xs =>
+    ROps.IsFinite xs.1 ∧ 0 ≤ ROps.floorInt xs.1 ∧ ROps.floorInt xs.1 < 2 ^ 31
+  | _, _, .floorI32, _, _, _, _, xs =>
+    ROps.IsFinite xs.1 ∧ -2 ^ 31 ≤ ROps.floorInt xs.1 ∧ ROps.floorInt xs.1 < 2 ^ 31
+  | _, _, _, _, _, _, _, _ => True
 
 /-- `spec` is the meaning of the library primitive `op`, in every model. -/
 def LibOp.Means {args : List Ty} {ret : Ty} (op : LibOp args ret)
@@ -476,13 +502,16 @@ def Prim.tag {args : List Ty} {ret : Ty} (f : Prim args ret) : String :=
 /-- The primitive is one of NumLean's library, which a backend prints. -/
 def Prim.isLib {args : List Ty} {ret : Ty} (f : Prim args ret) : Bool := f.lib.isSome
 
-/-- The primitive of a library operation: its meaning is the operation's. -/
-def Prim.ofLib {args : List Ty} {ret : Ty} (name : String) (op : LibOp args ret) : Prim args ret where
+/-- The primitive of a library operation whose text is right for every argument (`hpre`: its `LibOp.Pre` always
+holds): its meaning is the operation's, without a precondition. -/
+def Prim.ofLib {args : List Ty} {ret : Ty} (name : String) (op : LibOp args ret)
+    (hpre : ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (xs : Env R args),
+      op.Pre xs := by intros; trivial) : Prim args ret where
   name := name
   spec := op.spec
   lib := some op
   lib_spec := by intro o h; cases h; intro _ _ _ _ _; rfl
-  lib_pre := by intro o h; cases h; intros; trivial
+  lib_pre := by intro o h; cases h; intros; exact hpre _
 
 /-- Expressions of type `τ` over the signature `S` and the locals `Γ`. -/
 inductive Expr (S : Sig) (Γ : List Ty) : Ty → Type 2 where

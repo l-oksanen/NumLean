@@ -369,8 +369,9 @@ theorem Lemmas.expr_good_before {Γ : List Ty} (ρa : AEnv) {τ : Ty} (e : Expr 
   | vbin op a b iha ihb => intro F s g; simp only [exprSV] at g; exact iha F s (ihb _ _ g)
   | comp a k iha ihk => intro F s g; simp only [exprSV] at g; exact iha F s (ihk _ _ g)
   | @call args ret f xs ih =>
-    intro F s g; simp only [exprSV] at g
-    exact Lemmas.fold_good_before ν pos epos cx ρa F xs (fun j => ih j F) _ s g
+    intro F s g
+    cases ret <;> simp only [exprSV] at g <;>
+      exact Lemmas.fold_good_before ν pos epos cx ρa F xs (fun j => ih j F) _ s g
   | dot a b iha ihb => intro F s g; simp only [exprSV] at g; exact iha F s (ihb _ _ g)
 
 /-! ### Soundness -/
@@ -741,10 +742,28 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa k F _ g) hp.1
     exact ⟨⟨ha.1, hk.1⟩, trivial⟩
   | @call args ret f xs ih =>
-    intro F s hF g hp; simp only [exprSV] at g ⊢
-    have h := Lemmas.fold_sound ν pos epos cx c ρa ρ F xs
-      (fun j => Lemmas.expr_good_before ν pos epos cx ρa (xs j) F) (fun j s g => (ih j F s hF g (hp.1 j)).1) _ s g
-    exact ⟨fun j => h j (List.mem_finRange j), Lemmas.ValOK.none ν c ρ ret _⟩
+    intro F s hF g hp
+    have loads (g : ((List.finRange _).foldl (fun s j => (exprSV cx ρa (xs j) F s).2) s).Good ν pos epos) :
+        ∀ j, (xs j).GLoads cx.lz (fun {_} b i => c.InBuf b i) c ρ := by
+      have h := Lemmas.fold_sound ν pos epos cx c ρa ρ F xs
+        (fun j => Lemmas.expr_good_before ν pos epos cx ρa (xs j) F) (fun j s g => (ih j F s hF g (hp.1 j)).1) _ s g
+      exact fun j => h j (List.mem_finRange j)
+    cases ret
+    case int =>
+      -- the range of the result without knowing the arguments, sound under the precondition of the call
+      simp only [exprSV] at g ⊢
+      refine ⟨loads g, fun w hw => ?_⟩
+      rw [Lemmas.sv?_ofSV] at hw
+      have hr := f.range_sound (fun i => (xs i).eval c ρ) (fun _ => none) (fun _ => Range.Lemmas.InR.none _ _) hp.2
+      cases hrange : f.range (fun _ => none) with
+      | none => simp [hrange, callSV] at hw
+      | some r =>
+        simp only [hrange, callSV, Option.some.injEq] at hw
+        subst hw
+        rw [hrange] at hr
+        exact Lemmas.holds_range ν (by rw [Lemmas.SPoly.eval_const]; exact hr.1)
+          (by rw [Lemmas.SPoly.eval_const]; exact hr.2)
+    all_goals simp only [exprSV] at g ⊢; exact ⟨loads g, Lemmas.ValOK.none ν c ρ _ _⟩
   | dot a b iha ihb =>
     intro F s hF g hp; simp only [exprSV] at g ⊢
     have hb := ihb F _ hF g hp.2

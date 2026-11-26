@@ -244,6 +244,8 @@ def testText (p : Plan) (K : String) : String :=
   let grid := match p.grid with
     | none => "none"
     | some r => s!"(some {r})"
+  -- a kernel with a call of a primitive with a precondition: the semantics (the first test of `Plan.test`)
+  if p.pre then "fun params ins gdims m => NumLean.KernelLang.Host.Verdict.semantics" else
   let head := s!"fun params ins gdims m =>\n  if NumLean.KernelLang.Host.gridOK {grid} gdims && " ++
     s!"NumLean.KernelLang.Host.storesOK (NumLean.KernelLang.Kernel.sig {K}).bufs ins then\n"
   testBody p (TestText.Acc.generic K) "NumLean.KernelLang.axesSize gdims" head
@@ -269,6 +271,8 @@ def testTextP (p : Plan) (isInt : List Bool) (nbufs rank : Nat) : String :=
   let ns := String.join ((List.range nbufs).map fun j => s!" n{j}")
   let gs := String.join ((List.range rank).map fun j => s!" g{j}")
   let head := s!"fun{ps}{ns}{gs} m =>\n"
+  -- a kernel with a call of a primitive with a precondition: the semantics (the first test of `Plan.test`)
+  if p.pre then head ++ "  NumLean.KernelLang.Host.Verdict.semantics" else
   testBody p (TestText.Acc.plain isInt rank) (groupsText rank) head ""
 
 end NumLean.KernelLang.Host

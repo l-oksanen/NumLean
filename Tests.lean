@@ -156,6 +156,7 @@ public import Tests.Kernel.Machine.InBounds
 public import Tests.Kernel.Machine.InBoundsOps
 public import Tests.Kernel.Machine.IntRange
 public import Tests.Kernel.Machine.Util
+public import Tests.Kernel.Codegen.Floor
 public import Tests.Kernel.Codegen.Kernels
 public import Tests.Kernel.Codegen.Text
 public import Tests.Kernel.Ring.TensorRingOps

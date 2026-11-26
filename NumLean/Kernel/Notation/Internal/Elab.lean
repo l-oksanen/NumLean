@@ -233,6 +233,18 @@ mutual
 of a numeral, and is otherwise only a hint: the caller checks the result). -/
 partial def elabExpr (sc : Scope) (stx : TSyntax `kexpr) (exp : Option MTy) : KM (Term × MTy) :=
   withRef stx do
+  -- `floorIn[lo, hi](x)`: the primitive `Lib.floorIn lo hi` (its parts: `floorIn [ lo , hi ] ( x )`)
+  if stx.raw.isOfKind ``kexprFloorIn then
+    unless stx.raw[0].getId == `floorIn do
+      Macro.throwErrorAt stx.raw[0] s!"'{stx.raw[0].getId}[…](…)': only floorIn takes Lean arguments in brackets, \
+        floorIn[lo, hi](x)"
+    let lo : Term := ⟨stx.raw[2]⟩
+    let hi : Term := ⟨stx.raw[4]⟩
+    let x' ← elabChecked sc ⟨stx.raw[7]⟩ .real
+    -- `Lib.floorIn` is defined after the notation: its name, resolved where the kernel is written
+    let floorIn := mkCIdent `NumLean.KernelLang.Lib.floorIn
+    return (← `((($floorIn ($lo : Int) ($hi : Int)).call ($x', PUnit.unit) :
+      NumLean.KernelLang.Expr _ _ NumLean.KernelLang.Ty.int)), .int)
   match stx with
   | `(kexpr| ($e)) => elabExpr sc e exp
   | `(kexpr| $x:ident) => do
@@ -762,6 +774,9 @@ added to the state. -/
 partial def anfSyn (stx : Syntax) : StateT (Array (TSyntax `kstmt)) KM Syntax := do
   match stx with
   | .node info kind args =>
+    -- `floorIn[lo, hi](x)`: only the real argument is an expression of the kernel (`lo`, `hi` are Lean terms)
+    if kind == ``kexprFloorIn then
+      return .node info kind (args.set! 7 (← anfSyn args[7]!))
     match (⟨stx⟩ : TSyntax `kexpr) with
     | `(kexpr| sum% $_:ident in [$_:num : $_], $_) => return stx
     | `(kexpr| vec% $_:ident in [$_:num : $_] => $_) => return stx

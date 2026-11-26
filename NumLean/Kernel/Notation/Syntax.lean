@@ -30,7 +30,10 @@ def horner : ElemKernel := kernel% (a : real) (m : int) [x, y] =>
   the output element of the work item.
 * Expressions: variables, `gid`, `len(x)`, `x[i]`, literals, `+ - * /`, `%` on ints, unary `-`, comparisons,
   `&& || !`, `sqrt exp log sin cos abs`, `min max`, `real(i)` (an integer as a real), `select(c, a, b)`, and
-  `↑(t)` for a Lean term `t : Int` computed when the kernel is built (a staging constant).
+  `↑(t)` for a Lean term `t : Int` computed when the kernel is built (a staging constant), and
+  `floorIn[lo, hi](x)`: the floor `⌊x⌋` of a real whose floor is in `[lo, hi)` (Lean terms `lo hi : Int`; the
+  primitive `Lib.floorIn lo hi`, one conversion in the compiled code, its range `[lo, hi - 1]` for the bound
+  analyses; a launch needs a proof that every call satisfies the precondition, `Kernel.CallsPre`).
 * Vectors: `vec(a, b, c)`, `v[k]`, `dot(u, v)`; arithmetic and the real functions act on every component, and a
   real next to a vector is broadcast (`2.0 * v`, `let mut s : real[d] := 0`). The dimension in `real[d]` is any
   Lean term of type `Nat`, also a variable of the definition around the kernel: `def k (d : Nat) := kernel% …`.
@@ -77,6 +80,10 @@ syntax:max kexpr:max noWs "[" kexpr,+ "]" : kexpr
 syntax krow := "[" kexpr,* "]"
 syntax:max "[" krow,* "]" : kexpr
 syntax:max "↑" "(" term ")" : kexpr
+/-- A call of a primitive with two Lean arguments known when the kernel is built: `floorIn[lo, hi](x)`, the floor
+of the real `x`, whose floor the caller proves to be in `[lo, hi)` (`Lib.floorIn lo hi`; `lo`, `hi` Lean terms of
+type `Int`). `floorIn` is the only such name. -/
+syntax:max (name := kexprFloorIn) atomic(ident noWs "[" term ", " term "]" noWs "(") kexpr ")" : kexpr
 syntax:max "sum% " ident " in " "[" num ":" term "]" ", " kexpr:66 : kexpr
 syntax:max "vec% " ident " in " "[" num ":" term "]" " => " kexpr : kexpr
 syntax:max "mat% " ident " in " "[" num ":" term "]" ", " ident " in " "[" num ":" term "]" " => " kexpr : kexpr
