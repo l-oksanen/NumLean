@@ -1,0 +1,382 @@
+# Primitives with preconditions and proof-carrying launches: `floorIn` (bare float → int in kernels)
+
+Plan, 2026-11-26, branch `plan/prim-preconditions` from `kernel-port` a27c8924. Motivation: SciLeanAMR
+`NUMLEAN_GAPS.md` item 20 (no real → int conversion), with items 21 (caller-supplied in-bounds proofs), 23, 28,
+32 for context. Line numbers refer to a27c8924.
+
+## Goal
+
+A kernel computes the cell of a point in block coordinates, `cell = ⌊ξ⌋`, `frac = ξ − cell`, `ξ ∈ [0, B)`, with
+**one bare conversion** in the generated code (`(int)x`: `cvttsd2si`/`vcvttpd2dq` on the host,
+`convert_int_rtz` semantics of a C cast in OpenCL), no clamp and no bisection. The integer range of `cell`
+(needed by `Kernel.bound` for machine integers and by `Kernel.boundsWhen` for unchecked loads) comes from a
+**precondition of the primitive**, and the precondition is discharged by **a proof the caller gives at the
+launch**, expressed over the inputs ("every point of `xs` is binned to a block that contains it").
+
+Performance first: the C text must be the conversion and nothing else; correctness rests on the proof.
+
+### Rejected alternatives
+
+* **Clamped LibOp `floorIntClamp lo hi`** (the wish in gap 20): sound for every input, but costs a `min`/`max`
+  per axis (four ops per point at `d = 2`, NaN handling on top) for a fact the caller has proved, and it hides
+  bugs: a point outside its block snaps to the boundary cell and gives a wrong stencil instead of a failed proof.
+* **Bisection floor from existing ops** (`select` on `ξ ≥ 8`, `≥ 4`, …): `log2 B` compare/selects per axis
+  (4 at `B = 16`), still needs `toReal` and a subtraction for `frac`; slower than one conversion and ugly.
+* **Host cell-index pass + `int` buffer** (today's workaround): 150–520 ns/point, 5–10× the G2P kernel
+  (`SciLeanAMR/ai/notes/m0_spike_g2p.md`), `d + 1` extra `Int32` of traffic per point, a range pass
+  (`AnyBuf.ofInt32Ranged`), and the kernel must recompute `ξ` with *exactly* the host's float expression by
+  convention. Does not cover the semi-Lagrangian backtrace (E2), whose points are made inside the kernel.
+* **A run-time check of the precondition per launch**: one pass over the inputs, which is what we avoid. It stays
+  available as a `Decidable` helper for tests.
+
+## Design
+
+### 1. `Prim` gains a precondition (`IR/Basic.lean:403`)
+
+```lean
+/-- The type of a precondition of a call: a predicate on the argument values, in every model. -/
+abbrev PrimPre (args : List Ty) : Type 1 :=
+  {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] → Env R args → Prop
+
+structure Prim (args : List Ty) (ret : Ty) : Type 2 where
+  name : String
+  spec : …                                            -- unchanged: total, defined for every argument
+  /-- The precondition of a call; `none` (the default) is `True`. An `Option`, so that "the kernel calls a
+  primitive with a precondition" is decided syntactically (`Kernel.hasPre`). -/
+  pre? : Option (PrimPre args) := none
+  range : … := fun _ => none                          -- unchanged
+  /-- The range rule is sound **under the precondition**. -/
+  range_sound : ∀ {R} [ROps R] {Rt} [SmallTensorOps R Rt] (v : (i : Fin args.length) → (args.get i).denote R)
+    (rs : (i : Fin args.length) → Option Range.Itv),
+    (∀ i, Range.InR (args.get i) (rs i) (v i)) → Prim.PreOf pre? (Env.ofFn args v) →
+      Range.InR ret (range rs) (spec (Env.ofFn args v)) := by intros; exact Range.Lemmas.InR.none _ _
+  lib : Option (LibOp args ret) := none
+  lib_spec : … := by …                                -- unchanged
+  /-- The precondition implies the library operation's (`LibOp.Pre`), under which its text is trusted. -/
+  lib_pre : ∀ op, lib = some op → ∀ {R} [ROps R] {Rt} [SmallTensorOps R Rt] (xs : Env R args),
+      Prim.PreOf pre? xs → op.Pre xs := by intro op h; cases h <;> intros <;> trivial
+
+def Prim.PreOf (p : Option (PrimPre args)) (xs : Env R args) : Prop := match p with | none => True | some q => q xs
+def Prim.Pre (f : Prim args ret) (xs : Env R args) : Prop := Prim.PreOf f.pre? xs
+```
+
+**The semantics stays total** (`IR/Eval.lean:247`, `Machine/Int.lean:123` unchanged): a call whose precondition
+fails still has the value `f.spec xs` in the reference, the interpreter and every proof about kernels. Only the
+*compiled* code is promised to agree, and only under the precondition. Nothing about `Expr.eval` changes, so
+`WP`/`vcgen`, `OfFn`, the `Lib/` proofs are untouched.
+
+`LibOp` (closed, `IR/Basic.lean:297`) gains `LibOp.Pre : LibOp args ret → Env R args → Prop`, `True` for every
+existing operation. It is the condition under which the **trusted text** computes `LibOp.spec`; `Prim.lib_pre`
+makes it impossible to build a `Prim` with `lib := some .truncI32` and a weaker precondition (no text a user
+writes reaches compiled code today, `IR/Basic.lean:176-185`; after this change no *unjustified call* of a
+library text does either).
+
+### 2. The launch obligation: `Kernel.CallsPre`
+
+New file `Machine/CallsPre.lean` (next to `GuardedLoads.lean`, same shape):
+
+```lean
+/-- Every call that the evaluation of `e` performs satisfies its precondition. Every call of the tree counts,
+both sides of a `select`, `&&`, `||` (eager, as `Expr.Loads`). -/
+def Expr.CallsPre (c : Ctx R S) (ρ : Env R Γ) : {τ : Ty} → Expr S Γ τ → Prop
+  | _, .call f xs => (∀ j, (xs j).CallsPre c ρ) ∧ f.Pre (Env.ofFn _ fun i => (xs i).eval c ρ)
+  | …                                                 -- structural, as `Expr.GLoads false`
+/-- Along the run: the taken branch of an `if`, every iteration of a loop (as `Stmt.GLoads`). -/
+def Stmt.CallsPre (c : Ctx R S) : {Γ : List Ty} → Stmt S Γ → Env R Γ → Prop
+def Prog.CallsPre (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g : Nat) … : Prop                                -- every work item of every step of group `g`
+/-- **The launch obligation of a kernel**: every call of every work item of every group of the launch satisfies
+its precondition. -/
+def Kernel.CallsPre (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) : Prop :=
+  ∀ g < axesSize gdims, k.body.CallsPre k.lsize gdims params bufs g () k.initState
+```
+
+Signature deliberately parallel to `Prog.GuardedLoadsInBounds` (`Machine/InBounds.lean:814`) and to the
+`runAtIn` wished in gap 21. Syntactic side: `Expr/Stmt/Body/Prog.prePrims : List String` (as `userPrims`,
+`IR/Basic.lean:609-640`), `Kernel.hasPre k := !k.body.prePrims.isEmpty`, and
+
+```lean
+theorem Kernel.Lemmas.callsPre_of_hasPre (k : Kernel) (h : k.hasPre = false) : k.CallsPre params bufs gdims
+theorem ElemKernel.Lemmas.callsPre_toKernel (k : ElemKernel out)
+    (h : ∀ i < n, k.body.CallsPre (ctx params bufs i) ()) : k.toKernel.CallsPre params bufs [n]
+```
+
+**Eager, not lazy** (decision 3): the bound analysis bounds both sides of a `select` and the machine semantics
+evaluates both, so the soundness proofs need the precondition at every call of an evaluated expression. A call
+the caller cannot justify for every input goes under a statement `if` (whose untaken branch does not count),
+not a `select`. AMR's "point outside the grid" (`pb = -1`) is exactly that: `if pb ≥ 0 then …`.
+
+### 3. The bounds analyses under preconditions
+
+* `Kernel.bound`/`boundAt` (`Machine/Bound.lean:245` `callBound`, `:294`, `:341`): **no change in the
+  analysis**. Soundness changes: `Bound.Lemmas.callBound_sound` (`Machine/Internal/BoundExpr.lean:103`) takes
+  `f.Pre …` of the argument values, and the induction up to `Kernel.Lemmas.evalGroupW_eq_evalGroup`,
+  `storesW_eq_stores`, `…_of_bound`, `…_of_boundIn`, `…_of_boundAt`, `…_of_widthAt`
+  (`Machine/BoundLemmas.lean:56-130`) gains the hypothesis `(hp : k.CallsPre params bufs gdims)` (per group:
+  `k.body.CallsPre … g …`). On the machine the argument values are the exact ones (induction hypothesis), so the
+  precondition transfers from `eval` to `evalW`.
+* `Kernel.boundsWhen` (`Machine/InBounds.lean:613`): today the result of an integer primitive has no bounds. New:
+  a call whose rule gives a range without knowing the arguments, `f.range (fun _ => none) = some ⟨lo, hi⟩`, has
+  the constant bounds `[lo, hi]` (`SV` with `lo := [.const lo]`, `hi := [.const hi]`). That is what puts
+  `tile[base + cell * s + …]` on the unchecked path. Soundness (`Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen`,
+  `storesInBounds_of_boundsWhen`, `Machine/InBoundsLemmas.lean`) gains `hp`. This also covers today's arg-free
+  ranges (`izero`, `int(u)`), a small win independent of preconditions.
+
+For a kernel without preconditioned calls the callers get `hp` from the plan (`Plan.pre = false`, §5) through
+`callsPre_of_hasPre`, never by reducing a kernel term during elaboration.
+
+### 4. The new library operations and the primitive `floorIn`
+
+Two `LibOp`s (`IR/Basic.lean:297`), **one meaning**: the exact floor `ROps.floorInt` (`Scalar/ROps.lean:51`,
+already in every model, `0` for NaN/±∞, `LawfulRoundingROps.floorInt_eq`, `Rounding/Scalar.lean:145`).
+
+| op | `spec` | `Pre` (trusted text condition) | tag (both dialects) |
+|---|---|---|---|
+| `truncI32 : LibOp [.real] .int` | `ROps.floorInt x` | `IsFinite x ∧ 0 ≤ floorInt x ∧ floorInt x < 2^31` | `((I)(int)({0}))` |
+| `floorI32 : LibOp [.real] .int` | `ROps.floorInt x` | `IsFinite x ∧ -2^31 ≤ floorInt x ∧ floorInt x < 2^31` | `((I)(int)({0}) - (I)(({0}) < (T)(int)({0})))` |
+
+* **Why the text is right under `Pre`, at `Float32`/`Float64`** (the trust statement, added to the "Trusted base"
+  paragraph of `Codegen/Lower.lean:74-80` next to `fma`/`tanh`): `x` is finite; `0 ≤ ⌊x⌋` gives `x ≥ 0` or
+  `x = -0`, where truncation toward zero is the floor; `⌊x⌋ < 2^31` gives `x < 2^31`, so the C conversion
+  `double/float → int` is defined (C11 6.3.1.4: UB only when the truncated value is not representable; in
+  OpenCL C a cast is round-toward-zero, out-of-range implementation-defined). `floorI32`: `t = trunc x` is in
+  `[-2^31, 2^31)`, `(T)t` is exact, and `x < t` iff `x` is negative and not an integer, where `⌊x⌋ = t − 1`.
+  NaN, ±∞ and out-of-range values are UB/implementation-defined in C, which is why `Pre` excludes them and why
+  the launch needs the proof.
+* **`(int)` then widen, not `(I)` directly**: the host runs every launch with 64-bit integers
+  (`Verdict.to64`, `Host/Compiled.lean:22-27`). `(int64_t)x` on doubles has no packed form below AVX-512DQ;
+  `(int32_t)x` is `vcvttpd2dq`/`vcvttps2dq` (AVX), then a sign extension. The `Pre` bound `2^31` is what allows
+  the 32-bit conversion at every width.
+* The template mentions `{0}` up to three times (as `isNaN`, `IR/Basic.lean:371`); `Codegen.primC`
+  (`Codegen/Lower.lean:238`) substitutes the argument expression; `Codegen/Share.lean` binds a non-atomic argument
+  to a temporary first. Phase 2 checks the text of a call on a non-atomic argument.
+* **No Lean trusted site** is added (`scripts/check_trusted.py` counts `unsafe`/`implemented_by`/`extern`/
+  `lcProof`; a `LibOp` text is trusted through `Codegen/Lower.lean`'s list), so `scripts/trusted_allowlist.txt`
+  is unchanged. The trust statement goes into the `Lower.lean` paragraph and the `LibOp.Pre` docstring.
+
+The primitive (`Lib/Floor.lean`, new, pattern of `Lib/Prim.lean`):
+
+```lean
+/-- `floorIn lo hi x`: the floor `⌊x⌋` of a real whose floor the caller proves to be in `[lo, hi)`. The
+compiled code is one truncating conversion (`lo ≥ 0`) or a conversion and a correction (`lo < 0`). Outside
+`-2^31 ≤ lo`, `hi ≤ 2^31` no backend prints it (the kernel runs the semantics). -/
+def Lib.floorIn (lo hi : Int) : Prim [.real] .int where
+  name := "floorIn"
+  spec xs := ROps.floorInt xs.1
+  pre? := some fun xs => ROps.IsFinite xs.1 ∧ lo ≤ ROps.floorInt xs.1 ∧ ROps.floorInt xs.1 < hi
+  range _ := some ⟨lo, hi - 1⟩                         -- a literal interval: usable by both analyses
+  range_sound := …                                     -- from the precondition, `omega`
+  lib := if -2^31 ≤ lo ∧ hi ≤ 2^31 then some (if 0 ≤ lo then .truncI32 else .floorI32) else none
+  lib_pre := …                                         -- `omega` per branch
+```
+
+The user's request "`truncToInt` with `0 ≤ x < 2^k`" is `floorIn 0 (2^k)`: its meaning is the floor, and its text
+is the truncation, because the two agree under the precondition. The precondition is stated in `ROps`
+vocabulary (`IsFinite`, `floorInt`), so it means something at every model; the bridges to `toReal` are lemmas:
+
+```lean
+theorem Lib.Lemmas.floorIn_pre_of_mem [ToReal R] [LawfulRoundingROps R] {x : R} (hx : ROps.IsFinite x)
+    (h0 : (lo : ℝ) ≤ toReal x) (h1 : toReal x < hi) : (Lib.floorIn lo hi).Pre (x, ())
+theorem Lib.Lemmas.floorIn_pre_real {x : ℝ} : (Lib.floorIn lo hi).Pre (x, ()) ↔ (lo : ℝ) ≤ x ∧ x < hi
+```
+
+So the user proves facts about `toReal` of the float values the kernel computes (generic `R` with
+`LawfulRoundingROps`, which covers `Float32`/`Float64`), or about exact reals at `ℝ`.
+
+`frac = ξ − toReal(cell)` needs nothing new (`Expr.toReal`); it is exact on floats for `ξ ∈ [0, 2^31)` (Sterbenz
+for `ξ ≥ 1`, `cell = 0` below), a lemma for the AMR weights (`Lib.Lemmas.sub_floorIn_exact`, phase 2, optional).
+
+At the call site (`kernel%`): prims are looked up by name, including Lean terms in scope
+(`Notation/Internal/Expand.lean:340-368`), so `let cellOf := Lib.floorIn 0 B` in Lean and `cellOf(ξ)` in the
+body works today; phase 2 adds the sugar `floorIn[lo, hi](ξ)` with Lean terms in brackets (as `real[d]`).
+
+### 5. Launches: who supplies `Kernel.CallsPre`
+
+**The plan records it** (`Host/Test.lean:93`): `Plan.pre : Bool := k.hasPre`. `Plan.test` (`:274`) gains
+`(proved : Bool := false)`: a kernel with `pre = true` launched without a proof gets `.semantics`, and
+`Plan.whySemantics` (`:300`) names the reason ("the kernel calls primitives with preconditions (`floorIn`);
+launch it with `runAtPre`/`runPre` and a proof of `Kernel.CallsPre`"). `Host.Lemmas.test_sound`
+(`Host/TestLemmas.lean:74`) gains the conclusion `proved = false → k.CallsPre …` from `pre = false`.
+
+**The trusted declaration takes the proof in its type** (decision 5): `Host.Compiled.store`
+(`Host/Compiled.lean:335`) gains `(_hp : c.k.CallsPre params (Ins.views _ ins) gdims)` (erased), and its
+assumption gains item (6): "every call of a primitive with a precondition satisfies it". `storeCall`, `runAt`,
+`runInPlace`, `runBy` (`:358-405`) produce it from the verdict (`match h : … with`) by `test_sound`.
+
+**New entries** (no-proof entries unchanged; existing call sites and `@[kernel_extern]` output unchanged):
+
+```lean
+-- Host/Compiled.lean, Host/Family.lean (Code.*), Family.*: the same test with `proved := true`
+def Code.runAtPre (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (o : Nat) {m : Nat} (init : Tensor R (Fin m)) (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    Tensor R (Fin m)
+def Code.runPre (c : Code k R) … (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Tensor R (Fin m)
+def Code.runInPlacePre …                              -- `runInPlace` + `hp`
+-- gap 21: the caller's in-bounds proofs replace the test's `all_in` decision
+def Code.runAtIn (c : Code k R) (params) (ins) (gdims) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims)
+    (hl : ∀ g < axesSize gdims, k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views _ ins) g () k.initState)
+    (hs : ∀ g < axesSize gdims, k.body.StoresInBounds k.ssize (Host.osizes o m) k.lsize gdims params
+      (Ins.views _ ins) g () k.initState) : Tensor R (Fin m)
+```
+
+Each is logically `Kernel.evalTensorAt`/`Kernel.run` (lemmas `runAtPre_eq` etc. in `Host/FamilyLemmas.lean`).
+For a pre-free kernel `runAtIn` takes `hp := Kernel.Lemmas.callsPre_of_hasPre k h` with `h` from
+`@[kernel_extern]` (it emits `X.hasPre_eq : X.hasPre = false` by `decide` once, like `test0_eq`).
+
+**Gap 21 fits the same mechanism** for its launch entry: `runAtIn` is "the caller supplies the proof the
+analysis could not find", and items 21a–f are all cases where `Prog.GuardedLoadsInBounds` holds but
+`boundsWhen` does not see it. The *analysis* improvements of gap 21 (monotone CSR pointers, facts across
+assignments, negated `select` conditions) and gap 28 (`iset` ranges) stay separate items: they reduce how often a
+proof is needed. Gap 23 (`Independent`) is already a caller proof. Gap 32 is orthogonal.
+
+**Device** (`KernelOps`, `Run/Tensor.lean:407`): new methods `launchPre`, `launchNewPre` with `hp`, defaulting to
+`launch`/`launchNew` (which, for a kernel with `hasPre`, must not run compiled code: the interpreter instance is
+fine as is; NumLeanOpenCL's instance checks `k.hasPre` once per cached kernel and falls back to the semantics
+with a message). NumLeanOpenCL then overrides `launchPre` to run its compiled text: a follow-up there, listed
+under risks; NumLean's part is the methods, the defaults and the pinned OpenCL text.
+
+### 6. From a proof about points to the launch obligation
+
+Two routes, both ending in `hp : k.CallsPre …`:
+
+* **The argument is a load** ("every value of the real buffer `xs` lies in `[0, B)`"): `Kernel.preLoads k :
+  Option (List PreLoad)` (each preconditioned call's argument is `load b _` of a real input; `PreLoad` = buffer
+  number and the predicate), and
+
+  ```lean
+  theorem Kernel.Lemmas.callsPre_of_preLoads (h : k.preLoads = some ls)
+      (hb : ∀ l ∈ ls, ∀ j : Int, l.pre ((bufs.get l.b).read j)) : k.CallsPre params bufs gdims
+  ```
+  `@[kernel_extern]` emits `X.callsPre_of_loads` with `h` proved once and the conditions spelled out per buffer.
+  A read outside the buffer is `0`, so the condition includes `pre 0` (true for `floorIn lo hi` with
+  `lo ≤ 0 < hi`). For `xs : R^[m, d]` as `AnyBuf.ofTensor xs`, `(AnyBuf.ofTensor xs).view.read (i * d + a) =
+  xs[i, a]` turns "`∀ i a, 0 ≤ toReal xs[i, a] < B`" into `hb` (one lemma, phase 3).
+* **The argument is computed in the kernel** (AMR: `ξ = (x − org) · h0inv · 2^ℓ − blockOrigin` from loads
+  of `xs`, the block tables and parameters): a per-kernel lemma, written once by the kernel's author, by
+  `ElemKernel.Lemmas.callsPre_toKernel` and unfolding the body (`simp [Expr.CallsPre, Expr.eval]`) or `vcgen`:
+
+  ```lean
+  theorem g2pTile1.callsPre (h : ∀ p < n, ∀ a < d, 0 ≤ ⌊toReal (xiOf xs tabs p a)⌋ ∧ ⌊toReal (xiOf …)⌋ < B) :
+      (g2pTile1 d).toKernel.CallsPre params bufs [n]
+  ```
+  where `xiOf` is the Lean function with the kernel's float expression. SciLeanAMR's binning then states its
+  result as exactly this fact (the block of `p` is the one whose `ξ` lies in `[0, B)`, computed by `xiOf`): the
+  spike's convention "recompute with exactly the host's float expression" becomes a theorem. Phase 4's bench
+  kernel is the worked example and measures the proof effort.
+
+## Soundness: what is proved and what is trusted
+
+Proved (no new axiom, no new trusted Lean site):
+
+* the bound analyses are sound under preconditions: `evalGroupW_eq_evalGroup*`, `storesW_eq_stores*` with `hp`;
+  the in-bounds analysis with call ranges, with `hp`;
+* every launch is logically the reference (`runAtPre_eq`, `runPre_eq`, `runAtIn_eq`, …; unchanged for the old
+  entries), and `store` is reached only with a proof of `Kernel.CallsPre` (from the plan or from the caller);
+* `Lib.floorIn`'s `range_sound`, `lib_pre`, `lib_spec`; the `toReal` bridges.
+
+Trusted, as for `fma`/`tanh`: the text of `truncI32` and `floorI32` computes `ROps.floorInt x` at `Float32`/
+`Float64` whenever `LibOp.Pre` holds; `Host.Compiled.store`'s assumption with item (6). The C compiler under
+the existing flags (`-ffp-contract=off`, `Dialect.hostGuards`); the conversion is unaffected by rounding mode
+(truncation is not the current rounding mode) and by FTZ (a subnormal truncates to `0` either way).
+
+## Phases
+
+The rule for this plan's numeric code: kernels, no flat loops; every benchmark has a budget, and the
+re-baseline rule of NumLean plans applies to all of them from the start (rerun once; compare with the previous
+phase head and the IR; not caused by the phase → limit = measured ratio rounded up to one decimal, listed under
+"Budgets re-baselined"; caused by the phase → ordinary fix step). No decision stops for budgets.
+
+**Phase 1 — IR and obligation.** `PrimPre`, `Prim.pre?`, `range_sound` under `pre`, `lib_pre`, `LibOp.Pre`
+(`True` everywhere); the 8 explicit `range_sound` proofs (`Lib/UInt.lean:90,99`, `Lib/IVec.lean` ×5,
+`IR/Basic.lean:514` `izero`) gain one `intro`. `Machine/CallsPre.lean`: `Expr/Stmt/Prog/Kernel.CallsPre`,
+`prePrims`, `hasPre`, `callsPre_of_hasPre`, `ElemKernel.Lemmas.callsPre_toKernel`. Thread `hp` through
+`Machine/Internal/Bound*.lean`, `InBounds*` and their callers (`Host/TestLemmas.lean`).
+*Exit*: `lake build`, `lake test` green; pinned texts (`Tests/Kernel/Codegen/Text.lean`) byte-identical; a test
+that `(Plan.of k).pre = false` for every compiled kernel of the library (`Kernel/Host/Lib/`); no new
+`sorry`/axiom (`Tests/Kernel/Host/Axioms.lean`); `scripts/check_trusted.py` passes unchanged.
+
+**Phase 2 — `floorIn`.** `LibOp.truncI32`, `floorI32` (spec, tag, `Pre`, trust paragraph in `Lower.lean`),
+`Lib/Floor.lean` with `Lib.floorIn`, the `toReal` bridges, the optional `sub_floorIn_exact`; `kernel%` sugar
+`floorIn[lo, hi](x)`; `Kernel.boundsWhen` uses argument-free call ranges.
+*Exit*: text tests (host C and OpenCL) for `floorIn 0 16` and `floorIn (-1024) 1024` on an atomic and on a
+non-atomic argument: exactly one conversion per call, no `rmin`/`rmax`/`imin`/`imax`/`?:` around it; a kernel
+`out[gid] := tile[floorIn 0 B (xs[gid] * s)]` has `Kernel.bound ≠ none`, `boundsWhen true` without a condition
+on `tile`'s size beyond `B ≤ size`, and its launch verdict (before `to64`) is `.i32In`.
+
+**Phase 3 — launches.** `Plan.pre`, `Plan.test (proved)`, `whySemantics` message, `store` with `_hp`,
+`Code/Compiled/Family.runAtPre`, `runPre`, `runInPlacePre`, `runAtIn` with their `_eq` lemmas; `KernelOps.
+launchPre`/`launchNewPre` with defaults; `@[kernel_extern]` emits `X.hasPre_eq` and, when `preLoads` succeeds,
+`X.callsPre_of_loads`; `Kernel.preLoads`, `callsPre_of_preLoads`, the `AnyBuf.ofTensor` read lemma.
+*Exit* (`Tests/Kernel/Host/Floor.lean`): semantics = compiled **bit for bit** at `Float32` and `Float64` under
+the precondition, inputs including `0`, `-0`, exact integers, `B − ulp`, subnormals, `2^31 − ulp` (`floorIn 0
+(2^31)`), and for `floorI32` `−0.5`, `−1`, `−1 + ulp`, `−2^31`; a launch of a preconditioned kernel through
+`runAt` stops with the new message (`SemanticsStop` pattern) and runs the interpreter under
+`NUMLEAN_ALLOW_SEMANTICS=1`; `runAtIn` on one of gap 21's repros (`csrBad`) runs `i64In`.
+
+**Phase 4 — G2P micro-bench** (`Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, `lake exe cellIndexBenchmark`,
+one thread, `taskset`, best of 5, `Float64`, `d = 2, 3`, `B = 8, 16`, 2^20 points uniformly in one padded tile
+grid, linear weights, `2^d` tile reads per point). Variants, same kernel body otherwise:
+(a) `floorIn 0 B` on `ξ` computed in the kernel, launched with `runPre` and the worked-example proof (§6);
+(b) clamped: `floorIn 0 B (rmax(0, rmin(ξ, B − ½)))` (provable for finite inputs; the cost of a clamp);
+(c) today's path: a host cell-index pass into `Int32` (`AnyBuf.ofInt32Ranged`) + the kernel reading cells;
+(d) the kernel of (c) alone (lower bound).
+*Budgets*: (a) ≤ 1.15 × (d); (a) ≤ 0.25 × (c) total; (a) ≤ 1.02 × (b) (a clamp must not win; the gain is
+reported, not gated: `min`/`max` may vanish in vector code). *Exit*: the numbers in this note, the C text of (a)
+checked (one `(int)` per axis, no clamp), the worked-example `CallsPre` proof under 100 lines (else a follow-up
+item for an analysis of computed arguments is filed in `ai/notes/open_gaps.md`).
+
+**Phase 5 — notes.** `NumLean/README.md` kernel section (preconditions, `runAtPre`, `runAtIn`), `AGENTS.md`
+trusted-code paragraph (item 6), `kernel_port_plan.md` "what is open", reply in SciLeanAMR's gaps 20/21
+(read-only from here: a note for Tomáš, not an edit).
+
+**What changes for existing kernels**: nothing observable. `pre?` defaults to `none`, `lib_pre` has a default
+proof, `Plan.pre = false`, texts are identical, the no-proof launches keep their signatures. Churn: one `intro`
+in 8 proofs, one hypothesis on the bound/in-bounds soundness theorems and their callers, one erased argument of
+`store`.
+
+## Open decisions for Tomáš
+
+1. **One meaning (`floorInt`) with two texts, vs a separate `truncToInt` meaning.** Recommend `floorIn lo hi`
+   with the floor as spec: no new scalar function, gap 20's wished spec, and `trunc` is an implementation detail
+   valid under the precondition.
+2. **Bounds as Lean literals in the primitive vs run-time `int` arguments.** Recommend literals now: both
+   analyses consume literal intervals (`callBound`, `Machine/Bound.lean:245`), and AMR's `B` is the static
+   largest resolution. A run-time `hi` (`Prim [.real, .int] .int`, range from the argument's interval) only
+   helps `boundAt`; later if a kernel needs it.
+3. **Eager obligation (every call of an evaluated expression) vs lazy (selected side only).** Recommend eager:
+   the bound proofs need it, and a statement `if` covers guarded calls. Lazy needs a refactor of
+   `BoundExpr`'s induction for little gain.
+4. **Separate proof-taking entries vs an auto-param argument on the existing ones.** Recommend separate entries;
+   the no-proof entries run the semantics (with a message) for a kernel with preconditions. An auto-param
+   would make every launch reduce `hasPre` of its kernel during elaboration, and fails for families
+   (`fam : Nat → Kernel`) with a variable member.
+5. **`store` takes `CallsPre` in its type vs a prose item (6) only.** Recommend the type: the failure mode of a
+   future entry that forgets the check is UB in compiled code, and the argument is erased.
+6. **`floorI32` (negative `lo`) in v1.** Recommend yes: one compare and one subtraction, needed by the
+   backtrace (E2) and ghost cells; same trust argument.
+7. **`CallsPre` as its own definition vs generalising `Expr.GLoads` to an event predicate (loads and calls).**
+   Recommend its own (~80 lines, same shape); a merged form would reopen the in-bounds proofs for no gain.
+8. **Device**: `KernelOps.launchPre`/`launchNewPre` with defaults now, NumLeanOpenCL's compiled override as a
+   follow-up there. Recommend yes.
+
+## Risks
+
+* **Proof threading.** The new hypothesis runs through `Machine/Internal/Bound*.lean` and `InBounds*`; the risk is
+  places where the induction evaluates a call without the call being "performed" in `CallsPre`'s sense
+  (vector loads, `gaxis`, loop bounds). Mitigation: phase 1 is only this; eager semantics keeps the two aligned.
+* **Default tactic of `lib_pre`** must close for every existing `Prim` literal (`cases h <;> trivial` needs
+  `LibOp.Pre` to reduce); if not, `Prim.ofLib` and the `Lib/` definitions get explicit proofs.
+* **Vectorisation**: clang/GCC must vectorise `(int64_t)(int32_t)x` in the element loop at `-mfma`; checked in the
+  IR/asm of phase 4. If the 64-bit index type defeats it, print the conversion into an `int` temporary first.
+* **`Codegen/Share.lean` must not hoist a preconditioned call out of a statement `if` or out of a loop body**
+  (it keeps loads under guards today, `Lower.lean:57`); a test in phase 2.
+* **AMR proof effort** for computed arguments is unknown until the worked example (phase 4 exit, 100 lines).
+* **NumLeanOpenCL**: until its `launch` checks `hasPre`, a preconditioned kernel must not reach its compiled path;
+  the NumLean side refuses nothing on the device by itself. Coordinate before SciLeanAMR uses it on a device.
+
+## Size
+
+About 1300 lines of Lean (phase 1 ~450 with proofs, phase 2 ~250, phase 3 ~350, phase 4 ~250 incl. the bench)
+and a few in `Host/Attr.lean`. Four to six agent days; phase 1 carries most of the proof risk.
