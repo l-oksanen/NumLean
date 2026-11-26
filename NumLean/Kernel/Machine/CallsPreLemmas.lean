@@ -52,6 +52,16 @@ theorem Stmt.Lemmas.callsPre_of_prePrims (c : Ctx R S) {Γ : List Ty} (s : Stmt 
     s.prePrims = [] → ∀ ρ : Env R Γ, s.CallsPre c ρ :=
   Stmt.Internal.callsPre_of_prePrims c s
 
+/-- **A staged loop** (`Stmt.seqOf`, the statement of `for% a in [0:d] do …`) satisfies its obligation in every
+run when each of its statements does in every state: the per-kernel proofs of a launch obligation unfold a staged
+loop by this, with `List.mem_ofFn` for its statements. -/
+theorem Stmt.Lemmas.callsPre_seqOf (c : Ctx R S) {Γ : List Ty} :
+    ∀ ss : List (Stmt S Γ), (∀ s ∈ ss, ∀ ρ : Env R Γ, s.CallsPre c ρ) → ∀ ρ : Env R Γ, (Stmt.seqOf ss).CallsPre c ρ
+  | [], _, _ => trivial
+  | [s], h, ρ => h s (by simp) ρ
+  | s :: t :: ss, h, ρ =>
+    ⟨h s (by simp) ρ, Stmt.Lemmas.callsPre_seqOf c (t :: ss) (fun s' hs' => h s' (by simp [hs'])) _⟩
+
 /-- A body that calls no primitive with a precondition satisfies its obligation in every run. -/
 theorem Body.Lemmas.callsPre_of_prePrims (c : Ctx R S) {Γ : List Ty} {τ : Ty} (b : Body S Γ τ) :
     b.prePrims = [] → ∀ ρ : Env R Γ, b.CallsPre c ρ := by

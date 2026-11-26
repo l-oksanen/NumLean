@@ -452,6 +452,49 @@ reported, not gated: `min`/`max` may vanish in vector code). *Exit*: the numbers
 checked (one `(int)` per axis, no clamp), the worked-example `CallsPre` proof under 100 lines (else a follow-up
 item for an analysis of computed arguments is filed in `ai/notes/open_gaps.md`).
 
+*Findings (Phase 4, 2026-11-26).* `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, `lake build cellIndexBenchmark &&
+taskset -c 4 .lake/build/bin/cellIndexBenchmark` (i7-1280P, one P-core, best of 5 loops of 3 launches, `Float64`,
+2^20 points uniformly in `[0, B)^d`, the tile `(B + 1)^d`, `ξ = (x − org) · hinv`, `x` a `Float64^[n, d]`). The four
+kernels are `g2pA d B` (a), `g2pB d B` (b), `g2pC d B` (c, d), the same body but the cell; every launch runs the C
+without bounds tests (verdict `.i32In`, run as `.i64In`), and (a), (b), (c) agree bit for bit. ns per point
+(second run; the first within 5 %):
+
+| d | B | (a) `floorIn` | (b) clamped | (c) host pass + kernel | (c) pass alone | (d) kernel of (c) | a/d (≤ 1.15) | a/c (≤ 0.25) | a/b (≤ 1.02) |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 8 | 5.04 | 5.59 | 40.5 | 16.5 | 3.55 | **1.42** | 0.12 | 0.90 |
+| 2 | 16 | 5.28 | 5.80 | 41.5 | 16.5 | 3.97 | **1.33** | 0.13 | 0.91 |
+| 3 | 8 | 9.60 | 10.88 | 62.1 | 23.8 | 6.75 | **1.42** | 0.15 | 0.88 |
+| 3 | 16 | 9.19 | 10.66 | 61.8 | 23.8 | 6.66 | **1.38** | 0.15 | 0.86 |
+
+(c) is the cell pass (`cellPass`, a `Tensor.ofFn` into `Int32^[n, d]`) plus `AnyBuf.ofInt32Ranged` (its range pass,
+the rest of the difference to (d), 20–30 ns per point) plus the launch. **(a) is 7–8 times faster than today's
+path** and the clamp costs 10–15 % ((b) never wins).
+
+* **The C text of (a)** (the copy without bounds tests, `Float64`, 64-bit `I`), per axis:
+  `T v2 = (b0[((P)gid * (P)2) + (P)0] - q1[0]) * q0; I v3 = ((I)(int)(v2)); T v4 = v2 - (T)v3;
+  v0 = ((P)v0 * (P)9) + (P)v3;` — one `(int)` per axis, no `min`/`max`/`?:` (checked by `#guard` in the
+  benchmark for all four configurations, and that (b) has its clamp).
+* **Vectorisation**: none of the variants is vectorised, (c)/(d) included (no `ymm` register in the four kernels'
+  `c64i64` code, `objdump`): the loop over work items has data-dependent tile loads (no gathers emitted), so the
+  64-bit `I` is not what blocks it. `(I)(int)x` compiles to `vcvttsd2si %xmm, %r32` + `movslq` (the 32-bit
+  conversion, as intended), and clang computes `(T)v3` as `vcvttpd2dq` + `vcvtdq2pd` (the truncation round trip)
+  instead of reusing the integer: per axis 3 conversions (6 uops on ports 0/5) against (d)'s load, `movslq` and one
+  `vcvtsi2sd`. That, and the conversion on the path from the load of `x` to the tile index, is the 1.3–1.4 × over
+  (d); (d) reads a precomputed cell and is a lower bound, not an alternative (it needs the host pass).
+* **Budgets re-baselined** (rule above; rerun once, same ratios; not caused by a defect of the phase: the text is
+  the one conversion that was planned, and the cost is the conversion itself): **a/d ≤ 1.5** (was 1.15, measured
+  1.33–1.46 in two runs). a/c ≤ 0.25 and a/b ≤ 1.02 hold. A possible gain later (not a step of this plan): print
+  the fractional part from the integer (`(T)t` reusing `t`) or as `x − trunc(x)`; it saves one conversion per axis.
+* **The worked example** (§6): `g2pA_callsPre` (16 lines with the statement; the hypothesis is "every point's
+  `xiOf … g a` has its floor in `[0, B)`") by `ElemKernel.Lemmas.callsPre_toKernel`, the new
+  `Stmt.Lemmas.callsPre_seqOf` (`Machine/CallsPreLemmas.lean`, the staged loops `for%`) with `List.mem_ofFn`, and
+  `callsPre_of_prePrims … rfl` for the statements without a preconditioned call. The precondition itself is matched
+  by definitional unfolding (`xiOf` is written as the kernel computes, `vcomp` for `org[a]`). Well under 100 lines:
+  no follow-up item for an analysis of computed arguments. (b)'s lemma is the same proof (`clampXi`).
+* **Deciding the hypothesis at run time** (what the benchmark does to get `hA`, `hB`) costs 6 s (`d = 2`) to 9 s
+  (`d = 3`) for 2^20 points: the `Decidable` instance reads the buffers through `BufView.read` per element. Fine for
+  tests; SciLeanAMR gets the fact from its binning theorem, not from a decision.
+
 **Phase 5 — notes.** `NumLean/README.md` kernel section (preconditions, `runAtPre`, `runAtIn`), `AGENTS.md`
 trusted-code paragraph (item 6), `kernel_port_plan.md` "what is open", reply in SciLeanAMR's gaps 20/21
 (read-only from here: a note for Tomáš, not an edit).

@@ -253,6 +253,9 @@ lean_exe hostComplexMapBench where
 lean_exe hostFillBench where
   root := `Benchmarks.Kernel.Host.FillBench
 
+lean_exe cellIndexBenchmark where
+  root := `Benchmarks.Kernel.Host.CellIndexBenchmark
+
 lean_exe hostRealActionBench where
   root := `Tests.Interface.Complex64RealActionBench
 
