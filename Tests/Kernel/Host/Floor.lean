@@ -18,6 +18,11 @@ that call `Lib.floorIn` (`NumLean/Kernel/Lib/Floor.lean`):
 * **`tileK 16`** (`Tests/Kernel/Codegen/Floor.lean`, an argument computed in the kernel) **launched with `runPre`**
   and a proof of `Kernel.CallsPre` from a lemma about its body (`tileK_callsPre`): the verdict of the real test
   (`proved := true`) is `.i32In`, the result is the semantics;
+* **the other proof-taking launches** (`checkInPlaceFamily`): `Code.runInPlacePre` on `trunc16`, and
+  `Family.runPre`, `Family.runInPlacePre` on the member `1` of the family `floorFam` (`floorIn[0, 32]`), with the
+  in-place proof `floorLoad_inPlace` and the obligation `floorLoad_callsPre`;
+* **`runAtIn` on a kernel with a precondition** (`tileIdx`: `tile[floorIn[0, 16](xs[idx[gid]] * s)]`, an argument
+  computed through an index table): the obligation from `tileIdx_callsPre`, the in-bounds proofs decided; `.i64In`;
 * **`runAtIn` on `csrBad`** (gap 21 of SciLeanAMR, `NUMLEAN_GAPS.md`: a CSR row loop that `Kernel.boundsWhen`
   cannot bound): the in-bounds proofs decided by running the launch (`Machine/InBoundsDecidable.lean`), the C runs
   without bounds tests (`.i64In`, where `runAt` runs `.i64`), the result is the semantics;
@@ -48,6 +53,14 @@ def floorLoad (lo hi : Int) : ElemKernel .real := kernel% [xs] =>
 
 /-- `floorIn[-2^31, 2^31]` on a load: the floor by a conversion and a correction, `LibOp.floorI32`. -/
 @[kernel_extern] def floorWide : ElemKernel .real := floorLoad (-2147483648) 2147483648
+
+/-- A family: the member `r` is `floorIn[0, 16 · 2^r]` on a load (members `0, 1` compiled). -/
+@[kernel_extern (members := 1)] def floorFam (r : Nat) : ElemKernel .real := floorLoad 0 (16 * 2 ^ r)
+
+/-- **A table-driven cell lookup**: the entry of `tile` at `⌊xs[idx[gid]] · s⌋ ∈ [0, 16)`; the argument of the
+call is computed from a load through an index table (no `callsPre_of_loads`). -/
+@[kernel_extern] def tileIdx : ElemKernel .real := kernel% (s : real) [xs, idx : int, tile] =>
+  return tile[floorIn[0, 16](xs[idx[gid]] * s)]
 
 /-- **A CSR row loop** (`csrBad` of SciLeanAMR's `spike/block:SciLeanAMRSpike/Repro.lean`, gap 21a): the analysis
 does not know that `ptr` is non-decreasing, so `Kernel.boundsWhen` asks `erange(ptr) ≤ 3` and the launch keeps
@@ -109,6 +122,31 @@ theorem tileK_callsPre (B : Int) (params : Env R (tileK B).toKernel.sig.params)
     (tileK B).toKernel.CallsPre params bufs gdims :=
   ElemKernel.Lemmas.callsPre_toKernel _ fun g hg =>
     ⟨fun j => match j with | ⟨0, _⟩ => ⟨trivial, trivial⟩, h g hg⟩
+
+/-- The launch obligation of `floorLoad lo hi`: every loaded element `xs[g]` of the launch satisfies the
+precondition (for every `lo`, `hi`: the family members included). -/
+theorem floorLoad_callsPre (lo hi : Int) (params : Env R (floorLoad lo hi).toKernel.sig.params)
+    (bufs : Bufs R (floorLoad lo hi).toKernel.sig.bufs) (gdims : List Nat)
+    (h : ∀ g < axesSize gdims, let x := (Bufs.get .here bufs).read (g : Int)
+      ROps.IsFinite x ∧ lo ≤ ROps.floorInt x ∧ ROps.floorInt x < hi) :
+    (floorLoad lo hi).toKernel.CallsPre params bufs gdims :=
+  ElemKernel.Lemmas.callsPre_toKernel _ fun g hg => ⟨fun ⟨0, _⟩ => trivial, h g hg⟩
+
+/-- The launch obligation of `tileIdx`: every point `xs[idx[g]] · s` has its floor in `[0, 16)`. -/
+theorem tileIdx_callsPre (params : Env R tileIdx.toKernel.sig.params) (bufs : Bufs R tileIdx.toKernel.sig.bufs)
+    (gdims : List Nat)
+    (h : ∀ g < axesSize gdims,
+      let ξ := (Bufs.get .here bufs).read ((Bufs.get (.there .here) bufs).read (g : Int)) * params.1
+      ROps.IsFinite ξ ∧ 0 ≤ ROps.floorInt ξ ∧ ROps.floorInt ξ < 16) :
+    tileIdx.toKernel.CallsPre params bufs gdims :=
+  ElemKernel.Lemmas.callsPre_toKernel _ fun g hg => ⟨fun ⟨0, _⟩ => ⟨trivial, trivial⟩, h g hg⟩
+
+omit [SmallTensorOps R Rt] in
+/-- `floorLoad lo hi` may store into its input: its work item `g` loads the input at `g` only. -/
+theorem floorLoad_inPlace [SmallTensorOps R Rt] (lo hi : Int) (params : Env R (floorLoad lo hi).toKernel.sig.params)
+    (bufs : Bufs R (floorLoad lo hi).toKernel.sig.bufs) (gdims : List Nat) (m : Nat) :
+    (floorLoad lo hi).toKernel.InPlace params bufs gdims 0 m :=
+  ElemKernel.Lemmas.inPlace_of_own _ params bufs gdims 0 m fun _ ⟨0, _⟩ => ⟨trivial, fun _ => rfl⟩
 
 end
 
@@ -228,6 +266,74 @@ def checkTile : IO Unit := do
     unless bits64 got == bits64 want do fail "tileK 16: runPre is not the semantics"
   else fail "tileK 16: a point does not satisfy the precondition"
 
+/-- **The other proof-taking launches at run time**, at `Float64`, on the inputs of `trunc16`: the update in place
+`Code.runInPlacePre` (`trunc16`), the launch and the update in place of a member of a family (`Family.runPre`,
+`Family.runInPlacePre`, member `1` of `floorFam`: `floorIn[0, 32]`). Each is the semantics bit for bit, and the
+verdict of the test with the proof runs the C (`i32In`). -/
+def checkInPlaceFamily : IO Unit := do
+  let ys := (in16 true).map Float.ofBits
+  let xs := vecOf ys
+  let n := ys.length
+  let gdims := [n]
+  let ins : Ins Float64 (floorLoad 0 16).toKernel.sig.bufs := (AnyBuf.ofTensor xs, ())
+  let want := (floorLoad 0 16).toKernel.evalTensorAt () ins gdims 0 xs
+  if h : ∀ g < axesSize gdims, PreIn 0 16 ((Bufs.get .here (Ins.views _ ins)).read (g : Int)) then
+    -- `Code.runInPlacePre`
+    let v := (Host.Plan.of (floorLoad 0 16).toKernel).test (floorLoad 0 16).toKernel () ins gdims 0 n true
+    unless v == .i32In do fail s!"runInPlacePre: the verdict is {repr v}, not i32In"
+    let got := trunc16.host64.runInPlacePre () ins gdims .here
+      (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (floorLoad_inPlace 0 16 _ _ _ _)
+      (floorLoad_callsPre 0 16 () (Ins.views _ ins) gdims h)
+    unless bits64 got == bits64 want do fail "runInPlacePre is not the semantics"
+    -- `Family.runPre`, `Family.runInPlacePre` on the member `1`
+    have h1 : ∀ g < axesSize gdims, PreIn 0 (16 * 2 ^ 1) ((Bufs.get .here (Ins.views _ ins)).read (g : Int)) :=
+      fun g hg => ⟨(h g hg).1, (h g hg).2.1, by have := (h g hg).2.2; omega⟩
+    let hp1 := floorLoad_callsPre 0 (16 * 2 ^ 1) () (Ins.views _ ins) gdims h1
+    let v1 := (Host.Plan.of (floorFam 1).toKernel).test (floorFam 1).toKernel () ins gdims 0 n true
+    unless v1 == .i32In do fail s!"floorFam 1: the verdict is {repr v1}, not i32In"
+    let init : Float64^[n] := Tensor.ofFn fun _ => 0
+    let gotF := floorFam.host64.runPre 1 () ins gdims init (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) hp1
+    let gotFI := floorFam.host64.runInPlacePre 1 () ins gdims .here
+      (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (floorLoad_inPlace 0 (16 * 2 ^ 1) _ _ _ _) hp1
+    unless bits64 gotF == bits64 want && bits64 gotFI == bits64 want do
+      fail "Family.runPre / runInPlacePre is not the semantics"
+  else fail "runInPlacePre: an input does not satisfy the precondition"
+
+/-- The inputs of `tileIdx` over `n` points: `xs[i] = i / 4` (`i < 64`), the index table `idx[g] = 63 − g`, the
+tile `0, …, 15`. -/
+def tileIdxIns : Ins Float64 tileIdx.toKernel.sig.bufs :=
+  (AnyBuf.ofTensor (Tensor.ofFn fun i : Fin 64 => (i.val.toFloat / 4 : Float)),
+    (AnyBuf.ofInt32 (Tensor.ofFn fun i : Fin 64 => Int32.ofNat (63 - i.val)),
+      (AnyBuf.ofTensor (Tensor.ofFn fun i : Fin 16 => (i.val.toFloat : Float)), ())))
+
+/-- **`runAtIn` on a kernel with a precondition and a computed, table-driven argument** (`tileIdx`): the launch
+obligation from `tileIdx_callsPre` (a fact about `xs[idx[g]] · s`, decided once), the in-bounds proofs decided by
+running the launch; the C runs without bounds tests (`.i64In`) and is the semantics. -/
+def checkTileIdx : IO Unit := do
+  let n := 64
+  let gdims := [n]
+  let params : Env Float64 tileIdx.toKernel.sig.params := ((1 : Float64), ())
+  let ins := tileIdxIns
+  let k := tileIdx.toKernel
+  let init : Float64^[n] := Tensor.ofFn fun _ => 0
+  let vIn := (tileIdx.host64.1.test params ins gdims 0 n true).to64.withIn
+  unless vIn == .i64In do fail s!"tileIdx: the verdict of runAtIn is {repr vIn}, not i64In"
+  if h : ∀ g < axesSize gdims, PreIn 0 16
+      ((Bufs.get .here (Ins.views _ ins)).read ((Bufs.get (.there .here) (Ins.views _ ins)).read (g : Int)) *
+        params.1) then
+    if hl : ∀ g < axesSize gdims,
+        k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views _ ins) g () k.initState then
+      if hs : ∀ g < axesSize gdims,
+          k.body.StoresInBounds k.ssize (Host.osizes 0 (n / (k.sig.outs.map Ty.width).getD 0 1)) k.lsize gdims
+            params (Ins.views _ ins) g () k.initState then
+        let got := tileIdx.host64.runAtIn params ins gdims 0 init
+          (tileIdx_callsPre params (Ins.views _ ins) gdims h) hl hs
+        let want := k.evalTensorAt params ins gdims 0 init
+        unless bits64 got == bits64 want do fail "tileIdx: runAtIn is not the semantics"
+      else fail "tileIdx: a store is out of bounds"
+    else fail "tileIdx: a load is out of bounds"
+  else fail "tileIdx: a point does not satisfy the precondition"
+
 /-- The inputs of `csrBad`: `x = 0, 1, …, 10`, the row pointers `[0, 3, 3, 8, 11]` (rows of 3, 0, 5 and 3
 entries, the third over two iterations of the loop). -/
 def csrIns : Ins Float64 csrBad.sig.bufs :=
@@ -241,8 +347,11 @@ def checkCsr : IO Unit := do
   let m := 16
   let init : Float64^[m] := Tensor.ofFn fun _ => 0
   let c := csrBad.host64
+  -- `runAt` branches on exactly this verdict (`let v := (c.test …).to64; if v = .semantics then slowAt … else
+  -- storeCall v …`): `.i64` means that it ran the C with its bounds tests, not the semantics
   let v := (c.1.test () csrIns gdims 0 m).to64
   unless v == .i64 do fail s!"csrBad: the verdict of runAt is {repr v}, not i64"
+  if v == .semantics then fail "csrBad: runAt runs the semantics"
   let vIn := (c.1.test () csrIns gdims 0 m true).to64.withIn
   unless vIn == .i64In do fail s!"csrBad: the verdict of runAtIn is {repr vIn}, not i64In"
   let k := csrBad
@@ -270,8 +379,11 @@ def run : IO Unit := do
   check32 "floorIn[-2^31, 2^31]" (-2147483648) 2147483648 .i64In floorWide.host32 floorWide.callsPre_of_loads
     (inWide false)
   checkTile
+  checkInPlaceFamily
+  checkTileIdx
   checkCsr
   IO.println ("Host.Floor: floorIn compiled = semantics bit for bit at Float32 and Float64 (runAtPre, verdicts " ++
-    "i32In / i64In); tileK 16 by runPre (i32In); csrBad by runAtIn (i64In, runAt i64)")
+    "i32In / i64In); tileK 16 by runPre (i32In); runInPlacePre, Family.runPre, Family.runInPlacePre (i32In); " ++
+    "tileIdx by runAtIn (i64In); csrBad by runAtIn (i64In, runAt i64)")
 
 end NumLean.Tests.KernelLang.Host.Floor

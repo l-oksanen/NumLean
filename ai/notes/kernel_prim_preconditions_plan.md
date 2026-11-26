@@ -435,8 +435,9 @@ as `proved`; `storeCall` takes `hp`; `runAt`, `runInPlace`, `runBy` get it from 
 * **`Family.runAtPre`/`runAtIn` not added**: `Family` has no `runAt` either (one output per member launch is
   `Code.runAt`); add with a caller.
 * **Results** (`lake test`, group `KernelLang.Host.Floor.run`): compiled = semantics bit for bit at `Float32` and
-  `Float64` for `floorIn[0, 16]`, `floorIn[0, 2^31]`, `floorIn[-2^31, 2^31]` on the listed inputs, verdict
-  `.i32In` with `proved`; `tileK 16` by `runPre`: `.i32In`; `csrBad`: `runAt` `.i64`, `runAtIn` `.i64In`, both the
+  `Float64` for `floorIn[0, 16]`, `floorIn[0, 2^31]`, `floorIn[-2^31, 2^31]` on the listed inputs, verdicts with
+  `proved`: `.i32In` for `floorIn[0, 16]`, `.i64In` for the two ranges up to `2^31` (as `Tests/Kernel/Host/Floor.lean`
+  pins: the integer bound of these launches is not below `2^31`); `tileK 16` by `runPre`: `.i32In`; `csrBad`: `runAt` `.i64`, `runAtIn` `.i64In`, both the
   semantics; `SemanticsStop` case `pre`: stops with the new message, runs the semantics with the opt-in.
 
 **Phase 4 — G2P micro-bench** (`Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, `lake exe cellIndexBenchmark`,

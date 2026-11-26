@@ -97,6 +97,20 @@ theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) 
     k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState :=
   (Kernel.Lemmas.Internal.sound k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).2
 
+/-- **The stores of a group to the outputs are inside them when the stores of its steps are**
+(`Prog.StoresInBounds`): every store that the group issues to an output (`Kernel.evalGroup`) has its index inside
+the output of the size in `osizes`. Item (3) of the assumption of `Host.Compiled.store` (a launch without bounds
+tests, `runAtIn`) rests on it. -/
+theorem Kernel.Lemmas.outStores_of_storesInBounds (k : Kernel) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (g : Nat)
+    (hs : k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState) :
+    ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
+  intro w hw
+  rcases Prog.Lemmas.Internal.out_of_storesInBounds k.ssize osizes k.lsize gdims params bufs g k.body () k.initState hs
+    w hw with h0 | h1
+  · exact absurd h0 List.not_mem_nil
+  · exact h1
+
 /-- **Soundness of `Kernel.boundsWhen` for the stores to the outputs.** In a launch in which the conditions hold,
 every store that a group issues to an output has its index inside the output of the size the launch was checked
 with (`osizes`). -/
@@ -107,14 +121,10 @@ theorem Kernel.Lemmas.storesInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs 
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
-  intro w hw
-  have hs := Kernel.Lemmas.progStoresInBounds_of_boundsWhen k lz cs h params bufs gdims osizes eranges enonneg hcs he
-    hnn hpre g hg
-  rcases Prog.Lemmas.Internal.out_of_storesInBounds k.ssize osizes k.lsize gdims params bufs g k.body () k.initState hs
-    w hw with h0 | h1
-  · exact absurd h0 List.not_mem_nil
-  · exact h1
+    ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) :=
+  Kernel.Lemmas.outStores_of_storesInBounds k params bufs gdims osizes g
+    (Kernel.Lemmas.progStoresInBounds_of_boundsWhen k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g
+      hg)
 
 /-- **The stores of a launch in which the conditions hold** are all inside their outputs. -/
 theorem Kernel.Lemmas.stores_inBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs : List InBounds.Cond)

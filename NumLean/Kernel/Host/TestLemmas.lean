@@ -8,9 +8,10 @@ public import NumLean.Kernel.Host.Internal.Test
 `Host.Lemmas.test_sound`: when the test of a launch with the plan of the kernel gives a verdict that runs the C
 with the integers `w`, then
 
-* every call of the launch satisfies its precondition (`Kernel.CallsPre`): a kernel that calls a primitive with a
-  precondition runs the semantics (`Plan.pre`), and one that does not satisfies it for every launch
-  (`Kernel.Lemmas.callsPre_of_hasPre`);
+* every call of the launch satisfies its precondition (`Kernel.CallsPre`), unless the test was asked with
+  `proved := true` (the launches `runAtPre`, `runPre`, `runInPlacePre`, `runAtIn`, whose caller gives `CallsPre`):
+  a kernel that calls a primitive with a precondition runs the semantics (`Plan.pre`) unless `proved`, and one that
+  does not satisfies it for every launch (`Kernel.Lemmas.callsPre_of_hasPre`);
 * the grid of the launch has no more axes than the host code serves, and every input is stored as the text reads
   it;
 * `Kernel.launchWidth` gives `w` or a narrower width for the launch (with `⌈m / wd⌉` elements of the output),

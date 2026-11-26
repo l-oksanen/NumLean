@@ -364,7 +364,10 @@ not `Verdict.semantics`:
 > `v.allIn`, every load that the code performs (with its lazy guards) and every store of every group of the launch
 > is inside its buffer (`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds` with the outputs of
 > `Host.osizes o ⌊m / wd⌋` elements; `c.k.launchInBounds params ins gdims (Host.osizes o ⌊m / wd⌋) (lz := true)`
-> implies it, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`, `storesInBounds_of_launchInBounds`); (4) if `inp` is an
+> implies it, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`, `storesInBounds_of_launchInBounds`; the
+> stores of the groups to the outputs, `∀ w ∈ c.k.evalGroup …, w.idx < …`, follow from `Prog.StoresInBounds` by
+> `Kernel.Lemmas.outStores_of_storesInBounds`, so the propositions alone justify the unchecked stores of
+> `runAtIn`); (4) if `inp` is an
 > input buffer, `init` is the tensor of that input and the launch may store into it
 > (`Kernel.InPlaceAt … o wd inp m`: then reading the buffer while the launch stores into it gives what reading
 > its contents before the launch gives); (5) the launch is independent for that output when the kernel has
@@ -383,7 +386,12 @@ kernel that calls a primitive with a precondition gets `Verdict.semantics`, `Pla
 `runAtPre`, `runPre`, `runInPlacePre`, `runAtIn` (which test with `proved := true`); (3) for `runAtIn` is its
 caller's proofs; (4) is the hypothesis of `runInPlace`. What stands behind the assumption is tested, not proved:
 the code generator (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the
-arguments. -/
+arguments.
+
+**`store` is public** (the launches on the operands that `@[kernel_extern]` writes reach it through `runBy`, in other
+modules), so its type does not enforce (1) to (5): only `_hrun` and `_hp` are in its type. **A call of `store`
+outside this file is a trusted call site**: it must give a verdict for which (1) to (5) hold, as the launches here
+do; no such call exists in NumLean (the generated launches call `runBy`, which takes the verdict of the test). -/
 @[implemented_by storeImpl]
 def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (run : Rs → Rs)
