@@ -7,6 +7,7 @@ public import NumLean.Kernel.Machine.CallsPreLemmas
 public import NumLean.Kernel.Machine.GuardedLoads
 public import NumLean.Kernel.Machine.GuardedLoadsLemmas
 public import NumLean.Kernel.Machine.InBounds
+public import NumLean.Kernel.Machine.InBoundsDecidable
 public import NumLean.Kernel.Machine.InBoundsLemmas
 public import NumLean.Kernel.Machine.Int
 public import NumLean.Kernel.Machine.IntLemmas
@@ -38,6 +39,8 @@ bits and wants to drop the bounds tests. The semantics on machine integers (`Int
 found once per kernel (`Bound`: `Kernel.bound`, `Kernel.width`; `BoundLemmas`: on integers that hold the bound
 the machine issues the stores of the semantics), and the conditions on the numbers of a launch under which every
 load and every store is inside its buffer (`InBounds`: `Kernel.boundsWhen`, `Kernel.inBounds`, with their
-soundness in `InBoundsLemmas`); and index buffers with the exact range of their elements, found by one pass
+soundness in `InBoundsLemmas`; `InBoundsDecidable`: the in-bounds facts of one launch, decided by running it);
+the launch obligation of the calls of primitives with preconditions (`CallsPre`: `Kernel.CallsPre`,
+`Kernel.hasPre`, `Kernel.preLoads`); and index buffers with the exact range of their elements, found by one pass
 (`IntRange`: `AnyBuf.ofInt32Ranged`, `AnyBuf.ofInt64Ranged`).
 -/

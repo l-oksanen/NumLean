@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Prog
+public import NumLean.Kernel.Machine.CallsPre
 public import NumLean.Kernel.IR.Loads
 public import NumLean.Kernel.Run.Buffers
 public import NumLean.Kernel.Run.Stores
@@ -403,7 +404,14 @@ definition over them, with its law a theorem (`Run/TensorLemmas.lean`, `Run/InPl
 * `launchNew`: one launch into fresh outputs, without initial contents. Logically they start as tensors of
   zeros. With `covered = true` the caller proves that the launch stores to every position of every output
   (`Kernel.Covers`), so that a backend may leave them uninitialised; with `covered = false` a backend fills them
-  with zeros unless it can tell by itself that the launch stores everywhere. -/
+  with zeros unless it can tell by itself that the launch stores everywhere.
+
+**Kernels that call primitives with preconditions** (`Kernel.hasPre`, `Machine/CallsPre.lean`): the text of a
+library operation is trusted only under the precondition of its call, so **`launch` and `launchNew` must not run
+compiled code for such a kernel** (a backend checks `k.hasPre`, once per kernel it caches, and runs the semantics
+with a message). `launchPre` and `launchNewPre` take a proof of the launch obligation (`Kernel.CallsPre`); by
+default they are `launch` and `launchNew`, and a backend overrides them to run its compiled code. The interpreter
+(`instKernelOpsDefault`) runs no compiled code and keeps the defaults. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The launch that returns every output, each stored as declared. -/
@@ -424,6 +432,24 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (ms : List Nat) (covered : Bool) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) :
     launchNew k params ins gdims ms covered h hc = k.evalAll params ins gdims (Outs.zeros ms)
+  /-- `launch` with a proof of the launch obligation (`Kernel.CallsPre`: every call of a primitive with a
+  precondition satisfies it), with its law (the value is the reference: a subtype, so that the default can be
+  `launch` with the law of `launch`; erased at run time). By default `launch`, which must not run compiled code
+  for a kernel with `Kernel.hasPre` (it runs the semantics); a backend whose compiled code is trusted under the
+  preconditions overrides it to run that code. -/
+  launchPre (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) (_hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) } :=
+    ⟨launch k params ins gdims ds inits h hs, launch_eq k params ins gdims ds inits h hs⟩
+  /-- `launchNew` with a proof of the launch obligation, with its law; by default `launchNew` (as `launchPre`). -/
+  launchNewPre (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (ms : List Nat) (covered : Bool) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
+    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms)
+    (_hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    { o : Outs R ms // o = k.evalAll params ins gdims (Outs.zeros ms) } :=
+    ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>

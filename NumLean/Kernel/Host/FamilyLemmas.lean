@@ -6,10 +6,11 @@ public import NumLean.Kernel.Host.Family
 /-!
 # The compiled code of a given kernel and of a family: its launches are the launches of the kernel
 
-* `Host.Code.Lemmas.run_eq`, `runAt_eq`, `runInPlace_eq`: a launch of the compiled code of
-  `k` is the reference semantics of `k`; `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the launch of `k`
+* `Host.Code.Lemmas.run_eq`, `runAt_eq`, `runInPlace_eq`, `runAtPre_eq`, `runPre_eq`, `runInPlacePre_eq`,
+  `runAtIn_eq`: a launch of the compiled code of `k` is the reference semantics of `k`; `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the launch of `k`
   through any instance of `KernelOps R`;
-* `Host.Family.Lemmas.run_eq`, `runInPlace_eq`, `run_eq_run`, `runInPlace_eq_runInPlace`: the same for the
+* `Host.Family.Lemmas.run_eq`, `runInPlace_eq`, `runPre_eq`, `runInPlacePre_eq`, `run_eq_run`,
+  `runInPlace_eq_runInPlace`: the same for the
   member `r` of a family, whether the table has its compiled code or not.
 -/
 
@@ -65,6 +66,56 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Code k R) (params : E
     c.runInPlace params ins gdims j h hs = k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq k params ins gdims j h hs).symm
 
+/-- **The output number `o` of a launch of the compiled code of `k` with a proof of the launch obligation is the
+reference.** -/
+theorem Lemmas.runAtPre_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    c.runAtPre params ins gdims o init hp = k.evalTensorAt params ins gdims o init := by
+  obtain ⟨c, rfl⟩ := c
+  exact Compiled.Lemmas.runAtPre_eq c params ins gdims o init hp
+
+/-- **The launch of the compiled code of `k` with a proof of the launch obligation is the reference.** -/
+theorem Lemmas.runPre_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    c.runPre params ins gdims init h hp = k.evalTensor params ins gdims init := by
+  obtain ⟨c, rfl⟩ := c
+  exact Compiled.Lemmas.runPre_eq c params ins gdims init h hp
+
+/-- **The launch of the compiled code of `k` with a proof of the launch obligation is the launch of `k`**,
+through any instance of `KernelOps`. -/
+theorem Lemmas.runPre_eq_run [KernelOps R] (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    c.runPre params ins gdims init h hp = k.run params ins gdims init h :=
+  (Lemmas.runPre_eq c params ins gdims init h hp).trans (Kernel.Lemmas.run_eq k params ins gdims init h).symm
+
+/-- **The update in place of the compiled code of `k` with a proof of the launch obligation is the reference.** -/
+theorem Lemmas.runInPlacePre_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size)
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    c.runInPlacePre params ins gdims j h hs hp = k.evalTensor params ins gdims (ins.get j).tensor := by
+  obtain ⟨c, rfl⟩ := c
+  exact Compiled.Lemmas.runInPlacePre_eq c params ins gdims j h hs hp
+
+/-- **The output number `o` of a launch of the compiled code of `k` whose caller proves the bounds is the
+reference.** -/
+theorem Lemmas.runAtIn_eq (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims)
+    (hl : ∀ g < axesSize gdims,
+      k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState)
+    (hs : ∀ g < axesSize gdims,
+      k.body.StoresInBounds k.ssize (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) k.lsize gdims params
+        (Ins.views k.sig.bufs ins) g () k.initState) :
+    c.runAtIn params ins gdims o init hp hl hs = k.evalTensorAt params ins gdims o init := by
+  obtain ⟨c, rfl⟩ := c
+  exact Compiled.Lemmas.runAtIn_eq c params ins gdims o init hp hl hs
+
 end Code
 
 namespace Family
@@ -109,6 +160,31 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (F : Family fam R) (r : Na
     F.runInPlace r params ins gdims j h hs = (fam r).runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq F r params ins gdims j h hs).trans
     (Kernel.Lemmas.runInPlace_eq (fam r) params ins gdims j h hs).symm
+
+/-- **The launch of a member of a family with a proof of the launch obligation is the reference**, compiled or
+not. -/
+theorem Lemmas.runPre_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
+    (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m)
+    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) :
+    F.runPre r params ins gdims init h hp = (fam r).evalTensor params ins gdims init := by
+  unfold runPre
+  split
+  · exact Code.Lemmas.runPre_eq _ params ins gdims init h hp
+  · exact Host.Lemmas.semantics_eq _
+
+/-- **The update in place of a member of a family with a proof of the launch obligation is the reference**,
+compiled or not. -/
+theorem Lemmas.runInPlacePre_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
+    (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (j : Var (fam r).sig.bufs .real)
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size)
+    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) :
+    F.runInPlacePre r params ins gdims j h hs hp = (fam r).evalTensor params ins gdims (ins.get j).tensor := by
+  unfold runInPlacePre
+  split
+  · exact Code.Lemmas.runInPlacePre_eq _ params ins gdims j h hs hp
+  · exact Host.Lemmas.semantics_eq _
 
 end Family
 

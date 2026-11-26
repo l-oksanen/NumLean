@@ -1,6 +1,7 @@
 module
 
 public import Tests.Kernel.Host.Launch
+public import Tests.Kernel.Codegen.Floor
 
 /-!
 # A launch without compiled code stops the program, unless `NUMLEAN_ALLOW_SEMANTICS=1`
@@ -22,6 +23,8 @@ The cases, one per reason of `Host.Plan.whySemantics` and per site:
 * `grid`: `outerK` on a grid of three axes (the host code serves two);
 * `member`: the member `5` of the family `axpyFam`, whose members `0 … 3` are compiled (`Host.Family.slow`, what
   `Family.run` calls for a member without code);
+* `pre`: `tileK16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `runAt`, which takes no
+  proof of `Kernel.CallsPre` (the reason names the launches that do);
 * `defaultLarge`: `tensorScal` of `tensorRingOpsOfKernels` at `Float64` on the host, which has no `KernelOps` of its
   own (the default instance, the interpreter), over `2 ^ 17` entries: more than `semanticsSmall` work items (only
   the stop: with the opt-in the interpreter takes minutes here);
@@ -37,6 +40,7 @@ namespace NumLean.Tests.KernelLang.Host.SemanticsStop
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Codegen
 open NumLean.Tests.KernelLang.Examples NumLean.Tests.KernelLang.Host
+open NumLean.Tests.KernelLang.Codegen.Floor (tileK tileK16 tileIns)
 
 /-- A digest of the bits of a tensor. -/
 def digest {m : Nat} (t : Float64^[m]) : UInt64 :=
@@ -101,6 +105,11 @@ def cases : List Case :=
         (vec 4 (g p64 40)))
       ref := some fun _ => digest ((axpyFam 5).toKernel.evalTensor famParams famIns [1, 1, 1, 1, 1]
         (vec 4 (g p64 40))) },
+    { name := "pre", why := "the kernel calls primitives with preconditions (floorIn), whose calls the test of a " ++
+        "launch does not check: launch it with a proof of `Kernel.CallsPre` (`runAtPre`"
+      run := fun _ => digest (tileK16.host64.runAt ((0.25 : Float64), ()) (tileIns 64) [64] 0 (vec 64 fun _ => 0))
+      ref := some fun _ => digest ((tileK 16).toKernel.evalTensorAt ((0.25 : Float64), ()) (tileIns 64) [64] 0
+        (vec 64 fun _ => 0)) },
     { name := "defaultLarge", why := "more than 65536 (`semanticsSmall`)"
       run := fun _ => defaultScal (2 ^ 17)
       ref := none

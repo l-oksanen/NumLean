@@ -10,12 +10,14 @@ import all Init.Util
 
 For a compiled kernel `c : Host.Compiled R`, in the namespace `Host.Compiled.Lemmas`:
 
-* `runAt_eq`, `run_eq`, `runInPlace_eq`: every launch is the reference semantics
-  of `c.k` (`Kernel.evalTensorAt`, `Kernel.evalTensor`, `Kernel.evalAll`);
+* `runAt_eq`, `run_eq`, `runInPlace_eq`, and for the launches with proofs `runAtPre_eq`, `runPre_eq`,
+  `runInPlacePre_eq`, `runAtIn_eq`: every launch is the reference semantics of `c.k` (`Kernel.evalTensorAt`,
+  `Kernel.evalTensor`, `Kernel.evalAll`);
 * `run_eq_run`, `runInPlace_eq_runInPlace`: so it is the
   launch of `c.k` through any instance of `KernelOps R`;
 * `test_sound`: the C is called only for a launch that passed the tests of `Host/Test.lean`
-  (`Host.Lemmas.test_sound` for the plan that the compiled kernel holds).
+  (`Host.Lemmas.test_sound` for the plan that the compiled kernel holds). (`test_eq`, that the test of a compiled
+  kernel is the test of its plan, and `callsPre_of_test` are in `Host/Compiled.lean`: the launches use them.)
 
 `Host.Lemmas.semantics_eq`: the launch that does not run the C is the semantics it is given (the message is
 `dbgTrace`, whose definition this file reads with `import all Init.Util`).
@@ -47,6 +49,56 @@ theorem Lemmas.runAt_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : 
     (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
     c.runAt params ins gdims o init = c.k.evalTensorAt params ins gdims o init := by
   unfold runAt
+  dsimp only
+  split
+  · exact Host.Lemmas.semantics_eq _
+  · rfl
+
+/-- **The output number `o` of a launch of a compiled kernel with a proof of the launch obligation is the
+reference.** -/
+theorem Lemmas.runAtPre_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) :
+    c.runAtPre params ins gdims o init hp = c.k.evalTensorAt params ins gdims o init := by
+  unfold runAtPre
+  dsimp only
+  split
+  · exact Host.Lemmas.semantics_eq _
+  · rfl
+
+/-- **The launch of a compiled kernel with a proof of the launch obligation is the reference.** -/
+theorem Lemmas.runPre_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m)
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) :
+    c.runPre params ins gdims init h hp = c.k.evalTensor params ins gdims init :=
+  Lemmas.runAtPre_eq c params ins gdims 0 init hp
+
+/-- **The update in place of a compiled kernel with a proof of the launch obligation is the reference.** -/
+theorem Lemmas.runInPlacePre_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (j : Var c.k.sig.bufs .real)
+    (h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
+    (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size)
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) :
+    c.runInPlacePre params ins gdims j h hs hp = c.k.evalTensor params ins gdims (ins.get j).tensor := by
+  unfold runInPlacePre
+  dsimp only
+  split
+  · exact Host.Lemmas.semantics_eq _
+  · rfl
+
+/-- **The output number `o` of a launch of a compiled kernel whose caller proves the bounds is the reference.** -/
+theorem Lemmas.runAtIn_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims)
+    (hl : ∀ g < axesSize gdims,
+      c.k.body.GuardedLoadsInBounds c.k.lsize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
+    (hs : ∀ g < axesSize gdims,
+      c.k.body.StoresInBounds c.k.ssize (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.lsize gdims
+        params (Ins.views c.k.sig.bufs ins) g () c.k.initState) :
+    c.runAtIn params ins gdims o init hp hl hs = c.k.evalTensorAt params ins gdims o init := by
+  unfold runAtIn
+  dsimp only
   split
   · exact Host.Lemmas.semantics_eq _
   · rfl
@@ -85,13 +137,14 @@ omit [ROps R] in
 launch (the test `X.testP<p>` of `@[kernel_extern]`), `cold` the test of the launch; the first runs when the
 literal is the plan. -/
 theorem Lemmas.test_plain (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (m : Nat) (tp : Verdict) (htp : tp = c.lit.test c.k params ins gdims 0 m) (cold : Verdict)
-    (hcold : cold = c.test params ins gdims 0 m) :
-    (if c.litOK () = true then tp else cold) = c.test params ins gdims 0 m := by
+    (gdims : List Nat) (m : Nat) (proved : Bool) (tp : Verdict)
+    (htp : tp = c.lit.test c.k params ins gdims 0 m proved) (cold : Verdict)
+    (hcold : cold = c.test params ins gdims 0 m proved) :
+    (if c.litOK () = true then tp else cold) = c.test params ins gdims 0 m proved := by
   subst hcold
   split
   · next h =>
-    have e : c.test params ins gdims 0 m = c.test0 params ins gdims m := by
+    have e : c.test params ins gdims 0 m proved = c.test0 params ins gdims m proved := by
       show (if c.litOK () = true then _ else _) = _
       simp only [h, ↓reduceIte]
     rw [e, c.test0_eq, htp]
@@ -105,6 +158,7 @@ theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : 
     (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
     c.runBy params ins gdims o inp init t ht run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
   unfold runBy
+  dsimp only
   split
   · rw [hslow]
     exact Host.Lemmas.semantics_eq _
@@ -131,6 +185,7 @@ theorem Lemmas.runInPlace_eq (c : Compiled R) (params : Env R c.k.sig.params) (i
     (hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     c.runInPlace params ins gdims j h hs = c.k.evalTensor params ins gdims (ins.get j).tensor := by
   unfold runInPlace
+  dsimp only
   split
   · exact Host.Lemmas.semantics_eq _
   · rfl
@@ -144,51 +199,34 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (c : Compiled R) (params :
     c.runInPlace params ins gdims j h hs = c.k.runInPlace params ins gdims j h hs :=
   (Lemmas.runInPlace_eq c params ins gdims j h hs).trans (Kernel.Lemmas.runInPlace_eq c.k params ins gdims j h hs).symm
 
-omit [ROps R] in
-/-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the
-straight-line code of the output `0` is the test of the literal (`test0_eq`, checked by the kernel of Lean), and
-it runs only when the literal is the plan (`litOK_eq`). -/
-theorem Lemmas.test_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o m : Nat) :
-    c.test params ins gdims o m = (Plan.of c.k).test c.k params ins gdims o m := by
-  unfold test
-  cases o with
-  | zero =>
-    show (if c.litOK () = true then _ else _) = _
-    split
-    · next h =>
-      rw [c.litOK_eq, Plan.same, decide_eq_true_eq] at h
-      rw [c.test0_eq, h]
-    · rw [c.plan_eq]
-  | succ o => rw [c.plan_eq]
-
 /-- **The C of a compiled kernel runs only for a launch that passed the tests**: `Host.Lemmas.test_sound` for
 the test that the launches of `Host/Compiled.lean` ask, `Host.Compiled.test`. -/
 theorem Lemmas.test_sound' (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o m : Nat) (w : IntW) (h : (c.test params ins gdims o m).width? = some w) :
-    c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims ∧
+    (gdims : List Nat) (o m : Nat) (proved : Bool) (w : IntW) (h : (c.test params ins gdims o m proved).width? = some w) :
+    (proved = false → c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) ∧
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
     (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
       / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
-    ((c.test params ins gdims o m).allIn = true →
+    ((c.test params ins gdims o m proved).allIn = true →
       c.k.launchInBounds params ins gdims (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) true = true) := by
   rw [Lemmas.test_eq] at h ⊢
-  exact Host.Lemmas.test_sound c.k params ins gdims o m w h
+  exact Host.Lemmas.test_sound c.k params ins gdims o m proved w h
 
 /-- **The C of a compiled kernel runs only for a launch that passed the tests**: `Host.Lemmas.test_sound` for the
 plan that the compiled kernel holds (`Lemmas.test_sound'` is the same for `Host.Compiled.test`, whose verdict
 the launches of `Host/Compiled.lean` call `Host.Compiled.store` with). -/
 theorem Lemmas.test_sound (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o m : Nat) (w : IntW) (h : ((c.plan ()).test c.k params ins gdims o m).width? = some w) :
-    c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims ∧
+    (gdims : List Nat) (o m : Nat) (proved : Bool) (w : IntW)
+    (h : ((c.plan ()).test c.k params ins gdims o m proved).width? = some w) :
+    (proved = false → c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) ∧
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
     (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
       / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
-    (((c.plan ()).test c.k params ins gdims o m).allIn = true →
+    (((c.plan ()).test c.k params ins gdims o m proved).allIn = true →
       c.k.launchInBounds params ins gdims (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) true = true) := by
   rw [c.plan_eq] at h ⊢
-  exact Host.Lemmas.test_sound c.k params ins gdims o m w h
+  exact Host.Lemmas.test_sound c.k params ins gdims o m proved w h
 
 end NumLean.KernelLang.Host.Compiled

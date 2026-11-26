@@ -12,13 +12,13 @@ that this code is `Host.Plan.test` of the plan (a proof by reflexivity: `Host.Pl
 to that code). Here is the text the attribute elaborates:
 
 * `Host.planText p`: the plan as a Lean term (its `Repr`);
-* `Host.testText p K`: the Lean term `fun params ins gdims m => …` that is `Host.Plan.test p K params ins gdims 0 m`
-  for the kernel constant named `K`: every number of the launch is read once (a `let`), every product of numbers
-  is computed once, and the polynomials are sums of these;
-* `Host.testTextP p isInt nbufs rank`: the same test **on the operands themselves** (`fun p0 … n0 … g0 … m => …`:
-  the parameters, the numbers of scalars of the buffers, the extents of the grid), for a kernel whose parameters
-  are reals and `int`s and whose buffers are tensors of reals over one axis: the test of the launches that build
-  no tuple (`X.launch<p>`, `Host/Attr.lean`).
+* `Host.testText p K`: the Lean term `fun params ins gdims m proved => …` that is
+  `Host.Plan.test p K params ins gdims 0 m proved` for the kernel constant named `K`: every number of the launch
+  is read once (a `let`), every product of numbers is computed once, and the polynomials are sums of these;
+* `Host.testTextP p isInt nbufs rank`: the same test **on the operands themselves**
+  (`fun p0 … n0 … g0 … m proved => …`: the parameters, the numbers of scalars of the buffers, the extents of the
+  grid, the flag `proved`), for a kernel whose parameters are reals and `int`s and whose buffers are tensors of
+  reals over one axis: the test of the launches that build no tuple (`X.launch<p>`, `Host/Attr.lean`).
 
 Both are functions of a plan, evaluated when the attribute runs (`Host.Plan.of` of the kernel), like the C text
 of the kernel. Nothing here is trusted: a text that were not the test would not pass the check.
@@ -237,16 +237,21 @@ def testBody (p : Plan) (A : Acc) (ng head fallback : String) : String :=
       "      else (if allIn then NumLean.KernelLang.Host.Verdict.i64In else NumLean.KernelLang.Host.Verdict.i64)\n" ++
       "      else NumLean.KernelLang.Host.Verdict.semantics\n" ++ fallback
 
+/-- The first test of `Plan.test`, for a kernel with a call of a primitive with a precondition: the semantics
+unless the launch has a proof of `Kernel.CallsPre` (`proved`). Nothing for another kernel (`false && !proved`
+is `false`). -/
+def gateText (p : Plan) : String :=
+  if p.pre then "  if !proved then NumLean.KernelLang.Host.Verdict.semantics else\n" else ""
+
 /-- **The test of the launches of the kernel constant `K` with the plan `p`, to the output `0`, as straight-line
-Lean code**: the term `fun params ins gdims m => …`, which is `Host.Plan.test p K params ins gdims 0 m` unfolded
-(see the module documentation). -/
+Lean code**: the term `fun params ins gdims m proved => …`, which is `Host.Plan.test p K params ins gdims 0 m proved`
+unfolded (see the module documentation). -/
 def testText (p : Plan) (K : String) : String :=
   let grid := match p.grid with
     | none => "none"
     | some r => s!"(some {r})"
-  -- a kernel with a call of a primitive with a precondition: the semantics (the first test of `Plan.test`)
-  if p.pre then "fun params ins gdims m => NumLean.KernelLang.Host.Verdict.semantics" else
-  let head := s!"fun params ins gdims m =>\n  if NumLean.KernelLang.Host.gridOK {grid} gdims && " ++
+  let head := s!"fun params ins gdims m proved =>\n" ++ gateText p ++
+    s!"  if NumLean.KernelLang.Host.gridOK {grid} gdims && " ++
     s!"NumLean.KernelLang.Host.storesOK (NumLean.KernelLang.Kernel.sig {K}).bufs ins then\n"
   testBody p (TestText.Acc.generic K) "NumLean.KernelLang.axesSize gdims" head
     "  else NumLean.KernelLang.Host.Verdict.semantics"
@@ -262,17 +267,16 @@ def groupsText : Nat → String
 
 /-- **The test of the launches on the operands themselves, as straight-line Lean code**: for a kernel with the
 plan `p` whose parameters are reals and `int`s (`isInt`), whose `nbufs` buffers are tensors of reals over one
-axis, launched over a grid of `rank` axes, the term `fun p0 … n0 … g0 … m => …` of the parameters, of the numbers
-of scalars of the buffers, of the extents of the grid and of the number of scalars of the output. It is
-`Host.Plan.test p K (p0, …) (AnyBuf.ofTensor x0, …) [g0, …] 0 m` for tensors `x0 : R^[n0], …`, unfolded: the test
-of the grid and of the storage of the buffers holds by evaluation and is not in the text. -/
+axis, launched over a grid of `rank` axes, the term `fun p0 … n0 … g0 … m proved => …` of the parameters, of the
+numbers of scalars of the buffers, of the extents of the grid, of the number of scalars of the output and of the
+flag `proved`. It is `Host.Plan.test p K (p0, …) (AnyBuf.ofTensor x0, …) [g0, …] 0 m proved` for tensors
+`x0 : R^[n0], …`, unfolded: the test of the grid and of the storage of the buffers holds by evaluation and is not
+in the text. -/
 def testTextP (p : Plan) (isInt : List Bool) (nbufs rank : Nat) : String :=
   let ps := String.join ((List.range isInt.length).map fun j => s!" p{j}")
   let ns := String.join ((List.range nbufs).map fun j => s!" n{j}")
   let gs := String.join ((List.range rank).map fun j => s!" g{j}")
-  let head := s!"fun{ps}{ns}{gs} m =>\n"
-  -- a kernel with a call of a primitive with a precondition: the semantics (the first test of `Plan.test`)
-  if p.pre then head ++ "  NumLean.KernelLang.Host.Verdict.semantics" else
+  let head := s!"fun{ps}{ns}{gs} m proved =>\n" ++ gateText p
   testBody p (TestText.Acc.plain isInt rank) (groupsText rank) head ""
 
 end NumLean.KernelLang.Host

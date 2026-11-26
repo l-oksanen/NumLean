@@ -219,8 +219,9 @@ example : Host.Compiled Float32 where
   lit := Host.Plan.of copy.toKernel
   litOK := fun _ => (Host.Plan.of copy.toKernel).same (Host.Plan.of copy.toKernel)
   litOK_eq := rfl
-  test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
-  test0_eq := fun _ _ _ _ => rfl
+  test0 := fun params ins gdims m proved =>
+    (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m proved
+  test0_eq := fun _ _ _ _ _ => rfl
   call32 := fun out _ _ _ _ _ _ _ => out
   call64 := fun out _ _ _ _ _ _ _ => out
 
@@ -233,8 +234,9 @@ noncomputable def forgedByChoice : Host.Compiled Float32 where
   lit := Host.Plan.of copy.toKernel
   litOK := fun _ => (Host.Plan.of copy.toKernel).same (Host.Plan.of copy.toKernel)
   litOK_eq := rfl
-  test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
-  test0_eq := fun _ _ _ _ => rfl
+  test0 := fun params ins gdims m proved =>
+    (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m proved
+  test0_eq := fun _ _ _ _ _ => rfl
   call32 := fun out _ _ _ _ _ _ _ => out
   call64 := fun out _ _ _ _ _ _ _ => out
   cert := Classical.choice inferInstance
@@ -257,8 +259,9 @@ def forgedCompiled : Host.Compiled Float32 where
   lit := Host.Plan.of copy.toKernel
   litOK := fun _ => (Host.Plan.of copy.toKernel).same (Host.Plan.of copy.toKernel)
   litOK_eq := rfl
-  test0 := fun params ins gdims m => (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m
-  test0_eq := fun _ _ _ _ => rfl
+  test0 := fun params ins gdims m proved =>
+    (Host.Plan.of copy.toKernel).test copy.toKernel params ins gdims 0 m proved
+  test0_eq := fun _ _ _ _ _ => rfl
   call32 := fun out _ _ _ _ _ _ _ => out
   call64 := fun out _ _ _ _ _ _ _ => out
   cert := userCert

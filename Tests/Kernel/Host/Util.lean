@@ -126,9 +126,14 @@ def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Cod
     T.launches.modify (· + 1)
     if v.allIn then T.allIn.modify (· + 1)
     if v == .semantics then T.fallbacks.modify (· + 1)
-    for v' in variants v inside do
-      same X s!"{name}, the code {repr v'}" (c.storeCall v' o c.noAlias params ins gdims init) want
-      T.calls.modify (· + 1)
+    -- every code valid for the launch, called directly: the kernels here call no primitive with a precondition
+    if hpre : c.k.hasPre = false then
+      for v' in variants v inside do
+        same X s!"{name}, the code {repr v'}"
+          (c.storeCall v' o c.noAlias params ins gdims init (Kernel.Lemmas.callsPre_of_hasPre c.k hpre)) want
+        T.calls.modify (· + 1)
+    else
+      throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the kernel calls a primitive with a precondition"
 
 end
 

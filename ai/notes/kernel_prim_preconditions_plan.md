@@ -392,6 +392,53 @@ the precondition, inputs including `0`, `-0`, exact integers, `B − ulp`, subno
 `runAt` stops with the new message (`SemanticsStop` pattern) and runs the interpreter under
 `NUMLEAN_ALLOW_SEMANTICS=1`; `runAtIn` on one of gap 21's repros (`csrBad`) runs `i64In`.
 
+*Findings (Phase 3, 2026-11-26).* Done: `Plan.test … (proved := false)` (first test `p.pre && !proved`),
+`Plan.whySemantics` with the same flag and a message that names `runAtPre`, `runPre`, `runInPlacePre`, `runAtIn`;
+`Host.Lemmas.test_sound` takes `proved` and concludes `proved = false → k.CallsPre …`; `Host.Compiled.store` (and
+`storeImpl`) take `_hp : c.k.CallsPre params (Ins.views _ ins) gdims` in their type, introduced in the same commit
+as `proved`; `storeCall` takes `hp`; `runAt`, `runInPlace`, `runBy` get it from the verdict
+(`Compiled.Lemmas.callsPre_of_test`). New launches `Compiled/Code.runAtPre`, `runPre`, `runInPlacePre`,
+`runAtIn`, `Family.runPre`, `runInPlacePre`, with `_eq` lemmas (`CompiledLemmas`, `FamilyLemmas`, plus
+`Code.Lemmas.runPre_eq_run`); `Verdict.withIn`; `KernelOps.launchPre`/`launchNewPre`; `Kernel.preLoads`,
+`PreLoad`, `Kernel.Lemmas.callsPre_of_preLoads`; `AnyBuf.Lemmas.read_ofTensor_pair`, `forall_read_ofTensor`;
+`@[kernel_extern]` emits `B.hasPre_eq` and `B.callsPre_of_loads`. Tests: `Tests/Kernel/Host/Floor.lean`, case
+`pre` of `SemanticsStop`. Against the text above:
+
+* **`if h : v = .semantics`, not `match`.** A `match … | .semantics => … | v => …` gives the second branch no
+  proof that `v` is not `semantics`, which `store`'s `_hp` needs; the launches compute `v := (test …).to64` and
+  branch with `if h :` (a tag comparison; the IR checks of `Tests/Kernel/Host/IR.lean` still pass).
+* **`Compiled.Lemmas.test_eq` moved into `Host/Compiled.lean`** (with `callsPre_of_test`): the launches need it
+  before `CompiledLemmas.lean`; `Compiled.lean` imports `Host/TestLemmas.lean`. `test_eq`, `test_sound`,
+  `test_sound'`, `test_plain` take `proved` explicitly (no default: a default would make `rw` miss).
+* **`test0` and `testP<p>` take `proved` as their last argument** (`Bool`); `Host.testText`/`testTextP` print
+  `if !proved then semantics else …` when `p.pre`, nothing otherwise (`false && !proved` reduces to `false`), so
+  `test<p>_eq`/`testP<p>_eq` stay `rfl` for both branches. The launches on the operands (`launch<p>`) pass
+  `false`.
+* **Item (3) of `store`'s assumption is now the propositions** (`Prog.GuardedLoadsInBounds`,
+  `Prog.StoresInBounds` of every group, outputs `osizes o ⌊m / wd⌋`), which `launchInBounds` implies; `runAtIn`
+  takes them from its caller and runs `v.withIn`. Only `CallsPre` is in `store`'s type, as decided.
+* **`KernelOps.launchPre`/`launchNewPre` return a subtype** `{o // o = k.evalAll …}` with the default
+  `⟨launch …, launch_eq …⟩`: a separate law field cannot have a default proof (an auto-param tactic does not see
+  the other fields by name), and an instance that overrides the method would otherwise have to restate the law.
+  Erased at run time. NumLean's only instance is the interpreter (keeps the defaults). **Follow-up for
+  NumLeanOpenCL**: its `launch`/`launchNew` must check `k.hasPre` once per cached kernel and run the semantics
+  with a message; its `launchPre`/`launchNewPre` override runs the compiled text (`proved := true` analogue).
+* **`Kernel.preLoads` is per call, on direct loads of the kernel's own real buffers** (`Expr.loadOf?`); a load of
+  a shared array or a computed argument gives `none`. `B.callsPre_of_loads` is emitted only then; its statement is
+  spelled out by reducing the entries (one hypothesis `hᵢ : ∀ j : Int, P ((Bufs.get b bufs).read j)` per distinct
+  entry, pinned in the test). `tileK` (argument `xs[gid] * s`) has no such lemma: its obligation is a 3-line
+  lemma by `ElemKernel.Lemmas.callsPre_toKernel` (`tileK_callsPre` in the test), a first data point for phase 4.
+* **`hasPre_eq` by reflexivity on every compiled kernel** of the library: no measurable cost in the build.
+* **`Machine/InBoundsDecidable.lean` (new, not planned)**: `Decidable` instances of `Expr/Stmt.GLoads`,
+  `Prog.GLoadsInBounds`, `Prog.StoresInBounds`, `Ctx.InBuf`, by running the launch. Needed to give `runAtIn` its
+  proofs for `csrBad` in a test; useful to gap-21 callers that check a launch once. No theorems.
+* **`Family.runAtPre`/`runAtIn` not added**: `Family` has no `runAt` either (one output per member launch is
+  `Code.runAt`); add with a caller.
+* **Results** (`lake test`, group `KernelLang.Host.Floor.run`): compiled = semantics bit for bit at `Float32` and
+  `Float64` for `floorIn[0, 16]`, `floorIn[0, 2^31]`, `floorIn[-2^31, 2^31]` on the listed inputs, verdict
+  `.i32In` with `proved`; `tileK 16` by `runPre`: `.i32In`; `csrBad`: `runAt` `.i64`, `runAtIn` `.i64In`, both the
+  semantics; `SemanticsStop` case `pre`: stops with the new message, runs the semantics with the opt-in.
+
 **Phase 4 — G2P micro-bench** (`Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, `lake exe cellIndexBenchmark`,
 one thread, `taskset`, best of 5, `Float64`, `d = 2, 3`, `B = 8, 16`, 2^20 points uniformly in one padded tile
 grid, linear weights, `2^d` tile reads per point). Variants, same kernel body otherwise:

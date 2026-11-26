@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.Test
+public import NumLean.Kernel.Host.TestLemmas
 public import NumLean.Kernel.Run.Tensor
 public import NumLean.Storage.Uninit
 
@@ -21,7 +21,11 @@ The launches of a compiled kernel `c`, each **logically the reference semantics*
   else holds it (the tuple `ins` and the tensor in it are not used after the launch), the C reads and stores
   into the one buffer and nothing is copied;
 * `c.runAt … o init`: the output number `o` alone (`Kernel.evalTensorAt`; the other outputs are empty in that pass,
-  and their stores are dropped). A kernel with several outputs is launched once per output.
+  and their stores are dropped). A kernel with several outputs is launched once per output;
+* `c.runAtPre`, `c.runPre`, `c.runInPlacePre`: the same with a proof of the launch obligation (`Kernel.CallsPre`,
+  every call satisfies its precondition), for a kernel that calls a primitive with a precondition: without the
+  proof its launches run the semantics; `c.runAtIn`: with the proofs of the bounds of every load and store too,
+  in the place of the conditions that `Kernel.boundsWhen` finds.
 
 **Every launch runs the C with 64-bit integers** when the C may run (`Host.Verdict.to64` of the verdict of the
 test: a launch whose integers fit 32 bits fits 64). Measured on the kernels of the library at both precisions
@@ -147,11 +151,11 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   /-- `litOK` is that comparison. -/
   litOK_eq : litOK () = lit.same (Plan.of k)
   /-- **The test of a launch to the output `0`, as straight-line code** written from the literal
-  (`Host.testText`, `Host/TestText.lean`). -/
-  test0 : Env R k.sig.params → Ins R k.sig.bufs → List Nat → Nat → Verdict
+  (`Host.testText`, `Host/TestText.lean`); the last argument is the flag `proved` of `Host.Plan.test`. -/
+  test0 : Env R k.sig.params → Ins R k.sig.bufs → List Nat → Nat → Bool → Verdict
   /-- The straight-line code is the test of the literal: checked by the kernel of Lean, by reflexivity. -/
-  test0_eq : ∀ (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat),
-    test0 params ins gdims m = lit.test k params ins gdims 0 m
+  test0_eq : ∀ (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat) (proved : Bool),
+    test0 params ins gdims m proved = lit.test k params ins gdims 0 m proved
   /-- The C with 32-bit integers. -/
   call32 : Call k R
   /-- The C with 64-bit integers. -/
@@ -252,14 +256,53 @@ in place, nothing is built. -/
   | .w64 => fw64 v.flag out
 
 /-- **The test of a launch of the compiled kernel** that stores to the output number `o`, a tensor of `m`
-scalars: `Host.Plan.test` of the plan of the kernel (`Lemmas.test_eq`, `Host/CompiledLemmas.lean`). For the
-output `0` it runs the straight-line code of the kernel, when the literal it was written from is the plan (one
-comparison, at the first launch); otherwise it interprets the plan. -/
+scalars: `Host.Plan.test` of the plan of the kernel (`Lemmas.test_eq`), with the flag `proved` (the launch has a
+proof of `Kernel.CallsPre`). For the output `0` it runs the straight-line code of the kernel, when the literal it
+was written from is the plan (one comparison, at the first launch); otherwise it interprets the plan. -/
 @[specialize] def test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
-    (o m : Nat) : Verdict :=
+    (o m : Nat) (proved : Bool := false) : Verdict :=
   match o with
-  | 0 => if c.litOK () then c.test0 params ins gdims m else (c.plan ()).test c.k params ins gdims 0 m
-  | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m
+  | 0 => if c.litOK () then c.test0 params ins gdims m proved else (c.plan ()).test c.k params ins gdims 0 m proved
+  | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m proved
+
+omit [ROps R] in
+/-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the
+straight-line code of the output `0` is the test of the literal (`test0_eq`, checked by the kernel of Lean), and
+it runs only when the literal is the plan (`litOK_eq`). -/
+theorem Lemmas.test_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o m : Nat) (proved : Bool) :
+    c.test params ins gdims o m proved = (Plan.of c.k).test c.k params ins gdims o m proved := by
+  unfold test
+  cases o with
+  | zero =>
+    show (if c.litOK () = true then _ else _) = _
+    split
+    · next h =>
+      rw [c.litOK_eq, Plan.same, decide_eq_true_eq] at h
+      rw [c.test0_eq, h]
+    · rw [c.plan_eq]
+  | succ o => rw [c.plan_eq]
+
+/-- The verdict with the code without bounds tests in the place of the code with them, at the same integers:
+what `runAtIn` runs, whose caller proves that every load and store of the launch is inside its buffer. -/
+@[inline] def _root_.NumLean.KernelLang.Host.Verdict.withIn : Verdict → Verdict
+  | .i32 => .i32In
+  | .i64 => .i64In
+  | v => v
+
+/-- **A launch without a proof runs the C only when every call satisfies its precondition**: the verdict of the
+test without `proved` (with 64-bit integers in the place of 32-bit ones) is not `semantics` only when
+`Kernel.CallsPre` holds (`Host.Lemmas.test_sound`). What the launches of this file give `store` (its hypothesis
+`_hp`). -/
+theorem Lemmas.callsPre_of_test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o m : Nat) (h : ¬(c.test params ins gdims o m).to64 = .semantics) :
+    c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims := by
+  rw [Lemmas.test_eq] at h
+  obtain ⟨w, hw⟩ : ∃ w, ((Plan.of c.k).test c.k params ins gdims o m false).width? = some w := by
+    revert h
+    generalize (Plan.of c.k).test c.k params ins gdims o m false = v
+    cases v <;> simp [Verdict.to64, Verdict.width?]
+  exact (Host.Lemmas.test_sound c.k params ins gdims o m false w hw).1 rfl
 
 /-- The tensor of zeros that a launch into a fresh output starts from, by one fill (`Tensor.replicate`: an
 allocation and one bulk fill, not a loop of stores). -/
@@ -287,7 +330,8 @@ of the launch is used: the tuples `params`, `ins` and the list `gdims` are the s
 caller that gives `run` as code on the operands themselves builds none of them. -/
 @[inline] def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (run : Rs → Rs)
-    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims) : Tensor R (Fin m) :=
+    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims)
+    (_hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
   let n := ArrayType.size init.data
   have hn := init.size_data
   let res := run init.data
@@ -317,50 +361,60 @@ not `Verdict.semantics`:
 > whenever (1) `c.k.launchWidth params ins gdims (Host.osizes o ⌈m / wd⌉) = some w'` with `w'` at most `w`, and
 > `m` is below the limit of `w` (the integers of the launch fit); (2) the grid has at most the axes of
 > `LaunchSig.hostGrid`, and every buffer of integers is stored as the text reads it (`Host.storesOK`); (3) if
-> `v.allIn`, `c.k.launchInBounds params ins gdims (Host.osizes o ⌊m / wd⌋) (lz := true)`; (4) if `inp` is an
+> `v.allIn`, every load that the code performs (with its lazy guards) and every store of every group of the launch
+> is inside its buffer (`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds` with the outputs of
+> `Host.osizes o ⌊m / wd⌋` elements; `c.k.launchInBounds params ins gdims (Host.osizes o ⌊m / wd⌋) (lz := true)`
+> implies it, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`, `storesInBounds_of_launchInBounds`); (4) if `inp` is an
 > input buffer, `init` is the tensor of that input and the launch may store into it
 > (`Kernel.InPlaceAt … o wd inp m`: then reading the buffer while the launch stores into it gives what reading
 > its contents before the launch gives); (5) the launch is independent for that output when the kernel has
 > work-groups whose steps a sequential run could tell apart (`Kernel.Independent`; the host code runs the groups
 > and the work items in the order of the semantics, so for the kernels that `Kernel.codegenIssues` accepts this
 > is not needed); (6) every call of a primitive with a precondition satisfies it
-> (`c.k.CallsPre params (Ins.views _ ins) gdims`, `Machine/CallsPre.lean`).
+> (`c.k.CallsPre params (Ins.views _ ins) gdims`, `Machine/CallsPre.lean`): **the hypothesis `_hp`**, so that no
+> launch reaches the C without a proof of it.
 
 Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `store` with
 the verdict of `Host.Compiled.test` only (or that verdict with 64-bit integers in the place of 32-bit ones,
-`Verdict.to64`: then `w'` is 32 bits and `w` 64), which is the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and
-gives (1) to (3) and (6) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`: a kernel that calls a primitive with a
-precondition gets `Verdict.semantics`, `Plan.pre`); (4) is the hypothesis of `runInPlace`. What stands behind the assumption is tested, not proved: the code generator
-(`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the arguments. -/
+`Verdict.to64`: then `w'` is 32 bits and `w` 64; `runAtIn`: or without bounds tests, `Verdict.withIn`), which is
+the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and gives (1) to (3) (`Host.Lemmas.test_sound`,
+`Lemmas.test_sound'`). (6) comes from the same verdict for a launch without a proof (`Lemmas.callsPre_of_test`: a
+kernel that calls a primitive with a precondition gets `Verdict.semantics`, `Plan.pre`) and from the caller for
+`runAtPre`, `runPre`, `runInPlacePre`, `runAtIn` (which test with `proved := true`); (3) for `runAtIn` is its
+caller's proofs; (4) is the hypothesis of `runInPlace`. What stands behind the assumption is tested, not proved:
+the code generator (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the
+arguments. -/
 @[implemented_by storeImpl]
 def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (run : Rs → Rs)
-    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims) : Tensor R (Fin m) :=
+    (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims)
+    (_hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
   c.k.evalTensorAt params ins gdims o init
 
 /-- **`Host.Compiled.store` with the call read from the launch**: the C of the verdict `v` on the arguments that
 `Host/Args.lean` reads from the tuples `params` and `ins` and from the list `gdims`. Not trusted: an ordinary
 definition over `store`. -/
 @[specialize] def storeCall (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
-    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  c.store v o inp params ins gdims init (fun out => c.callOf v out m o inp v.flag params ins gdims) rfl
+    (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
+  c.store v o inp params ins gdims init (fun out => c.callOf v out m o inp v.flag params ins gdims) rfl hp
 
 /-- **The launch that does not run the C**: the reference for the output number `o`, with the message of
 `Host.semantics`. A function of its own, not inlined: a launch that runs the C then builds nothing for this
 path (no closure that would hold the inputs of the launch). -/
 @[noinline, nospecialize] def slowAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) (proved : Bool := false) : Tensor R (Fin m) :=
   semantics (fun _ => s!"the compiled kernel `{c.name}` (output {o})")
-    (fun _ => (c.plan ()).whySemantics c.k params ins gdims o m)
+    (fun _ => (c.plan ()).whySemantics c.k params ins gdims o m proved)
     fun _ => c.k.evalTensorAt params ins gdims o init
 
 /-- **The output number `o` of a launch of the compiled kernel**, from its contents `init`: the C when the test
 of the launch allows it, the semantics otherwise. -/
 @[specialize] def runAt (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) (o : Nat)
     {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  match (c.test params ins gdims o m).to64 with
-  | .semantics => c.slowAt params ins gdims o init
-  | v => c.storeCall v o c.noAlias params ins gdims init
+  let v := (c.test params ins gdims o m).to64
+  if h : v = .semantics then c.slowAt params ins gdims o init
+  else c.storeCall v o c.noAlias params ins gdims init (Lemmas.callsPre_of_test c params ins gdims o m h)
 
 /-- **The launch of the compiled kernel**: `Kernel.run` of `c.k` (`Lemmas.run_eq`, `Lemmas.run_eq_run`). -/
 @[specialize] def run (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat}
@@ -375,9 +429,10 @@ of the launch allows it, the semantics otherwise. -/
     (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
     (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size) :
     Tensor R (Fin (ins.get j).size) :=
-  match (c.test params ins gdims 0 (ins.get j).size).to64 with
-  | .semantics => c.slowAt params ins gdims 0 (ins.get j).tensor
-  | v => c.storeCall v 0 j.idx params ins gdims (ins.get j).tensor
+  let v := (c.test params ins gdims 0 (ins.get j).size).to64
+  if h : v = .semantics then c.slowAt params ins gdims 0 (ins.get j).tensor
+  else c.storeCall v 0 j.idx params ins gdims (ins.get j).tensor
+    (Lemmas.callsPre_of_test c params ins gdims 0 (ins.get j).size h)
 
 /-- **A launch of the compiled kernel on operands given as code**: the output number `o` from its contents `init`
 (`Kernel.evalTensorAt`; `Lemmas.runBy_eq`), `inp` the number of the input whose storage `init` is or `c.noAlias`.
@@ -395,13 +450,70 @@ nothing of the compiled code reads them. `run v` is best one call of a function 
 (`X.callV<p>` of `@[kernel_extern]`): the calls of the four texts given as functions (`Host.Compiled.plain`)
 become closures where the compiler shares the code of a launch between branches. -/
 @[inline] def runBy (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
-    (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (_ht : t = c.test params ins gdims o m)
+    (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (ht : t = c.test params ins gdims o m)
     (run : Verdict → Rs → Rs)
     (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims)
     (slow : Unit → Tensor R (Fin m)) (_hslow : slow () = c.slowAt params ins gdims o init) : Tensor R (Fin m) :=
-  match t.to64 with
-  | .semantics => slow ()
-  | v => c.store v o inp params ins gdims init (run v) (hrun v)
+  let v := t.to64
+  if h : v = .semantics then slow ()
+  else c.store v o inp params ins gdims init (run v) (hrun v)
+    (Lemmas.callsPre_of_test c params ins gdims o m (by rw [← ht]; exact h))
+
+/-! ### Launches with a proof of the launch obligation
+
+A kernel that calls a primitive with a precondition (`Kernel.hasPre`) runs the C only for a launch whose caller
+proves that every call satisfies its precondition (`Kernel.CallsPre`): the launches above run the semantics for it
+(with the reason, `Host.Plan.whySemantics`), these take the proof `hp` and ask the test with `proved := true`.
+`runAtIn` takes in addition the proofs that every load and store of the launch is inside its buffer, in the place
+of the conditions that `Kernel.boundsWhen` finds (for a launch whose loads the analysis cannot bound). -/
+
+/-- **The output number `o` of a launch of the compiled kernel, with a proof of the launch obligation**
+(`Kernel.CallsPre`): `runAt` for a kernel whose calls have preconditions (`Lemmas.runAtPre_eq`). -/
+@[specialize] def runAtPre (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
+  let v := (c.test params ins gdims o m true).to64
+  if v = .semantics then c.slowAt params ins gdims o init true
+  else c.storeCall v o c.noAlias params ins gdims init hp
+
+/-- **The launch of the compiled kernel, with a proof of the launch obligation**: `Kernel.run` of `c.k`
+(`Lemmas.runPre_eq`). -/
+@[specialize] def runPre (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
+    (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m)
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
+  c.runAtPre params ins gdims 0 init hp
+
+/-- **The update in place of the compiled kernel, with a proof of the launch obligation**: `Kernel.runInPlace` of
+`c.k` (`Lemmas.runInPlacePre_eq`). The input buffer `j` is the output. -/
+@[specialize] def runInPlacePre (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (j : Var c.k.sig.bufs .real)
+    (_h : c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims (ins.get j).size)
+    (_hs : c.k.InPlace params (Ins.views c.k.sig.bufs ins) gdims j.idx (ins.get j).size)
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) :
+    Tensor R (Fin (ins.get j).size) :=
+  let v := (c.test params ins gdims 0 (ins.get j).size true).to64
+  if v = .semantics then c.slowAt params ins gdims 0 (ins.get j).tensor true
+  else c.storeCall v 0 j.idx params ins gdims (ins.get j).tensor hp
+
+/-- **The output number `o` of a launch of the compiled kernel whose caller proves the bounds**: every call
+satisfies its precondition (`hp`), every load that the code performs (with the lazy guards of the code) is inside
+its buffer (`hl`), and every store of every group is inside its output or shared array (`hs`, with the outputs of
+`Host.osizes o ⌊m / wd⌋` elements, `wd` the scalars of an element of the output `o`). The C runs without bounds
+tests whenever its integers fit (`Lemmas.runAtIn_eq`): the proofs take the place of the conditions of
+`Kernel.boundsWhen`, for a launch whose loads the analysis cannot bound (table-driven kernels, gap 21 of
+SciLeanAMR). -/
+@[specialize] def runAtIn (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
+    (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims)
+    (_hl : ∀ g < axesSize gdims,
+      c.k.body.GuardedLoadsInBounds c.k.lsize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
+    (_hs : ∀ g < axesSize gdims,
+      c.k.body.StoresInBounds c.k.ssize (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.lsize gdims
+        params (Ins.views c.k.sig.bufs ins) g () c.k.initState) : Tensor R (Fin m) :=
+  let v := (c.test params ins gdims o m true).to64
+  if v = .semantics then c.slowAt params ins gdims o init true
+  else c.storeCall v.withIn o c.noAlias params ins gdims init hp
 
 end Compiled
 

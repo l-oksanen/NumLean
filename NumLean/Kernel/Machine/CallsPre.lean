@@ -23,6 +23,9 @@ integers (`Kernel.bound`, `Machine/Bound.lean`) and the conditions of the bounds
 The syntactic side: `Expr.prePrims` (and of statements, bodies, programs) are the names of the primitives with a
 precondition that a tree calls, and `Kernel.hasPre` says whether there is one. A kernel without such a call
 satisfies its obligation for every launch (`Kernel.Lemmas.callsPre_of_hasPre`, `Machine/CallsPreLemmas.lean`).
+`Kernel.preLoads` lists the calls whose argument is a load of a real input buffer, with their preconditions: when
+every call is one, the obligation is a fact about the elements of the buffers
+(`Kernel.Lemmas.callsPre_of_preLoads`).
 -/
 
 @[expose] public section
@@ -80,6 +83,106 @@ end PrePrims
 
 /-- **The kernel calls a primitive with a precondition**: its launches need a proof of `Kernel.CallsPre`. -/
 def Kernel.hasPre (k : Kernel) : Bool := !k.body.prePrims.isEmpty
+
+/-! ### Preconditioned calls of loaded values
+
+When every call of a primitive with a precondition has a load of a real input buffer as its one argument, the
+launch obligation follows from a fact about the elements of those buffers (`Kernel.Lemmas.callsPre_of_preLoads`,
+`Machine/CallsPreLemmas.lean`): `Kernel.preLoads` lists the buffers and the preconditions. -/
+
+section PreLoads
+
+/-- **A call of a primitive with a precondition whose argument is a load of a real input buffer**: the buffer
+and the precondition of the call, as a predicate on the loaded value. -/
+structure PreLoad (bufs : List Ty) : Type 1 where
+  /-- The buffer that the argument of the call loads from. -/
+  b : Var bufs .real
+  /-- The precondition of the call, of the loaded value. -/
+  pre : {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] → R → Prop
+
+variable {bufs : List Ty}
+
+/-- The entries of two parts of a tree, when both have them. -/
+def PreLoad.both : Option (List (PreLoad bufs)) → Option (List (PreLoad bufs)) → Option (List (PreLoad bufs))
+  | some x, some y => some (x ++ y)
+  | _, _ => none
+
+/-- The entries of the parts of a tree, when each has them. -/
+def PreLoad.all : List (Option (List (PreLoad bufs))) → Option (List (PreLoad bufs))
+  | [] => some []
+  | a :: as => PreLoad.both a (PreLoad.all as)
+
+/-- The entry of a step as an entry of the kernel: `none` for a load of a shared array. -/
+def PreLoad.unshare (shared : List Ty) (l : PreLoad (shared ++ bufs)) : Option (PreLoad bufs) :=
+  match Var.split shared l.b with
+  | .inl _ => none
+  | .inr b => some ⟨b, l.pre⟩
+
+/-- The entries of a step as entries of the kernel, when none loads from a shared array. -/
+def PreLoad.unshareAll (shared : List Ty) : Option (List (PreLoad (shared ++ bufs))) → Option (List (PreLoad bufs))
+  | none => none
+  | some ls => PreLoad.all (ls.map fun l => (l.unshare shared).map ([·]))
+
+variable {S : Sig}
+
+/-- The buffer and the index of an expression that is a load of a real buffer. -/
+def Expr.loadOf? {Γ : List Ty} : Expr S Γ .real → Option (Var S.bufs .real × Expr S Γ .int)
+  | .load b i => some (b, i)
+  | _ => none
+
+/-- The entry of a call of `f` on the arguments `xs`, when `f` has a precondition and its one argument is a load
+of a real buffer. -/
+def Prim.preLoad? {Γ : List Ty} : {args : List Ty} → {ret : Ty} → Prim args ret →
+    ((i : Fin args.length) → Expr S Γ (args.get i)) → Option (PreLoad S.bufs)
+  | [.real], _, f, xs =>
+    match f.pre?, (xs ⟨0, Nat.zero_lt_one⟩).loadOf? with
+    | some q, some (b, _) => some ⟨b, fun x => q (x, ())⟩
+    | _, _ => none
+  | _, _, _, _ => none
+
+/-- **The calls of an expression with a precondition, each on a load of a real buffer**: their entries, or
+`none` when one has another argument. -/
+def Expr.preLoads {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → Option (List (PreLoad S.bufs))
+  | _, .var _ | _, .param _ | _, .gid | _, .len _ | _, .litInt _ | _, .litNat _ | _, .litSci _ _ _
+  | _, .litBool _ | _, .dim _ _ | _, .odim _ | _, .gaxis _ _ => some []
+  | _, .load _ i => i.preLoads
+  | _, .loadv _ _ i => i.preLoads
+  | _, .runa _ a | _, .ineg a | _, .not a | _, .toReal a | _, .vconst a | _, .vuna _ a => a.preLoads
+  | _, .rbin _ a b | _, .ibin _ a b | _, .rcmp _ a b | _, .icmp _ a b | _, .and a b | _, .or a b
+  | _, .vbin _ a b | _, .dot a b => PreLoad.both a.preLoads b.preLoads
+  | _, .comp a k => PreLoad.both a.preLoads k.preLoads
+  | _, .select c a b => PreLoad.both c.preLoads (PreLoad.both a.preLoads b.preLoads)
+  | _, .vofFn f => PreLoad.all ((List.finRange _).map fun j => (f j).preLoads)
+  | _, .call f xs =>
+    PreLoad.both (if f.hasPre then (f.preLoad? xs).map ([·]) else some [])
+      (PreLoad.all ((List.finRange _).map fun j => (xs j).preLoads))
+
+/-- The calls of a statement with a precondition, each on a load of a real buffer. -/
+def Stmt.preLoads : {Γ : List Ty} → Stmt S Γ → Option (List (PreLoad S.bufs))
+  | _, .skip => some []
+  | _, .seq a b => PreLoad.both a.preLoads b.preLoads
+  | _, .assign _ e => e.preLoads
+  | _, .setComp _ k e => PreLoad.both k.preLoads e.preLoads
+  | _, .letMut e rest => PreLoad.both e.preLoads rest.preLoads
+  | _, .ite c t e => PreLoad.both c.preLoads (PreLoad.both t.preLoads e.preLoads)
+  | _, .forRange lo hi body => PreLoad.both lo.preLoads (PreLoad.both hi.preLoads body.preLoads)
+  | _, .store _ i e => PreLoad.both i.preLoads e.preLoads
+
+/-- The calls of a work-group program with a precondition, each on a load of a real input buffer of the kernel
+(not of a shared array). -/
+def Prog.preLoads {shared : List Ty} : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Option (List (PreLoad S.bufs))
+  | _, _, .skip => some []
+  | _, _, .seq a b => PreLoad.both a.preLoads b.preLoads
+  | _, _, .step s => PreLoad.unshareAll shared s.preLoads
+  | _, _, .letMut e rest => PreLoad.both (PreLoad.unshareAll shared e.preLoads) rest.preLoads
+  | _, _, .forRange lo hi body => PreLoad.both lo.preLoads (PreLoad.both hi.preLoads body.preLoads)
+
+end PreLoads
+
+/-- **The calls of the kernel with a precondition, each on a load of a real input buffer**: the buffers and the
+preconditions (`none` when a call has another argument). With them the launch obligation is a fact about the
+elements of the buffers (`Kernel.Lemmas.callsPre_of_preLoads`). -/
+def Kernel.preLoads (k : Kernel) : Option (List (PreLoad k.sig.bufs)) := k.body.preLoads
 
 /-! ### The calls that are performed -/
 

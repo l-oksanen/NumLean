@@ -10,7 +10,8 @@ public import NumLean.Kernel.IR.EvalLemmas
 The proofs of `Machine/CallsPreLemmas.lean` that are inductions over the trees: a tree that calls no primitive
 with a precondition satisfies its obligation (`Expr.Internal.callsPre_of_prePrims`, `Stmt.Internal.…`), and the
 calls of a substituted tree (`Expr.Internal.callsPre_substWith`, `callsPre_rename`, `callsPre_subst`,
-`Stmt.Internal.callsPre_subst`).
+`Stmt.Internal.callsPre_subst`), and a tree whose preconditioned calls are on loads satisfies it when the entries
+of `Kernel.preLoads` hold for the elements of the buffers (`Prog.Internal.callsPre_of_preLoads`).
 -/
 
 @[expose] public section
@@ -95,6 +96,195 @@ theorem Stmt.Internal.callsPre_of_prePrims (c : Ctx R S) {Γ : List Ty} (s : Stm
     intro h ρ
     simp only [Stmt.prePrims, List.append_eq_nil_iff] at h
     exact ⟨Expr.Internal.callsPre_of_prePrims c ρ i h.1, Expr.Internal.callsPre_of_prePrims c ρ e h.2⟩
+
+/-! ### Preconditioned calls of loaded values -/
+
+/-- The entries of two parts are entries of the whole. -/
+theorem PreLoad.Internal.both_some {bufs : List Ty} {a b : Option (List (PreLoad bufs))} {ls : List (PreLoad bufs)}
+    (h : PreLoad.both a b = some ls) :
+    (∃ x, a = some x ∧ ∀ l ∈ x, l ∈ ls) ∧ (∃ y, b = some y ∧ ∀ l ∈ y, l ∈ ls) := by
+  match a, b, h with
+  | some x, some y, h =>
+    simp only [PreLoad.both, Option.some.injEq] at h
+    subst h
+    exact ⟨⟨x, rfl, fun l hl => List.mem_append_left _ hl⟩, ⟨y, rfl, fun l hl => List.mem_append_right _ hl⟩⟩
+
+/-- The entries of each part are entries of the whole. -/
+theorem PreLoad.Internal.all_some {bufs : List Ty} : {as : List (Option (List (PreLoad bufs)))} →
+    {ls : List (PreLoad bufs)} → PreLoad.all as = some ls → ∀ a ∈ as, ∃ x, a = some x ∧ ∀ l ∈ x, l ∈ ls
+  | [], _, _, _, ha => by simp at ha
+  | a :: as, ls, h, a', ha => by
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    rcases List.mem_cons.mp ha with rfl | ha
+    · exact ⟨x, hx, hxl⟩
+    · obtain ⟨z, hz, hzl⟩ := PreLoad.Internal.all_some hy a' ha
+      exact ⟨z, hz, fun l hl => hyl l (hzl l hl)⟩
+
+/-- An expression that `Expr.loadOf?` reads as a load is that load. -/
+theorem Expr.Internal.loadOf?_eq {Γ : List Ty} {e : Expr S Γ .real} {b : Var S.bufs .real} {i : Expr S Γ .int}
+    (h : e.loadOf? = some (b, i)) : e = .load b i := by
+  unfold Expr.loadOf? at h
+  split at h
+  · cases h; rfl
+  · cases h
+
+/-- A call whose entry holds for every element of its buffer satisfies its precondition. -/
+theorem Prim.Internal.pre_of_preLoad? {Γ : List Ty} {args : List Ty} {ret : Ty} (f : Prim args ret)
+    (xs : (i : Fin args.length) → Expr S Γ (args.get i)) (l : PreLoad S.bufs) (h : f.preLoad? xs = some l)
+    (c : Ctx R S) (ρ : Env R Γ) (hl : ∀ j : Int, l.pre ((c.bufs.get l.b).read j)) :
+    f.Pre (Env.ofFn args fun i => (xs i).eval c ρ) := by
+  unfold Prim.preLoad? at h
+  split at h
+  · rename_i f xs
+    split at h
+    · rename_i q b i hq hload
+      cases h
+      have he := Expr.Internal.loadOf?_eq hload
+      show Prim.PreOf f.pre? _
+      rw [hq]
+      have := hl (i.eval c ρ)
+      show q ((xs ⟨0, Nat.zero_lt_one⟩).eval c ρ, ())
+      rw [he]
+      exact this
+    · cases h
+  · cases h
+
+/-- An expression whose preconditioned calls are on loads satisfies its obligation when their entries hold for
+every element of the buffers. -/
+theorem Expr.Internal.callsPre_of_preLoads (c : Ctx R S) {Γ : List Ty} (ρ : Env R Γ) {τ : Ty} (e : Expr S Γ τ) :
+    ∀ ls, e.preLoads = some ls → (∀ l ∈ ls, ∀ j : Int, l.pre ((c.bufs.get l.b).read j)) → e.CallsPre c ρ := by
+  induction e with
+  | var _ | param _ | gid | len _ | dim _ _ | odim _ | gaxis _ _ | litInt _ | litNat _ | litSci _ _ _
+  | litBool _ => intros; trivial
+  | load b i ih => exact ih
+  | loadv b n i ih => exact ih
+  | runa _ a ih | ineg a ih | not a ih | toReal a ih | vconst a ih | vuna _ a ih => exact ih
+  | rbin _ a b iha ihb | ibin _ a b iha ihb | rcmp _ a b iha ihb | icmp _ a b iha ihb | and a b iha ihb
+  | or a b iha ihb | vbin _ a b iha ihb | dot a b iha ihb | comp a b iha ihb =>
+    intro ls h hb
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨iha x hx fun l hl => hb l (hxl l hl), ihb y hy fun l hl => hb l (hyl l hl)⟩
+  | select k a b ihk iha ihb =>
+    intro ls h hb
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    obtain ⟨⟨u, hu, hul⟩, ⟨v, hv, hvl⟩⟩ := PreLoad.Internal.both_some hy
+    exact ⟨ihk x hx fun l hl => hb l (hxl l hl), iha u hu fun l hl => hb l (hyl l (hul l hl)),
+      ihb v hv fun l hl => hb l (hyl l (hvl l hl))⟩
+  | vofFn f ih =>
+    intro ls h hb j
+    obtain ⟨x, hx, hxl⟩ := PreLoad.Internal.all_some h _ (List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
+    exact ih j x hx fun l hl => hb l (hxl l hl)
+  | call f xs ih =>
+    intro ls h hb
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    refine ⟨fun j => ?_, ?_⟩
+    · obtain ⟨z, hz, hzl⟩ := PreLoad.Internal.all_some hy _ (List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
+      exact ih j z hz fun l hl => hb l (hyl l (hzl l hl))
+    · cases hf : f.hasPre
+      · exact Prim.Internal.pre_of_hasPre f hf _
+      · simp only [hf, ↓reduceIte] at hx
+        cases hl : f.preLoad? xs with
+        | none => rw [hl] at hx; cases hx
+        | some l =>
+          rw [hl] at hx
+          cases hx
+          exact Prim.Internal.pre_of_preLoad? f xs l hl c ρ (hb l (hxl l (List.mem_singleton_self l)))
+
+/-- A statement whose preconditioned calls are on loads satisfies its obligation in every run when their entries
+hold for every element of the buffers. -/
+theorem Stmt.Internal.callsPre_of_preLoads (c : Ctx R S) {Γ : List Ty} (s : Stmt S Γ) :
+    ∀ ls, s.preLoads = some ls → (∀ l ∈ ls, ∀ j : Int, l.pre ((c.bufs.get l.b).read j)) →
+      ∀ ρ : Env R Γ, s.CallsPre c ρ := by
+  induction s with
+  | skip => intros; trivial
+  | seq a b iha ihb =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨iha x hx (fun l hl => hb l (hxl l hl)) ρ, ihb y hy (fun l hl => hb l (hyl l hl)) _⟩
+  | assign v e => intro ls h hb ρ; exact Expr.Internal.callsPre_of_preLoads c ρ e ls h hb
+  | setComp v k e =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨Expr.Internal.callsPre_of_preLoads c ρ k x hx fun l hl => hb l (hxl l hl),
+      Expr.Internal.callsPre_of_preLoads c ρ e y hy fun l hl => hb l (hyl l hl)⟩
+  | letMut e rest ih =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨Expr.Internal.callsPre_of_preLoads c ρ e x hx fun l hl => hb l (hxl l hl),
+      ih y hy (fun l hl => hb l (hyl l hl)) _⟩
+  | ite k t e iht ihe =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    obtain ⟨⟨u, hu, hul⟩, ⟨v, hv, hvl⟩⟩ := PreLoad.Internal.both_some hy
+    refine ⟨Expr.Internal.callsPre_of_preLoads c ρ k x hx fun l hl => hb l (hxl l hl), ?_⟩
+    cases k.eval c ρ
+    · exact ihe v hv (fun l hl => hb l (hyl l (hvl l hl))) ρ
+    · exact iht u hu (fun l hl => hb l (hyl l (hul l hl))) ρ
+  | forRange lo hi body ih =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    obtain ⟨⟨u, hu, hul⟩, ⟨v, hv, hvl⟩⟩ := PreLoad.Internal.both_some hy
+    exact ⟨Expr.Internal.callsPre_of_preLoads c ρ lo x hx (fun l hl => hb l (hxl l hl)),
+      Expr.Internal.callsPre_of_preLoads c ρ hi u hu (fun l hl => hb l (hyl l (hul l hl))),
+      fun _ _ => ih v hv (fun l hl => hb l (hyl l (hvl l hl))) _⟩
+  | store b i e =>
+    intro ls h hb ρ
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨Expr.Internal.callsPre_of_preLoads c ρ i x hx fun l hl => hb l (hxl l hl),
+      Expr.Internal.callsPre_of_preLoads c ρ e y hy fun l hl => hb l (hyl l hl)⟩
+
+/-- The entries of a step, as entries of the kernel, hold for the buffers of a work item when they hold for the
+buffers of the kernel. -/
+theorem PreLoad.Internal.unshareAll_holds {shared bufs : List Ty} {o : Option (List (PreLoad (shared ++ bufs)))}
+    {ls : List (PreLoad bufs)} (h : PreLoad.unshareAll shared o = some ls) (sh : Bufs R shared) (b : Bufs R bufs)
+    (hb : ∀ l ∈ ls, ∀ j : Int, l.pre ((b.get l.b).read j)) :
+    ∃ x, o = some x ∧ ∀ l ∈ x, ∀ j : Int, l.pre (((Bufs.append sh b).get l.b).read j) := by
+  match o, h with
+  | some x, h =>
+    refine ⟨x, rfl, fun l hl j => ?_⟩
+    obtain ⟨z, hz, hzl⟩ := PreLoad.Internal.all_some h _ (List.mem_map.mpr ⟨l, hl, rfl⟩)
+    unfold PreLoad.unshare at hz
+    split at hz
+    · cases hz
+    · rename_i u hu
+      cases hz
+      have hl' := hb _ (hzl _ (List.mem_singleton_self _)) j
+      rcases Var.Lemmas.split_spec shared l.b with ⟨v, hv⟩ | ⟨v, hv⟩
+      · rw [hv, Var.Lemmas.split_inl_eq] at hu; cases hu
+      · rw [hv, Var.Lemmas.split_inr_eq] at hu
+        cases hu
+        rw [hv, Bufs.Lemmas.get_append_inr]
+        exact hl'
+
+/-- A program whose preconditioned calls are on loads of the kernel's buffers satisfies its obligation in every run
+of a group when their entries hold for every element of the buffers. -/
+theorem Prog.Internal.callsPre_of_preLoads {shared : List Ty} (lsize : Nat) (gdims : List Nat)
+    (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
+    ∀ ls, w.preLoads = some ls → (∀ l ∈ ls, ∀ j : Int, l.pre ((bufs.get l.b).read j)) →
+      ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
+      w.CallsPre lsize gdims params bufs g δ st := by
+  induction w with
+  | skip => intros; trivial
+  | seq a b iha ihb =>
+    intro ls h hb δ st
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    exact ⟨iha x hx (fun l hl => hb l (hxl l hl)) δ st, ihb y hy (fun l hl => hb l (hyl l hl)) δ _⟩
+  | step s =>
+    intro ls h hb δ st lid
+    obtain ⟨x, hx, hxl⟩ := PreLoad.Internal.unshareAll_holds h st.sh bufs hb
+    exact Stmt.Internal.callsPre_of_preLoads _ s x hx hxl _
+  | letMut e rest ih =>
+    intro ls h hb δ st
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    obtain ⟨z, hz, hzl⟩ := PreLoad.Internal.unshareAll_holds hx st.sh bufs fun l hl => hb l (hxl l hl)
+    exact ⟨fun _ => Expr.Internal.callsPre_of_preLoads _ _ e z hz hzl, ih y hy (fun l hl => hb l (hyl l hl)) δ _⟩
+  | forRange lo hi body ih =>
+    intro ls h hb δ st
+    obtain ⟨⟨x, hx, hxl⟩, ⟨y, hy, hyl⟩⟩ := PreLoad.Internal.both_some h
+    obtain ⟨⟨u, hu, hul⟩, ⟨v, hv, hvl⟩⟩ := PreLoad.Internal.both_some hy
+    exact ⟨Expr.Internal.callsPre_of_preLoads _ () lo x hx (fun l hl => hb l (hxl l hl)),
+      Expr.Internal.callsPre_of_preLoads _ () hi u hu (fun l hl => hb l (hyl l (hul l hl))),
+      fun _ _ => ih v hv (fun l hl => hb l (hyl l (hvl l hl))) _ _⟩
 
 /-! ### Substitutions -/
 

@@ -6,7 +6,8 @@ public import NumLean.Kernel.IR.IntervalLemmas
 /-!
 # Lemmas about the inputs of a launch
 
-`AnyBuf.Lemmas`: the view of a tensor reads its entries (`read_ofTensor`), the size and the extents of a view, the
+`AnyBuf.Lemmas`: the view of a tensor reads its entries (`read_ofTensor`, `read_ofTensor_pair` for a matrix in
+row-major order; `forall_read_ofTensor`: a fact about every entry and `0` is one about every read), the size and the extents of a view, the
 range of a buffer of integers is sound (`erange_sound`, `erange_withRange`, `view_ofInt32In?`). `Ins.Lemmas`: the
 sizes, extents and ranges of the inputs of a signature, buffer by buffer.
 -/
@@ -46,6 +47,42 @@ theorem Lemmas.read_ofTensor {m : Nat} (y : Tensor R (Fin m)) (j : Fin m) :
     (AnyBuf.ofTensor y).view.read (j.val : Int) = y[j] := by
   rw [BufView.Lemmas.read_natCast _ _ j.isLt]
   exact Lemmas.view_ofTensor_get y j
+
+/-- **An entry of a matrix, read through its view**: the row-major position `i * d + a` of its storage. -/
+theorem Lemmas.read_ofTensor_pair {m d : Nat} (x : Tensor R (Fin m × Fin d)) (i : Fin m) (a : Fin d) :
+    (AnyBuf.ofTensor x).view.read ((i.val * d + a.val : Nat) : Int) = x[i, a] := by
+  have hlt : i.val * d + a.val < m * d := by
+    have hi := i.isLt
+    have ha := a.isLt
+    calc i.val * d + a.val < i.val * d + d := by omega
+      _ = (i.val + 1) * d := by rw [Nat.succ_mul]
+      _ ≤ m * d := Nat.mul_le_mul_right _ hi
+  rw [BufView.Lemmas.read_natCast _ _ hlt]
+  have e : (⟨i.val * d + a.val, hlt⟩ : Fin (m * d)) = IndexType.toFin (i, a) := by
+    apply Fin.ext
+    show i.val * d + a.val = a.val + d * i.val
+    rw [Nat.mul_comm, Nat.add_comm]
+  exact (Lemmas.view_scalar_get _ (flatT x) ⟨_, hlt⟩).trans (by rw [e]; rfl)
+
+/-- **A fact about every read of the view of a tensor**, from the fact about every entry and about `0` (what a
+read outside the tensor gives): the form of the hypothesis of `Kernel.Lemmas.callsPre_of_preLoads` for a buffer
+`AnyBuf.ofTensor x`. -/
+theorem Lemmas.forall_read_ofTensor {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI]
+    [TensorIndexType I nI q sh] (x : Tensor R I) {P : R → Prop} (h0 : P 0) (h : ∀ i : I, P x[i]) :
+    ∀ j : Int, P ((AnyBuf.ofTensor x).view.read j) := by
+  intro j
+  unfold BufView.read
+  split
+  · rename_i hj
+    have hk : j.toNat < nI := by
+      have := hj.2
+      have hs : (AnyBuf.ofTensor x).view.size = nI := rfl
+      omega
+    have e : (AnyBuf.ofTensor x).view.get j.toNat = (flatT x)[(⟨j.toNat, hk⟩ : Fin nI)] :=
+      Lemmas.view_scalar_get _ (flatT x) ⟨j.toNat, hk⟩
+    rw [e, flatT, NumLean.Tensor.Lemmas.getElem_reindex_to_fin]
+    exact h _
+  · exact h0
 
 @[simp] theorem Lemmas.view_ofTensorArr_size {n : Nat} {r : Rank} {s : Shape r} (x : Tensor (SmallTensor R s) (Fin n)) :
     (AnyBuf.ofTensorArr x).view.size = n := rfl

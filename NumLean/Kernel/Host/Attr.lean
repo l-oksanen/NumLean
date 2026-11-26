@@ -46,10 +46,16 @@ attribute declares is an internal step of these**: the kernel, the plan and its 
 the calls of the C, the compiled value. Per kernel (`B` is `X`, or `X.m<i>` for the member `i` of a family):
 
 * `B.kernel : Kernel`: the kernel; `B.plan : Unit → Host.Plan`: its plan, computed at its first launch;
+* `B.hasPre_eq : B.kernel.hasPre = b` (reflexivity, checked by the kernel of Lean): whether the kernel calls a
+  primitive with a precondition. When it does not, `Kernel.Lemmas.callsPre_of_hasPre _ B.hasPre_eq` is the launch
+  obligation of the launches that take one (`runAtIn`); when it does and every such call is on a load of a real
+  input buffer (`Kernel.preLoads`), `B.callsPre_of_loads`: the obligation from one hypothesis per call, "every
+  read of the buffer satisfies the precondition", spelled out;
 * `B.lit : Host.Plan`: the plan as a literal, computed by the handler (`Host.planText`), and
   `B.litOK : Unit → Bool`: whether it is the plan, compared once at the first launch;
 * per precision `<p>`: `B.test<p>`, **the test of a launch to the output `0` as straight-line code**
-  (`Host.testText`, `Host/TestText.lean`), and the theorem `B.test<p>_eq`: it is `Host.Plan.test` of `B.lit`.
+  (`Host.testText`, `Host/TestText.lean`; its last argument is the flag `proved` of `Host.Plan.test`), and the
+  theorem `B.test<p>_eq`: it is `Host.Plan.test` of `B.lit`.
   The proof is reflexivity, checked by the kernel of Lean when the attribute is given: a text that were not the
   test is an error there;
 * per precision `<p>` (32, 64) and integer width `<w>` (32, 64): `B.c<p>i<w>.raw`, an `extern` whose inline C is
@@ -287,7 +293,8 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   let testPText ← evalAs String (mkApp4 (mkConst ``Host.testTextP) planE (toExpr isInt) (toExpr nbufs) (toExpr rank))
   let pTys := (List.range np).map fun j => if isInt.getD j false then mkConst ``Int else R
   let testPTy := pTys.foldr (fun t acc => mkForall `p .default t acc)
-    ((List.replicate (nbufs + rank + 1) nat).foldr (fun t acc => mkForall `n .default t acc) (mkConst ``Host.Verdict))
+    ((List.replicate (nbufs + rank + 1) nat).foldr (fun t acc => mkForall `n .default t acc)
+      (mkForall `proved .default (mkConst ``Bool) (mkConst ``Host.Verdict)))
   deep do
     let testPVal ← elabText s!"the test of `{base}` on its operands" testPText testPTy
     addDef testPName testPTy testPVal
@@ -327,16 +334,17 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   let all := ps ++ ns ++ xs ++ gs
   -- the equation of the test: reflexivity, by the kernel of Lean
   let testPEqName := nm s!"testP{tag}_eq"
-  withLocalDeclD `m nat fun m => do
-    let lhs := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[m])
+  withLocalDeclD `m nat fun m => withLocalDeclD `proved (mkConst ``Bool) fun pr => do
+    let lhs := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[m, pr])
     -- over variables of the types of the tuples, so that the scalar is read from their types also for a kernel
     -- whose parameters and buffers do not mention it
     let envTy ← mkAppM ``Env #[R, mkApp (mkConst ``Sig.params) sigE]
     let insTy ← mkAppM ``Ins #[R, mkApp (mkConst ``Sig.bufs) sigE]
     let rhs ← withLocalDeclD `params envTy fun pf => withLocalDeclD `ins insTy fun inf => do
-        let e ← mkAppM ``Host.Plan.test #[litE, kE, pf, inf, gdimsE, mkNatLit 0, m]
+        let e ← mkAppM ``Host.Plan.test #[litE, kE, pf, inf, gdimsE, mkNatLit 0, m, pr]
         pure (e.replaceFVars #[pf, inf] #[paramsE, insE])
-    addThm testPEqName (← mkForallFVars (all ++ #[m]) (← mkEq lhs rhs)) (← mkLambdaFVars (all ++ #[m]) (← mkEqRefl lhs))
+    addThm testPEqName (← mkForallFVars (all ++ #[m, pr]) (← mkEq lhs rhs))
+      (← mkLambdaFVars (all ++ #[m, pr]) (← mkEqRefl lhs))
       (s!"The test `{testPName}` on the operands is `Host.Plan.test` of the literal of `{compiledName}` on the launch " ++
         "of those operands: by reflexivity.")
   -- the calls on the operands
@@ -497,7 +505,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   -- the launches that do not run the C: functions of their own, so that a launch builds no tuple
   let testColdName := nm s!"testCold{tag}"
   withLocalDeclD `m nat fun m => do
-    let v ← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, m]
+    let v ← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, m, mkConst ``Bool.false]
     addDef testColdName (← mkForallFVars (all ++ #[m]) verdict) (← mkLambdaFVars (all ++ #[m]) v)
       (s!"The test of a launch of `{kernelName}` on its operands by `Host.Compiled.test` on the tuples of the " ++
         s!"launch: what `{base}.launch{tag}` asks when the literal of the plan is not the plan.") (noinline := true)
@@ -505,7 +513,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   withLocalDecl `m .implicit nat fun m => do
     let tT ← tensorTy m
     withLocalDeclD `init tT fun init => do
-      let v ← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, init]
+      let v ← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, init, mkConst ``Bool.false]
       addDef slowName (← mkForallFVars (all ++ #[m, init]) tT) (← mkLambdaFVars (all ++ #[m, init]) v)
         (s!"The launch of `{kernelName}` on its operands that runs the semantics (`Host.Compiled.slowAt` on the " ++
           "tuples of the launch).") (noinline := true)
@@ -515,18 +523,20 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     let inpLit := if inPlace then 0 else nbufs
     let tT ← tensorTy mE
     let inpE := mkNatLit inpLit
-    let testPApp := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[mE])
-    let testPEqApp := mkAppN (mkConst testPEqName) (all ++ #[mE])
+    -- a launch on the operands has no proof of `Kernel.CallsPre`: the test with `proved := false`
+    let noProof := mkConst ``Bool.false
+    let testPApp := mkAppN (mkConst testPName) (ps ++ ns ++ gs ++ #[mE, noProof])
+    let testPEqApp := mkAppN (mkConst testPEqName) (all ++ #[mE, noProof])
     let testColdApp := mkAppN (mkConst testColdName) (all ++ #[mE])
     let okApp := mkApp (mkConst okName) (mkConst ``Unit.unit)
     let t ← mkAppM ``ite #[← mkEq okApp (mkConst ``Bool.true), testPApp, testColdApp]
     let hcold ← mkExpectedTypeHint (← mkEqRefl testColdApp)
-      (← mkEq testColdApp (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE]))
+      (← mkEq testColdApp (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE, noProof]))
     -- stated for the direct call of `okName`: that this is the field `litOK` of the compiled kernel is for the
     -- kernel of Lean (the elaborator would unfold the comparison of the plans)
     let ht ← mkExpectedTypeHint (← mkAppM ``Host.Compiled.Lemmas.test_plain
-        #[cE, paramsE, insE, gdimsE, mE, testPApp, testPEqApp, testColdApp, hcold])
-      (← mkEq t (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE]))
+        #[cE, paramsE, insE, gdimsE, mE, noProof, testPApp, testPEqApp, testColdApp, hcold])
+      (← mkEq t (← mkAppM ``Host.Compiled.test #[cE, paramsE, insE, gdimsE, zero, mE, noProof]))
     -- the four calls and their equations, as functions of the flag and of the output buffer
     -- the update in place calls the texts without the tensor of its first buffer (`callPIn<p>…`, `callVIn<p>`)
     let fn (n : Name) : TermElabM Lean.Expr :=
@@ -560,7 +570,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
     let slowApp := mkAppN (mkConst slowName) (all ++ #[mE, initE])
     let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
     let hslow ← mkExpectedTypeHint (← mkEqRefl slowApp)
-      (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE]))
+      (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE, noProof]))
     let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, run, hrun, slow, hslow]
     let body ← mkAppM ``Host.Compiled.runBy lArgs
     addDef name (← mkForallFVars binders tT) (← mkLambdaFVars binders body) doc (inline := true)
@@ -596,6 +606,90 @@ initialize issuedCerts : SimplePersistentEnvExtension Name NameSet ←
     addEntryFn := NameSet.insert
     addImportedFn := fun as => as.foldl (fun s a => a.foldl NameSet.insert s) {} }
 
+/-- `Prod.fst (a, b)` replaced by `a` everywhere (what is left of the argument tuple `(x, ())` of a precondition
+after reduction). -/
+def cleanFst (e : Lean.Expr) : MetaM Lean.Expr :=
+  Meta.transform e (post := fun t => pure <|
+    if t.isAppOfArity ``Prod.fst 3 && t.appArg!.isAppOfArity ``Prod.mk 4 then .done t.appArg!.appFn!.appArg!
+    else .continue)
+
+/-- **The facts about the launch obligation of one kernel** `K` (the constant `base.kernel`): `base.hasPre_eq`,
+whether it calls a primitive with a precondition (`Kernel.hasPre`, by reflexivity: checked by the kernel of Lean),
+and, when it does and every such call is on a load of a real input buffer (`Kernel.preLoads`),
+`base.callsPre_of_loads`: the launch obligation from one hypothesis per call, "every read of its buffer satisfies
+its precondition", spelled out (`Kernel.Lemmas.callsPre_of_preLoads`). -/
+def addPreFacts (base kernelName : Name) : TermElabM Unit := do
+  let K := mkConst kernelName
+  let hasPre ← evalAs Bool (mkApp (mkConst ``Kernel.hasPre) K)
+  let hasPreE := toExpr hasPre
+  addThm (base ++ `hasPre_eq) (← mkEq (mkApp (mkConst ``Kernel.hasPre) K) hasPreE) (← mkEqRefl hasPreE)
+    (s!"Whether the kernel `{kernelName}` calls a primitive with a precondition (`Kernel.hasPre`): " ++
+      (if hasPre then "it does, so its launches need a proof of `Kernel.CallsPre` (`runAtPre`, `runPre`, …)."
+       else "it does not, so `Kernel.Lemmas.callsPre_of_hasPre` gives the launch obligation."))
+  unless hasPre do return
+  unless ← evalAs Bool (← mkAppM ``Option.isSome #[mkApp (mkConst ``Kernel.preLoads) K]) do return
+  -- the entries, reduced to a list literal
+  let pl ← whnf (mkApp (mkConst ``Kernel.preLoads) K)
+  unless pl.isAppOfArity ``Option.some 2 do return
+  let mut rest ← whnf pl.appArg!
+  let mut entries : Array (Lean.Expr × Lean.Expr) := #[]
+  while rest.isAppOfArity ``List.cons 3 do
+    let e ← whnf rest.appFn!.appArg!
+    unless e.isAppOfArity ``PreLoad.mk 3 do return
+    entries := entries.push (← whnf e.appFn!.appArg!, e.appArg!)
+    rest ← whnf rest.appArg!
+  unless rest.isAppOfArity ``List.nil 1 do return
+  let thm := ``Kernel.Lemmas.callsPre_of_preLoads
+  let thmTy ← inferType (mkConst thm)
+  forallBoundedTelescope thmTy (some 4) fun rs _ => do
+    let bufsTy ← mkAppM ``Sig.bufs #[mkApp (mkConst ``Kernel.sig) K]
+    let plTy ← mkAppM ``PreLoad #[bufsTy]
+    let lsE ← mkListLit plTy (entries.toList.map fun (b, pre) => mkApp3 (mkConst ``PreLoad.mk) bufsTy b pre)
+    let h ← mkExpectedTypeHint (← mkEqRefl (mkApp (mkConst ``Kernel.preLoads) K))
+      (← mkEq (mkApp (mkConst ``Kernel.preLoads) K) (← mkAppM ``Option.some #[lsE]))
+    let partial_ := mkAppN (mkConst thm) (rs ++ #[K, lsE, h])
+    forallBoundedTelescope (← inferType partial_) (some 3) fun pbg _ => do
+      let bufs := pbg[1]!
+      -- the hypothesis of an entry, `∀ j, pre (read of its buffer at j)`, reduced
+      let hypOf (b pre : Lean.Expr) : TermElabM Lean.Expr :=
+        withLocalDeclD `j (mkConst ``Int) fun j => do
+          let rd ← mkAppM ``BufView.read #[← mkAppM ``Bufs.get #[b, bufs], j]
+          let p ← whnf (mkAppN pre (rs ++ #[rd]))
+          let p ← Meta.reduce p (skipTypes := true) (skipProofs := true)
+          mkForallFVars #[j] (← cleanFst p)
+      let mut hyps : Array Lean.Expr := #[]
+      let mut idxOf : Array Nat := #[]
+      for (b, pre) in entries do
+        let t ← hypOf b pre
+        match hyps.findIdx? (· == t) with
+        | some i => idxOf := idxOf.push i
+        | none => idxOf := idxOf.push hyps.size; hyps := hyps.push t
+      let hDecls : Array (Name × BinderInfo × (Array Lean.Expr → TermElabM Lean.Expr)) :=
+        hyps.mapIdx fun i t => (Name.mkSimple s!"h{i}", BinderInfo.default, fun _ => pure t)
+      withLocalDecls hDecls fun hs => do
+        -- `∀ l ∈ ls, ∀ j, l.pre ((bufs.get l.b).read j)`, from the hypotheses, entry by entry
+        let motive ← withLocalDeclD `l plTy fun l => do
+          withLocalDeclD `j (mkConst ``Int) fun j => do
+            let rd ← mkAppM ``BufView.read #[← mkAppM ``Bufs.get #[← mkAppM ``PreLoad.b #[l], bufs], j]
+            let body := mkAppN (← mkAppM ``PreLoad.pre #[l]) (rs ++ #[rd])
+            mkLambdaFVars #[l] (← mkForallFVars #[j] body)
+        let rec build (i : Nat) (es : List Lean.Expr) : TermElabM Lean.Expr := do
+          match es with
+          | [] => mkAppOptM ``List.forall_mem_nil #[plTy, motive]
+          | e :: es =>
+            let tl ← build (i + 1) es
+            let iff ← mkAppOptM ``List.forall_mem_cons #[plTy, motive, e, ← mkListLit plTy es]
+            mkAppM ``Iff.mpr #[iff, ← mkAppM ``And.intro #[hs[idxOf[i]!]!, tl]]
+        let hb ← build 0 (entries.toList.map fun (b, pre) => mkApp3 (mkConst ``PreLoad.mk) bufsTy b pre)
+        let concl ← inferType (mkAppN partial_ (pbg ++ #[hb]))
+        let ty ← mkForallFVars (rs ++ pbg ++ hs) concl
+        let val ← mkLambdaFVars (rs ++ pbg ++ hs) (mkAppN partial_ (pbg ++ #[hb]))
+        addThm (base ++ `callsPre_of_loads) ty val
+          (s!"**The launch obligation of `{kernelName}` from its buffers**: every call of a primitive with a " ++
+            "precondition is on a load of a real input buffer, and each hypothesis says that every read of that " ++
+            "buffer (its elements and `0`, what a read outside gives) satisfies the precondition of the call " ++
+            "(`Kernel.Lemmas.callsPre_of_preLoads`).")
+
 /-- **The declarations of one kernel** `kTerm`, under the name `base` (see the module documentation). Returns
 the constants `base.compiled32` and `base.compiled64`. -/
 def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List Name) := do
@@ -607,6 +701,8 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     throwError "kernel_extern: the integers of `{base}` have no bound (`Kernel.bound` is `none`: see `Machine/Bound.lean` for what the analysis does not bound), so no launch of it could run the C."
   let kernelName := base ++ `kernel
   addDef kernelName (mkConst ``Kernel) kTerm s!"The kernel that `@[kernel_extern]` compiled as `{base}`."
+  -- whether its launches need a proof of the launch obligation, and that proof from its buffers
+  deep (addPreFacts base kernelName)
   let K := mkConst kernelName
   let args ← evalAs (List Host.Arg) (mkApp (mkConst ``Host.args) K)
   let plain ← evalAs (List String) (mkApp (mkConst ``Host.plainSig) K)
@@ -760,16 +856,16 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let testName := base ++ Name.mkSimple s!"test{pi.tag}"
     let testTy ← forallTelescopeReducing callTy fun xs _ => do
       mkForallFVars #[xs[5]!, xs[6]!] (← mkArrow (← mkAppM ``List #[mkConst ``Nat])
-        (← mkArrow (mkConst ``Nat) (mkConst ``Host.Verdict)))
+        (← mkArrow (mkConst ``Nat) (← mkArrow (mkConst ``Bool) (mkConst ``Host.Verdict))))
     let testEqName := base ++ Name.mkSimple s!"test{pi.tag}_eq"
     deep do
       let testVal ← elabText s!"the test of `{base}`" testText testTy
       addDef testName testTy testVal
         (s!"The test of a launch of the kernel `{kernelName}` at `{pi.real}` to its output `0`, as straight-line " ++
           "code (`Host.testText`).")
-      let (eqTy, eqVal) ← forallBoundedTelescope testTy (some 4) fun xs _ => do
+      let (eqTy, eqVal) ← forallBoundedTelescope testTy (some 5) fun xs _ => do
         let lhs := mkAppN (mkConst testName) xs
-        let rhs ← mkAppM ``Host.Plan.test #[mkConst litName, K, xs[0]!, xs[1]!, xs[2]!, mkNatLit 0, xs[3]!]
+        let rhs ← mkAppM ``Host.Plan.test #[mkConst litName, K, xs[0]!, xs[1]!, xs[2]!, mkNatLit 0, xs[3]!, xs[4]!]
         let eq ← mkEq lhs rhs
         return (← mkForallFVars xs eq, ← mkLambdaFVars xs (← mkEqRefl lhs))
       try

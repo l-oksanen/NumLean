@@ -11,8 +11,10 @@ public import NumLean.Kernel.Machine.CallsPre
 Before the C of a kernel runs, a launch decides (`Host.Plan.test`, a `Host.Verdict`):
 
 * whether the C may run at all, and with which integers. It may when
-  * the kernel calls no primitive with a precondition (`Kernel.hasPre`, `Machine/CallsPre.lean`): the analyses
-    below and the texts of the library operations are sound only under the preconditions of the calls;
+  * the kernel calls no primitive with a precondition (`Kernel.hasPre`, `Machine/CallsPre.lean`), or the caller
+    of the launch gives a proof that every call satisfies its precondition (`Kernel.CallsPre`; the flag `proved`
+    of the test): the analyses below and the texts of the library operations are sound only under the
+    preconditions of the calls;
   * the grid of the launch has no more axes than the nested loops of the host code serve
     (`LaunchSig.hostGrid`);
   * every buffer of integers is stored on the host as the text reads it: an `int` buffer as 32-bit signed
@@ -276,10 +278,12 @@ without a division (`Host.Lemmas.elemsDown_eq`). -/
 @[inline] def elemsDown (m wd : Nat) : Nat := if wd = 1 then m else m / wd
 
 /-- **The test of a launch** of the kernel `k` with the plan `p` (`Plan.of k`) that stores to the output number
-`o`, a tensor of `m` scalars (see the module documentation). -/
+`o`, a tensor of `m` scalars (see the module documentation). `proved`: the caller of the launch gives a proof of
+`Kernel.CallsPre` (the launches `runAtPre`, `runPre`, `runInPlacePre`, `runAtIn` of `Host/Compiled.lean`); without
+it a kernel that calls a primitive with a precondition runs the semantics. -/
 def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    (o m : Nat) : Verdict :=
-  if p.pre then .semantics else
+    (o m : Nat) (proved : Bool := false) : Verdict :=
+  if p.pre && !proved then .semantics else
   if gridOK p.grid gdims && storesOK k.sig.bufs ins then
     match p.bound with
     | none => .semantics
@@ -305,10 +309,11 @@ def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
 /-- **Why `Plan.test` gives `semantics`**, in words, for the message of the stop (`Host.Compiled.slowAt`). The
 conditions are those of `Plan.test`, in its order. -/
 @[nospecialize] def Plan.whySemantics (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (gdims : List Nat) (o m : Nat) : String :=
-  if p.pre then
+    (gdims : List Nat) (o m : Nat) (proved : Bool := false) : String :=
+  if p.pre && !proved then
     "the kernel calls primitives with preconditions (" ++ ", ".intercalate k.body.prePrims.eraseDups ++
-      "), whose calls the test of a launch does not check"
+      "), whose calls the test of a launch does not check: launch it with a proof of `Kernel.CallsPre` " ++
+      "(`runAtPre`, `runPre`, `runInPlacePre`, or `runAtIn` with the proofs of the bounds too)"
   else if !gridOK p.grid gdims then
     s!"the grid of the launch has {gdims.length} axes and the compiled code serves {p.grid.getD 0}"
   else match firstBadStore k.sig.bufs ins 0 with

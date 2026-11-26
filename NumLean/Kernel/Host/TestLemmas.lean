@@ -75,14 +75,14 @@ theorem Lemmas.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env
 
 /-- **A verdict that runs the C means that the launch passed every test** (see the module documentation). -/
 theorem Lemmas.test_sound (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    (o m : Nat) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m).width? = some w) :
-    k.CallsPre params (Ins.views k.sig.bufs ins) gdims ∧
+    (o m : Nat) (proved : Bool) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m proved).width? = some w) :
+    (proved = false → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) ∧
     gridOK (Codegen.gridRank k) gdims = true ∧ storesOK k.sig.bufs ins = true ∧
     (∃ w' : IntW, k.launchWidth params ins gdims (osizes o ((m + (k.sig.outs.map Ty.width).getD o 1 - 1)
       / (k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
-    (((Plan.of k).test k params ins gdims o m).allIn = true →
+    (((Plan.of k).test k params ins gdims o m proved).allIn = true →
       k.launchInBounds params ins gdims (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) true = true) :=
-  Internal.test_sound k params ins gdims o m w h
+  Internal.test_sound k params ins gdims o m proved w h
 
 end NumLean.KernelLang.Host

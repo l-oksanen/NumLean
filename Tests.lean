@@ -187,6 +187,7 @@ public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Tuning
 public import Tests.Kernel.Host.SemanticsStop
+public import Tests.Kernel.Host.Floor
 public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
@@ -401,7 +402,8 @@ def groups : List (String × IO Unit) := [
   ("KernelLang.Host.ScatterAdd.run", NumLean.Tests.KernelLang.Host.ScatterAdd.run),
   ("KernelLang.Host.MapK.run", NumLean.Tests.KernelLang.Host.MapK.run),
   ("KernelLang.Host.Copy.run", NumLean.Tests.KernelLang.Host.Copy.run),
-  ("KernelLang.Host.SemanticsStop.run", NumLean.Tests.KernelLang.Host.SemanticsStop.run)]
+  ("KernelLang.Host.SemanticsStop.run", NumLean.Tests.KernelLang.Host.SemanticsStop.run),
+  ("KernelLang.Host.Floor.run", NumLean.Tests.KernelLang.Host.Floor.run)]
 
 /-- **The groups that run the reference semantics on purpose** (a launch without compiled code, which stops a
 program unless `NUMLEAN_ALLOW_SEMANTICS=1`, `NumLean/Kernel/Run/Semantics.lean`): each runs in a child process with

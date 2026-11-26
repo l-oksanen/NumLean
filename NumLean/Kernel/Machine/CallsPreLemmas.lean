@@ -16,6 +16,8 @@ For `Expr.CallsPre` and its relatives (`Machine/CallsPre.lean`):
 * `Expr.Lemmas.callsPre_of_prePrims`, `Stmt.Lemmas.…`, `Body.Lemmas.…`, `Prog.Lemmas.…`: a tree that calls no
   primitive with a precondition satisfies its obligation in every run, and **`Kernel.Lemmas.callsPre_of_hasPre`**:
   a kernel without such a call satisfies it for every launch;
+* **`Kernel.Lemmas.callsPre_of_preLoads`**: a kernel whose calls with a precondition are on loads of real input
+  buffers (`Kernel.preLoads`) satisfies it when the elements of those buffers satisfy the preconditions;
 * `Expr.Lemmas.callsPre_substWith`, `callsPre_rename`, `callsPre_subst`, `Stmt.Lemmas.callsPre_subst`,
   `Body.Lemmas.callsPre_toStore`: the calls of a substituted tree are the calls of the original and the calls of
   the expressions of the substitution;
@@ -91,6 +93,15 @@ theorem Kernel.Lemmas.callsPre_of_hasPre (k : Kernel) (h : k.hasPre = false) {pa
     {bufs : Bufs R k.sig.bufs} {gdims : List Nat} : k.CallsPre params bufs gdims := by
   simp only [Kernel.hasPre, Bool.not_eq_false', List.isEmpty_iff] at h
   exact fun g _ => Prog.Lemmas.callsPre_of_prePrims _ _ _ _ _ k.body h () k.initState
+
+/-- **The launch obligation from the elements of the buffers**: when every call of the kernel with a precondition
+is on a load of a real input buffer (`Kernel.preLoads`), it holds for a launch whose buffers have only elements
+that satisfy the preconditions of their calls. A load outside a buffer gives `0`, so the condition is asked of
+every read `j : Int`: of the elements and of `0`. -/
+theorem Kernel.Lemmas.callsPre_of_preLoads (k : Kernel) {ls : List (PreLoad k.sig.bufs)} (h : k.preLoads = some ls)
+    (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
+    (hb : ∀ l ∈ ls, ∀ j : Int, l.pre ((bufs.get l.b).read j)) : k.CallsPre params bufs gdims :=
+  fun _ _ => Prog.Internal.callsPre_of_preLoads _ _ _ _ _ k.body ls h hb () k.initState
 
 /-! ### Substitutions -/
 

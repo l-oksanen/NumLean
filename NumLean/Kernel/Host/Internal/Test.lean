@@ -276,19 +276,21 @@ theorem Internal.verdict_cases (B m : Nat) (A : Bool) (w : IntW)
 
 /-- A verdict that runs the C means that the launch passed every test. -/
 theorem Internal.test_sound (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    (o m : Nat) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m).width? = some w) :
-    k.CallsPre params (Ins.views k.sig.bufs ins) gdims ∧
+    (o m : Nat) (proved : Bool) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m proved).width? = some w) :
+    (proved = false → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) ∧
     gridOK (Codegen.gridRank k) gdims = true ∧ storesOK k.sig.bufs ins = true ∧
     (∃ w' : IntW, k.launchWidth params ins gdims (osizes o ((m + (k.sig.outs.map Ty.width).getD o 1 - 1)
       / (k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
     m < w.limit ∧
-    (((Plan.of k).test k params ins gdims o m).allIn = true →
+    (((Plan.of k).test k params ins gdims o m proved).allIn = true →
       k.launchInBounds params ins gdims (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) true = true) := by
-  cases hpre : k.hasPre
-  case true =>
-    simp only [Plan.test, Plan.of, hpre, ite_true] at h
-    exact absurd h (by simp [Verdict.width?])
-  refine ⟨Kernel.Lemmas.callsPre_of_hasPre k hpre, ?_⟩
+  -- the first test: a kernel with a precondition and no proof runs the semantics
+  have hpre : (k.hasPre && !proved) = false := by
+    cases hq : (k.hasPre && !proved)
+    · rfl
+    · simp only [Plan.test, Plan.of, hq, ite_true] at h
+      exact absurd h (by simp [Verdict.width?])
+  refine ⟨fun hp => Kernel.Lemmas.callsPre_of_hasPre k (by simpa [hp] using hpre), ?_⟩
   by_cases hc : (gridOK (Codegen.gridRank k) gdims && storesOK k.sig.bufs ins) = true
   · have hc' := hc
     rw [Bool.and_eq_true] at hc'

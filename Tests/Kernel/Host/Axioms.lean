@@ -36,6 +36,13 @@ meta def theorems : List Name := [
   ``NumLean.KernelLang.Host.Compiled.Lemmas.run_eq,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.runInPlace_eq_runInPlace,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.runBy_eq,
+  ``NumLean.KernelLang.Host.Compiled.Lemmas.callsPre_of_test,
+  ``NumLean.KernelLang.Host.Compiled.Lemmas.runAtPre_eq,
+  ``NumLean.KernelLang.Host.Compiled.Lemmas.runInPlacePre_eq,
+  ``NumLean.KernelLang.Host.Compiled.Lemmas.runAtIn_eq,
+  ``NumLean.KernelLang.Host.Family.Lemmas.runPre_eq,
+  ``NumLean.KernelLang.Kernel.Lemmas.callsPre_of_preLoads,
+  ``NumLean.KernelLang.AnyBuf.Lemmas.forall_read_ofTensor,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.zeroT_eq_zeroFill,
   -- the real tensor algebra
   ``NumLean.KernelLang.Host.Lemmas.tensorRingOps_eq,
