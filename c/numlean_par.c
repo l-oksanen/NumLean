@@ -1,10 +1,16 @@
 /* NumLean's fork-join pool for the compiled host kernels: see `c/numlean_par.h` for the interface and
    `NumLean/Kernel/Host/Par.lean` for what is trusted of it.
 
-   **The pool.** `numlean_par_for(n, body, ctx, team)` splits the groups [0, n) into chunks of `grain` consecutive
-   groups and lets the caller and up to `team - 1` helper threads claim chunks from an atomic counter until none is
-   left; the caller then waits for the chunks the helpers took and returns. Every group runs exactly once, by one
-   thread, with its steps in order (the body runs the groups of its range one after the other). With a team of one
+   **The pool.** `numlean_par_for(n, body, ctx, team)` splits the groups [0, n) into one contiguous range per
+   participant (the caller and up to `team - 1` helper threads), each claimed in chunks of `grain` consecutive groups
+   by fetch-and-add on its cursor: a participant runs its own range, then steals chunks from the others' ranges until
+   none is left; the caller then waits for the chunks the helpers took (one counter of the chunks, decremented once
+   per participant with release, read with acquire) and returns. Every group runs exactly once, by one thread, with
+   its steps in order (the body runs the groups of its range one after the other). **Cache affinity**: the ranges
+   are a function of `n` and the number of participants only, and worker `i` takes participant index `i + 1` when it
+   is free (the workers without an index in the launch join 2 us later), so a launch of the same shape gives the same
+   groups to the same threads, whose L2 keeps their data (an update of 16 MB of `double`: 315-390 GB/s with a shared
+   counter, 950-1100 GB/s with the ranges, team 16; `ai/notes/kernel_host_benchmarks.md`, stage 2). With a team of one
    thread (NUMLEAN_THREADS=1, a small launch, a launch from inside a launch, no free thread) the caller runs
    body(ctx, 0, n) itself: the same function over the same groups.
 
@@ -432,13 +438,24 @@ static int resolve_team(size_t word, int cap) {
 #define OPEN ((uint64_t)1 << 16)
 #define ACTIVE_MASK ((uint64_t)0xffff)
 
+/* The range of the groups of one participant of a launch: [next, end), claimed `grain` groups at a time by its
+   owner and then by the others (stealing); `taken`: a helper holds this participant index. */
+typedef struct {
+  _Atomic int64_t next;
+  int64_t end;
+  _Atomic uint32_t taken;
+} __attribute__((aligned(64))) range_t;
+
 typedef struct {
   _Atomic uint64_t state;   /* gen << 17 | open << 16 | helpers inside */
   _Atomic uint64_t recruit; /* (gen & 0xffffffffffff) << 16 | helpers still wanted */
   numlean_par_body fn;
   size_t ctx;
-  int64_t n, grain, nchunks;
-  _Atomic int64_t next;     /* the next chunk */
+  int64_t n, grain;
+  range_t* ranges;          /* one per participant (`parts`), grown by the caller, never shrunk */
+  int cap_ranges;
+  _Atomic int parts;        /* the caller and the helpers: 1 + helpers wanted */
+  _Atomic long open_ns;     /* when the launch was published */
   _Atomic uint32_t left;    /* chunks not finished: the futex word the caller waits on */
   _Atomic uint32_t waiting; /* the caller sleeps on `left` */
 } __attribute__((aligned(128))) slot_t;
@@ -447,6 +464,7 @@ static slot_t slots[NSLOTS];
 static _Atomic uint64_t slot_used[NSLOTS / 64];
 static _Atomic int busy = 0;
 static __thread int in_region = 0;
+static __thread int worker_id = -1; /* the index of a worker of the pool; -1 for the program's threads */
 
 static _Atomic uint32_t wake_seq = 0;
 static _Atomic int sleeping = 0;
@@ -499,16 +517,34 @@ static int slot_acquire(void) {
 
 static void slot_release(int s) { atomic_fetch_and(&slot_used[s / 64], ~((uint64_t)1 << (s % 64))); }
 
-/* Claim chunks until none is left. */
-static void work(slot_t* s) {
-  for (;;) {
-    int64_t i = atomic_fetch_add_explicit(&s->next, 1, memory_order_relaxed);
-    if (i >= s->nchunks) break;
-    int64_t lo = i * s->grain, hi = lo + s->grain;
-    if (hi > s->n) hi = s->n;
+/* Claim the chunks of the range `q` until it is exhausted. Each claim is one fetch-and-add on the range's cursor,
+   so every chunk is claimed by exactly one thread. */
+static uint32_t drain(slot_t* s, int q) {
+  range_t* r = &s->ranges[q];
+  uint32_t done = 0;
+  /* a plain load first: an exhausted range costs no write to its line */
+  while (atomic_load_explicit(&r->next, memory_order_relaxed) < r->end) {
+    int64_t lo = atomic_fetch_add_explicit(&r->next, s->grain, memory_order_relaxed);
+    if (lo >= r->end) break;
+    int64_t hi = lo + s->grain;
+    if (hi > r->end) hi = r->end;
     s->fn(s->ctx, (size_t)lo, (size_t)hi);
-    if (atomic_fetch_sub(&s->left, 1) == 1 && atomic_load(&s->waiting)) futex(&s->left, FUTEX_WAKE_PRIVATE, 1);
+    done++;
   }
+  return done;
+}
+
+/* The participant `p` runs its own range, then steals from the others' until none is left. The ranges of a launch
+   are a function of its number of groups and of participants only, and a worker takes the same participant index
+   in every launch where it can (`help`): the same groups land on the same thread, whose caches keep their data
+   from one launch to the next. */
+static void work(slot_t* s, int p) {
+  int parts = atomic_load_explicit(&s->parts, memory_order_relaxed);
+  uint32_t done = 0;
+  for (int k = 0; k < parts; k++) done += drain(s, (p + k) % parts);
+  /* one decrement for all the chunks this thread ran (release: they happen-before the caller's return) */
+  if (done && atomic_fetch_sub(&s->left, done) == done && atomic_load(&s->waiting))
+    futex(&s->left, FUTEX_WAKE_PRIVATE, 1);
 }
 
 /* A worker joins the launch of the slot `si` of the generation `gen`, if it is still that launch and open. */
@@ -520,8 +556,18 @@ static void help(int si, uint64_t gen) {
     if (atomic_compare_exchange_weak_explicit(&s->state, &st, st + 1, memory_order_acquire, memory_order_acquire))
       break;
   }
+  /* the participant index: the worker's own (worker i is participant i + 1) when it is free, else the first free */
+  int parts = atomic_load_explicit(&s->parts, memory_order_relaxed), p = -1;
+  int pref = worker_id + 1;
+  uint32_t z = 0;
+  if (pref >= 1 && pref < parts && atomic_compare_exchange_strong(&s->ranges[pref].taken, &z, 1)) p = pref;
+  for (int q = 1; p < 0 && q < parts; q++) {
+    z = 0;
+    if (atomic_compare_exchange_strong(&s->ranges[q].taken, &z, 1)) p = q;
+  }
+  if (p < 0) p = 0; /* not reached: at most parts - 1 helpers enter; then it only steals */
   in_region = 1;
-  work(s);
+  work(s, p);
   in_region = 0;
   atomic_fetch_sub_explicit(&s->state, 1, memory_order_release);
 }
@@ -538,6 +584,12 @@ static int try_claim(long* claimed) {
       u &= u - 1;
       slot_t* s = &slots[w * 64 + b];
       uint64_t r = atomic_load_explicit(&s->recruit, memory_order_relaxed);
+      if ((r & 0xffff) == 0) continue;
+      /* the workers whose own participant index the launch has go first; the others wait 2 us, so that the same
+         workers join the same launches (speed only: any worker may run any group) */
+      if (worker_id + 1 >= atomic_load_explicit(&s->parts, memory_order_relaxed) &&
+          now_ns() - atomic_load_explicit(&s->open_ns, memory_order_relaxed) < 2000)
+        continue;
       while ((r & 0xffff) != 0) {
         if (atomic_compare_exchange_weak(&s->recruit, &r, r - 1)) {
           *claimed = now_ns();
@@ -551,7 +603,7 @@ static int try_claim(long* claimed) {
 }
 
 static void* worker_main(void* arg) {
-  (void)arg;
+  worker_id = (int)(intptr_t)arg;
   fesetenv(FE_DFL_ENV);
   in_region = 0;
   long avg = spin_ns / 4; /* the average idle time (ns) */
@@ -626,7 +678,7 @@ static void start_pool(void) {
       worker_perf[i] = t->order_n > 0 ? t->order_perf[k] : 1;
       pthread_t th;
       /* a worker that cannot be created is a smaller pool (the same bits, less speed) */
-      if (pthread_create(&th, &a, worker_main, NULL) != 0) break;
+      if (pthread_create(&th, &a, worker_main, (void*)(intptr_t)i) != 0) break;
       pthread_detach(th);
       atomic_fetch_add(&nworkers, 1);
     }
@@ -666,17 +718,43 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
     return;
   }
   if (!atomic_load_explicit(&pool_started, memory_order_acquire)) start_pool();
-  /* chunks of about an eighth of a thread's share: enough to even out, few enough to be cheap */
-  int64_t grain = n / ((int64_t)(r + 1) * 8);
-  if (grain < 1) grain = 1;
   slot_t* s = &slots[si];
+  int parts = r + 1;
+  if (s->cap_ranges < parts) {
+    /* the slot is the caller's until it releases it: no helper reads `ranges` now */
+    range_t* nr = aligned_alloc(64, sizeof(range_t) * (size_t)parts);
+    if (!nr) {
+      slot_release(si);
+      atomic_fetch_sub(&busy, 1 + r);
+      in_region = 1;
+      fn(ctx, 0, (size_t)n);
+      in_region = 0;
+      return;
+    }
+    free(s->ranges);
+    s->ranges = nr;
+    s->cap_ranges = parts;
+  }
+  /* chunks of about an eighth of a thread's share: enough to even out, few enough to be cheap */
+  int64_t grain = n / ((int64_t)parts * 8);
+  if (grain < 1) grain = 1;
   s->fn = fn;
   s->ctx = ctx;
   s->n = n;
   s->grain = grain;
-  s->nchunks = (n + grain - 1) / grain;
-  atomic_store_explicit(&s->next, 0, memory_order_relaxed);
-  atomic_store_explicit(&s->left, (uint32_t)s->nchunks, memory_order_relaxed);
+  /* participant p owns the groups [p n / parts, (p + 1) n / parts) */
+  int64_t q = n / parts, rem = n % parts, lo = 0, chunks = 0;
+  for (int p = 0; p < parts; p++) {
+    int64_t len = q + (p < rem ? 1 : 0);
+    atomic_store_explicit(&s->ranges[p].next, lo, memory_order_relaxed);
+    s->ranges[p].end = lo + len;
+    atomic_store_explicit(&s->ranges[p].taken, 0, memory_order_relaxed);
+    chunks += (len + grain - 1) / grain;
+    lo += len;
+  }
+  atomic_store_explicit(&s->parts, parts, memory_order_relaxed);
+  atomic_store_explicit(&s->open_ns, now_ns(), memory_order_relaxed);
+  atomic_store_explicit(&s->left, (uint32_t)chunks, memory_order_relaxed);
   atomic_store_explicit(&s->waiting, 0, memory_order_relaxed);
   uint64_t gen = ((atomic_load_explicit(&s->state, memory_order_relaxed) >> 17) + 1) & GEN_MASK;
   atomic_store_explicit(&s->state, (gen << 17) | OPEN, memory_order_release);
@@ -684,7 +762,7 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
   atomic_fetch_add(&wake_seq, 1);
   if (atomic_load(&sleeping) > 0) futex(&wake_seq, FUTEX_WAKE_PRIVATE, (uint32_t)r);
   in_region = 1;
-  work(s);
+  work(s, 0);
   in_region = 0;
   /* wait for the chunks the helpers took */
   for (int it = 0; atomic_load(&s->left) != 0; it++) {

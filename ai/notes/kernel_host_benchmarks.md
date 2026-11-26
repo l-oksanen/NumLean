@@ -1568,3 +1568,31 @@ the rule (cap 200 µs, one campaign; the two before measured the rejected rule b
   rounds each): `f32` 128 600-613 / 616-624, 512 2826-2870 / 2973-3139, 1000 3539-3591 / 3526-3587, 2000 3694-3743
   / 3671-3858; `f64` 128 406-421 / 428, 256 1204-1224 / 1213-1261, 512 1183-1347 / 1324-1409, 1000 1695-1698 /
   1640-1722: equal or better, within the noise above `n = 512`.
+
+## The other kernels on several threads (stage 2, branch `parallel-host`, 2026-11-26 night)
+
+### Memory-bound work on this machine, and cache affinity in the pool
+
+`y := a x + y` on `n` doubles (24 bytes per entry), C over the pool (`numlean_par_for`, groups of 512 entries,
+`NUMLEAN_THREADS=16`), best of 5, GB/s by team 1 / 2 / 4 / 8 / 16; the load of other processes 1-7 (another
+session's Houdini, clangd, Chrome):
+
+| MB | shared counter (before) | ranges with affinity | OpenMP `static`, `spread` binding |
+|---|---|---|---|
+| 0.5 | 449 / 213 / 158 / 118 / 135 | 426 / 359 / 283 / 158 / 118 | — |
+| 1 | 306 / 327 / 246 / 182 / 150 | 308 / 555 / 510 / 300 / 205 | 296 / 551 / 656 / 720 / 568 |
+| 4 | 201 / 398 / 590 / 753 / 680 | 202 / 412 / 834 / 910 / 573 | 194 / 396 / 867 / 1852 / 1472 |
+| 8 | 219 / 389 / 744 / 925 / 278 | 236 / 379 / 797 / 1000-1235 / 713-876 | 220 / 379 / 803 / 1828 / 2115 |
+| 17 | 257 / 490 / 891 / 1143 / 315 | 235 / 392 / 761 / 897 / 950-1047 | 235 / 455 / 741 / 1519 / 2201 |
+| 67 | 72 / 104 / 232 / 378 / 353 | 71 / 86-163 / 96-299 / 371-544 / 962-1103 | 208 / 249 / 402 / 657 / 1227 |
+| 268+ (DRAM) | 43-49 / 51-56 / 50-53 / 51-64 / 51-65 | the same | 52 / 73 / 76 / 80 / 81 |
+
+* Below 1 MB one thread is best: the launch costs more than the work. From 2 MB the threads pay up to 5 times
+  while the data fits the caches of the team (1 MB of L2 per core, 32 + 96 MB of L3); in DRAM they gain at most
+  1.3-1.6 (about 50-80 GB/s for the machine).
+* The pool's shared counter gave a chunk to a different core in every launch, so a team never found its data in its
+  own L2 (team 16 at 8-17 MB: 280-315 GB/s). The pool now gives each participant a fixed contiguous range and each
+  worker the same participant index (stealing after its own range, so every group still runs once): team 16 at
+  17-67 MB 950-1100 GB/s. OpenMP's static schedule is still 1.5-2 times faster at 4-17 MB: its fork-join costs 1-2.5
+  µs against the pool's 1.1-9 µs (an empty body, teams 2-16: the recruiting and the entry of the helpers are
+  compare-and-swap loops on one word each), which at these sizes (3-10 µs per launch) is most of the time.
