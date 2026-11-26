@@ -443,6 +443,20 @@ theorem Internal.tileCP_store_mem (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn 
   rw [ei, ej]
   simp only [hgi, hgj, and_self, ↓reduceIte, List.mem_singleton, Nat.cast_add, Nat.cast_mul]
 
+/-- **The launch of `gemmTileCP` stores to every position of the product** over a grid `[YB, ⌈J / tn⌉, MB]` whose
+blocks cover the rows of tiles (`tileCP_store_mem`): the hypothesis of `Host.Code.runNew`. -/
+theorem Internal.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I)
+    (hJ : tn ≤ J) (hMB : 0 < MB) (hcov : (I + tm - 1) / tm ≤ YB * MB) (alpha : R) (A Bp : BufView R .real)
+    (d : Fin (I * J)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmTileCP tm tn).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) [YB, (J + tn - 1) / tn, MB] 0 := by
+  have hJ0 : 0 < J := Nat.lt_of_lt_of_le htn hJ
+  have hd : d.val / J * J + d.val % J = d.val := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
+  have h := Internal.tileCP_store_mem tm tn I J K YB MB htm htn hI hJ hMB hcov alpha A Bp (d.val / J) (d.val % J)
+    (Nat.div_lt_of_lt_mul (Nat.mul_comm I J ▸ d.isLt)) (Nat.mod_lt _ hJ0)
+  rw [hd] at h
+  exact ⟨_, h⟩
+
 end Gemm
 
 /-- The fused fold depends on its terms below the count only (as `Ops.Internal.fmaSum_congr`, which `Ops/` proves
@@ -583,6 +597,36 @@ theorem Internal.packB_store_mem (tn J K : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (
   constructor
   · push_cast; ring
   · congr 1
+
+/-- **The launch of `gemmPackB` stores to every position of the panels** (`⌈J / tn⌉ K tn` scalars, over the grid
+`[K, ⌈J / tn⌉]`): the position `(gx K + k) tn + c` is the column `c` of the row `k` of the panel `gx` (`packStores`).
+The hypothesis of `Host.Code.runNew`. -/
+theorem Internal.packB_covers (tn J K : Nat) (htn : 0 < tn) (B : BufView R .real)
+    (d : Fin ((J + tn - 1) / tn * K * tn)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ())
+      [K, (J + tn - 1) / tn] 0 := by
+  have hq : d.val / tn < (J + tn - 1) / tn * K :=
+    Nat.div_lt_of_lt_mul (Nat.mul_comm ((J + tn - 1) / tn * K) tn ▸ d.isLt)
+  have hK : 0 < K := Nat.pos_of_ne_zero fun h => by simp [h] at hq
+  have hgx : d.val / tn / K < (J + tn - 1) / tn := Nat.div_lt_of_lt_mul (Nat.mul_comm ((J + tn - 1) / tn) K ▸ hq)
+  have hk : d.val / tn % K < K := Nat.mod_lt _ hK
+  have e1 : d.val / tn / K * K + d.val / tn % K = d.val / tn := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
+  have e2 : d.val / tn * tn + d.val % tn = d.val := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
+  obtain ⟨x, hx⟩ : ∃ x : R, ((d.val : Int), x) ∈ packStores tn J K B (d.val / tn % K) (d.val / tn / K) := by
+    unfold packStores
+    refine ⟨_, List.mem_map.mpr ⟨⟨d.val % tn, Nat.mod_lt _ htn⟩, List.mem_finRange _, Prod.ext ?_ rfl⟩⟩
+    have : ((d.val / tn / K : Nat) : Int) * (K : Int) + ((d.val / tn % K : Nat) : Int) = ((d.val / tn : Nat) : Int) := by
+      exact_mod_cast e1
+    show (((d.val / tn / K : Nat) : Int) * (K : Int) + ((d.val / tn % K : Nat) : Int)) * (tn : Int)
+      + ((d.val % tn : Nat) : Int) = (d.val : Int)
+    rw [this]
+    exact_mod_cast e2
+  rw [Internal.outStores_packB]
+  refine ⟨x, List.mem_flatMap.mpr ⟨d.val / tn % K * ((J + tn - 1) / tn) + d.val / tn / K,
+    List.mem_range.mpr (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hgx), ?_⟩⟩
+  rw [(Gemm.Internal.axisIndex_pair _ _ (d.val / tn % K) (d.val / tn / K) hgx).1,
+    (Gemm.Internal.axisIndex_pair _ _ (d.val / tn % K) (d.val / tn / K) hgx).2]
+  exact hx
 
 end Gemm
 

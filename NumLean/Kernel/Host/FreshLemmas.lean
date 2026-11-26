@@ -33,8 +33,8 @@ contents.** -/
 theorem Lemmas.runNew_eq_run (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
     (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
-    (init : Tensor R (Fin m)) :
-    c.runNew params ins gdims m h hc = c.run params ins gdims init h := by
+    (init : Tensor R (Fin m)) {team : Nat} :
+    c.runNew params ins gdims m h hc team = c.run params ins gdims init h team := by
   unfold runNew
   exact @UninitStorage.withUninit_eq _ _ _ c.1.uninit _ _ _ _ init.data (by rw [init.size_data, Nat.mul_one])
 
@@ -42,8 +42,8 @@ theorem Lemmas.runNew_eq_run (c : Code k R) (params : Env R k.sig.params) (ins :
 of `KernelOps`. -/
 theorem Lemmas.runNew_eq [KernelOps R] (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
-    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
-    c.runNew params ins gdims m h hc = k.runNew params ins gdims m h := by
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
+    {team : Nat} : c.runNew params ins gdims m h hc team = k.runNew params ins gdims m h := by
   rw [runNew_eq_run c params ins gdims m h hc (Tensor.replicate 0), Lemmas.run_eq_run,
     Kernel.Lemmas.runNew_eq_run]
 

@@ -13,7 +13,9 @@ The theorems about `gemmPackB` and `gemmTileCP` (`Lib/Gemm/TileCP.lean`), in the
 * `evalGroup_tileCP`, `outStores_tileCP` (`Gemm.tileCPStores`), `evalGroup_packB`, `outStores_packB`
   (`Gemm.packStores`): what a group and a launch store, in every model;
 * `tileCP_store_mem`: every entry of the product is stored, its terms read from the panel of its tile column;
-  `packB_store_mem`: the panels hold `B[k, j]` where `gemmTileCP` reads it.
+  `packB_store_mem`: the panels hold `B[k, j]` where `gemmTileCP` reads it;
+* `tileCP_covers`, `packB_covers`: every position of the product and of the panels is stored (the hypothesis of a
+  fresh output that is not filled, `Host.Code.runNew`).
 
 The entries of the launch `Gemm.tiledCP` are `Gemm.Lemmas.getElem_tiledCP` (`Lib/Gemm/PackedLemmas.lean`).
 -/
@@ -58,6 +60,23 @@ theorem Lemmas.packB_store_mem (tn J K : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (B 
     ((((j / tn * K + k) * tn + (j - min (j / tn * tn) (J - tn)) : Nat) : Int), B.read (((k * J + j : Nat) : Int)))
       ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ()) [K, (J + tn - 1) / tn] 0 :=
   Internal.packB_store_mem tn J K htn hJ B j k hj hk
+
+/-- **The launch of `gemmTileCP` stores to every position of the product** over a grid `[YB, ⌈J / tn⌉, MB]` whose
+blocks cover the rows of tiles: the hypothesis of `Host.Code.runNew`. -/
+theorem Lemmas.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I)
+    (hJ : tn ≤ J) (hMB : 0 < MB) (hcov : (I + tm - 1) / tm ≤ YB * MB) (alpha : R) (A Bp : BufView R .real)
+    (d : Fin (I * J)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmTileCP tm tn).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) [YB, (J + tn - 1) / tn, MB] 0 :=
+  Internal.tileCP_covers tm tn I J K YB MB htm htn hI hJ hMB hcov alpha A Bp d
+
+/-- **The launch of `gemmPackB` stores to every position of the panels** (`⌈J / tn⌉ K tn` scalars, the grid
+`[K, ⌈J / tn⌉]`, for every `J`): the hypothesis of `Host.Code.runNew`. -/
+theorem Lemmas.packB_covers (tn J K : Nat) (htn : 0 < tn) (B : BufView R .real)
+    (d : Fin ((J + tn - 1) / tn * K * tn)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ())
+      [K, (J + tn - 1) / tn] 0 :=
+  Internal.packB_covers tn J K htn B d
 
 end Gemm
 

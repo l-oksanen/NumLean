@@ -61,13 +61,16 @@ variable [KernelOps R] {q : Rank} {shape : Shape q}
 
 /-- The compiled `tiledC` is `Gemm.tiledC`. -/
 theorem tiledC_eq (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (team : Nat) :
-    tiledC T I J K alpha A B team = Gemm.tiledC T.tm T.tn I J K alpha A B :=
-  Code.Lemmas.run_eq_run _ _ _ _ _ _
+    tiledC T I J K alpha A B team = Gemm.tiledC T.tm T.tn I J K alpha A B := by
+  unfold tiledC
+  split
+  · exact (Code.Lemmas.runNew_eq_run _ _ _ _ _ _ _ Host.Compiled.zeroT).trans (Code.Lemmas.run_eq_run _ _ _ _ _ _)
+  · exact Code.Lemmas.run_eq_run _ _ _ _ _ _
 
 /-- The compiled `packB` is `Gemm.packB`. -/
 theorem packB_eq (T : Tile R) (J K : Nat) (B : AnyBuf R .real) (team : Nat) :
     packB T J K B team = Gemm.packB T.tn J K B :=
-  Code.Lemmas.run_eq_run _ _ _ _ _ _
+  (Code.Lemmas.runNew_eq_run _ _ _ _ _ _ _ Host.Compiled.zeroT).trans (Code.Lemmas.run_eq_run _ _ _ _ _ _)
 
 /-- The compiled `tiledCP` is `Gemm.tiledCP`. -/
 theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (packTeam team : Nat) :
@@ -85,7 +88,11 @@ theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .re
     intro x y hxy Z h1 h2
     subst hxy
     rfl
-  exact (Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _)
+  unfold tiledCP
+  split
+  · exact (Code.Lemmas.runNew_eq_run _ _ _ _ _ _ _ Host.Compiled.zeroT).trans
+      ((Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _))
+  · exact (Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _)
 
 /-- **The tiles of `tiledAuto` give the entries of `Gemm.tiledC`**, packed or not: for tiles that fit the matrix,
 the entry `(i, j)` is `alpha` times the fused fold over `k`, in either regime and for every value of the

@@ -42,21 +42,22 @@ initial contents of the output.** (Proof obligation of `Code.runNew`.) -/
 theorem Lemmas.run_init_irrel (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {m : Nat} (a b : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
-    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
-    c.run params ins gdims a h = c.run params ins gdims b h := by
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
+    (team : Nat := 1) :
+    c.run params ins gdims a h team = c.run params ins gdims b h team := by
   let : KernelOps R := instKernelOpsDefault
   rw [Lemmas.run_eq_run, Lemmas.run_eq_run, Kernel.Lemmas.run_eq_runNew_of_covers k params ins gdims a h hc,
     Kernel.Lemmas.run_eq_runNew_of_covers k params ins gdims b h hc]
 
 /-- **The launch of the compiled kernel `k` into a fresh output of `m` scalars that it stores entirely** (`hc`):
 logically `Kernel.runNew` (`Code.Lemmas.runNew_eq`); the output is not filled, the C stores into memory that is
-not initialised. -/
+not initialised. `team`: the team word of the launch (`Code.run`; the result does not depend on it). -/
 @[inline] def runNew (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
-    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
-    Tensor R (Fin m) :=
-  c.1.uninit.withUninit m (fun xs hx => c.run params ins gdims ⟨xs, by rw [hx, Nat.mul_one]⟩ h)
-    (fun _ _ _ _ => Lemmas.run_init_irrel c params ins gdims _ _ h hc)
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0)
+    (team : Nat := 1) : Tensor R (Fin m) :=
+  c.1.uninit.withUninit m (fun xs hx => c.run params ins gdims ⟨xs, by rw [hx, Nat.mul_one]⟩ h team)
+    (fun _ _ _ _ => Lemmas.run_init_irrel c params ins gdims _ _ h hc team)
 
 end Code
 

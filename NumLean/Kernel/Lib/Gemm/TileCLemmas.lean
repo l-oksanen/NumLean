@@ -12,7 +12,8 @@ The theorems about `gemmTileC` (`Lib/Gemm/TileC.lean`), in the namespace `Gemm.L
   grid of groups and output size: the proposition that `Kernel.run` demands. Overlapping tiles do not store the
   entries they share twice: a tile stores an entry only if no tile before it on an axis has it;
 * `evalGroup_tileC`, `outStores_tileC`: what a group and a launch store (`Gemm.tileCStores`), in every model;
-* `tileC_store_mem`: every entry of the product is stored by the launch over `⌈J / tn⌉ x ⌈I / tm⌉` groups.
+* `tileC_store_mem`: every entry of the product is stored by the launch over `⌈J / tn⌉ x ⌈I / tm⌉` groups;
+  `tileC_covers`: so every position is (the hypothesis of a fresh output that is not filled).
 
 The entries of the launch `Gemm.tiledC` are `Gemm.Lemmas.getElem_tiledC` (`Lib/Gemm/EntryLemmas.lean`).
 -/
@@ -63,6 +64,15 @@ theorem Lemmas.tileC_store_mem (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn)
       ∈ (gemmTileC tm tn).outStores (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
           [(J + tn - 1) / tn, (I + tm - 1) / tm] 0 :=
   Internal.tileC_store_mem tm tn I J K htm htn hI hJ alpha A B i j hi hj
+
+/-- **The launch of `gemmTileC` stores to every position of the product** (`I x J`, `0 < tm ≤ I`, `0 < tn ≤ J`, the
+grid of `⌈J / tn⌉ x ⌈I / tm⌉` groups): the hypothesis of a launch into a fresh output that is not filled
+(`Host.Code.runNew`, `Kernel.runNewCovered`). -/
+theorem Lemmas.tileC_covers (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I) (hJ : tn ≤ J)
+    (alpha : R) (A B : BufView R .real) (d : Fin (I * J)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmTileC tm tn).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) [(J + tn - 1) / tn, (I + tm - 1) / tm] 0 :=
+  Internal.tileC_covers tm tn I J K htm htn hI hJ alpha A B d
 
 end Gemm
 
