@@ -235,29 +235,31 @@ include hL hos in
 /-- **Soundness for programs.** `ν` are the numbers of the launch for the group; the hypotheses about the
 counters and the private variables hold whatever the values of the symbolic atoms of the locals are (`OffLoc`),
 since a bound kept from one step to the next has none. When the state after the program is good, the counters and
-the private variables of every work item are described and the shared arrays have their sizes, every load of the
-run of the group is inside its buffer, every store inside the buffer it goes to, and the same holds after it. -/
+the private variables of every work item are described, the shared arrays have their sizes and every call of the
+run satisfies its precondition, every load of the run of the group is inside its buffer, every store inside the buffer it goes to, and the same holds after it. -/
 theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
     ∀ (ctr : List (Option SV)) (δ : Env R (counters d)) (ρa : AEnv) (s : St)
       (st : GroupState R shared S.outs lsize Γ),
       ((progSV ssize lsize lz w ctr ρa s).2).Good ν pos epos →
       ctr.length = d → (∀ ν', OffLoc ν ν' → ParamsOK ν' ctr δ) → Bound.ShOK ssize st.sh →
       (∀ ν', OffLoc ν ν' → ∀ lid : Fin lsize, EnvOK ν' Γ ρa st.pv[lid]) →
+      w.CallsPre lsize gdims params bufs g δ st →
       w.GLoadsInBounds lz lsize gdims params bufs g δ st ∧
       w.StoresInBounds ssize osizes lsize gdims params bufs g δ st ∧
       Bound.ShOK ssize (w.eval lsize gdims params bufs g δ st).sh ∧
       ∀ ν', OffLoc ν ν' → ∀ lid : Fin lsize, EnvOK ν' Γ (progSV ssize lsize lz w ctr ρa s).1
         (w.eval lsize gdims params bufs g δ st).pv[lid] := by
   induction w with
-  | skip => intro ctr δ ρa s st _ _ _ hsh hρ; exact ⟨trivial, trivial, hsh, hρ⟩
+  | skip => intro ctr δ ρa s st _ _ _ hsh hρ _; exact ⟨trivial, trivial, hsh, hρ⟩
   | seq a b iha ihb =>
-    intro ctr δ ρa s st gd hlen hctr hsh hρ
+    intro ctr δ ρa s st gd hlen hctr hsh hρ hpc
     simp only [progSV] at gd ⊢
     obtain ⟨la, sa, hsha, hρa⟩ := iha ctr δ ρa s st (Lemmas.prog_good_before ν pos epos b _ _ _ gd) hlen hctr hsh hρ
-    obtain ⟨lb, sb, hshb, hρb⟩ := ihb ctr δ _ _ _ gd hlen hctr hsha hρa
+      hpc.1
+    obtain ⟨lb, sb, hshb, hρb⟩ := ihb ctr δ _ _ _ gd hlen hctr hsha hρa hpc.2
     exact ⟨⟨la, lb⟩, ⟨sa, sb⟩, hshb, hρb⟩
   | step stm =>
-    intro ctr δ ρa s st gd hlen hctr hsh hρ
+    intro ctr δ ρa s st gd hlen hctr hsh hρ hpc
     simp only [progSV] at gd ⊢
     have hc : ∀ (lid : Fin lsize) (ν' : Atom → Nat), OffLoc ν ν' →
         CtxOK ν' pos epos (wcx shared ssize lsize lz ctr) (wctx gdims params bufs g δ st.sh lid.val) :=
@@ -268,7 +270,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       Lemmas.stmt_sound pos epos stm (reloc ν st.pv[lid]) ρa st.pv[lid] [] s []
         (fun ν' h => hc lid ν' (Lemmas.OffLoc.trans (Lemmas.offLoc_reloc ν _) h)) (Lemmas.locOK_reloc _ _)
         (hρ _ (Lemmas.offLoc_reloc ν _) lid) (Lemmas.factsOK_nil _)
-        (Lemmas.good_offLoc pos epos (Lemmas.offLoc_reloc ν _) gd)
+        (Lemmas.good_offLoc pos epos (Lemmas.offLoc_reloc ν _) gd) (hpc lid)
     refine ⟨fun lid => (hs lid).1, fun lid w hw => ?_, ?_, fun ν' h lid => ?_⟩
     · have := (hs lid).2.2 w hw
       rw [Lemmas.eval_osize_offLoc (Lemmas.offLoc_reloc ν _), Lemmas.eval_osize_wcx ν hos] at this
@@ -291,7 +293,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
           rw [h a ha', Lemmas.offLoc_reloc _ _ a ha', Lemmas.offLoc_reloc _ _ a ha']) _ _ (hs lid).2.1
       simpa [Prog.eval] using this
   | letMut e rest ih =>
-    intro ctr δ ρa s st gd hlen hctr hsh hρ
+    intro ctr δ ρa s st gd hlen hctr hsh hρ hpc
     simp only [progSV] at gd ⊢
     have hc : ∀ (lid : Fin lsize) (ν' : Atom → Nat), OffLoc ν ν' →
         CtxOK ν' pos epos (wcx shared ssize lsize lz ctr) (wctx gdims params bufs g δ st.sh lid.val) :=
@@ -301,7 +303,7 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
     have he := fun lid : Fin lsize =>
       Lemmas.expr_sound (reloc ν st.pv[lid]) pos epos (hc lid _ (Lemmas.offLoc_reloc ν _)) ρa st.pv[lid]
         (hρ _ (Lemmas.offLoc_reloc ν _) lid) (Lemmas.locOK_reloc _ _) e [] s (Lemmas.factsOK_nil _)
-        (Lemmas.good_offLoc pos epos (Lemmas.offLoc_reloc ν _) ge)
+        (Lemmas.good_offLoc pos epos (Lemmas.offLoc_reloc ν _) ge) (hpc.1 lid)
     obtain ⟨lr, sr, hshr, hρr⟩ := ih ctr δ _ _
       { st with pv := Vector.ofFn fun lid : Fin lsize =>
           (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
@@ -311,12 +313,13 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
             (fun a ha => by
               have ha' : a.isLoc = false := by simpa using ha
               rw [h a ha', Lemmas.offLoc_reloc _ _ a ha'])
-            (Lemmas.ValOK.sv _ _ (he lid).2)) (hρ ν' h lid))
+            (Lemmas.ValOK.sv _ _ (he lid).2)) (hρ ν' h lid)) hpc.2
     refine ⟨⟨fun lid => (he lid).1, lr⟩, sr, hshr, fun ν' h lid => ?_⟩
     have := (hρr ν' h lid).2
     simpa [Prog.eval] using this
   | forRange lo hi body ih =>
-    intro ctr δ ρa s st gd hlen hctr hsh hρ
+    intro ctr δ ρa s st gd hlen hctr hsh hρ hpc
+    obtain ⟨hplo, hphi, hpbody⟩ := hpc
     simp only [progSV] at gd ⊢
     split at gd
     case isFalse => exact (Lemmas.not_good_fail ν pos epos gd).elim
@@ -328,14 +331,16 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       -- a uniform expression has no local: its bounds hold whatever the atoms of the locals are
       have hl := fun (ν' : Atom → Nat) (h : OffLoc ν ν') =>
         Lemmas.expr_sound ν' pos epos (hcu ν' h) (Γ := []) [] () trivial (fun l hl => absurd hl (Nat.not_lt_zero _))
-          lo [] s (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos h gl)
+          lo [] s (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos h gl) hplo
       have hh := fun (ν' : Atom → Nat) (h : OffLoc ν ν') =>
         Lemmas.expr_sound ν' pos epos (hcu ν' h) (Γ := []) [] () trivial (fun l hl => absurd hl (Nat.not_lt_zero _))
-          hi [] _ (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos h gh)
+          hi [] _ (Lemmas.factsOK_nil _) (Lemmas.good_offLoc pos epos h gh) hphi
       -- one iteration from a state that the invariant describes
       have step : ∀ k : Nat, k < (hi.eval (uctx gdims params bufs g δ) () - lo.eval (uctx gdims params bufs g δ) ()).toNat →
           ∀ st' : GroupState R shared S.outs lsize _, Bound.ShOK ssize st'.sh →
           (∀ ν', OffLoc ν ν' → ∀ lid : Fin lsize, EnvOK ν' _ (forget ρa body.assigned) st'.pv[lid]) →
+          body.CallsPre lsize gdims params bufs g
+            ((lo.eval (uctx gdims params bufs g δ) () + (k : Int) : Int), δ) st' →
           body.GLoadsInBounds lz lsize gdims params bufs g
             ((lo.eval (uctx gdims params bufs g δ) () + (k : Int) : Int), δ) st' ∧
           body.StoresInBounds ssize osizes lsize gdims params bufs g
@@ -345,11 +350,11 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
           ∀ ν', OffLoc ν ν' → ∀ lid : Fin lsize, EnvOK ν' _ (forget ρa body.assigned)
             (body.eval lsize gdims params bufs g
               ((lo.eval (uctx gdims params bufs g δ) () + (k : Int) : Int), δ) st').pv[lid] := by
-        intro k hk st' hsh' hρ'
+        intro k hk st' hsh' hρ' hpk
         obtain ⟨lb, sb, hshb, hρb⟩ := ih (_ :: ctr) ((lo.eval (uctx gdims params bufs g δ) () + (k : Int) : Int), δ)
           _ _ st' gd (by simp [hlen])
           (fun ν' h => AbsEnv.Lemmas.ParamsOK.cons
-            (Lemmas.sValOK_loopVar (R := R) ν' (hl ν' h).2 (hh ν' h).2 k hk) (hctr ν' h)) hsh' hρ'
+            (Lemmas.sValOK_loopVar (R := R) ν' (hl ν' h).2 (hh ν' h).2 k hk) (hctr ν' h)) hsh' hρ' hpk
         exact ⟨lb, sb, hshb, fun ν' h lid => Lemmas.EnvOK.of_keeps ν' _ _ _ hkeep (hρb ν' h lid)⟩
       have inv : ∀ k : Nat, k ≤ (hi.eval (uctx gdims params bufs g δ) () - lo.eval (uctx gdims params bufs g δ) ()).toNat →
           Bound.ShOK ssize (forLoop (lo.eval (uctx gdims params bufs g δ) ()) k
@@ -364,13 +369,13 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
           intro hk
           rw [Lemmas.forLoop_succ]
           have hp := ihk (by omega)
-          have hs := step k (by omega) _ hp.1 hp.2
+          have hs := step k (by omega) _ hp.1 hp.2 (hpbody k (by omega))
           exact ⟨hs.2.2.1, hs.2.2.2⟩
       refine ⟨⟨(hl ν (Lemmas.OffLoc.refl ν)).1, (hh ν (Lemmas.OffLoc.refl ν)).1, fun k hk => ?_⟩, fun k hk => ?_, ?_, ?_⟩
       · have hp := inv k (by omega)
-        exact (step k hk _ hp.1 hp.2).1
+        exact (step k hk _ hp.1 hp.2 (hpbody k hk)).1
       · have hp := inv k (by omega)
-        exact (step k hk _ hp.1 hp.2).2.1
+        exact (step k hk _ hp.1 hp.2 (hpbody k hk)).2.1
       · exact (inv _ (Nat.le_refl _)).1
       · exact (inv _ (Nat.le_refl _)).2
 
@@ -492,14 +497,15 @@ theorem Kernel.Lemmas.Internal.sLaunchOK (k : Kernel) (params : Env R k.sig.para
     rfl
 
 /-- **Soundness of `Kernel.boundsWhen`**, with lazy guards or without. Let `cs` be the conditions of the kernel,
-and take any launch over a grid of `gdims` groups in which they hold. Then in every group, every load that is
-performed is inside its buffer and every store inside the buffer it goes to. -/
+and take any launch over a grid of `gdims` groups in which they hold and whose calls satisfy their preconditions.
+Then in every group, every load that is performed is inside its buffer and every store inside the buffer it goes
+to. -/
 theorem Kernel.Lemmas.Internal.sound (k : Kernel) (lz : Bool) (cs : List InBounds.Cond) (h : k.boundsWhen lz = some cs)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.GLoadsInBounds lz k.lsize gdims params bufs g () k.initState ∧
       k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState := by
   simp only [Kernel.boundsWhen] at h
@@ -518,7 +524,7 @@ theorem Kernel.Lemmas.Internal.sound (k : Kernel) (lz : Bool) (cs : List InBound
       ⟨hok, fun c hc => hall c (List.mem_reverse.mpr hc)⟩
     have hs := InBounds.Lemmas.prog_sound _ _ _ (lz := lz) (osizes := osizes)
       hL (fun _ => rfl) k.body [] () _ _ k.initState hgood rfl
-      (fun _ _ x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _) (fun ν' _ lid => ?_)
+      (fun _ _ x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _) (fun ν' _ lid => ?_) (hpre g hg)
     · exact ⟨hs.1, hs.2.1⟩
     · have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
         Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)

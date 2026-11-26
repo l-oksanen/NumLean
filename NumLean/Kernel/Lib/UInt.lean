@@ -88,7 +88,7 @@ def int : {b : Bool} → Prim [.uint b] .int
       spec := fun xs => ((xs.1 : UInt32).toNat : Int)
       range := fun _ => some ⟨0, 4294967295⟩
       range_sound := by
-        intro R _ Rt _ v rs _
+        intro R _ Rt _ v rs _ _
         have h := (v ⟨0, by decide⟩ : UInt32).toNat_lt
         exact ⟨by show (0 : Int) ≤ ((v ⟨0, _⟩ : UInt32).toNat : Int); omega,
           by show (((v ⟨0, _⟩ : UInt32).toNat : Nat) : Int) ≤ 4294967295; omega⟩ }
@@ -97,7 +97,7 @@ def int : {b : Bool} → Prim [.uint b] .int
       spec := fun xs => ((xs.1 : UInt64).toNat : Int)
       range := fun _ => some ⟨0, 18446744073709551615⟩
       range_sound := by
-        intro R _ Rt _ v rs _
+        intro R _ Rt _ v rs _ _
         have h := (v ⟨0, by decide⟩ : UInt64).toNat_lt
         exact ⟨by show (0 : Int) ≤ ((v ⟨0, _⟩ : UInt64).toNat : Int); omega,
           by show (((v ⟨0, _⟩ : UInt64).toNat : Nat) : Int) ≤ 18446744073709551615; omega⟩ }

@@ -297,6 +297,47 @@ phase head and the IR; not caused by the phase → limit = measured ratio rounde
 that `(Plan.of k).pre = false` for every compiled kernel of the library (`Kernel/Host/Lib/`); no new
 `sorry`/axiom (`Tests/Kernel/Host/Axioms.lean`); `scripts/check_trusted.py` passes unchanged.
 
+*Findings (Phase 1, 2026-11-26).* Done as planned (`PrimPre`, `Prim.pre?`, `Prim.PreOf`/`Pre`, `range_sound`
+under the precondition, `LibOp.Pre := True`, `Prim.lib_pre` with its default proof, the 8 + 2 test `range_sound`
+proofs with one more `intro`; `Machine/CallsPre.lean` with `Expr/Stmt/Body/Prog/Kernel.CallsPre`, `prePrims`,
+`Kernel.hasPre`; `Machine/CallsPreLemmas.lean`, inductions in `Machine/Internal/CallsPre.lean`). What changed
+against the text above, and what phase 2 must know:
+
+* **`Plan.pre` and its refusal moved up from phase 3.** `Host.Plan` has the field `pre := k.hasPre`, and
+  `Plan.test` gives `.semantics` when it is set (first test, before the grid); `Plan.whySemantics` names the
+  primitives ("the kernel calls primitives with preconditions (…), whose calls the test of a launch does not
+  check"). Without it a kernel with a preconditioned call and `lib := some op` would get a width from a range
+  that holds only under the precondition and run the C unproved: the commit would be unsound. `Host.Lemmas.test_sound`
+  (and `Compiled.Lemmas.test_sound`, `test_sound'`) gain the first conjunct `k.CallsPre params (Ins.views _ ins)
+  gdims`, by `callsPre_of_hasPre`; `Host.Compiled.store`'s assumption gains item (6) in prose. Phase 3 adds
+  `(proved : Bool := false)` to `Plan.test` (the conjunct becomes `proved = false → …`) and `_hp` to `store`. The
+  straight-line test (`Host/TestText.lean`) is unchanged: the literal has `pre := false`, so `test0_eq` still holds
+  by reflexivity; the pinned texts and the IR of `test64` do not move.
+* **Names.** The new hypothesis is `hpre`, not `hp` (`hp : k.bound = some p` already exists in these theorems).
+  Kernel-level theorems take `hpre : k.CallsPre params bufs gdims`; `evalGroupW_eq_evalGroup_of_boundIn`, which has
+  no group bound `hg`, takes the per-group form `k.body.CallsPre k.lsize gdims params bufs g () k.initState`.
+  `Prim.hasPre` (`pre?.isSome`) and `Subst.PosCallsPre` are new helpers.
+* **`ElemKernel.Lemmas.callsPre_toKernel` is stated for any grid** `gdims` (the plan's `[n]` is the case
+  `axesSize [n] = n`, by reduction), through `Body.Lemmas.callsPre_toStore` and the substitution lemmas
+  (`Expr.Lemmas.callsPre_substWith`, `callsPre_rename`, `callsPre_subst`, `Stmt.Lemmas.callsPre_subst`).
+* **Loop states.** `Stmt.CallsPre` of a loop quantifies over the locals after `j` iterations,
+  `forLoop lo j (fun i ρ' => (body.eval c (i, ρ')).2) ρ` (no stores in the state, unlike `Stmt.GLoads`). The
+  soundness proofs carry "the state is the one after `k` iterations" as one more conjunct of their loop invariants
+  (`BoundStmt`, `BoundProg`); `InBoundsStmt` turns its pair state into it with `Stmt.Lemmas.writes_loop_fst`.
+* **`if`.** `Bound.Lemmas.stmt_all` used the induction hypotheses of both branches of a statement `if` (also for
+  `drift`); it now cases on the condition first and uses only the taken branch, as the obligation requires.
+* **Threading size.** About 400 changed lines (+450/−360) in `Machine/Internal/Bound{Expr,Stmt,Prog}.lean`,
+  `InBounds{Expr,Stmt,Prog}.lean` and the two public lemma files, all mechanical (one more hypothesis in each
+  case, passed to the subterms; the folds over arguments take `∀ j, (xs j).CallsPre`), in line with the estimate.
+  Nothing was found where an analysis evaluates a call that `CallsPre` does not count (vector loads, `gaxis`,
+  loop bounds of the group are all covered by the eager definition).
+* **For phase 2.** In the in-bounds walk the hypothesis is threaded but unused: the call case of
+  `InBounds.Lemmas.expr_sound` has `hp : (∀ j, …) ∧ f.Pre …` in scope and returns no bounds; the argument-free
+  ranges go there (`f.range_sound … (fun _ => none) (fun _ => InR.none …) hp.2`). `LibOp.Pre` is a plain `True`
+  for now; when it becomes a `match`, the default `lib_pre` (`cases h <;> intros <;> trivial`) still closes for
+  every literal `lib := some op` whose `Pre` reduces to `True`, but `Prim.ofLib` (unused, explicit `lib_pre`) has
+  a variable `op` and needs a precondition argument or a restriction to operations whose `Pre` is `True`.
+
 **Phase 2 — `floorIn`.** `LibOp.truncI32`, `floorI32` (spec, tag, `Pre`, trust paragraph in `Lower.lean`),
 `Lib/Floor.lean` with `Lib.floorIn`, the `toReal` bridges, the optional `sub_floorIn_exact`; `kernel%` sugar
 `floorIn[lo, hi](x)`; `Kernel.boundsWhen` uses argument-free call ranges.
@@ -336,30 +377,38 @@ proof, `Plan.pre = false`, texts are identical, the no-proof launches keep their
 in 8 proofs, one hypothesis on the bound/in-bounds soundness theorems and their callers, one erased argument of
 `store`.
 
-## Open decisions for Tomáš
+## Decisions (all eight recommendations accepted by Tomáš, 2026-11-26)
 
 1. **One meaning (`floorInt`) with two texts, vs a separate `truncToInt` meaning.** Recommend `floorIn lo hi`
    with the floor as spec: no new scalar function, gap 20's wished spec, and `trunc` is an implementation detail
    valid under the precondition.
+   *Decided (Tomáš, 2026-11-26): `floorIn lo hi` with the floor as spec, `trunc` as the text valid under the precondition.*
 2. **Bounds as Lean literals in the primitive vs run-time `int` arguments.** Recommend literals now: both
    analyses consume literal intervals (`callBound`, `Machine/Bound.lean:245`), and AMR's `B` is the static
    largest resolution. A run-time `hi` (`Prim [.real, .int] .int`, range from the argument's interval) only
    helps `boundAt`; later if a kernel needs it.
+   *Decided (Tomáš, 2026-11-26): bounds as Lean literals in the primitive now; a run-time `hi` later if a kernel needs it.*
 3. **Eager obligation (every call of an evaluated expression) vs lazy (selected side only).** Recommend eager:
    the bound proofs need it, and a statement `if` covers guarded calls. Lazy needs a refactor of
    `BoundExpr`'s induction for little gain.
+   *Decided (Tomáš, 2026-11-26): eager obligation (every call of an evaluated expression); a statement `if` covers guarded calls.*
 4. **Separate proof-taking entries vs an auto-param argument on the existing ones.** Recommend separate entries;
    the no-proof entries run the semantics (with a message) for a kernel with preconditions. An auto-param
    would make every launch reduce `hasPre` of its kernel during elaboration, and fails for families
    (`fam : Nat → Kernel`) with a variable member.
+   *Decided (Tomáš, 2026-11-26): separate proof-taking entries; the no-proof entries run the semantics (with a message) for a kernel with preconditions.*
 5. **`store` takes `CallsPre` in its type vs a prose item (6) only.** Recommend the type: the failure mode of a
    future entry that forgets the check is UB in compiled code, and the argument is erased.
+   *Decided (Tomáš, 2026-11-26): `store` takes `CallsPre` in its type (erased argument).*
 6. **`floorI32` (negative `lo`) in v1.** Recommend yes: one compare and one subtraction, needed by the
    backtrace (E2) and ghost cells; same trust argument.
+   *Decided (Tomáš, 2026-11-26): `floorI32` (negative `lo`) in v1.*
 7. **`CallsPre` as its own definition vs generalising `Expr.GLoads` to an event predicate (loads and calls).**
    Recommend its own (~80 lines, same shape); a merged form would reopen the in-bounds proofs for no gain.
+   *Decided (Tomáš, 2026-11-26): `CallsPre` as its own definition, not a generalisation of `Expr.GLoads`.*
 8. **Device**: `KernelOps.launchPre`/`launchNewPre` with defaults now, NumLeanOpenCL's compiled override as a
    follow-up there. Recommend yes.
+   *Decided (Tomáš, 2026-11-26): `KernelOps.launchPre`/`launchNewPre` with defaults now, NumLeanOpenCL's compiled override as a follow-up there.*
 
 ## Risks
 

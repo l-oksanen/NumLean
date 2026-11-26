@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Machine.Internal.InBoundsLocals
+public import NumLean.Kernel.Machine.CallsPre
 
 /-!
 # Soundness of the conditions of a launch: expressions
@@ -395,16 +396,16 @@ theorem Lemmas.fold_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : A
 variable {cx c} (hc : CtxOK ν pos epos cx c)
 
 include hc in
-/-- **Soundness for expressions.** When the state after the expression is good, and the facts and the bounds of
-the locals hold, every load that its evaluation performs (with lazy guards or without, as the walk was run) is
+/-- **Soundness for expressions.** When the state after the expression is good, the facts and the bounds of the
+locals hold and every call of the expression satisfies its precondition, every load that its evaluation performs (with lazy guards or without, as the walk was run) is
 inside its buffer, and what is returned holds of its value. -/
 theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : EnvOK ν Γ ρa ρ) (hloc : LocOK ν Γ ρ)
     {τ : Ty} (e : Expr S Γ τ) :
-    ∀ (F : Facts) (s : St), FactsOK ν c ρ F → ((exprSV cx ρa e F s).2).Good ν pos epos →
+    ∀ (F : Facts) (s : St), FactsOK ν c ρ F → ((exprSV cx ρa e F s).2).Good ν pos epos → e.CallsPre c ρ →
       e.GLoads cx.lz (fun {_} b i => c.InBuf b i) c ρ ∧ ValOK ν c ρ τ (exprSV cx ρa e F s).1 (e.eval c ρ) := by
   induction e with
   | @var τ v =>
-    intro F s hF g
+    intro F s hF g _
     cases τ with
     | int =>
       simp only [exprSV] at g ⊢
@@ -418,7 +419,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b => simp only [exprSV]; exact ⟨trivial, trivial⟩
     | iarr sh => simp only [exprSV]; exact ⟨trivial, trivial⟩
   | @param τ v =>
-    intro F s hF g
+    intro F s hF g _
     cases τ with
     | int =>
       simp only [exprSV] at g ⊢
@@ -441,7 +442,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b => simp only [exprSV]; exact ⟨trivial, trivial⟩
     | iarr sh => simp only [exprSV]; exact ⟨trivial, trivial⟩
   | gid =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
@@ -455,21 +456,21 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       show (c.gid : Int) ≤ _
       omega
   | len b =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
     subst hw
     exact Lemmas.holds_point_of_eq ν (hc.size b)
   | dim b k =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
     subst hw
     exact Lemmas.holds_point_of_eq ν (hc.dim b k)
   | odim k =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
@@ -478,7 +479,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     rw [Lemmas.SPoly.eval_atom, hc.odim k]
     rfl
   | gaxis r k =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
@@ -508,14 +509,14 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
           simp only [hk, ↓reduceIte]
           omega
   | @load τ b i ih =>
-    intro F s hF g
+    intro F s hF g hp
     -- the loads of the index, and the load itself, from the conditions of the load
     have key : ∀ s' : St, (checkLoad (cx.size b.idx) 1 (exprSV cx ρa i F s).1.sv? (exprSV cx ρa i F s).2) = s' →
         s'.Good ν pos epos →
         (Expr.load b i).GLoads cx.lz (fun {_} b i => c.InBuf b i) c ρ := by
       intro s' hs' g'
       subst hs'
-      have hi := ih F s hF (Lemmas.checkLoad_good_before ν pos epos g')
+      have hi := ih F s hF (Lemmas.checkLoad_good_before ν pos epos g') hp
       have h2 := Lemmas.checkLoad_sound ν pos epos (hc.size b) hi.2 g'
       exact ⟨hi.1, h2.1, by have := h2.2; omega⟩
     cases τ with
@@ -539,35 +540,35 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b' => simp only [exprSV] at g ⊢; exact ⟨key _ rfl g, trivial⟩
     | iarr sh => simp only [exprSV] at g ⊢; exact ⟨key _ rfl g, trivial⟩
   | loadv b n i ih =>
-    intro F s hF g
+    intro F s hF g hp
     simp only [exprSV] at g ⊢
-    have hi := ih F s hF (Lemmas.checkLoad_good_before ν pos epos g)
+    have hi := ih F s hF (Lemmas.checkLoad_good_before ν pos epos g) hp
     have h2 := Lemmas.checkLoad_sound ν pos epos (hc.size b) hi.2 g
     refine ⟨⟨hi.1, fun k => ?_⟩, trivial⟩
     have hk := k.isLt
     have : (0 : Int) ≤ (n : Int) * i.eval c ρ := Int.mul_nonneg (by omega) h2.1
     exact ⟨by omega, by have := h2.2; omega⟩
   | litInt n =>
-    intro F s hF g
+    intro F s hF g _
     simp only [exprSV] at g ⊢
     refine ⟨trivial, fun w hw => ?_⟩
     simp only [AV.sv?, Option.some.injEq] at hw
     subst hw
     exact Lemmas.holds_point_of_eq ν (Lemmas.SPoly.eval_const ν n)
-  | litNat n => intro F s hF g; simp only [exprSV]; exact ⟨trivial, trivial⟩
-  | litSci m sg e => intro F s hF g; simp only [exprSV]; exact ⟨trivial, trivial⟩
-  | litBool b => intro F s hF g; simp only [exprSV]; exact ⟨trivial, Lemmas.ValOK.none ν c ρ _ _⟩
+  | litNat n => intro F s hF g _; simp only [exprSV]; exact ⟨trivial, trivial⟩
+  | litSci m sg e => intro F s hF g _; simp only [exprSV]; exact ⟨trivial, trivial⟩
+  | litBool b => intro F s hF g _; simp only [exprSV]; exact ⟨trivial, Lemmas.ValOK.none ν c ρ _ _⟩
   | runa op a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    exact ⟨(ih F s hF g).1, trivial⟩
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    exact ⟨(ih F s hF g hp).1, trivial⟩
   | rbin op a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hb := ihb F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hb := ihb F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
     exact ⟨⟨ha.1, hb.1⟩, trivial⟩
   | ineg a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have h := ih F s hF g
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have h := ih F s hF g hp
     refine ⟨h.1, fun w hw => ?_⟩
     rw [Lemmas.sv?_ofSV] at hw
     cases hr : (exprSV cx ρa a F s).1.sv? with
@@ -586,12 +587,12 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
         rw [Lemmas.SPoly.eval_neg']
         exact Int.neg_le_neg (hv.1 p hp)
   | ibin op a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
+    intro F s hF g hp; simp only [exprSV] at g ⊢
     cases hra : (exprSV cx ρa a F s).1.sv? with
     | none =>
       simp only [hra] at g ⊢
-      have hb := ihb F _ hF g
-      have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+      have hb := ihb F _ hF g hp.2
+      have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
       refine ⟨⟨ha.1, hb.1⟩, fun w hw => ?_⟩
       rw [Lemmas.sv?_ofSV] at hw
       exact Lemmas.holds_tightenE ν c (Expr.ibin op a b) hF (fun w hw => by simp at hw) w hw
@@ -599,8 +600,8 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       cases hrb : (exprSV cx ρa b F (exprSV cx ρa a F s).2).1.sv? with
       | none =>
         simp only [hra, hrb] at g ⊢
-        have hb := ihb F _ hF g
-        have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+        have hb := ihb F _ hF g hp.2
+        have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
         refine ⟨⟨ha.1, hb.1⟩, fun w hw => ?_⟩
         rw [Lemmas.sv?_ofSV] at hw
         exact Lemmas.holds_tightenE ν c (Expr.ibin op a b) hF (fun w hw => by simp at hw) w hw
@@ -608,43 +609,43 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
         simp only [hra, hrb] at g ⊢
         -- the state after `b` is good because the state after the operation is
         have hgb := Lemmas.ibin_good_before ν pos epos op g
-        have hb := ihb F _ hF hgb
-        have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ hgb)
+        have hb := ihb F _ hF hgb hp.2
+        have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ hgb) hp.1
         have hv := Lemmas.ibin_sound ν pos epos hc.coh op g (ha.2 x hra) (hb.2 y hrb)
         refine ⟨⟨ha.1, hb.1⟩, fun w hw => ?_⟩
         rw [Lemmas.sv?_ofSV] at hw
         exact Lemmas.holds_tightenE ν c (Expr.ibin op a b) hF hv.2 w hw
   | rcmp op a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hb := ihb F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hb := ihb F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
     exact ⟨⟨ha.1, hb.1⟩, Lemmas.ValOK.none ν c ρ _ _⟩
   | icmp op a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hb := ihb F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hb := ihb F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
     refine ⟨⟨ha.1, hb.1⟩, fun ht => ?_, fun hf => ?_⟩
     · exact Lemmas.factsOK_cmpFacts ν ht (Lemmas.keyOK c ρ a) (Lemmas.keyOK c ρ b) ha.2 hb.2
     · exact Lemmas.factsOK_cmpFacts ν hf (Lemmas.keyOK c ρ a) (Lemmas.keyOK c ρ b) ha.2 hb.2
   | not a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have h := ih F s hF g
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have h := ih F s hF g hp
     refine ⟨h.1, fun ht => ?_, fun hf => ?_⟩
     · exact h.2.2 (by simpa [Expr.eval] using ht)
     · exact h.2.1 (by simpa [Expr.eval] using hf)
   | and a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b _ _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b _ _ g) hp.1
     have hb : (cx.lz = true → a.eval c ρ = true) → _ := fun hlz =>
-      ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => ha.2.1 (hlz h)) hF) g
+      ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => ha.2.1 (hlz h)) hF) g hp.2
     refine ⟨⟨ha.1, fun hlz => (hb hlz).1⟩, fun ht => ?_, fun _ => Lemmas.factsOK_nil ν⟩
     have ht' : a.eval c ρ = true ∧ b.eval c ρ = true := by simpa [Expr.eval] using ht
     exact Lemmas.factsOK_append ν (ha.2.1 ht'.1) ((hb fun _ => ht'.1).2.1 ht'.2)
   | or a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b _ _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b _ _ g) hp.1
     have hb : (cx.lz = true → a.eval c ρ = false) → _ := fun hlz =>
-      ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => ha.2.2 (hlz h)) hF) g
+      ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => ha.2.2 (hlz h)) hF) g hp.2
     refine ⟨⟨ha.1, fun hlz => (hb hlz).1⟩, fun ht => ?_, fun hf => ?_⟩
     · split
       · rename_i hcst
@@ -655,7 +656,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     have hf' : a.eval c ρ = false ∧ b.eval c ρ = false := by simpa [Expr.eval] using hf
     exact Lemmas.factsOK_append ν (ha.2.2 hf'.1) ((hb fun _ => hf'.1).2.2 hf'.2)
   | @select τ k a b ihk iha ihb =>
-    intro F s hF g
+    intro F s hF g hp
     -- the three subexpressions in order, whatever the type
     have chain : ((exprSV cx ρa b (cx.guard (exprSV cx ρa k F s).1.ff F)
           (exprSV cx ρa a (cx.guard (exprSV cx ρa k F s).1.tt F) (exprSV cx ρa k F s).2).2).2).Good ν pos epos →
@@ -669,11 +670,11 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
               (b.eval c ρ)) := fun gb => by
       have ga := Lemmas.expr_good_before ν pos epos cx ρa b _ _ gb
       have gk := Lemmas.expr_good_before ν pos epos cx ρa a _ _ ga
-      have hk := ihk F s hF gk
+      have hk := ihk F s hF gk hp.1
       have ha := fun hlz : cx.lz = true → k.eval c ρ = true =>
-        iha _ _ (Lemmas.factsOK_guard ν cx c (fun h => hk.2.1 (hlz h)) hF) ga
+        iha _ _ (Lemmas.factsOK_guard ν cx c (fun h => hk.2.1 (hlz h)) hF) ga hp.2.1
       have hb := fun hlz : cx.lz = true → k.eval c ρ = false =>
-        ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => hk.2.2 (hlz h)) hF) gb
+        ihb _ _ (Lemmas.factsOK_guard ν cx c (fun h => hk.2.2 (hlz h)) hF) gb hp.2.2
       exact ⟨⟨hk.1, fun h => (ha h).1, fun h => (hb h).1⟩, fun h => (ha h).2, fun h => (hb h).2⟩
     cases τ with
     | int =>
@@ -716,38 +717,38 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | uint b' => simp only [exprSV] at g ⊢; exact ⟨(chain g).1, trivial⟩
     | iarr sh => simp only [exprSV] at g ⊢; exact ⟨(chain g).1, trivial⟩
   | toReal a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    exact ⟨(ih F s hF g).1, trivial⟩
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    exact ⟨(ih F s hF g hp).1, trivial⟩
   | vofFn f ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
+    intro F s hF g hp; simp only [exprSV] at g ⊢
     have h := Lemmas.fold_sound ν pos epos cx c ρa ρ F f
-      (fun j => Lemmas.expr_good_before ν pos epos cx ρa (f j) F) (fun j s g => (ih j F s hF g).1) _ s g
+      (fun j => Lemmas.expr_good_before ν pos epos cx ρa (f j) F) (fun j s g => (ih j F s hF g (hp j)).1) _ s g
     exact ⟨fun j => h j (List.mem_finRange j), trivial⟩
   | vconst a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    exact ⟨(ih F s hF g).1, trivial⟩
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    exact ⟨(ih F s hF g hp).1, trivial⟩
   | vuna op a ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    exact ⟨(ih F s hF g).1, trivial⟩
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    exact ⟨(ih F s hF g hp).1, trivial⟩
   | vbin op a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hb := ihb F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hb := ihb F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
     exact ⟨⟨ha.1, hb.1⟩, trivial⟩
   | comp a k iha ihk =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hk := ihk F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa k F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hk := ihk F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa k F _ g) hp.1
     exact ⟨⟨ha.1, hk.1⟩, trivial⟩
   | @call args ret f xs ih =>
-    intro F s hF g; simp only [exprSV] at g ⊢
+    intro F s hF g hp; simp only [exprSV] at g ⊢
     have h := Lemmas.fold_sound ν pos epos cx c ρa ρ F xs
-      (fun j => Lemmas.expr_good_before ν pos epos cx ρa (xs j) F) (fun j s g => (ih j F s hF g).1) _ s g
+      (fun j => Lemmas.expr_good_before ν pos epos cx ρa (xs j) F) (fun j s g => (ih j F s hF g (hp.1 j)).1) _ s g
     exact ⟨fun j => h j (List.mem_finRange j), Lemmas.ValOK.none ν c ρ ret _⟩
   | dot a b iha ihb =>
-    intro F s hF g; simp only [exprSV] at g ⊢
-    have hb := ihb F _ hF g
-    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g)
+    intro F s hF g hp; simp only [exprSV] at g ⊢
+    have hb := ihb F _ hF g hp.2
+    have ha := iha F s hF (Lemmas.expr_good_before ν pos epos cx ρa b F _ g) hp.1
     exact ⟨⟨ha.1, hb.1⟩, trivial⟩
 
 end Walk

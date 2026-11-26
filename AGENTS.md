@@ -254,13 +254,14 @@ tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`
       - `Kernel/Lib/Update/Layout.lean`: Updates in place through layouts of any rank
   - `Kernel/Machine/`: Machine: a kernel on machine integers
     - `Kernel/Machine/Bound.lean`: The integers of a kernel bounded once: a polynomial in the numbers of a launch
+    - `Kernel/Machine/CallsPre.lean`: The calls that are performed satisfy their preconditions
     - `Kernel/Machine/GuardedLoads.lean`: The loads that are performed, with lazy guards or without
     - `Kernel/Machine/InBounds.lean`: Loads and stores in bounds: conditions on the numbers of a launch, found once
     - `Kernel/Machine/Int.lean`: The semantics on machine integers
     - `Kernel/Machine/IntRange.lean`: The exact range of a buffer of integers, by one pass
     - `Kernel/Machine/Locals.lean`: The locals a statement assigns, and the `int` value at a position
     - `Kernel/Machine/Poly.lean`: Polynomials in the numbers of a launch
-    - `Kernel/Machine/Internal/`: tier 3, 12 files
+    - `Kernel/Machine/Internal/`: tier 3, 13 files
   - `Kernel/Notation/`: Notation: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax

@@ -62,7 +62,7 @@ def igetAt (k : Nat) : Prim [.iarr s] .int where
   spec xs := icomp xs.1 (k : Int)
   range rs := (rs ⟨0, by simp⟩).map fun i => i.join (.point 0)
   range_sound := by
-    intro R _ Rt _ v rs h
+    intro R _ Rt _ v rs h _
     have h0 := h ⟨0, by simp⟩
     rcases hr : rs ⟨0, by simp⟩ with _ | i
     · exact Range.Lemmas.InR.none _ _
@@ -76,7 +76,7 @@ def iget : Prim [.iarr s, .int] .int where
   spec xs := icomp xs.1 xs.2.1
   range rs := (rs ⟨0, by simp⟩).map fun i => i.join (.point 0)
   range_sound := by
-    intro R _ Rt _ v rs h
+    intro R _ Rt _ v rs h _
     have h0 := h ⟨0, by simp⟩
     rcases hr : rs ⟨0, by simp⟩ with _ | i
     · exact Range.Lemmas.InR.none _ _
@@ -90,7 +90,7 @@ def isetAt (k : Nat) : Prim [.iarr s, .int] (.iarr s) where
   spec xs := isetc xs.1 (k : Int) xs.2.1
   range rs := lift2 Itv.join (rs ⟨0, by simp⟩) (rs ⟨1, by simp⟩)
   range_sound := by
-    intro R _ Rt _ v rs h
+    intro R _ Rt _ v rs h _
     have h0 := h ⟨0, by simp⟩
     have h1 := h ⟨1, by simp⟩
     rcases ha : rs ⟨0, by simp⟩ with _ | a <;> rcases hb : rs ⟨1, by simp⟩ with _ | b <;>
@@ -106,7 +106,7 @@ def iset : Prim [.iarr s, .int, .int] (.iarr s) where
   spec xs := isetc xs.1 xs.2.1 xs.2.2.1
   range rs := lift2 Itv.join (rs ⟨0, by simp⟩) (rs ⟨2, by simp⟩)
   range_sound := by
-    intro R _ Rt _ v rs h
+    intro R _ Rt _ v rs h _
     have h0 := h ⟨0, by simp⟩
     have h2 := h ⟨2, by simp⟩
     rcases ha : rs ⟨0, by simp⟩ with _ | a <;> rcases hb : rs ⟨2, by simp⟩ with _ | b <;>
@@ -125,7 +125,7 @@ def ibinop (name : String) (op : IVBin) (g : Itv → Itv → Itv)
     op.eval ((xs.1 : SmallTensor Int s).getFlat k) ((xs.2.1 : SmallTensor Int s).getFlat k)
   range rs := lift2 g (rs ⟨0, by simp⟩) (rs ⟨1, by simp⟩)
   range_sound := by
-    intro R _ Rt _ v rs h
+    intro R _ Rt _ v rs h _
     have h0 := h ⟨0, by simp⟩
     have h1 := h ⟨1, by simp⟩
     rcases ha : rs ⟨0, by simp⟩ with _ | a <;> rcases hb : rs ⟨1, by simp⟩ with _ | b <;>

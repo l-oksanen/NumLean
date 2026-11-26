@@ -166,6 +166,7 @@ theorem Lemmas.test_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : I
 the test that the launches of `Host/Compiled.lean` ask, `Host.Compiled.test`. -/
 theorem Lemmas.test_sound' (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (w : IntW) (h : (c.test params ins gdims o m).width? = some w) :
+    c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims ∧
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
     (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
       / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
@@ -180,6 +181,7 @@ plan that the compiled kernel holds (`Lemmas.test_sound'` is the same for `Host.
 the launches of `Host/Compiled.lean` call `Host.Compiled.store` with). -/
 theorem Lemmas.test_sound (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (w : IntW) (h : ((c.plan ()).test c.k params ins gdims o m).width? = some w) :
+    c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims ∧
     gridOK (Codegen.gridRank c.k) gdims = true ∧ storesOK c.k.sig.bufs ins = true ∧
     (∃ w' : IntW, c.k.launchWidth params ins gdims (osizes o ((m + (c.k.sig.outs.map Ty.width).getD o 1 - 1)
       / (c.k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧

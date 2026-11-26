@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Codegen.Sig
 public import NumLean.Kernel.Host.Args
 public import NumLean.Kernel.Machine.InBounds
+public import NumLean.Kernel.Machine.CallsPre
 
 /-!
 # The test of a launch of a compiled kernel
@@ -10,6 +11,8 @@ public import NumLean.Kernel.Machine.InBounds
 Before the C of a kernel runs, a launch decides (`Host.Plan.test`, a `Host.Verdict`):
 
 * whether the C may run at all, and with which integers. It may when
+  * the kernel calls no primitive with a precondition (`Kernel.hasPre`, `Machine/CallsPre.lean`): the analyses
+    below and the texts of the library operations are sound only under the preconditions of the calls;
   * the grid of the launch has no more axes than the nested loops of the host code serve
     (`LaunchSig.hostGrid`);
   * every buffer of integers is stored on the host as the text reads it: an `int` buffer as 32-bit signed
@@ -23,8 +26,8 @@ Before the C of a kernel runs, a launch decides (`Host.Plan.test`, a `Host.Verdi
   the conditions of `Machine/InBounds.lean` at the numbers of the launch, with the lazy guards that the generated
   code has.
 
-`Host.Plan` is what a kernel contributes to the test, computed once per kernel: its bound, its conditions, the
-rank of its host grid, the numbers of scalars of the elements of its outputs. `Host.Plan.of k` is the plan of
+`Host.Plan` is what a kernel contributes to the test, computed once per kernel: whether it calls a primitive with
+a precondition, its bound, its conditions, the rank of its host grid, the numbers of scalars of the elements of its outputs. `Host.Plan.of k` is the plan of
 `k`; `@[kernel_extern]` keeps it behind a function, so that the analyses run at the first launch of a kernel and
 never for a kernel that is not launched.
 
@@ -91,6 +94,8 @@ def Verdict.allIn : Verdict → Bool
 
 /-- **What a kernel contributes to the test of its launches**, computed once (see the module documentation). -/
 structure Plan where
+  /-- `Kernel.hasPre`: the kernel calls a primitive with a precondition. -/
+  pre : Bool
   /-- `Kernel.bound`. -/
   bound : Option Bound.Poly
   /-- `Kernel.boundsWhen` with lazy guards, each condition without the alternatives that are no polynomials in
@@ -114,6 +119,7 @@ def condLaunch : InBounds.Cond → InBounds.Cond
 
 /-- **The plan of a kernel.** -/
 def Plan.of (k : Kernel) : Plan where
+  pre := k.hasPre
   bound := k.bound
   conds := (k.boundsWhen true).map (List.map condLaunch)
   grid := Codegen.gridRank k
@@ -273,6 +279,7 @@ without a division (`Host.Lemmas.elemsDown_eq`). -/
 `o`, a tensor of `m` scalars (see the module documentation). -/
 def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (o m : Nat) : Verdict :=
+  if p.pre then .semantics else
   if gridOK p.grid gdims && storesOK k.sig.bufs ins then
     match p.bound with
     | none => .semantics
@@ -299,7 +306,10 @@ def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
 conditions are those of `Plan.test`, in its order. -/
 @[nospecialize] def Plan.whySemantics (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (o m : Nat) : String :=
-  if !gridOK p.grid gdims then
+  if p.pre then
+    "the kernel calls primitives with preconditions (" ++ ", ".intercalate k.body.prePrims.eraseDups ++
+      "), whose calls the test of a launch does not check"
+  else if !gridOK p.grid gdims then
     s!"the grid of the launch has {gdims.length} axes and the compiled code serves {p.grid.getD 0}"
   else match firstBadStore k.sig.bufs ins 0 with
   | some i => s!"the input buffer {i} is integers not stored as the compiled code reads them (on the host: `int` " ++

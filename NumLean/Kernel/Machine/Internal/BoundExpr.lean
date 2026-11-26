@@ -1,6 +1,7 @@
 module
 
 public import NumLean.Kernel.Machine.Internal.BoundValues
+public import NumLean.Kernel.Machine.CallsPre
 
 /-!
 # Soundness of the bound of a kernel: expressions
@@ -51,23 +52,24 @@ one is good every argument has its exact machine value. -/
 theorem Lemmas.fold_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : AEnv) (ρ : Env R Γ)
     (xs : (j : Fin n) → Expr S Γ (τs j))
     (ih : ∀ (j : Fin n) (acc : Acc), acc.le ν (exprBound c ρa (xs j) acc).2 ∧
-      (Good ν M (exprBound c ρa (xs j) acc).2 → (xs j).evalW nrm cx ρ = (xs j).eval cx ρ)) :
+      (Good ν M (exprBound c ρa (xs j) acc).2 → (xs j).CallsPre cx ρ →
+        (xs j).evalW nrm cx ρ = (xs j).eval cx ρ)) :
     ∀ (l : List (Fin n)) (acc : Acc),
       acc.le ν (l.foldl (fun acc j => (exprBound c ρa (xs j) acc).2) acc) ∧
-      (Good ν M (l.foldl (fun acc j => (exprBound c ρa (xs j) acc).2) acc) →
+      (Good ν M (l.foldl (fun acc j => (exprBound c ρa (xs j) acc).2) acc) → (∀ j, (xs j).CallsPre cx ρ) →
         ∀ j ∈ l, (xs j).evalW nrm cx ρ = (xs j).eval cx ρ) := by
   intro l
   induction l with
-  | nil => intro acc; exact ⟨Lemmas.Acc.le_refl ν _, fun _ j hj => by simp at hj⟩
+  | nil => intro acc; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ j hj => by simp at hj⟩
   | cons j l ihl =>
     intro acc
     rw [List.foldl_cons]
     have h1 := ih j acc
     have h2 := ihl (exprBound c ρa (xs j) acc).2
-    refine ⟨Lemmas.Acc.le_trans ν h1.1 h2.1, fun g j' hj' => ?_⟩
+    refine ⟨Lemmas.Acc.le_trans ν h1.1 h2.1, fun g hp j' hj' => ?_⟩
     rcases List.mem_cons.mp hj' with rfl | hj'
-    · exact h1.2 (Lemmas.Good.of_le ν g h2.1)
-    · exact h2.2 g j' hj'
+    · exact h1.2 (Lemmas.Good.of_le ν g h2.1) (hp _)
+    · exact h2.2 g hp j' hj'
 
 omit [ROps R] in
 /-- A described value is in the literal interval of its bound, as the range rule of a primitive asks. -/
@@ -99,17 +101,18 @@ theorem Lemmas.valOK_ofItv {τ : Ty} {i : Range.Itv} {x : τ.denote R} (h : Rang
   | uint b => trivial
 
 /-- **The bound of the result of a primitive describes it**, when the bounds of the arguments describe them: the
-range rule of the primitive is sound (`Prim.range_sound`). -/
+range rule of the primitive is sound (`Prim.range_sound`) under its precondition. -/
 theorem Lemmas.callBound_sound {args : List Ty} {ret : Ty} (f : Prim args ret) (rs : Fin args.length → Option BV)
-    (v : (i : Fin args.length) → (args.get i).denote R) (h : ∀ i, ValOK ν (args.get i) (rs i) (v i)) :
+    (v : (i : Fin args.length) → (args.get i).denote R) (h : ∀ i, ValOK ν (args.get i) (rs i) (v i))
+    (hp : f.Pre (Env.ofFn args v)) :
     ValOK ν ret (callBound f rs) (f.spec (Env.ofFn args v)) := by
   unfold callBound
   split
   · rename_i i hi
-    have hs := f.range_sound (R := R) v (fun i => (rs i).bind (·.lit)) (fun j => Lemmas.inR_of_valOK ν (h j))
+    have hs := f.range_sound (R := R) v (fun i => (rs i).bind (·.lit)) (fun j => Lemmas.inR_of_valOK ν (h j)) hp
     rw [hi] at hs
     exact Lemmas.valOK_ofItv ν hs
-  · have hs := f.range_sound (R := R) v (fun _ => none) (fun j => Range.Lemmas.InR.none _ _)
+  · have hs := f.range_sound (R := R) v (fun _ => none) (fun j => Range.Lemmas.InR.none _ _) hp
     rcases hr : f.range (fun _ => none) with _ | i
     · exact Lemmas.ValOK.none ν _ _
     · rw [hr] at hs
@@ -120,29 +123,29 @@ one is good every argument has its exact machine value and is described by its b
 theorem Lemmas.foldArgs_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa : AEnv) (ρ : Env R Γ)
     (xs : (j : Fin n) → Expr S Γ (τs j))
     (ih : ∀ (j : Fin n) (acc : Acc), acc.le ν (exprBound c ρa (xs j) acc).2 ∧
-      (Good ν M (exprBound c ρa (xs j) acc).2 → (xs j).evalW nrm cx ρ = (xs j).eval cx ρ ∧
+      (Good ν M (exprBound c ρa (xs j) acc).2 → (xs j).CallsPre cx ρ → (xs j).evalW nrm cx ρ = (xs j).eval cx ρ ∧
         ValOK ν (τs j) (exprBound c ρa (xs j) acc).1 ((xs j).eval cx ρ))) :
     ∀ (l : List (Fin n)) (F : Fin n → Option BV) (acc : Acc),
       acc.le ν (l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
         ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).2 ∧
       (Good ν M (l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
         ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).2 →
-        (∀ i, ValOK ν (τs i) (F i) ((xs i).eval cx ρ)) →
+        (∀ j, (xs j).CallsPre cx ρ) → (∀ i, ValOK ν (τs i) (F i) ((xs i).eval cx ρ)) →
         (∀ j ∈ l, (xs j).evalW nrm cx ρ = (xs j).eval cx ρ) ∧
         ∀ i, ValOK ν (τs i) ((l.foldl (fun (s : (Fin n → Option BV) × Acc) j =>
           ((fun i => if i = j then (exprBound c ρa (xs j) s.2).1 else s.1 i), (exprBound c ρa (xs j) s.2).2)) (F, acc)).1 i)
           ((xs i).eval cx ρ)) := by
   intro l
   induction l with
-  | nil => intro F acc; exact ⟨Lemmas.Acc.le_refl ν _, fun _ hF => ⟨fun j hj => by simp at hj, hF⟩⟩
+  | nil => intro F acc; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ hF => ⟨fun j hj => by simp at hj, hF⟩⟩
   | cons j l ihl =>
     intro F acc
     rw [List.foldl_cons]
     have h1 := ih j acc
     have h2 := ihl (fun i => if i = j then (exprBound c ρa (xs j) acc).1 else F i) (exprBound c ρa (xs j) acc).2
-    refine ⟨Lemmas.Acc.le_trans ν h1.1 h2.1, fun g hF => ?_⟩
-    have hj := h1.2 (Lemmas.Good.of_le ν g h2.1)
-    have h3 := h2.2 g (fun i => by
+    refine ⟨Lemmas.Acc.le_trans ν h1.1 h2.1, fun g hp hF => ?_⟩
+    have hj := h1.2 (Lemmas.Good.of_le ν g h2.1) (hp j)
+    have h3 := h2.2 g hp (fun i => by
       by_cases e : i = j
       · subst e; simpa using hj.2
       · simpa [e] using hF i)
@@ -152,11 +155,12 @@ theorem Lemmas.foldArgs_sound {Γ : List Ty} {n : Nat} {τs : Fin n → Ty} (ρa
     · exact h3.1 j' hj'
 
 include hc hn in
-/-- **Soundness for expressions.** The accumulator grows; and when the accumulator after the expression is good,
-the machine value is the exact value, and a returned bound of an `int` describes it. -/
+/-- **Soundness for expressions.** The accumulator grows; and when the accumulator after the expression is good
+and every call of the expression satisfies its precondition, the machine value is the exact value, and a returned
+bound of an `int` describes it. -/
 theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : EnvOK ν Γ ρa ρ) {τ : Ty} (e : Expr S Γ τ) :
     ∀ acc : Acc, acc.le ν (exprBound c ρa e acc).2 ∧
-      (Good ν M (exprBound c ρa e acc).2 →
+      (Good ν M (exprBound c ρa e acc).2 → e.CallsPre cx ρ →
         e.evalW nrm cx ρ = e.eval cx ρ ∧ ValOK ν τ (exprBound c ρa e acc).1 (e.eval cx ρ)) := by
   induction e with
   | @var τ v =>
@@ -164,34 +168,34 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     cases τ with
     | int =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
-    | real => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | bool => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | arr n => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
+    | real => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | bool => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | arr n => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ _ => ⟨trivial, fun w hw => AbsEnv.Lemmas.EnvOK.get v ρa ρ hρ w hw w rfl⟩⟩
   | @param τ v =>
     intro acc
     cases τ with
     | int =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+      refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
       obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
       have hm := hc.param v w hw
       exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => hc.param v w' hw'⟩
-    | real => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | bool => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | arr n => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-    | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
+    | real => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | bool => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | arr n => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+    | uint b => simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note, Expr.evalW, Expr.eval]
-      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ => ⟨trivial, fun w hw => absurd hw (by simp)⟩⟩
+      exact ⟨Lemmas.Acc.le_note ν _ _, fun _ _ => ⟨trivial, fun w hw => absurd hw (by simp)⟩⟩
   | gid =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
@@ -200,7 +204,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
   | len b =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
@@ -209,7 +213,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
   | dim b k =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
@@ -218,7 +222,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
   | odim k =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
@@ -227,7 +231,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
   | gaxis r k =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
@@ -239,15 +243,15 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     intro acc
     have hidx := ih acc
     -- the common part: the index is exact and the size is its own machine integer
-    have key : Good ν M (((exprBound c ρa i acc).2).note (some (c.size b.idx))) →
+    have key : Good ν M (((exprBound c ρa i acc).2).note (some (c.size b.idx))) → i.CallsPre cx ρ →
         Expr.evalW nrm cx ρ (.load b i) = Expr.eval cx ρ (.load b i) := by
-      intro g
+      intro g hp
       obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
       simp only [Option.some.injEq] at hw
       subst hw
       have hs : nrm ((cx.bufs.get b).size : Int) = (cx.bufs.get b).size :=
         Lemmas.nrm_eq_of_mem ν nrm M hn (hc.size b) hM
-      have he := (hidx.2 (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _))).1
+      have he := (hidx.2 (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)) hp).1
       simp only [Expr.evalW, Expr.eval, he, BufView.readW, BufView.read, hs]
       congr 1
       apply propext
@@ -256,15 +260,15 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | int =>
       simp only [exprBound, note]
       refine ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_trans ν (Lemmas.Acc.le_note ν _ _) (Lemmas.Acc.le_note ν _ _)),
-        fun g => ⟨key (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)), fun w hw => ?_⟩⟩
+        fun g hp => ⟨key (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)) hp, fun w hw => ?_⟩⟩
       exact hc.eload b w hw _
-    | real => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
-    | bool => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
-    | arr n => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
-    | uint b => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ⟨key g, trivial⟩⟩
+    | real => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g hp => ⟨key g hp, trivial⟩⟩
+    | bool => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g hp => ⟨key g hp, trivial⟩⟩
+    | arr n => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g hp => ⟨key g hp, trivial⟩⟩
+    | uint b => simp only [exprBound]; exact ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g hp => ⟨key g hp, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note]
-      refine ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
+      refine ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_note ν _ _), fun g _ => ?_⟩
       obtain ⟨w, hw, _⟩ := Lemmas.Good.of_note ν g
       exact absurd hw (by simp)
   | loadv b n i ih =>
@@ -272,7 +276,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     have hidx := ih acc
     simp only [exprBound]
     refine ⟨Lemmas.Acc.le_trans ν hidx.1 (Lemmas.Acc.le_trans ν (Lemmas.Acc.le_note ν _ _) (Lemmas.Acc.le_note ν _ _)),
-      fun g => ⟨?_, trivial⟩⟩
+      fun g hp => ⟨?_, trivial⟩⟩
     obtain ⟨ws, hws, hMs⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hws
     subst hws
@@ -280,7 +284,7 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
       Lemmas.nrm_eq_of_mem ν nrm M hn (hc.size b) hMs
     have g1 := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
     obtain ⟨J, hJ, hMJ⟩ := Lemmas.Good.of_note ν g1
-    obtain ⟨he, hv⟩ := hidx.2 (Lemmas.Good.of_le ν g1 (Lemmas.Acc.le_note ν _ _))
+    obtain ⟨he, hv⟩ := hidx.2 (Lemmas.Good.of_le ν g1 (Lemmas.Acc.le_note ν _ _)) hp
     cases ht : (exprBound c ρa i acc).1 with
     | none => rw [ht] at hJ; simp at hJ
     | some t =>
@@ -309,33 +313,33 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
   | litInt n =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
-    refine ⟨Lemmas.Acc.le_note ν _ _, fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_note ν _ _, fun g _ => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     simp only [Option.some.injEq] at hw
     subst hw
     have hm : BV.Mem ν n (.ofItv (.point n)) := Lemmas.mem_ofItv ν (Range.Lemmas.Itv.mem_point n)
     exact ⟨Lemmas.nrm_eq_of_mem ν nrm M hn hm hM, fun w' hw' => by simp only [Option.some.injEq] at hw'; exact hw' ▸ hm⟩
-  | litNat n => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-  | litSci m s e => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
-  | litBool b => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ => ⟨trivial, trivial⟩⟩
+  | litNat n => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+  | litSci m s e => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
+  | litBool b => intro acc; simp only [exprBound, Expr.evalW, Expr.eval]; exact ⟨Lemmas.Acc.le_refl ν _, fun _ _ => ⟨trivial, trivial⟩⟩
   | runa op a iha =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
-    exact ⟨ha.1, fun g => ⟨by rw [(ha.2 g).1], trivial⟩⟩
+    exact ⟨ha.1, fun g hp => ⟨by rw [(ha.2 g hp).1], trivial⟩⟩
   | rbin op a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | ineg a iha =>
     intro acc
     simp only [exprBound, note, Expr.evalW, Expr.eval]
     have ha := iha acc
-    refine ⟨Lemmas.Acc.le_trans ν ha.1 (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_trans ν ha.1 (Lemmas.Acc.le_note ν _ _), fun g hp => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
-    obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _))
+    obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)) hp
     rcases hr : (exprBound c ρa a acc).1 with _ | va
     · rw [hr] at hw; simp at hw
     · rw [hr] at hw
@@ -350,11 +354,11 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     simp only [exprBound, note, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    refine ⟨Lemmas.Acc.le_trans ν (Lemmas.Acc.le_trans ν ha.1 hb.1) (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
+    refine ⟨Lemmas.Acc.le_trans ν (Lemmas.Acc.le_trans ν ha.1 hb.1) (Lemmas.Acc.le_note ν _ _), fun g hp => ?_⟩
     obtain ⟨w, hw, hM⟩ := Lemmas.Good.of_note ν g
     have gb := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
-    obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν gb hb.1)
-    obtain ⟨heb, hvb⟩ := hb.2 gb
+    obtain ⟨hea, hva⟩ := ha.2 (Lemmas.Good.of_le ν gb hb.1) hp.1
+    obtain ⟨heb, hvb⟩ := hb.2 gb hp.2
     cases hra : (exprBound c ρa a acc).1 with
     | none => rw [hra] at hw; simp at hw
     | some va =>
@@ -374,30 +378,30 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | icmp op a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | not a iha =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
-    exact ⟨ha.1, fun g => ⟨by rw [(ha.2 g).1], trivial⟩⟩
+    exact ⟨ha.1, fun g hp => ⟨by rw [(ha.2 g hp).1], trivial⟩⟩
   | and a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | or a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | @select τ k a b ihk iha ihb =>
     intro acc
     have hk := ihk acc
@@ -406,18 +410,20 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     have hle : acc.le ν (exprBound c ρa b (exprBound c ρa a (exprBound c ρa k acc).2).2).2 :=
       Lemmas.Acc.le_trans ν (Lemmas.Acc.le_trans ν hk.1 ha.1) hb.1
     have heq : Good ν M (exprBound c ρa b (exprBound c ρa a (exprBound c ρa k acc).2).2).2 →
+        (Expr.select k a b).CallsPre cx ρ →
         Expr.evalW nrm cx ρ (.select k a b) = Expr.eval cx ρ (.select k a b) := by
-      intro g
+      intro g hp
       have ga := Lemmas.Good.of_le ν g hb.1
-      simp only [Expr.evalW, Expr.eval, (hk.2 (Lemmas.Good.of_le ν ga ha.1)).1, (ha.2 ga).1, (hb.2 g).1]
+      simp only [Expr.evalW, Expr.eval, (hk.2 (Lemmas.Good.of_le ν ga ha.1) hp.1).1, (ha.2 ga hp.2.1).1,
+        (hb.2 g hp.2.2).1]
     cases τ with
     | int =>
       simp only [exprBound, note]
-      refine ⟨Lemmas.Acc.le_trans ν hle (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
+      refine ⟨Lemmas.Acc.le_trans ν hle (Lemmas.Acc.le_note ν _ _), fun g hp => ?_⟩
       have gb := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
-      refine ⟨heq gb, fun w hw => ?_⟩
-      have hva := (ha.2 (Lemmas.Good.of_le ν gb hb.1)).2
-      have hvb := (hb.2 gb).2
+      refine ⟨heq gb hp, fun w hw => ?_⟩
+      have hva := (ha.2 (Lemmas.Good.of_le ν gb hb.1) hp.2.1).2
+      have hvb := (hb.2 gb hp.2.2).2
       cases hra : (exprBound c ρa a (exprBound c ρa k acc).2).1 with
       | none => rw [hra] at hw; simp [lift2] at hw
       | some va =>
@@ -431,17 +437,17 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
           cases Expr.eval cx ρ k
           · exact Lemmas.mem_join_right ν (hvb vb hrb)
           · exact Lemmas.mem_join_left ν (hva va hra)
-    | real => simp only [exprBound]; exact ⟨hle, fun g => ⟨heq g, trivial⟩⟩
-    | bool => simp only [exprBound]; exact ⟨hle, fun g => ⟨heq g, trivial⟩⟩
-    | arr n => simp only [exprBound]; exact ⟨hle, fun g => ⟨heq g, trivial⟩⟩
-    | uint b => simp only [exprBound]; exact ⟨hle, fun g => ⟨heq g, trivial⟩⟩
+    | real => simp only [exprBound]; exact ⟨hle, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | bool => simp only [exprBound]; exact ⟨hle, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | arr n => simp only [exprBound]; exact ⟨hle, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | uint b => simp only [exprBound]; exact ⟨hle, fun g hp => ⟨heq g hp, trivial⟩⟩
     | iarr s =>
       simp only [exprBound, note]
-      refine ⟨Lemmas.Acc.le_trans ν hle (Lemmas.Acc.le_note ν _ _), fun g => ?_⟩
+      refine ⟨Lemmas.Acc.le_trans ν hle (Lemmas.Acc.le_note ν _ _), fun g hp => ?_⟩
       have gb := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
-      refine ⟨heq gb, fun w hw kk => ?_⟩
-      have hva := (ha.2 (Lemmas.Good.of_le ν gb hb.1)).2
-      have hvb := (hb.2 gb).2
+      refine ⟨heq gb hp, fun w hw kk => ?_⟩
+      have hva := (ha.2 (Lemmas.Good.of_le ν gb hb.1) hp.2.1).2
+      have hvb := (hb.2 gb hp.2.2).2
       cases hra : (exprBound c ρa a (exprBound c ρa k acc).2).1 with
       | none => rw [hra] at hw; simp [lift2] at hw
       | some va =>
@@ -459,38 +465,38 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
-    exact ⟨ha.1, fun g => ⟨by rw [(ha.2 g).1], trivial⟩⟩
+    exact ⟨ha.1, fun g hp => ⟨by rw [(ha.2 g hp).1], trivial⟩⟩
   | vofFn f ih =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
-    have hf := Lemmas.fold_sound ν c cx nrm M ρa ρ f (fun j acc => ⟨(ih j acc).1, fun g => ((ih j acc).2 g).1⟩)
-      (List.finRange _) acc
-    refine ⟨hf.1, fun g => ⟨?_, trivial⟩⟩
+    have hf := Lemmas.fold_sound ν c cx nrm M ρa ρ f
+      (fun j acc => ⟨(ih j acc).1, fun g hp => ((ih j acc).2 g hp).1⟩) (List.finRange _) acc
+    refine ⟨hf.1, fun g hp => ⟨?_, trivial⟩⟩
     congr 1
     funext j
-    exact hf.2 g j (List.mem_finRange j)
+    exact hf.2 g hp j (List.mem_finRange j)
   | @call args ret f xs ih =>
     intro acc
-    have hf := Lemmas.fold_sound ν c cx nrm M ρa ρ xs (fun j acc => ⟨(ih j acc).1, fun g => ((ih j acc).2 g).1⟩)
-      (List.finRange _) acc
+    have hf := Lemmas.fold_sound ν c cx nrm M ρa ρ xs
+      (fun j acc => ⟨(ih j acc).1, fun g hp => ((ih j acc).2 g hp).1⟩) (List.finRange _) acc
     have heq : Good ν M ((List.finRange _).foldl (fun acc j => (exprBound c ρa (xs j) acc).2) acc) →
-        Expr.evalW nrm cx ρ (.call f xs) = Expr.eval cx ρ (.call f xs) := by
-      intro g
+        (Expr.call f xs).CallsPre cx ρ → Expr.evalW nrm cx ρ (.call f xs) = Expr.eval cx ρ (.call f xs) := by
+      intro g hp
       simp only [Expr.evalW, Expr.eval]
       congr 2
       funext j
-      exact hf.2 g j (List.mem_finRange j)
+      exact hf.2 g hp.1 j (List.mem_finRange j)
     -- with the bounds of the arguments: the range rule of the primitive
     have hfa := Lemmas.foldArgs_sound ν c cx nrm M ρa ρ xs ih (List.finRange _) (fun _ => none) acc
     have hint : Good ν M ((foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).2.note
           (callBound f (foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).1)) →
-        Expr.evalW nrm cx ρ (.call f xs) = Expr.eval cx ρ (.call f xs) ∧
+        (Expr.call f xs).CallsPre cx ρ → Expr.evalW nrm cx ρ (.call f xs) = Expr.eval cx ρ (.call f xs) ∧
           ValOK ν ret (callBound f (foldArgs (fun j acc => exprBound c ρa (xs j) acc) (List.finRange _) acc).1)
             (Expr.eval cx ρ (.call f xs)) := by
-      intro g
+      intro g hp
       have g' := Lemmas.Good.of_le ν g (Lemmas.Acc.le_note ν _ _)
-      obtain ⟨he, hv⟩ := hfa.2 g' (fun i => Lemmas.ValOK.none ν _ _)
-      refine ⟨?_, Lemmas.callBound_sound ν f _ (fun j => (xs j).eval cx ρ) hv⟩
+      obtain ⟨he, hv⟩ := hfa.2 g' hp.1 (fun i => Lemmas.ValOK.none ν _ _)
+      refine ⟨?_, Lemmas.callBound_sound ν f _ (fun j => (xs j).eval cx ρ) hv hp.2⟩
       simp only [Expr.evalW, Expr.eval]
       congr 2
       funext j
@@ -502,38 +508,38 @@ theorem Lemmas.expr_sound {Γ : List Ty} (ρa : AEnv) (ρ : Env R Γ) (hρ : Env
     | iarr s =>
       simp only [exprBound, note]
       exact ⟨Lemmas.Acc.le_trans ν hfa.1 (Lemmas.Acc.le_note ν _ _), hint⟩
-    | real => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
-    | bool => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
-    | arr n => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
-    | uint b => simp only [exprBound]; exact ⟨hf.1, fun g => ⟨heq g, trivial⟩⟩
+    | real => simp only [exprBound]; exact ⟨hf.1, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | bool => simp only [exprBound]; exact ⟨hf.1, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | arr n => simp only [exprBound]; exact ⟨hf.1, fun g hp => ⟨heq g hp, trivial⟩⟩
+    | uint b => simp only [exprBound]; exact ⟨hf.1, fun g hp => ⟨heq g hp, trivial⟩⟩
   | vconst a iha =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
-    exact ⟨ha.1, fun g => ⟨by rw [(ha.2 g).1], trivial⟩⟩
+    exact ⟨ha.1, fun g hp => ⟨by rw [(ha.2 g hp).1], trivial⟩⟩
   | vuna op a iha =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
-    exact ⟨ha.1, fun g => ⟨by rw [(ha.2 g).1], trivial⟩⟩
+    exact ⟨ha.1, fun g hp => ⟨by rw [(ha.2 g hp).1], trivial⟩⟩
   | vbin op a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
   | comp a k iha ihk =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hk := ihk (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hk.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hk.1)).1, (hk.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hk.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hk.1) hp.1).1, (hk.2 g hp.2).1], trivial⟩⟩
   | dot a b iha ihb =>
     intro acc
     simp only [exprBound, Expr.evalW, Expr.eval]
     have ha := iha acc
     have hb := ihb (exprBound c ρa a acc).2
-    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1)).1, (hb.2 g).1], trivial⟩⟩
+    exact ⟨Lemmas.Acc.le_trans ν ha.1 hb.1, fun g hp => ⟨by rw [(ha.2 (Lemmas.Good.of_le ν g hb.1) hp.1).1, (hb.2 g hp.2).1], trivial⟩⟩
 
 end Expr
 

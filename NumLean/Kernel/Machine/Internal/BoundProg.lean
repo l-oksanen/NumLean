@@ -341,36 +341,38 @@ variable {gdims : List Nat} {params : Env R S.params} {bufs : Bufs R S.bufs} {g 
 
 include hL hn in
 /-- **Soundness for programs.** When the accumulator after the program is good, the counters and the private
-variables of every work item are described and the shared arrays have their sizes, the machine run of the group
-is the exact run, and the same holds after it. -/
+variables of every work item are described, the shared arrays have their sizes and every call of the run
+satisfies its precondition, the machine run of the group is the exact run, and the same holds after it. -/
 theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
     ∀ (ctr : List (Option BV)) (δ : Env R (counters d)) (ρa : AEnv) (acc : Acc)
       (st : GroupState R shared S.outs lsize Γ),
       Good ν M (w.bound ssize lsize c ctr ρa acc).2 →
       ctr.length = d → ParamsOK ν ctr δ → ShOK ssize st.sh → (∀ lid : Fin lsize, EnvOK ν Γ ρa st.pv[lid]) →
+      w.CallsPre lsize gdims params bufs g δ st →
       w.evalW nrm lsize gdims params bufs g δ st = w.eval lsize gdims params bufs g δ st ∧
       ShOK ssize (w.eval lsize gdims params bufs g δ st).sh ∧
       ∀ lid : Fin lsize, EnvOK ν Γ (w.bound ssize lsize c ctr ρa acc).1
         (w.eval lsize gdims params bufs g δ st).pv[lid] := by
   induction w with
-  | skip => intro ctr δ ρa acc st _ _ _ hsh hρ; exact ⟨rfl, hsh, hρ⟩
+  | skip => intro ctr δ ρa acc st _ _ _ hsh hρ _; exact ⟨rfl, hsh, hρ⟩
   | seq a b iha ihb =>
-    intro ctr δ ρa acc st gd hlen hctr hsh hρ
+    intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
     simp only [Prog.bound] at gd ⊢
     obtain ⟨ea, hsha, hρa⟩ := iha ctr δ ρa acc st (Lemmas.Good.of_le ν gd (Lemmas.prog_le ν b _ _ _)) hlen hctr hsh hρ
-    obtain ⟨eb, hshb, hρb⟩ := ihb ctr δ _ _ _ gd hlen hctr hsha hρa
+      hp.1
+    obtain ⟨eb, hshb, hρb⟩ := ihb ctr δ _ _ _ gd hlen hctr hsha hρa hp.2
     simp only [Prog.evalW, Prog.eval, ea]
     exact ⟨eb, hshb, hρb⟩
   | step s =>
-    intro ctr δ ρa acc st gd hlen hctr hsh hρ
+    intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
     simp only [Prog.bound] at gd ⊢
     have hc := fun lid : Fin lsize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
     have hev : ∀ lid : Fin lsize, s.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
         = s.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
-      (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid)).1
+      (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)).1
     have hwr : ∀ lid : Fin lsize, s.writesW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
         = s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
-      Lemmas.writes_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid)
+      Lemmas.writes_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)
     refine ⟨?_, ?_, fun lid => ?_⟩
     · simp only [Prog.evalW, Prog.eval, hev, hwr]
     · intro j hj
@@ -382,28 +384,29 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       · show (Bufs.freeze (List.foldl _ st.sh (List.finRange lsize))).dimAt j a = _
         rw [(Lemmas.shape_freeze _ j).2 a, Prog.Lemmas.foldl_applyShared, (Lemmas.shape_applyShared _ st.sh j).2 a]
         exact h0.2 a
-    · have := (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid)).2
+    · have := (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)).2
       simpa [Prog.eval] using this
   | letMut e rest ih =>
-    intro ctr δ ρa acc st gd hlen hctr hsh hρ
+    intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
     simp only [Prog.bound] at gd ⊢
     have hc := fun lid : Fin lsize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
     have ge := Lemmas.Good.of_le ν gd (Lemmas.prog_le ν rest _ _ _)
     have hee : ∀ lid : Fin lsize, e.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
         = e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
-      ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge).1
+      ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge (hp.1 lid)).1
     obtain ⟨er, hshr, hρr⟩ := ih ctr δ _ _
       { st with pv := Vector.ofFn fun lid : Fin lsize =>
           (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
       gd hlen hctr hsh (fun lid => by
-        have hv := ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge).2
-        simpa using AbsEnv.Lemmas.EnvOK.cons hv (hρ lid))
+        have hv := ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge (hp.1 lid)).2
+        simpa using AbsEnv.Lemmas.EnvOK.cons hv (hρ lid)) hp.2
     refine ⟨?_, hshr, fun lid => ?_⟩
     · simp only [Prog.evalW, Prog.eval, hee, er]
     · have := (hρr lid).2
       simpa [Prog.eval] using this
   | forRange lo hi body ih =>
-    intro ctr δ ρa acc st gd hlen hctr hsh hρ
+    intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
+    obtain ⟨hplo, hphi, hpbody⟩ := hp
     simp only [Prog.bound] at gd ⊢
     split at gd
     case isFalse => exact absurd gd.1 (by simp)
@@ -413,8 +416,8 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       obtain ⟨wv, hw, hM⟩ := Lemmas.Good.of_note ν g3
       have gh := Lemmas.Good.of_le ν g3 (Lemmas.Acc.le_note ν _ _)
       obtain ⟨el, hvl⟩ := (Lemmas.expr_sound ν _ _ hcu nrm M hn (Γ := []) [] () trivial lo acc).2
-        (Lemmas.Good.of_le ν gh (Lemmas.expr_le ν _ [] hi _))
-      obtain ⟨eh, hvh⟩ := (Lemmas.expr_sound ν _ _ hcu nrm M hn (Γ := []) [] () trivial hi _).2 gh
+        (Lemmas.Good.of_le ν gh (Lemmas.expr_le ν _ [] hi _)) hplo
+      obtain ⟨eh, hvh⟩ := (Lemmas.expr_sound ν _ _ hcu nrm M hn (Γ := []) [] () trivial hi _).2 gh hphi
       obtain ⟨L, hrl⟩ : ∃ L, (exprBound (ulaunch c ctr) [] lo acc).1 = some L := by
         cases h : (exprBound (ulaunch c ctr) [] lo acc).1 with
         | none => rw [h] at hw; simp [loopVar] at hw
@@ -426,24 +429,29 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       have hw2 : loopVar (some L) (some H) = some wv := by rw [← hrl, ← hrh]; exact hw
       simp only [Bool.and_eq_true] at hent
       simp only [Prog.evalW, Prog.eval, el, eh]
-      -- the loop: step by step the same states, with the invariant of the analysis
+      -- the loop: step by step the same states, with the invariant of the analysis, and the states are those
+      -- of the exact run (whose calls satisfy their preconditions)
       have key := Lemmas.forLoop_inv_idx
-        (fun _ (st' : GroupState R shared S.outs lsize _) => ShOK ssize st'.sh ∧ ∀ lid : Fin lsize, EnvOK ν _ _ st'.pv[lid])
+        (fun k (st' : GroupState R shared S.outs lsize _) =>
+          (ShOK ssize st'.sh ∧ ∀ lid : Fin lsize, EnvOK ν _ _ st'.pv[lid]) ∧
+          st' = forLoop (Expr.eval (uctx gdims params bufs g δ) () lo) k
+            (fun i st' => body.eval lsize gdims params bufs g (i, δ) st') st)
         (Expr.eval (uctx gdims params bufs g δ) () lo)
         (fun i st' => body.evalW nrm lsize gdims params bufs g (nrm i, δ) st')
         (fun i st' => body.eval lsize gdims params bufs g (i, δ) st')
         ((Expr.eval (uctx gdims params bufs g δ) () hi - Expr.eval (uctx gdims params bufs g δ) () lo).toNat)
-        (fun k hk st' hst' => ?_) st ⟨hsh, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.1 (hρ lid)⟩
-      · exact ⟨key.1, key.2.1, key.2.2⟩
+        (fun k hk st' hst' => ?_) st ⟨⟨hsh, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.1 (hρ lid)⟩, rfl⟩
+      · exact ⟨key.1, key.2.1.1, key.2.1.2⟩
       · have hm : BV.Mem ν (Expr.eval (uctx gdims params bufs g δ) () lo + (k : Int)) wv :=
           Lemmas.mem_loopVar ν (hvl L hrl) (hvh H hrh) (by omega) (by omega) wv hw2
         have hk' := Lemmas.nrm_eq_of_mem ν nrm M hn hm hM
         obtain ⟨eb, hshb, hρb⟩ := ih (_ :: ctr) ((Expr.eval (uctx gdims params bufs g δ) () lo + (k : Int) : Int), δ)
           _ _ st' gd (by simp [hlen])
           (AbsEnv.Lemmas.ParamsOK.cons (fun v hv => by rw [hw] at hv; simp only [Option.some.injEq] at hv; exact hv ▸ hm) hctr)
-          hst'.1 hst'.2
+          hst'.1.1 hst'.1.2 (by rw [hst'.2]; exact hpbody k hk)
         rw [hk']
-        exact ⟨eb, hshb, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.2 (hρb lid)⟩
+        exact ⟨eb, ⟨hshb, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.2 (hρb lid)⟩,
+          by rw [Lemmas.forLoop_succ, ← hst'.2]⟩
 
 end Prog
 
@@ -502,13 +510,15 @@ theorem Kernel.Lemmas.Internal.launchOK (k : Kernel) (params : Env R k.sig.param
 
 /-- **Soundness of the analysis for any description of the launch.** Let `p` be the bound of the kernel for the
 numbers `c` (`Kernel.boundIn`), and let the launch be within what `c` stands for at the numbers `ν`
-(`Bound.LaunchOK`). If `p` at `ν` is at most `M`, and the machine integers hold every integer of magnitude at most
-`M`, the group issues on the machine exactly the stores of the semantics. -/
+(`Bound.LaunchOK`). If `p` at `ν` is at most `M`, the machine integers hold every integer of magnitude at most
+`M` and every call of the group satisfies its precondition, the group issues on the machine exactly the stores of
+the semantics. -/
 theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (c : Bound.Launch)
     (scalars : List Bound.Poly) (p : Bound.Poly) (hp : k.boundIn c scalars = some p) (ν : Bound.Atom → Nat)
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
     (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
-    (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) :
+    (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
+    (hpre : k.body.CallsPre k.lsize gdims params bufs g () k.initState) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
   simp only [Kernel.boundIn, Bound.Acc.poly] at hp
   split at hp
@@ -517,7 +527,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (
     simp only [Option.some.injEq] at hp
     refine congrArg GroupState.out (Bound.Lemmas.prog_sound ν hL nrm M hn
       k.body [] () _ _ k.initState ⟨hok, hp ▸ hM⟩ rfl (fun x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _)
-      fun lid => ?_).1
+      (fun lid => ?_) hpre).1
     have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
       Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
     have := AbsEnv.Lemmas.EnvOK.axisEnvFrom (R := R) (ok := Bound.ValOK ν)
@@ -540,23 +550,24 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (
 `gdims` groups. If `p` at the numbers of the launch (`Kernel.atoms`) is at most `M`, and the machine integers hold
 every integer of magnitude at most `M` (`nrm` is the identity on them), then every group issues on the machine
 exactly the stores of the semantics with unbounded integers. The elements of the integer buffers must be within
-the magnitudes the launch was given (`he`). -/
+the magnitudes the launch was given (`he`), and every call of the launch must satisfy its precondition (`hpre`). -/
 theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_bound (k : Kernel) (p : Bound.Poly)
     (hp : k.bound = some p) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims osizes eranges : List Nat) (nrm : Int → Int) (M : Nat)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hM : p.eval (k.atoms params bufs gdims osizes eranges) ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
   Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k _ _ p hp _ params bufs gdims nrm M g
-    (Kernel.Lemmas.Internal.launchOK k params bufs gdims osizes eranges he g hg) hM hn
+    (Kernel.Lemmas.Internal.launchOK k params bufs gdims osizes eranges he g hg) hM hn (hpre g hg)
 
 /-- **The test of a launch is sound**: when `Kernel.width` gives the width `w` for a launch, every group of the
 launch issues with machine integers of that width exactly the stores of the semantics. -/
 theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup (k : Kernel) (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (w : IntW)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
-    (hw : k.width params bufs gdims osizes eranges = some w) (g : Nat) (hg : g < axesSize gdims) :
+    (hw : k.width params bufs gdims osizes eranges = some w) (hpre : k.CallsPre params bufs gdims) (g : Nat)
+    (hg : g < axesSize gdims) :
     k.evalGroupW w.wrap params bufs gdims g = k.evalGroup params bufs gdims g := by
   unfold Kernel.width at hw
   cases hb : k.bound with
@@ -565,7 +576,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup (k : Kernel) (params : En
     rw [hb] at hw
     have hlt := Bound.Lemmas.lt_limit_of_width _ (show Bound.width p _ = some w from hw)
     exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_bound k p hb params bufs gdims osizes eranges _
-      (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) g hg
+      (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) hpre g hg
 
 end Kernel
 
@@ -640,7 +651,8 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt (k : Kernel) (
     (hm : k.boundAt params bufs gdims osizes eitvs = some m) (nrm : Int → Int) (M : Nat)
     (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
       ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
-    (hM : m ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) (g : Nat) (hg : g < axesSize gdims) :
+    (hM : m ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x) (hpre : k.CallsPre params bufs gdims) (g : Nat)
+    (hg : g < axesSize gdims) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
   unfold Kernel.boundAt at hm
   rcases hp : k.boundIn (k.launchAt params bufs gdims eitvs)
@@ -650,7 +662,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt (k : Kernel) (
   · rw [hp] at hm
     simp only [Option.map_some, Option.some.injEq] at hm
     exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k _ _ p hp (fun _ => 0) params bufs gdims nrm M g
-      (Kernel.Lemmas.Internal.launchOK_at k params bufs gdims eitvs _ he g hg) (hm ▸ hM) hn
+      (Kernel.Lemmas.Internal.launchOK_at k params bufs gdims eitvs _ he g hg) (hm ▸ hM) hn (hpre g hg)
 
 /-- **The test of one launch is sound**: when `Kernel.widthAt` gives the width `w`, every group of the launch
 issues with machine integers of that width exactly the stores of the semantics. -/
@@ -658,7 +670,8 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_widthAt (k : Kernel) (
     (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (eitvs : List (Option Range.Itv)) (w : IntW)
     (he : ∀ (b : Var k.sig.bufs .int) (i : Range.Itv), eitvs.getD b.idx none = some i →
       ∀ x : Int, Range.Itv.Mem ((bufs.get b).read x : Int) i)
-    (hw : k.widthAt params bufs gdims osizes eitvs = some w) (g : Nat) (hg : g < axesSize gdims) :
+    (hw : k.widthAt params bufs gdims osizes eitvs = some w) (hpre : k.CallsPre params bufs gdims) (g : Nat)
+    (hg : g < axesSize gdims) :
     k.evalGroupW w.wrap params bufs gdims g = k.evalGroup params bufs gdims g := by
   unfold Kernel.widthAt at hw
   rcases hm : k.boundAt params bufs gdims osizes eitvs with _ | m
@@ -666,7 +679,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_widthAt (k : Kernel) (
   · rw [hm] at hw
     have hlt : m < w.limit := IntW.Lemmas.lt_limit_of_ofMag (by rwa [Option.bind_some] at hw)
     exact Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundAt k params bufs gdims osizes eitvs m hm _
-      (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) g hg
+      (w.limit - 1) he (by omega) (fun x hx => IntW.Lemmas.wrap_eq_of_natAbs_lt w x (by omega)) hpre g hg
 
 end At
 

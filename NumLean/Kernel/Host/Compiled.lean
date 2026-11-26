@@ -323,13 +323,14 @@ not `Verdict.semantics`:
 > its contents before the launch gives); (5) the launch is independent for that output when the kernel has
 > work-groups whose steps a sequential run could tell apart (`Kernel.Independent`; the host code runs the groups
 > and the work items in the order of the semantics, so for the kernels that `Kernel.codegenIssues` accepts this
-> is not needed).
+> is not needed); (6) every call of a primitive with a precondition satisfies it
+> (`c.k.CallsPre params (Ins.views _ ins) gdims`, `Machine/CallsPre.lean`).
 
 Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `store` with
 the verdict of `Host.Compiled.test` only (or that verdict with 64-bit integers in the place of 32-bit ones,
 `Verdict.to64`: then `w'` is 32 bits and `w` 64), which is the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and
-gives (1) to (3) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`); (4) is the hypothesis
-of `runInPlace`. What stands behind the assumption is tested, not proved: the code generator
+gives (1) to (3) and (6) (`Host.Lemmas.test_sound`, `Lemmas.test_sound'`: a kernel that calls a primitive with a
+precondition gets `Verdict.semantics`, `Plan.pre`); (4) is the hypothesis of `runInPlace`. What stands behind the assumption is tested, not proved: the code generator
 (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the binding of the arguments. -/
 @[implemented_by storeImpl]
 def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)

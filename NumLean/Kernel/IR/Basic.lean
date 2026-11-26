@@ -183,7 +183,13 @@ and a backend prints its call. **A backend prints only the primitives of NumLean
 `LibOp`: the code generator takes the text of a call from `LibOp.tag`, and a primitive that is one of them carries
 the proof that its meaning is that operation's (`Prim.lib_spec`). A primitive made by a user (`lib := none`) has a
 meaning and no text: a kernel that calls it runs the semantics (`Kernel.codegenIssues` names it, and
-`@[kernel_extern]` refuses such a kernel). So no text a user writes reaches compiled code. -/
+`@[kernel_extern]` refuses such a kernel). So no text a user writes reaches compiled code.
+
+**A primitive may have a precondition** (`Prim.pre?`, a predicate on the argument values in every model): the
+meaning stays total (`Expr.eval` is `f.spec` for every argument), and what depends on the precondition is the
+range rule (`Prim.range_sound`) and the text of the library operation (`LibOp.Pre`, `Prim.lib_pre`). A launch of
+compiled code needs a proof that every call of the launch satisfies its precondition (`Kernel.CallsPre`,
+`Machine/CallsPre.lean`). -/
 
 /-- The value of the small array of integers `v` at the component `k` (row-major), `0` out of bounds. -/
 def icomp {r : Rank} {s : Shape r} (v : SmallTensor Int s) (k : Int) : Int :=
@@ -387,6 +393,13 @@ def LibOp.tag : {args : List Ty} → {ret : Ty} → LibOp args ret → String
   | _, _, .ibin op _ => op.tag
   | _, _, .izero _ => "((I)0)"
 
+/-- **The condition under which the text of a library primitive computes its meaning** (`LibOp.tag` computes
+`LibOp.spec` for the argument values `xs` that satisfy it): `True` for every operation, whose text is right for
+every argument. A primitive that is the operation implies it from its own precondition (`Prim.lib_pre`). -/
+def LibOp.Pre {args : List Ty} {ret : Ty} (_op : LibOp args ret) {R : Type} [ROps R]
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (_xs : Env R args) : Prop :=
+  True
+
 /-- `spec` is the meaning of the library primitive `op`, in every model. -/
 def LibOp.Means {args : List Ty} {ret : Ty} (op : LibOp args ret)
     (spec : {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] →
@@ -394,25 +407,43 @@ def LibOp.Means {args : List Ty} {ret : Ty} (op : LibOp args ret)
   ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (xs : Env R args),
     spec xs = op.spec xs
 
+/-- **The type of a precondition of a primitive**: a predicate on the argument values, in every model. -/
+abbrev PrimPre (args : List Ty) : Type 1 :=
+  {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] → Env R args → Prop
+
+/-- The precondition `p` holds of the argument values `xs`: `True` for `none`. -/
+def Prim.PreOf {args : List Ty} (p : Option (PrimPre args)) {R : Type} [ROps R]
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (xs : Env R args) : Prop :=
+  match p with
+  | none => True
+  | some q => q xs
+
 /-- **A primitive of the kernel language**: a name, its meaning (a function on the values of every model), and,
 for a primitive of NumLean's library, the library operation it is (`lib`) with the proof that its meaning is that
 operation's (`lib_spec`); a backend prints that operation's text (`Prim.tag`). `Expr.call f xs` means `f.spec` of
 the values of `xs`; `Prim.call` (`IR/KFun.lean`) builds it from a tuple of arguments. A primitive with
 `lib := none` (the default: any primitive a user makes) is printed by no backend, and a kernel that calls it runs
-the semantics. Library functions are not in the IR: a call of one is ordinary statements (`KFun`). -/
+the semantics. A primitive may have a precondition (`pre?`): the meaning is total, the range rule and the text
+are sound under the precondition. Library functions are not in the IR: a call of one is ordinary statements
+(`KFun`). -/
 structure Prim (args : List Ty) (ret : Ty) : Type 2 where
   name : String
   spec : {R : Type} → [ROps R] → {Rt : {r : Rank} → Shape r → Type} → [SmallTensorOps R Rt] →
     Env R args → ret.denote R
+  /-- The precondition of a call; `none` (the default) is `True`. An `Option`, so that "the kernel calls a
+  primitive with a precondition" is decided on the syntax of the kernel (`Kernel.hasPre`). -/
+  pre? : Option (PrimPre args) := none
   /-- For a primitive with an `int` result: the range of the result from the ranges of the arguments (`none`:
   unknown, and a launch that uses the result runs the semantics). The integer analysis uses it to choose the
   machine integers of a launch. The backend's code for the primitive must compute the result exactly whenever the
   arguments and this range fit its integers. -/
   range : ((i : Fin args.length) → Option Range.Itv) → Option Range.Itv := fun _ => none
-  /-- The range rule is sound for the specification: the one proof obligation of an integer primitive. -/
+  /-- The range rule is sound for the specification **under the precondition**: the one proof obligation of an
+  integer primitive. -/
   range_sound : ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     (v : (i : Fin args.length) → (args.get i).denote R) (rs : (i : Fin args.length) → Option Range.Itv),
-    (∀ i, Range.InR (args.get i) (rs i) (v i)) → Range.InR ret (range rs) (spec (Env.ofFn args v)) := by
+    (∀ i, Range.InR (args.get i) (rs i) (v i)) → Prim.PreOf pre? (Env.ofFn args v) →
+      Range.InR ret (range rs) (spec (Env.ofFn args v)) := by
       intros; exact Range.Lemmas.InR.none _ _
   /-- The library operation that the primitive is, which a backend prints; `none` for a primitive that no
   backend prints. -/
@@ -420,6 +451,20 @@ structure Prim (args : List Ty) (ret : Ty) : Type 2 where
   /-- The meaning of the primitive is that of its library operation. -/
   lib_spec : ∀ op, lib = some op → op.Means spec := by
     intro op h; cases h <;> intro _ _ _ _ _ <;> rfl
+  /-- The precondition implies the condition of the library operation (`LibOp.Pre`), under which its text is
+  trusted to compute its meaning. -/
+  lib_pre : ∀ op, lib = some op → ∀ {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+      (xs : Env R args), Prim.PreOf pre? xs → op.Pre xs := by
+    intro op h; cases h <;> intros <;> trivial
+
+/-- **The precondition of a call** of `f` holds of the argument values `xs` (`True` for a primitive without
+one). -/
+def Prim.Pre {args : List Ty} {ret : Ty} (f : Prim args ret) {R : Type} [ROps R]
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (xs : Env R args) : Prop :=
+  Prim.PreOf f.pre? xs
+
+/-- The primitive has a precondition (`pre? ≠ none`). -/
+def Prim.hasPre {args : List Ty} {ret : Ty} (f : Prim args ret) : Bool := f.pre?.isSome
 
 /-- The text that a backend prints for a call (a template, see `Codegen.primC`): the text of the library
 operation; empty for a primitive that no backend prints. -/
@@ -437,6 +482,7 @@ def Prim.ofLib {args : List Ty} {ret : Ty} (name : String) (op : LibOp args ret)
   spec := op.spec
   lib := some op
   lib_spec := by intro o h; cases h; intro _ _ _ _ _; rfl
+  lib_pre := by intro o h; cases h; intros; trivial
 
 /-- Expressions of type `τ` over the signature `S` and the locals `Γ`. -/
 inductive Expr (S : Sig) (Γ : List Ty) : Ty → Type 2 where
@@ -516,7 +562,7 @@ def Expr.izero {S : Sig} {Γ : List Ty} {r : Rank} {s : Shape r} : Expr S Γ (.i
     { name := "izero", spec := fun _ => (0 : SmallTensor Int s), lib := some (.izero s)
       range := fun _ => some ⟨0, 0⟩
       range_sound := by
-        intro R _ Rt _ v rs _ k
+        intro R _ Rt _ v rs _ _ k
         have h : SmallTensor.getFlat (0 : SmallTensor Int s) k = 0 := by simp [SmallTensor.getFlat]
         show (0 : Int) ≤ SmallTensor.getFlat (0 : SmallTensor Int s) k ∧ SmallTensor.getFlat (0 : SmallTensor Int s) k ≤ 0
         rw [h]

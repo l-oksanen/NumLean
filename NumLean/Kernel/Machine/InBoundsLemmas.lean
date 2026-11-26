@@ -32,7 +32,9 @@ over a grid of `gdims` groups in which the conditions hold (`Kernel.condsHold`, 
   every load holds of the loads that are performed).
 
 The hypotheses on the launch: `g` is a group of the grid; the elements of the buffers of integers are within the
-magnitudes `eranges` (`he`), and non-negative where `enonneg` says so (`hnn`). Per-element kernels and store
+magnitudes `eranges` (`he`), and non-negative where `enonneg` says so (`hnn`); every call of the launch satisfies
+its precondition (`hpre : k.CallsPre …`, `Machine/CallsPre.lean`; `Kernel.Lemmas.callsPre_of_hasPre` for a
+kernel without a primitive with a precondition). Per-element kernels and store
 kernels are kernels (`ElemKernel.toKernel`, `StoreKernel.toKernel`), so the theorems hold for them.
 
 The proofs are in `Machine/Internal/InBoundsProg.lean` (programs and the launch), `InBoundsStmt.lean`,
@@ -63,9 +65,9 @@ theorem Kernel.Lemmas.loadsInBounds_of_boundsWhen (k : Kernel) (cs : List InBoun
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.LoadsInBounds k.lsize gdims params bufs g () k.initState :=
-  (Kernel.Lemmas.Internal.sound k false cs h params bufs gdims osizes eranges enonneg hcs he hnn g hg).1
+  (Kernel.Lemmas.Internal.sound k false cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).1
 
 /-- **Soundness of `Kernel.boundsWhen` for the loads under lazy guards.** Let `cs` be the conditions of the
 kernel found with `lz := true`, and take any launch in which they hold. Then for every group of the launch and
@@ -77,9 +79,9 @@ theorem Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen (k : Kernel) (cs : List
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.GuardedLoadsInBounds k.lsize gdims params bufs g () k.initState :=
-  (Kernel.Lemmas.Internal.sound k true cs h params bufs gdims osizes eranges enonneg hcs he hnn g hg).1
+  (Kernel.Lemmas.Internal.sound k true cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).1
 
 /-- **Soundness of `Kernel.boundsWhen` for the stores of every step.** In a launch in which the conditions hold
 (found with lazy guards or without), every store that a work item issues in a step of a group has its index
@@ -91,9 +93,9 @@ theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) 
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState :=
-  (Kernel.Lemmas.Internal.sound k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn g hg).2
+  (Kernel.Lemmas.Internal.sound k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).2
 
 /-- **Soundness of `Kernel.boundsWhen` for the stores to the outputs.** In a launch in which the conditions hold,
 every store that a group issues to an output has its index inside the output of the size the launch was checked
@@ -104,11 +106,11 @@ theorem Kernel.Lemmas.storesInBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs 
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
   intro w hw
   have hs := Kernel.Lemmas.progStoresInBounds_of_boundsWhen k lz cs h params bufs gdims osizes eranges enonneg hcs he
-    hnn g hg
+    hnn hpre g hg
   rcases Prog.Lemmas.Internal.out_of_storesInBounds k.ssize osizes k.lsize gdims params bufs g k.body () k.initState hs
     w hw with h0 | h1
   · exact absurd h0 List.not_mem_nil
@@ -120,11 +122,12 @@ theorem Kernel.Lemmas.stores_inBounds_of_boundsWhen (k : Kernel) (lz : Bool) (cs
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes eranges : List Nat) (enonneg : List Bool)
     (hcs : k.condsHold cs params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
-    (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int)) :
+    (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
+    (hpre : k.CallsPre params bufs gdims) :
     ∀ w ∈ k.stores params bufs gdims, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
   intro w hw
   obtain ⟨g, hg, hwg⟩ := List.mem_flatMap.mp hw
-  exact Kernel.Lemmas.storesInBounds_of_boundsWhen k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn g
+  exact Kernel.Lemmas.storesInBounds_of_boundsWhen k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g
     (List.mem_range.mp hg) w hwg
 
 omit [ROps R] in
@@ -145,10 +148,10 @@ theorem Kernel.Lemmas.loadsInBounds_of_inBounds (k : Kernel) (params : Env R k.s
     (h : k.inBounds params bufs gdims osizes eranges enonneg = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.LoadsInBounds k.lsize gdims params bufs g () k.initState := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg false h
-  exact Kernel.Lemmas.loadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn g hg
+  exact Kernel.Lemmas.loadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn hpre g hg
 
 /-- **The test of a launch is sound for the loads under lazy guards**: when `Kernel.inBounds` with `lz := true`
 accepts a launch, every load that is performed when `select`, `&&` and `||` are evaluated lazily is inside its
@@ -158,10 +161,10 @@ theorem Kernel.Lemmas.guardedLoadsInBounds_of_inBounds (k : Kernel) (params : En
     (h : k.inBounds params bufs gdims osizes eranges enonneg true = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.GuardedLoadsInBounds k.lsize gdims params bufs g () k.initState := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg true h
-  exact Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn g
+  exact Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn hpre g
     hg
 
 /-- **The test of a launch is sound for the stores**: when `Kernel.inBounds` accepts a launch (with lazy guards or
@@ -172,13 +175,13 @@ theorem Kernel.Lemmas.storesInBounds_of_inBounds (k : Kernel) (params : Env R k.
     (h : k.inBounds params bufs gdims osizes eranges enonneg lz = true)
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState ∧
       ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg lz h
   exact ⟨Kernel.Lemmas.progStoresInBounds_of_boundsWhen k lz cs h1 params bufs gdims osizes eranges enonneg h2 he hnn
-      g hg,
-    Kernel.Lemmas.storesInBounds_of_boundsWhen k lz cs h1 params bufs gdims osizes eranges enonneg h2 he hnn g hg⟩
+      hpre g hg,
+    Kernel.Lemmas.storesInBounds_of_boundsWhen k lz cs h1 params bufs gdims osizes eranges enonneg h2 he hnn hpre g hg⟩
 
 end Kernel
 
@@ -210,29 +213,30 @@ theorem Ins.Lemmas.read_nonneg_of_enonneg : {Γ : List Ty} → (ins : Ins R Γ) 
 every load that the semantics evaluates in it is inside its buffer. -/
 theorem Kernel.Lemmas.loadsInBounds_of_launchInBounds (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (h : k.launchInBounds params ins gdims osizes = true)
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.LoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
   Kernel.Lemmas.loadsInBounds_of_inBounds k params _ gdims osizes _ _ h (Ins.Lemmas.natAbs_read_le_emags ins)
-    (Ins.Lemmas.read_nonneg_of_enonneg ins) g hg
+    (Ins.Lemmas.read_nonneg_of_enonneg ins) hpre g hg
 
 /-- **The test of a launch on tensors is sound for the loads under lazy guards.** -/
 theorem Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (h : k.launchInBounds params ins gdims osizes true = true)
-    (g : Nat) (hg : g < axesSize gdims) :
+    (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
   Kernel.Lemmas.guardedLoadsInBounds_of_inBounds k params _ gdims osizes _ _ h (Ins.Lemmas.natAbs_read_le_emags ins)
-    (Ins.Lemmas.read_nonneg_of_enonneg ins) g hg
+    (Ins.Lemmas.read_nonneg_of_enonneg ins) hpre g hg
 
 /-- **The test of a launch on tensors is sound for the stores**: every store of every step is inside the buffer
 it goes to, and every store that a group issues to an output is inside the output. -/
 theorem Kernel.Lemmas.storesInBounds_of_launchInBounds (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (lz : Bool)
-    (h : k.launchInBounds params ins gdims osizes lz = true) (g : Nat) (hg : g < axesSize gdims) :
+    (h : k.launchInBounds params ins gdims osizes lz = true)
+    (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
     k.body.StoresInBounds k.ssize osizes k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState ∧
       ∀ w ∈ k.evalGroup params (Ins.views k.sig.bufs ins) gdims g,
         0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) :=
   Kernel.Lemmas.storesInBounds_of_inBounds k params _ gdims osizes _ _ lz h (Ins.Lemmas.natAbs_read_le_emags ins)
-    (Ins.Lemmas.read_nonneg_of_enonneg ins) g hg
+    (Ins.Lemmas.read_nonneg_of_enonneg ins) hpre g hg
 
 end Ins
 

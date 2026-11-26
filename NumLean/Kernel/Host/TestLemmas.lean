@@ -8,6 +8,9 @@ public import NumLean.Kernel.Host.Internal.Test
 `Host.Lemmas.test_sound`: when the test of a launch with the plan of the kernel gives a verdict that runs the C
 with the integers `w`, then
 
+* every call of the launch satisfies its precondition (`Kernel.CallsPre`): a kernel that calls a primitive with a
+  precondition runs the semantics (`Plan.pre`), and one that does not satisfies it for every launch
+  (`Kernel.Lemmas.callsPre_of_hasPre`);
 * the grid of the launch has no more axes than the host code serves, and every input is stored as the text reads
   it;
 * `Kernel.launchWidth` gives `w` or a narrower width for the launch (with `⌈m / wd⌉` elements of the output),
@@ -18,7 +21,7 @@ with the integers `w`, then
 These are the hypotheses of the trusted statement about the compiled code (`Host.Compiled.store`,
 `Host/Compiled.lean`), and of the soundness theorems of the two analyses
 (`Kernel.Lemmas.storesW_eq_stores_of_launchWidth`, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`,
-`Kernel.Lemmas.storesInBounds_of_launchInBounds`).
+`Kernel.Lemmas.storesInBounds_of_launchInBounds`), whose hypothesis `hpre` is the first item.
 
 The test reads the numbers of a launch without building the views and the lists that these analyses are stated
 with. That it computes the same values: `Host.Lemmas.atom_eq` (the numbers are `Kernel.atoms`),
@@ -73,6 +76,7 @@ theorem Lemmas.condsOK_eq (ν : Bound.Atom → Nat) (ps : List Ty) (params : Env
 /-- **A verdict that runs the C means that the launch passed every test** (see the module documentation). -/
 theorem Lemmas.test_sound (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (o m : Nat) (w : IntW) (h : ((Plan.of k).test k params ins gdims o m).width? = some w) :
+    k.CallsPre params (Ins.views k.sig.bufs ins) gdims ∧
     gridOK (Codegen.gridRank k) gdims = true ∧ storesOK k.sig.bufs ins = true ∧
     (∃ w' : IntW, k.launchWidth params ins gdims (osizes o ((m + (k.sig.outs.map Ty.width).getD o 1 - 1)
       / (k.sig.outs.map Ty.width).getD o 1)) = some w' ∧ w'.limit ≤ w.limit) ∧
