@@ -499,6 +499,43 @@ path** and the clamp costs 10–15 % ((b) never wins).
 trusted-code paragraph (item 6), `kernel_port_plan.md` "what is open", reply in SciLeanAMR's gaps 20/21
 (read-only from here: a note for Tomáš, not an edit).
 
+*Findings (Phase 5, 2026-11-26).* `NumLean/README.md` ("Kernels and backends": the paragraph "Primitives with
+preconditions; proof-carrying launches"), `AGENTS.md` (generated: the paragraph of the compiled kernels in
+`scripts/lint-layout.sh`, "Trusted run-time code", now names `CallsPre`, item (6), `runAtIn`'s item (3) and the
+public `store`), `kernel_port_plan.md` ("Open": done item and what stays open), the reply below.
+
+### For SciLeanAMR: gaps 20 and 21
+
+A note for Tomáš to carry into `SciLeanAMR/NUMLEAN_GAPS.md` (not edited from here), against NumLean
+`plan/prim-preconditions` (Phases 1–5, 2026-11-26).
+
+* **Gap 20 (real → integer): answered differently from the wish.** Not `floorIntClamp lo hi`, but
+  `Lib.floorIn lo hi : Prim [.real] .int` (`Kernel/Lib/Floor.lean`, `floorIn[lo, hi](ξ)` in `kernel%`): the floor
+  (`ROps.floorInt`, the wished spec) of a real whose floor **the caller proves** to be in `[lo, hi)`; the C is one
+  `(int)` (or a conversion and a correction for `lo < 0`, E2's backtrace and ghost cells), no clamp, and the result
+  has the range `[lo, hi − 1]` for both analyses, so `tile[base + cell …]` runs unchecked. A clamp would cost 10–15 %
+  and turn a binning bug into a wrong stencil (Phase 4 (b)). The proof is the launch obligation
+  `Kernel.CallsPre`; launch with `Host.Code.runPre`/`runAtPre`/`runInPlacePre` (or `runAtIn`, below); the plain
+  launches run the semantics for such a kernel. **What AMR writes**: a Lean function with the kernel's float
+  expression of `ξ` (like `xiOf` in `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, written as the kernel computes
+  it), the kernel's lemma `g2pTile1.callsPre (h : ∀ p < n, ∀ a, PreIn 0 B (xiOf … p a))` (16 lines for the bench's
+  G2P, by `ElemKernel.Lemmas.callsPre_toKernel`, `Stmt.Lemmas.callsPre_seqOf` for `for%`,
+  `callsPre_of_prePrims … rfl`), and the binning theorem that gives `h` ("the block of `p` is the one whose `ξ`
+  lies in `[0, B)`"): the spike's convention "recompute with exactly the host's expression" becomes that theorem.
+  Points outside the grid (`pb = -1`): put the call under a statement `if pb ≥ 0` (the obligation is eager:
+  both sides of a `select` count). Numbers (2^20 points, one tile grid, `Float64`): 5.0–5.3 ns/point at `d = 2`,
+  9.2–9.6 at `d = 3`, against 40–62 for the host pass + kernel: **7–8× on the point path**; the host pass and
+  its `Int32` buffer, the range pass, and the `pc` input go away. Binning as a kernel (A2a, D1) and E2 are now
+  possible. Before a device run: NumLeanOpenCL's `launchPre` override (and its `hasPre` refusal) is open.
+* **Gap 21 (bounds of table-driven kernels): the launch part is done, the analysis part is not.**
+  `Host.Code.runAtIn c params ins gdims o init hp hl hs` is the wished entry (with `hp : k.CallsPre …`; for a kernel
+  without preconditions `Kernel.Lemmas.callsPre_of_hasPre _ X.hasPre_eq`): the caller's
+  `Prog.GuardedLoadsInBounds`/`Prog.StoresInBounds` replace the bounds tests (`csrBad` runs `.i64In`). The
+  propositions are decidable (`Machine/InBoundsDecidable.lean`: run the launch once) for tests or a one-time
+  check, or proved per kernel. Items 21a–f (monotone CSR pointers `AnyBuf.ofRowPtr`, facts across assignments,
+  sentinels, `select` sides, `%` by a loaded value, relational facts) stay open as analysis items: they reduce how
+  often a proof is needed. Gap 28 (`iset` ranges) likewise.
+
 **What changes for existing kernels**: nothing observable. `pre?` defaults to `none`, `lib_pre` has a default
 proof, `Plan.pre = false`, texts are identical, the no-proof launches keep their signatures. Churn: one `intro`
 in 8 proofs, one hypothesis on the bound/in-bounds soundness theorems and their callers, one erased argument of

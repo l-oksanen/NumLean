@@ -87,6 +87,17 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
 
 ## Open
 
+* **Done: primitives with preconditions and proof-carrying launches (branch `plan/prim-preconditions`,
+  2026-11-26; `kernel_prim_preconditions_plan.md`).** `Prim.pre?`, the launch obligation `Kernel.CallsPre`, the
+  bound and in-bounds analyses sound under it; `Lib.floorIn lo hi` (`LibOp.truncI32`, `floorI32`: one `(int)`
+  conversion, no clamp, the literal result range for both analyses); `Host.Code.runAtPre`, `runPre`,
+  `runInPlacePre`, `runAtIn` (the caller's in-bounds proofs, gap 21), `Family.runPre`, `runInPlacePre`;
+  `KernelOps.launchPre`/`launchNewPre` with defaults; `@[kernel_extern]` emits `X.hasPre_eq` and
+  `X.callsPre_of_loads`. G2P micro-bench: see the Phase 4 table of the plan. Open: **NumLeanOpenCL** must refuse
+  `k.hasPre` in its `launch`/`launchNew` (semantics with a message) and override `launchPre`/`launchNewPre` with
+  its compiled text before SciLeanAMR runs a `floorIn` kernel on a device; `Family.runAtPre`/`runAtIn` (add with a
+  caller); a run-time `hi` argument of `floorIn` (only if a kernel needs it); `sub_floorIn_exact` needs a law of
+  `LawfulRoundingROps` that small integers cast exactly.
 * **The device backlog**: the speed of the generated kernels against the hand-written ones and cuBLAS, per
   operation and size, and what NumLean must change for it: NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`.
 * **Done: complex maps and map-reductions as kernels (branch `cmaps`, 2026-11-23).**

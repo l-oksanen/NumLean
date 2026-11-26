@@ -207,6 +207,28 @@ error of `@[kernel_extern]`, never a run-time fall-back. Tests: `Tests/Kernel/Ho
 reason in a child process, with and without the opt-in); the test groups that run the semantics on purpose run in
 a child with the opt-in (`semanticsGroups` in `Tests.lean`).
 
+**Primitives with preconditions; proof-carrying launches.** A primitive may have a precondition (`Prim.pre?`,
+`Kernel/IR/Basic.lean`): its meaning stays total, and its range rule and the text of its library operation are
+sound under the precondition. The one in the library is **`floorIn lo hi x`** (`Kernel/Lib/Floor.lean`, the sugar
+`floorIn[lo, hi](x)` in `kernel%`): the floor `⌊x⌋` of a real whose floor the caller proves to be in `[lo, hi)`,
+compiled to one truncating conversion `(int)x` (`lo ≥ 0`) or a conversion and a correction (`lo < 0`), no clamp; its
+result has the literal range `[lo, hi − 1]`, so a load `tile[base + floorIn[0, B](ξ) …]` runs without bounds tests.
+**The launch obligation** of a kernel that calls one is `Kernel.CallsPre` (`Kernel/Machine/CallsPre.lean`: every
+call of every work item satisfies its precondition, both sides of a `select` counted; a call that holds only on some
+inputs goes under a statement `if`). The launches without a proof (`runAt`, `run`, `runInPlace`) run the semantics
+for such a kernel, with the reason; **the launches with a proof** are `Host.Code.runAtPre`, `runPre`,
+`runInPlacePre` (and `Host.Family.runPre`, `runInPlacePre`), the same launches with `hp : k.CallsPre …`, and
+**`runAtIn`**, which also takes the caller's proofs that every load and store is inside its buffer
+(`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds`) in the place of the bounds tests: for a launch whose bounds
+the analysis cannot find (a CSR row loop), also for a kernel without preconditions
+(`hp := Kernel.Lemmas.callsPre_of_hasPre _ X.hasPre_eq`). Where the proofs come from: when every preconditioned call is on a load of an
+input buffer, `@[kernel_extern]` emits `X.callsPre_of_loads` (one hypothesis per buffer, "every element satisfies
+the precondition"); for an argument computed in the kernel the author proves a short lemma from
+`ElemKernel.Lemmas.callsPre_toKernel`, unfolding staged loops by `Stmt.Lemmas.callsPre_seqOf` and the rest by
+`callsPre_of_prePrims` (the G2P example `g2pA_callsPre`, `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, 14
+lines); a fact about the inputs can also be decided once at run time (`Machine/InBoundsDecidable.lean` for the
+in-bounds propositions). Plan and numbers: `ai/notes/kernel_prim_preconditions_plan.md`.
+
 **`#eval`.** The library is built with `precompileLibrary := true`: Lake compiles it into a shared library and
 loads it for every module that imports it, so `#eval` and `#guard` run the same compiled kernels, with the same
 decisions, as a program (`Tests/Kernel/Host/EvalCompiled.lean`). In a module of the library itself a call of a
