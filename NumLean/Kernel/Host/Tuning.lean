@@ -473,6 +473,12 @@ thread. Which numbers were measured, and where:
   the fastest from there to `1000 x 1000`, and more threads gain at most 1.3 times more on panels larger than the
   cache (`2000 x 2000`, `4000 x 4000`). The count `4` is absolute on purpose: the bandwidth of a desktop is
   saturated by a few cores, whatever their number.
+* `gemv fast`, memory-bound end point, read as **the work per thread** (`Host.teamPer`, the kernels of stage 2):
+  the rows of a matrix (`Host.MatCodes`, the products `gemv`, `gemvNew` of a matrix) use `I K / 65536` threads, at
+  most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (`hostParBench op=gemv`, a row-major
+  `n x n` matrix): the fastest team had about 64 thousand multiply-adds per thread at both precisions (`n = 512`:
+  team 4, 1.9 to 2.7 times one thread; `n = 1000`: 8 to 16, 4.5 to 5; `n = 2000`: 16, 8 to 10; `n = 4000`: 16,
+  12 to 17 times while the matrix fits the L3 caches of 32 and 96 MB); below `n = 256` one thread.
 * The other end points: serial.
 
 **The regimes of the matrix product** (`Host.Ops.tiledAuto`; the entries, not the schedules, of `gemmPack`,
@@ -489,8 +495,8 @@ at `f32` `2000`, `Benchmarks/Tuning/README.md`), so the default errs towards pac
 the footprint is below the cache. The blocks of `64` rows were the fastest at `3000` and `4000` at both
 precisions (one block: 2910 and 860 GFLOP/s at `4000`). The tuner measures all four per machine. -/
 def defaultSched (t : Table) : Table :=
-  (t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
-    { memory := ⟨262144, .count 4⟩ }
+  ((t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
+    { memory := ⟨262144, .count 4⟩ }).setSched .gemv .fast { memory := ⟨65536, .cores⟩ }
 
 /-- **The default tables**: the measured thresholds of the real scalars (`Host.Tuning.thresholdsOne`,
 `thresholdsStrided`, `thresholdsMany`) and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`,

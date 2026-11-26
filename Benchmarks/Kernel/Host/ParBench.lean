@@ -14,6 +14,9 @@ runs), at `Float32` and `Float64`, square sizes, with the team words `1`, `2`, `
 `gemm <prec> <variant> n=<n> team=<word> <GFLOP/s> GFLOP/s (<µs> us)`, the best of `REPS` loops (default 5). The
 output buffer is a fresh tensor of zeros per call (one fill, as in the library).
 
+`op=gemv`: the fresh matrix-vector product of a row-major `n x n` matrix (`Host.Ops.gemvNewMat`) by team
+(`team=0`: the schedule of the build), in GB/s of the matrix read.
+
 `nest=1`: the throughput of `k` tasks (`k = 1, 8, 32`) each running `512 x 512 x 512` products at `Float32`, with
 the team of the table (`cores`) and with the calling thread alone, in multiply-adds per second.
 
@@ -66,6 +69,23 @@ every call a call: the scale `alpha` depends on it). -/
     r.toFloat
   | none => 0
 
+/-- One fresh matrix-vector product `alpha A x` of a row-major `n x n` matrix at `Float64` (`Host.Ops.gemvNewMat`):
+the team word `team` on every launch (`0`: the schedule of the build). -/
+@[noinline] def gemv64 (n team : Nat) (A : Float64^[n * n]) (x : Float64^[n]) (s : Float) : Float :=
+  let alpha : Float := if s > 1e300 then 2.0 else 1.25
+  let M := if team == 0 then Host.matCodes64 else { Host.matCodes64 with parPer := 1, parTeam := team, cap := 4096 }
+  let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
+  let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  (Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0
+
+/-- The same at `Float32`. -/
+@[noinline] def gemv32 (n team : Nat) (A : Float32^[n * n]) (x : Float32^[n]) (s : Float) : Float :=
+  let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
+  let M := if team == 0 then Host.matCodes32 else { Host.matCodes32 with parPer := 1, parTeam := team, cap := 4096 }
+  let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
+  let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  ((Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0).toFloat
+
 /-- The value of a filter `key=a,b,…`, or `none`. -/
 def filter (args : List String) (key : String) : Option (List String) :=
   args.findSome? fun a => if a.startsWith (key ++ "=") then some ((a.drop (key.length + 1)).toString.splitOn ",")
@@ -108,6 +128,25 @@ def benchMain (args : List String) : IO UInt32 := do
           return s
         let flop := 2.0 * (n * n * n * calls * k).toFloat
         IO.println s!"nest f32 n={n} tasks={k} team={name} {fmt2 (flop / ns.toFloat)} GFLOP/s ({fmt2 (ns.toFloat / 1e6)} ms)"
+    return 0
+  if (filter args "op").any (·.contains "gemv") then
+    let sizes := ((filter args "n").map (·.filterMap String.toNat?)).getD [64, 128, 256, 512, 1000, 2000, 4000]
+    for prec in ["f32", "f64"] do
+      unless pass args "prec" prec do continue
+      for n in sizes do
+        let A64 : Float64^[n * n] := Tensor.ofFn fun i => val i.1 1
+        let x64 : Float64^[n] := Tensor.ofFn fun i => val i.1 2
+        let A32 : Float32^[n * n] := Tensor.ofFn fun i => (val i.1 1).toFloat32
+        let x32 : Float32^[n] := Tensor.ofFn fun i => (val i.1 2).toFloat32
+        for team in ((filter args "team").map (·.filterMap String.toNat?)).getD [1, 2, 4, 8, 16, 0] do
+          let f : Float → Float := if prec == "f32" then gemv32 n team A32 x32 else gemv64 n team A64 x64
+          let mut best : Float := 1e30
+          for _ in [0:reps] do
+            let (ns, _, _) ← timeCall 1 0.0 f (calib := 2e6) (budget := 25e6)
+            best := min best ns
+          let bytes := (n * n * (if prec == "f32" then 4 else 8)).toFloat
+          IO.println s!"gemv {prec} n={n} team={if team == 0 then "table" else toString team} \
+            {fmt2 (bytes / best)} GB/s ({fmt2 (best / 1e3)} us)"
     return 0
   let sizes := ((filter args "n").map (·.filterMap String.toNat?)).getD [64, 100, 128, 160, 200, 288, 512, 1000, 2000]
   let mbs : List (Option Nat) := ((filter args "mb").map (·.map String.toNat?)).getD [none]

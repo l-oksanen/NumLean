@@ -89,6 +89,9 @@ def matCodes32 : MatCodes Float32 where
   gemvMatSet4 := gemvMatSet4.host32
   gemvMatSet4Narrow := gemvMatSet4Narrow.host32
   col := gemvCol32.host32
+  parPer := (Tuning.current.f32.schedOf .gemv .fast).memory.floor
+  parTeam := (Tuning.current.f32.schedOf .gemv .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the rows of a matrix at `Float64`.** -/
 def matCodes64 : MatCodes Float64 where
@@ -97,6 +100,9 @@ def matCodes64 : MatCodes Float64 where
   gemvMatSet4 := gemvMatSet4.host64
   gemvMatSet4Narrow := gemvMatSet4Narrow.host64
   col := gemvCol32.host64
+  parPer := (Tuning.current.f64.schedOf .gemv .fast).memory.floor
+  parTeam := (Tuning.current.f64.schedOf .gemv .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix at `Float32`.** -/
 def gerCodes32 : GerCodes Float32 where

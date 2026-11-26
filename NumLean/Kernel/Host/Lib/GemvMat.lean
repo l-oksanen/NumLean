@@ -18,7 +18,9 @@ public meta import NumLean.Kernel.Lib.Reduce.Chunk
 | `gemvMatSet4` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | with a second build for AVX-512 | `ac = 1` and `xs = 1` |
 | `gemvMatSet4Narrow` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | without it | the other strides |
 
-Each gets `X.host32` and `X.host64` (`Host/Attr.lean`). The two constants of a pair are the same kernel
+Each gets `X.host32` and `X.host64` (`Host/Attr.lean`), `parallel := true`: a launch may run its groups (the rows)
+on several threads (`Host.MatCodes.team`), the rows being independent (`Reduce.Lemmas.gemvMatChunk_independent`,
+`gemvMatSet_independent`). The two constants of a pair are the same kernel
 (`gemvMatChunk 4`, `gemvMatSet 4`), so the two compiled codes compute the same; the second ones (`…Narrow`, for
 the build without the wide vectors) are declared here, the first ones are the kernels that the operations of
 `Ops/Gemv.lean` launch (`Lib/Reduce/Chunk.lean`).
@@ -44,12 +46,12 @@ def gemvMatChunk4Narrow : Kernel := gemvMatChunk 4
 /-- `gemvMatSet4` again, as a second constant: the same kernel, compiled without the build for wide vectors. -/
 def gemvMatSet4Narrow : Kernel := gemvMatSet 4
 
-attribute [kernel_extern (wide := "avx512f")] gemvMatChunk4
+attribute [kernel_extern (wide := "avx512f") (parallel := true)] gemvMatChunk4
 
-attribute [kernel_extern] gemvMatChunk4Narrow
+attribute [kernel_extern (parallel := true)] gemvMatChunk4Narrow
 
-attribute [kernel_extern (wide := "avx512f")] gemvMatSet4
+attribute [kernel_extern (wide := "avx512f") (parallel := true)] gemvMatSet4
 
-attribute [kernel_extern] gemvMatSet4Narrow
+attribute [kernel_extern (parallel := true)] gemvMatSet4Narrow
 
 end NumLean.KernelLang
