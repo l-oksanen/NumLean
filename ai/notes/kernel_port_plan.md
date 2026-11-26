@@ -101,10 +101,17 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
     per work item, transcendentals weighted), by which the dispatch interpolates between the memory-bound end point
     of `Host.Tuning.Sched` (a low thread cap: bandwidth) and the compute-bound one, and scales the floor by the cost
     per element; the table format already has both end points per method and class.
-  * **Stage 3**: the tuner measures `parFloor`/`parMax` (both end points per method; the floor as a multiple of the
-    launch overhead), the packing threshold and the row blocks per thread count (in parallel the unpacked tiles beat
-    the packed ones at `Float32` up to `n = 1000` here), recruiting from the caller's L3 domain first (the workers
-    already know their domain and class, `numlean_par_worker_l3`, `_perf`), optional pinning, the spin time.
+  * **Stage 3: done (branch `parallel-host`, 2026-11-26).** The matrix product by regime (`Host.TileCodes.parallel`:
+    the entries `gemmPackPar`, a footprint of `B` in percent of the L3 cache of a domain, `Host.Par.l3Bytes`, and
+    `gemmRowBlockPar`; serial products keep `gemmPack`, `gemmRowBlock`); the tuner measures the schedules of the
+    product (`gemm fast` compute end point, `gemmPack fast` memory end point) and both regimes, unpinned on a coarse
+    grid of teams, its serial phase in a child pinned to one core, and refuses a loaded machine; the tiles and the
+    panels launch into fresh outputs without a fill (`Gemm.Lemmas.tileC_covers`, `tileCP_covers`, `packB_covers`).
+    Measured and rejected (`kernel_host_benchmarks.md`, stage 3): the serial text inline in the driver of a parallel
+    kernel (1 % at `n = 64` for twice the C), recruiting from the caller's L3 domain and pinning the workers (up to
+    1.57 times for teams of one domain on cached data, but 0.72 for team 8 at `n = 512` and up to 11 % lost by the
+    full team). Left: the spin time; recruiting by domain for launches that do not get the full team (concurrent
+    launches, stage 2's memory-bound kernels), with a rule that knows the bandwidth of a CCD.
   * **Stage 4**: sums and dot products by a fixed number of groups (the bits change once, within the rounding law,
     and then not with the threads).
 

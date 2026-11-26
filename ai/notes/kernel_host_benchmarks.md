@@ -1471,3 +1471,59 @@ unset (16 threads), load average below 1 at the start; the team `32` with `NUMLE
   1 task 1646 against 231 GFLOP/s, 8 tasks 2299 against 1698, 32 tasks 3229 against 2859. The budget of the pool
   keeps concurrent launches from oversubscribing the cores: the parallel launches are never slower than the serial
   ones per task, and no launch waits on another (no deadlock, `Tests/Kernel/Host/Par.lean`).
+
+## The matrix product on several threads (stage 3, branch `parallel-host`, 2026-11-26)
+
+AMD Ryzen 9 9950X3D, `NUMLEAN_THREADS` unset (16 threads); `hostParBench 5`, unpinned, the load average of other
+processes below 1.5 at the start of every campaign (a run of 16 threads raises the load average itself). Raw outputs
+of the campaigns: the scratchpad of the stage (not kept); the data of the machine:
+`Benchmarks/Tuning/machines/AMD_Ryzen_9_9950X3D_16-Core_Processor/` (`par-*.txt`, `findings.md`).
+
+* **The regimes of the product** (`Host.TileCodes.parallel`; `gemmPackPar`, `gemmRowBlockPar`): the dispatch
+  (`auto`, the default table) in GFLOP/s, stage 1 → the regimes → the regimes and the fresh outputs:
+
+  | prec | n | stage 1 | regimes | + fresh outputs |
+  |---|---|---|---|---|
+  | f32 | 128 | 461 | 477 | 606 |
+  | f32 | 200 | 424 | 1023 | 1192 |
+  | f32 | 288 | 690 | 1740 | 2095 |
+  | f32 | 512 | 1105 | 2285 | 3046 |
+  | f32 | 1000 | 1956 | 3063 | 3347 |
+  | f32 | 2000 | 2990 | 3492 | 3412 |
+  | f64 | 128 | 341 | 357 | 406 |
+  | f64 | 200 | 249 | 623 | 752 |
+  | f64 | 288 | 379 | 883 | 1325 |
+  | f64 | 512 | 613 | 906 | 1096 |
+  | f64 | 1000 | 1232 | 1505 | 1592 |
+  | f64 | 2000 | 1284 | 1413 | 1550 |
+
+  Stage 1 packed from `161^3` in every regime, and packed panels scale worse than `B` read in place while `B` fits
+  the cache; the parallel regime now packs from a footprint of `B` of one L3 domain (the smaller one, 32 MiB here:
+  `f32` from `n ≈ 2900`, `f64` from `n ≈ 2050`).
+* **Fresh outputs without a fill** (`Host.Code.runNew` for `tiledC`, `tiledCP`, `packB`): time with / without the
+  fill, `hostParBench variant=c,p` (unpinned, best of two rounds): on one thread 0.88-0.95 below `n = 64` (the
+  fill of a small product is a tenth of it; within the noise in a pinned repeat), 0.97-1.00 above; on 16 threads `c` 0.70-0.90 from `n = 100` to `1000` (`f32 512`: 129 → 91 µs),
+  `p` 0.59-0.86 (the panels were filled too).
+* **The serial path of a parallel kernel without the context** (the driver printing the serial text of the kernel
+  for the team word `1`): **rejected**. Below the floor it gained 1.3 % at `n = 64` (`f32` 3.07 → 3.03 µs, `f64` 4.42 →
+  4.36 µs, `hostParBench variant=c team=1`, pinned, three rounds) and nothing measurable elsewhere (`n = 16 ... 96`),
+  for twice the C of `Kernel/Host/Lib/GemmTile.lean` (46.0 → 94.5 MB), its compilation 51.1 → 95.1 s (2.7 GB of
+  memory for clang) and its object 10.3 → 15.7 MB. **Below the floor at the tip** (`hostTableBench` `gemmNew` auto,
+  pinned to core 3, best of 3 runs of 9, before stage 1 / stage 1 / stage 3): `n = 64` `f32` 3.23 / 3.30 / 3.24 µs,
+  `f64` 4.61 / 4.68 / 4.55 µs; `n = 4, 16` within 2 % (`f32 16` 420 / 413 / 370 ns): back to before stage 1 within
+  the noise, the fresh outputs paying for the context.
+* **Recruiting from the caller's L3 domain, pinning the workers: measured, rejected** (an experimental pool, never
+  in the tree: `numlean_par.c` with the workers pinned to their cores and the helpers recruited from the domain of
+  `sched_getcpu()` first). GFLOP/s of `c` against the stage-1 pool, the median of 3 rounds:
+
+  | | team 4 | team 8 | team 16 |
+  |---|---|---|---|
+  | pinned + local, `n ≤ 288` | 1.00-1.11 | 1.08-1.39 | 0.89-1.02 |
+  | pinned + local, `n = 512, 1000` | 0.91-1.03 | 0.93-1.01 | 0.91-1.06 |
+  | local only, `n ≤ 288` | 1.00-1.33 | 1.18-1.57 | 0.92-1.03 |
+  | local only, `n = 512, 1000` | 0.95-1.33 | **0.72-0.96** | 1.00-1.13 |
+
+  Local recruiting gains much for teams of a domain or less on data that fits the cache (`f32 128`, team 8: 449 →
+  706) and loses as much where one CCD's bandwidth is the limit (`f64 512`, team 8: 524 → 376); pinning costs the
+  full team (the default, `cores`) up to 11 %. The products of the library run with the full team, where neither
+  pays: the pool stays unpinned, recruiting in creation order.
