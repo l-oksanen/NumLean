@@ -231,6 +231,7 @@ static void detect(const char* sys, const cpus_t* affinity, const char* cgroup, 
       long size = read_text(path, buf, sizeof buf) > 0 ? parse_size(buf) : 0;
       if (level == 2) { if (size > t->l2_bytes) t->l2_bytes = size; continue; }
       if (size > t->l3_bytes) t->l3_bytes = size;
+      if (size > 0 && (t->l3_min_bytes == 0 || size < t->l3_min_bytes)) t->l3_min_bytes = size;
       snprintf(path, sizeof path, "%s/devices/system/cpu/cpu%d/cache/index%d/shared_cpu_list", sys, c, idx);
       if (read_text(path, buf, sizeof buf) > 0) ci->l3 = first_of_list(buf);
     }
@@ -351,10 +352,24 @@ const numlean_par_topo* numlean_par_topology(void) {
 size_t numlean_par_describe(const numlean_par_topo* t, char* buf, size_t len) {
   int r = snprintf(buf, len,
     "cpus=%d cores=%d perf_cores=%d hybrid=%d smt=%d l3_domains=%d l3_cores=%d numa=%d quota=%d l2=%ld l3=%ld "
-    "team=%d sysfs=%d",
+    "l3_min=%ld team=%d sysfs=%d",
     t->ncpu, t->cores, t->perf_cores, t->hybrid, t->smt, t->l3_domains, t->l3_cores, t->numa_nodes, t->quota,
-    t->l2_bytes, t->l3_bytes, t->team_default, t->sysfs);
+    t->l2_bytes, t->l3_bytes, t->l3_min_bytes, t->team_default, t->sysfs);
   return r < 0 ? 0 : (size_t)r;
+}
+
+long numlean_par_l3_min(void) { return numlean_par_topology()->l3_min_bytes; }
+
+int numlean_par_pin_caller(int cpu) {
+  if (cpu < 0 || cpu >= MAXCPU) return 0;
+  cpu_set_t* s = CPU_ALLOC(MAXCPU);
+  size_t sz = CPU_ALLOC_SIZE(MAXCPU);
+  if (!s) return 0;
+  CPU_ZERO_S(sz, s);
+  CPU_SET_S(cpu, sz, s);
+  int ok = sched_setaffinity(0, sz, s) == 0; /* 0: the calling thread */
+  CPU_FREE(s);
+  return ok;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
@@ -684,6 +699,15 @@ uint32_t numlean_par_lean_threads(void) { return (uint32_t)numlean_par_threads()
 
 /* `Host.Par.workers : BaseIO UInt32`: the worker threads created so far. */
 uint32_t numlean_par_lean_workers(void) { return (uint32_t)numlean_par_workers(); }
+
+/* `Host.Par.cap : Unit → UInt32`: the same number, as a constant of the logic (read once, cached). */
+uint32_t numlean_par_lean_cap(lean_object* u) { (void)u; return (uint32_t)numlean_par_threads(); }
+
+/* `Host.Par.l3Bytes : Unit → UInt64`: the L3 cache of the smallest domain of the allowed CPUs (0: unknown). */
+uint64_t numlean_par_lean_l3_bytes(lean_object* u) { (void)u; return (uint64_t)numlean_par_l3_min(); }
+
+/* `Host.Par.pinCaller : UInt32 → BaseIO Bool`: for the tuner only. */
+uint8_t numlean_par_lean_pin_caller(uint32_t cpu) { return (uint8_t)numlean_par_pin_caller((int)cpu); }
 
 /* `Host.Par.describeMachine : BaseIO String`: the descriptor of the machine itself: every online CPU, whatever
    the affinity mask and the cgroup quota of this process (what a tuning file records). */

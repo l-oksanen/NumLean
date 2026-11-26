@@ -88,7 +88,8 @@ theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .re
   exact (Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _)
 
 /-- **The tiles of `tiledAuto` give the entries of `Gemm.tiledC`**, packed or not: for tiles that fit the matrix,
-the entry `(i, j)` is `alpha` times the fused fold over `k`. -/
+the entry `(i, j)` is `alpha` times the fused fold over `k`, in either regime and for every value of the
+machine-dependent fields of `L` (`cap`, `l3`). -/
 theorem getElem_tiledAuto (L : TileCodes R) (T : Tile R) (I J K : Nat) (hI : T.tm ≤ I) (hJ : T.tn ≤ J)
     (alpha : R) (A B : AnyBuf R .real) (i : Fin I) (j : Fin J) :
     (tiledAuto L T I J K alpha A B)[(⟨i.val * J + j.val,
@@ -96,11 +97,10 @@ theorem getElem_tiledAuto (L : TileCodes R) (T : Tile R) (I J K : Nat) (hI : T.t
       = alpha * Update.fmaSum (fun k => A.view.read (((i.val * K + k : Nat) : Int)))
           (fun k => B.view.read (((k * J + j.val : Nat) : Int))) K := by
   unfold tiledAuto
-  split
-  · rw [tiledCP_eq]
-    exact Gemm.Lemmas.getElem_tiledCP T.tm T.tn _ _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
-  · rw [tiledC_eq]
-    exact Gemm.Lemmas.getElem_tiledC T.tm T.tn _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
+  split <;> split <;>
+    first
+    | rw [tiledCP_eq]; exact Gemm.Lemmas.getElem_tiledCP T.tm T.tn _ _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
+    | rw [tiledC_eq]; exact Gemm.Lemmas.getElem_tiledC T.tm T.tn _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
 
 /-- The compiled `entries` is `Gemm.entries`. -/
 theorem entries_eq (c : Code gemmEntryA.toKernel R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :

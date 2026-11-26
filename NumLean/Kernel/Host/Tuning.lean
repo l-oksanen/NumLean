@@ -86,10 +86,18 @@ to NumLean's loop). `gemmPack` is read by the tables `f32` and `f64` only: the w
 the tiles of the matrix product read `B` from packed panels (`Host.TileCodes.packFrom`, `Gemm.tiledCP`; the same
 bits, so speed only). `gemmRowBlock` is read by the tables `f32` and `f64` only, and its floor is not a work:
 the rows of tiles that the packed product multiplies by every panel of `B` before the next block of rows
-(`Host.TileCodes.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only). -/
+(`Host.TileCodes.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
+`gemmPack` and `gemmRowBlock` are **the serial regime**: a product whose tiles run on the calling thread alone (below
+the floor of the schedule `gemm fast`, or `NUMLEAN_THREADS=1`). `gemmPackPar` and `gemmRowBlockPar` are the same
+two decisions in **the parallel regime** (the tiles on several threads), read by the tables `f32` and `f64` only:
+the floor of `gemmPackPar` is not a work but **the footprint of `B` in percent of the L3 cache of a domain** of the
+machine that runs (`Host.Par.l3Bytes`, the smallest L3 domain of the CPUs this process may use): `B` is packed
+from `K * J * bytes * 100 ≥ floor * l3` on (`Host.TileCodes.packParPct`); the floor of `gemmRowBlockPar` is the rows
+of tiles per block of a parallel packed product (`Host.TileCodes.rowBlockPar`). Both change the speed only. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
   | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax | gemmPack | gemmRowBlock
+  | gemmPackPar | gemmRowBlockPar
   deriving Repr, DecidableEq, Inhabited
 
 /-- The position of a method in a table. -/
@@ -97,15 +105,16 @@ inductive Op where
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
   | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
   | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18 | .mapMax => 19 | .gemmPack => 20
-  | .gemmRowBlock => 21
+  | .gemmRowBlock => 21 | .gemmPackPar => 22 | .gemmRowBlockPar => 23
 
 /-- The number of methods. -/
-def Op.count : Nat := 22
+def Op.count : Nat := 24
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
   [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
-    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax, .gemmPack, .gemmRowBlock]
+    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax, .gemmPack, .gemmRowBlock, .gemmPackPar,
+    .gemmRowBlockPar]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
 without `tensor`; `copySlice` for the method of `TensorType`; `realScal`, `realAxpy` for the real action. -/
@@ -114,7 +123,8 @@ def Op.name : Op → String
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
   | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
   | .realScal => "realScal" | .realAxpy => "realAxpy" | .map => "map" | .zip => "zip" | .mapMax => "mapMax"
-  | .gemmPack => "gemmPack" | .gemmRowBlock => "gemmRowBlock"
+  | .gemmPack => "gemmPack" | .gemmRowBlock => "gemmRowBlock" | .gemmPackPar => "gemmPackPar"
+  | .gemmRowBlockPar => "gemmRowBlockPar"
 
 /-- The method of a name. -/
 def Op.ofName? (s : String) : Option Op := Op.all.find? (·.name == s)
@@ -368,6 +378,8 @@ def Table.ofThresholds (one strided many : Op → Nat) : Table :=
     | .zip => [.from (one .zip), #[], #[], #[]]
     | .gemmPack => [.from (one .gemmPack), #[], #[], #[]]
     | .gemmRowBlock => [.from (one .gemmRowBlock), #[], #[], #[]]
+    | .gemmPackPar => [.from (one .gemmPackPar), #[], #[], #[]]
+    | .gemmRowBlockPar => [.from (one .gemmRowBlockPar), #[], #[], #[]]
     | .gemmCols | .gemvRows | .realScal | .realAxpy => [#[], #[], #[], #[]]
   Table.ofEntries (Op.all.toArray.flatMap fun op => (per op).toArray)
 
@@ -379,6 +391,7 @@ def thresholdsOne : Op → Nat
   | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
   | .ger => 256 | .gemm => 6000 | .gemvNew => 5000 | .gemmNew => 1000 | .scatterAdd => 256 | .copySlice => 512
   | .map => 4096 | .zip => 4096 | .mapMax => 512 | .gemmPack => 4194304 | .gemmRowBlock => 32
+  | .gemmPackPar => 100 | .gemmRowBlockPar => 64
   | _ => 0
 
 /-- **The thresholds of the real scalars for the updates through a strided layout of one axis** (`tensorAxpy`,
@@ -455,9 +468,26 @@ thread. Which numbers were measured, and where:
   about four times the measured break-even, a margin for a machine whose launches cost more (the pool's launch
   costs 1 to 6 µs here). The team `cores` is relative: on another machine it is its own performance cores.
 * `gemmPack fast`, memory-bound end point (the panels of `B`, work `K * J` entries): from `262144` entries on at
-  most `4` threads. A guess, not measured per thread count (the tuner measures it, stage 3); memory-bound work is
-  capped low because the bandwidth of a desktop is saturated by a few cores.
-* The other end points: serial. -/
+  most `4` threads. Measured on the same machine (stage 3, `hostParBench variant=pack`): the panels of `512 x 512`
+  (`262144` entries) are the first that two threads make faster than one (`f32` 37 against 28 µs), four threads are
+  the fastest from there to `1000 x 1000`, and more threads gain at most 1.3 times more on panels larger than the
+  cache (`2000 x 2000`, `4000 x 4000`). The count `4` is absolute on purpose: the bandwidth of a desktop is
+  saturated by a few cores, whatever their number.
+* The other end points: serial.
+
+**The regimes of the matrix product** (`Host.Ops.tiledAuto`; the entries, not the schedules, of `gemmPack`,
+`gemmRowBlock`, `gemmPackPar`, `gemmRowBlockPar`): a product whose tiles may use several threads packs `B` when its
+footprint is at least `gemmPackPar` percent of the L3 cache of a domain (default `100`: the cache of one domain),
+in blocks of `gemmRowBlockPar` rows of tiles (default `64`); a serial product packs from the work `gemmPack`
+(default `4194304`, `161^3`, as before) in blocks of `gemmRowBlock` (default `32`). Measured on the AMD Ryzen 9
+9950X3D (16 threads, L3 domains of 96 and 32 MB, `ai/notes/kernel_host_benchmarks.md`): packed panels lose in
+parallel while `B` fits the caches (`f32` `n = 1000`: 2150 against 3090 GFLOP/s, `f64` `2000`, 32 MB: 1580 against
+1600) and win once it does not (`f32` `4000`, 64 MB: 3390 against 3060; `f64` `4000`, 128 MB: 1440 against 850),
+the crossover between one and two times the smaller domain (32 MB). The default `100` packs from one time on: on
+a machine whose L3 is small the panels pay early (on an i7-9750H, L3 12 MB, they halved the time of a single thread
+at `f32` `2000`, `Benchmarks/Tuning/README.md`), so the default errs towards packing, which costs a few percent where it is not needed, and never packs where
+the footprint is below the cache. The blocks of `64` rows were the fastest at `3000` and `4000` at both
+precisions (one block: 2910 and 860 GFLOP/s at `4000`). The tuner measures all four per machine. -/
 def defaultSched (t : Table) : Table :=
   (t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
     { memory := ⟨262144, .count 4⟩ }

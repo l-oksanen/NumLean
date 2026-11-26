@@ -40,13 +40,39 @@ The entries that are not measured (`many` and `other` of the matrix methods, a b
 `Benchmarks/Tuning/collect.sh`) the sizes of the vectors, of the matrices, of `gemmPack` and the measurement of
 `gemmRowBlock` stop at the first one that the last measured size predicts longer than `<ms>` per call (lines
 `# skipped …` in the raw measurements; the breakpoints are chosen over the measured sizes, the entries not measured
-keep their default). One thread; the time of a call is the best of three loops
-of at least a millisecond. The whole run takes about a minute.
+keep their default). The time of a call is the best of three loops of at least a millisecond. The whole run takes
+about a minute.
 
-**One thread.** The tables are measured on one thread: run the tuner pinned to one core (`taskset -c 3`), which also
-keeps the parallel launches of the matrix product on that thread (the pool runs on the CPUs the process may use,
-`Host/Par.lean`); the tuner says so when it would use more. The schedules (`par` lines, `Host.Tuning.Sched`) are not
-measured yet: the file keeps the default ones.
+**Two phases, two regimes** (`tune`). The tuner runs **unpinned**:
+
+* **the serial phase** (`tuneSerial`): everything above, the tables of one thread and the entries `gemmPack` and
+  `gemmRowBlock` of the serial regime of the matrix product, in a child process of the tuner (`serialChild`) with
+  `NUMLEAN_THREADS=1` (no thread is created; every product is in the serial regime, `Host.TileCodes.parallel`) that
+  pins itself to one core (`NUMLEAN_TUNE_CORE`, default `3`; `Host.Par.pinCaller`);
+* **the parallel phase** (`tunePar`, in the tuner itself, on every CPU it may use): the launches of the matrix
+  product on the teams `1`, `2`, `4`, half of the performance cores and all of them (`teamGrid`), at both
+  precisions (`tuneParScalar`, `par32`, `par64`):
+  * the **compute-bound end point** of `gemm fast` (`Host.Tuning.Sched`): the unpacked tiles at the sizes
+    `parSizes`; the floor and the team of least loss against the fastest team at every size (`bestPoint`); the
+    team written relative to the machine (`teamWord`: all the performance cores `cores`, those of an L3 domain
+    `l3`, else a count);
+  * the **memory-bound end point** of `gemmPack fast`: the panels alone (`packParSizes`), the same rule;
+  * **`gemmRowBlockPar`**: the packed tiles at a footprint of `B` of twice the L3 cache of a domain, one block
+    against the blocks of `rowBlockParSizes` (the fastest if more than 3% faster than one block);
+  * **`gemmPackPar`**: the unpacked against the packed tiles at the footprints `packParPcts` of the L3 cache of a
+    domain (`nOfFootprint`), the breakpoint of least loss (`breaks`) in percent; when the packed tiles never win,
+    twice the largest footprint measured (a guess beyond the data, so that a very large product still packs).
+  The raw lines are `prec par <kind> <n> <team> <ns>` (`gemmRowBlockPar`: the size of block instead of the team;
+  `gemmPackPar`: the percent, `n`, the unpacked and the packed time).
+
+**The load of the machine.** The tuner waits up to a minute for a load average of at most `NUMLEAN_TUNE_MAX_LOAD`
+(default `2`) and stops with an error when the machine stays busier (`waitQuiet`). During the parallel phase it
+counts the CPUs that other processes keep busy (`cpuSample`, `othersBusy`: `/proc/stat` less the time of the tuner
+itself); a series of one precision during which they kept more than `NUMLEAN_TUNE_MAX_OTHERS` (default `1`) busy is
+measured again after 5 s, and if it is still disturbed **the schedules are not measured**: the file says so in a
+comment and keeps the default ones (a schedule never changes a bit, a wrong one costs speed). The serial phase
+records the same count in the raw file. `NUMLEAN_TUNE_PAR_ONLY=1`: the parallel phase only (the file has no serial
+lines; for the measurement of the schedules alone).
 
 **The machine.** The file starts with the line `machine …` (`machineDescriptor`: the model of the CPU, its vector
 features and the topology of the machine, `Host.Par.describeMachine`, whatever the affinity of the tuner). The tuner also reports when the table of the
@@ -456,17 +482,19 @@ def foreignReport : IO (Option String) := do
   return some s!"the tables of this build were tuned on another machine ({built}); this machine: {here}. \
     They are used as they are (a table changes the speed only, never a result)"
 
-/-- **The text of the tuning file of this machine**: the header, the line `machine …`, and a line for every measured
-method and class of the real scalars, and for every measured method (class `fast`) of the complex scalars. -/
-def tune (_device : String) : IO String := do
+/-! ### The serial phase -/
+
+/-- **The serial phase**: the tables of the generic loops against the compiled kernels, `gemmPack` and
+`gemmRowBlock`, measured on one thread: the lines of the four scalars (no header) and the raw measurements. Run in
+a child process with `NUMLEAN_THREADS=1`, pinned to one core (`tune`). -/
+def tuneSerial : IO (String × String) := do
   if let some v ← IO.getEnv "NUMLEAN_TUNE_MAX_CALL_MS" then
     maxCallNs.set ((v.toNat?.getD 0).toFloat * 1e6)
-  if let some msg ← foreignReport then IO.eprintln s!"numleanTune: {msg}"
   let threads ← (Host.Par.threads : BaseIO UInt32)
   if threads > 1 then
-    IO.eprintln s!"numleanTune: the parallel launches may use {threads} threads here; the tables are meant for one \
-      thread: run the tuner pinned to one core (`taskset -c 3`) or with NUMLEAN_THREADS=1"
-  let mut out := Tuning.header ++ "\n" ++ s!"machine {← machineDescriptor}\n"
+    IO.eprintln s!"numleanTune: the serial phase may use {threads} threads here (it is meant to run with \
+      NUMLEAN_THREADS=1)"
+  let mut out := ""
   let mut raw := ""
   for (prec, f32) in [("f32", true), ("f64", false)] do
     IO.eprintln s!"numleanTune: host {prec}: the generic loops and the compiled kernels"
@@ -492,6 +520,383 @@ def tune (_device : String) : IO String := do
     out := out ++ lines prec [.fast] gen comp
     raw := raw ++ rawLines prec gen comp
     raw := raw ++ String.join ((← skippedRef.modifyGet fun s => (s, [])).map (s!"# skipped {prec} " ++ · ++ "\n"))
+  return (out, raw)
+
+/-! ### The load of the machine -/
+
+/-- A decimal number such as `0.38` or `2` (`none` otherwise). -/
+def parseDec (s : String) : Option Float :=
+  match s.trimAscii.toString.splitOn "." with
+  | [a] => a.toNat?.map (·.toFloat)
+  | [a, b] => do
+    let x ← a.toNat?
+    let y ← b.toNat?
+    pure (x.toFloat + y.toFloat / Float.pow 10 b.length.toFloat)
+  | _ => none
+
+/-- The load average of the last minute (`/proc/loadavg`), `0` when it cannot be read. -/
+def loadAvg1 : IO Float := do
+  try
+    let t ← IO.FS.readFile "/proc/loadavg"
+    return ((Tuning.words t).head? >>= parseDec).getD 0
+  catch _ => return 0
+
+/-- **A sample of the CPU time of the machine and of this process** (in the ticks of the kernel): the busy time of
+every CPU (`/proc/stat`: user, nice, system, irq, softirq, steal), the total time of every CPU, and the user and
+system time of this process, every thread included (`/proc/self/stat`). -/
+structure CpuSample where
+  busy : Nat
+  total : Nat
+  self : Nat
+
+/-- The current `CpuSample`; zeros when `/proc` cannot be read. -/
+def cpuSample : IO CpuSample := do
+  try
+    let st ← IO.FS.readFile "/proc/stat"
+    let first := ((st.splitOn "\n").head?.getD "")
+    let ws := (Tuning.words first).drop 1 |>.map fun w => w.toNat?.getD 0
+    let total := ws.foldl (· + ·) 0
+    let idle := ws.getD 3 0 + ws.getD 4 0
+    let me ← IO.FS.readFile "/proc/self/stat"
+    -- the fields after the name of the program (in parentheses, which may contain spaces): state is field 3
+    let after := (me.splitOn ")").getLast?.getD ""
+    let fs := Tuning.words after
+    let self := (fs.getD 11 "0").toNat?.getD 0 + (fs.getD 12 "0").toNat?.getD 0
+    return { busy := total - idle, total, self }
+  catch _ => return { busy := 0, total := 0, self := 0 }
+
+/-- **The CPUs that other processes kept busy between two samples**, in units of one CPU: the busy time of the
+machine less the time of this process, over the elapsed time of one CPU (`total / cpus`). -/
+def othersBusy (a b : CpuSample) (cpus : Nat) : Float :=
+  let dt := (b.total - a.total).toFloat
+  if dt ≤ 0 then 0 else
+    let others := (b.busy - a.busy).toFloat - (b.self - a.self).toFloat
+    max 0 (others / dt * cpus.toFloat)
+
+/-- The load average above which the tuner does not measure (`NUMLEAN_TUNE_MAX_LOAD`, default `2`), and the CPUs
+that other processes may keep busy during a measurement of several threads (`NUMLEAN_TUNE_MAX_OTHERS`, default
+`1`). -/
+def loadLimits : IO (Float × Float) := do
+  let rd (v : String) (d : Float) : IO Float := do
+    return ((← IO.getEnv v) >>= parseDec).getD d
+  return (← rd "NUMLEAN_TUNE_MAX_LOAD" 2, ← rd "NUMLEAN_TUNE_MAX_OTHERS" 1)
+
+/-- **Waits for a quiet machine**: until the load average of the last minute is at most `limit`, for at most
+`waitS` seconds (checked every 5 s); whether it is. -/
+def waitQuiet (limit : Float) (waitS : Nat := 60) : IO Bool := do
+  for _ in [0:waitS / 5 + 1] do
+    let l ← loadAvg1
+    if l ≤ limit then return true
+    IO.eprintln s!"numleanTune: the load average is {l} (more than {limit}): waiting"
+    IO.sleep 5000
+  return (← loadAvg1) ≤ limit
+
+/-! ### The parallel phase: the schedules and the regime of the matrix product -/
+
+/-- The machine as the pool of this process sees it (`Host.Par.describe`): logical CPUs, cores, performance cores,
+cores of the largest L3 domain, the L3 cache of the smallest domain (bytes). -/
+structure Topo where
+  cpus : Nat
+  cores : Nat
+  perf : Nat
+  l3cores : Nat
+  l3min : Nat
+
+/-- The value of the word `key=…` of a descriptor. -/
+def descNat (d key : String) : Nat :=
+  ((Tuning.words d).findSome? fun w =>
+    if w.startsWith (key ++ "=") then (w.drop (key.length + 1)).toString.toNat? else none).getD 0
+
+/-- The topology of this process. -/
+def topo : IO Topo := do
+  let d ← (Host.Par.describe : BaseIO String)
+  return { cpus := max 1 (descNat d "cpus"), cores := max 1 (descNat d "cores"), perf := max 1 (descNat d "perf_cores")
+           l3cores := max 1 (descNat d "l3_cores"), l3min := descNat d "l3_min" }
+
+/-- **The teams the tuner measures**: `1`, `2`, `4`, half of the performance cores and all of them (a coarse grid;
+duplicates and teams above the performance cores dropped). -/
+def teamGrid (t : Topo) : List Nat :=
+  ([1, 2, 4, max 2 (t.perf / 2), t.perf].filter (· ≤ t.perf)).foldl (fun acc x => if acc.contains x then acc else acc ++ [x]) []
+
+/-- **A measured team as a team word that generalises**: all the performance cores is `cores`, the cores of an L3
+domain (when there are several domains) is `l3`, any other team the count. -/
+def teamWord (t : Topo) (k : Nat) : Tuning.ParMax :=
+  if k == t.perf then .cores
+  else if k == t.l3cores && t.l3cores < t.perf then .l3
+  else .count k
+
+/-- **The end point of least loss** from the times `(work, team, ns)` of one kind of launch: of the teams `> 1` and
+the floors (the measured works, or never), the one whose choice (that team from the floor on, the calling thread
+below it) loses least against the fastest team at every measured work (`breakLoss`: the summed log of the
+slowdown); on a tie the larger floor, then the smaller team. -/
+def bestPoint (ms : List (Nat × Nat × Float)) : Option (Nat × Nat) := Id.run do
+  let works := (ms.map (·.1)).foldl (fun acc w => if acc.contains w then acc else acc ++ [w]) [] |>.mergeSort
+  let teams := (ms.map (·.2.1)).foldl (fun acc k => if acc.contains k || k ≤ 1 then acc else acc ++ [k]) [] |>.mergeSort
+  let timeOf (w k : Nat) : Option Float := (ms.find? fun (w', k', _) => w' == w && k' == k).map (·.2.2)
+  let bestAt (w : Nat) : Float := ms.foldl (fun b (w', _, t) => if w' == w then min b t else b) 1e30
+  let loss (k : Nat) (floor : Option Nat) : Float := works.foldl (init := 0) fun acc w =>
+    let chosen := match floor with
+      | some f => if w ≥ f then timeOf w k else timeOf w 1
+      | none => timeOf w 1
+    match chosen with
+    | some t => acc + Float.log (t / bestAt w)
+    | none => acc
+  let mut best : Option (Nat × Nat) := none
+  let mut bl := loss 1 none
+  for k in teams do
+    for f in works.reverse do
+      let l := loss k (some f)
+      if l < bl - 1e-3 then
+        best := some (f, k)
+        bl := l
+  return best
+
+/-- The size `n` (a multiple of `48`, the widest tile) of a square product whose `B` (`n x n` scalars of `bytes`
+bytes) has the footprint `pct` percent of `l3` bytes. -/
+def nOfFootprint (pct l3 bytes : Nat) : Nat :=
+  let n := Float.sqrt (pct.toFloat / 100 * l3.toFloat / bytes.toFloat)
+  max 48 ((n / 48).round.toUInt64.toNat * 48)
+
+/-- The sizes `n` of the square products of the compute-bound end point (`gemm fast`). -/
+def parSizes : List Nat := [32, 48, 64, 80, 100, 128, 160, 200, 256, 384, 512, 768, 1024]
+
+/-- The sizes `n` of the panels `n x n` of the memory-bound end point (`gemmPack fast`). -/
+def packParSizes : List Nat := [64, 128, 192, 256, 384, 512, 768, 1024, 1536, 2048]
+
+/-- The footprints of `B` (percent of the L3 cache of a domain) at which the packing of the parallel regime is
+measured (`gemmPackPar`). -/
+def packParPcts : List Nat := [25, 50, 100, 200, 400]
+
+/-- The rows of tiles per block that the parallel regime tries (`gemmRowBlockPar`), besides one block. -/
+def rowBlockParSizes : List Nat := [16, 32, 64, 128]
+
+/-- **One launch of the parallel phase at `Float32`**, `n x n x n`: `kind` `0` the tiles reading `B`
+(`Host.Ops.tiledC`), `1` the tiles on packed panels (`Host.Ops.tiledCP`, the rows of tiles in blocks of `mb`, the
+panels on the team word `pteam`), `2` the panels alone (`Host.Ops.packB`), on the team word `team`; `s` the state
+of the loop (the scale depends on it, so that every call is a call). Not inlined, monomorphic: what is timed is the
+launch. -/
+@[noinline] def par32 (kind n mb pteam team : Nat) (A B : AnyBuf Float32 .real) (s : Float) : Float :=
+  let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
+  match Host.tiles32.pick n n with
+  | some T =>
+    let r : Float32 := match kind with
+      | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
+      | 1 => (Host.Ops.tiledCP T mb n n n alpha A B pteam team).data.getD 0 0
+      | _ => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
+    r.toFloat
+  | none => 0
+
+/-- One launch of the parallel phase at `Float64` (see `par32`). -/
+@[noinline] def par64 (kind n mb pteam team : Nat) (A B : AnyBuf Float64 .real) (s : Float) : Float :=
+  let alpha : Float := if s > 1e300 then 2.0 else 1.25
+  match Host.tiles64.pick n n with
+  | some T =>
+    match kind with
+    | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
+    | 1 => (Host.Ops.tiledCP T mb n n n alpha A B pteam team).data.getD 0 0
+    | _ => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
+  | none => 0
+
+/-- Two `n x n` operands at `Float32`. -/
+def bufs32 (n : Nat) : AnyBuf Float32 .real × AnyBuf Float32 .real :=
+  (AnyBuf.ofTensor (mk Float.toFloat32 (n * n) 3), AnyBuf.ofTensor (mk Float.toFloat32 (n * n) 4))
+
+/-- Two `n x n` operands at `Float64`. -/
+def bufs64 (n : Nat) : AnyBuf Float64 .real × AnyBuf Float64 .real :=
+  (AnyBuf.ofTensor (mk id (n * n) 3), AnyBuf.ofTensor (mk id (n * n) 4))
+
+/-- The time of one launch of `par32` (`f32`) or `par64` on operands of `n x n`. -/
+def timePar (f32 : Bool) (kind n mb pteam team : Nat) : IO Float :=
+  if f32 then
+    let (A, B) := bufs32 n
+    time (0 : Float) (par32 kind n mb pteam team A B) id
+  else
+    let (A, B) := bufs64 n
+    time (0 : Float) (par64 kind n mb pteam team A B) id
+
+/-- **The measurements of the parallel phase at one scalar**: the lines `par`, `gemmPackPar`, `gemmRowBlockPar` of
+`prec` and their raw lines (`prec par <kind> <n> <team or mb> <ns>`), with the CPUs that other processes kept busy
+meanwhile (the largest of the series). -/
+def tuneParScalar (prec : String) (f32 : Bool) (t : Topo) : IO (String × String × Float) := do
+  let bytes := if f32 then 4 else 8
+  let grid := teamGrid t
+  let mut raw := ""
+  let mut others : Float := 0
+  -- the compute-bound end point: the unpacked tiles, every team, square sizes
+  let s0 ← cpuSample
+  let mut cms : List (Nat × Nat × Float) := []
+  let mut last : Option (Nat × Float) := none
+  for n in parSizes do
+    if ← cappedNext last n 3 s!"{prec} par gemm {n}^3" then break
+    let mut slow : Float := 0
+    for k in grid do
+      let ns ← timePar f32 0 n 0 1 k
+      cms := cms ++ [(n * n * n, k, ns)]
+      raw := raw ++ s!"{prec} par gemm {n} {k} {ns}\n"
+      slow := max slow ns
+    last := some (n, slow)
+  let compute := bestPoint cms
+  let lastC := last
+  -- the team of the tiles from here on: the chosen one, else all the performance cores
+  let team := match compute with | some (_, k) => (teamWord t k).word | none => Tuning.ParMax.cores.word
+  -- the memory-bound end point: the panels alone
+  let mut pms : List (Nat × Nat × Float) := []
+  last := none
+  for n in packParSizes do
+    if ← cappedNext last n 2 s!"{prec} par gemmPack {n}^2" then break
+    let mut slow : Float := 0
+    for k in grid do
+      let ns ← timePar f32 2 n 0 1 k
+      pms := pms ++ [(n * n, k, ns)]
+      raw := raw ++ s!"{prec} par gemmPack {n} {k} {ns}\n"
+      slow := max slow ns
+    last := some (n, slow)
+  let memory := bestPoint pms
+  let pteam := match memory with | some (_, k) => (teamWord t k).word | none => 1
+  others := max others (othersBusy s0 (← cpuSample) t.cpus)
+  -- the rows of tiles per block on several threads, at a footprint of `B` of twice the L3 cache of a domain
+  let l3 := if t.l3min == 0 then Host.TileCodes.l3Unknown else t.l3min
+  let s1 ← cpuSample
+  let nrb := nOfFootprint 200 l3 bytes
+  let mut rowBlockPar := (Tuning.Tables.default.get? prec |>.map (·.floor .gemmRowBlockPar)).getD Tuning.never
+  let mut rbLine := ""
+  unless ← cappedNext lastC nrb 3 s!"{prec} par gemmRowBlockPar {nrb}^3" do
+    let mut ts : List (Nat × Float) := []
+    for mb in Tuning.never :: rowBlockParSizes do
+      let ns ← timePar f32 1 nrb mb pteam team
+      ts := ts ++ [(mb, ns)]
+      raw := raw ++ s!"{prec} par gemmRowBlockPar {nrb} {mb} {ns}\n"
+    let t0 := (ts.head?.map (·.2)).getD 0
+    let (bmb, bt) := ts.foldl (init := (Tuning.never, t0)) fun (b, tb) (mb, x) => if x < tb then (mb, x) else (b, tb)
+    -- the fastest size of block if it is more than 3% faster than one block, else one block
+    rowBlockPar := if bmb != Tuning.never && bt < 0.97 * t0 then bmb else Tuning.never
+    rbLine := s!"{prec} gemmRowBlockPar fast" ++ (if rowBlockPar == Tuning.never then "" else s!" {rowBlockPar}:1") ++ "\n"
+  -- the packing on several threads: the unpacked against the packed tiles, by the footprint of `B`
+  let mut kms : List (Nat × Float × Float) := []
+  let mut lastK : Option (Nat × Float) := lastC
+  for pct in packParPcts do
+    let n := nOfFootprint pct l3 bytes
+    if ← cappedNext lastK n 3 s!"{prec} par gemmPackPar {pct}% ({n}^3)" then break
+    let tc ← timePar f32 0 n 0 1 team
+    let tp ← timePar f32 1 n rowBlockPar pteam team
+    kms := kms ++ [(pct, tc, tp)]
+    raw := raw ++ s!"{prec} par gemmPackPar {pct} {n} {tc} {tp}\n"
+    lastK := some (n, max tc tp)
+  others := max others (othersBusy s1 (← cpuSample) t.cpus)
+  let packLine := match kms with
+    | [] => ""
+    | _ =>
+      match breaks kms with
+      | #[(w, _)] => s!"{prec} gemmPackPar fast {w}:1\n"
+      -- the packed tiles never won: from twice the largest footprint measured (a guess beyond the data)
+      | _ => s!"{prec} gemmPackPar fast {2 * (kms.foldl (fun m (p, _, _) => max m p) 0)}:1\n"
+  let pt (p : Option (Nat × Nat)) : String := match p with
+    | some (f, k) => s!"{f}:{(teamWord t k).toText}"
+    | none => "0:1"
+  let out := s!"{prec} gemm fast par compute={pt compute} memory=0:1\n" ++
+    s!"{prec} gemmPack fast par compute=0:1 memory={pt memory}\n" ++ rbLine ++ packLine
+  return (out, raw, others)
+
+/-- **The parallel phase**: the schedules `gemm fast` (compute-bound end point: the tiles) and `gemmPack fast`
+(memory-bound: the panels), the rows of tiles per block (`gemmRowBlockPar`) and the packing (`gemmPackPar`) of the
+parallel regime, at `Float32` and `Float64`, unpinned, on the teams of `teamGrid`. Refuses to measure (`none`, with
+the reason) when the load average is above the limit after a minute of waiting, or when other processes kept more
+CPUs busy during a series than `NUMLEAN_TUNE_MAX_OTHERS` (a series is measured again once after 5 s). -/
+def tunePar : IO (Except String (String × String)) := do
+  let (maxLoad, maxOthers) ← loadLimits
+  let t ← topo
+  if t.perf ≤ 1 then return .error "this process may use one core only (the schedules need several)"
+  unless ← waitQuiet maxLoad do
+    return .error s!"the load average stayed above {maxLoad} (NUMLEAN_TUNE_MAX_LOAD)"
+  let mut out := ""
+  let mut raw := s!"# par: the teams {teamGrid t}; {← (Host.Par.describe : BaseIO String)}\n"
+  for (prec, f32) in [("f32", true), ("f64", false)] do
+    IO.eprintln s!"numleanTune: host {prec}: the schedules of the matrix product (teams {teamGrid t})"
+    let mut done := false
+    for attempt in [0:2] do
+      let (o, r, others) ← tuneParScalar prec f32 t
+      raw := raw ++ r ++ s!"# par {prec}: other processes kept {others} CPUs busy\n"
+      raw := raw ++ String.join ((← skippedRef.modifyGet fun s => (s, [])).map (s!"# skipped {prec} " ++ · ++ "\n"))
+      if others ≤ maxOthers then
+        out := out ++ o
+        done := true
+        break
+      IO.eprintln s!"numleanTune: host {prec}: other processes kept {others} CPUs busy (more than {maxOthers}, \
+        NUMLEAN_TUNE_MAX_OTHERS){if attempt == 0 then "; measuring again in 5 s" else ""}"
+      if attempt == 0 then IO.sleep 5000
+    unless done do
+      return .error s!"other processes kept the machine busy while the schedules of {prec} were measured"
+  return .ok (out, raw)
+
+/-- The core that the serial phase is pinned to: `NUMLEAN_TUNE_CORE`, else `3` (`0` on a machine of fewer than four
+CPUs). -/
+def serialCore : IO Nat := do
+  match (← IO.getEnv "NUMLEAN_TUNE_CORE") >>= String.toNat? with
+  | some c => return c
+  | none => return if (← topo).cpus > 3 then 3 else 0
+
+/-- The environment variable that makes `numleanTune` the child of the serial phase (`tune`): the file it writes. -/
+def serialPhaseVar : String := "NUMLEAN_TUNE_SERIAL_OUT"
+
+/-- **The child of the serial phase**: pinned to `NUMLEAN_TUNE_CORE` (`Host.Par.pinCaller`), with
+`NUMLEAN_THREADS=1` (set by the parent), it measures `tuneSerial` and writes the lines and, after a line
+`#raw`, the raw measurements into the file of `serialPhaseVar`. -/
+def serialChild (file : String) : IO Unit := do
+  let core ← serialCore
+  unless ← (Host.Par.pinCaller core.toUInt32 : BaseIO Bool) do
+    IO.eprintln s!"numleanTune: could not pin the serial phase to the CPU {core} (NUMLEAN_TUNE_CORE); it runs \
+      unpinned, on one thread"
+  let s0 ← cpuSample
+  let (out, raw) ← tuneSerial
+  let others := othersBusy s0 (← cpuSample) (← topo).cpus
+  let note := s!"# serial phase: pinned to CPU {core}; other processes kept {others} CPUs busy meanwhile\n"
+  IO.FS.writeFile file (out ++ "#raw\n" ++ note ++ raw)
+
+/-- **The text of the tuning file of this machine**: the header, the line `machine …`, the lines of the serial
+phase (a child process pinned to one core with `NUMLEAN_THREADS=1`: the generic loops against the compiled
+kernels, the packing and the blocks of the serial regime) and of the parallel phase (this process, unpinned: the
+schedules and the regime of the matrix product, `tunePar`). When the machine is loaded the parallel phase is not
+measured (a comment says why, the file keeps the default schedules); when it is loaded before the start, the tuner
+stops. -/
+def tune (_device : String) : IO String := do
+  if let some v ← IO.getEnv "NUMLEAN_TUNE_MAX_CALL_MS" then
+    maxCallNs.set ((v.toNat?.getD 0).toFloat * 1e6)
+  if let some msg ← foreignReport then IO.eprintln s!"numleanTune: {msg}"
+  let (maxLoad, _) ← loadLimits
+  unless ← waitQuiet maxLoad do
+    throw <| IO.userError s!"numleanTune: the load average stayed above {maxLoad} for a minute: the machine is busy, \
+      the measurements would be meaningless. Stop the other work, or raise NUMLEAN_TUNE_MAX_LOAD."
+  let mut out := Tuning.header ++ "\n" ++ s!"machine {← machineDescriptor}\n"
+  let parOnly := (← IO.getEnv "NUMLEAN_TUNE_PAR_ONLY") == some "1"
+  -- the serial phase, in a child process pinned to one core
+  let tmp ← IO.FS.createTempFile
+  let tmpFile := tmp.2.toString
+  tmp.1.flush
+  if parOnly then IO.FS.writeFile tmpFile "#raw\n"
+  else
+    IO.eprintln s!"numleanTune: the serial phase (one thread, pinned to CPU {← serialCore})"
+    let child ← IO.Process.spawn
+      { cmd := (← IO.appPath).toString, args := #[]
+        env := #[(serialPhaseVar, some tmpFile), ("NUMLEAN_THREADS", some "1")]
+        stdout := .null, stderr := .inherit, stdin := .null }
+    let code ← child.wait
+    unless code == 0 do throw <| IO.userError s!"numleanTune: the serial phase failed ({code})"
+  let text ← IO.FS.readFile tmpFile
+  IO.FS.removeFile tmpFile
+  let (serial, sraw) := match text.splitOn "#raw\n" with
+    | [a, b] => (a, b)
+    | _ => (text, "")
+  out := out ++ serial
+  let mut raw := sraw
+  -- the parallel phase, in this process, unpinned
+  match ← tunePar with
+  | .ok (o, r) =>
+    out := out ++ o
+    raw := raw ++ r
+  | .error e =>
+    IO.eprintln s!"numleanTune: the schedules were not measured: {e}; the file keeps the default ones"
+    out := out ++ s!"# numleanTune: the schedules were not measured: {e}\n"
+    raw := raw ++ s!"# par: not measured: {e}\n"
   if let some f ← IO.getEnv "NUMLEAN_TUNE_RAW" then
     if f ≠ "" then
       IO.FS.writeFile f ("# prec op class work generic_ns compiled_ns\n" ++ raw)

@@ -32,8 +32,14 @@ nearest, no flush of subnormals, the environment the kernels assume of every thr
 (`Dialect.hostGuards`). A program that changes the environment of its own threads is outside that assumption, as
 before.
 
-The functions here ask the C; they are `BaseIO` actions, so that two processes with two settings of
-`NUMLEAN_THREADS` give two results without contradicting each other. There are no theorems.
+The functions here ask the C. `threads`, `workers`, `describe` and `describeMachine` are `BaseIO` actions, so that
+two processes with two settings of `NUMLEAN_THREADS` give two results without contradicting each other. **`cap` and
+`l3Bytes` are constants of the logic** (`opaque`, of an unspecified value): the matrix product reads them to choose
+between its schedules (`Host.Ops.tiledAuto`: packed panels or not, the rows of tiles per block, by the regime and the
+cache), a choice that changes no bit (every schedule computes the same tensor, `Host.Ops.Lemmas.getElem_tiledAuto`
+holds for every value). Like `B.cpu` of a kernel with a wide build (`Host/Attr.lean`), their value is fixed in a
+process and may differ between machines and settings; nothing is proved about it. `pinCaller` is for the tuner
+(`Tools/Tune/Host.lean`) only. There are no theorems.
 -/
 
 @[expose] public section
@@ -63,5 +69,25 @@ quota of this process (`numlean_par_lean_describe_machine`): the descriptor that
 for a tuner pinned to one core as for a program that runs on all. -/
 @[extern "numlean_par_lean_describe_machine"]
 opaque describeMachine : BaseIO String
+
+/-- **The most threads that work on one launch in this process** (`threads`), as a constant: logically an
+unspecified number, in a process the value of `numlean_par_threads` (read once). The matrix product reads it to know
+whether its tiles may run on several threads at all (`Host.Ops.tiledAuto`, the regime of a product): a decision of
+speed only. -/
+@[extern "numlean_par_lean_cap"]
+opaque cap : Unit → UInt32
+
+/-- **The L3 cache of a domain**, in bytes, as a constant: logically an unspecified number, in a process the L3 cache
+of the smallest L3 domain of the CPUs it may run on (`numlean_par_l3_min`; `0` when sysfs does not say). The matrix
+product on several threads packs `B` by its footprint against it (`Host.TileCodes.packParPct`): a decision of speed
+only. -/
+@[extern "numlean_par_lean_l3_bytes"]
+opaque l3Bytes : Unit → UInt64
+
+/-- **Pins the calling thread to the logical CPU `cpu`** (`sched_setaffinity` of the thread); `true` on success. For
+the tuner only (`Tools/Tune/Host.lean`: its serial measurements run in a process pinned to one core), not used by
+the library: the pool never pins a thread. -/
+@[extern "numlean_par_lean_pin_caller"]
+opaque pinCaller (cpu : UInt32) : BaseIO Bool
 
 end NumLean.KernelLang.Host.Par

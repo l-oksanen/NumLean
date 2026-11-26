@@ -12,6 +12,7 @@ public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Tuning.Built
+public import NumLean.Kernel.Host.Par
 
 /-!
 # The kernels of the library, compiled on the host, and the tables of their code
@@ -108,9 +109,10 @@ def gerCodes64 : GerCodes Float64 where
   cols := gerColsK.host64
 
 /-- **The compiled code of the fast matrix product at `Float32`**: tiles of `8 x 48` and `4 x 16` for a CPU with
-AVX-512, of `6 x 16` otherwise; `B` packed into panels from the work of the tuning entry `gemmPack`
-(`Host.Tuning.current`); the launches on several threads from the work of the schedules `gemm fast` (the tiles)
-and `gemmPack fast` (the panels). -/
+AVX-512, of `6 x 16` otherwise; the launches on several threads from the work of the schedules `gemm fast` (the
+tiles) and `gemmPack fast` (the panels); `B` packed into panels from the work of the tuning entry `gemmPack` in the
+serial regime, from the footprint `gemmPackPar` (percent of the L3 cache of a domain of this machine,
+`Host.Par.l3Bytes`) in the parallel regime (`Host.Tuning.current`, `Host.TileCodes.parallel`). -/
 def tiles32 : TileCodes Float32 where
   wide := gemmTileC8x48.cpu ()
   big :=
@@ -136,9 +138,14 @@ def tiles32 : TileCodes Float32 where
   parTeam := (Tuning.current.f32.schedOf .gemm .fast).compute.max.word
   packParFloor := (Tuning.current.f32.schedOf .gemmPack .fast).memory.floor
   packParTeam := (Tuning.current.f32.schedOf .gemmPack .fast).memory.max.word
+  bytes := 4
+  packParPct := Tuning.current.f32.floor .gemmPackPar
+  rowBlockPar := Tuning.current.f32.floor .gemmRowBlockPar
+  cap := (Par.cap ()).toNat
+  l3 := (Par.l3Bytes ()).toNat
 
 /-- **The compiled code of the fast matrix product at `Float64`**: tiles of `8 x 24` and `4 x 8` for a CPU with
-AVX-512, of `6 x 8` otherwise; `B` packed into panels from the work of the tuning entry `gemmPack`. -/
+AVX-512, of `6 x 8` otherwise; the schedules and the packing as for `Float32` (`Host.tiles32`). -/
 def tiles64 : TileCodes Float64 where
   wide := gemmTileC8x24.cpu ()
   big :=
@@ -164,6 +171,11 @@ def tiles64 : TileCodes Float64 where
   parTeam := (Tuning.current.f64.schedOf .gemm .fast).compute.max.word
   packParFloor := (Tuning.current.f64.schedOf .gemmPack .fast).memory.floor
   packParTeam := (Tuning.current.f64.schedOf .gemmPack .fast).memory.max.word
+  bytes := 8
+  packParPct := Tuning.current.f64.floor .gemmPackPar
+  rowBlockPar := Tuning.current.f64.floor .gemmRowBlockPar
+  cap := (Par.cap ()).toNat
+  l3 := (Par.l3Bytes ()).toNat
 
 /-- **The codes of `Host.XCodes` at `Float32`.** -/
 def xcodes32 : XCodes Float32 where

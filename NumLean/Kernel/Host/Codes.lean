@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.Packed
@@ -145,13 +146,29 @@ structure TileCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type
   entry : Code gemmEntryA.toKernel R
   /-- The kernels of the library: the gathers and the batched product. -/
   lib : LibCodes R
-  /-- The work (`I J K`) from which the tiles read `B` from packed panels (`Host.Ops.tiledCP`). Any value gives
-  the same product; a tuning entry (`gemmPack`, `Host.Tuning`). -/
+  /-- The work (`I J K`) from which the tiles of a product on one thread (the serial regime, `TileCodes.parallel`)
+  read `B` from packed panels (`Host.Ops.tiledCP`). Any value gives the same product; a tuning entry (`gemmPack`,
+  `Host.Tuning`). -/
   packFrom : Nat
-  /-- The rows of tiles per block of the packed product (`Gemm.rowBlocks`, `Host.Ops.tiledCP`): a block is
-  multiplied by every panel of `B` before the next one, so that its rows of `A` stay in the cache. Any value gives
-  the same product; a tuning entry (`gemmRowBlock`, `Host.Tuning`). -/
+  /-- The rows of tiles per block of the packed product on one thread (`Gemm.rowBlocks`, `Host.Ops.tiledCP`): a
+  block is multiplied by every panel of `B` before the next one, so that its rows of `A` stay in the cache. Any
+  value gives the same product; a tuning entry (`gemmRowBlock`, `Host.Tuning`). -/
   rowBlock : Nat
+  /-- The bytes of a scalar (`4` for `Float32`, `8` for `Float64`): the footprint of `B` is `K J bytes`. -/
+  bytes : Nat := 8
+  /-- **The packing of a product on several threads** (the parallel regime): `B` is packed when its footprint is at
+  least this percent of the L3 cache of a domain (`TileCodes.packPar`; `Host.Tuning.never`: never). Machine-relative:
+  the cache is that of the machine that runs (`l3`). Any value gives the same product; a tuning entry
+  (`gemmPackPar`). -/
+  packParPct : Nat := Tuning.never
+  /-- The rows of tiles per block of a packed product on several threads. A tuning entry (`gemmRowBlockPar`). -/
+  rowBlockPar : Nat := Tuning.never
+  /-- The most threads of a launch in this process (`Host.Par.cap`): `1` keeps every product in the serial regime.
+  Any value gives the same product. -/
+  cap : Nat := 1
+  /-- The L3 cache of a domain of this machine in bytes (`Host.Par.l3Bytes`; `0`: unknown, read as
+  `TileCodes.l3Unknown`). Any value gives the same product. -/
+  l3 : Nat := 0
   /-- The work (`I J K`) from which the launch of the tiles may use several threads (`0`: never), and the team word
   it then passes (`Host.Tuning.ParMax.word`): the compute-bound end point of the schedule `gemm fast`
   (`Host.Tuning.Sched`). Any values give the same product. -/
@@ -168,6 +185,23 @@ structure TileCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type
 /-- **The team word of a launch of work `work`**: `team` from the floor `floor` on (`0`: never), else `1` (the
 calling thread). A function of the shape of the call and of the tuning table only. -/
 @[inline] def teamOf (floor team work : Nat) : Nat := if floor != 0 && floor ≤ work then team else 1
+
+/-- The L3 cache of a domain that `TileCodes.packPar` assumes when the machine does not say (`TileCodes.l3` is
+`0`): 8 MiB, small for a desktop of 2025, so that such a machine packs early (packing costs a few percent where it
+is not needed, and gains up to two times where `B` does not fit the cache). -/
+def TileCodes.l3Unknown : Nat := 8 * 1024 * 1024
+
+/-- **Whether a product of the work `I J K` runs in the parallel regime**: its tiles may use several threads (the
+work is at least the floor of the schedule, `teamOf`) and this process may run more than one thread (`cap`).
+Otherwise the serial regime: the entries `gemmPack`, `gemmRowBlock`. A decision of speed only. -/
+@[inline] def TileCodes.parallel (L : TileCodes R) (work : Nat) : Bool :=
+  decide (1 < teamOf L.parFloor L.parTeam work) && decide (1 < L.cap)
+
+/-- **Whether a product on several threads packs `B`** (`K x J`): its footprint `K J bytes` is at least `packParPct`
+percent of the L3 cache of a domain (`l3`, or `l3Unknown`). A decision of speed only. -/
+@[inline] def TileCodes.packPar (L : TileCodes R) (K J : Nat) : Bool :=
+  decide (L.packParPct < Tuning.never) &&
+    decide (L.packParPct * (if L.l3 = 0 then TileCodes.l3Unknown else L.l3) ≤ 100 * (K * J * L.bytes))
 
 /-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
 256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/

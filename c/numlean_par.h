@@ -48,7 +48,8 @@ typedef struct numlean_par_topo {
   int l3_cores;      /* allowed physical cores of the largest L3 domain */
   int numa_nodes;    /* NUMA nodes with allowed CPUs (1 when unknown) */
   long l2_bytes;     /* the L2 cache of a core (0: unknown) */
-  long l3_bytes;     /* the L3 cache of a domain (0: unknown) */
+  long l3_bytes;     /* the L3 cache of a domain: the largest among the allowed CPUs (0: unknown) */
+  long l3_min_bytes; /* the L3 cache of the smallest domain among the allowed CPUs (0: unknown) */
   int team_default;  /* the team when NUMLEAN_THREADS is unset: the performance cores, within the quota, >= 1 */
   /* the allowed CPUs in the order the workers are created: performance cores first, grouped by L3 domain, the
      first logical CPU of every core before the SMT siblings */
@@ -67,6 +68,12 @@ size_t numlean_par_describe(const numlean_par_topo* t, char* buf, size_t len);
 /* The most threads that work on one launch: NUMLEAN_THREADS (at most the allowed CPUs within the quota), or the
    default team. Read once per process; an invalid NUMLEAN_THREADS stops the program with a message. */
 int numlean_par_threads(void);
+/* The L3 cache in bytes of the smallest L3 domain of the CPUs this process may use (0: unknown): what a product on
+   several threads compares the footprint of an operand with (`Host.Par.l3Bytes`). */
+long numlean_par_l3_min(void);
+/* FOR TOOLS ONLY (the tuner): pins the calling thread to the logical CPU `cpu`; 1 on success. Nothing of the pool
+   calls it, and the pool never pins its own threads. */
+int numlean_par_pin_caller(int cpu);
 /* The worker threads created so far (0 until the first launch with a team of more than one thread). */
 int numlean_par_workers(void);
 /* The L3 domain and the core class (1: performance) of worker i (0 .. numlean_par_workers() - 1): the place the

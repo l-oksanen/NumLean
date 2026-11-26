@@ -342,6 +342,31 @@ open Lean Meta in
   | .ok ts => (Tuning.Tables.default.parse ts.toText).toOption.map (·.toText) == some ts.toText
   | .error _ => false)
 
+-- the regimes of the matrix product (stage 3): the entries of the parallel regime, packing from one time the L3 cache
+-- of a domain, blocks of 64 rows of tiles; the serial ones as before
+#guard [Tuning.Tables.default.f32, Tuning.Tables.default.f64].all fun t =>
+  t.floor .gemmPackPar == 100 && t.floor .gemmRowBlockPar == 64 && t.floor .gemmPack == 4194304 &&
+    t.floor .gemmRowBlock == 32
+-- a file of the parallel phase of the tuner (stage 3) is read and reads back to the same tables
+#guard (match Tuning.Tables.default.parse
+    ("numlean-tuning 2\nmachine m l3_min=33554432\nf32 gemm fast par compute=1000000:cores memory=0:1\n" ++
+      "f32 gemmPack fast par compute=0:1 memory=262144:4\nf32 gemmRowBlockPar fast\nf32 gemmPackPar fast 200:1\n" ++
+      "f64 gemmRowBlockPar fast 128:1\n") with
+  | .ok ts => ts.f32.floor .gemmPackPar == 200 && ts.f32.floor .gemmRowBlockPar == Tuning.never &&
+      ts.f64.floor .gemmRowBlockPar == 128 && ts.f64.floor .gemmPackPar == 100 &&
+      ts.f32.schedOf .gemm .fast == { compute := ⟨1000000, .cores⟩ } &&
+      (Tuning.Tables.default.parse ts.toText).toOption.map (·.toText) == some ts.toText
+  | .error _ => false)
+-- a file of format 2 written by the tuner of stage 1 (no lines of the parallel regime, a machine line without
+-- `l3_min`) is read: the regime entries keep their defaults
+#guard (match Tuning.Tables.default.parse
+    ("numlean-tuning 2\nmachine model=AMD_Ryzen cpus=32 cores=16 l3=100663296 team=16 sysfs=1\n" ++
+      "f32 gemmPack fast\nf32 gemmRowBlock fast 64:1\nf64 gemmPack fast 134217728:1\n" ++
+      "f32 gemm fast par compute=2097152:cores memory=0:1\nf32 gemmPack fast par compute=0:1 memory=262144:4\n") with
+  | .ok ts => ts.f32.floor .gemmPack == Tuning.never && ts.f32.floor .gemmRowBlock == 64 &&
+      ts.f64.floor .gemmPack == 134217728 && ts.f32.floor .gemmPackPar == 100 && ts.f64.floor .gemmRowBlockPar == 64
+  | .error _ => false)
+
 /-! ### Files and directories, and the test -/
 
 /-- **The test**: the checks above, and a file written and read back through `Tuning.loadFile` (a missing file

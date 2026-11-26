@@ -13,8 +13,10 @@ conjugation flags) and the codes `L : Host.TileCodes R`; **the same tensor as `O
 (`Host.Lemmas.gemmNewTile_eq`, `Host/GemmFastLemmas.lean`), computed
 
 * without a batch and with room for a tile (`Host.TileCodes.pick`): by tiles, `Host.Ops.tiledC` (one launch of
-  `gemmTileC`, whose tiles store into the product), or from the work `Host.TileCodes.packFrom` on (a tuning entry)
-  `Host.Ops.tiledCP`: `B` packed into panels first (`gemmPackB`), then the tiles read the panels (`gemmTileCP`);
+  `gemmTileC`, whose tiles store into the product), or `Host.Ops.tiledCP`: `B` packed into panels first
+  (`gemmPackB`), then the tiles read the panels (`gemmTileCP`), from the work `Host.TileCodes.packFrom` on for a
+  product on one thread, from a footprint of `B` relative to the L3 cache (`Host.TileCodes.packPar`) for a product
+  on several threads (`Host.Ops.tiledAuto`; tuning entries);
 * without a batch and smaller than a tile: entry by entry, `Host.Ops.entries` (one launch of `gemmEntryA`);
 * with a batch: `gemmBatch`, one launch.
 
@@ -86,17 +88,28 @@ def tiledCP (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (pa
     (Gemm.Lemmas.tileCP_independent T.tm T.tn I J K _ _ _ alpha A.view
       (AnyBuf.ofTensor (packB T J K B packTeam)).view (I * J)) team
 
-/-- **The tiles of a product of `I J K` multiply-adds**: on packed panels of `B` from the work `L.packFrom` on
-(`tiledCP`, the rows of tiles in blocks of about `L.rowBlock`), else reading `B` itself (`tiledC`). The same tensor
-either way. The launches run on several threads from the floors of the schedules on (`L.parFloor` for the tiles,
-the work `I J K`; `L.packParFloor` for the panels, the entries `K J` of `B`): a decision by the shape and the table
-only, which changes no bit (`teamOf`). -/
+/-- **The tiles of a product of `I J K` multiply-adds**, in one of two regimes (`TileCodes.parallel`):
+
+* **parallel** (the work is at least the floor `L.parFloor` of the schedule `gemm fast` and the process may run
+  several threads): the tiles on the team of the schedule; `B` packed into panels when its footprint is at least
+  `L.packParPct` percent of the L3 cache of a domain (`TileCodes.packPar`; packed panels scale worse than `B` read
+  in place while `B` fits the caches), the rows of tiles in blocks of about `L.rowBlockPar`;
+* **serial**: the tiles on the calling thread; `B` packed from the work `L.packFrom` on, the rows of tiles in
+  blocks of about `L.rowBlock`.
+
+The panels run on several threads from the floor `L.packParFloor` of the entries `K J` of `B` on, in both regimes.
+The same tensor in every case: every decision here is one of speed, by the shape, the table and the machine
+(`teamOf`, `Host.Ops.Lemmas.getElem_tiledAuto`). -/
 def tiledAuto (L : TileCodes R) (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
     Tensor R (Fin (I * J)) :=
-  if L.packFrom ≤ I * J * K then
-    tiledCP T L.rowBlock I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J))
-      (teamOf L.parFloor L.parTeam (I * J * K))
-  else tiledC T I J K alpha A B (teamOf L.parFloor L.parTeam (I * J * K))
+  if L.parallel (I * J * K) then
+    if L.packPar K J then
+      tiledCP T L.rowBlockPar I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J))
+        (teamOf L.parFloor L.parTeam (I * J * K))
+    else tiledC T I J K alpha A B (teamOf L.parFloor L.parTeam (I * J * K))
+  else if L.packFrom ≤ I * J * K then
+    tiledCP T L.rowBlock I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J)) 1
+  else tiledC T I J K alpha A B 1
 
 /-- `Gemm.entries` with the compiled launch: **`alpha` times the product of two row-major matrices, entry by
 entry**. -/

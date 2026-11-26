@@ -13,6 +13,10 @@ The tiles of the matrix product (`gemmTileC…`, `gemmTileCP…`, `gemmPackB…`
 * **bit identity across teams**, in one process: `Host.Ops.tiledC` and `tiledCP` (the panels and the tiles) with the
   team words `1`, `2`, `7`, `cores`, `all`, `2xl3`, at `Float32` and `Float64`, `n ∈ {64, 100, 128, 288, 517, 1000}`
   (square, and `n x (n + 13) x (n - 5)`): every result has the bits of the team `1` (the calling thread alone);
+* **the regimes** of `Host.Ops.tiledAuto` (`regimes32`, `regimes64`: serial or parallel, `B` packed or not, blocks
+  of rows of tiles of `8`, `16` or one block, the panels on `7` threads or the performance cores): the bits of the
+  unpacked tiles on the calling thread; and the decisions themselves (`decisionsOK`: the floor and `cap` of the
+  parallel regime, the footprint of `B` against the L3 cache, the cache assumed when unknown);
 * **across processes**: the product through the instance (`Tensor.matMul`, which decides its team from the shape and
   the tuning table; the sizes up to `517`, `childSizes`) in children with `NUMLEAN_THREADS` = `1` (forced serial),
   `2`, `7`, `32`: the same hashes as this process;
@@ -79,6 +83,70 @@ tiles on packed panels (the panels with the same team), hashed. -/
     mixHash (hash32 (Host.Ops.tiledC T I J K 1.25 A B team))
       (hash32 (Host.Ops.tiledCP T Host.tiles32.rowBlock I J K 1.25 A B team team))
   | none => 0
+
+/-- **The regimes of `Host.Ops.tiledAuto`** at `Float32` (`Host.TileCodes.parallel`, `packPar`): the codes of the
+build with the decisions forced: serial unpacked, serial packed (blocks of `8` rows of tiles), parallel unpacked,
+parallel packed (blocks of `16`, the panels on the performance cores), parallel packed in one block. -/
+def regimes32 : List (TileCodes Float32) :=
+  let L := Host.tiles32
+  let par : TileCodes Float32 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
+  [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
+   { par with packParPct := Tuning.never },
+   { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
+   { par with packParPct := 0, rowBlockPar := Tuning.never, packParFloor := 1, packParTeam := 7 }]
+
+/-- The same at `Float64`. -/
+def regimes64 : List (TileCodes Float64) :=
+  let L := Host.tiles64
+  let par : TileCodes Float64 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
+  [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
+   { par with packParPct := Tuning.never },
+   { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
+   { par with packParPct := 0, rowBlockPar := Tuning.never, packParFloor := 1, packParTeam := 7 }]
+
+/-- The product of `tiledAuto` in the regime `i` of `regimes32` / `regimes64` (`f32`), hashed. -/
+@[noinline] def autoHash (f32 : Bool) (i I J K : Nat) : UInt64 :=
+  if f32 then
+    match Host.tiles32.pick I J with
+    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.tiles32) T I J K 1.25 (buf32 (I * K) 1)
+        (buf32 (K * J) 2))
+    | none => 0
+  else
+    match Host.tiles64.pick I J with
+    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.tiles64) T I J K 1.25 (buf64 (I * K) 1)
+        (buf64 (K * J) 2))
+    | none => 0
+
+/-- The hash of the unpacked tiles on the calling thread (the reference of `autoHash`). -/
+@[noinline] def refHash (f32 : Bool) (I J K : Nat) : UInt64 :=
+  if f32 then
+    match Host.tiles32.pick I J with
+    | some T => hash32 (Host.Ops.tiledC T I J K 1.25 (buf32 (I * K) 1) (buf32 (K * J) 2) 1)
+    | none => 0
+  else
+    match Host.tiles64.pick I J with
+    | some T => hash64 (Host.Ops.tiledC T I J K 1.25 (buf64 (I * K) 1) (buf64 (K * J) 2) 1)
+    | none => 0
+
+/-- **The decisions of the regimes**: a product is parallel from the floor of the schedule on and only with more
+than one thread in the process; a parallel product packs `B` from its footprint against the L3 cache (8 MiB when
+unknown). -/
+def decisionsOK : Bool :=
+  let L : TileCodes Float32 :=
+    { Host.tiles32 with
+      parFloor := 1000
+      parTeam := Tuning.ParMax.cores.word
+      cap := 16
+      packParPct := 100
+      l3 := 32 * 1024 * 1024
+      bytes := 4 }
+  L.parallel 1000 && !L.parallel 999 && !({ L with cap := 1 }.parallel 1000) &&
+    !({ L with parTeam := 1 }.parallel 1000) && !({ L with parFloor := 0 }.parallel 1000) &&
+    -- 2897^2 * 4 bytes is just above the 32 MiB cache; 2896^2 * 4 just below
+    L.packPar 2897 2897 && !L.packPar 2896 2896 && { L with packParPct := 200 }.packPar 4096 4096 &&
+    !({ L with packParPct := 200 }.packPar 4095 4096) && !({ L with packParPct := Tuning.never }.packPar 100000 100000) &&
+    -- an unknown cache is 8 MiB: 1449^2 * 4 bytes is above it, 1448^2 * 4 below
+    { L with l3 := 0 }.packPar 1449 1449 && !({ L with l3 := 0 }.packPar 1448 1448)
 
 /-- The shapes `(I, J, K)` of a size: square, and with three different extents. -/
 def shapes (n : Nat) : List (Nat × Nat × Nat) := [(n, n, n), (n, n + 13, n - 5)]
@@ -199,6 +267,14 @@ public def run : IO Unit := do
       for t in teams.drop 1 do
         if tiles64 I J K t != r64 then bad := bad.push s!"Float64 {I}x{J}x{K} team {t}"
         if tiles32 I J K t != r32 then bad := bad.push s!"Float32 {I}x{J}x{K} team {t}"
+  -- the regimes of `tiledAuto` (serial or parallel, packed or not, any blocks): the bits of the unpacked tiles
+  unless decisionsOK do bad := bad.push "the decisions of the regimes"
+  for n in [100, 288] do
+    for (I, J, K) in shapes n do
+      for f32 in [true, false] do
+        let r := refHash f32 I J K
+        for i in [0:5] do
+          if autoHash f32 i I J K != r then bad := bad.push s!"tiledAuto regime {i} {if f32 then "f32" else "f64"} {I}x{J}x{K}"
   -- 2. the instance, in children with several NUMLEAN_THREADS
   let here ← instanceHashes
   for v in ["1", "2", "7", "32"] do
@@ -237,6 +313,6 @@ public def run : IO Unit := do
   unless bad.isEmpty do
     throw <| IO.userError s!"the parallel matrix product: {bad}"
   IO.println s!"parallel matrix product: {sizes.length} sizes x 2 shapes x 2 scalars x {teams.length} teams, \
-    NUMLEAN_THREADS 1/2/7/32 and taskset, races, nesting: bit for bit"
+    the 5 regimes of tiledAuto, NUMLEAN_THREADS 1/2/7/32 and taskset, races, nesting: bit for bit"
 
 end NumLean.Tests.KernelLang.Host.Par
