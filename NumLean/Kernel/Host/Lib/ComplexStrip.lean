@@ -32,35 +32,35 @@ There are no theorems.
 namespace NumLean.KernelLang
 
 /-- `cgemmStrip false false 16`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s16nn : ElemKernel (.mat 16 2) := cgemmStrip false false 16
 
 /-- `cgemmStrip true false 16`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s16cn : ElemKernel (.mat 16 2) := cgemmStrip true false 16
 
 /-- `cgemmStrip false true 16`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s16nc : ElemKernel (.mat 16 2) := cgemmStrip false true 16
 
 /-- `cgemmStrip true true 16`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s16cc : ElemKernel (.mat 16 2) := cgemmStrip true true 16
 
 /-- `cgemmStrip false false 32`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s32nn : ElemKernel (.mat 32 2) := cgemmStrip false false 32
 
 /-- `cgemmStrip true false 32`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s32cn : ElemKernel (.mat 32 2) := cgemmStrip true false 32
 
 /-- `cgemmStrip false true 32`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s32nc : ElemKernel (.mat 32 2) := cgemmStrip false true 32
 
 /-- `cgemmStrip true true 32`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemmStrip.s32cc : ElemKernel (.mat 32 2) := cgemmStrip true true 32
 
 /-- `cuntile 16`: the kernel that `@[kernel_extern]` compiles. -/
@@ -70,11 +70,11 @@ def cgemmStrip.s32cc : ElemKernel (.mat 32 2) := cgemmStrip true true 32
 @[kernel_extern] def cuntile.u32 : ElemKernel (.vec 2) := cuntile 32
 
 /-- `cgemvStrip false 8`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemvStrip.s8n : ElemKernel (.mat 8 2) := cgemvStrip false 8
 
 /-- `cgemvStrip true 8`: the kernel that `@[kernel_extern]` compiles. -/
-@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")]
+@[kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)]
 def cgemvStrip.s8c : ElemKernel (.mat 8 2) := cgemvStrip true 8
 
 /-- `cuntileV 8`: the kernel that `@[kernel_extern]` compiles. -/

@@ -186,12 +186,15 @@ table and every module that imports it, and two modules of two settings are neve
 build computes the same bits in every run; two builds may differ in the last bits, within the bounds. A file cannot
 make a result wrong: the dispatch is lawful for every table.
 
-**Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (in stage 1 the tiles of the matrix product)
-runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Par.lean`): every group exactly once,
+**Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (the tiles and panels of the matrix product; the
+rows of the matrix-vector product; the element-wise updates `axpy`, `scal`, `mul`, `axpySelf`, the copies and
+scatters through layouts, the gather, the rank-one update, the ordered scatter-add; the maps and zips that
+`compile_map` compiles at a call site) runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Par.lean`): every group exactly once,
 on one thread, the groups of an independent launch (`Kernel.Independent`) in any order, so **the bits do not depend
 on the threads** (clause (6) of `Host.Compiled.store`). How many threads a launch may use is a schedule of the tuning
 table (`Host.Tuning.Sched`: a floor of work and a team relative to the machine, two end points, compute-bound and
-memory-bound), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),
+memory-bound; for the memory-bound kernels the floor is the work per thread, so the team grows with the work,
+`Host.teamPer`), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),
 the allowed CPUs and the threads that are free. `NUMLEAN_THREADS` is inert: it changes the speed, never a result.
 
 **Fall-backs to the semantics.** A launch that has no compiled code for its numbers could run the reference

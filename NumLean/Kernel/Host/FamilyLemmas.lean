@@ -74,8 +74,8 @@ variable {fam : Nat → Kernel}
 /-- **The launch of a member of a family is the reference**, compiled or not. -/
 theorem Lemmas.run_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
-    F.run r params ins gdims init h = (fam r).evalTensor params ins gdims init := by
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) {team : Nat} :
+    F.run r params ins gdims init h team = (fam r).evalTensor params ins gdims init := by
   unfold run
   split
   · exact Code.Lemmas.run_eq _ params ins gdims init h
@@ -84,16 +84,16 @@ theorem Lemmas.run_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.p
 /-- **The launch of a member of a family is the launch of that kernel**, through any instance of `KernelOps`. -/
 theorem Lemmas.run_eq_run [KernelOps R] (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) :
-    F.run r params ins gdims init h = (fam r).run params ins gdims init h :=
-  (Lemmas.run_eq F r params ins gdims init h).trans (Kernel.Lemmas.run_eq (fam r) params ins gdims init h).symm
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) {team : Nat} :
+    F.run r params ins gdims init h team = (fam r).run params ins gdims init h :=
+  (Lemmas.run_eq F r params ins gdims init h (team := team)).trans (Kernel.Lemmas.run_eq (fam r) params ins gdims init h).symm
 
 /-- **The update in place of a member of a family is the reference**, compiled or not. -/
 theorem Lemmas.runInPlace_eq (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
-    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) :
-    F.runInPlace r params ins gdims j h hs = (fam r).evalTensor params ins gdims (ins.get j).tensor := by
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    F.runInPlace r params ins gdims j h hs team = (fam r).evalTensor params ins gdims (ins.get j).tensor := by
   unfold runInPlace
   split
   · exact Code.Lemmas.runInPlace_eq _ params ins gdims j h hs
@@ -105,9 +105,9 @@ theorem Lemmas.runInPlace_eq_runInPlace [KernelOps R] (F : Family fam R) (r : Na
     (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs) (gdims : List Nat)
     (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
-    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) :
-    F.runInPlace r params ins gdims j h hs = (fam r).runInPlace params ins gdims j h hs :=
-  (Lemmas.runInPlace_eq F r params ins gdims j h hs).trans
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) {team : Nat} :
+    F.runInPlace r params ins gdims j h hs team = (fam r).runInPlace params ins gdims j h hs :=
+  (Lemmas.runInPlace_eq F r params ins gdims j h hs (team := team)).trans
     (Kernel.Lemmas.runInPlace_eq (fam r) params ins gdims j h hs).symm
 
 end Family

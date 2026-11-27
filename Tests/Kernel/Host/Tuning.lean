@@ -188,15 +188,19 @@ def oldMany : Tuning.Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
   | .gemv => 150000 | .gemm => 60000 | .gemvNew => 150000 | .gemmNew => 60000 | _ => 0
 
-/-- The default table of `Float32` makes the decisions of the thresholds measured before the tables. -/
+/-- The default table of `Float32` makes the decisions of the thresholds measured before the tables, on one
+thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
+kernel whatever the thresholds, `Host.parWorth`). -/
 def default32_same : Bool :=
-  let a := Choice.ofTable Tuning.Tables.default.f32
+  let a := Choice.ofTable (Tuning.Tables.default.f32.setSched .axpy .fast .serial)
   let b := old.choice oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
-/-- The default table of `Float64` makes the decisions of the thresholds measured before the tables. -/
+/-- The default table of `Float64` makes the decisions of the thresholds measured before the tables, on one
+thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
+kernel whatever the thresholds, `Host.parWorth`). -/
 def default64_same : Bool :=
-  let a := Choice.ofTable Tuning.Tables.default.f64
+  let a := Choice.ofTable (Tuning.Tables.default.f64.setSched .axpy .fast .serial)
   let b := old.choice oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
@@ -315,10 +319,13 @@ open Lean Meta in
 /-! ### The schedules (format 2) -/
 
 -- the default schedules: the tiles of the product on the performance cores from 2097152 multiply-adds, the panels on
--- at most 4 threads from 262144 entries, everything else serial
+-- at most 4 threads from 262144 entries, the rows of a matrix 65536 multiply-adds per thread, the element-wise
+-- updates 32768 entries per thread (stage 2), everything else serial
 #guard Tuning.Tables.default.f64.schedOf .gemm .fast == { compute := ⟨2097152, .cores⟩ }
 #guard Tuning.Tables.default.f32.schedOf .gemmPack .fast == { memory := ⟨262144, .count 4⟩ }
-#guard Tuning.Tables.default.f32.schedOf .axpy .fast == .serial
+#guard Tuning.Tables.default.f64.schedOf .gemv .fast == { memory := ⟨65536, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .axpy .fast == { memory := ⟨32768, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .dot .fast == .serial
 #guard Tuning.Tables.default.c64.schedOf .gemm .fast == .serial
 -- the team words of `c/numlean_par.h`
 #guard [Tuning.ParMax.count 7, .cores, .l3, .all, .perL3 2].map (·.word) == [7, 0x10000, 0x10001, 0x10002, 0x20002]

@@ -106,6 +106,7 @@ product of two row-major operands. -/
   (S.strip conjA conjB).run ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ())) [Rn, (J + S.tn - 1) / S.tn]
     (Tensor.ofFn fun _ => 0)
     (ElemKernel.Lemmas.independent_toKernel (cgemmStrip conjA conjB S.tn) _ _ _ _)
+    (teamOf S.parFloor S.parTeam (4 * (Rn * J * K)))
 
 /-- `Cx.stripped` with the compiled launches: **`alpha` times the batched complex matrix product of two row-major
 operands, by strips**, over the `Rn = nb * I` rows and the `J` columns. -/
@@ -120,6 +121,7 @@ matrix-vector product. -/
     Tensor R (Fin (axesSize [(I + S.tm - 1) / S.tm] * (S.tm * 2))) :=
   (S.strip conjA).run ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + S.tm - 1) / S.tm]
     (Tensor.ofFn fun _ => 0) (ElemKernel.Lemmas.independent_toKernel (cgemvStrip conjA S.tm) _ _ _ _)
+    (teamPer S.parPer S.parTeam S.cap (4 * (I * K)))
 
 /-- `Cx.vstripped` with the compiled launches: **`alpha` times the complex matrix-vector product of a row-major
 matrix and a vector, by strips of rows**. -/
@@ -145,6 +147,7 @@ namespace Ops
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
       exact Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (axpyGrid xmap ymap) (m * 2))
+    (L.team m)
 
 /-- `Ops.cupdFlat` with the compiled launch: **`ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on complex entries,
 in place**, on the flat storage of `m` complex entries. The axes are normalised once, and not at all for a shape

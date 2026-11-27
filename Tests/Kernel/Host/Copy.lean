@@ -39,6 +39,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (Host.Ops.copySliceC F src srcMap dst dstMap hdst).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the dispatch" <|
     (Host.copySliceAuto F 0 src srcMap dst dstMap hdst).toVector.toList.map bits == want
+  -- every copy on the team of all the cores (one axis too: the launch, not the loop)
+  check s!"copySlice {label} {prec}: the dispatch on the team `cores`" <|
+    (Host.copySliceAuto F 0 src srcMap dst dstMap hdst (fun _ => 0x10000)).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the instance" <|
     (TensorType.copySlice (Ks := Rs) src srcMap dst dstMap hdst).toVector.toList.map bits == want
   match F (Ops.axpyGrid srcMap dstMap).dims.length with

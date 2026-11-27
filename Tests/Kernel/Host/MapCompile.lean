@@ -29,7 +29,7 @@ def data64 (n : Nat) (seed : Nat) : Float^[n] :=
 
 /-- The same at `Float32`. -/
 def data32 (n : Nat) (seed : Nat) : Float32^[n] :=
-  Tensor.ofFn fun i => ((data64 n seed)[i]).toFloat32
+  Tensor.ofFn fun i => ((Float.ofNat (((i.val + seed) * 7919 + 13) % 601) - 300.0) * 0.01).toFloat32
 
 /-- Equal bits, or both `NaN`. -/
 def same64 {n : Nat} (a b : Float^[n]) : Bool :=
@@ -114,7 +114,8 @@ def checkAt (n : Nat) : Bool :=
 /-- The checks in the compiled program, below and above the floor. -/
 public def run : IO Unit := do
   unless compiled do throw (IO.userError "MapCompile: a kernel was not compiled at its call site")
-  unless [0, 1, 3, 100, 4095, 4096, 5000, 100003].all checkAt do
+  -- 100003 and 1000003 entries run on several threads (3 and all the cores, `Host.elemTeam64`)
+  unless [0, 1, 3, 100, 4095, 4096, 5000, 100003, 1000003].all checkAt do
     throw (IO.userError "MapCompile: a compiled map differs from the Lean function")
 
 end NumLean.Tests.MapCompile

@@ -54,8 +54,8 @@ variable {q : Rank} {shape : Shape q}
 theorem Lemmas.toVector_mapRunFn₁ [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {nparam : Nat}
     (t : MapExpr R 1 nparam) (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R)
     (params : Fin nparam → R) (hk : IsMap₁ t params f) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
-    (hx : xmap.Injective) :
-    (mapRunFn₁ t F floor f params hk xs xmap hx).toVector = Vector.tensorMap f xs.toVector xmap hx := by
+    (hx : xmap.Injective) {team : Nat → Nat} :
+    (mapRunFn₁ t F floor f params hk xs xmap hx team).toVector = Vector.tensorMap f xs.toVector xmap hx := by
   unfold mapRunFn₁
   split
   · exact LawfulTensorKernelOps.toVector_tensorMap f t params hk xs xmap hx
@@ -70,8 +70,8 @@ theorem Lemmas.toVector_mapRunFn₁ [TensorKernelOps Rs R] [LawfulTensorKernelOp
 theorem Lemmas.toVector_mapRunFn₂ [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {nparam : Nat}
     (t : MapExpr R 2 nparam) (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R → R)
     (params : Fin nparam → R) (hk : IsMap₂ t params f) {m n : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
-    (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) :
-    (mapRunFn₂ t F floor f params hk xs xmap hx ys ymap).toVector
+    (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) {team : Nat → Nat} :
+    (mapRunFn₂ t F floor f params hk xs xmap hx ys ymap team).toVector
       = Vector.tensorZip f xs.toVector xmap hx ys.toVector ymap := by
   unfold mapRunFn₂
   split

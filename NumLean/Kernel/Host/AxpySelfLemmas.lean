@@ -26,8 +26,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem Lemmas.axpySelfWith_eq (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R) (data : R^[n])
     (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
     (g : Grid) (hg : g = axpyGrid srcMap dstMap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts srcMap dstMap) :
-    axpySelfWith F a data srcMap dstMap hd h g hg l hl = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
+    (hl : (fun j => l.getD j 0) = axpyInts srcMap dstMap) {team : Nat} :
+    axpySelfWith F a data srcMap dstMap hd h g hg l hl team = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
@@ -37,8 +37,8 @@ theorem Lemmas.axpySelfWith_eq (F : Family (fun r => (axpySelfN r).toKernel) R) 
 /-- The compiled `axpySelf` is `Ops.axpySelf`. -/
 theorem Lemmas.axpySelf_eq (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R)
     (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
-    (h : Disjoint srcMap.range dstMap.range) :
-    axpySelf F a data srcMap dstMap hd h = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
+    (h : Disjoint srcMap.range dstMap.range) {team : Nat} :
+    axpySelf F a data srcMap dstMap hd h team = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
   unfold axpySelf
   split
   · split <;> exact Lemmas.axpySelfWith_eq F a data _ _ _ _ _ _ _ _

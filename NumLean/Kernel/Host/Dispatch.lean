@@ -4,6 +4,7 @@ public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Ops.ReduceDense
 public import NumLean.Kernel.Host.Tuning
+public import NumLean.Kernel.Host.Par
 
 /-!
 # The dispatch of the host: which of two `TensorRingOps` a call runs
@@ -85,13 +86,25 @@ first**: below it the generic loop runs and the layouts are not looked at (`cls`
 @[inline] def decideBy (t : Tuning.Table) (op : Tuning.Op) (work : Nat) (cls : Unit → Tuning.Cls) : Bool :=
   if t.below op work then true else t.generic op (cls ()) work
 
-/-- The decision of an operation on the entries of a shape (`Host.Tuning.Cls` has the classes). -/
-@[inline] def vecSmall {r : Rank} (t : Tuning.Table) (op : Tuning.Op) (shape : Shape r) (rm : Unit → Bool) :
-    Bool :=
+/-- **Whether an element-wise call of `work` entries runs on several threads** by the schedule of the table (the
+memory-bound end point of `axpy fast`, read as the entries per thread, `Host.teamPer`) and the threads of this
+process (`Host.Par.cap`): then the compiled kernel runs, whatever the variant of the table for one thread (the
+generic loop runs on the calling thread only; strided `mul` at `Float64`, `10^6` entries, 16 threads: 480 µs
+generic against 41 µs compiled). -/
+@[inline] def parWorth (t : Tuning.Table) (work : Nat) : Bool :=
+  let p := (t.schedOf .axpy .fast).memory
+  p.floor != 0 && 2 * p.floor ≤ work && 2 ≤ p.max.word && 1 < (Par.cap ()).toNat
+
+/-- The decision of an operation on the entries of a shape (`Host.Tuning.Cls` has the classes). `par`: the
+operation's compiled kernels run on several threads (`parWorth`). -/
+@[inline] def vecSmall {r : Rank} (t : Tuning.Table) (op : Tuning.Op) (shape : Shape r) (rm : Unit → Bool)
+    (par : Bool := false) : Bool :=
   let work := match shape with
     | .leaf e => e
     | s => s.numel
-  decideBy t op work fun _ => vecCls shape rm
+  if t.below op work then true
+  else if par && parWorth t work then false
+  else t.generic op (vecCls shape rm) work
 
 /-- The decision of a matrix-vector product: the work is `rows * cols`; a matrix (`rows` and `cols` of one axis)
 is of the class `fast` when the matrix and the vector are consecutive memory (`rm ()`), `strided` otherwise; other
@@ -117,18 +130,22 @@ method). Every decision is lawful (`Host.Lemmas.lawfulRoundingTensorRingOpsDispa
 value: `Host.Tuning.current` is fixed when NumLean is built (`Kernel/Host/Tuning/Built.lean`). -/
 @[inline] def Choice.ofTable (t : Tuning.Table) : Choice where
   sum {_ _ shape} xmap := vecSmall t .sum shape fun _ => Layout.isRowMajor xmap || Layout.isColDense xmap
-  axpy {_ _ _ shape} xmap ymap := vecSmall t .axpy shape fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap
-  axpySelf {_ _ shape} src dst := vecSmall t .axpySelf shape fun _ => Layout.isRowMajor src && Layout.isRowMajor dst
-  scal {_ _ shape} xmap := vecSmall t .scal shape fun _ => Layout.isRowMajor xmap
+  axpy {_ _ _ shape} xmap ymap :=
+    vecSmall t .axpy shape (fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap) (par := true)
+  axpySelf {_ _ shape} src dst :=
+    vecSmall t .axpySelf shape (fun _ => Layout.isRowMajor src && Layout.isRowMajor dst) (par := true)
+  scal {_ _ shape} xmap := vecSmall t .scal shape (fun _ => Layout.isRowMajor xmap) (par := true)
   dot {_ _ _ shape} xmap ymap := vecSmall t .dot shape fun _ =>
     (Layout.isRowMajor xmap && Layout.isRowMajor ymap) || (Layout.isColDense xmap && Layout.isColDense ymap)
-  mul {_ _ _ shape} xmap ymap := vecSmall t .mul shape fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap
+  mul {_ _ _ shape} xmap ymap :=
+    vecSmall t .mul shape (fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap) (par := true)
   gemv {_ _ _ _ _ rows cols} amap xmap _ :=
     matSmall t .gemv rows cols (fun _ => Layout.isRowMajor amap && Layout.isRowMajor xmap) fun _ => Layout.isRowMajor amap
   ger {_ _ _ _ _ rows cols} _ _ _ :=
     match rows, cols with
-    | .leaf I, .leaf J => decideBy t .ger (I * J) fun _ => .fast
-    | rows, cols => decideBy t .ger (rows.numel * cols.numel) fun _ => .other
+    | .leaf I, .leaf J => if parWorth t (I * J) then false else decideBy t .ger (I * J) fun _ => .fast
+    | rows, cols =>
+      if parWorth t (rows.numel * cols.numel) then false else decideBy t .ger (rows.numel * cols.numel) fun _ => .other
   gemm {_ _ _ _ _ _ _ bs is js ks} amap bmap cmap :=
     mulSmall t .gemm bs is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
   gemvNew {_ _ _ _ rows cols} amap xmap :=

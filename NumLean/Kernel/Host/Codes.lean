@@ -72,6 +72,15 @@ structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   gatherN : Family (fun r => (gatherN r).toKernel) R
   /-- The batched matrix product, entry by entry (`Host.gemmNewTile` with a batch). -/
   gemmBatch : Code gemmBatch.toKernel R
+  /-- **The schedule of the element-wise launches** of these kernels (`LibCodes.team`, `Host.teamPer`): the entries
+  per thread from which a launch uses several threads (`0`: never; the memory-bound end point of the schedule
+  `axpy fast`), the largest team word, and the most threads of this process (`Host.Par.cap`). Any values give the
+  same result. -/
+  parPer : Nat := 0
+  /-- The largest team word of a launch. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
 
 /-- **The compiled code of the reductions for the host** at the scalar `R`: the kernels that the operations of
 `Ops/Reduce.lean` launch. -/
@@ -211,6 +220,9 @@ table and the thread count only; any value gives the same result. -/
     else if k < cap then k
     else team
 
+/-- **The team word of an element-wise launch of `work` entries** (`teamPer` with the schedule of `L`). -/
+@[inline] def LibCodes.team (L : LibCodes R) (work : Nat) : Nat := teamPer L.parPer L.parTeam L.cap work
+
 /-- **The team word of a launch of the rows of a matrix** of `work` multiply-adds (`teamPer` with the schedule of
 `M`). -/
 @[inline] def MatCodes.team (M : MatCodes R) (work : Nat) : Nat := teamPer M.parPer M.parTeam M.cap work
@@ -266,6 +278,12 @@ structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   strip : (conjA conjB : Bool) → Code (cgemmStrip conjA conjB tn).toKernel R
   /-- The compiled reading of the product from the strips. -/
   untile : Code (cuntile tn).toKernel R
+  /-- The real multiply-adds (four per complex one) from which the strips may use several threads (`0`: never;
+  the compute-bound end point of the schedule `gemm fast` of the real scalar), and the team word then (`teamOf`).
+  Any values give the same product. -/
+  parFloor : Nat := 0
+  /-- The team word of the strips from `parFloor` on. -/
+  parTeam : Nat := 1
 
 /-- **The strips of a product with `J` columns**: the first of the list whose strip is not wider than the
 product; none when no strip fits. -/
@@ -285,6 +303,14 @@ structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   strip : (conjA : Bool) → Code (cgemvStrip conjA tm).toKernel R
   /-- The compiled reading of the product from the strips. -/
   untile : Code (cuntileV tm).toKernel R
+  /-- The real multiply-adds per thread from which the strips use several threads (`teamPer`; the memory-bound end
+  point of the schedule `gemv fast` of the real scalar), the largest team word, and the threads of the process.
+  Any values give the same product. -/
+  parPer : Nat := 0
+  /-- The largest team word. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
 
 /-- **The strips of a matrix-vector product with `I` rows**: the first of the list whose strip is not higher than
 the product; none when no strip fits. -/
@@ -316,5 +342,19 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
   rows than every strip runs `cgemvK`. -/
   vstrips : List (CxVStrip R)
+  /-- **The schedule of the element-wise launches** (`cupdN`, `CxCodes.team`, `Host.teamPer`): the complex entries
+  per thread from which a launch uses several threads (`0`: never; the memory-bound end point of the schedule
+  `axpy fast` of the real scalar, halved: a complex entry is two scalars), the largest team word, and the most
+  threads of this process. Any values give the same result. -/
+  parPer : Nat := 0
+  /-- The largest team word of a launch. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
+
+/-- **The team word of an element-wise complex launch of `work` entries** (`teamPer` with the schedule of `L`). -/
+@[inline] def CxCodes.team {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (L : CxCodes R) (work : Nat) : Nat :=
+  teamPer L.parPer L.parTeam L.cap work
 
 end NumLean.KernelLang.Host

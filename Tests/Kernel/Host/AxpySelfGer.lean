@@ -52,6 +52,9 @@ def selfOne (T : Tally) (X : PrecOps R) (F : Host.Family (fun r => (axpySelfN r)
   let a : R := X.ofFloat (-0.6)
   let want := Ops.axpySelfRef a data src dst hd
   same X s!"axpySelf {name}, compiled against axpySelfRef" (Host.Ops.axpySelf F a data src dst hd h) want
+  -- on the team of all the cores, and of 3 threads (the groups on the pool): the same bits
+  same X s!"axpySelf {name}, compiled on the team `cores`" (Host.Ops.axpySelf F a data src dst hd h 0x10000) want
+  same X s!"axpySelf {name}, compiled on 3 threads" (Host.Ops.axpySelf F a data src dst hd h 3) want
   same X s!"axpySelf {name}, interpreted against axpySelfRef" (Ops.axpySelf a data src dst hd h) want
   T.launches.modify (· + 1)
 

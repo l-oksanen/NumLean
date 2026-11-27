@@ -71,10 +71,10 @@ not initialised (`Code.runNew`); another runs the semantics from zeros. -/
 @[inline] def runNew (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (m : Nat)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m)
-    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ (fam r).outStores params (Ins.views (fam r).sig.bufs ins) gdims 0) :
-    Tensor R (Fin m) :=
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ (fam r).outStores params (Ins.views (fam r).sig.bufs ins) gdims 0)
+    (team : Nat := 1) : Tensor R (Fin m) :=
   match F r with
-  | some c => c.runNew params ins gdims m h hc
+  | some c => c.runNew params ins gdims m h hc team
   | none => slow fam r params ins gdims Compiled.zeroT
 
 end Family

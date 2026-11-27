@@ -20,6 +20,6 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6)] scatterRedN
+attribute [kernel_extern (members := 6) (parallel := true)] scatterRedN
 
 end NumLean.KernelLang

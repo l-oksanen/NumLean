@@ -99,12 +99,13 @@ here only. -/
     fun _ => (fam r).evalTensor params ins gdims init
 
 /-- **The launch of the member `r` of a family**: `Kernel.run (fam r)` (`Family.Lemmas.run_eq`). The compiled
-code of the member if the table has it, the semantics otherwise. -/
+code of the member if the table has it, the semantics otherwise. `team`: the team word of a compiled member
+(`Host.Code.run`; the result does not depend on it). -/
 @[inline] def run (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) : Tensor R (Fin m) :=
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) (team : Nat := 1) : Tensor R (Fin m) :=
   match F r with
-  | some c => c.run params ins gdims init h
+  | some c => c.run params ins gdims init h team
   | none => slow fam r params ins gdims init
 
 /-- **The update in place of the member `r` of a family**: `Kernel.runInPlace (fam r)`
@@ -112,10 +113,10 @@ code of the member if the table has it, the semantics otherwise. -/
 @[inline] def runInPlace (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
-    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) :
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) (team : Nat := 1) :
     Tensor R (Fin (ins.get j).size) :=
   match F r with
-  | some c => c.runInPlace params ins gdims j h hs
+  | some c => c.runInPlace params ins gdims j h hs team
   | none => slow fam r params ins gdims (ins.get j).tensor
 
 end Family

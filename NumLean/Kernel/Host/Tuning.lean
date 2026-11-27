@@ -496,7 +496,8 @@ the footprint is below the cache. The blocks of `64` rows were the fastest at `3
 precisions (one block: 2910 and 860 GFLOP/s at `4000`). The tuner measures all four per machine. -/
 def defaultSched (t : Table) : Table :=
   ((t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
-    { memory := ⟨262144, .count 4⟩ }).setSched .gemv .fast { memory := ⟨65536, .cores⟩ }
+    { memory := ⟨262144, .count 4⟩ }).setSched .gemv .fast { memory := ⟨65536, .cores⟩ } |>.setSched .axpy .fast
+    { memory := ⟨32768, .cores⟩ }
 
 /-- **The default tables**: the measured thresholds of the real scalars (`Host.Tuning.thresholdsOne`,
 `thresholdsStrided`, `thresholdsMany`) and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`,

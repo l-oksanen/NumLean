@@ -59,8 +59,8 @@ theorem Lemmas.runNew_eq_run (F : Family fam R) (r : Nat) (params : Env R (fam r
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (m : Nat)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m)
     (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ (fam r).outStores params (Ins.views (fam r).sig.bufs ins) gdims 0)
-    (init : Tensor R (Fin m)) :
-    F.runNew r params ins gdims m h hc = F.run r params ins gdims init h := by
+    (init : Tensor R (Fin m)) {team : Nat} :
+    F.runNew r params ins gdims m h hc team = F.run r params ins gdims init h := by
   rw [Lemmas.run_eq F r params ins gdims init h]
   let : KernelOps R := instKernelOpsDefault
   have e : ∀ a : Tensor R (Fin m), (fam r).evalTensor params ins gdims a = (fam r).runNew params ins gdims m h :=
@@ -78,9 +78,9 @@ instance of `KernelOps`. -/
 theorem Lemmas.runNew_eq [KernelOps R] (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (m : Nat)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m)
-    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ (fam r).outStores params (Ins.views (fam r).sig.bufs ins) gdims 0) :
-    F.runNew r params ins gdims m h hc = (fam r).runNew params ins gdims m h := by
-  rw [runNew_eq_run F r params ins gdims m h hc (Tensor.replicate 0), Lemmas.run_eq_run,
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ (fam r).outStores params (Ins.views (fam r).sig.bufs ins) gdims 0)
+    {team : Nat} : F.runNew r params ins gdims m h hc team = (fam r).runNew params ins gdims m h := by
+  rw [runNew_eq_run F r params ins gdims m h hc (Tensor.replicate 0) (team := team), Lemmas.run_eq_run,
     Kernel.Lemmas.runNew_eq_run]
 
 end Family

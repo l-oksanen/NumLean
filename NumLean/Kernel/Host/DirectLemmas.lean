@@ -32,7 +32,8 @@ theorem axpyP_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (x
   split
   · split
     · rfl
-    · next he =>
+    · next he' =>
+      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
       unfold axpy update
       simp only [he, ↓reduceDIte]
       unfold updateWith Family.runInPlaceS
@@ -50,7 +51,8 @@ theorem scalP_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xma
   split
   · split
     · rfl
-    · next he =>
+    · next he' =>
+      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
       unfold scal
       simp only [he, ↓reduceDIte]
       unfold scalWith Family.runInPlaceS
@@ -68,7 +70,8 @@ theorem mulP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Lay
   split
   · split
     · rfl
-    · next he =>
+    · next he' =>
+      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
       unfold mul update
       simp only [he, ↓reduceDIte]
       unfold updateWith Family.runInPlaceS
@@ -80,14 +83,16 @@ theorem mulP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Lay
 
 /-- `axpySelfP` is the compiled `axpySelf`, so `Ops.axpySelf`. -/
 theorem axpySelfP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R) (data : R^[n])
-    (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range) :
-    axpySelfP F a data srcMap dstMap hd h = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
-  refine Eq.trans ?_ (Lemmas.axpySelf_eq F a data srcMap dstMap hd h)
+    (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
+    {team : Nat → Nat} :
+    axpySelfP F a data srcMap dstMap hd h team = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
   unfold axpySelfP
   split
   · split
-    · rfl
-    · next he =>
+    · exact Lemmas.axpySelf_eq F a data _ _ _ _
+    · next he' =>
+      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
+      refine Eq.trans ?_ (Lemmas.axpySelf_eq F a data _ _ _ _ (team := 1))
       unfold axpySelf
       simp only [he, ↓reduceDIte]
       unfold axpySelfWith Family.runInPlaceS
@@ -95,7 +100,7 @@ theorem axpySelfP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R)
       exact Family.Lemmas.runInPlace_eq F 1
         (a, (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor data, ()) [_] .here _ _
-  · rfl
+  · exact Lemmas.axpySelf_eq F a data _ _ _ _
 
 omit [KernelOps R] in
 /-- A launch of a member of a family is the reference. -/
@@ -168,7 +173,11 @@ theorem gerByRowsP_eq [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : N
   unfold gerByRowsP
   split
   · next I J xmap ymap amap ha =>
-    show _ = gerByRowsMat G alpha x xmap y ymap A amap ha
+    show _ = gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
+    split
+    · rfl
+    refine Eq.trans ?_ ((Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha (team := 1)).trans
+      (Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha).symm)
     unfold gerByRowsMat
     by_cases hcs : Layout.colStride amap ≤ Layout.rowStride amap
     · simp only [hcs, ↓reduceIte]

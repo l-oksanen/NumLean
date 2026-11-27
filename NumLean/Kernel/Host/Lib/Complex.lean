@@ -43,22 +43,22 @@ There are no theorems.
 namespace NumLean.KernelLang
 
 /-- `cupdN .axpy r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.axpy (r : Nat) : Kernel := (cupdN .axpy r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.axpy (r : Nat) : Kernel := (cupdN .axpy r).toKernel
 
 /-- `cupdN .mul r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.mul (r : Nat) : Kernel := (cupdN .mul r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.mul (r : Nat) : Kernel := (cupdN .mul r).toKernel
 
 /-- `cupdN .scal r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.scal (r : Nat) : Kernel := (cupdN .scal r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.scal (r : Nat) : Kernel := (cupdN .scal r).toKernel
 
 /-- `cupdN .set r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.set (r : Nat) : Kernel := (cupdN .set r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.set (r : Nat) : Kernel := (cupdN .set r).toKernel
 
 /-- `cupdN .add r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.add (r : Nat) : Kernel := (cupdN .add r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.add (r : Nat) : Kernel := (cupdN .add r).toKernel
 
 /-- `cupdN .xpby r` as a kernel: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def cupdN.xpby (r : Nat) : Kernel := (cupdN .xpby r).toKernel
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def cupdN.xpby (r : Nat) : Kernel := (cupdN .xpby r).toKernel
 
 /-- The family `cupdN op` with its compiled members at `Float32`. -/
 def cupdN.host32 (op : Cx.Op) : Host.Family (fun r => (cupdN op r).toKernel) Float32 :=

@@ -60,6 +60,11 @@ the launch when the plan applies (`applies`, checked against `ScatterAdd.ok`). -
   let want := ArrayType.tensorScatterAdd src srcMap dst dstMap
   check s!"scatterAdd {label} {prec}: equal to NumLean's loop" <|
     got.toVector.toList.map bits == want.toVector.toList.map bits
+  -- every call on the team of all the cores, and of 3 threads (the destinations on the pool): the same bits
+  for tw in [0x10000, 3] do
+    let gotP := Host.scatterAddAuto F 0 src srcMap dst dstMap (fun _ => tw)
+    check s!"scatterAdd {label} {prec}: on the team {tw}, equal to NumLean's loop" <|
+      gotP.toVector.toList.map bits == want.toVector.toList.map bits
   let A := Layout.axes2 srcMap dstMap
   check s!"scatterAdd {label} {prec}: the plan applies = {applies}" (ScatterAdd.ok A == applies)
   if applies then

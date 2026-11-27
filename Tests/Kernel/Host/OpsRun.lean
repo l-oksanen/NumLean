@@ -17,7 +17,8 @@ public import Tests.Kernel.Host.Util
 * `Host.Ops.gerGathered` against `Ops.gerGathered`, for row and column shapes of ranks 1 and 2 and row-major and column-major
   layouts of the matrix and of the vectors;
 
-every scalar bit for bit; and `runInPlace` (unsafe: it reads addresses):
+every scalar bit for bit, with the codes of the build and again with every launch of two or more entries on several
+threads (`parAll`, and the team `3`); and `runInPlace` (unsafe: it reads addresses), on one thread and on several:
 
 * **an update in place of a tensor that nothing else holds stores into its buffer**: the result is the same
   object;
@@ -136,11 +137,16 @@ def opsAll (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) : IO Unit := do
   opsGer T X L h(2, 3) h(3, 2) "(2, 3) x (3, 2)"
   opsGer T X L h(5) h(2, 3, 2) "5 x (2, 3, 2)"
 
+/-- The codes `L` with every element-wise launch of two or more entries on several threads (the team grows to all
+the cores of the process, `Host.teamPer`; capped at run time by `NUMLEAN_THREADS`). -/
+def parAll (L : Host.LibCodes R) : Host.LibCodes R :=
+  { L with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 }
+
 end
 
 /-- **Updates in place**: a tensor that nothing else holds is stored into; a tensor that is still held is not
-changed. -/
-unsafe def runInPlace : IO Unit := do
+changed; with the codes `L` (one thread, or every launch on several). -/
+unsafe def runInPlaceWith (L : Host.LibCodes Float64) : IO Unit := do
   -- a size that the compiler does not know: a tensor that is a constant of the program is held by the program
   let N := 1000 + (← IO.rand 0 0)
   let shape : Shape _ := h(N)
@@ -153,14 +159,14 @@ unsafe def runInPlace : IO Unit := do
   -- a tensor of its own (built from `y0` by another expression: the compiler shares equal expressions)
   let y : Float64^[N] := Tensor.ofFn fun i => y0[i]
   let addr := ptrAddrUnsafe y.data
-  let r := Host.Ops.axpy Host.codes64 a x row y row hrow
+  let r := Host.Ops.axpy L a x row y row hrow
   same p64 "axpyRef in place, a tensor of its own" r want
   unless ptrAddrUnsafe r.data == addr do
     throw <| IO.userError "host backend test failed: an update in place of a tensor that nothing else holds made a copy"
   -- a tensor that is still held
   let y' : Float64^[N] := Tensor.ofFn fun i => y0[i] + 0
   let addr' := ptrAddrUnsafe y'.data
-  let r' := Host.Ops.axpy Host.codes64 a x row y' row hrow
+  let r' := Host.Ops.axpy L a x row y' row hrow
   same p64 "axpyRef in place, a held tensor" r' want
   if ptrAddrUnsafe r'.data == addr' then
     throw <| IO.userError "host backend test failed: an update in place stored into a tensor that is still held"
@@ -168,16 +174,25 @@ unsafe def runInPlace : IO Unit := do
   -- the same for the scaling of every entry
   let s : Float64^[N] := vec N (g p64 73)
   let addrS := ptrAddrUnsafe s.data
-  let rs := Host.Ops.scalAll Host.codes64 a s
+  let rs := Host.Ops.scalAll L a s
   unless ptrAddrUnsafe rs.data == addrS do
     throw <| IO.userError "host backend test failed: scalAll of a tensor that nothing else holds made a copy"
-  IO.println "host backend: an update in place stores into a tensor that nothing else holds, and copies one that is held"
+
+/-- `runInPlaceWith` on one thread and with every launch on several. -/
+unsafe def runInPlace : IO Unit := do
+  runInPlaceWith Host.codes64
+  runInPlaceWith (parAll Host.codes64)
+  IO.println "host backend: an update in place stores into a tensor that nothing else holds, and copies one that is held (one thread and several)"
 
 /-- The operations at both precisions. -/
 def runOps : IO Unit := do
   let T ← Tally.new
   opsAll T p32 Host.codes32
   opsAll T p64 Host.codes64
+  -- again with every launch of two or more entries on several threads: the same bits
+  opsAll T p32 (parAll Host.codes32)
+  opsAll T p64 (parAll Host.codes64)
+  opsAll T p64 { Host.codes64 with parPer := 1, parTeam := 3, cap := 64 }
   IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyRef, scalRef, mulRef, scatterR, scatterAddR, gerGathered) agree with the interpreter bit for bit"
 
 end NumLean.Tests.KernelLang.Host

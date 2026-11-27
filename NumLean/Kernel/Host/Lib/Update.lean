@@ -31,6 +31,10 @@ member is the loop of that update, with nothing to choose at run time.
 runs has it: the package is compiled without `-march=native`, and the loop of a contiguous update is vectorised
 wider there.
 
+Every kernel here is `parallel := true`: its groups (one per entry) are independent (`Update.Lemmas.updN_independent`,
+`scalN_independent`, `gerN_independent`, `scalS_independent`), and a launch through a layout runs them on the team
+of `Host.LibCodes.team` (the launches on the operands, `X.launchIn<p>`, run them on the calling thread).
+
 There are no theorems.
 -/
 
@@ -39,22 +43,22 @@ There are no theorems.
 namespace NumLean.KernelLang
 
 /-- `updN .axpy r`: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6) (wide := "avx512f")] def updN.axpy (r : Nat) : StoreKernel := updN .axpy r
+@[kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] def updN.axpy (r : Nat) : StoreKernel := updN .axpy r
 
 /-- `updN .mul r`: the family that `@[kernel_extern]` compiles. -/
-@[kernel_extern (members := 6)] def updN.mul (r : Nat) : StoreKernel := updN .mul r
+@[kernel_extern (members := 6) (parallel := true)] def updN.mul (r : Nat) : StoreKernel := updN .mul r
 
 /-- `updN .set r`: the family that `@[kernel_extern]` compiles (`copySlice`). -/
-@[kernel_extern (members := 6)] def updN.set (r : Nat) : StoreKernel := updN .set r
+@[kernel_extern (members := 6) (parallel := true)] def updN.set (r : Nat) : StoreKernel := updN .set r
 
 /-- `updN .set r true`: the family that `@[kernel_extern]` compiles (the scatter of a product, row-major). -/
-@[kernel_extern (members := 6)] def updN.setRow (r : Nat) : StoreKernel := updN .set r true
+@[kernel_extern (members := 6) (parallel := true)] def updN.setRow (r : Nat) : StoreKernel := updN .set r true
 
 /-- `updN .xpby r true`: the family that `@[kernel_extern]` compiles (the scatter-add of a product, row-major). -/
-@[kernel_extern (members := 6)] def updN.xpbyRow (r : Nat) : StoreKernel := updN .xpby r true
+@[kernel_extern (members := 6) (parallel := true)] def updN.xpbyRow (r : Nat) : StoreKernel := updN .xpby r true
 
-attribute [kernel_extern (members := 6)] scalN gerN
+attribute [kernel_extern (members := 6) (parallel := true)] scalN gerN
 
-attribute [kernel_extern (wide := "avx512f")] scalS
+attribute [kernel_extern (wide := "avx512f") (parallel := true)] scalS
 
 end NumLean.KernelLang

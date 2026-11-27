@@ -76,7 +76,8 @@ over the codes `T` and `C` (the table of the module docstring). Not an instance.
   let L := T.lib
   { tensorSum := fun xs xmap => (Ops.sumByChunksP C xs xmap)[(0 : Fin 1)]
     tensorAxpy := fun a xs xmap ys ymap hymap => Ops.axpyP L a xs xmap ys ymap hymap
-    tensorAxpySelf := fun a data srcMap dstMap hdst h => Ops.axpySelfP X.axpySelfN a data srcMap dstMap hdst h
+    tensorAxpySelf := fun a data srcMap dstMap hdst h =>
+      Ops.axpySelfP X.axpySelfN a data srcMap dstMap hdst h L.team
     tensorScal := fun a xs xmap hxmap => Ops.scalP L a xs xmap hxmap
     tensorDot := fun xs xmap ys ymap => (Ops.dotByChunksP C xs xmap ys ymap)[(0 : Fin 1)]
     tensorMul := fun xs xmap ys ymap hymap => Ops.mulP L xs xmap ys ymap hymap

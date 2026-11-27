@@ -71,10 +71,12 @@ in `xs`. -/
 variable {q : Rank} {shape : Shape q}
 
 /-- **The map of `f` through a layout**: the compiled member of `F` for the normalised axes of the layout from
-`floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) otherwise. -/
+`floor` entries on, on the team `team numel` (`Host.teamPer`), NumLean's loop (the instance of `TensorKernelOps`)
+otherwise. -/
 @[inline] def mapRunFn₁ [TensorKernelOps Rs R] {nparam : Nat} (t : MapExpr R 1 nparam)
     (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R) (params : Fin nparam → R) (hk : IsMap₁ t params f)
-    {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
+    {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (team : Nat → Nat := fun _ => 1) :
+    R^[n] :=
   if shape.numel < floor then TensorKernelOps.tensorMap f t params hk xs xmap hx
   else
     let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
@@ -83,7 +85,7 @@ variable {q : Rank} {shape : Shape q}
       (t.mapN (Layout.grid1 xmap).dims.length).runInPlaceHost c (t.layoutParams _ (fun j => l.getD j 0) params)
         (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
-        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)
+        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n) (team shape.numel)
     | none => TensorKernelOps.tensorMap f t params hk xs xmap hx
 
 /-- **The zip of `f` through two layouts**: the compiled member of `F` for the normalised axes of the two layouts
@@ -91,7 +93,7 @@ from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) othe
 @[inline] def mapRunFn₂ [TensorKernelOps Rs R] {nparam : Nat} (t : MapExpr R 2 nparam)
     (F : Family (MapExpr.mapFam t) R) (floor : Nat) (f : R → R → R) (params : Fin nparam → R)
     (hk : IsMap₂ t params f) {m n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
-    (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
+    (ys : R^[m]) (ymap : Layout shape h(m)) (team : Nat → Nat := fun _ => 1) : R^[n] :=
   if shape.numel < floor then TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap
   else
     let ax := Layout.axes2 xmap ymap
@@ -102,7 +104,7 @@ from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) othe
         (t.layoutParams _ (fun j => l.getD j 0) params)
         (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Ops.axpyGrid xmap ymap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Ops.Lemmas.zip_posX_inj xmap ymap hx))
-        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n)
+        (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n) (team shape.numel)
     | none => TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap
 
 end NumLean.KernelLang.Host
