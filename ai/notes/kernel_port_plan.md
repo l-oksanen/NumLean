@@ -95,12 +95,24 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
   clause (6) of `Host.Compiled.store`, the schedules of the tuning table (format 2: `par` lines with two end points,
   a `machine` line), and the matrix product's tiles, packed tiles and panels on the pool from `gemm fast`'s floor.
   Later stages:
-  * **Stage 2**: the other independent kernels tagged `parallel := true` (gemv, ger, the updates, maps, copies,
-    scatter-add, the complex products), each dispatch choosing its team by `teamOf` from its schedule; the
-    per-element kernels get an **arithmetic intensity** counted from their IR (operations per byte loaded and stored
-    per work item, transcendentals weighted), by which the dispatch interpolates between the memory-bound end point
-    of `Host.Tuning.Sched` (a low thread cap: bandwidth) and the compute-bound one, and scales the floor by the cost
-    per element; the table format already has both end points per method and class.
+  * **Stage 2: done (branch `parallel-host`, 2026-11-27).** Cache affinity in the pool (a fixed range per
+    participant and the same worker per index: an update of 17-67 MB on 16 threads 3 times faster than with one
+    shared counter). `parallel := true` on the rows of the matrix-vector products (`gemvMat…`, `gemvCol32`,
+    `gemvChunkN4`), the element-wise families (`updN.*`, `scalN`, `scalS`, `gerN`, `gatherN`, `axpySelfN`,
+    `scatterRedN`, `cupdN.*`), the rank-one update (`gerRowsK`, `gerColsK`), the complex strips (`cgemmStrip…`,
+    `cgemvStrip…`), the maps and zips of `compile_map`, and the real action of `Complex64`. The team of a
+    memory-bound launch grows with its work (`Host.teamPer`: the floor of the memory-bound end point read as the
+    work per thread; `gemv fast` 65536 multiply-adds, `axpy fast` 32768 `Float64` / 65536 `Float32` entries); the
+    complex strips use `teamOf` with the compute-bound end point of `gemm fast`. A one-axis call that several
+    threads run takes the launch through its layout (the launches on the operands stay serial, out of line), and the
+    dispatch takes the compiled kernel when several threads run a call (`Host.parWorth`). Measured
+    (`kernel_host_benchmarks.md`, stage 2): 2.5-14 times from `10^5`-`10^6` entries on, `gemv` 2000 12-16 times,
+    nothing slower within 3 %. Left: the arithmetic intensity / cost per entry (a column-major update through two
+    axes is bound by its walk, not by memory: its share per thread should be in time), the tuner of these schedules
+    (`numleanTune` measures `gemm`'s only; the others are the defaults), the fork-join cost of the pool at 16 threads
+    (5-9 µs against 2 µs for OpenMP: compare-and-swap loops on the recruiting and entry words), and the launches not
+    on the pool: the complex gather (`runArrE`), the untiling of the strips, the complex products by rows or entries
+    (the fall-backs below a strip), `gemmBatch`, and the reductions (stage 4).
   * **Stage 3: done (branch `parallel-host`, 2026-11-26).** The matrix product by regime (`Host.TileCodes.parallel`:
     the entries `gemmPackPar`, a footprint of `B` in percent of the L3 cache of a domain, `Host.Par.l3Bytes`, and
     `gemmRowBlockPar`; serial products keep `gemmPack`, `gemmRowBlock`); the tuner measures the schedules of the
