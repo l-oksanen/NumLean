@@ -479,6 +479,13 @@ thread. Which numbers were measured, and where:
   `n x n` matrix): the fastest team had about 64 thousand multiply-adds per thread at both precisions (`n = 512`:
   team 4, 1.9 to 2.7 times one thread; `n = 1000`: 8 to 16, 4.5 to 5; `n = 2000`: 16, 8 to 10; `n = 4000`: 16,
   12 to 17 times while the matrix fits the L3 caches of 32 and 96 MB); below `n = 256` one thread.
+* `axpy fast`, memory-bound end point, read as the work per thread of **every element-wise kernel** (the updates,
+  copies, scatters and gathers through layouts, the rank-one update, the ordered scatter-add, the maps and zips, the
+  complex updates at half of it, the real action): `Float64` 32768 entries per thread, `Float32` 65536 (the same
+  bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s over the
+  pool, `ai/notes/kernel_host_benchmarks.md`, stage 2): the best team had 32 to 64 thousand entries per thread at
+  every size; at `Float32` 32768 made contiguous `axpy` and `scal` of `10^5` entries 18 to 33 percent slower than one
+  thread, 65536 keeps them on one thread.
 * The other end points: serial.
 
 **The regimes of the matrix product** (`Host.Ops.tiledAuto`; the entries, not the schedules, of `gemmPack`,
@@ -494,17 +501,17 @@ a machine whose L3 is small the panels pay early (on an i7-9750H, L3 12 MB, they
 at `f32` `2000`, `Benchmarks/Tuning/README.md`), so the default errs towards packing, which costs a few percent where it is not needed, and never packs where
 the footprint is below the cache. The blocks of `64` rows were the fastest at `3000` and `4000` at both
 precisions (one block: 2910 and 860 GFLOP/s at `4000`). The tuner measures all four per machine. -/
-def defaultSched (t : Table) : Table :=
+def defaultSched (t : Table) (elemPer : Nat) : Table :=
   ((t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
     { memory := ⟨262144, .count 4⟩ }).setSched .gemv .fast { memory := ⟨65536, .cores⟩ } |>.setSched .axpy .fast
-    { memory := ⟨32768, .cores⟩ }
+    { memory := ⟨elemPer, .cores⟩ }
 
 /-- **The default tables**: the measured thresholds of the real scalars (`Host.Tuning.thresholdsOne`,
 `thresholdsStrided`, `thresholdsMany`) and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`,
 `complexCutoffs64`). -/
 def Tables.default : Tables where
-  f32 := defaultSched (Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany)
-  f64 := defaultSched (Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany)
+  f32 := defaultSched (Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany) 65536
+  f64 := defaultSched (Table.ofThresholds thresholdsOne thresholdsStrided thresholdsMany) 32768
   c32 := Table.ofCutoffs complexCutoffs32
   c64 := Table.ofCutoffs complexCutoffs64
 

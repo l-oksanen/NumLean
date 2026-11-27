@@ -320,11 +320,12 @@ open Lean Meta in
 
 -- the default schedules: the tiles of the product on the performance cores from 2097152 multiply-adds, the panels on
 -- at most 4 threads from 262144 entries, the rows of a matrix 65536 multiply-adds per thread, the element-wise
--- updates 32768 entries per thread (stage 2), everything else serial
+-- updates 32768 entries per thread at `Float64`, 65536 at `Float32` (stage 2), everything else serial
 #guard Tuning.Tables.default.f64.schedOf .gemm .fast == { compute := ⟨2097152, .cores⟩ }
 #guard Tuning.Tables.default.f32.schedOf .gemmPack .fast == { memory := ⟨262144, .count 4⟩ }
 #guard Tuning.Tables.default.f64.schedOf .gemv .fast == { memory := ⟨65536, .cores⟩ }
-#guard Tuning.Tables.default.f32.schedOf .axpy .fast == { memory := ⟨32768, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .axpy .fast == { memory := ⟨65536, .cores⟩ }
+#guard Tuning.Tables.default.f64.schedOf .axpy .fast == { memory := ⟨32768, .cores⟩ }
 #guard Tuning.Tables.default.f32.schedOf .dot .fast == .serial
 #guard Tuning.Tables.default.c64.schedOf .gemm .fast == .serial
 -- the team words of `c/numlean_par.h`

@@ -1596,3 +1596,41 @@ session's Houdini, clangd, Chrome):
   17-67 MB 950-1100 GB/s. OpenMP's static schedule is still 1.5-2 times faster at 4-17 MB: its fork-join costs 1-2.5
   µs against the pool's 1.1-9 µs (an empty body, teams 2-16: the recruiting and the entry of the helpers are
   compare-and-swap loops on one word each), which at these sizes (3-10 µs per launch) is most of the time.
+
+### The kernels of stage 2 through the dispatch
+
+`hostTableBench 5 impl=auto` (what user code at `Float32`/`Float64` runs), `NUMLEAN_THREADS=1` against `16`, the
+load of other processes 3-4. Time per call in µs, one thread → 16 threads (the speedup):
+
+| op | layout | prec | `10^5` | `10^6` | `10^7` |
+|---|---|---|---|---|---|
+| `axpy` | contig | f64 | 10.6 → 4.2 (2.5) | 103 → 23 (4.5) | 4280 → 1387 (3.1) |
+| `axpy` | contig | f32 | 3.4 → 3.4 (1.0) | 56 → 15 (3.7) | 1869 → 137 (13.6) |
+| `axpy` | strided | f64 | 22.9 → 9.3 (2.5) | 379 → 42 (9.0) | 9336 → 6820 (1.4) |
+| `axpy` | colmajor | f64 | 59 → 28 (2.1) | 601 → 75 (8.0) | 7587 → 1774 (4.3) |
+| `axpySelf` | contig | f64 | 10.3 → 4.0 (2.6) | 103 → 23 (4.5) | 4419 → 1476 (3.0) |
+| `mul` | strided | f64 | 32.7 → 9.5 (3.4) | 440 → 47 (9.4) | 9355 → 6699 (1.4) |
+| `scal` | contig | f64 | 5.2 → 3.3 (1.6) | 57 → 22 (2.6) | 2925 → 246 (11.9) |
+| `scal` | strided | f32 | 10.4 → 5.5 (1.9) | 105 → 26 (4.1) | 3239 → 255 (12.7) |
+
+| op | layout | prec | `n = 288` | `1000` | `2000` |
+|---|---|---|---|---|---|
+| `gemv` | contig | f64 | 5.1 → 5.0 (1.0) | 55 → 12 (4.7) | 365 → 30 (12.3) |
+| `gemv` | colmajor | f64 | 31 → 33 (0.95) | 120 → 18 (6.7) | 1091 → 68 (16.2) |
+| `gemvNew` | strided | f64 | 24 → 25 (1.0) | 75 → 14 (5.3) | 683 → 43 (16.0) |
+| `ger` | contig | f64 | 6.5 → 4.8 (1.3) | 77 → 23 (3.4) | 555 → 70 (7.9) |
+| `ger` | strided | f64 | 17.9 → 10.3 (1.7) | 212 → 26 (8.0) | 1966 → 92 (21.4) |
+| `ger` | contig | f32 | 3.4 → 3.4 (1.0) | 39 → 14 (2.8) | 154 → 38 (4.1) |
+
+* Every size at or below `10^4` entries (`n ≤ 64` for the matrices) is unchanged within 3 %: one thread.
+* In DRAM (`10^7` `double`s, 160-240 MB per call) the gain falls to 1.4-3 times (the bandwidth of the machine);
+  where the data stays in the 128 MB of L3 (`Float32`, or `scal`'s one vector) it is 10-14 times.
+* The first defaults (32768 entries per thread at both precisions) made contiguous `Float32` `axpy`/`scal` of `10^5`
+  entries 18-33 % slower than one thread and `ger` of `288 x 288` (column-major) 24 %: `Float32` now has 65536
+  entries per thread (the same bytes as `Float64`), and they run on one thread again. The column-major updates
+  through two axes spend about 0.6 ns per entry walking the layout (not bound by memory): 65536 entries per thread
+  is too much for them (`Float32` `10^5`: 2.1 times with 32768, 1.0 with 65536). A share per thread in time rather than
+  entries (the cost per entry of the kernel) is left for later.
+* The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
+  whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
+  is 480 µs, the compiled kernel on 16 threads 41-47.
