@@ -32,8 +32,9 @@ theorem axpyP_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (x
   split
   · split
     · rfl
-    · next he' =>
-      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
+    · next he =>
+      split
+      · rfl
       unfold axpy update
       simp only [he, ↓reduceDIte]
       unfold updateWith Family.runInPlaceS
@@ -51,8 +52,9 @@ theorem scalP_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xma
   split
   · split
     · rfl
-    · next he' =>
-      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
+    · next he =>
+      split
+      · rfl
       unfold scal
       simp only [he, ↓reduceDIte]
       unfold scalWith Family.runInPlaceS
@@ -70,8 +72,9 @@ theorem mulP_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Lay
   split
   · split
     · rfl
-    · next he' =>
-      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
+    · next he =>
+      split
+      · rfl
       unfold mul update
       simp only [he, ↓reduceDIte]
       unfold updateWith Family.runInPlaceS
@@ -90,8 +93,10 @@ theorem axpySelfP_eq [Direct R] (F : Family (fun r => (axpySelfN r).toKernel) R)
   split
   · split
     · exact Lemmas.axpySelf_eq F a data _ _ _ _
-    · next he' =>
-      have he : ¬ _ = 1 := fun h => he' (Or.inl h)
+    · next he =>
+      split
+      · unfold axpySelfPar
+        exact Lemmas.axpySelf_eq F a data _ _ _ _
       refine Eq.trans ?_ (Lemmas.axpySelf_eq F a data _ _ _ _ (team := 1))
       unfold axpySelf
       simp only [he, ↓reduceDIte]

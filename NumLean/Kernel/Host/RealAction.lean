@@ -4,6 +4,10 @@ public import NumLean.Interface.Host.Internal.Complex64.RealAction
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Host.Lib.RealAction
 public import NumLean.Kernel.Host.Tuning.Built
+public import NumLean.Kernel.Host.Lib.RealActionLemmas
+public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.Par
+public import NumLean.Kernel.Host.Codes
 
 /-!
 # The real action on `Complex64` tensors by compiled kernels
@@ -47,14 +51,41 @@ variable {X : Type u} {I : Type v} {nX nI : Nat}
 @[inline] def ofElems (c : Tensor Complex64 (Fin (nI * nX))) : Tensor X I :=
   { data := c.data, size_data := by rw [c.size_data, Nat.mul_one] }
 
+/-- **The team word of a launch of the real action on `m` scalars**: `Host.teamPer` with the memory-bound end
+point of the schedule `axpy fast` of `Float64` and the threads of this process. -/
+@[inline] def realTeam (m : Nat) : Nat :=
+  KernelLang.Host.teamPer (KernelLang.Host.Tuning.current.f64.schedOf .axpy .fast).memory.floor
+    (KernelLang.Host.Tuning.current.f64.schedOf .axpy .fast).memory.max.word (KernelLang.Host.Par.cap ()).toNat m
+
+/-- `y := a * y` on `m` scalars by `scalFlatS` on the team `realTeam m`: a function of its own, not inlined, so
+that the hot path of a small call builds nothing for it (`Tests/Kernel/Host/CallerIR.lean`). -/
+@[noinline] def scalFlatPar (a : Float64) {m : Nat} (y : Float64^[m]) : Float64^[m] :=
+  scalFlatS.runInPlaceHost scalFlatS.host64 (a, ()) (AnyBuf.ofTensor y, ()) (m : Grid) .here
+    (KernelLang.Lemmas.scalFlatS_independent a _ _ _) (KernelLang.Lemmas.scalFlatS_inPlace a _ _ _) (realTeam m)
+
+/-- `y := y + a * x` on `m` scalars by `axpyFlatS` on the team `realTeam m`, as `scalFlatPar`. -/
+@[noinline] def axpyFlatPar (a : Float64) {m : Nat} (y x : Float64^[m]) : Float64^[m] :=
+  axpyFlatS.runInPlaceHost axpyFlatS.host64 (a, ()) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) (m : Grid) .here
+    (KernelLang.Lemmas.axpyFlatS_independent a _ _ _ _) (KernelLang.Lemmas.axpyFlatS_inPlace a _ _ _ _) (realTeam m)
+
+/-- **`y := a * y` on `m` scalars by `scalFlatS`**: the launch on the operands (`scalFlatS.launchIn64`, the calling
+thread), or, when several threads would run it (`realTeam`), the launch through `Host.Code.runInPlace` on that
+team. The same tensor (`Complex64.Lemmas.scalFlatAuto_eq`). -/
+@[inline] def scalFlatAuto (a : Float64) {m : Nat} (y : Float64^[m]) : Float64^[m] :=
+  if 1 < realTeam m then scalFlatPar a y else scalFlatS.launchIn64 a y m
+
+/-- **`y := y + a * x` on `m` scalars by `axpyFlatS`**, as `scalFlatAuto` (`Complex64.Lemmas.axpyFlatAuto_eq`). -/
+@[inline] def axpyFlatAuto (a : Float64) {m : Nat} (y x : Float64^[m]) : Float64^[m] :=
+  if 1 < realTeam m then axpyFlatPar a y x else axpyFlatS.launchIn64 a y x m
+
 /-- `realScal` by the kernel `scalFlatS`, in place on the flat storage of `x` (`Cx.flatPairs`). -/
 @[inline] def realScalK (a : Float64) (x : Tensor X I) : Tensor X I :=
-  ofElems (Cx.ofFlatPairs (scalFlatS.launchIn64 a (Cx.flatPairs (R := Float64) (elems x)) (nI * nX * 2)))
+  ofElems (Cx.ofFlatPairs (scalFlatAuto a (Cx.flatPairs (R := Float64) (elems x))))
 
 /-- `realAxpy` by the kernel `axpyFlatS`, in place on the flat storage of `y` (`Cx.flatPairs`). -/
 @[inline] def realAxpyK (a : Float64) (x y : Tensor X I) : Tensor X I :=
-  ofElems (Cx.ofFlatPairs (axpyFlatS.launchIn64 a (Cx.flatPairs (R := Float64) (elems y))
-    (Cx.flatPairs (R := Float64) (elems x)) (nI * nX * 2)))
+  ofElems (Cx.ofFlatPairs (axpyFlatAuto a (Cx.flatPairs (R := Float64) (elems y))
+    (Cx.flatPairs (R := Float64) (elems x))))
 
 /-- **The code of `realScal`**: NumLean's loop below the floor of the key `realScal` of the table `c64` of the
 tuning of this build (by default 20 complex elements: measured, the kernel is faster than NumLean's loop from 20

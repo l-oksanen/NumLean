@@ -88,7 +88,8 @@ def atSize (n : Nat) : IO Unit := do
 
 /-- The test program. -/
 def run : IO Unit := do
-  for n in List.range 71 ++ [1000, 4097] do
+  -- 100003 and 1000003 complex entries run on several threads (`Complex64.realTeam`)
+  for n in List.range 71 ++ [1000, 4097, 100003, 1000003] do
     atSize n
   -- a tensor of pairs of complex scalars: the flat storage has `4 n` doubles
   let x : Tensor (Complex64 × Complex64) (Fin 9) := Tensor.ofFn fun i => (⟨rand 3 i.val, 1⟩, ⟨-2, rand 4 i.val⟩)

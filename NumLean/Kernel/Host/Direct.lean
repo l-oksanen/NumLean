@@ -100,13 +100,39 @@ namespace Ops
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] {q : Rank} {shape : Shape q}
 
+/-! The calls that several threads run take the launch through the layout in a function of its own, not inlined
+(`axpyPar`, …): the hot path of a small call (the launch on the operands) builds nothing for them
+(`Tests/Kernel/Host/CallerIR.lean`). -/
+
+/-- `Host.Ops.axpy` on the team of `L`, as a call. -/
+@[specialize, noinline] def axpyPar (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
+  axpy L a xs xmap ys ymap hymap
+
+/-- `Host.Ops.scal` on the team of `L`, as a call. -/
+@[specialize, noinline] def scalPar (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (hx : xmap.Injective) : R^[n] :=
+  scal L a xs xmap hx
+
+/-- `Host.Ops.mul` on the team of `L`, as a call. -/
+@[specialize, noinline] def mulPar (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
+    (ys : R^[m]) (ymap : Layout shape h(m)) (hy : ymap.Injective) : R^[m] :=
+  mul L xs xmap ys ymap hy
+
+/-- `Host.Ops.axpySelf` on the team `t`, as a call. -/
+@[specialize, noinline] def axpySelfPar (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R)
+    (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
+    (h : Disjoint srcMap.range dstMap.range) (t : Nat) : R^[n] :=
+  axpySelf F a data srcMap dstMap hd h t
+
 /-- `Host.Ops.axpy` by the launch on the operands for a shape of one axis: **`y := a x + y` through two
 layouts**, in place. -/
 @[specialize] def axpyP [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
-    if e = 1 ∨ 1 < L.team e then axpy L a xs xmap ys ymap hymap
+    if e = 1 then axpy L a xs xmap ys ymap hymap
+    else if 1 < L.team e then axpyPar L a xs xmap ys ymap hymap
     else Direct.axpy1 Rt a (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap) ys xs e
   | _, _, xmap, ymap, hymap => axpy L a xs xmap ys ymap hymap
 
@@ -115,7 +141,8 @@ layouts**, in place. -/
     (hx : xmap.Injective) : R^[n] :=
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>
-    if e = 1 ∨ 1 < L.team e then scal L a xs xmap hx
+    if e = 1 then scal L a xs xmap hx
+    else if 1 < L.team e then scalPar L a xs xmap hx
     else Direct.scal1 Rt a (Layout.offZ xmap) (Layout.leafStride xmap) xs e
   | _, _, xmap, hx => scal L a xs xmap hx
 
@@ -125,7 +152,8 @@ layouts**, in place. -/
     (ymap : Layout shape h(m)) (hy : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hy with
   | _, .leaf e, xmap, ymap, hy =>
-    if e = 1 ∨ 1 < L.team e then mul L xs xmap ys ymap hy
+    if e = 1 then mul L xs xmap ys ymap hy
+    else if 1 < L.team e then mulPar L xs xmap ys ymap hy
     else Direct.mul1 Rt 0 (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap) ys xs e
   | _, _, xmap, ymap, hy => mul L xs xmap ys ymap hy
 
@@ -136,7 +164,8 @@ layouts**, in place. -/
     (h : Disjoint srcMap.range dstMap.range) (team : Nat → Nat := fun _ => 1) : R^[n] :=
   match q, shape, srcMap, dstMap, hd, h with
   | _, .leaf e, srcMap, dstMap, hd, h =>
-    if e = 1 ∨ 1 < team e then axpySelf F a data srcMap dstMap hd h (team e)
+    if e = 1 then axpySelf F a data srcMap dstMap hd h
+    else if 1 < team e then axpySelfPar F a data srcMap dstMap hd h (team e)
     else Direct.axpySelf1 Rt a (Layout.offZ srcMap) (Layout.leafStride srcMap) (Layout.offZ dstMap) (Layout.leafStride dstMap) data e
   | _, shape, srcMap, dstMap, hd, h => axpySelf F a data srcMap dstMap hd h (team shape.numel)
 
