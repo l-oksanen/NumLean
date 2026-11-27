@@ -88,9 +88,9 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- The compiled launch of the rows on a buffer is the launch of the kernel, for integers given by any equal
 function. -/
 theorem Lemmas.gemvRunB_eq (C : ChunkCodes R) {an : Nat} (A : R^[an]) (gx : AnyBuf R .real) (r K G : Nat)
-    (f g : Nat → Int) (hfg : f = g) (zero : R^[G]) :
+    (f g : Nat → Int) (hfg : f = g) (zero : R^[G]) {team : Nat} :
     C.gemvChunkN4.run r ((K : Int), Env.ints f _) (AnyBuf.ofTensor A, (gx, ())) [G] zero
-        (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G)
+        (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G) team
       = (gemvChunkN4 r).run ((K : Int), Env.ints g _) (AnyBuf.ofTensor A, (gx, ())) [G] zero
         (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ G G) := by
   subst hfg
@@ -101,8 +101,8 @@ lanes of a row read the entries below the number of columns only. -/
 theorem Lemmas.gemvRowsByChunksBuf_eq (C : ChunkCodes R) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (gx : AnyBuf R .real) (zero : R^[rows.numel])
     (hgx : ∀ e : Nat, e < cols.numel →
-      gx.view.read (e : Int) = (AnyBuf.ofTensor (Layout.gather x xmap)).view.read (e : Int)) :
-    gemvRowsByChunksBuf C A amap gx zero = KernelLang.Ops.gemvRowsByChunks A amap x xmap zero := by
+      gx.view.read (e : Int) = (AnyBuf.ofTensor (Layout.gather x xmap)).view.read (e : Int)) {team : Nat} :
+    gemvRowsByChunksBuf C A amap gx zero team = KernelLang.Ops.gemvRowsByChunks A amap x xmap zero := by
   unfold gemvRowsByChunksBuf
   rw [Lemmas.gemvRunB_eq C A gx _ _ _ _ _
     ((Host.Lemmas.getD_axesIntsArr _ _).trans (Host.Lemmas.ints1_eq amap)) zero]
