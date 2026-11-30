@@ -101,7 +101,10 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
   `LawfulRoundingROps` that small integers cast exactly. Merged with the parallel host kernels (2026-11-30): every
   launch of `Host.Compiled` but `runAtIn` is one `Compiled.launch`, whose type carries `store`'s clauses (4) (in
   place), (6) (the launch obligation) and (7) (the team word only for an independent launch); `runPre` and
-  `runInPlacePre` take a team word like `run` and `runInPlace`, at `Compiled`, `Code` and `Family`.
+  `runInPlacePre` take a team word like `run` and `runInPlace`, at `Compiled`, `Code` and `Family`. Then: the
+  fresh-output launch with the proof, `Code.runNewPre`, `Family.runNewPre` (`Host/Fresh.lean`, on uninitialised
+  memory like `runNew`; its obligation is `Kernel.Lemmas.evalTensor_init_irrel`), and the `…Pre_eq_run`/
+  `…Pre_eq_runInPlace` lemmas of `Code` and `Family`.
 * **Parallel host kernels: stage 1 done (branch `par`, 2026-11-24).** The pool `c/numlean_par.c` (fork-join,
   launch slots with generations, a budget of threads, futex parking, `pthread_atfork`, topology from sysfs with an
   injectable root for tests), `@[kernel_extern (parallel := true)]` (a driver per text and an exported body of a

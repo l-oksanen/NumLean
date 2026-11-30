@@ -38,6 +38,7 @@ In the namespace `Kernel.Lemmas`:
   `runNew_eq`, `runAllNew_eq`; `getElem_run_of_store`, `getElem_runAll`, `run_eq_runAll`;
 * for the launch into fresh outputs: `runNew_eq_run`, `runAllNew_eq_runAll` (it is the launch from zeros),
   `runNewCovered_eq_runNew` (the launch with the proof that it stores entirely is that launch),
+  `evalTensor_init_irrel` (the reference of a launch that stores entirely does not depend on the initial contents),
   `getElem_runNew_of_store`, `getElem_runAllNew`, `run_eq_runNew_of_covers` (a launch that stores to every
   location does not depend on the initial contents).
 
@@ -387,6 +388,21 @@ theorem OutDecl.Lemmas.ofFresh_evalFrom (k : Kernel) (params : Env R k.sig.param
       (OutDecl.outs ins (List.map OutDecl.fresh _) (OutDecl.freshInits ts)))) = _
     rw [OutDecl.Lemmas.ofFresh_evalFrom k params ins gdims (j0 + 1) ts]
     rfl
+
+/-- **The reference does not depend on the initial contents when the launch stores to every location** of its
+output (`hc`): every entry is the value of the store that goes there. -/
+theorem Kernel.Lemmas.evalTensor_init_irrel (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (a b : Tensor R (Fin m))
+    (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
+    k.evalTensor params ins gdims a = k.evalTensor params ins gdims b := by
+  ext d
+  obtain ⟨x, hx⟩ := hc d
+  have hd : (0 : Int) ≤ d.val ∧ (d.val : Int) < (m : Int) :=
+    ⟨Int.natCast_nonneg _, by exact_mod_cast d.isLt⟩
+  rw [getElem_evalTensor, getElem_evalTensor]
+  exact (Stores.Lemmas.run_eq_writer (independent_out h) _ hx hd).trans
+    (Stores.Lemmas.run_eq_writer (independent_out h) _ hx hd).symm
 
 /-! ### The laws of the launches -/
 
