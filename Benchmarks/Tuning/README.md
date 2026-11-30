@@ -24,7 +24,7 @@ Benchmarks/Tuning/collect.sh            # at most 15 minutes; CORE=5 to pin to a
 
 It writes `Benchmarks/Tuning/machines/<cpu>/` (the name is the CPU model as the tuner finds it). Commit that folder
 and open a pull request. Nothing is written into your cache (`~/.cache/numlean`); to use the table yourself copy
-`tuning-v1.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v1.txt`) and build with `NUMLEAN_TUNING_HOST=native`,
+`tuning-v2.txt` there (`~/.cache/numlean/host/<cpu>/tuning-v2.txt`) and build with `NUMLEAN_TUNING_HOST=native`,
 or build with `NUMLEAN_TUNING_HOST` set to the file. collect.sh builds the benchmark twice (the default and the
 tuned table) and leaves the checkout built with the tuned one: the next `lake build` without the variable rebuilds
 the default.
@@ -35,8 +35,22 @@ threads each); `info.md` says which kind of core the run was pinned to. The tabl
 that runs on an efficiency core runs slower kernels and loops alike, so the table of the performance cores is the
 one to measure.
 
-Close the browser and stop builds first: the run is pinned to one core but a busy machine still shares caches,
-memory bandwidth and the turbo budget. `info.md` records the load average at the start and the end.
+**One thread and several.** The tables of the generic loops against the compiled kernels are single-thread tables:
+the tuner measures them in a child process that it pins to one core itself (`CORE`, passed as `NUMLEAN_TUNE_CORE`)
+with `NUMLEAN_THREADS=1`, and `table-*.txt` are pinned the same way. **The schedules of the matrix product** (the
+`par` lines of `gemm fast` and `gemmPack fast`: from which work its tiles and panels run on several threads, and on
+how many) and its **parallel regime** (`gemmPackPar`: from which footprint of `B`, in percent of the L3 cache of a
+domain, a product on several threads packs `B`; `gemmRowBlockPar`: its blocks of rows of tiles) are measured by the
+tuner itself, unpinned, on the teams 1, 2, 4, half and all of the performance cores (`Tools/Tune/Host.lean`, the
+parallel phase); `par-default.txt` and `par-tuned.txt` are the product on several threads with the default and the
+tuned tables (`hostParBench`, unpinned), `summary.md` puts them side by side.
+
+Close the browser and stop builds first: the tables of one thread are pinned to one core but a busy machine still
+shares caches, memory bandwidth and the turbo budget, and the measurements of several threads need the whole
+machine. The tuner waits up to a minute for a load average of at most 2 (`NUMLEAN_TUNE_MAX_LOAD`) and stops when it
+stays higher; while it measures on several threads it counts the CPUs other processes keep busy, and when they are
+more than one (`NUMLEAN_TUNE_MAX_OTHERS`) twice in a row it writes no schedules (a comment in the file says why; the
+default ones stay). `info.md` records the load average at the start and the end.
 
 ## The time budget
 
@@ -49,12 +63,15 @@ tables say which:
   size predicts longer than the cap, by its time per unit of work (entries; `n ^ 2`; `n ^ 3`)
   (`hostTableBench maxcall=MS`). The tuner gets a quarter of the cap (`NUMLEAN_TUNE_MAX_CALL_MS`): its vectors,
   matrices, `gemmPack` sizes and the `gemmRowBlock` measurement stop the same way, and the breakpoints are chosen
-  over the sizes it measured (the entries it could not measure keep their default).
+  over the sizes it measured (the entries it could not measure keep their default); so do the sizes of its parallel
+  phase (the schedules: some seconds on a desktop of 16 cores, the largest products of `gemmPackPar`, four times the
+  L3 cache of a domain, the longest).
 * **Fewer repetitions for slow calls**: a call of more than 1 s is measured twice, of more than 5 s once.
 * **A share per operation**: after the builds and the tuner, each of the 11 operations gets an equal share of what
-  is left (a fifteenth of the budget is kept for OpenBLAS), three quarters for the pass with the default tables and
-  the rest for the tuned one (`hostTableBench deadline=S`); at least 5 s per operation. OpenBLAS runs under
-  `timeout` with what is left (the rows it printed are kept).
+  is left (a fifteenth of the budget is kept for OpenBLAS and a tenth for the product on several threads), three
+  quarters for the pass with the default tables and the rest for the tuned one (`hostTableBench deadline=S`); at
+  least 5 s per operation. The product on several threads (`par-*.txt`) runs under `timeout` with its tenth (at least
+  60 s), OpenBLAS with what is left (the rows they printed are kept).
 
 A row that is cut is the line `op layout prec n impl -` followed by `# skipped op layout prec n impl: reason`
 (`call-cap (predicted … ms > … ms)` or `budget`); `summary.md` shows it as `cut` and lists every cut row in its last
@@ -65,12 +82,13 @@ and the number of rows cut. The data of the machines collected before the budget
 
 | file | what |
 |---|---|
-| `info.md` | CPU, vector flags, caches, which kernel builds ran (AVX-512 or not), OS, governor, Lean and compiler, flags, OpenBLAS, load, commit |
-| `tuning-v1.txt` | the table the tuner wrote |
-| `tune-raw.txt` | every measurement of the tuner: `prec op class work generic_ns compiled_ns` |
+| `info.md` | CPU, vector flags, caches, the topology the pool of threads sees (`numleanTune --describe`: allowed CPUs, cores, SMT, L3 domains, NUMA, quota), which kernel builds ran (AVX-512 or not), OS, governor, Lean and compiler, flags, OpenBLAS, load, commit |
+| `tuning-v2.txt` | the table the tuner wrote (format 2, with the line `machine …`; the collections before 2026-11-24 have `tuning-v1.txt`, format 1, which the build and the scripts still read) |
+| `tune-raw.txt` | every measurement of the tuner: `prec op class work generic_ns compiled_ns`; the parallel phase `prec par <kind> <n> <team> <ns>` |
 | `table-default.txt` | `hostTableBench`: `generic`, `compiled` and `auto` with the default table |
 | `table-tuned.txt` | `hostTableBench`: `auto` with the tuned table |
 | `table-openblas.txt` | `TableOpenBLAS.c`: OpenBLAS, one thread, the same sizes and layouts |
+| `par-default.txt`, `par-tuned.txt` | `hostParBench`: the matrix product on several threads (GFLOP/s), unpinned: the unpacked tiles on the teams 1 to 16, the packed ones on 16 and the dispatch with the default tables; the dispatch with the tuned tables |
 | `summary.md` | `compare.py summary`: the sections below |
 
 The lines of the `table-*.txt` files are `op layout prec n impl ns` (`Benchmarks/Kernel/Host/TableBench.lean` says

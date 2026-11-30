@@ -47,6 +47,16 @@ code of `Codegen/` (that the text is not compiled with `-ffast-math` or `-ffinit
 `Dialect.hostGuards`) is spelled with the digraph `%:`. A buffer of `int` is read as 32-bit signed integers (`Kernel.toHostC` with its default
 storage).
 
+**A parallel kernel** (`@[kernel_extern (parallel := true)]`): the text of the inline `extern` is the driver
+`Host.driverText` instead, whose last argument is the team word: the same prologue, then the values of the C
+variables of the launch copied into a context array and the groups handed to the pool of threads
+(`Host.parLaunchText`, `c/numlean_par.c`), by calls of a second function per text, the body
+(`Host.bodyText`): the inline `extern` of a Lean function `USize → USize → USize → UInt8` (the context, the first
+and the end of a range of groups), which copies the variables back from the context and runs the groups of the
+range (`Kernel.toHostCRange`). A C function cannot be defined inside the statement expression of another, so the
+body is a function that Lean emits, exported under a C name of its own (`Host.Attr.bodySymbol`), and the driver
+takes its address.
+
 **A second build for wider vectors.** `Host.pushTarget t` and `Host.popTarget` are the texts of two expressions
 that switch a target attribute of the C compiler on and off for the functions defined between them
 (`#pragma clang attribute push/pop`, spelled `_Pragma(…)`: an inline `extern` cannot contain `#`).
@@ -173,6 +183,56 @@ def externText (k : Kernel) (p : Prec) (w : IntW) : String :=
   s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
   String.join ((bindings x k.launchSig.args (headArgs + 1)).map (· ++ "\n")) ++
   k.toHostC p w ++ "hk_o;\n})"
+
+/-- The C declaration of the pool's entry point (`c/numlean_par.h`), in the block that calls it: an inline
+`extern` cannot `#include` the header. -/
+def parForDecl : String :=
+  "extern void numlean_par_for(size_t, uint8_t (*)(size_t, size_t, size_t), size_t, size_t);"
+
+/-- **The launch of a parallel kernel on the pool**, after the C variables of the arguments of the launch are
+declared (`Kernel.launchSig k`): their values copied into a context array on the stack, one `uint64_t` each
+(`__builtin_memcpy`, the bits of a pointer, an integer or a scalar), then `body(ctx, 0, ng)` when the team word
+`team` (a C expression) is at most `1`, else `numlean_par_for(ng, body, ctx, team)` (`c/numlean_par.c`), which runs
+the groups `0, …, ng - 1` by calls of `body` (a C function of the type `numlean_par_body`, `Host.bodyText`) on ranges
+of them and returns when all have run. -/
+def parLaunchText (k : Kernel) (body team : String) : String :=
+  let sig := k.launchSig.args
+  s!"uint64_t hk_ctx[{sig.length}];\n" ++
+  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
+  s!"\{ {parForDecl} extern uint8_t {body}(size_t, size_t, size_t); size_t hk_team = (size_t){team};\n" ++
+  s!"  if (hk_team <= 1) {body}((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
+  s!"  else numlean_par_for((size_t){Codegen.groupsName}, &{body}, (size_t)hk_ctx, hk_team); }\n"
+
+/-- **The text of the inline `extern` of a parallel kernel** (`@[kernel_extern (parallel := true)]`): the
+driver. The same arguments as `Host.externText` and one more after them, the team word (`#n`, `n` the number of
+the arguments of `externText` plus one); the same prologue (the tuple of the inputs released, the output made
+exclusive, one C variable per argument of the launch); then `Host.parLaunchText` with the function `body` (the C
+name of the compiled body, `Host.bodyText`): the groups on the pool, or on the calling thread for a team word of at
+most `1`. The value is the output buffer. -/
+def driverText (k : Kernel) (p : Prec) (w : IntW) (body : String) : String :=
+  let x : PrintCfg := { d := .hostC, prec := p, w := w }
+  "({\n" ++
+  s!"lean_dec({hole 6}); " ++
+  s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
+  s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
+  String.join ((bindings x k.launchSig.args (headArgs + 1)).map (· ++ "\n")) ++
+  parLaunchText k body (hole (headArgs + (args k).length + 1)) ++
+  "hk_o;\n})"
+
+/-- **The text of the body of a parallel kernel**: the inline `extern` of the function that runs the groups `lo,
+…, hi - 1` of a launch (`Kernel.toHostCRange`), whose three arguments are the address of the driver's context
+array (`#1`), `lo` (`#2`) and `hi` (`#3`). It declares one C variable per argument of the launch, as the driver
+does, and copies its value back from the context; its value is `0` (an `UInt8`). `istore`: the storage of the
+buffers of integers (`Ins.istore`; the default of the library's texts). -/
+def bodyText (k : Kernel) (p : Prec) (w : IntW) (istore : List (Nat × Bool) := []) : String :=
+  let x : PrintCfg := { d := .hostC, prec := p, w := w }
+  let sig := (k.launchSig istore).args
+  "({\n" ++
+  s!"const uint64_t* hk_ctx = (const uint64_t*){hole 1}; size_t {Codegen.rangeLoName} = {hole 2}; " ++
+  s!"size_t {Codegen.rangeHiName} = {hole 3};\n" ++
+  String.join (sig.zipIdx.map fun (a, i) =>
+    s!"{C.Param.print x { ty := a.ty, name := a.name }}; __builtin_memcpy(&{a.name}, &hk_ctx[{i}], sizeof {a.name});\n") ++
+  k.toHostCRange p w istore ++ "(uint8_t)0;\n})"
 
 /-- The number of occurrences of `#` in a text. -/
 def holes (s : String) : Nat := (s.toList.filter (· == '#')).length

@@ -29,22 +29,22 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- The compiled launch by rows is `Ops.gerRowsMat`. -/
 theorem Lemmas.gerRowsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
-    gerRowsMat G alpha x xmap y ymap A amap ha = KernelLang.Ops.gerRowsMat alpha x xmap y ymap A amap ha :=
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) {team : Nat} :
+    gerRowsMat G alpha x xmap y ymap A amap ha team = KernelLang.Ops.gerRowsMat alpha x xmap y ymap A amap ha :=
   StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
 /-- The compiled launch by columns is `Ops.gerColsMat`. -/
 theorem Lemmas.gerColsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
-    gerColsMat G alpha x xmap y ymap A amap ha = KernelLang.Ops.gerColsMat alpha x xmap y ymap A amap ha :=
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) {team : Nat} :
+    gerColsMat G alpha x xmap y ymap A amap ha team = KernelLang.Ops.gerColsMat alpha x xmap y ymap A amap ha :=
   StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
 /-- The compiled launch of a matrix is `Ops.gerByRowsMat`. -/
 theorem Lemmas.gerByRowsMat_eq (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
-    gerByRowsMat G alpha x xmap y ymap A amap ha = KernelLang.Ops.gerByRowsMat alpha x xmap y ymap A amap ha := by
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) {team : Nat} :
+    gerByRowsMat G alpha x xmap y ymap A amap ha team = KernelLang.Ops.gerByRowsMat alpha x xmap y ymap A amap ha := by
   unfold gerByRowsMat KernelLang.Ops.gerByRowsMat
   rw [Lemmas.gerRowsMat_eq, Lemmas.gerColsMat_eq]
 

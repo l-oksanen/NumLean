@@ -28,7 +28,7 @@ settings cannot be imported together without rebuilding one of them (the constru
 `Certified/TuningFalse.lean`, does not build: `Tests/Kernel/Host/tuning-build.sh`).
 
 **How to change the table.** Build with the setting: `NUMLEAN_TUNING_HOST=native lake build` (the file of this CPU
-that `lake exe numleanTune host` wrote into the cache of the user), `NUMLEAN_TUNING_HOST=/path/tuning-v1.txt lake
+that `lake exe numleanTune host` wrote into the cache of the user), `NUMLEAN_TUNING_HOST=/path/tuning-v2.txt lake
 build`, or a directory of such files. Every later `lake build` reads the setting again: a build without the
 variable goes back to the default tables (and rebuilds).
 -/
@@ -39,14 +39,35 @@ namespace NumLean.KernelLang.Host.Tuning
 
 open Lean Elab Term
 
-/-- The term of a table: its two arrays, as constructors and numerals. -/
+/-- The term of a team: a constructor and numerals. -/
+meta instance : ToExpr ParMax where
+  toExpr
+    | .count n => mkApp (mkConst ``ParMax.count) (toExpr n)
+    | .cores => mkConst ``ParMax.cores
+    | .l3 => mkConst ``ParMax.l3
+    | .all => mkConst ``ParMax.all
+    | .perL3 k => mkApp (mkConst ``ParMax.perL3) (toExpr k)
+  toTypeExpr := mkConst ``ParMax
+
+/-- The term of an end point of a schedule. -/
+meta instance : ToExpr ParPoint where
+  toExpr p := mkApp2 (mkConst ``ParPoint.mk) (toExpr p.floor) (toExpr p.max)
+  toTypeExpr := mkConst ``ParPoint
+
+/-- The term of a schedule. -/
+meta instance : ToExpr Sched where
+  toExpr sc := mkApp2 (mkConst ``Sched.mk) (toExpr sc.compute) (toExpr sc.memory)
+  toTypeExpr := mkConst ``Sched
+
+/-- The term of a table: its three arrays, as constructors and numerals. -/
 meta instance : ToExpr Table where
-  toExpr t := mkApp2 (mkConst ``Table.mk) (toExpr t.entries) (toExpr t.floors)
+  toExpr t := mkApp3 (mkConst ``Table.mk) (toExpr t.entries) (toExpr t.floors) (toExpr t.sched)
   toTypeExpr := mkConst ``Table
 
-/-- The term of the tables of the four scalars. -/
+/-- The term of the tables of the four scalars and the machine they were tuned on. -/
 meta instance : ToExpr Tables where
-  toExpr t := mkApp4 (mkConst ``Tables.mk) (toExpr t.f32) (toExpr t.f64) (toExpr t.c32) (toExpr t.c64)
+  toExpr t := mkApp5 (mkConst ``Tables.mk) (toExpr t.f32) (toExpr t.f64) (toExpr t.c32) (toExpr t.c64)
+    (toExpr t.machine)
   toTypeExpr := mkConst ``Tables
 
 /-- `host_tuning_built_text%`: the built file of the backend `host`, as a string literal. -/

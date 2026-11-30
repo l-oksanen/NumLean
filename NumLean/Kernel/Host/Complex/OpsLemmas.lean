@@ -140,8 +140,8 @@ theorem Lemmas.cupdRun_eq (L : CxCodes R) (op : Cx.Op) (r : Nat) (a : SmallTenso
     (h' : (cupdN op r).Independent (R := R) (a, p')
       (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2))
     (hs' : (cupdN op r).InPlace (R := R) (a, p')
-      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2) 0) :
-    (L.cupdN op).runInPlaceS r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h hs
+      (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2) 0) {team : Nat} :
+    (L.cupdN op).runInPlaceS r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h hs team
       = (cupdN op r).runInPlace (a, p') (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h' hs'
           (K := cupdN.built op r) := by
   subst hp

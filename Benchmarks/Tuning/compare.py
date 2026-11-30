@@ -6,7 +6,8 @@
   python3 -I Benchmarks/Tuning/compare.py rules RAW       # the breakpoint rules on the raw measurements of a tuner run
 
 `summary` reads `DIR/table-default.txt` (`generic`, `compiled`, `auto` with the default tables), `DIR/table-tuned.txt`
-(`auto` with the tuned tables) and `DIR/table-openblas.txt` when it exists: lines `op layout prec n impl ns` of
+(`auto` with the tuned tables) and `DIR/table-openblas.txt` when it exists (and `DIR/par-default.txt`,
+`DIR/par-tuned.txt`, the matrix product on several threads, `hostParBench`): lines `op layout prec n impl ns` of
 `Benchmarks/Kernel/Host/TableBench.lean` and `TableOpenBLAS.c`. For every row the **best** is the faster of `generic`
 and `compiled`, what a perfect table would choose; the **loss** of a table is `auto / best`. Standard library only.
 """
@@ -244,6 +245,7 @@ def summary(d):
         w("| " + " | ".join([k[0], k[1], k[2], str(k[3])] +
                             [cell(k, x) for x in ("generic", "compiled", "auto", "tuned", "openblas")]) + " |")
     w("")
+    out.extend(par_section(d))
     w("## Rows cut by the time budget\n")
     if not cut:
         w("None: every row was measured.")
@@ -257,10 +259,55 @@ def summary(d):
     return "\n".join(out) + "\n"
 
 
+def read_par(path):
+    """The lines `gemm <prec> <variant> n=<n> team=<word> [mb=<m>] <GFLOP/s> GFLOP/s (...)` of `hostParBench`."""
+    data = {}
+    if not os.path.exists(path):
+        return data
+    with open(path) as f:
+        for line in f:
+            ws = line.split()
+            if len(ws) < 6 or ws[0] != "gemm" or "GFLOP/s" not in ws:
+                continue
+            i = ws.index("GFLOP/s")
+            try:
+                data[(ws[1], ws[2], int(ws[3][2:]), ws[4][5:])] = float(ws[i - 1])
+            except ValueError:
+                pass
+    return data
+
+
+def par_section(d):
+    """The matrix product on several threads (`par-default.txt`, `par-tuned.txt`): GFLOP/s."""
+    dflt = read_par(os.path.join(d, "par-default.txt"))
+    tuned = read_par(os.path.join(d, "par-tuned.txt"))
+    if not dflt and not tuned:
+        return []
+    out = ["## The matrix product on several threads\n",
+           "GFLOP/s of one product `n x n x n` (`hostParBench`, unpinned): the unpacked tiles `c` on the teams 1 to 16,",
+           "the packed tiles `p` on 16, the dispatch of the instance (`auto`) with the default and the tuned tables.\n",
+           "| prec | n | c 1 | c 2 | c 4 | c 8 | c 16 | p 16 | auto default | auto tuned | tuned / default |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    keys = sorted({(k[0], k[2]) for k in list(dflt) + list(tuned)})
+    g = lambda dd, k: dd.get(k)
+    f = lambda x: "-" if x is None else f"{x:.0f}"
+    for prec, n in keys:
+        cs = [g(dflt, (prec, "c", n, str(t))) for t in (1, 2, 4, 8, 16)]
+        p16 = g(dflt, (prec, "p", n, "16"))
+        ad = g(dflt, (prec, "auto", n, "table"))
+        at = g(tuned, (prec, "auto", n, "table"))
+        r = "-" if ad is None or at is None else f"{at / ad:.2f}"
+        out.append(f"| {prec} | {n} | " + " | ".join(f(x) for x in cs) + f" | {f(p16)} | {f(ad)} | {f(at)} | {r} |")
+    out.append("")
+    return out
+
+
 def machines(root):
     tabs = {}
     for m in sorted(os.listdir(root)):
-        f = os.path.join(root, m, "tuning-v1.txt")
+        f = os.path.join(root, m, "tuning-v2.txt")
+        if not os.path.exists(f):
+            f = os.path.join(root, m, "tuning-v1.txt")
         if not os.path.exists(f):
             continue
         t = {}

@@ -48,12 +48,13 @@ namespace Code
 
 variable {k : Kernel}
 
-/-- **The launch of the compiled kernel `k`**: `Kernel.run k` (`Code.Lemmas.run_eq`). -/
+/-- **The launch of the compiled kernel `k`**: `Kernel.run k` (`Code.Lemmas.run_eq`). `team`: the team word
+(`Host.Compiled.run`; the result does not depend on it). -/
 @[inline] def run (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
-    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
-    Tensor R (Fin m) :=
+    {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
+    (team : Nat := 1) : Tensor R (Fin m) :=
   match k, c, params, ins, h with
-  | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h
+  | _, ⟨c, rfl⟩, params, ins, h => c.run params ins gdims init h team
 
 /-- **The output number `o` of a launch of the compiled kernel `k`**, from its contents `init`:
 `Kernel.evalTensorAt k` (`Code.Lemmas.runAt_eq`). It takes no proof: one pass of a kernel with several outputs. -/
@@ -65,10 +66,10 @@ variable {k : Kernel}
 /-- **The update in place of the compiled kernel `k`**: `Kernel.runInPlace k` (`Code.Lemmas.runInPlace_eq`). -/
 @[inline] def runInPlace (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (j : Var k.sig.bufs .real) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
-    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) :
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size) (team : Nat := 1) :
     Tensor R (Fin (ins.get j).size) :=
   match k, c, params, ins, j, h, hs with
-  | _, ⟨c, rfl⟩, params, ins, j, h, hs => c.runInPlace params ins gdims j h hs
+  | _, ⟨c, rfl⟩, params, ins, j, h, hs => c.runInPlace params ins gdims j h hs team
 
 /-- **The output number `o` of a launch of the compiled kernel `k`, with a proof of the launch obligation**
 (`Kernel.CallsPre`: every call satisfies its precondition): `Kernel.evalTensorAt k` (`Code.Lemmas.runAtPre_eq`). The
@@ -81,22 +82,23 @@ semantics. -/
   | _, ⟨c, rfl⟩, params, ins, hp => c.runAtPre params ins gdims o init hp
 
 /-- **The launch of the compiled kernel `k`, with a proof of the launch obligation**: `Kernel.run k`
-(`Code.Lemmas.runPre_eq`). -/
+(`Code.Lemmas.runPre_eq`). `team`: as for `run`. -/
 @[inline] def runPre (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     {m : Nat} (init : Tensor R (Fin m)) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
-    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (team : Nat := 1) : Tensor R (Fin m) :=
   match k, c, params, ins, h, hp with
-  | _, ⟨c, rfl⟩, params, ins, h, hp => c.runPre params ins gdims init h hp
+  | _, ⟨c, rfl⟩, params, ins, h, hp => c.runPre params ins gdims init h hp team
 
 /-- **The update in place of the compiled kernel `k`, with a proof of the launch obligation**:
-`Kernel.runInPlace k` (`Code.Lemmas.runInPlacePre_eq`). -/
+`Kernel.runInPlace k` (`Code.Lemmas.runInPlacePre_eq`). `team`: as for `runInPlace`. -/
 @[inline] def runInPlacePre (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size)
-    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Tensor R (Fin (ins.get j).size) :=
+    (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (team : Nat := 1) :
+    Tensor R (Fin (ins.get j).size) :=
   match k, c, params, ins, j, h, hs, hp with
-  | _, ⟨c, rfl⟩, params, ins, j, h, hs, hp => c.runInPlacePre params ins gdims j h hs hp
+  | _, ⟨c, rfl⟩, params, ins, j, h, hs, hp => c.runInPlacePre params ins gdims j h hs hp team
 
 /-- **The output number `o` of a launch of the compiled kernel `k` whose caller proves the bounds**: every call
 satisfies its precondition (`hp`), every load that the code performs is inside its buffer (`hl`), every store
@@ -144,12 +146,13 @@ here only. -/
     fun _ => (fam r).evalTensor params ins gdims init
 
 /-- **The launch of the member `r` of a family**: `Kernel.run (fam r)` (`Family.Lemmas.run_eq`). The compiled
-code of the member if the table has it, the semantics otherwise. -/
+code of the member if the table has it, the semantics otherwise. `team`: the team word of a compiled member
+(`Host.Code.run`; the result does not depend on it). -/
 @[inline] def run (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params) (ins : Ins R (fam r).sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) : Tensor R (Fin m) :=
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m) (team : Nat := 1) : Tensor R (Fin m) :=
   match F r with
-  | some c => c.run params ins gdims init h
+  | some c => c.run params ins gdims init h team
   | none => slow fam r params ins gdims init
 
 /-- **The update in place of the member `r` of a family**: `Kernel.runInPlace (fam r)`
@@ -157,32 +160,32 @@ code of the member if the table has it, the semantics otherwise. -/
 @[inline] def runInPlace (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
-    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) :
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size) (team : Nat := 1) :
     Tensor R (Fin (ins.get j).size) :=
   match F r with
-  | some c => c.runInPlace params ins gdims j h hs
+  | some c => c.runInPlace params ins gdims j h hs team
   | none => slow fam r params ins gdims (ins.get j).tensor
 
 /-- **The launch of the member `r` of a family, with a proof of the launch obligation**: `Kernel.run (fam r)`
-(`Family.Lemmas.runPre_eq`). -/
+(`Family.Lemmas.runPre_eq`). `team`: as for `run`. -/
 @[inline] def runPre (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims m)
-    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) : Tensor R (Fin m) :=
+    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) (team : Nat := 1) : Tensor R (Fin m) :=
   match F r with
-  | some c => c.runPre params ins gdims init h hp
+  | some c => c.runPre params ins gdims init h hp team
   | none => slow fam r params ins gdims init
 
 /-- **The update in place of the member `r` of a family, with a proof of the launch obligation**:
-`Kernel.runInPlace (fam r)` (`Family.Lemmas.runInPlacePre_eq`). -/
+`Kernel.runInPlace (fam r)` (`Family.Lemmas.runInPlacePre_eq`). `team`: as for `runInPlace`. -/
 @[inline] def runInPlacePre (F : Family fam R) (r : Nat) (params : Env R (fam r).sig.params)
     (ins : Ins R (fam r).sig.bufs) (gdims : List Nat) (j : Var (fam r).sig.bufs .real)
     (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) gdims (ins.get j).size)
     (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) gdims j.idx (ins.get j).size)
-    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) :
+    (hp : (fam r).CallsPre params (Ins.views (fam r).sig.bufs ins) gdims) (team : Nat := 1) :
     Tensor R (Fin (ins.get j).size) :=
   match F r with
-  | some c => c.runInPlacePre params ins gdims j h hs hp
+  | some c => c.runInPlacePre params ins gdims j h hs hp team
   | none => slow fam r params ins gdims (ins.get j).tensor
 
 end Family

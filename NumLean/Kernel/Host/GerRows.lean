@@ -38,32 +38,32 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- `Ops.gerRowsMat` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by rows**, in place. -/
 @[specialize] def gerRowsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (team : Nat := 1) : R^[an] :=
   gerRows.runInPlaceHost G.rows
     (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
       (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here
     (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Layout.Lemmas.mat_inj amap ha))
-    (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
+    (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an) team
 
 /-- `Ops.gerColsMat` with the compiled launch: **`A := alpha x yᵀ + A` for a matrix, by columns**, in place. -/
 @[specialize] def gerColsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (team : Nat := 1) : R^[an] :=
   gerCols.runInPlaceHost G.cols
     (alpha, ((I : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
       (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here
     (Update.Lemmas.gerCols_independent alpha I _ _ _ _ _ _ _ _ _ _ _ an (Ops.Lemmas.gerCols_dest_inj amap ha))
-    (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
+    (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an) team
 
 /-- `Ops.gerByRowsMat` with the compiled launches: **`A := alpha x yᵀ + A` for a matrix**, in place, by rows when the
 stride of the columns is at most the stride of the rows, by columns otherwise. -/
 @[specialize] def gerByRowsMat (G : GerCodes R) {I J an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
-    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
-  if Layout.colStride amap ≤ Layout.rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha
-  else gerColsMat G alpha x xmap y ymap A amap ha
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) (team : Nat := 1) : R^[an] :=
+  if Layout.colStride amap ≤ Layout.rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha team
+  else gerColsMat G alpha x xmap y ymap A amap ha team
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
@@ -74,7 +74,7 @@ compiled `gerGathered`. It is `Ops.gerGathered` (`Lemmas.gerByRows_eq`). -/
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
-  | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => gerByRowsMat G alpha x xmap y ymap A amap ha
+  | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha => gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
   | _, _, _, _, xmap, ymap, amap, ha => gerGathered L alpha x xmap y ymap A amap ha
 
 end Ops

@@ -4,6 +4,7 @@ public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Tuning.Built
+public import NumLean.Kernel.Host.Par
 public import NumLean.Kernel.Ops.ScatterAdd
 
 /-!
@@ -55,7 +56,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 (`Host.Ops.Lemmas.scatterRedWith_eq`). -/
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))
-    (hA : ScatterAdd.ok A = true) : R^[m] :=
+    (hA : ScatterAdd.ok A = true) (team : Nat := 1) : R^[m] :=
   F.runInPlaceS (scatterGrid A).dims.length
     (Env.ofList (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
     (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid A) .here
@@ -66,6 +67,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (by
       rw [KernelLang.Lemmas.ofList_eq]
       exact Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
+    team
 
 /-- The axis along which the destination does not move is the innermost axis of the source in memory: its source
 stride is at most the source stride of every other axis. Then a work item of the launch reads consecutive or
@@ -85,32 +87,40 @@ def serves (A : List (Nat × List Int)) (numel : Nat) : Bool :=
 /-- The part of `scatterAddAuto` from the threshold on: the normalisation of the axes, the plan and the decision.
 A function of its own, not inlined, so that a call below the threshold computes none of it. -/
 @[specialize] def scatterAddLarge (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat}
-    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
+    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+    (team : Nat → Nat := fun _ => 1) : R^[m] :=
   let A := Layout.axes2 srcMap dstMap
+  let t := team shape.numel
   if hA : ScatterAdd.ok A = true then
-    if serves A shape.numel then Ops.scatterRedWith F src srcMap dst dstMap A hA
+    if serves A shape.numel || 1 < t then Ops.scatterRedWith F src srcMap dst dstMap A hA t
     else ArrayType.tensorScatterAdd src srcMap dst dstMap
   else ArrayType.tensorScatterAdd src srcMap dst dstMap
 
 /-- **The ordered scatter-add of the host**: NumLean's generic loop below `thr`
 indices, where the plan of the compiled launch does not apply and where the launch does not serve the call
-(`serves`); the compiled launch through `F` otherwise. Equal to the generic loop
+(`serves`) and that one thread would run (`team`: the team word of a call of that many indices, `Host.teamPer`);
+the compiled launch through `F` otherwise, on that team. Equal to the generic loop
 (`Host.Lemmas.scatterAddAuto_eq`). -/
 @[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
-    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : R^[m] :=
+    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+    (team : Nat → Nat := fun _ => 1) : R^[m] :=
   if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
-  else scatterAddLarge F src srcMap dst dstMap
+  else scatterAddLarge F src srcMap dst dstMap team
 
 /-- **The ordered scatter-add of `Float32` on `Buffer Float32`**: `scatterAddAuto` with the compiled members of
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto scatterRedN.host32 (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto scatterRedN.host32 (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap fun work =>
+      teamPer (Tuning.current.f32.schedOf .axpy .fast).memory.floor
+        (Tuning.current.f32.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
 
 /-- **The ordered scatter-add of `Float64` on `Buffer Float64`**: `scatterAddAuto` with the compiled members of
 `scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Kernel/Host/Code.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto scatterRedN.host64 (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto scatterRedN.host64 (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap fun work =>
+      teamPer (Tuning.current.f64.schedOf .axpy .fast).memory.floor
+        (Tuning.current.f64.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
 
 end NumLean.KernelLang.Host

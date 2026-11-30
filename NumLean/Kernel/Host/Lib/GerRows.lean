@@ -26,6 +26,6 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (wide := "avx512f")] gerRowsK gerColsK
+attribute [kernel_extern (wide := "avx512f") (parallel := true)] gerRowsK gerColsK
 
 end NumLean.KernelLang

@@ -54,8 +54,9 @@ theorem Lemmas.runE_congr (k : ElemKernel .real) {p p' : Env R k.sig.params} (hp
 /-- The launch of `update` on a grid and a list of integers is `Ops.updateRef`. -/
 theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
-    updateWith op F c xs xmap ys ymap hymap g hg l hl = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
+    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
+    {team : Nat} :
+    updateWith op F c xs xmap ys ymap hymap g hg l hl team = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
@@ -64,8 +65,8 @@ theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).
 
 /-- The compiled `update` is `Ops.update`. -/
 theorem Lemmas.update_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
-    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    update op F c xs xmap ys ymap hymap = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
+    (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
+    {team : Nat} : update op F c xs xmap ys ymap hymap team = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
   rw [KernelLang.Ops.Internal.update_eq]
   unfold update
   split
@@ -124,8 +125,8 @@ theorem Lemmas.mul_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout s
 /-- The launch of `scatterOp` on a grid and a list of integers is `Ops.scatterOp`. -/
 theorem Lemmas.scatterOpWith_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
     (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
-    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) :
-    scatterOpWith op F c P C cmap hc g hg l hl = KernelLang.Ops.scatterOp op c P C cmap hc := by
+    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) {team : Nat} :
+    scatterOpWith op F c P C cmap hc g hg l hl team = KernelLang.Ops.scatterOp op c P C cmap hc := by
   subst hg
   refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
@@ -134,8 +135,8 @@ theorem Lemmas.scatterOpWith_eq (op : Update.Op) (F : Family (fun r => (updN op 
 
 /-- The compiled `scatterOp` is `Ops.scatterOp`. -/
 theorem Lemmas.scatterOp_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
-    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
-    scatterOp op F c P C cmap hc = KernelLang.Ops.scatterOp op c P C cmap hc :=
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) {team : Nat} :
+    scatterOp op F c P C cmap hc team = KernelLang.Ops.scatterOp op c P C cmap hc :=
   Lemmas.scatterOpWith_eq op F c P C cmap hc _ rfl _ rfl
 
 /-- The compiled `scatterR` is `Ops.scatterR`. -/

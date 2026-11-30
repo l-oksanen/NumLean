@@ -62,7 +62,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- `Ops.gemvRowsMat` with the compiled launch: **the rows of `A x` for a matrix through any layout**, into
 `zero`; `x` is read through its layout. The two branches launch the same kernel: the code with the build for
-AVX-512 for consecutive memory, the code without it for other strides. -/
+AVX-512 for consecutive memory, the code without it for other strides. The rows run on the team of `M.team` for
+the `I K` multiply-adds (every launch of this file: the same product on any team). -/
 def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   if Layout.colStride amap == 1 && Layout.leafStride xmap == 1 then
@@ -70,13 +71,13 @@ def gemvRowsMat (M : MatCodes R) {I K an xn : Nat} (A : R^[an]) (amap : Layout (
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
         (Layout.leafStride xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
-      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
+      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I) (M.team (I * K))
   else
     M.gemvMatChunk4Narrow.run
       ((K : Int), Env.ints (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) (Layout.offZ xmap)
         (Layout.leafStride xmap)) 5)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
-      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I)
+      (Reduce.Lemmas.gemvMatChunk_independent 4 _ _ _ _ I I) (M.team (I * K))
 
 /-- **The matrix is stored by columns** (its rows have the stride `1`, its columns another one) and has at least
 `32` rows: the fresh product runs `gemvCol 32` (`Gemv.colNew`), which reads `32` consecutive entries of a column
@@ -94,19 +95,19 @@ def gemvNewMat (M : MatCodes R) {I K an xn : Nat} (alpha : R) (A : R^[an])
     M.col.run ((I : Int), ((K : Int), (Layout.offZ amap, (Layout.colStride amap, (Layout.offZ xmap,
         (Layout.leafStride xmap, (alpha, ())))))))
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [(I + 32 - 1) / 32] zero
-      (Gemv.Lemmas.col_independent 32 I K _ _ _ _ alpha _ _ _ I)
+      (Gemv.Lemmas.col_independent 32 I K _ _ _ _ alpha _ _ _ I) (M.team (I * K))
   else if Layout.colStride amap == 1 && Layout.leafStride xmap == 1 then
     M.gemvMatSet4.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
-      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
+      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega) (M.team (I * K))
   else
     M.gemvMatSet4Narrow.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) 0 1 alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] zero
-      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega)
+      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ 0 1 alpha _ _ I I fun g g' _ _ h => by omega) (M.team (I * K))
 
 /-- `Ops.gemvSetMat` with the compiled launch: **`y := alpha * A x` of a matrix through layouts**, the entries of
 `y` outside the layout kept: one launch, into `y`. -/
@@ -118,13 +119,13 @@ def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
-      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
+      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy)) (M.team (I * K))
   else
     M.gemvMatSet4Narrow.run
       (Reduce.paramsS (K : Int) (matF (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap)
         (Layout.offZ xmap) (Layout.leafStride xmap)) (Layout.offZ ymap) (Layout.leafStride ymap) alpha)
       (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
-      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
+      (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy)) (M.team (I * K))
 
 /-- **`x` is gathered first** for a matrix whose columns have the stride `1` and a vector that has not: the
 launch then reads both with vector loads (`gemvMatChunk4`), and the gather is one pass over `K` entries. A
@@ -140,12 +141,12 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 itself or its gathered entries (`Host.Ops.rowMajorBuf`). The integers of the launch are computed once
 (`Host.axesIntsArr`). -/
 def gemvRowsByChunksBuf (C : ChunkCodes R) {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
-    (gx : AnyBuf R .real) (zero : R^[rows.numel]) : R^[rows.numel] :=
+    (gx : AnyBuf R .real) (zero : R^[rows.numel]) (team : Nat := 1) : R^[rows.numel] :=
   let ax := Layout.axes1 amap
   let a := axesIntsArr (ax.map (·.1)) (Layout.offZ amap :: Axes.strides ax 0)
   C.gemvChunkN4.run (ax.map (·.1)).length ((cols.numel : Int), Env.ints (fun j => a.getD j 0) _)
     (AnyBuf.ofTensor A, (gx, ())) [rows.numel] zero
-    (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
+    (Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel) team
 
 /-- `Ops.gemvRowsByChunksMat` with the compiled launches: **the rows of `A x`, row-major over `rows`, into `zero`**. For a
 matrix one launch of `gemvMatChunk4`; for other shapes one launch of `gemvChunkN4`, after a gather of `x` unless
@@ -158,6 +159,7 @@ def gemvRowsByChunksMat (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an
     if xGather amap xmap then gemvRowsMat M A amap (gather L x xmap) (Layout.rowMajor (.leaf K)) zero
     else gemvRowsMat M A amap x xmap zero
   | _, _, _, _, amap, xmap, zero => gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) zero
+    (M.team (rows.numel * cols.numel))
 
 /-- `Ops.gemvNewByChunks` with the compiled launches: **the fresh product `alpha * A x`, row-major over `rows`**. For
 a matrix one launch (`gemvNewMat`, on the gathered `x` when `xGather`); for other shapes the rows of `gemvChunkN4`,
@@ -170,7 +172,8 @@ def gemvNewByChunks (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn 
       gemvNewMat M alpha A amap (gather L x xmap) (Layout.rowMajor (.leaf K)) (Tensor.replicate 0)
     else gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)
   | _, _, _, _, amap, xmap =>
-    scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0))
+    scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0)
+      (M.team (rows.numel * cols.numel)))
 
 /-- `Ops.gemvByChunks` with the compiled launches: **`y := alpha A x + beta y` through layouts of any rank**. For a
 matrix: without `beta` one launch (`gemvSetMat`), with `beta` two (`gemvNewMat`, then the fused addition to
@@ -196,7 +199,8 @@ def gemvByChunks (M : MatCodes R) (L : LibCodes R) (C : ChunkCodes R) {an xn yn 
       | some β =>
         scatterOpt (shape := .leaf I) L (some β) (gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)) y ymap hy
   | _, _, _, _, amap, xmap, ymap, hy =>
-    scatterOpt L beta (scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0)))
+    scatterOpt L beta (scalAll L alpha (gemvRowsByChunksBuf C A amap (rowMajorBuf L x xmap) (Tensor.replicate 0)
+      (M.team (rows.numel * cols.numel))))
       y ymap hy
 
 end Ops

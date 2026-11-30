@@ -22,6 +22,6 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6) (wide := "avx512f")] axpySelfN
+attribute [kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] axpySelfN
 
 end NumLean.KernelLang

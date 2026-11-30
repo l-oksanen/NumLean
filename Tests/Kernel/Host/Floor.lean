@@ -21,6 +21,8 @@ that call `Lib.floorIn` (`NumLean/Kernel/Lib/Floor.lean`):
 * **the other proof-taking launches** (`checkInPlaceFamily`): `Code.runInPlacePre` on `trunc16`, and
   `Family.runPre`, `Family.runInPlacePre` on the member `1` of the family `floorFam` (`floorIn[0, 32]`), with the
   in-place proof `floorLoad_inPlace` and the obligation `floorLoad_callsPre`;
+* **a kernel with a precondition on the pool of threads** (`checkPar`): `floorPar` (`parallel := true`) by
+  `Code.runPre` and `Code.runInPlacePre` with the team words `1`, `2`, `7`, the bits of the semantics for each;
 * **`runAtIn` on a kernel with a precondition** (`tileIdx`: `tile[floorIn[0, 16](xs[idx[gid]] * s)]`, an argument
   computed through an index table): the obligation from `tileIdx_callsPre`, the in-bounds proofs decided; `.i64In`;
 * **`runAtIn` on `csrBad`** (gap 21 of SciLeanAMR, `NUMLEAN_GAPS.md`: a CSR row loop that `Kernel.boundsWhen`
@@ -53,6 +55,10 @@ def floorLoad (lo hi : Int) : ElemKernel .real := kernel% [xs] =>
 
 /-- `floorIn[-2^31, 2^31]` on a load: the floor by a conversion and a correction, `LibOp.floorI32`. -/
 @[kernel_extern] def floorWide : ElemKernel .real := floorLoad (-2147483648) 2147483648
+
+/-- `floorIn[-2^31, 2^31]` on a load, **`parallel := true`**: a launch with a team word above `1` runs its groups on
+the pool of threads (`Host/Par.lean`), a proof-taking launch included. -/
+@[kernel_extern (parallel := true)] def floorPar : ElemKernel .real := floorLoad (-2147483648) 2147483648
 
 /-- A family: the member `r` is `floorIn[0, 16 · 2^r]` on a load (members `0, 1` compiled). -/
 @[kernel_extern (members := 1)] def floorFam (r : Nat) : ElemKernel .real := floorLoad 0 (16 * 2 ^ r)
@@ -368,6 +374,29 @@ def checkCsr : IO Unit := do
     else fail "csrBad: a store is out of bounds"
   else fail "csrBad: a load is out of bounds"
 
+/-- **A kernel with a precondition on the pool of threads**: `Code.runPre` and `Code.runInPlacePre` of `floorPar`
+(`parallel := true`) on `2^16` points `(i − 2^15) · 37.25` with the team words `1`, `2`, `7`: the bits of the
+semantics for every team, and the verdict of the test with the proof runs the C (`i64In`). -/
+def checkPar : IO Unit := do
+  let n := 65536
+  let ys : List Float64 := (List.range n).map fun i => (i.toFloat - 32768) * 37.25
+  let xs := vecOf ys
+  let gdims := [ys.length]
+  let ins : Ins Float64 (floorLoad (-2147483648) 2147483648).toKernel.sig.bufs := (AnyBuf.ofTensor xs, ())
+  let want := (floorLoad (-2147483648) 2147483648).toKernel.evalTensorAt () ins gdims 0 xs
+  if h : ∀ g < axesSize gdims, PreIn (-2147483648) 2147483648 ((Bufs.get .here (Ins.views _ ins)).read (g : Int)) then
+    let hp := floorLoad_callsPre (-2147483648) 2147483648 () (Ins.views _ ins) gdims h
+    let v := (Host.Plan.of floorPar.toKernel).test floorPar.toKernel () ins gdims 0 ys.length true
+    unless v == .i64In do fail s!"floorPar: the verdict is {repr v}, not i64In"
+    let init : Float64^[ys.length] := Tensor.ofFn fun _ => 0
+    for team in [1, 2, 7] do
+      let got := floorPar.host64.runPre () ins gdims init (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) hp team
+      let gotI := floorPar.host64.runInPlacePre () ins gdims .here
+        (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (floorLoad_inPlace _ _ _ _ _ _) hp team
+      unless bits64 got == bits64 want && bits64 gotI == bits64 want do
+        fail s!"floorPar: runPre / runInPlacePre with the team {team} is not the semantics"
+  else fail "floorPar: an input does not satisfy the precondition"
+
 /-- **The test** (see the module documentation). -/
 def run : IO Unit := do
   check64 "floorIn[0, 16]" 0 16 .i32In trunc16.host64 trunc16.callsPre_of_loads (in16 true)
@@ -380,10 +409,12 @@ def run : IO Unit := do
     (inWide false)
   checkTile
   checkInPlaceFamily
+  checkPar
   checkTileIdx
   checkCsr
   IO.println ("Host.Floor: floorIn compiled = semantics bit for bit at Float32 and Float64 (runAtPre, verdicts " ++
     "i32In / i64In); tileK 16 by runPre (i32In); runInPlacePre, Family.runPre, Family.runInPlacePre (i32In); " ++
+    "floorPar (parallel) by runPre, runInPlacePre on teams 1, 2, 7 (i64In); " ++
     "tileIdx by runAtIn (i64In); csrBad by runAtIn (i64In, runAt i64)")
 
 end NumLean.Tests.KernelLang.Host.Floor

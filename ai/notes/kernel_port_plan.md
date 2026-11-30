@@ -81,7 +81,8 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
   `LawfulRoundingTensorRingOps` only, so kernels may fuse and choose the order of additions.
 * One integer analysis (`Machine/`); a kernel that it cannot bound runs the semantics.
 * A tuning table is like a compiler flag: read once when the program starts, fixed for the run; every variant is
-  lawful, so a table can change only the last bits of a result within its bounds.
+  lawful, so a table can change only the last bits of a result within its bounds. Its schedules (threads) change no
+  bit at all, and `NUMLEAN_THREADS` is inert.
 * Compiled code is found statically: the registry `HasCode` (decided, `kernel_backend_plan.md`, stage 2), no
   table keyed by the C text, no JIT.
 
@@ -97,7 +98,52 @@ hand-written reference kernels of NumLeanOpenCL print the trees with a printer o
   `k.hasPre` in its `launch`/`launchNew` (semantics with a message) and override `launchPre`/`launchNewPre` with
   its compiled text before SciLeanAMR runs a `floorIn` kernel on a device; `Family.runAtPre`/`runAtIn` (add with a
   caller); a run-time `hi` argument of `floorIn` (only if a kernel needs it); `sub_floorIn_exact` needs a law of
-  `LawfulRoundingROps` that small integers cast exactly.
+  `LawfulRoundingROps` that small integers cast exactly. Merged with the parallel host kernels (2026-11-30): every
+  launch of `Host.Compiled` but `runAtIn` is one `Compiled.launch`, whose type carries `store`'s clauses (4) (in
+  place), (6) (the launch obligation) and (7) (the team word only for an independent launch); `runPre` and
+  `runInPlacePre` take a team word like `run` and `runInPlace`, at `Compiled`, `Code` and `Family`.
+* **Parallel host kernels: stage 1 done (branch `par`, 2026-11-24).** The pool `c/numlean_par.c` (fork-join,
+  launch slots with generations, a budget of threads, futex parking, `pthread_atfork`, topology from sysfs with an
+  injectable root for tests), `@[kernel_extern (parallel := true)]` (a driver per text and an exported body of a
+  range of groups, `Host.driverText`, `Host.bodyText`, `Kernel.lowerHostRange`), the team word in `Host.Call` and
+  clause (7) of `Host.Compiled.store`, the schedules of the tuning table (format 2: `par` lines with two end points,
+  a `machine` line), and the matrix product's tiles, packed tiles and panels on the pool from `gemm fast`'s floor.
+  Later stages:
+  * **Stage 2: done (branch `parallel-host`, 2026-11-27).** Cache affinity in the pool (a fixed range per
+    participant and the same worker per index: an update of 17-67 MB on 16 threads 3 times faster than with one
+    shared counter). `parallel := true` on the rows of the matrix-vector products (`gemvMat…`, `gemvCol32`,
+    `gemvChunkN4`), the element-wise families (`updN.*`, `scalN`, `scalS`, `gerN`, `gatherN`, `axpySelfN`,
+    `scatterRedN`, `cupdN.*`), the rank-one update (`gerRowsK`, `gerColsK`), the complex strips (`cgemmStrip…`,
+    `cgemvStrip…`), the maps and zips of `compile_map`, and the real action of `Complex64`. The team of a
+    memory-bound launch grows with its work (`Host.teamPer`: the floor of the memory-bound end point read as the
+    work per thread; `gemv fast` 65536 multiply-adds, `axpy fast` 32768 `Float64` / 65536 `Float32` entries); the
+    complex strips use `teamOf` with the compute-bound end point of `gemm fast`. A one-axis call that several
+    threads run takes the launch through its layout (the launches on the operands stay serial, out of line), and the
+    dispatch takes the compiled kernel when several threads run a call (`Host.parWorth`). Measured
+    (`kernel_host_benchmarks.md`, stage 2): 2.5-14 times from `10^5`-`10^6` entries on, `gemv` 2000 12-16 times,
+    nothing slower within 3 %. Left: the arithmetic intensity / cost per entry (a column-major update through two
+    axes is bound by its walk, not by memory: its share per thread should be in time), the tuner of these schedules
+    (`numleanTune` measures `gemm`'s only; the others are the defaults), the fork-join cost of the pool at 16 threads
+    (5-9 µs against 2 µs for OpenMP: compare-and-swap loops on the recruiting and entry words), and the launches not
+    on the pool: the complex gather (`runArrE`), the untiling of the strips, the complex products by rows or entries
+    (the fall-backs below a strip), `gemmBatch`, and the reductions (stage 4).
+  * **Stage 3: done (branch `parallel-host`, 2026-11-26).** The matrix product by regime (`Host.TileCodes.parallel`:
+    the entries `gemmPackPar`, a footprint of `B` in percent of the L3 cache of a domain, `Host.Par.l3Bytes`, and
+    `gemmRowBlockPar`; serial products keep `gemmPack`, `gemmRowBlock`); the tuner measures the schedules of the
+    product (`gemm fast` compute end point, `gemmPack fast` memory end point) and both regimes, unpinned on a coarse
+    grid of teams, its serial phase in a child pinned to one core, and refuses a loaded machine; the tiles and the
+    panels launch into fresh outputs without a fill (`Gemm.Lemmas.tileC_covers`, `tileCP_covers`, `packB_covers`).
+    Measured and rejected (`kernel_host_benchmarks.md`, stage 3): the serial text inline in the driver of a parallel
+    kernel (1 % at `n = 64` for twice the C), recruiting from the caller's L3 domain and pinning the workers (up to
+    1.57 times for teams of one domain on cached data, but 0.72 for team 8 at `n = 512` and up to 11 % lost by the
+    full team). The spin time (done, 2026-11-26): a worker spins about twice the average of its own idle times
+    below 200 µs, else 2 µs (was a fixed 50 µs: the same speed, a seventh of the CPU burnt after long gaps;
+    `kernel_host_benchmarks.md`, "The spin time of the pool's workers"). Left: recruiting by domain for launches
+    that do not get the full team (concurrent launches, stage 2's memory-bound kernels), with a rule that knows the
+    bandwidth of a CCD.
+  * **Stage 4**: sums and dot products by a fixed number of groups (the bits change once, within the rounding law,
+    and then not with the threads).
+
 * **The device backlog**: the speed of the generated kernels against the hand-written ones and cuBLAS, per
   operation and size, and what NumLean must change for it: NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`.
 * **Done: complex maps and map-reductions as kernels (branch `cmaps`, 2026-11-23).**

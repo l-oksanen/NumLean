@@ -8,6 +8,8 @@ public import NumLean.Kernel.Host.MapLemmas
 public meta import NumLean.Kernel.Host.MapLemmas
 public import NumLean.Kernel.Host.Registry
 public import NumLean.Kernel.Host.Tuning.Built
+public import NumLean.Kernel.Host.Codes
+public import NumLean.Kernel.Host.Par
 public import NumLean.Kernel.Host.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
 public import NumLean.Interface.Host.TensorKernel
@@ -47,31 +49,44 @@ namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor
 
+/-- **The team word of an element-wise launch of `work` entries at `Float64`**: `Host.teamPer` with the
+memory-bound end point of the schedule `axpy fast` of the build and the threads of this process. -/
+@[inline] def elemTeam64 (work : Nat) : Nat :=
+  teamPer (Tuning.current.f64.schedOf .axpy .fast).memory.floor
+    (Tuning.current.f64.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
+
+/-- **The team word of an element-wise launch of `work` entries at `Float32`** (see `elemTeam64`). -/
+@[inline] def elemTeam32 (work : Nat) : Nat :=
+  teamPer (Tuning.current.f32.schedOf .axpy .fast).memory.floor
+    (Tuning.current.f32.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
+
 /-- **The run of the map of a tree at `Float64`**: the compiled members that the registry holds, NumLean's loop
 otherwise. -/
 @[inline] instance instMapCode₁Float64 {nparam : Nat} (t : MapExpr Float64 1 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₁ (Buffer Float64) t :=
-  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f64.floor .map) f params hk xs xmap hx,
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f64.floor .map) f params hk xs xmap hx
+      elemTeam64,
     fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
 
 /-- **The run of the map of a tree at `Float32`**. -/
 @[inline] instance instMapCode₁Float32 {nparam : Nat} (t : MapExpr Float32 1 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₁ (Buffer Float32) t :=
-  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f32.floor .map) f params hk xs xmap hx,
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f32.floor .map) f params hk xs xmap hx
+      elemTeam32,
     fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
 
 /-- **The run of the zip of a tree at `Float64`**. -/
 @[inline] instance instMapCode₂Float64 {nparam : Nat} (t : MapExpr Float64 2 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₂ (Buffer Float64) t :=
   ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
-      mapRunFn₂ t h.family (Tuning.current.f64.floor .zip) f params hk xs xmap hx ys ymap,
+      mapRunFn₂ t h.family (Tuning.current.f64.floor .zip) f params hk xs xmap hx ys ymap elemTeam64,
     fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
 
 /-- **The run of the zip of a tree at `Float32`**. -/
 @[inline] instance instMapCode₂Float32 {nparam : Nat} (t : MapExpr Float32 2 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₂ (Buffer Float32) t :=
   ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
-      mapRunFn₂ t h.family (Tuning.current.f32.floor .zip) f params hk xs xmap hx ys ymap,
+      mapRunFn₂ t h.family (Tuning.current.f32.floor .zip) f params hk xs xmap hx ys ymap elemTeam32,
     fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
 
 
@@ -143,7 +158,7 @@ meta def compileAt (goal : MVarId) : TacticM Unit := do
     addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] famTy famE (.abbrev) .safe [name]))
     setReducibleAttribute name
     withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
-      Host.Attr.addKernelExtern name { members := some 1, first := 1, only := some tag }
+      Host.Attr.addKernelExtern name { members := some 1, first := 1, only := some tag, parallel := true }
   evalTactic (← `(tactic| exact inferInstance))
 
 end NumLean.KernelLang.Host.MapCode

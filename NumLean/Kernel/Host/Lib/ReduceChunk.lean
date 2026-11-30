@@ -32,6 +32,9 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6) (wide := "avx512f")] sumChunkN4 dotChunkN4 gemvChunkN4
+attribute [kernel_extern (members := 6) (wide := "avx512f")] sumChunkN4 dotChunkN4
+
+-- the rows of a matrix-vector product are independent groups: on several threads (`Host.MatCodes.team`)
+attribute [kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] gemvChunkN4
 
 end NumLean.KernelLang

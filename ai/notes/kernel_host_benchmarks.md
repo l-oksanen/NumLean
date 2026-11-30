@@ -1423,3 +1423,214 @@ compiled fold of the library (`Kernel/Host/MapMax.lean`), `Float64`:
 
 The floor of the key `mapMax` is `512`. `Float32` is the same. `mapSum` stays NumLean's loop: the compiled fold of
 one work item is not faster (the sequential sum is the bound).
+
+## The matrix product on several threads (stage 1, branch `par`, 2026-11-24)
+
+`lake exe hostParBench 5` (`Benchmarks/Kernel/Host/ParBench.lean`): GFLOP/s of one product `n x n x n`, the best of
+5 loops, a fresh output per call; `c` the tiles reading `B` (`Host.Ops.tiledC`), `p` the tiles on packed panels
+(`tiledCP`, the panels with the same team), `auto` the dispatch of the instance (`tiledAuto`: the floor of the
+schedule `gemm fast`, `2097152` multiply-adds, and `gemmPack` of the table). AMD Ryzen 9 9950X3D, `NUMLEAN_THREADS`
+unset (16 threads), load average below 1 at the start; the team `32` with `NUMLEAN_THREADS=32`.
+
+| prec | n | c, team 1 | c, 2 | c, 4 | c, 8 | c, 16 | c, 32 | p, 16 | auto, default table | auto, tuned table |
+|---|---|---|---|---|---|---|---|---|---|---|
+| f32 | 64 | 178 | 103 | 113 | 122 | 129 | | 35 | 177 | 179 |
+| f32 | 100 | 206 | 232 | 221 | 244 | 273 | | 92 | 203 | 207 |
+| f32 | 128 | 266 | 351 | 383 | 421 | 507 | | 166 | 448 | 464 |
+| f32 | 160 | 266 | 418 | 588 | 621 | 729 | | 259 | 712 | 739 |
+| f32 | 200 | 272 | 471 | 718 | 787 | 1008 | | 368 | 417 | 1031 |
+| f32 | 288 | 328 | 605 | 836 | 1429 | 1703 | 1762 | 690 | 703 | 1725 |
+| f32 | 512 | 305 | 594 | 1107 | 1738 | 2391 | 2701 | 1167 | 1132 | 2304 |
+| f32 | 1000 | 332 | 636 | 1244 | 2090 | 3318 | 3254 | 2072 | 2021 | 3328 |
+| f32 | 2000 | 330 | 647 | 1229 | 2328 | 3729 | 3627 | 3409 | 3436 | 3472 |
+| f64 | 64 | 125 | 79 | 93 | 98 | 94 | | 25 | 125 | 123 |
+| f64 | 128 | 140 | 215 | 300 | 281 | 347 | | 121 | 348 | 353 |
+| f64 | 288 | 158 | 307 | 533 | 754 | 914 | 945 | 376 | 390 | 936 |
+| f64 | 512 | 139 | 252 | 482 | 786 | 1157 | 882 | 622 | 640 | 617 |
+| f64 | 1000 | 159 | 305 | 562 | 1048 | 1492 | 1574 | 1245 | 1223 | 1222 |
+| f64 | 2000 | 130 | 259 | 525 | 994 | 1651 | 1584 | 1533 | 1581 | 1110–1298 |
+
+* **Against the prototype** (`par/out/c1_gemm.txt` of the investigation, the same tiles extracted into C): f32 `c`
+  n=1000 3052/3529 (16/32 threads, median), n=2000 3139/3574; f64 `p` n=1000 1230/1443, n=2000 1366/1478. The
+  library reaches them (the tuned table of this machine reads `B` in place at `Float32`, packs at `Float64` from
+  `512^3`, as the prototype's `a`).
+* **The packed tiles do not scale like the others**: at 16 threads `p` is 1.5 to 2.5 times slower than `c` from
+  `n = 200` to `1000` (at one thread they are equal). With the default table (`gemmPack` from `161^3`) the dispatch
+  packs there, so between `n ≈ 200` and `1000` it gets half to two thirds of the unpacked speed (still 1.5 to 6
+  times the single thread). The threshold of the packing per thread count is for the tuner (stage 3).
+* **Below the floor** nothing changed: `hostTableBench` `gemmNew` auto at `n = 64` 3.03 against 3.12 µs (`Float32`)
+  and 4.30 against 4.40 µs (`Float64`) before and after (+2 to 3 %: the body of a parallel kernel is a function of
+  its own and reads its arguments from the context array), `n ≤ 16` within 1 %.
+* **Teams**: 16 threads (the physical cores) beat or equal 32 at every size but f32 `c` 288 and 512; the default
+  team is `cores`.
+* **The build**: the C of `Kernel/Host/Lib/GemmTile.lean` (the only module with parallel kernels) 44.1 → 46.0 MB,
+  its compilation 47.5 → 50.6 s, its object 9.76 → 10.32 MB; `libNumLean_NumLean.so` 76.5 → 78.1 MB. The texts of the
+  other kernels are unchanged (`Tests/Kernel/Codegen/Text.lean`).
+* **Tasks that each run products at once** (`hostParBench nest=1`: `k` dedicated tasks, 8 products `512^3` at
+  `Float32` each, the team of the table against the calling thread alone; multiply-adds of all tasks per second):
+  1 task 1646 against 231 GFLOP/s, 8 tasks 2299 against 1698, 32 tasks 3229 against 2859. The budget of the pool
+  keeps concurrent launches from oversubscribing the cores: the parallel launches are never slower than the serial
+  ones per task, and no launch waits on another (no deadlock, `Tests/Kernel/Host/Par.lean`).
+
+## The matrix product on several threads (stage 3, branch `parallel-host`, 2026-11-26)
+
+AMD Ryzen 9 9950X3D, `NUMLEAN_THREADS` unset (16 threads); `hostParBench 5`, unpinned, the load average of other
+processes below 1.5 at the start of every campaign (a run of 16 threads raises the load average itself). Raw outputs
+of the campaigns: the scratchpad of the stage (not kept); the data of the machine:
+`Benchmarks/Tuning/machines/AMD_Ryzen_9_9950X3D_16-Core_Processor/` (`par-*.txt`, `findings.md`).
+
+* **The regimes of the product** (`Host.TileCodes.parallel`; `gemmPackPar`, `gemmRowBlockPar`): the dispatch
+  (`auto`, the default table) in GFLOP/s, stage 1 → the regimes → the regimes and the fresh outputs:
+
+  | prec | n | stage 1 | regimes | + fresh outputs |
+  |---|---|---|---|---|
+  | f32 | 128 | 461 | 477 | 606 |
+  | f32 | 200 | 424 | 1023 | 1192 |
+  | f32 | 288 | 690 | 1740 | 2095 |
+  | f32 | 512 | 1105 | 2285 | 3046 |
+  | f32 | 1000 | 1956 | 3063 | 3347 |
+  | f32 | 2000 | 2990 | 3492 | 3412 |
+  | f64 | 128 | 341 | 357 | 406 |
+  | f64 | 200 | 249 | 623 | 752 |
+  | f64 | 288 | 379 | 883 | 1325 |
+  | f64 | 512 | 613 | 906 | 1096 |
+  | f64 | 1000 | 1232 | 1505 | 1592 |
+  | f64 | 2000 | 1284 | 1413 | 1550 |
+
+  Stage 1 packed from `161^3` in every regime, and packed panels scale worse than `B` read in place while `B` fits
+  the cache; the parallel regime now packs from a footprint of `B` of one L3 domain (the smaller one, 32 MiB here:
+  `f32` from `n ≈ 2900`, `f64` from `n ≈ 2050`).
+* **Fresh outputs without a fill** (`Host.Code.runNew` for `tiledC`, `tiledCP`, `packB`): time with / without the
+  fill, `hostParBench variant=c,p` (unpinned, best of two rounds): on one thread 0.88-0.95 below `n = 64` (the
+  fill of a small product is a tenth of it; within the noise in a pinned repeat), 0.97-1.00 above; on 16 threads `c` 0.70-0.90 from `n = 100` to `1000` (`f32 512`: 129 → 91 µs),
+  `p` 0.59-0.86 (the panels were filled too).
+* **The serial path of a parallel kernel without the context** (the driver printing the serial text of the kernel
+  for the team word `1`): **rejected**. Below the floor it gained 1.3 % at `n = 64` (`f32` 3.07 → 3.03 µs, `f64` 4.42 →
+  4.36 µs, `hostParBench variant=c team=1`, pinned, three rounds) and nothing measurable elsewhere (`n = 16 ... 96`),
+  for twice the C of `Kernel/Host/Lib/GemmTile.lean` (46.0 → 94.5 MB), its compilation 51.1 → 95.1 s (2.7 GB of
+  memory for clang) and its object 10.3 → 15.7 MB. **Below the floor at the tip** (`hostTableBench` `gemmNew` auto,
+  pinned to core 3, best of 3 runs of 9, before stage 1 / stage 1 / stage 3): `n = 64` `f32` 3.23 / 3.30 / 3.24 µs,
+  `f64` 4.61 / 4.68 / 4.55 µs; `n = 4, 16` within 2 % (`f32 16` 420 / 413 / 370 ns): back to before stage 1 within
+  the noise, the fresh outputs paying for the context.
+* **Recruiting from the caller's L3 domain, pinning the workers: measured, rejected** (an experimental pool, never
+  in the tree: `numlean_par.c` with the workers pinned to their cores and the helpers recruited from the domain of
+  `sched_getcpu()` first). GFLOP/s of `c` against the stage-1 pool, the median of 3 rounds:
+
+  | | team 4 | team 8 | team 16 |
+  |---|---|---|---|
+  | pinned + local, `n ≤ 288` | 1.00-1.11 | 1.08-1.39 | 0.89-1.02 |
+  | pinned + local, `n = 512, 1000` | 0.91-1.03 | 0.93-1.01 | 0.91-1.06 |
+  | local only, `n ≤ 288` | 1.00-1.33 | 1.18-1.57 | 0.92-1.03 |
+  | local only, `n = 512, 1000` | 0.95-1.33 | **0.72-0.96** | 1.00-1.13 |
+
+  Local recruiting gains much for teams of a domain or less on data that fits the cache (`f32 128`, team 8: 449 →
+  706) and loses as much where one CCD's bandwidth is the limit (`f64 512`, team 8: 524 → 376); pinning costs the
+  full team (the default, `cores`) up to 11 %. The products of the library run with the full team, where neither
+  pays: the pool stays unpinned, recruiting in creation order.
+
+## The spin time of the pool's workers (branch `parallel-host`, 2026-11-26)
+
+An idle worker of the pool (`c/numlean_par.c`) spins before it parks on the futex; a launch that finds its helpers
+parked pays the wake (a `FUTEX_WAKE` and the scheduler). Before: a fixed 50 µs. Now: **each worker spins about twice
+the average of its own idle times** (from the end of its work to its next claim, parked or not, an average with
+weight 1/4 for the newest, a local of the worker) **when that is below 200 µs, and 2 µs otherwise**. Speed only: it
+decides when a worker claims a chunk, never which groups run or what they compute.
+
+`Benchmarks/Par/spin.sh` (`spin.c` built per setting: fixed spins `NUMLEAN_PAR_SPIN_FIXED` 0 to 1 ms, the rule with
+caps 50, 200, 1000 µs): 64 groups of busy work (1 or 10 µs each), teams 8 and 16 of `NUMLEAN_THREADS=16`, between
+launches a fixed amount of serial computation of the caller (0 to 3 ms, or bursts of nine launches 10 µs apart then
+3 ms). Per launch, medians of 7 rounds of about 30 ms: the time of a round above its serial work and the ideal of the
+launch (`total`), and the CPU time of the process above the useful work (`waste`). The load average of other
+processes 2-3 (a 3D application of another session kept two CPUs busy). The fixed 50 µs (three campaigns) against
+the rule (cap 200 µs, one campaign; the two before measured the rejected rule below), µs:
+
+| gap | team | total, fixed 50 | total, rule | waste, fixed 50 | waste, rule |
+|---|---|---|---|---|---|
+| 0 | 8 / 16 | 3.8-5.3 | 3.6-5.3 | 60-405 | 56-74 |
+| 10 µs | 8 / 16 | 3.6-6.3 | 3.7-5.5 | 202-478 | 137-210 |
+| 30 µs | 8 / 16 | 3.8-6.1 | 4.2-5.5 | 469-619 | 296-529 |
+| 100 µs | 8 / 16 | 6.7-16.7 | 5.2-7.0 | 380-826 | 840-1590 |
+| 300 µs | 8 / 16 | 4.4-16.9 | 8.7-11.3 | 378-833 | 53-114 |
+| 1-3 ms | 8 / 16 | noise | noise | 330-820 | 49-123 |
+
+* A spin that covers the gap saves 2-12 µs of a launch (the wake); it costs `(team - 1) × min(gap, spin)` of CPU,
+  which the old fixed spin paid after every launch whatever came next: about 800 µs of CPU for a launch of team 16
+  after a long gap, more than the work of a launch of 640 µs of busy work.
+* The rule spins where the next launch comes soon (it pays at gaps up to about 100 µs, there more than before) and
+  parks at once otherwise (a seventh of the waste from 300 µs on). Bursts: the waste of a fixed 0-5 µs spin.
+* The totals at gaps of 1 ms and more are noise: the clock of the core that runs the serial work drifts by ±2 %
+  (±50 µs in 3 ms) between campaigns, in either direction for the same setting; whether spinning workers slow the
+  caller (SMT, the power budget) is not resolved by this benchmark.
+* A first rule from the caller's gap between launches (the end of one to the start of the next, shared by all
+  callers) was **rejected**: a worker that runs out of chunks waits for the imbalance of the launch plus the gap, so
+  it parked before the next launch of a product (2-12 % slower than the fixed 50 µs at `f32 n ≥ 512`, `f64 512`).
+* The matrix product (`hostParBench 9 variant=auto team=cores`, GFLOP/s, fixed 50 µs / rule, two interleaved
+  rounds each): `f32` 128 600-613 / 616-624, 512 2826-2870 / 2973-3139, 1000 3539-3591 / 3526-3587, 2000 3694-3743
+  / 3671-3858; `f64` 128 406-421 / 428, 256 1204-1224 / 1213-1261, 512 1183-1347 / 1324-1409, 1000 1695-1698 /
+  1640-1722: equal or better, within the noise above `n = 512`.
+
+## The other kernels on several threads (stage 2, branch `parallel-host`, 2026-11-26 night)
+
+### Memory-bound work on this machine, and cache affinity in the pool
+
+`y := a x + y` on `n` doubles (24 bytes per entry), C over the pool (`numlean_par_for`, groups of 512 entries,
+`NUMLEAN_THREADS=16`), best of 5, GB/s by team 1 / 2 / 4 / 8 / 16; the load of other processes 1-7 (another
+session's Houdini, clangd, Chrome):
+
+| MB | shared counter (before) | ranges with affinity | OpenMP `static`, `spread` binding |
+|---|---|---|---|
+| 0.5 | 449 / 213 / 158 / 118 / 135 | 426 / 359 / 283 / 158 / 118 | — |
+| 1 | 306 / 327 / 246 / 182 / 150 | 308 / 555 / 510 / 300 / 205 | 296 / 551 / 656 / 720 / 568 |
+| 4 | 201 / 398 / 590 / 753 / 680 | 202 / 412 / 834 / 910 / 573 | 194 / 396 / 867 / 1852 / 1472 |
+| 8 | 219 / 389 / 744 / 925 / 278 | 236 / 379 / 797 / 1000-1235 / 713-876 | 220 / 379 / 803 / 1828 / 2115 |
+| 17 | 257 / 490 / 891 / 1143 / 315 | 235 / 392 / 761 / 897 / 950-1047 | 235 / 455 / 741 / 1519 / 2201 |
+| 67 | 72 / 104 / 232 / 378 / 353 | 71 / 86-163 / 96-299 / 371-544 / 962-1103 | 208 / 249 / 402 / 657 / 1227 |
+| 268+ (DRAM) | 43-49 / 51-56 / 50-53 / 51-64 / 51-65 | the same | 52 / 73 / 76 / 80 / 81 |
+
+* Below 1 MB one thread is best: the launch costs more than the work. From 2 MB the threads pay up to 5 times
+  while the data fits the caches of the team (1 MB of L2 per core, 32 + 96 MB of L3); in DRAM they gain at most
+  1.3-1.6 (about 50-80 GB/s for the machine).
+* The pool's shared counter gave a chunk to a different core in every launch, so a team never found its data in its
+  own L2 (team 16 at 8-17 MB: 280-315 GB/s). The pool now gives each participant a fixed contiguous range and each
+  worker the same participant index (stealing after its own range, so every group still runs once): team 16 at
+  17-67 MB 950-1100 GB/s. OpenMP's static schedule is still 1.5-2 times faster at 4-17 MB: its fork-join costs 1-2.5
+  µs against the pool's 1.1-9 µs (an empty body, teams 2-16: the recruiting and the entry of the helpers are
+  compare-and-swap loops on one word each), which at these sizes (3-10 µs per launch) is most of the time.
+
+### The kernels of stage 2 through the dispatch
+
+`hostTableBench 5 impl=auto` (what user code at `Float32`/`Float64` runs), `NUMLEAN_THREADS=1` against `16`, the
+load of other processes 3-4. Time per call in µs, one thread → 16 threads (the speedup):
+
+| op | layout | prec | `10^5` | `10^6` | `10^7` |
+|---|---|---|---|---|---|
+| `axpy` | contig | f64 | 10.6 → 4.2 (2.5) | 103 → 23 (4.5) | 4280 → 1387 (3.1) |
+| `axpy` | contig | f32 | 3.4 → 3.4 (1.0) | 56 → 15 (3.7) | 1869 → 137 (13.6) |
+| `axpy` | strided | f64 | 22.9 → 9.3 (2.5) | 379 → 42 (9.0) | 9336 → 6820 (1.4) |
+| `axpy` | colmajor | f64 | 59 → 28 (2.1) | 601 → 75 (8.0) | 7587 → 1774 (4.3) |
+| `axpySelf` | contig | f64 | 10.3 → 4.0 (2.6) | 103 → 23 (4.5) | 4419 → 1476 (3.0) |
+| `mul` | strided | f64 | 32.7 → 9.5 (3.4) | 440 → 47 (9.4) | 9355 → 6699 (1.4) |
+| `scal` | contig | f64 | 5.2 → 3.3 (1.6) | 57 → 22 (2.6) | 2925 → 246 (11.9) |
+| `scal` | strided | f32 | 10.4 → 5.5 (1.9) | 105 → 26 (4.1) | 3239 → 255 (12.7) |
+
+| op | layout | prec | `n = 288` | `1000` | `2000` |
+|---|---|---|---|---|---|
+| `gemv` | contig | f64 | 5.1 → 5.0 (1.0) | 55 → 12 (4.7) | 365 → 30 (12.3) |
+| `gemv` | colmajor | f64 | 31 → 33 (0.95) | 120 → 18 (6.7) | 1091 → 68 (16.2) |
+| `gemvNew` | strided | f64 | 24 → 25 (1.0) | 75 → 14 (5.3) | 683 → 43 (16.0) |
+| `ger` | contig | f64 | 6.5 → 4.8 (1.3) | 77 → 23 (3.4) | 555 → 70 (7.9) |
+| `ger` | strided | f64 | 17.9 → 10.3 (1.7) | 212 → 26 (8.0) | 1966 → 92 (21.4) |
+| `ger` | contig | f32 | 3.4 → 3.4 (1.0) | 39 → 14 (2.8) | 154 → 38 (4.1) |
+
+* Every size at or below `10^4` entries (`n ≤ 64` for the matrices) is unchanged within 3 %: one thread.
+* In DRAM (`10^7` `double`s, 160-240 MB per call) the gain falls to 1.4-3 times (the bandwidth of the machine);
+  where the data stays in the 128 MB of L3 (`Float32`, or `scal`'s one vector) it is 10-14 times.
+* The first defaults (32768 entries per thread at both precisions) made contiguous `Float32` `axpy`/`scal` of `10^5`
+  entries 18-33 % slower than one thread and `ger` of `288 x 288` (column-major) 24 %: `Float32` now has 65536
+  entries per thread (the same bytes as `Float64`), and they run on one thread again. The column-major updates
+  through two axes spend about 0.6 ns per entry walking the layout (not bound by memory): 65536 entries per thread
+  is too much for them (`Float32` `10^5`: 2.1 times with 32768, 1.0 with 65536). A share per thread in time rather than
+  entries (the cost per entry of the kernel) is left for later.
+* The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
+  whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
+  is 480 µs, the compiled kernel on 16 threads 41-47.

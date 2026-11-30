@@ -1,6 +1,10 @@
 # Findings on the Ryzen 9 9950X3D (core 3, AVX-512, one thread)
 
-The tables in this directory: `collect.sh` at commit `247b9bed`, `CORE=3` (the default), on an idle desktop on
+**Two collections.** The sections up to "Kernel problems left" are about the first one (format 1), whose files are
+now in `v1/`; the last section, "The parallel regime", is about the second one (format 2, stage 3 of the parallel
+host kernels), whose files are in this directory.
+
+The tables in `v1/`: `collect.sh` at commit `247b9bed`, `CORE=3` (the default), on an idle desktop on
 mains power (`info.md`: load average 0.36 at the start, 1.00 at the end; the governor `performance`). Core 3 is on
 the CCD with the 3D V-cache (L3 96 MiB shared by cores 0-7 and their siblings 16-23; the other CCD has 32 MiB); its
 sibling thread 19 was idle. Zen 5 with full-width AVX-512: the kernels run their `avx512f` builds (the `8 x 48` /
@@ -103,3 +107,40 @@ i7-9750H and i7-1280P tables agree with this one on most of the moves:
 5. **Small products**: `gemm` at `n = 16` 14-16x (0.92 us against 58 ns), `gemmNew` at `4` 9x (122 against 14
    ns): the fixed cost of a matrix launch, 0.7-0.9 us here (README item 4).
 6. **The strided `dot`** (above): 1.5-1.9x OpenBLAS with the generic loop, and the compiled kernel slower still.
+
+## The parallel regime (stage 3, format 2; the files of this directory)
+
+`collect.sh` at commit `3a6ecde8` (the regimes of the matrix product, the tuner of the schedules, the fresh outputs
+of the tiles), 2026-11-26, twice: the first run (575 s of the 900 s budget, the tuner 79 s) measured the tables of
+one thread, but **its parallel phase refused to measure**: two desktop sessions of other users (two X servers, a
+3D application, browsers) kept 1.0 to 1.9 of the 32 CPUs busy during every series, more than the limit of one CPU
+(`NUMLEAN_TUNE_MAX_OTHERS`); three more runs of the parallel phase alone (`NUMLEAN_TUNE_PAR_ONLY=1`) refused for the
+same reason (1.1 to 1.7). The schedules in `tuning-v2.txt` come from one more run of the parallel phase alone with
+the limit raised to 2 CPUs (others kept 1.0 at `f32`, 1.5 at `f64`; the comment in the file says so), spliced into
+the file; the second run of `collect.sh` (`--no-tune`, 494 s) measured both tables with it. The raw lines are at the
+end of `tune-raw.txt`.
+
+**The schedules measured here against the defaults** (`Host.Tuning.defaultSched`, `thresholdsOne`):
+
+| entry | default | `f32` tuned | `f64` tuned |
+|---|---|---|---|
+| `gemm fast par` (tiles: from the work, on the team) | `2097152:cores` (`128^3`) | `1000000:cores` (`100^3`) | `512000:cores` (`80^3`) |
+| `gemmPack fast par` (panels: from the entries of `B`) | `262144:4` (`512^2`) | `147456:cores` (`384^2`) | `147456:cores` |
+| `gemmPackPar` (pack from % of the L3 domain, 32 MiB here) | `100` | `400` | `100` |
+| `gemmRowBlockPar` (rows of tiles per block, parallel) | `64` | one block | `32` |
+
+At `Float32` the packed panels win in parallel only from four times the smaller L3 domain (`n = 5808`: 161 against
+173 ms; at two times, `n = 4080`, 43.6 against 39.6 ms unpacked): `B` read in place streams well from the 96 MiB
+V-cache CCD and from memory. At `Float64` they win from one time (`n = 2064`: 10.9 against 11.7 ms; `n = 4080`:
+99 against 172 ms). The default `100` is the generalisation for unknown CPUs (a small L3 makes the panels pay early).
+
+**The dispatch, default against tuned tables** (`summary.md`, "The matrix product on several threads"; GFLOP/s,
+unpinned, best of 3): the tuned floor gains where it moves the regime, `n = 100`: `f32` 209 → 334 (1.59), `f64`
+129 → 262 (2.04); not packing `f32` at `n = 3000` (107 % of the domain) 3281 → 3588 (1.09). Elsewhere both tables
+take the same decisions and differ by the noise of a shared machine (0.94 to 1.05).
+
+**Per team** (`c`, the unpacked tiles, GFLOP/s at `f32` / `f64`): 16 threads against one, `n = 128` 569 / 408
+against 270 / 140, `n = 512` 3079 / 722 against 305 / 116, `n = 2000` 3956 / 1544 against 333 / 136. Below
+`n = 100` no team beats the calling thread (the launch costs some µs; `n = 64` 126 against 183). `f64` at `n = 512`
+is the outlier of every run: `c` on 16 threads 722 to 1400 GFLOP/s from run to run (packed: 1020 to 1070),
+memory-bound at that size and sensitive to what the other sessions do.

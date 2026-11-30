@@ -167,6 +167,7 @@ public import Tests.Kernel.Complex.TensorRingOps
 public import Tests.Kernel.Complex.Lanes
 public import Tests.Kernel.Complex.LanesGemm
 public import Tests.Kernel.Complex.GemmFused
+public import Tests.Kernel.Host.Par
 public import Tests.Kernel.Host.Util
 public import Tests.Kernel.Host.Kernels
 public import Tests.Kernel.Host.Launch
@@ -327,6 +328,7 @@ def groups : List (String × IO Unit) := [
   ("MapCompile.run", NumLean.Tests.MapCompile.run),
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
+  ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
   ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
   ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),
   ("Complex64TensorAlgebraEval.run", NumLean.Tests.Complex64TensorAlgebraEval.run),
@@ -426,6 +428,10 @@ def main : IO UInt32 := do
   -- a case of `SemanticsStop` in a child process
   if let some c ← IO.getEnv "NUMLEAN_TEST_STOP_CASE" then
     NumLean.Tests.KernelLang.Host.SemanticsStop.child c
+    return 0
+  -- a child process of the parallel matrix product (`Tests/Kernel/Host/Par.lean`)
+  if let some m ← IO.getEnv "NUMLEAN_TEST_PAR_CHILD" then
+    NumLean.Tests.KernelLang.Host.Par.child m
     return 0
   if let some g ← IO.getEnv "NUMLEAN_TEST_GROUP" then
     match groups.lookup g with

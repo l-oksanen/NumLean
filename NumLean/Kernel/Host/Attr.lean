@@ -101,6 +101,15 @@ C compiler (between `B.c<p>i<w>w.push` and `B.c<p>i<w>w.pop`, `Host.pushTarget`)
 its own); a launch then runs the second build on such a CPU. The package
 is compiled without `-march=native`: this is how a kernel gets wider vectors.
 
+With `parallel := true` (a kernel whose launches are independent, `Kernel.Independent`) the C of every text is
+the driver `Host.driverText`, whose `extern` takes the team word as its last argument (`Host.Call`), and per text
+also `B.c<p>i<w>.body.raw`, the inline `extern` of the groups of a range (`Host.bodyText`), and
+`B.c<p>i<w>.body : USize → USize → USize → UInt8`, the function that contains it, not inlined and exported as the C
+function `Host.Attr.bodySymbol` of its name (`@[export]`): the driver passes its address to the pool of threads
+(`Host/Par.lean`). With `wide`, the second build has a body of its own (`B.c<p>i<w>w.body`, between the two
+target switches) and a driver of its own (`B.c<p>i<w>w.raw`). The launches on the operands (`B.launch<p>`, …) pass
+the team word `1`; `Host.Compiled.run` and `runInPlace` pass the word their caller decides.
+
 **Errors**, where the attribute is given: the constant is not a kernel or a family; the code generator does not
 print the kernel (`Host.textIssues`); the kernel has no bound of its integers (`Kernel.bound`: its launches could
 never run the C); the definition of the kernel reaches run-time code whose compiled value is not its logical value
@@ -154,6 +163,10 @@ structure Opts where
   /-- Only the code of one scalar (`"32"` or `"64"`), for a caller that launches at that scalar only
   (`compile_ofFn`); `none`: both. Not an option of the attribute's syntax. -/
   only : Option String := none
+  /-- The launches may run the groups on several threads (`Host.driverText`, `Host.bodyText`): the C of the kernel
+  is a driver that hands ranges of groups to the pool of threads (`Host/Par.lean`) and a function of its own per
+  text that runs a range. -/
+  parallel : Bool := false
 
 /-- Lean's own error for an environment update that failed. -/
 def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
@@ -243,6 +256,22 @@ def addWrapper (name raw : Name) (ty : Lean.Expr) (doc : String) : MetaM Unit :=
   let value ← forallTelescope ty fun xs _ => mkLambdaFVars xs (mkAppN (mkConst raw) xs)
   addDef name ty value doc (noinline := true)
 
+/-- **The C name of the body of a parallel kernel** whose Lean name is `n`: `numlean_kb_` and Lean's own mangling of
+`n` (`Name.mangle`), which is injective, so two bodies never share a symbol. The driver's text calls the body by this
+name; a name that the C of the module does not define is an error when the module's C is compiled. -/
+def bodySymbol (n : Name) : String := "numlean_kb_" ++ n.mangle ""
+
+/-- The function `name` of the type `ty` that calls `raw` on its arguments, exported as the C function `sym`
+(`@[export]`, set before it is compiled, so that the C of the module defines it under that name), not inlined: the
+body of a parallel kernel, which no Lean code calls and whose address the driver takes. -/
+def addBodyWrapper (name raw : Name) (ty : Lean.Expr) (sym doc : String) : MetaM Unit := do
+  let value ← forallTelescope ty fun xs _ => mkLambdaFVars xs (mkAppN (mkConst raw) xs)
+  addDecl (.defnDecl (mkDefinitionValEx name [] ty value .abbrev .safe [name]))
+  addDocStringCore name doc
+  ofExceptEnv (Compiler.setInlineAttribute (← getEnv) name .noinline)
+  ofExceptEnv (exportAttr.setParam (← getEnv) name (Name.mkSimple sym))
+  compileDecls #[name]
+
 /-- Elaborate a term, at a type when one is given, with no metavariable left. -/
 def elabFull (stx : Syntax) (ty : Option Lean.Expr) : TermElabM Lean.Expr := do
   let e ← Term.elabTerm stx ty
@@ -271,7 +300,7 @@ equation; the two launches that do not run the C (`base.testCold<p>`, `base.slow
 `base.launch<p>`, `base.launchIn<p>` and their equations. -/
 def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs : Lean.Expr)
     (args : List Host.Arg) (nbufs rank : Nat) (isInt : List Bool) (planE : Lean.Expr)
-    (cNames wNames : Array Name) : TermElabM Unit := do
+    (cNames wNames : Array Name) (par : Bool) : TermElabM Unit := do
   let K := mkConst kernelName
   let nat := mkConst ``Nat
   let np := isInt.length
@@ -362,6 +391,9 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   addDef noBufName Rs (← mkAppOptM ``Inhabited.default #[Rs, none])
     s!"An empty storage of `{pi.real}`, built once: what a call on the operands of `{kernelName}` passes for the buffer that an update in place stores to." (noinline := true)
   let zero := mkNatLit 0
+  -- the team word of a launch on the operands: `1` (the calling thread); passed to the text of a parallel kernel
+  let one := mkNatLit 1
+  let teamArg : Array Lean.Expr := if par then #[toU one] else #[]
   let mkCallP (name fn : Name) (which : Name) : TermElabM Name := do
     let eqName := name.appendAfter "_eq"
     withLocalDeclD `out Rs fun out => withLocalDeclD `m nat fun m => withLocalDeclD `inp nat fun inp =>
@@ -380,7 +412,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         | _ => throwError "kernel_extern: internal error: `{base}` has an argument that a launch on the operands cannot give"
       let head := #[out, toU m, toU zero, toU inp, flag]
       let relNone := mkConst ``Host.Release.none
-      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ argEs)
+      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ argEs ++ teamArg)
       let bs := #[out, m, inp, flag] ++ all
       addDef name (← mkForallFVars bs Rs) (← mkLambdaFVars bs body)
         (s!"The call of `{fn}` on the operands of a launch of `{kernelName}` to its output `0`: the output " ++
@@ -389,10 +421,10 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
       -- its equation: the call that reads the tuples of the same launch, up to what the C releases
       let lhs := mkAppN (mkConst name) bs
       let callAt ← mkAppM ``Host.Compiled.callAt #[cE, mkConst which]
-      let rhs := mkAppN callAt #[out, m, zero, inp, flag, paramsE, insE, gdimsE]
+      let rhs := mkAppN callAt #[out, m, zero, inp, flag, paramsE, insE, gdimsE, one]
       let relOf ← mkAppM ``Host.Release.of #[insE]
       let f ← withLocalDeclD `s (mkConst ``Host.Release) fun s =>
-        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ argEs))
+        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ argEs ++ teamArg))
       let prf ← mkCongrArg f (mkApp2 (mkConst ``Host.Lemmas.release_eq) relNone relOf)
       addThm eqName (← mkForallFVars bs (← mkEq lhs rhs)) (← mkLambdaFVars bs prf)
         (s!"The call `{name}` on the operands is the call of that text of `{compiledName}` on the tuples of the same launch " ++
@@ -436,7 +468,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         | _ => throwError "kernel_extern: internal error: `{base}` has an argument that a launch on the operands cannot give"
       let head := #[out, toU m, toU zero, toU zero, flag]
       let relNone := mkConst ``Host.Release.none
-      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ (← argEs false))
+      let body := mkAppN (mkConst fn) (head ++ #[relNone] ++ (← argEs false) ++ teamArg)
       let bs := #[out, m, flag] ++ allIn
       addDef name (← mkForallFVars bs Rs) (← mkLambdaFVars bs body)
         (s!"The call of `{fn}` on the operands of an update in place of `{kernelName}`: the output buffer (the " ++
@@ -447,11 +479,11 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
       let full := #[out, m, flag] ++ all
       let lhs := mkAppN (mkConst name) bs
       let callAt ← mkAppM ``Host.Compiled.callAt #[cE, mkConst which]
-      let rhs := mkAppN callAt #[out, m, zero, zero, flag, paramsE, insE, gdimsE]
+      let rhs := mkAppN callAt #[out, m, zero, zero, flag, paramsE, insE, gdimsE, one]
       let relOf ← mkAppM ``Host.Release.of #[insE]
       let gen ← argEs true
       let f ← withLocalDeclD `s (mkConst ``Host.Release) fun s =>
-        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ gen))
+        mkLambdaFVars #[s] (mkAppN (mkConst fn) (head ++ #[s] ++ gen ++ teamArg))
       let prf ← mkExpectedTypeHint (← mkCongrArg f (mkApp2 (mkConst ``Host.Lemmas.release_eq) relNone relOf))
         (← mkEq lhs rhs)
       addThm eqName (← mkForallFVars full (← mkEq lhs rhs)) (← mkLambdaFVars full prf)
@@ -565,7 +597,7 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         mkLambdaFVars #[out] (mkAppN callV (#[v, out, mE] ++ vOps))
       let rhs ← withLocalDeclD `out Rs fun out => do
         mkLambdaFVars #[out] (← mkAppM ``Host.Compiled.callOf
-          #[cE, v, out, mE, zero, inpE, ← mkAppM ``Host.Verdict.flag #[v], paramsE, insE, gdimsE])
+          #[cE, v, out, mE, zero, inpE, ← mkAppM ``Host.Verdict.flag #[v], paramsE, insE, gdimsE, mkNatLit 1])
       mkLambdaFVars #[v] (← mkExpectedTypeHint prf (← mkEq lhs rhs))
     let slowApp := mkAppN (mkConst slowName) (all ++ #[mE, initE])
     let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
@@ -756,8 +788,35 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let mut cNames : Array Name := #[]
     let mut wNames : Array Name := #[]
     for (wn, wtag) in widths do
-      let text ← evalAs String (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
-      unless Host.holes text == Host.headArgs + args.length do
+      let cName := base ++ Name.mkSimple s!"c{pi.tag}i{wtag}"
+      -- a parallel kernel: the function of a range of groups (`Host.bodyText`), exported under a C name of its own,
+      -- whose address the driver passes to the pool. `bodyFor wrapper` declares it under the name `wrapper.body`
+      let bodyTy := mkForall `ctx .default usize (mkForall `lo .default usize (mkForall `hi .default usize
+        (mkConst ``UInt8)))
+      let bodyRaw := cName ++ `body ++ `raw
+      if opts.parallel then
+        let btext ← evalAs String (mkApp4 (mkConst ``Host.bodyText) K (mkConst pi.prec) (mkConst wn)
+          (toExpr ([] : List (Nat × Bool))))
+        unless Host.holes btext == 3 do
+          throwError "kernel_extern: internal error: the text of the body of `{base}` has not three placeholders"
+        addExtern bodyRaw bodyTy (mkLambda `ctx .default usize (mkLambda `lo .default usize (mkLambda `hi .default
+            usize (mkApp (mkConst ``UInt8.ofNat) (mkNatLit 0)))))
+          btext (s!"The C of the groups `lo, …, hi - 1` of a launch of the kernel `{kernelName}` at `{pi.real}` with " ++
+            s!"{wtag}-bit integers (`Host.bodyText`), as an inline `extern`. Logically `0`: nothing of the logic calls it.")
+      let bodyFor (wrapper : Name) : MetaM String := do
+        let sym := bodySymbol (wrapper ++ `body)
+        addBodyWrapper (wrapper ++ `body) bodyRaw bodyTy sym
+          (s!"The compiled function of the groups of a range of a launch of `{kernelName}` (`{bodyRaw}`), " ++
+            s!"exported as the C function `{sym}`, whose address the driver `{wrapper}` hands to the pool of threads.")
+        pure sym
+      let parArgs := if opts.parallel then 1 else 0
+      let textOf (sym : String) : MetaM String :=
+        if opts.parallel then
+          evalAs String (mkApp4 (mkConst ``Host.driverText) K (mkConst pi.prec) (mkConst wn) (toExpr sym))
+        else evalAs String (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
+      let sym ← if opts.parallel then bodyFor cName else pure ""
+      let text ← textOf sym
+      unless Host.holes text == Host.headArgs + args.length + parArgs do
         throwError "kernel_extern: internal error: the text of `{base}` has not one placeholder per argument"
       let argTys ← args.toArray.mapM fun (a : Host.Arg) => do
         match a with
@@ -771,16 +830,19 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         | .u32 _ => pure (mkConst ``UInt32)
         | .u64 _ => pure (mkConst ``UInt64)
         | .bool _ => pure (mkConst ``UInt8)
-      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, mkConst ``Host.Release] ++ argTys
+      -- a parallel kernel: the team word, after every argument
+      let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, mkConst ``Host.Release] ++ argTys ++
+        (if opts.parallel then #[usize] else #[])
       let cty := allTys.foldr (fun t acc => mkForall `a .default t acc) Rs
       -- logically: the output as it was given
       let n := allTys.size
       let cval := allTys.foldr (fun t acc => mkLambda `a .default t acc) (.bvar (n - 1))
-      let cName := base ++ Name.mkSimple s!"c{pi.tag}i{wtag}"
       let rawName := cName ++ `raw
       addExtern rawName cty cval text
-        (s!"The C of the kernel `{kernelName}` at `{pi.real}` with {wtag}-bit integers (`Host.externText`), as an " ++
-          "inline `extern`. Logically an unspecified function; what is assumed of it is stated at `Host.Compiled.store`.")
+        (s!"The C of the kernel `{kernelName}` at `{pi.real}` with {wtag}-bit integers (" ++
+          (if opts.parallel then "`Host.driverText`: the driver of a parallel launch" else "`Host.externText`") ++
+          "), as an inline `extern`. Logically an unspecified function; what is assumed of it is stated at " ++
+          "`Host.Compiled.store`.")
       addWrapper cName rawName cty s!"The compiled function that contains the C of `{rawName}`."
       -- the call: the arguments of the `extern` read from a launch
       let mkCall (callName fn : Name) : TermElabM Unit := do
@@ -791,6 +853,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
           let params := xs[5]!
           let ins := xs[6]!
           let gdims := xs[7]!
+          let team := xs[8]!
           let sig := mkApp (mkConst ``Kernel.sig) K
           let ts := mkApp (mkConst ``Sig.params) sig
           let Γ := mkApp (mkConst ``Sig.bufs) sig
@@ -825,7 +888,8 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
               withLetDecl (Name.mkSimple s!"a{i}") (← inferType argTerms[i]) argTerms[i] fun x => do
                 mkLetFVars #[x] (← bind (i + 1) (acc.push x)) (generalizeNondepLet := false)
             else
-              pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ← mkAppM ``Host.Release.of #[ins]] ++ acc))
+              pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ← mkAppM ``Host.Release.of #[ins]] ++ acc ++
+                (if opts.parallel then #[toU team] else #[])))
           mkLambdaFVars xs (← bind 0 #[])
         addDef callName callTy value
           s!"The call of `{fn}` on the arguments of a launch of `{kernelName}` (`Host.Call`)."
@@ -842,7 +906,17 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
           s!"The C compiler compiles the functions after this one for the target `{t}` (`Host.pushTarget`)."
         addWrapper (wName ++ `push) (wName ++ `push ++ `raw) hty
           s!"The compiled function before `{wName}`: it switches the target `{t}` on. Never called."
-        addWrapper wName rawName cty s!"The compiled function that contains the C of `{rawName}`, compiled for the target `{t}`."
+        if opts.parallel then
+          -- the driver of the second build hands the body of the second build to the pool: a text of its own
+          let wsym ← bodyFor wName
+          let wraw := wName ++ `raw
+          addExtern wraw cty cval (← textOf wsym)
+            (s!"The C of the kernel `{kernelName}` at `{pi.real}` with {wtag}-bit integers, the driver of the build " ++
+              s!"for the target `{t}` (`Host.driverText`), as an inline `extern`. Logically an unspecified function; " ++
+              "what is assumed of it is stated at `Host.Compiled.store`.")
+          addWrapper wName wraw cty s!"The compiled function that contains the C of `{wraw}`, compiled for the target `{t}`."
+        else
+          addWrapper wName rawName cty s!"The compiled function that contains the C of `{rawName}`, compiled for the target `{t}`."
         addExtern (wName ++ `pop ++ `raw) hty hval Host.popTarget
           s!"The C compiler compiles the functions after this one for the target of the package again (`Host.popTarget`)."
         addWrapper (wName ++ `pop) (wName ++ `pop ++ `raw) hty
@@ -907,7 +981,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     match plain with
     | nb :: rk :: tys =>
       addPlain base kernelName okName compiledName pi R Rs args nb.toNat! rk.toNat!
-        (tys.map (· == "int")) planE cNames wNames
+        (tys.map (· == "int")) planE cNames wNames opts.parallel
     | _ => pure ()
   return out
 
@@ -1106,11 +1180,17 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
 
 end NumLean.KernelLang.Host.Attr
 
+/-- The option `(parallel := true)` of `@[kernel_extern]`. -/
+syntax kernelExternParallel := atomic(" (" &"parallel") " := " &"true" ")"
+
 /-- `@[kernel_extern]`: compile the kernel to C on the host and declare its compiled code, `X.host32` and
 `X.host64` (`NumLean/Kernel/Host/Attr.lean`). `(members := n)`: the constant is a family of kernels indexed by a
 natural number, and its members `0, …, n` are compiled. `(wide := "t")`: a second build of the same C for the
-target `t` of the C compiler (`"avx512f"`), used when the CPU that runs has it. -/
-syntax (name := kernelExtern) "kernel_extern" (atomic(" (" &"members") " := " num ")")? (atomic(" (" &"wide") " := " str ")")? : attr
+target `t` of the C compiler (`"avx512f"`), used when the CPU that runs has it. `(parallel := true)`: a launch may
+run the groups on several threads (`Host.driverText`, `Host/Par.lean`), for a kernel whose launches are independent
+(`Kernel.Independent`). -/
+syntax (name := kernelExtern) "kernel_extern" (atomic(" (" &"members") " := " num ")")? (atomic(" (" &"wide") " := " str ")")?
+  (kernelExternParallel)? : attr
 
 namespace NumLean.KernelLang.Host.Attr
 
@@ -1123,8 +1203,8 @@ initialize registerBuiltinAttribute {
   add := fun declName stx kind => do
     unless kind == .global do throwError "kernel_extern: the attribute is global"
     let opts : Opts ← match stx with
-      | `(attr| kernel_extern $[(members := $n)]? $[(wide := $t)]?) =>
-        pure { members := n.map (·.getNat), wide := t.map (·.getString) }
+      | `(attr| kernel_extern $[(members := $n)]? $[(wide := $t)]? $[$p:kernelExternParallel]?) =>
+        pure { members := n.map (·.getNat), wide := t.map (·.getString), parallel := p.isSome }
       | _ => throwUnsupportedSyntax
     ((addKernelExtern declName opts).run' {} {}).run' {} {}
 }

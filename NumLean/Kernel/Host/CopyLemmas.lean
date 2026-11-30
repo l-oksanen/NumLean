@@ -32,8 +32,9 @@ theorem Ops.Lemmas.copySliceC_eq [KernelOps R] (F : Family (fun r => (updN .set 
 
 /-- **The `copySlice` of the host is NumLean's loop.** -/
 theorem Lemmas.copySliceAuto_eq (F : Family (fun r => (updN .set r).toKernel) R) (thr : Nat) {n m : Nat} (src : R^[n])
-    (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) :
-    copySliceAuto F thr src srcMap dst dstMap hdst = ArrayType.copySlice src srcMap dst dstMap hdst := by
+    (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective)
+    {team : Nat → Nat} :
+    copySliceAuto F thr src srcMap dst dstMap hdst team = ArrayType.copySlice src srcMap dst dstMap hdst := by
   unfold copySliceAuto
   split
   · rfl
@@ -49,8 +50,9 @@ theorem Lemmas.copySliceAuto_eq (F : Family (fun r => (updN .set r).toKernel) R)
 
 /-- **The law of the `copySlice` of the host**: `Vector.copySlice`. -/
 theorem Lemmas.toVector_copySliceAuto (F : Family (fun r => (updN .set r).toKernel) R) (thr : Nat) {n m : Nat}
-    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) :
-    (copySliceAuto F thr src srcMap dst dstMap hdst).toVector
+    (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective)
+    {team : Nat → Nat} :
+    (copySliceAuto F thr src srcMap dst dstMap hdst team).toVector
       = Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst := by
   rw [Lemmas.copySliceAuto_eq]
   exact Tensor.Lemmas.toVector_ofVector _

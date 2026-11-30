@@ -17,6 +17,11 @@ the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) an
 `extern` that `@[kernel_extern]` declares per kernel): a declaration with an `extern`, `implemented_by` or `unsafe`
 whose text names `Cert` or `CertPointed` elsewhere in the library is an error.
 
+A third list: **the hand-written C of the library** (`c/*.c`, the kind `c-file`, one site per file): C that no
+Lean definition describes, linked into the library by `lakefile.lean`; it needs its line in the allow-list too
+(`c/numlean_par.c c-file 1`: the pool of threads of the compiled kernels, whose assumption is clause (6) of
+`Host.Compiled.store`). The externs that call it from Lean are counted as `extern` sites as any other.
+
 Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows more than is found
 (stale entry: shrink the allow-list). Run by `scripts/lint-layout.sh` (part 6); not called from
 `lake build` or `lake test`.
@@ -168,7 +173,7 @@ def files(root, show_all):
 
 
 def is_library(rel):
-    return rel == "NumLean.lean" or rel.startswith("NumLean/")
+    return rel == "NumLean.lean" or rel.startswith("NumLean/") or rel.startswith("c/")
 
 
 def main(argv):
@@ -187,6 +192,11 @@ def main(argv):
     sites = []
     for rel in files(root, show_all):
         sites += scan(os.path.join(root, rel), rel)
+    cdir = os.path.join(root, "c")
+    if os.path.isdir(cdir):
+        for f in sorted(os.listdir(cdir)):
+            if f.endswith(".c"):
+                sites.append((f"c/{f}", 1, "c-file", "<C>"))
     counts = {}
     for rel, no, kind, decl in sites:
         print(f"{rel}:{no} {kind} {decl}")

@@ -29,7 +29,7 @@ There are no theorems.
 
 namespace NumLean.KernelLang
 
-attribute [kernel_extern (members := 6) (wide := "avx512f")] gatherN
+attribute [kernel_extern (members := 6) (wide := "avx512f") (parallel := true)] gatherN
 
 attribute [kernel_extern (wide := "avx512f")] gemmBatch
 

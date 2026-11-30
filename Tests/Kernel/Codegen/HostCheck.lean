@@ -39,7 +39,13 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
    (GCC's default), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
    first call, before the kernel runs;
 
-6. when `clang` is there, the OpenCL text of the same kernel (`Kernel.toOpenCL`) is given to its OpenCL C front
+6. **the parallel variants** of the launches whose groups are independent (`par := true`; among them the tiles of
+   the matrix product of the library, `gemmTileC`, `gemmTileCP` on grids of two and three axes, and `gemmPackB`): the
+   body of a range of groups (`Host.bodyText`) as a C function and the launch on the pool (`Host.parLaunchText`),
+   compiled with the pool (`c/numlean_par.c`) by every compiler above and by `clang` with ThreadSanitizer (no report
+   allowed), run with the team words `parTeams`: every run gives the interpreter's bits;
+
+7. when `clang` is there, the OpenCL text of the same kernel (`Kernel.toOpenCL`) is given to its OpenCL C front
    end (`clang -x cl -fsyntax-only`): the text is well-formed and well-typed OpenCL C. It is **not run**: no
    device is assumed here.
 
@@ -172,7 +178,7 @@ def paramVals (X : PrecOps R) : (ts : List Ty) → Env R ts → List (List Strin
 (`sig`: every argument by its role), and the bits of the output, for every flag of `flags`. `inPlace`: the output
 is the storage of that input (an update in place). -/
 def program (X : PrecOps R) (fn : String) (sig : LaunchSig) (ins : List CArr) (out : CArr) (gdims : List Nat)
-    (params : List (List String)) (inPlace : Option Nat) (flags : List Nat) : String :=
+    (params : List (List String)) (inPlace : Option Nat) (flags : List Nat) (teams : List Nat := []) : String :=
   let arg (a : LaunchArg) : String :=
     match a.role with
     | .input i => s!"in{i}"
@@ -187,17 +193,21 @@ def program (X : PrecOps R) (fn : String) (sig : LaunchSig) (ins : List CArr) (o
   let outName := match inPlace with
     | some i => s!"in{i}"
     | none => "out0"
+  let par := !teams.isEmpty
   "#include <stdio.h>\n#include <stdint.h>\n#include <string.h>\n#include <math.h>\n#include <stdlib.h>\n" ++
+  (if par then "#include \"numlean_par.h\"\n" else "") ++
   -- what the probe of the text (`Dialect.hostGuards`) calls when the arithmetic is not IEEE: Lean's, in a program
   "static void lean_internal_panic(const char* m) { fputs(m, stderr); fputc('\\n', stderr); exit(3); }\n" ++ fn ++
-  "static void run(int flag) {\n" ++
+  (if par then "static void run(int flag, size_t team) {\n" else "static void run(int flag) {\n") ++
   String.join (ins.zipIdx.map fun (a, i) => a.decl s!"in{i}") ++
   (if inPlace.isNone then out.decl "out0" else "") ++
-  s!"    {sig.name}({", ".intercalate (sig.args.map arg)});\n" ++
+  s!"    {sig.name}({", ".intercalate (sig.args.map arg ++ (if par then ["team"] else []))});\n" ++
   s!"    for (int i = 0; i < {out.elems}; i++) \{ {X.bitsTy} u = 0; memcpy(&u, &{outName}[i], sizeof(u)); " ++
     "printf(\"%llx\\n\", (unsigned long long)u); }\n" ++
   "}\n" ++
-  s!"int main(void) \{ {String.join (flags.map fun f => s!"run({f}); ")}return 0; }\n"
+  (if par then
+    s!"int main(void) \{ {String.join (flags.flatMap fun f => teams.map fun t => s!"run({f}, {t}); ")}return 0; }\n"
+  else s!"int main(void) \{ {String.join (flags.map fun f => s!"run({f}); ")}return 0; }\n")
 
 /-- Where and how the programs are compiled. -/
 structure CC where
@@ -215,20 +225,32 @@ structure CC where
   countCL : IO.Ref Nat
   /-- The number of refused compilations checked so far. -/
   countRefused : IO.Ref Nat
+  /-- The compilers of the parallel variants (the compilers of `ccs`, and `clang` with ThreadSanitizer when it
+  works): they compile the pool (`c/numlean_par.c`) with the program. -/
+  parCcs : List (String × String × Array String) := []
+  /-- The number of parallel programs run so far. -/
+  countPar : IO.Ref Nat
 
 /-- Compile and run a program; its output, line by line. -/
-def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) : IO (List String) := do
+def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) (extra : Array String := #[]) :
+    IO (List String) := do
   let c := cc.dir / s!"{name}.c"
   let exe := cc.dir / s!"{name}.exe"
   IO.FS.writeFile c src
-  let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString, "-lm"] }
+  let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString] ++ extra ++ #["-lm"] }
   if r.exitCode != 0 then
     throw (IO.userError s!"host check: {name}: the C compiler failed\n{r.stderr}\n(source kept in {c})")
   let o ← IO.Process.output { cmd := exe.toString }
   if o.exitCode != 0 then
     throw (IO.userError s!"host check: {name}: the program failed ({o.exitCode})\n{o.stderr}\n(source kept in {c})")
+  if (o.stderr.splitOn "ThreadSanitizer").length > 1 then
+    throw (IO.userError s!"host check: {name}: ThreadSanitizer reports\n{o.stderr}\n(source kept in {c})")
   cc.count.modify (· + 1)
   pure ((o.stdout.splitOn "\n").filter (· ≠ ""))
+
+/-- The team words of the parallel variants: the calling thread, 2, 3 and 7 threads, the performance cores, every
+CPU (`c/numlean_par.h`). -/
+def parTeams : List Nat := [1, 2, 3, 7, 0x10000, 0x10002]
 
 /-- **One launch, checked**: the host text of `k` at the precision of `X` with the integers `w`, compiled and
 run, against `Kernel.evalTensor`. `inside`: every load and store of the launch is inside its buffer, so the code
@@ -236,7 +258,7 @@ without bounds tests is run too. `inPlace`: the output is the buffer of that inp
 stores into a buffer it reads); `init` must then be the contents of that input. -/
 def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (inside : Bool)
-    (inPlace : Option Nat := none) : IO Unit := do
+    (inPlace : Option Nat := none) (par : Bool := false) : IO Unit := do
   let issues := k.codegenIssues
   unless issues.isEmpty do throw (IO.userError s!"host check: {name}: {issues}")
   let istore := Ins.istore k.sig.bufs ins
@@ -275,6 +297,28 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
       throw (IO.userError
         (s!"host check: {tag} ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); first: " ++
           s!"{bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
+  -- the parallel variant (`@[kernel_extern (parallel := true)]`): the body of a range (`Host.bodyText`) as a
+  -- function, the launch on the pool (`Host.parLaunchText`) in a function declared from the signature and the team
+  -- word, run with every team of `parTeams`; the pool is compiled with the program
+  if par then
+    let body := (Host.bodyText k X.prec w istore).replace "#1" "hk_a1" |>.replace "#2" "hk_a2" |>.replace "#3" "hk_a3"
+    let fnPar := s!"static uint8_t hk_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {body};\n}\n" ++
+      s!"static void {sig.name}({", ".intercalate (sig.proto .hostC X.prec w ++ ["size_t hk_team_arg"])}) \{\n" ++
+      Host.parLaunchText k "hk_body" "hk_team_arg" ++ "}\n"
+    let srcPar := program X fnPar sig (insArrs X k.sig.bufs ins) out gdims
+      (paramVals X k.sig.params params) inPlace flags parTeams
+    for (ccName, cmd, cflags) in cc.parCcs do
+      let lines ← runC cc s!"{tag}_par_{ccName}" srcPar cmd (cflags ++ #["-Ic", "-DNUMLEAN_PAR_STANDALONE"])
+        #["c/numlean_par.c", "-pthread"]
+      let digit (ch : Char) : Nat := if ch.isDigit then ch.toNat - '0'.toNat else ch.toNat - 'a'.toNat + 10
+      let got : List UInt64 := lines.map fun l => canon (UInt64.ofNat (l.foldl (fun acc ch => acc * 16 + digit ch) 0))
+      let want := flags.flatMap fun _ => parTeams.flatMap fun _ => expected
+      unless got == want do
+        let bad := (got.zip want).zipIdx.filter fun ((g, e), _) => g != e
+        throw (IO.userError
+          (s!"host check: {tag} parallel ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); " ++
+            s!"first: {bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
+      cc.countPar.modify (· + 1)
 
 /-- The message of `Dialect.hostGuards` when the compiler refuses the text. -/
 def compileMessage : String := "NumLean: the C of a kernel is compiled with -ffast-math or -ffinite-math-only"
@@ -328,8 +372,9 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
   let a : R := X.ofFloat 0.7
   -- `axpyK`: a per-element kernel; inside, and with work items and loads beyond the buffers
-  check cc X w "axpyK" axpyK.toKernel (a, ()) (↑(vec 9 (g X 1)), ↑(vec 9 (g X 2)), ()) [9] (z 9) true
+  check cc X w "axpyK" axpyK.toKernel (a, ()) (↑(vec 9 (g X 1)), ↑(vec 9 (g X 2)), ()) [9] (z 9) true (par := true)
   check cc X w "axpyK_out" axpyK.toKernel (a, ()) (↑(vec 9 (g X 1)), ↑(vec 7 (g X 2)), ()) [12] (vec 10 (g X 3)) false
+    (par := true)
   -- `axpyS`: a store kernel, into a separate buffer and in place; with destinations outside
   let y := vec 13 (g X 4)
   let sp : Env R axpyS.toKernel.sig.params := (a, ((1 : Int), ((2 : Int), ((0 : Int), ((3 : Int), ())))))
@@ -344,11 +389,23 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
       (bm bn I J K : Nat) : IO Unit :=
     check cc X w name k (hp ▸ ((I : Int), ((J : Int), ((K : Int), ()))))
       (hb ▸ (↑(vec (I * K) (g X 7)), ↑(vec (K * J) (g X 8)), ())) [(I + bm - 1) / bm, (J + bn - 1) / bn]
-      (z (I * J)) true
+      (z (I * J)) true (par := true)
   gemm "gemmReg_a" (gemmReg 1 2 1 1 2 2) rfl rfl 2 4 5 6 7
   gemm "gemmReg_b" (gemmReg 1 2 1 1 2 2) rfl rfl 2 4 4 8 8
   gemm "gemmReg_c" (gemmReg 2 2 1 2 1 1) rfl rfl 2 4 3 5 4
   gemm "gemmTiled" (gemmTiled 2) rfl rfl 2 2 3 5 4
+  -- the tiles of the library (`parallel := true` there): a tile larger than the matrix in one direction, edge tiles
+  -- (clamped), the grid of two axes; the panels of `B` and the tiles on them, the grid of three axes
+  for (I, J, K) in ([(10, 13, 7), (17, 9, 5), (4, 8, 3)] : List (Nat × Nat × Nat)) do
+    check cc X w s!"gemmTileC_{I}_{J}_{K}" (gemmTileC 4 8) ((I : Int), ((J : Int), ((K : Int), (a, ()))))
+      (↑(vec (I * K) (g X 24)), ↑(vec (K * J) (g X 25)), ()) [(J + 7) / 8, (I + 3) / 4] (z (I * J)) true (par := true)
+    check cc X w s!"gemmPackB_{J}_{K}" (gemmPackB 8) ((J : Int), ((K : Int), ())) (↑(vec (K * J) (g X 25)), ())
+      [K, (J + 7) / 8] (z ((J + 7) / 8 * K * 8)) true (par := true)
+    let panels := vec ((J + 7) / 8 * K * 8) (g X 26)
+    for mb in [1, 2, 3] do
+      let (yb, mbs) := Gemm.rowBlocks ((I + 3) / 4) mb
+      check cc X w s!"gemmTileCP_{I}_{J}_{K}_{mb}" (gemmTileCP 4 8) ((I : Int), ((J : Int), ((K : Int), (a, ()))))
+        (↑(vec (I * K) (g X 24)), ↑panels, ()) [yb, (J + 7) / 8, mbs] (z (I * J)) true (par := true)
   -- the real operations, with loads outside, a NaN and a negative zero
   let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
   check cc X w "zooReal" zooReal.toKernel (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
@@ -392,8 +449,9 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "meshK" meshK.toKernel () (AnyBuf.ofTensorArr nodes, AnyBuf.ofInt32 tri, ()) [2] (z 18) true
   -- the position on the axes of the launch: nested loops, a missing axis, and by divisions
   check cc X w "outerK" outerK.toKernel () (↑(vec 3 (g X 17)), ↑(vec 4 (g X 18)), ()) [3, 4] (z 12) true
-  check cc X w "outerK_1" outerK.toKernel () (↑(vec 5 (g X 17)), ↑(vec 1 (g X 18)), ()) [5] (z 5) true
-  check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true
+    (par := true)
+  check cc X w "outerK_1" outerK.toKernel () (↑(vec 5 (g X 17)), ↑(vec 1 (g X 18)), ()) [5] (z 5) true (par := true)
+  check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true (par := true)
   -- a shared array of vectors, with a store and a load outside it
   check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
   -- a work-group program with a loop of the group
@@ -483,13 +541,18 @@ def main : IO Unit := do
       let r ← IO.Process.output { cmd := "clang", args := #["-x", "cl", "-cl-std=CL1.2", "-fsyntax-only", f.toString] }
       pure (r.exitCode == 0)
     catch _ => pure false : IO Bool)
+  -- the parallel variants: every compiler of the agreement, and ThreadSanitizer with clang
+  let tsan : Array String := base ++ #["-g", "-fsanitize=thread"]
+  let parCcs := ccs ++ (if (← hasCmd "clang") && (← flagsWork dir "clang" tsan) then [("clang_tsan", "clang", tsan)] else [])
   let cc : CC := { dir := dir, ccs := ccs, refused := refused, count := (← IO.mkRef 0), openCL := openCL,
-                   countCL := (← IO.mkRef 0), countRefused := (← IO.mkRef 0) }
+                   countCL := (← IO.mkRef 0), countRefused := (← IO.mkRef 0), parCcs := parCcs,
+                   countPar := (← IO.mkRef 0) }
   launches cc p64 .i64
   launches cc p32 .i32
   launches cc p64 .i32
   launches cc p32 .i64
   IO.println s!"host check: {← cc.count.get} programs ({", ".intercalate (ccs.map (·.1))}) agree with the interpreter bit for bit"
+  IO.println s!"host check: of them {← cc.countPar.get} parallel variants ({", ".intercalate (parCcs.map (·.1))}; the pool with the team words {parTeams}) agree bit for bit"
   IO.println s!"host check: {← cc.countRefused.get} compilations ({", ".intercalate (refused.map (·.1))}) are refused with NumLean's message"
   if openCL then
     IO.println s!"host check: {← cc.countCL.get} OpenCL sources are accepted by `clang -x cl` (syntax and types; not run)"

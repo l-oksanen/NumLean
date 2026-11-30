@@ -12,6 +12,7 @@ public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Tuning.Built
+public import NumLean.Kernel.Host.Par
 
 /-!
 # The kernels of the library, compiled on the host, and the tables of their code
@@ -56,6 +57,9 @@ def codes32 : LibCodes Float32 where
   scalS := scalS.host32
   gatherN := gatherN.host32
   gemmBatch := gemmBatch.host32
+  parPer := (Tuning.current.f32.schedOf .axpy .fast).memory.floor
+  parTeam := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the kernels of the library at `Float64`.** -/
 def codes64 : LibCodes Float64 where
@@ -68,6 +72,9 @@ def codes64 : LibCodes Float64 where
   scalS := scalS.host64
   gatherN := gatherN.host64
   gemmBatch := gemmBatch.host64
+  parPer := (Tuning.current.f64.schedOf .axpy .fast).memory.floor
+  parTeam := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the reductions for the host at `Float32`.** -/
 def chunkCodes32 : ChunkCodes Float32 where
@@ -88,6 +95,9 @@ def matCodes32 : MatCodes Float32 where
   gemvMatSet4 := gemvMatSet4.host32
   gemvMatSet4Narrow := gemvMatSet4Narrow.host32
   col := gemvCol32.host32
+  parPer := (Tuning.current.f32.schedOf .gemv .fast).memory.floor
+  parTeam := (Tuning.current.f32.schedOf .gemv .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the rows of a matrix at `Float64`.** -/
 def matCodes64 : MatCodes Float64 where
@@ -96,6 +106,9 @@ def matCodes64 : MatCodes Float64 where
   gemvMatSet4 := gemvMatSet4.host64
   gemvMatSet4Narrow := gemvMatSet4Narrow.host64
   col := gemvCol32.host64
+  parPer := (Tuning.current.f64.schedOf .gemv .fast).memory.floor
+  parTeam := (Tuning.current.f64.schedOf .gemv .fast).memory.max.word
+  cap := (Par.cap ()).toNat
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix at `Float32`.** -/
 def gerCodes32 : GerCodes Float32 where
@@ -108,8 +121,10 @@ def gerCodes64 : GerCodes Float64 where
   cols := gerColsK.host64
 
 /-- **The compiled code of the fast matrix product at `Float32`**: tiles of `8 x 48` and `4 x 16` for a CPU with
-AVX-512, of `6 x 16` otherwise; `B` packed into panels from the work of the tuning entry `gemmPack`
-(`Host.Tuning.current`). -/
+AVX-512, of `6 x 16` otherwise; the launches on several threads from the work of the schedules `gemm fast` (the
+tiles) and `gemmPack fast` (the panels); `B` packed into panels from the work of the tuning entry `gemmPack` in the
+serial regime, from the footprint `gemmPackPar` (percent of the L3 cache of a domain of this machine,
+`Host.Par.l3Bytes`) in the parallel regime (`Host.Tuning.current`, `Host.TileCodes.parallel`). -/
 def tiles32 : TileCodes Float32 where
   wide := gemmTileC8x48.cpu ()
   big :=
@@ -131,9 +146,18 @@ def tiles32 : TileCodes Float32 where
   lib := codes32
   packFrom := Tuning.current.f32.floor .gemmPack
   rowBlock := Tuning.current.f32.floor .gemmRowBlock
+  parFloor := (Tuning.current.f32.schedOf .gemm .fast).compute.floor
+  parTeam := (Tuning.current.f32.schedOf .gemm .fast).compute.max.word
+  packParFloor := (Tuning.current.f32.schedOf .gemmPack .fast).memory.floor
+  packParTeam := (Tuning.current.f32.schedOf .gemmPack .fast).memory.max.word
+  bytes := 4
+  packParPct := Tuning.current.f32.floor .gemmPackPar
+  rowBlockPar := Tuning.current.f32.floor .gemmRowBlockPar
+  cap := (Par.cap ()).toNat
+  l3 := (Par.l3Bytes ()).toNat
 
 /-- **The compiled code of the fast matrix product at `Float64`**: tiles of `8 x 24` and `4 x 8` for a CPU with
-AVX-512, of `6 x 8` otherwise; `B` packed into panels from the work of the tuning entry `gemmPack`. -/
+AVX-512, of `6 x 8` otherwise; the schedules and the packing as for `Float32` (`Host.tiles32`). -/
 def tiles64 : TileCodes Float64 where
   wide := gemmTileC8x24.cpu ()
   big :=
@@ -155,6 +179,15 @@ def tiles64 : TileCodes Float64 where
   lib := codes64
   packFrom := Tuning.current.f64.floor .gemmPack
   rowBlock := Tuning.current.f64.floor .gemmRowBlock
+  parFloor := (Tuning.current.f64.schedOf .gemm .fast).compute.floor
+  parTeam := (Tuning.current.f64.schedOf .gemm .fast).compute.max.word
+  packParFloor := (Tuning.current.f64.schedOf .gemmPack .fast).memory.floor
+  packParTeam := (Tuning.current.f64.schedOf .gemmPack .fast).memory.max.word
+  bytes := 8
+  packParPct := Tuning.current.f64.floor .gemmPackPar
+  rowBlockPar := Tuning.current.f64.floor .gemmRowBlockPar
+  cap := (Par.cap ()).toNat
+  l3 := (Par.l3Bytes ()).toNat
 
 /-- **The codes of `Host.XCodes` at `Float32`.** -/
 def xcodes32 : XCodes Float32 where
@@ -168,9 +201,26 @@ def xcodes64 : XCodes Float64 where
   ger := gerCodes64
   mat := matCodes64
 
+/-- The compute-bound end point of the schedule `gemm fast` at `Float32`: the strips of the complex products. -/
+def cxGemmPar32 : Tuning.ParPoint := (Tuning.current.f32.schedOf .gemm .fast).compute
+
+/-- The memory-bound end point of the schedule `gemv fast` at `Float32`: the strips of the complex
+matrix-vector products. -/
+def cxGemvPar32 : Tuning.ParPoint := (Tuning.current.f32.schedOf .gemv .fast).memory
+
+/-- The compute-bound end point of the schedule `gemm fast` at `Float64`: the strips of the complex products. -/
+def cxGemmPar64 : Tuning.ParPoint := (Tuning.current.f64.schedOf .gemm .fast).compute
+
+/-- The memory-bound end point of the schedule `gemv fast` at `Float64`: the strips of the complex
+matrix-vector products. -/
+def cxGemvPar64 : Tuning.ParPoint := (Tuning.current.f64.schedOf .gemv .fast).memory
+
 /-- **The compiled code of the complex kernels of the library at `Float32`** (the parts of `Complex32`). -/
 def cxCodes32 : CxCodes Float32 where
   cupdN := cupdN.host32
+  parPer := (Tuning.current.f32.schedOf .axpy .fast).memory.floor / 2
+  parTeam := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word
+  cap := (Par.cap ()).toNat
   cgatherN := cgatherN.host32
   couterK := couterK.host32
   cgemvK := cgemvK.host32
@@ -178,20 +228,31 @@ def cxCodes32 : CxCodes Float32 where
   cdotK := cdotK.host32
   csumK := csumK.host32
   strips :=
-    [{ tn := 32, tn_pos := by decide, strip := cgemmStrip.wide32, untile := cuntile.u32.host32 },
-     { tn := 16, tn_pos := by decide, strip := cgemmStrip.host32, untile := cuntile.u16.host32 }]
-  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host32, untile := cuntileV.u8.host32 }]
+    [{ tn := 32, tn_pos := by decide, strip := cgemmStrip.wide32, untile := cuntile.u32.host32,
+       parFloor := cxGemmPar32.floor, parTeam := cxGemmPar32.max.word },
+     { tn := 16, tn_pos := by decide, strip := cgemmStrip.host32, untile := cuntile.u16.host32,
+       parFloor := cxGemmPar32.floor, parTeam := cxGemmPar32.max.word }]
+  vstrips :=
+    [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host32, untile := cuntileV.u8.host32,
+       parPer := cxGemvPar32.floor, parTeam := cxGemvPar32.max.word, cap := (Par.cap ()).toNat }]
 
 /-- **The compiled code of the complex kernels of the library at `Float64`** (the parts of `Complex64`). -/
 def cxCodes64 : CxCodes Float64 where
   cupdN := cupdN.host64
+  parPer := (Tuning.current.f64.schedOf .axpy .fast).memory.floor / 2
+  parTeam := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word
+  cap := (Par.cap ()).toNat
   cgatherN := cgatherN.host64
   couterK := couterK.host64
   cgemvK := cgemvK.host64
   cgemmK := cgemmK.host64
   cdotK := cdotK.host64
   csumK := csumK.host64
-  strips := [{ tn := 16, tn_pos := by decide, strip := cgemmStrip.host64, untile := cuntile.u16.host64 }]
-  vstrips := [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host64, untile := cuntileV.u8.host64 }]
+  strips :=
+    [{ tn := 16, tn_pos := by decide, strip := cgemmStrip.host64, untile := cuntile.u16.host64,
+       parFloor := cxGemmPar64.floor, parTeam := cxGemmPar64.max.word }]
+  vstrips :=
+    [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host64, untile := cuntileV.u8.host64,
+       parPer := cxGemvPar64.floor, parTeam := cxGemvPar64.max.word, cap := (Par.cap ()).toNat }]
 
 end NumLean.KernelLang.Host

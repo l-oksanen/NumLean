@@ -18,7 +18,8 @@ meta import NumLean.Kernel.Host.Tuning.Built
   (`Host.Choice.ofFloors` against `old.sizeChoice`, the rules of `Host.Cx.choose`), and a line of a file changes
   the cutoff of its method;
 * the text format: the default tables read back from their text are the same tables; a file of one line changes
-  one entry and keeps the others; the errors of a file;
+  one entry and keeps the others; the errors of a file; the schedules of the format 2 (`par` lines, the default
+  schedules, the team words of `ParMax`, the line `machine`) and the files of the format 1;
 * **the tables of the build are a literal constant**: `Host.Tuning.current` is a definition whose value is made of
   constructors and numerals only (no read of a file or of the environment, no parser), and it is the tables of the
   built file (`Host.Tuning.builtText`) read over the default ones, also in the compiled program (`run`);
@@ -187,15 +188,19 @@ def oldMany : Tuning.Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
   | .gemv => 150000 | .gemm => 60000 | .gemvNew => 150000 | .gemmNew => 60000 | _ => 0
 
-/-- The default table of `Float32` makes the decisions of the thresholds measured before the tables. -/
+/-- The default table of `Float32` makes the decisions of the thresholds measured before the tables, on one
+thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
+kernel whatever the thresholds, `Host.parWorth`). -/
 def default32_same : Bool :=
-  let a := Choice.ofTable Tuning.Tables.default.f32
+  let a := Choice.ofTable (Tuning.Tables.default.f32.setSched .axpy .fast .serial)
   let b := old.choice oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
-/-- The default table of `Float64` makes the decisions of the thresholds measured before the tables. -/
+/-- The default table of `Float64` makes the decisions of the thresholds measured before the tables, on one
+thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
+kernel whatever the thresholds, `Host.parWorth`). -/
 def default64_same : Bool :=
-  let a := Choice.ofTable Tuning.Tables.default.f64
+  let a := Choice.ofTable (Tuning.Tables.default.f64.setSched .axpy .fast .serial)
   let b := old.choice oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
@@ -287,7 +292,8 @@ def fromBuilt : Option Tuning.Tables :=
 /-- The constants a literal of the tables may use: the constructors, the numerals and the array literals. -/
 def literalConsts : List Lean.Name :=
   [``Tuning.Tables.mk, ``Tuning.Table.mk, ``List.toArray, ``Array, ``Prod, ``Nat, ``List.cons, ``Prod.mk,
-    ``OfNat.ofNat, ``instOfNatNat, ``List.nil]
+    ``OfNat.ofNat, ``instOfNatNat, ``List.nil, ``Tuning.Sched, ``Tuning.Sched.mk, ``Tuning.ParPoint.mk,
+    ``Tuning.ParMax.count, ``Tuning.ParMax.cores, ``Tuning.ParMax.l3, ``Tuning.ParMax.all, ``Tuning.ParMax.perL3]
 
 -- `Host.Tuning.current` is a definition (not an opaque constant read when a program starts) whose value is a
 -- literal of the tables.
@@ -308,7 +314,66 @@ open Lean Meta in
 #guard (Tuning.builtSections "@device a b\nx\n@device c\ny").map (·.1) == ["a b", "c"]
 #guard (Tuning.parseBuilt Host.Tuning.spec "@device d\nnumlean-tuning 1\nf64 dot fast 7:1\n").toOption.map
   (·.map fun (d, t) => (d, t.f64.floor .dot, t.f32.floor .dot)) == some [("d", 7, 384)]
-#guard (Tuning.parseBuilt Host.Tuning.spec "@device d\nnumlean-tuning 2\n").toOption.isNone
+#guard (Tuning.parseBuilt Host.Tuning.spec "@device d\nnumlean-tuning 3\n").toOption.isNone
+
+/-! ### The schedules (format 2) -/
+
+-- the default schedules: the tiles of the product on the performance cores from 2097152 multiply-adds, the panels on
+-- at most 4 threads from 262144 entries, the rows of a matrix 65536 multiply-adds per thread, the element-wise
+-- updates 32768 entries per thread at `Float64`, 65536 at `Float32` (stage 2), everything else serial
+#guard Tuning.Tables.default.f64.schedOf .gemm .fast == { compute := ⟨2097152, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .gemmPack .fast == { memory := ⟨262144, .count 4⟩ }
+#guard Tuning.Tables.default.f64.schedOf .gemv .fast == { memory := ⟨65536, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .axpy .fast == { memory := ⟨65536, .cores⟩ }
+#guard Tuning.Tables.default.f64.schedOf .axpy .fast == { memory := ⟨32768, .cores⟩ }
+#guard Tuning.Tables.default.f32.schedOf .dot .fast == .serial
+#guard Tuning.Tables.default.c64.schedOf .gemm .fast == .serial
+-- the team words of `c/numlean_par.h`
+#guard [Tuning.ParMax.count 7, .cores, .l3, .all, .perL3 2].map (·.word) == [7, 0x10000, 0x10001, 0x10002, 0x20002]
+#guard ["7", "cores", "l3", "all", "2xl3", "x", "xl3"].map Tuning.ParMax.ofText? ==
+  [some (.count 7), some .cores, some .l3, some .all, some (.perL3 2), none, none]
+#guard (Tuning.ParPoint.team ⟨100, .cores⟩ 99, Tuning.ParPoint.team ⟨100, .cores⟩ 100,
+  Tuning.ParPoint.team ⟨0, .cores⟩ 1000) == (1, 0x10000, 1)
+-- a line `par` sets one end point or both; the machine line is kept; a file of version 1 is read
+#guard (match Tuning.Tables.default.parse
+    "numlean-tuning 2\nmachine model=X cores=4\nf32 gemv fast par memory=5000:2xl3\nf64 gemm fast par compute=0:1\n" with
+  | .ok ts => ts.f32.schedOf .gemv .fast == { memory := ⟨5000, .perL3 2⟩ } && ts.f64.schedOf .gemm .fast == .serial &&
+      ts.f32.schedOf .gemm .fast == { compute := ⟨2097152, .cores⟩ } && ts.machine == "model=X cores=4"
+  | .error _ => false)
+#guard (Tuning.Tables.default.parse "numlean-tuning 1\nf64 dot fast 7:1\n").toOption.map
+  (fun ts => (ts.f64.floor .dot, ts.f64.schedOf .gemm .fast)) == some (7, { compute := ⟨2097152, .cores⟩ })
+#guard (Tuning.Tables.default.parse "numlean-tuning 2\nf64 gemm fast par compute=1:many\n").toOption.isNone
+#guard (Tuning.Tables.default.parse "numlean-tuning 2\nf64 gemm fast par speed=1:2\n").toOption.isNone
+-- the text of tables with schedules and a machine reads back to the same tables
+#guard (match Tuning.Tables.default.parse
+    "numlean-tuning 2\nmachine m\nf32 gemv fast par memory=5000:3\nf64 gemm fast par compute=0:1\n" with
+  | .ok ts => (Tuning.Tables.default.parse ts.toText).toOption.map (·.toText) == some ts.toText
+  | .error _ => false)
+
+-- the regimes of the matrix product (stage 3): the entries of the parallel regime, packing from one time the L3 cache
+-- of a domain, blocks of 64 rows of tiles; the serial ones as before
+#guard [Tuning.Tables.default.f32, Tuning.Tables.default.f64].all fun t =>
+  t.floor .gemmPackPar == 100 && t.floor .gemmRowBlockPar == 64 && t.floor .gemmPack == 4194304 &&
+    t.floor .gemmRowBlock == 32
+-- a file of the parallel phase of the tuner (stage 3) is read and reads back to the same tables
+#guard (match Tuning.Tables.default.parse
+    ("numlean-tuning 2\nmachine m l3_min=33554432\nf32 gemm fast par compute=1000000:cores memory=0:1\n" ++
+      "f32 gemmPack fast par compute=0:1 memory=262144:4\nf32 gemmRowBlockPar fast\nf32 gemmPackPar fast 200:1\n" ++
+      "f64 gemmRowBlockPar fast 128:1\n") with
+  | .ok ts => ts.f32.floor .gemmPackPar == 200 && ts.f32.floor .gemmRowBlockPar == Tuning.never &&
+      ts.f64.floor .gemmRowBlockPar == 128 && ts.f64.floor .gemmPackPar == 100 &&
+      ts.f32.schedOf .gemm .fast == { compute := ⟨1000000, .cores⟩ } &&
+      (Tuning.Tables.default.parse ts.toText).toOption.map (·.toText) == some ts.toText
+  | .error _ => false)
+-- a file of format 2 written by the tuner of stage 1 (no lines of the parallel regime, a machine line without
+-- `l3_min`) is read: the regime entries keep their defaults
+#guard (match Tuning.Tables.default.parse
+    ("numlean-tuning 2\nmachine model=AMD_Ryzen cpus=32 cores=16 l3=100663296 team=16 sysfs=1\n" ++
+      "f32 gemmPack fast\nf32 gemmRowBlock fast 64:1\nf64 gemmPack fast 134217728:1\n" ++
+      "f32 gemm fast par compute=2097152:cores memory=0:1\nf32 gemmPack fast par compute=0:1 memory=262144:4\n") with
+  | .ok ts => ts.f32.floor .gemmPack == Tuning.never && ts.f32.floor .gemmRowBlock == 64 &&
+      ts.f64.floor .gemmPack == 134217728 && ts.f32.floor .gemmPackPar == 100 && ts.f64.floor .gemmRowBlockPar == 64
+  | .error _ => false)
 
 /-! ### Files and directories, and the test -/
 
@@ -330,7 +395,7 @@ def run : IO Unit := do
   check "empty" emptyOK
   check "movement" movementOK
   check "refused 0" (refused "")
-  check "refused 1" (refused "numlean-tuning 2\n")
+  check "refused 1" (refused "numlean-tuning 3\n")
   check "refused 2" (refused "numlean-tuning 1\nf16 sum fast 1:1\n")
   check "refused 3" (refused "numlean-tuning 1\nf64 summ fast 1:1\n")
   check "refused 4" (refused "numlean-tuning 1\nf64 sum fastest 1:1\n")
@@ -341,7 +406,7 @@ def run : IO Unit := do
   check "files 0" (Tuning.sanitize "AMD Ryzen 9 9950X3D 16-Core Processor" == "AMD_Ryzen_9_9950X3D_16-Core_Processor")
   check "files 1" (Tuning.sanitize "  " == "unknown")
   check "files 2" (Tuning.envName "host" == "NUMLEAN_TUNING_HOST")
-  check "files 3" ((Tuning.fileIn Host.Tuning.spec "/c" "My CPU").toString == "/c/host/My_CPU/tuning-v1.txt")
+  check "files 3" ((Tuning.fileIn Host.Tuning.spec "/c" "My CPU").toString == "/c/host/My_CPU/tuning-v2.txt")
   let dir : System.FilePath := ".lake/build/tuning-test"
   IO.FS.createDirAll dir
   let f := dir / "t.txt"

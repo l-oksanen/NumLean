@@ -27,6 +27,12 @@ public meta import NumLean.Kernel.Lib.Gemm.TileCP
 `gemmTileC8x48.cpu ()` (declared by the attribute for the second build) is whether the CPU that runs has AVX-512:
 `Host/GemmFast.lean` chooses the tiles by it.
 
+Every kernel here but `gemmEntryA` is `parallel := true`: a launch may run its groups (tiles, or rows of panels)
+on several threads (`Host/Par.lean`). Each tile and each panel row is stored by one group and computed by the
+same code whatever thread runs it, so the product has the same bits for every team (`Host.Compiled.store`,
+clause (6); the launches are independent, `Gemm.Lemmas.tileC_independent`, `tileCP_independent`,
+`packB_independent`).
+
 There are no theorems.
 -/
 
@@ -53,10 +59,10 @@ def gemmTileC4x8 : Kernel := gemmTileC 4 8
 /-- Tiles of `6 x 8`: `Float64` in 256-bit vectors. -/
 def gemmTileC6x8 : Kernel := gemmTileC 6 8
 
-attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")] gemmTileC8x48 gemmTileC4x16 gemmTileC8x24
-  gemmTileC4x8
+attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)] gemmTileC8x48 gemmTileC4x16
+  gemmTileC8x24 gemmTileC4x8
 
-attribute [kernel_extern] gemmTileC6x16 gemmTileC6x8
+attribute [kernel_extern (parallel := true)] gemmTileC6x16 gemmTileC6x8
 
 attribute [kernel_extern] gemmEntryA
 
@@ -87,11 +93,11 @@ def gemmPackB16 : Kernel := gemmPackB 16
 /-- The panels of `8` columns (`gemmTileCP4x8`, `gemmTileCP6x8`). -/
 def gemmPackB8 : Kernel := gemmPackB 8
 
-attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw")] gemmTileCP8x48 gemmTileCP4x16 gemmTileCP8x24
-  gemmTileCP4x8
+attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)] gemmTileCP8x48
+  gemmTileCP4x16 gemmTileCP8x24 gemmTileCP4x8
 
-attribute [kernel_extern] gemmTileCP6x16 gemmTileCP6x8
+attribute [kernel_extern (parallel := true)] gemmTileCP6x16 gemmTileCP6x8
 
-attribute [kernel_extern] gemmPackB48 gemmPackB24 gemmPackB16 gemmPackB8
+attribute [kernel_extern (parallel := true)] gemmPackB48 gemmPackB24 gemmPackB16 gemmPackB8
 
 end NumLean.KernelLang

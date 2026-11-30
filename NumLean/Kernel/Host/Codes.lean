@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Host.Front
+public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.Packed
@@ -71,6 +72,15 @@ structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   gatherN : Family (fun r => (gatherN r).toKernel) R
   /-- The batched matrix product, entry by entry (`Host.gemmNewTile` with a batch). -/
   gemmBatch : Code gemmBatch.toKernel R
+  /-- **The schedule of the element-wise launches** of these kernels (`LibCodes.team`, `Host.teamPer`): the entries
+  per thread from which a launch uses several threads (`0`: never; the memory-bound end point of the schedule
+  `axpy fast`), the largest team word, and the most threads of this process (`Host.Par.cap`). Any values give the
+  same result. -/
+  parPer : Nat := 0
+  /-- The largest team word of a launch. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
 
 /-- **The compiled code of the reductions for the host** at the scalar `R`: the kernels that the operations of
 `Ops/Reduce.lean` launch. -/
@@ -99,6 +109,15 @@ structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   gemvMatSet4Narrow : Code gemvMatSet4Narrow R
   /-- `alpha * A x` of a matrix stored by columns, `32` rows per group (`Gemv.colNew`). -/
   col : Code (gemvCol 32) R
+  /-- **The schedule of the launches** (`MatCodes.team`): the multiply-adds per thread from which a launch uses
+  several threads (`0`: never; the memory-bound end point of the schedule `gemv fast`, `Host.Tuning.Sched`), the
+  team word it may use at most, and the most threads of this process (`Host.Par.cap`). Any values give the same
+  product. -/
+  parPer : Nat := 0
+  /-- The largest team word of a launch. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix** at the scalar `R`. -/
 structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
@@ -145,13 +164,85 @@ structure TileCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type
   entry : Code gemmEntryA.toKernel R
   /-- The kernels of the library: the gathers and the batched product. -/
   lib : LibCodes R
-  /-- The work (`I J K`) from which the tiles read `B` from packed panels (`Host.Ops.tiledCP`). Any value gives
-  the same product; a tuning entry (`gemmPack`, `Host.Tuning`). -/
+  /-- The work (`I J K`) from which the tiles of a product on one thread (the serial regime, `TileCodes.parallel`)
+  read `B` from packed panels (`Host.Ops.tiledCP`). Any value gives the same product; a tuning entry (`gemmPack`,
+  `Host.Tuning`). -/
   packFrom : Nat
-  /-- The rows of tiles per block of the packed product (`Gemm.rowBlocks`, `Host.Ops.tiledCP`): a block is
-  multiplied by every panel of `B` before the next one, so that its rows of `A` stay in the cache. Any value gives
-  the same product; a tuning entry (`gemmRowBlock`, `Host.Tuning`). -/
+  /-- The rows of tiles per block of the packed product on one thread (`Gemm.rowBlocks`, `Host.Ops.tiledCP`): a
+  block is multiplied by every panel of `B` before the next one, so that its rows of `A` stay in the cache. Any
+  value gives the same product; a tuning entry (`gemmRowBlock`, `Host.Tuning`). -/
   rowBlock : Nat
+  /-- The bytes of a scalar (`4` for `Float32`, `8` for `Float64`): the footprint of `B` is `K J bytes`. -/
+  bytes : Nat := 8
+  /-- **The packing of a product on several threads** (the parallel regime): `B` is packed when its footprint is at
+  least this percent of the L3 cache of a domain (`TileCodes.packPar`; `Host.Tuning.never`: never). Machine-relative:
+  the cache is that of the machine that runs (`l3`). Any value gives the same product; a tuning entry
+  (`gemmPackPar`). -/
+  packParPct : Nat := Tuning.never
+  /-- The rows of tiles per block of a packed product on several threads. A tuning entry (`gemmRowBlockPar`). -/
+  rowBlockPar : Nat := Tuning.never
+  /-- The most threads of a launch in this process (`Host.Par.cap`): `1` keeps every product in the serial regime.
+  Any value gives the same product. -/
+  cap : Nat := 1
+  /-- The L3 cache of a domain of this machine in bytes (`Host.Par.l3Bytes`; `0`: unknown, read as
+  `TileCodes.l3Unknown`). Any value gives the same product. -/
+  l3 : Nat := 0
+  /-- The work (`I J K`) from which the launch of the tiles may use several threads (`0`: never), and the team word
+  it then passes (`Host.Tuning.ParMax.word`): the compute-bound end point of the schedule `gemm fast`
+  (`Host.Tuning.Sched`). Any values give the same product. -/
+  parFloor : Nat := 0
+  /-- The team word of the tiles from `parFloor` on. -/
+  parTeam : Nat := 1
+  /-- The entries of `B` (`K J`) from which the launch of the panels (`gemmPackB`) may use several threads (`0`:
+  never), and its team word: the memory-bound end point of the schedule `gemmPack fast`. Any values give the same
+  product. -/
+  packParFloor : Nat := 0
+  /-- The team word of the panels from `packParFloor` on. -/
+  packParTeam : Nat := 1
+
+/-- **The team word of a launch of work `work`**: `team` from the floor `floor` on (`0`: never), else `1` (the
+calling thread). A function of the shape of the call and of the tuning table only. -/
+@[inline] def teamOf (floor team work : Nat) : Nat := if floor != 0 && floor ≤ work then team else 1
+
+/-- **The team word of a launch of work `work` whose team grows with the work** (the kernels of stage 2, memory-
+bound): every thread gets at least `per` of the work (`0`: never several threads), so `work / per` threads, at most
+the team word `team` (a count, or a symbolic word for `cap` and more threads) and the `cap` threads of the process
+(`Host.Par.cap`). The memory-bound kernels gain from more threads only while each has enough data to amortize the
+launch (on an AMD Ryzen 9 9950X3D the best team of an update of `double`s had 32 to 64 thousand entries per thread
+at every size, `ai/notes/kernel_host_benchmarks.md`, stage 2). A function of the shape of the call, the tuning
+table and the thread count only; any value gives the same result. -/
+@[inline] def teamPer (per team cap work : Nat) : Nat :=
+  if per == 0 || cap ≤ 1 then 1
+  else
+    let k := work / per
+    if k < 2 then 1
+    else if team < 0x10000 then min k team
+    else if k < cap then k
+    else team
+
+/-- **The team word of an element-wise launch of `work` entries** (`teamPer` with the schedule of `L`). -/
+@[inline] def LibCodes.team (L : LibCodes R) (work : Nat) : Nat := teamPer L.parPer L.parTeam L.cap work
+
+/-- **The team word of a launch of the rows of a matrix** of `work` multiply-adds (`teamPer` with the schedule of
+`M`). -/
+@[inline] def MatCodes.team (M : MatCodes R) (work : Nat) : Nat := teamPer M.parPer M.parTeam M.cap work
+
+/-- The L3 cache of a domain that `TileCodes.packPar` assumes when the machine does not say (`TileCodes.l3` is
+`0`): 8 MiB, small for a desktop of 2025, so that such a machine packs early (packing costs a few percent where it
+is not needed, and gains up to two times where `B` does not fit the cache). -/
+def TileCodes.l3Unknown : Nat := 8 * 1024 * 1024
+
+/-- **Whether a product of the work `I J K` runs in the parallel regime**: its tiles may use several threads (the
+work is at least the floor of the schedule, `teamOf`) and this process may run more than one thread (`cap`).
+Otherwise the serial regime: the entries `gemmPack`, `gemmRowBlock`. A decision of speed only. -/
+@[inline] def TileCodes.parallel (L : TileCodes R) (work : Nat) : Bool :=
+  decide (1 < teamOf L.parFloor L.parTeam work) && decide (1 < L.cap)
+
+/-- **Whether a product on several threads packs `B`** (`K x J`): its footprint `K J bytes` is at least `packParPct`
+percent of the L3 cache of a domain (`l3`, or `l3Unknown`). A decision of speed only. -/
+@[inline] def TileCodes.packPar (L : TileCodes R) (K J : Nat) : Bool :=
+  decide (L.packParPct < Tuning.never) &&
+    decide (L.packParPct * (if L.l3 = 0 then TileCodes.l3Unknown else L.l3) ≤ 100 * (K * J * L.bytes))
 
 /-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
 256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/
@@ -187,6 +278,12 @@ structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   strip : (conjA conjB : Bool) → Code (cgemmStrip conjA conjB tn).toKernel R
   /-- The compiled reading of the product from the strips. -/
   untile : Code (cuntile tn).toKernel R
+  /-- The real multiply-adds (four per complex one) from which the strips may use several threads (`0`: never;
+  the compute-bound end point of the schedule `gemm fast` of the real scalar), and the team word then (`teamOf`).
+  Any values give the same product. -/
+  parFloor : Nat := 0
+  /-- The team word of the strips from `parFloor` on. -/
+  parTeam : Nat := 1
 
 /-- **The strips of a product with `J` columns**: the first of the list whose strip is not wider than the
 product; none when no strip fits. -/
@@ -206,6 +303,14 @@ structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   strip : (conjA : Bool) → Code (cgemvStrip conjA tm).toKernel R
   /-- The compiled reading of the product from the strips. -/
   untile : Code (cuntileV tm).toKernel R
+  /-- The real multiply-adds per thread from which the strips use several threads (`teamPer`; the memory-bound end
+  point of the schedule `gemv fast` of the real scalar), the largest team word, and the threads of the process.
+  Any values give the same product. -/
+  parPer : Nat := 0
+  /-- The largest team word. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
 
 /-- **The strips of a matrix-vector product with `I` rows**: the first of the list whose strip is not higher than
 the product; none when no strip fits. -/
@@ -237,5 +342,19 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
   rows than every strip runs `cgemvK`. -/
   vstrips : List (CxVStrip R)
+  /-- **The schedule of the element-wise launches** (`cupdN`, `CxCodes.team`, `Host.teamPer`): the complex entries
+  per thread from which a launch uses several threads (`0`: never; the memory-bound end point of the schedule
+  `axpy fast` of the real scalar, halved: a complex entry is two scalars), the largest team word, and the most
+  threads of this process. Any values give the same result. -/
+  parPer : Nat := 0
+  /-- The largest team word of a launch. -/
+  parTeam : Nat := 1
+  /-- The most threads of a launch in this process. -/
+  cap : Nat := 1
+
+/-- **The team word of an element-wise complex launch of `work` entries** (`teamPer` with the schedule of `L`). -/
+@[inline] def CxCodes.team {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (L : CxCodes R) (work : Nat) : Nat :=
+  teamPer L.parPer L.parTeam L.cap work
 
 end NumLean.KernelLang.Host

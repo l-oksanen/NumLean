@@ -18,6 +18,17 @@ package «NumLean» where
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4.git" @ "v4.36.0"
 
+/-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Par.lean`): one
+object file, compiled with the system C compiler `cc` (Lean's toolchain has no headers of the C library).
+`-std=gnu11` and no `_FORTIFY_SOURCE`: the object is linked against the C library that Lean links programs with,
+which is older than the headers of the system. The trace covers the header. -/
+target numleanPar pkg : System.FilePath := do
+  let src ← inputTextFile (pkg.dir / "c" / "numlean_par.c")
+  let header := TextFilePath.mk (pkg.dir / "c" / "numlean_par.h")
+  let withHeader := do return (← getLeanTrace).mix (← computeTrace header)
+  buildO (pkg.buildDir / "c" / "numlean_par.o") src #["-I", (← getLeanIncludeDir).toString]
+    #["-std=gnu11", "-fPIC", "-O2", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
+
 -- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
 -- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The
 -- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels compiled by
@@ -25,8 +36,14 @@ require mathlib from git
 -- (`Tests/Kernel/Host/EvalCompiled.lean`). It needs the shared libraries of the dependencies (Mathlib, Batteries,
 -- ...), which Lake builds from their C on the first build. The modules of the library itself are elaborated without
 -- it.
+--
+-- `moreLinkObjs`: the pool of the compiled host kernels (`numleanPar`) is in that shared library, and Lake links it
+-- into every executable that imports a module of the library, in NumLean and in every package that requires NumLean
+-- (Lake adds the `moreLinkObjs` of the library of every imported module): nothing is needed in the lakefile of such
+-- a package.
 lean_lib NumLean where
   precompileLibrary := true
+  moreLinkObjs := #[numleanPar]
 
 @[default_target]
 lean_lib NumLeanAll where
@@ -78,6 +95,15 @@ def tuningCpu : IO String := do
     return "cpu"
   catch _ => return "cpu"
 
+/-- The tuning file of a directory of a CPU: `tuning-v2.txt` (the format of `Host.Tuning.spec`), else the
+`tuning-v1.txt` of an older tuner, which the format 2 reads (it has no schedules: the default ones apply). -/
+def tuningFileIn (dir : System.FilePath) : IO System.FilePath := do
+  let v2 := dir / "tuning-v2.txt"
+  if ← v2.pathExists then return v2
+  let v1 := dir / "tuning-v1.txt"
+  if ← v1.pathExists then return v1
+  return v2
+
 /-- **The built file of the host**: comments that name the setting, then, unless the setting is the default, the
 section `@device *` with the text of the file that the setting selects. A path that names no file is an error of
 the build; `native` without a file of this CPU in the cache is the default tables (the comment says so). -/
@@ -93,14 +119,14 @@ def hostTuningText : IO String := do
   | some "native" =>
     match ← tuningCacheDir with
     | some d =>
-      let f := d / "host" / cpu / "tuning-v1.txt"
+      let f ← tuningFileIn (d / "host" / cpu)
       if ← f.pathExists then file f "native"
       else return head ++ s!"# setting: native, but no file {f}: the default tables\n"
     | none => return head ++ "# setting: native, but neither XDG_CACHE_HOME nor HOME is set: the default tables\n"
   | some p =>
     let p : System.FilePath := p
     if ← p.isDir then
-      let f := p / "host" / cpu / "tuning-v1.txt"
+      let f ← tuningFileIn (p / "host" / cpu)
       unless ← f.pathExists do
         throw <| IO.userError s!"NumLean: the tuning setting names the directory {p}, which has no {f}"
       file f s!"the directory {p}"
@@ -228,6 +254,9 @@ lean_lib Benchmarks.Kernel.Host.TableLayouts where
 
 lean_exe hostTableBench where
   root := `Benchmarks.Kernel.Host.TableBench
+
+lean_exe hostParBench where
+  root := `Benchmarks.Kernel.Host.ParBench
 
 lean_exe hostLaunchBench where
   root := `Benchmarks.Kernel.Host.LaunchBench

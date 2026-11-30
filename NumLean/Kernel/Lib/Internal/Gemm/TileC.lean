@@ -493,6 +493,20 @@ theorem Internal.tileC_store_mem (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < t
   rw [ei, ej]
   simp only [hgi, hgj, and_self, ↓reduceIte, List.mem_singleton, Nat.cast_add, Nat.cast_mul]
 
+/-- **The launch of `gemmTileC` stores to every position of the product** (`I x J`, for tiles that fit it): the
+position `d` is the entry `(d / J, d mod J)` (`tileC_store_mem`). The hypothesis of a launch into a fresh output
+that is not filled (`Host.Code.runNew`). -/
+theorem Internal.tileC_covers (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I) (hJ : tn ≤ J)
+    (alpha : R) (A B : BufView R .real) (d : Fin (I * J)) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmTileC tm tn).outStores (R := R)
+      ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) [(J + tn - 1) / tn, (I + tm - 1) / tm] 0 := by
+  have hJ0 : 0 < J := Nat.lt_of_lt_of_le htn hJ
+  have hd : d.val / J * J + d.val % J = d.val := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
+  have h := Internal.tileC_store_mem tm tn I J K htm htn hI hJ alpha A B (d.val / J) (d.val % J)
+    (Nat.div_lt_of_lt_mul (Nat.mul_comm I J ▸ d.isLt)) (Nat.mod_lt _ hJ0)
+  rw [hd] at h
+  exact ⟨_, h⟩
+
 end Gemm
 
 end NumLean.KernelLang

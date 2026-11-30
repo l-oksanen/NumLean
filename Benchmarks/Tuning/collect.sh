@@ -5,11 +5,18 @@
 #
 # Usage: Benchmarks/Tuning/collect.sh [--no-tune] [--no-blas] [--budget=SECONDS] [REPS]
 #   REPS        the measurements per row of the table, the best is kept (default 5)
-#   --no-tune   keep the `tuning-v1.txt` that the machine directory already has (do not run the tuner again)
+#   --no-tune   keep the `tuning-v2.txt` (or the older `tuning-v1.txt`) that the machine directory already has (do not
+#               run the tuner again)
 #   --no-blas   skip OpenBLAS (no `libopenblas` on the machine)
 #   --budget=S  the time of the whole collection, builds included (default 900 s, or NUMLEAN_COLLECT_BUDGET)
-# Environment: CORE (the core everything is pinned to, default 3); NUMLEAN_COLLECT_BUDGET the budget in seconds;
-# NUMLEAN_COLLECT_MAX_CALL_MS the cap on one call (default: budget / 150, 6 s for 900 s).
+# Environment: CORE (the core the measurements of one thread are pinned to, default 3); NUMLEAN_COLLECT_BUDGET the
+# budget in seconds; NUMLEAN_COLLECT_MAX_CALL_MS the cap on one call (default: budget / 150, 6 s for 900 s).
+#
+# **One thread and several.** The tuner runs unpinned: it measures the tables of one thread in a child process that it
+# pins to CORE itself, and the schedules of the matrix product on several threads in its own process
+# (`Tools/Tune/Host.lean`). The performance tables (`table-*.txt`) are of one thread, pinned to CORE; the matrix
+# product on several threads (`par-default.txt`, `par-tuned.txt`, `hostParBench`) runs unpinned, after the load
+# average is checked.
 #
 # **The time budget.** A series (operation, precision, layout, implementation) stops growing at the first size whose
 # call the last measured size predicts longer than the cap (`hostTableBench maxcall=`; the tuner the same with a
@@ -60,19 +67,24 @@ trap 'rm -rf "$TMP"' EXIT
 LOAD0="$(cut -d' ' -f1-3 /proc/loadavg)"
 if [ "$TUNE" = 1 ]; then
   T0=$(date +%s)
-  NUMLEAN_TUNE_MAX_CALL_MS=$(( MAXCALL_MS / 4 )) NUMLEAN_TUNE_RAW="$(pwd)/$DIR/tune-raw.txt" \
-    taskset -c "$CORE" "$BIN/numleanTune" --out "$TMP" host >&2
+  NUMLEAN_TUNE_CORE="$CORE" NUMLEAN_TUNE_MAX_CALL_MS=$(( MAXCALL_MS / 4 )) \
+    NUMLEAN_TUNE_RAW="$(pwd)/$DIR/tune-raw.txt" "$BIN/numleanTune" --out "$TMP" host >&2
   echo "$(( $(date +%s) - T0 ))" > "$TMP/tune-seconds"
-  cp "$TMP"/host/*/tuning-v1.txt "$DIR/tuning-v1.txt"
+  cp "$TMP"/host/*/tuning-v2.txt "$DIR/tuning-v2.txt"
 fi
-[ -e "$DIR/tuning-v1.txt" ] || { echo "collect.sh: no $DIR/tuning-v1.txt (run without --no-tune)" >&2; exit 1; }
-TUNED="$(pwd)/$DIR/tuning-v1.txt"
+# the table of the format 2; the `tuning-v1.txt` of an older collection is read as well (it has no schedules)
+TFILE="$DIR/tuning-v2.txt"
+[ -e "$TFILE" ] || TFILE="$DIR/tuning-v1.txt"
+[ -e "$TFILE" ] || { echo "collect.sh: no $DIR/tuning-v2.txt (run without --no-tune)" >&2; exit 1; }
+TUNED="$(pwd)/$TFILE"
 
-# the benchmark under the two tables: two builds
-NUMLEAN_TUNING_HOST=default lake build hostTableBench >&2
+# the benchmarks under the two tables: two builds
+NUMLEAN_TUNING_HOST=default lake build hostTableBench hostParBench >&2
 cp "$BIN/hostTableBench" "$TMP/bench-default"
-NUMLEAN_TUNING_HOST="$TUNED" lake build hostTableBench >&2
+cp "$BIN/hostParBench" "$TMP/par-default"
+NUMLEAN_TUNING_HOST="$TUNED" lake build hostTableBench hostParBench >&2
 cp "$BIN/hostTableBench" "$TMP/bench-tuned"
+cp "$BIN/hostParBench" "$TMP/par-tuned"
 
 # The two tables operation by operation, one right after the other, so that both see the same state of the machine
 # (two whole passes are ten minutes apart, and on a laptop the clock and the load change in between). Each operation
@@ -80,8 +92,8 @@ cp "$BIN/hostTableBench" "$TMP/bench-tuned"
 # default pass; at least 5 s per operation.
 : > "$DIR/table-default.txt"
 : > "$DIR/table-tuned.txt"
-RESERVE=0
-[ "$BLAS" = 1 ] && RESERVE=$(( BUDGET / 15 ))
+RESERVE=$(( BUDGET / 10 ))
+[ "$BLAS" = 1 ] && RESERVE=$(( RESERVE + BUDGET / 15 ))
 TMEAS=$(elapsed)
 LEFT=11
 for op in sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew; do
@@ -99,6 +111,25 @@ for op in sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew; do
   LEFT=$(( LEFT - 1 ))
 done
 TMEAS=$(( $(elapsed) - TMEAS ))
+# The matrix product on several threads, unpinned: with the default tables the unpacked tiles on the teams 1 to 16,
+# the packed tiles on 16 and the dispatch (`auto`), then the dispatch with the tuned tables, per precision (a tenth
+# of the budget, at least 60 s)
+PB=$(( BUDGET / 10 ))
+[ "$PB" -ge 60 ] || PB=60
+SIZES=64,100,128,160,200,288,512,1000,2000
+LOADP="$(cut -d' ' -f1-3 /proc/loadavg)"
+: > "$DIR/par-default.txt"
+: > "$DIR/par-tuned.txt"
+PARCUT=""
+for prec in f32 f64; do
+  echo "collect.sh: the matrix product on several threads, $prec (load $LOADP)" >&2
+  { timeout $(( PB / 4 )) "$TMP/par-default" 3 "prec=$prec" variant=c team=1,2,4,8,16 "n=$SIZES" &&
+    timeout $(( PB / 16 )) "$TMP/par-default" 3 "prec=$prec" variant=p team=16 "n=$SIZES" &&
+    timeout $(( PB / 16 )) "$TMP/par-default" 3 "prec=$prec" variant=auto "n=$SIZES,3000"; } \
+    >> "$DIR/par-default.txt" 2>> "$TMP/par.log" || PARCUT=" (cut by the budget)"
+  timeout $(( PB / 16 )) "$TMP/par-tuned" 3 "prec=$prec" variant=auto "n=$SIZES,3000" \
+    >> "$DIR/par-tuned.txt" 2>> "$TMP/par.log" || PARCUT=" (cut by the budget)"
+done
 BLASINFO="not measured"
 if [ "$BLAS" = 1 ]; then
   BB=$(( BUDGET - $(elapsed) ))
@@ -129,9 +160,11 @@ coretype() {
   echo
   echo "* Collected $(date -u '+%Y-%m-%d %H:%M UTC') by \`Benchmarks/Tuning/collect.sh $*\`, NumLean commit \`$(git rev-parse --short HEAD)\`$(git diff --quiet HEAD -- lakefile.lean NumLean Tools Benchmarks/Kernel || echo ' (with local changes)')."
   echo "* CPU: $CPU; $(nproc) hardware threads; vector flags: $(flags 'sse4_2|avx|avx2|fma|avx512f|avx512vl|avx512bw|avx512dq|neon|asimd|sve')"
+  echo "* The machine (\`numleanTune --describe\`, the line \`machine\` of the table): \`$("$BIN/numleanTune" --describe 2>/dev/null | head -1 || echo unknown)\`; the pool of threads of a process pinned to core $CORE: \`$(taskset -c "$CORE" "$BIN/numleanTune" --describe 2>/dev/null | sed -n 's/^# this process: //p')\`."
   echo "* Caches: L1d $(lscpu 2>/dev/null | sed -n 's/^L1d cache:[[:space:]]*//p'), L2 $(lscpu 2>/dev/null | sed -n 's/^L2 cache:[[:space:]]*//p'), L3 $(lscpu 2>/dev/null | sed -n 's/^L3 cache:[[:space:]]*//p')."
   echo "* OS: $(uname -sr); $( [ -r /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor ] && echo "governor of core $CORE: $(cat /sys/devices/system/cpu/cpu$CORE/cpufreq/scaling_governor)" || echo 'governor unknown'); power: $(cat /sys/class/power_supply/A*/online 2>/dev/null | head -1 | sed 's/1/mains/; s/0/battery/' || echo unknown)."
-  echo "* Pinned to core $CORE (\`taskset -c $CORE\`), one thread; best of $REPS measurements per row; the default and the tuned tables measured one operation after the other."
+  echo "* The tables of one thread: pinned to core $CORE (\`taskset -c $CORE\`; the serial phase of the tuner pins itself there), best of $REPS measurements per row; the default and the tuned tables measured one operation after the other."
+  echo "* The matrix product on several threads (\`par-default.txt\`: the variants and teams of \`hostParBench\` with the default tables; \`par-tuned.txt\`: the dispatch with the tuned tables): unpinned, best of 3, load average before $LOADP$PARCUT."
   echo "* The pinned core: $(coretype "$CORE"); max clock $(awk '{printf "%.2f GHz", $1 / 1e6}' "/sys/devices/system/cpu/cpu$CORE/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo unknown); sibling threads $(cat "/sys/devices/system/cpu/cpu$CORE/topology/thread_siblings_list" 2>/dev/null || echo unknown)."
   echo "* Kernel builds: $(grep -q -w avx512f /proc/cpuinfo && echo 'the CPU has `avx512f`: the kernels with a second build for it (`@[kernel_extern (wide := "avx512f")]`, the AVX-512 GEMM tiles) run that build' || echo 'no `avx512f`: every kernel runs its baseline build (256-bit vectors at most)')."
   echo "* Lean: $(lake env lean --version | sed 's/^Lean (version \([^,]*\),.*/\1/'); leanc: $(lake env leanc --version 2>/dev/null | head -1 | sed 's/ (.*//'); \`moreLeancArgs\`: \`$(sed -n 's/.*moreLeancArgs := #\[\(.*\)\].*/\1/p' lakefile.lean | head -1)\`."
@@ -142,4 +175,4 @@ coretype() {
 } > "$DIR/info.md"
 
 python3 -I Benchmarks/Tuning/compare.py summary "$DIR" > "$DIR/summary.md"
-echo "collect.sh: wrote $DIR (info.md, summary.md, tuning-v1.txt, tune-raw.txt, table-*.txt)" >&2
+echo "collect.sh: wrote $DIR (info.md, summary.md, $(basename "$TFILE"), tune-raw.txt, table-*.txt)" >&2

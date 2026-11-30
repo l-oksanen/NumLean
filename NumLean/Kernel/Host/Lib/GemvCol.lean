@@ -23,6 +23,6 @@ group would be about 20% faster at `2000 x 2000` on an i7-9750H, but the `16 x 6
 `mat%`, are more than `@[kernel_extern]` elaborates within the default budget; see `Lib/Reduce/Col.lean`.) -/
 def gemvCol32 : Kernel := gemvCol 32
 
-attribute [kernel_extern] gemvCol32
+attribute [kernel_extern (parallel := true)] gemvCol32
 
 end NumLean.KernelLang

@@ -352,6 +352,15 @@ def cxAll (T : Tally) (X : PrecOps R) (A B : TensorRingOps Ks K) (name : String)
 
 end
 
+/-- The codes `L` with the strips of every product of two or more multiply-adds and every element-wise update of two
+or more entries on several threads (the team of all the cores; capped at run time by `NUMLEAN_THREADS`). -/
+def parCx {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+    [ArrayType Rs R] (L : Host.CxCodes R) : Host.CxCodes R :=
+  { L with
+    parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64
+    strips := L.strips.map fun S => { S with parFloor := 1, parTeam := Host.Tuning.ParMax.cores.word }
+    vstrips := L.vstrips.map fun S => { S with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 } }
+
 /-- The compiled complex kernels, the compiled structures against the interpreter and against the instances of
 the host. -/
 def runComplex : IO Unit := do
@@ -362,6 +371,13 @@ def runComplex : IO Unit := do
   let T ← Tally.new
   cxAll T p32 Host.Cx.tensorRingOps32 (Cx.tensorRingOps (R := Float32)) "Complex32, compiled/interpreter" false
   cxAll T p64 Host.Cx.tensorRingOps64 (Cx.tensorRingOps (R := Float64)) "Complex64, compiled/interpreter" false
+  -- the products by strips on several threads: the same bits
+  cxAll T p32 (Host.Cx.tensorRingOps (R := Float32) (parCx Host.cxCodes32) :
+      TensorRingOps (Buffer Complex32) Complex32) (Cx.tensorRingOps (R := Float32))
+    "Complex32, compiled on several threads/interpreter" false
+  cxAll T p64 (Host.Cx.tensorRingOps (R := Float64) (parCx Host.cxCodes64) :
+      TensorRingOps (Buffer Complex64) Complex64) (Cx.tensorRingOps (R := Float64))
+    "Complex64, compiled on several threads/interpreter" false
   IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with the interpreter (Cx.tensorRingOps) bit for bit"
   let T ← Tally.new
   cxAll T p32 Host.Cx.tensorRingOps32 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)
