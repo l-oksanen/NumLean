@@ -3,12 +3,14 @@ module
 public import NumLean.Tensor.Operations
 public import NumLean.Tensor.OperationsLemmas
 public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Ops.MapMax
 
 /-!
-# `Tensor.map` with only `NumLean.Tensor.Operations` and the scalar models imported
+# `Tensor.map` with `NumLean.Tensor.Operations`, the scalar models and the float instance imported
 
 `NumLean.Tensor.Operations` imports `NumLean.Interface.MapExpr`, so `compile_map` as a default
-argument works in a module that does not import `NumLean`.
+argument works in a module that does not import `NumLean`. At `Float64` the map needs the instance
+`TensorKernelOps (Buffer Float64) Float64`, whose one declaration is in `NumLean/Kernel/Host/Ops/MapMax.lean`.
 -/
 
 @[expose] public section

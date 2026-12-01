@@ -12,6 +12,7 @@ public import NumLean.Kernel.Host.Codes
 public import NumLean.Kernel.Host.Extern.Par
 public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
+public import NumLean.Kernel.Host.Ops.MapMaxLemmas
 public import NumLean.Interface.Host.TensorKernel
 
 /-!

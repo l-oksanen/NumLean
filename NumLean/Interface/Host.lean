@@ -34,8 +34,8 @@ declared in a file of `Interface/Host/` (named below) as a one-line call to its 
 * `ArrayType (Buffer K) K` for every `ByteRepr K`: `Host/Buffer.lean`; every method is a direct
   `Buffer` function, `copyRange` is a `memcpy` (`Storage/Buffer/Ops.lean`).
 
-**Generic instances** for every `ArrayType Ks K` (`low` priority, so that a storage-specific instance wins;
-the generic `TensorRingOps` is a definition and not an instance). They run the strided walks of `Internal/LayoutWalk.lean`
+**Generic instances** for every `ArrayType Ks K` (`TensorType`, `TensorScatterAddOps`: `low` priority, the named float
+instances unfold to them; the generic `TensorRingOps` and `TensorKernelOps` are definitions, not instances). They run the strided walks of `Internal/LayoutWalk.lean`
 (`Tensor.walk1`/`walk2`/`walk3`, `layoutCount`, `layoutContiguous`) on the packed payload:
 * `TensorType Ks`: `Host/TensorType.lean`, with the loops in `Internal/StridedTensorType.lean`.
   `copyGather` is not one of them: it is the gather dispatch `Tensor.Internal.gatherBlocks`
@@ -46,13 +46,15 @@ the generic `TensorRingOps` is a definition and not an instance). They run the s
   `Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance is at `Array` storage only.
 * `TensorScatterAddOps Ks K`: `Host/TensorScatter.lean`; the lawful instance is at `Array` only,
   because the float accumulation order is observable.
-* `TensorKernelOps Ks K` and `ComplexTensorKernelOps Ks K` with their lawful instances:
-  `Host/TensorKernel.lean`, loops in `Internal/StridedTensorKernel.lean`.
+* `TensorKernelOps Ks K` (the definition `instTensorKernelOpsOfArrayType` and the instance of `Array K`) and
+  `ComplexTensorKernelOps Ks K`, with their lawful instances: `Host/TensorKernel.lean`, loops in
+  `Internal/StridedTensorKernel.lean`.
 
 **Storage-specific instances**:
-* `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, default
-  priority over the generic one: a map or zip over a contiguous layout is `Buffer.mapInPlace` /
-  `Buffer.zipWithInPlace`.
+* `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, a definition
+  (`instTensorKernelOpsBuffer`): a map or zip over a contiguous layout is `Buffer.mapInPlace` /
+  `Buffer.zipWithInPlace`. The instances of `Buffer Float32` and `Buffer Float64` are declared with it in
+  `Kernel/Host/Ops/MapMax.lean`.
 * `TensorRingOps (Buffer K) K` of the complex floats, `TensorType (Buffer K)` of the real floats and
   `TensorScatterAddOps (Buffer K) K` of the four float scalars: `Host/Float.lean`; each is the generic structure
   under a name of its own. The code that runs for them is the dispatch between the generic

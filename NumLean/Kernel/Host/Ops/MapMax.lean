@@ -110,13 +110,14 @@ namespace NumLean.KernelLang.Host
     (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
 
-/-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**
-(above `instTensorKernelOpsBuffer`). -/
-instance (priority := high) instTensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 :=
+/-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**: the
+one instance of `TensorKernelOps (Buffer Float64) Float64`. -/
+instance instTensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 :=
   Internal.tensorKernelOpsF64
 
-/-- **The element-wise maps of `Float32` on the host, with the compiled folds of the maximum of the library**. -/
-instance (priority := high) instTensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 :=
+/-- **The element-wise maps of `Float32` on the host, with the compiled folds of the maximum of the library**: the
+one instance of `TensorKernelOps (Buffer Float32) Float32`. -/
+instance instTensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 :=
   Internal.tensorKernelOpsF32
 
 end NumLean.KernelLang.Host
