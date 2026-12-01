@@ -105,20 +105,6 @@ compiled if the table has the member. -/
     (StoreKernel.Lemmas.independent_toKernel (fam r) params (Ins.views (fam r).sig.bufs ins) n _ h)
     (StoreKernel.Lemmas.inPlace_toKernel (fam r) params (Ins.views (fam r).sig.bufs ins) n _ 1 _ h hs) team
 
-/-- **The update in place of the member `r` of a family of store kernels, by its compiled code or by the
-backend**: the compiled code of the member if the table `F` has it (on the team `team`), the launch of
-`KernelOps` otherwise (`StoreKernel.runInPlace`, with the built kernel `K`). So one text serves a host with a table
-of compiled code and a backend without one (`Host.Family.nil`); both are `StoreKernel.runInPlace (fam r)`
-(`Family.Lemmas.runInPlaceStoreKernelOr_eq`). -/
-@[inline] def runInPlaceStoreKernelOr [KernelOps R] {out : Ty} {P : Option Ty} {fam : Nat → StoreKernel out P}
-    (F : Family (fun r => (fam r).toKernel) R) (r : Nat) (params : Env R (fam r).sig.params)
-    (ins : Ins R (fam r).sig.bufs) (n : Grid) (j : Var (fam r).sig.bufs .real)
-    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) n (ins.get j).size)
-    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) n (ins.get j).size j.idx) (team : Nat := 1)
-    (K : Kernel := (fam r).toKernel) (hK : K = (fam r).toKernel := by rfl) : Tensor R (Fin (ins.get j).size) :=
-  if (F r).isSome then F.runInPlaceStoreKernel r params ins n j h hs team
-  else (fam r).runInPlace params ins n j h hs K hK
-
 /-- **The launch of the member `r` of a family of per-element kernels**, the flat storage of its output:
 `ElemKernel.runFlat (fam r)`, compiled if the table has the member. -/
 @[inline] def runFlatElemKernel {out : Ty} {fam : Nat → ElemKernel out} (F : Family (fun r => (fam r).toKernel) R)

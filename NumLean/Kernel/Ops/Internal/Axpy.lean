@@ -4,7 +4,6 @@ public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
-public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
@@ -76,43 +75,25 @@ theorem runInPlace_congrD (k : StoreKernel) {p p' : Env R k.sig.params} (hp : p 
   subst hp
   rfl
 
-/-- The launch of `updN op` on a grid and a list of integers is `updateRef`, for every table of compiled code and
-every team. -/
-theorem updateWith_eq_ref {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+/-- The launch of `updateRef` on a grid and a list of integers is `updateRef`. -/
+theorem updateWith_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) (F : Host.Family (fun r => (updN op r).toKernel) R)
-    (team : Nat) :
-    updateWith op c xs xmap ys ymap hymap g hg l hl F team = updateRef op c xs xmap ys ymap hymap := by
+    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
+    updateWith op c xs xmap ys ymap hymap g hg l hl = updateRef op c xs xmap ys ymap hymap := by
   subst hg
   unfold updateWith updateRef
-  refine (Host.Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := updN op) F _ _ _ _ _ _ _).trans ?_
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.updN_independent op _ c _ _ _ _ m (axpy_posY_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
-/-- **`update` is `updateRef` for every table of compiled code and every team**: compiled or launched by the
-backend, on one thread or several, the same tensor. -/
-theorem update_eq_ref {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (F : Host.Family (fun r => (updN op r).toKernel) R)
-    (team : Nat) :
-    update op c xs xmap ys ymap hymap F team = updateRef op c xs xmap ys ymap hymap := by
-  unfold update
-  split
-  · split <;> exact updateWith_eq_ref op c xs _ ys _ _ _ _ _ _ _ _
-  · exact updateWith_eq_ref op c xs _ ys _ _ _ rfl _ rfl _ _
-
-/-- The launch of `updN op` on a grid and a list of integers is `updateRef`. -/
-theorem updateWith_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
-    updateWith op c xs xmap ys ymap hymap g hg l hl = updateRef op c xs xmap ys ymap hymap :=
-  updateWith_eq_ref op c xs xmap ys ymap hymap g hg l hl _ _
-
 /-- **`update` is `updateRef`**: the same launch, in every model and on every backend. -/
 theorem update_eq {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    update op c xs xmap ys ymap hymap = updateRef op c xs xmap ys ymap hymap :=
-  update_eq_ref op c xs xmap ys ymap hymap _ _
+    update op c xs xmap ys ymap hymap = updateRef op c xs xmap ys ymap hymap := by
+  unfold update
+  split
+  · split <;> exact updateWith_eq op c xs _ ys _ _ _ _ _ _
+  · exact updateWith_eq op c xs _ ys _ _ _ rfl _ rfl
 
 /-- **`axpy` is `axpyRef`**: the same launch, in every model and on every backend. -/
 theorem axpy_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])

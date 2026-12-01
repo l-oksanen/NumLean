@@ -8,38 +8,35 @@ public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Ops.Update
 
 /-!
-# The operations of `Ops/` on the host: with the tables of compiled code
+# Operations of `Ops/` with compiled launches
 
 `Host.LibCodes R` is the compiled code of the kernels of the library at the scalar `R` that the instance path of
 the host launches through a layout (`Host.codes32`, `Host.codes64` in `Host/Lib.lean` are the two values).
 
-**An operation has one text**, in `Kernel/Ops/`: it takes the table of compiled code of its launch and the team
-word as optional arguments. Without a table the backend launches (`KernelOps`: the specification, a device); with
-the table of the host the C runs. The forms here are the calls with the tables of `L`:
+An operation of `Ops/` is written with the launches of `KernelOps`. **Its compiled form is its text with every
+launch replaced by the compiled launch** of `Host/Compiled/Kernels.lean`, and takes the codes `L : Host.LibCodes R`. The
+forms here are the ones that `Host.tensorRingOps` (`Host/Ring.lean`) reaches, directly or as the fallback of a
+launch on the operands (`Host/Ops/Direct.lean`), of the matrix-vector product (`Host/Ops/Gemv.lean`) and of the
+products by tiles (`Host/Ops/Gemm.lean`):
 
-| the operation | on the host |
+| `Ops/` | compiled form |
 |---|---|
-| `Ops.update op` | `Host.Ops.update op F`, `F` the compiled family of `updN op` |
+| `Ops.update` | `Host.Ops.update op F`, for the compiled family `F` of `updN op` |
 | `Ops.axpy`, `Ops.mul` | `Host.Ops.axpy L`, `mul L` (`update` with `L.updAxpy`, `L.updMul`) |
-| `Ops.scal` | `Host.Ops.scal L` (`L.scalN`) |
-| `Ops.scatterOp op` | `Host.Ops.scatterOp op F` |
+| `Layout.gather`, `Ops.scalAll` | `Host.Ops.gather L`, `scalAll L` |
+| `Ops.scal` | `Host.Ops.scal L` (`scalN`, one buffer) |
+| `Ops.scatterOp` | `Host.Ops.scatterOp op F` |
 | `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
+| `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
-Three operations still have a second text here, a copy with the compiled launch in the place of the launch of
-`KernelOps` (they launch a per-element kernel or a single kernel, for which `Host/Compiled/Kernels.lean` has no
-launch "by compiled code or by the backend" yet):
+**The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
+takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
+`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the parameters built from a list, `Env.ofList`,
+`Ops.layoutList`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
+(`Layout.leafStride`, `Ops.Lemmas.one_grid2`, …).
 
-| `Ops/` | the copy |
-|---|---|
-| `Layout.gather` | `Host.Ops.gather L` (`gatherWith`) |
-| `Ops.scalAll` | `Host.Ops.scalAll L` |
-| `Ops.gerGathered` | `Host.Ops.gerGathered L` (`gerWith`, `gerG`) |
-
-Each form is equal to its operation, through any instance of `KernelOps R` (`Host.Ops.Lemmas.axpy_eq`, … in
-`Host/OpsLemmas.lean`), so every theorem about the operation holds for it. They are reached by
-`Host.tensorRingOps` (`Host/Ring.lean`), directly or as the fallback of a launch on the operands
-(`Host/Ops/Direct.lean`), of the matrix-vector product (`Host/Ops/Gemv.lean`) and of the products by tiles
-(`Host/Ops/Gemm.lean`).
+Each is equal to the operation it copies, through any instance of `KernelOps R`
+(`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
 
 There are no theorems here: the proof obligations of the launches are those of `Ops/Axpy.lean`.
 -/
@@ -63,21 +60,43 @@ An operation of `Ops/` names the grid of its launch and its integer parameters b
 normalise **once**: the form `…With` of a launch takes the grid `g` and the list `l` of its integers with the
 proofs that they are those of the operation, and the operation computes both from one normalisation. -/
 
-/-- `Ops.updateWith` with the table `F` of compiled code of `updN op`: the launch on the grid `g` and the integers
-`l` of the two layouts. -/
+/-- The launch of `update` (the compiled family `F` of `updN op`) on the grid `g` and the integers `l` of the two
+layouts. -/
 @[specialize] def updateWith (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
     (team : Nat := 1) : R^[m] :=
-  KernelLang.Ops.updateWith op c xs xmap ys ymap hymap g hg l hl F team
+  F.runInPlaceStoreKernel g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
+    team
 
-/-- **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]` through two layouts of any shape**, in place, by the compiled
-code `F` of `updN op`: `Ops.update` with that table and the team `team`. There is one text of the operation
-(`Kernel/Ops/Axpy.lean`); this is its call on the host. -/
+/-- `Ops.update` with the compiled launch of the family `F` of `updN op`: **`ys[ymap t] := op.eval c ys[ymap t]
+xs[xmap t]` through two layouts of any shape**, in place. The axes are normalised once, and not at all for a shape
+of one axis. -/
 @[specialize] def update (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (team : Nat := 1) : R^[m] :=
-  KernelLang.Ops.update op c xs xmap ys ymap hymap F team
+  match q, shape, xmap, ymap, hymap with
+  | _, .leaf e, xmap, ymap, hymap =>
+    if he : e = 1 then
+      updateWith op F c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
+        ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
+          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl team
+    else
+      updateWith op F c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
+        [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap]
+        (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he) team
+  | _, shape, xmap, ymap, hymap =>
+    let ax := Layout.axes2 xmap ymap
+    updateWith op F c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
+      ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl team
 
 /-- `Ops.axpy` with the compiled launch: **`y := a x + y` through two layouts of any shape**, in place. -/
 @[specialize] def axpy (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -104,25 +123,67 @@ code `F` of `updN op`: `Ops.update` with that table and the team `team`. There i
 
 /-! ### The updates through one layout, and the scatters -/
 
-/-- **`xs[xmap t] := a * xs[xmap t]`**, in place, by the compiled code of `L`: `Ops.scal` with the table `L.scalN`
-and the team of the launch. There is one text of the operation (`Kernel/Ops/Update.lean`); this is its call on the
-host. -/
+/-- The launch of `scal` (`scalN`) on the grid `g` and the integers `l` of the layout. -/
+@[specialize] def scalWith (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
+  L.scalN.runInPlaceStoreKernel g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.scalN_inPlace _ a _ _ _ n)
+    (L.team shape.numel)
+
+/-- `Ops.scal` with the compiled launch: **`xs[xmap t] := a * xs[xmap t]`**, in place. The axes are normalised
+once, and not at all for a shape of one axis. -/
 @[specialize] def scal (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : R^[n] :=
-  KernelLang.Ops.scal a xs xmap hx L.scalN (L.team shape.numel)
+  match q, shape, xmap, hx with
+  | _, .leaf e, xmap, hx =>
+    if he : e = 1 then
+      scalWith L a xs xmap hx (Layout.grid1 xmap) rfl
+        (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
+    else
+      scalWith L a xs xmap hx ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid1 xmap he)
+        [Layout.offZ xmap, Layout.leafStride xmap] (KernelLang.Ops.Lemmas.one_ints0 xmap he)
+  | _, shape, xmap, hx =>
+    let ax := Layout.axes1 xmap
+    scalWith L a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl
+      (Layout.offZ xmap :: Axes.strides ax 0) rfl
 
 /-- `Ops.mul` with the compiled launch: **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
 @[specialize] def mul (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hy : ymap.Injective) : R^[m] :=
   update .mul L.updMul 0 xs xmap ys ymap hy (L.team shape.numel)
 
-/-- **A row-major operand into the layout `cmap`**, in place, by the compiled code `F` of `updN op r true`:
-`Ops.scatterOp` with that table and the team `team`. There is one text of the operation
-(`Kernel/Ops/Update.lean`); this is its call on the host. -/
+/-- The launch of `scatterOp` on the grid `g` and the integers `l` of the layout. -/
+@[specialize] def scatterOpWith (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) (team : Nat := 1) :
+    R^[cn] :=
+  F.runInPlaceStoreKernel g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+    team
+
+/-- `Ops.scatterOp` with the compiled launch of the family `F` of `updN op r true`: the row-major operand `P` into
+the layout `cmap`, the axes normalised once. -/
 @[specialize] def scatterOp (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
     (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (team : Nat := 1) :
     R^[cn] :=
-  KernelLang.Ops.scatterOp op c P C cmap hc F team
+  let ax := Layout.axes1 cmap
+  scatterOpWith op F c P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
+    (Layout.offZ cmap :: Axes.strides ax 0) rfl team
 
 /-- `Ops.scatterR` with the compiled launch: `C[cmap t] := P[t]`. -/
 @[specialize] def scatterR (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))

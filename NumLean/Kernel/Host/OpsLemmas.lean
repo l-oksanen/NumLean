@@ -11,9 +11,7 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 
 `Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterR_eq`,
 `scatterAddR_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
-`Host/Ops.lean`, for any codes `L`, is the operation of `Ops/`, through any instance of `KernelOps R` (for the
-operations with one text, by `Ops.Internal.update_eq_ref`, `scal_eq_ref`, `scatterOp_eq_ref`: the same tensor for
-every table of compiled code; any two instances of `KernelOps R` are equal, `KernelOps.Lemmas.eq`). So the theorems of
+`Host/Ops.lean`, for any codes `L`, is the operation of `Ops/` it copies, through any instance of `KernelOps R`. So the theorems of
 `Ops/*Lemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps` over the reals) and
 the rounding bounds of `Ring/` hold for the compiled operations.
 -/
@@ -59,18 +57,21 @@ theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).
     (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
     {team : Nat} :
     updateWith op F c xs xmap ys ymap hymap g hg l hl team = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
-  unfold updateWith
-  rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
-  exact KernelLang.Ops.Internal.updateWith_eq_ref op c xs xmap ys ymap hymap g hg l hl F team
+  subst hg
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
+  exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
 /-- The compiled `update` is `Ops.update`. -/
 theorem Lemmas.update_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     {team : Nat} : update op F c xs xmap ys ymap hymap team = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
+  rw [KernelLang.Ops.Internal.update_eq]
   unfold update
-  rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
-  exact (KernelLang.Ops.Internal.update_eq_ref op c xs xmap ys ymap hymap F team).trans
-    (KernelLang.Ops.Internal.update_eq op c xs xmap ys ymap hymap).symm
+  split
+  · split <;> exact Lemmas.updateWith_eq op F c xs _ ys _ _ _ _ _ _
+  · exact Lemmas.updateWith_eq op F c xs _ ys _ _ _ rfl _ rfl
 
 /-- The compiled `axpy` is `Ops.axpy`. -/
 theorem Lemmas.axpy_eq (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -95,12 +96,25 @@ theorem Lemmas.gather_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout 
 theorem Lemmas.scalAll_eq (L : LibCodes R) {m : Nat} (a : R) (y : R^[m]) : scalAll L a y = KernelLang.Ops.scalAll a y :=
   StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
-/-- The compiled `scal` is `Ops.scal`: one text, with or without a table of compiled code (`Ops.Internal.scal_eq_ref`). -/
+/-- The launch of `scal` on a grid and a list of integers is `Ops.scalRef`. -/
+theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
+    (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
+    scalWith L a xs xmap hx g hg l hl = KernelLang.Ops.scalRef a xs xmap hx := by
+  subst hg
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
+  exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
+    (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
+    (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
+
+/-- The compiled `scal` is `Ops.scal`. -/
 theorem Lemmas.scal_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : scal L a xs xmap hx = KernelLang.Ops.scal a xs xmap hx := by
+  rw [KernelLang.Ops.Internal.scal_eq]
   unfold scal
-  rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
-  exact (KernelLang.Ops.Internal.scal_eq_ref a xs xmap hx _ _).trans (KernelLang.Ops.Internal.scal_eq a xs xmap hx).symm
+  split
+  · split <;> exact Lemmas.scalWith_eq L a xs _ _ _ _ _ _
+  · exact Lemmas.scalWith_eq L a xs _ _ _ rfl _ rfl
 
 /-- The compiled `mul` is `Ops.mul`. -/
 theorem Lemmas.mul_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -108,14 +122,22 @@ theorem Lemmas.mul_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout s
     mul L xs xmap ys ymap hy = KernelLang.Ops.mul xs xmap ys ymap hy :=
   Lemmas.update_eq .mul L.updMul 0 xs xmap ys ymap hy
 
+/-- The launch of `scatterOp` on a grid and a list of integers is `Ops.scatterOp`. -/
+theorem Lemmas.scatterOpWith_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
+    (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) {team : Nat} :
+    scatterOpWith op F c P C cmap hc g hg l hl team = KernelLang.Ops.scatterOp op c P C cmap hc := by
+  subst hg
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
+  exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+
 /-- The compiled `scatterOp` is `Ops.scatterOp`. -/
 theorem Lemmas.scatterOp_eq (op : Update.Op) (F : Family (fun r => (updN op r true).toKernel) R) {cn : Nat}
     (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) {team : Nat} :
-    scatterOp op F c P C cmap hc team = KernelLang.Ops.scatterOp op c P C cmap hc := by
-  unfold scatterOp
-  rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
-  exact (KernelLang.Ops.Internal.scatterOp_eq_ref op c P C cmap hc F team).trans
-    (KernelLang.Ops.Internal.scatterOp_eq op c P C cmap hc).symm
+    scatterOp op F c P C cmap hc team = KernelLang.Ops.scatterOp op c P C cmap hc :=
+  Lemmas.scatterOpWith_eq op F c P C cmap hc _ rfl _ rfl
 
 /-- The compiled `scatterR` is `Ops.scatterR`. -/
 theorem Lemmas.scatterR_eq (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])

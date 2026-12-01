@@ -153,7 +153,7 @@ regenerates it). The groups, and where to read:
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/MapCode.lean`: The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
-    - `Kernel/Host/Ops.lean`: The operations of `Ops/` on the host: with the tables of compiled code
+    - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
     - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
@@ -189,7 +189,7 @@ regenerates it). The groups, and where to read:
       - `Kernel/Host/Lib/ReduceChunk.lean`: The reductions for the host, compiled
       - `Kernel/Host/Lib/ScatterRed.lean`: The ordered scatter-add, compiled on the host
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
-    - `Kernel/Host/Ops/`: The operations of `Ops/` on the host: with the tables of compiled code
+    - `Kernel/Host/Ops/`: Operations of `Ops/` with compiled launches
       - `Kernel/Host/Ops/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
       - `Kernel/Host/Ops/ComplexMap.lean`: Complex element-wise maps by the compiled kernel of their tree
       - `Kernel/Host/Ops/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch

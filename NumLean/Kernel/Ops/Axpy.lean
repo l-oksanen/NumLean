@@ -4,7 +4,6 @@ public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.Update.LayoutLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
-public import NumLean.Kernel.Host.Compiled.Kernels
 
 /-!
 # Updates through two of NumLean's layouts of any rank: `tensorAxpy`, `tensorAxpySelf`
@@ -220,13 +219,11 @@ variable {Rs : Type} [ROps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [Kernel
 /-! ## `update`: one launch of `updN` through two layouts -/
 
 /-- The launch of `updN op` on the grid `g` and the integers `l` of the two layouts (those of `axpyGrid`,
-`axpyInts`): by the compiled code of the table `F` when it has the member (on the team `team`), by the backend
-(`KernelOps`) otherwise. -/
-@[specialize] def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+`axpyInts`). -/
+def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
-    (F : Host.Family (fun r => (updN op r).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[m] :=
-  F.runInPlaceStoreKernelOr g.dims.length (c, Env.ofList l _)
+    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : R^[m] :=
+  (updN op g.dims.length).runInPlace (K := updN.built op g.dims.length) (c, Env.ofList l _)
     (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
@@ -236,30 +233,25 @@ variable {Rs : Type} [ROps R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [Kernel
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
       exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
-    team (updN.built op g.dims.length)
 
 /-- **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]` through two layouts of any shape**, in place: one launch of
 `updN op` over the normalised axes of the shape; the axes are normalised once, and not at all for a shape of one
-axis. A row-major operand is the layout `Layout.rowMajor shape` (`scatterOp`, `Ops/Update.lean`). `F` is the table
-of compiled code of the launch and `team` its team word (`updateWith`): without them the backend launches, and the
-result is the same tensor for every `F` and `team` (`Internal.update_eq_ref`). -/
-@[specialize] def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (F : Host.Family (fun r => (updN op r).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[m] :=
+axis. A row-major operand is the layout `Layout.rowMajor shape` (`scatterOp`, `Ops/Update.lean`). -/
+def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
       updateWith op c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
         ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
-          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl F team
+          (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl
     else
       updateWith op c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (Lemmas.one_grid2 xmap ymap he)
         [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap] (Lemmas.one_ints2 xmap ymap he)
-        F team
   | _, shape, xmap, ymap, hymap =>
     let ax := Layout.axes2 xmap ymap
     updateWith op c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
-      ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl F team
+      ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl
 
 /-! ## `axpy` -/
 

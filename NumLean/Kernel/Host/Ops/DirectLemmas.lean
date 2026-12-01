@@ -35,15 +35,11 @@ theorem axpyDirect_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n
     · next he =>
       split
       · rfl
-      unfold axpy update KernelLang.Ops.update
+      unfold axpy update
       simp only [he, ↓reduceDIte]
-      unfold KernelLang.Ops.updateWith
-      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
+      unfold updateWith Family.runInPlaceStoreKernel
       refine (Direct.axpyLeaf_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := updN .axpy) _ _ _ _ _ _ _ _).trans ?_
-      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := updN .axpy) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
-      unfold Family.runInPlaceStoreKernel
-      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (updN .axpy r).toKernel) R) 1
+      exact Family.Lemmas.runInPlace_eq L.updAxpy 1
         (a, (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
@@ -59,16 +55,11 @@ theorem scalDirect_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n])
     · next he =>
       split
       · rfl
-      unfold scal KernelLang.Ops.scal
+      unfold scal
       simp only [he, ↓reduceDIte]
-      unfold KernelLang.Ops.scalWith
-      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
+      unfold scalWith Family.runInPlaceStoreKernel
       refine (Direct.scalLeaf_eq _ _ _ _ _).trans (Eq.symm ?_)
-      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := scalN) _ _ _ _ _ _ _ _).trans ?_
-      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := scalN) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
-      unfold Family.runInPlaceStoreKernel
-      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (scalN r).toKernel) R) 1
-        (a, (Layout.offZ _, (Layout.leafStride _, ())))
+      exact Family.Lemmas.runInPlace_eq L.scalN 1 (a, (Layout.offZ _, (Layout.leafStride _, ())))
         (AnyBuf.ofTensor xs, ()) [_] .here _ _
   · rfl
 
@@ -84,15 +75,11 @@ theorem mulDirect_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap 
     · next he =>
       split
       · rfl
-      unfold mul update KernelLang.Ops.update
+      unfold mul update
       simp only [he, ↓reduceDIte]
-      unfold KernelLang.Ops.updateWith
-      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
+      unfold updateWith Family.runInPlaceStoreKernel
       refine (Direct.mulLeaf_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := updN .mul) _ _ _ _ _ _ _ _).trans ?_
-      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := updN .mul) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
-      unfold Family.runInPlaceStoreKernel
-      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (updN .mul r).toKernel) R) 1
+      exact Family.Lemmas.runInPlace_eq L.updMul 1
         ((0 : R), (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl

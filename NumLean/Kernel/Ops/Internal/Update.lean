@@ -6,7 +6,6 @@ public import NumLean.Kernel.Ops.Internal.Axpy
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
-public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
@@ -51,15 +50,6 @@ def mulRef {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (yma
     (hy : ymap.Injective) : R^[m] :=
   updateRef .mul 0 xs xmap ys ymap hy
 
-/-- **`C[cmap t] := op.eval c C[cmap t] P[t]`**: one launch of `updN op r true` on the grid and the integers named
-by the functions of the layout. What `scatterOp` is (`Internal.scatterOp_eq`). -/
-def scatterOpRef {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
-    (hc : cmap.Injective) : R^[cn] :=
-  (updN op (Layout.grid1 cmap).dims.length true).runInPlace (K := updN.built op _ true)
-    (c, Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
-    (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
-
 /-- **`data[dst t] := a * data[src t] + data[dst t]`**: what NumLean's `tensorAxpySelf` takes. The source is
 gathered first: the update reads the old contents (the disjointness of the layouts is not used). -/
 def axpySelfRef {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) : R^[n] :=
@@ -76,31 +66,6 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- The launch of `updN op r true` on a grid and a list of integers is `scatterOpRef`, for every table of compiled
-code and every team. -/
-theorem scatterOpWith_eq_ref {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) (F : Host.Family (fun r => (updN op r true).toKernel) R)
-    (team : Nat) :
-    scatterOpWith op c P C cmap hc g hg l hl F team = scatterOpRef op c P C cmap hc := by
-  subst hg
-  unfold scatterOpWith scatterOpRef
-  refine (Host.Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := fun r => updN op r true) F _ _ _ _ _ _ _).trans ?_
-  exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
-
-/-- **`scatterOp` is `scatterOpRef` for every table of compiled code and every team.** -/
-theorem scatterOp_eq_ref {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (F : Host.Family (fun r => (updN op r true).toKernel) R)
-    (team : Nat) : scatterOp op c P C cmap hc F team = scatterOpRef op c P C cmap hc :=
-  scatterOpWith_eq_ref op c P C cmap hc _ rfl _ rfl F team
-
-/-- **`scatterOp` is `scatterOpRef`**: the same launch, in every model and on every backend. -/
-theorem scatterOp_eq {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
-    (cmap : Layout shape h(cn)) (hc : cmap.Injective) : scatterOp op c P C cmap hc = scatterOpRef op c P C cmap hc :=
-  scatterOp_eq_ref op c P C cmap hc _ _
-
 /-- **The entry of `scatterOp` at the position of the work item `i`.** -/
 theorem getElem_scatterOp_dest {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
@@ -108,8 +73,7 @@ theorem getElem_scatterOp_dest {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape
     (scatterOp op c P C cmap hc)[j] = op.eval c C[j] P[i] := by
   have hpos := Layout.Lemmas.posN_ints0 cmap i.val i.isLt
   rw [hj] at hpos
-  rw [scatterOp_eq]
-  unfold scatterOpRef
+  unfold scatterOp
   refine (StoreKernel.Lemmas.getElem_runInPlace (updN op (Layout.grid1 cmap).dims.length true) _
     (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here _ _ j).trans ?_
   have hd := Update.Lemmas.updN_destAt (rm := true) op (Layout.grid1 cmap).dims.length c (Layout.ints0 cmap)
@@ -134,8 +98,7 @@ theorem getElem_scatterOp_other {cn : Nat} (op : Update.Op) (c : R) (P : R^[shap
     (hno : ∀ i : Fin shape.numel,
       (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar ≠ j.val) :
     (scatterOp op c P C cmap hc)[j] = C[j] := by
-  rw [scatterOp_eq]
-  unfold scatterOpRef
+  unfold scatterOp
   refine (StoreKernel.Lemmas.getElem_runInPlace (updN op (Layout.grid1 cmap).dims.length true) _
     (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here _ _ j).trans ?_
   refine (StoreKernel.Lemmas.evalSeq_untouched (updN op (Layout.grid1 cmap).dims.length true)
@@ -206,39 +169,23 @@ theorem mul_eq {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) 
     (hy : ymap.Injective) : mul xs xmap ys ymap hy = mulRef xs xmap ys ymap hy :=
   update_eq .mul 0 xs xmap ys ymap hy
 
-/-- The launch of `scalN` on a grid and a list of integers is `scalRef`, for every table of compiled code and
-every team. -/
-theorem scalWith_eq_ref {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
-    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap)
-    (F : Host.Family (fun r => (scalN r).toKernel) R) (team : Nat) :
-    scalWith a xs xmap hx g hg l hl F team = scalRef a xs xmap hx := by
+/-- The launch of `scalN` on a grid and a list of integers is `scalRef`. -/
+theorem scalWith_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
+    scalWith a xs xmap hx g hg l hl = scalRef a xs xmap hx := by
   subst hg
   unfold scalWith scalRef
-  refine (Host.Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := scalN) F _ _ _ _ _ _ _).trans ?_
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
 
-/-- **`scal` is `scalRef` for every table of compiled code and every team**: compiled or launched by the backend,
-on one thread or several, the same tensor. -/
-theorem scal_eq_ref {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
-    (F : Host.Family (fun r => (scalN r).toKernel) R) (team : Nat) :
-    scal a xs xmap hx F team = scalRef a xs xmap hx := by
-  unfold scal
-  split
-  · split <;> exact scalWith_eq_ref a xs _ _ _ _ _ _ _ _
-  · exact scalWith_eq_ref a xs _ _ _ rfl _ rfl _ _
-
-/-- The launch of `scalN` on a grid and a list of integers is `scalRef`. -/
-theorem scalWith_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
-    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
-    scalWith a xs xmap hx g hg l hl = scalRef a xs xmap hx :=
-  scalWith_eq_ref a xs xmap hx g hg l hl _ _
-
 /-- **`scal` is `scalRef`**: the same launch, in every model and on every backend. -/
 theorem scal_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
-    scal a xs xmap hx = scalRef a xs xmap hx :=
-  scal_eq_ref a xs xmap hx _ _
+    scal a xs xmap hx = scalRef a xs xmap hx := by
+  unfold scal
+  split
+  · split <;> exact scalWith_eq a xs _ _ _ _ _ _
+  · exact scalWith_eq a xs _ _ _ rfl _ rfl
 
 /-- **The entry of `scal` at the position of the work item `i`.** -/
 theorem getElem_scal_dest {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
