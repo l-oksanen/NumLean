@@ -96,25 +96,12 @@ theorem Lemmas.gather_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout 
 theorem Lemmas.scalAll_eq (L : LibCodes R) {m : Nat} (a : R) (y : R^[m]) : scalAll L a y = KernelLang.Ops.scalAll a y :=
   StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
-/-- The launch of `scal` on a grid and a list of integers is `Ops.scalRef`. -/
-theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
-    (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
-    scalWith L a xs xmap hx g hg l hl = KernelLang.Ops.scalRef a xs xmap hx := by
-  subst hg
-  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
-  exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
-    (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
-
-/-- The compiled `scal` is `Ops.scal`. -/
+/-- The compiled `scal` is `Ops.scal`: one text, with or without a table of compiled code (`Ops.Internal.scal_eq_ref`). -/
 theorem Lemmas.scal_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : scal L a xs xmap hx = KernelLang.Ops.scal a xs xmap hx := by
-  rw [KernelLang.Ops.Internal.scal_eq]
   unfold scal
-  split
-  · split <;> exact Lemmas.scalWith_eq L a xs _ _ _ _ _ _
-  · exact Lemmas.scalWith_eq L a xs _ _ _ rfl _ rfl
+  rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
+  exact (KernelLang.Ops.Internal.scal_eq_ref a xs xmap hx _ _).trans (KernelLang.Ops.Internal.scal_eq a xs xmap hx).symm
 
 /-- The compiled `mul` is `Ops.mul`. -/
 theorem Lemmas.mul_eq (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])

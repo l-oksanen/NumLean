@@ -55,11 +55,16 @@ theorem scalDirect_eq [Direct R] (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n])
     · next he =>
       split
       · rfl
-      unfold scal
+      unfold scal KernelLang.Ops.scal
       simp only [he, ↓reduceDIte]
-      unfold scalWith Family.runInPlaceStoreKernel
+      unfold KernelLang.Ops.scalWith
+      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
       refine (Direct.scalLeaf_eq _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.scalN 1 (a, (Layout.offZ _, (Layout.leafStride _, ())))
+      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := scalN) _ _ _ _ _ _ _ _).trans ?_
+      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := scalN) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
+      unfold Family.runInPlaceStoreKernel
+      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (scalN r).toKernel) R) 1
+        (a, (Layout.offZ _, (Layout.leafStride _, ())))
         (AnyBuf.ofTensor xs, ()) [_] .here _ _
   · rfl
 

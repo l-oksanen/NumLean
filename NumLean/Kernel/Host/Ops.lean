@@ -123,37 +123,12 @@ of one axis. -/
 
 /-! ### The updates through one layout, and the scatters -/
 
-/-- The launch of `scal` (`scalN`) on the grid `g` and the integers `l` of the layout. -/
-@[specialize] def scalWith (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
-    (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
-  L.scalN.runInPlaceStoreKernel g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
-    (by
-      subst hg
-      rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.scalN_inPlace _ a _ _ _ n)
-    (L.team shape.numel)
-
-/-- `Ops.scal` with the compiled launch: **`xs[xmap t] := a * xs[xmap t]`**, in place. The axes are normalised
-once, and not at all for a shape of one axis. -/
+/-- **`xs[xmap t] := a * xs[xmap t]`**, in place, by the compiled code of `L`: `Ops.scal` with the table `L.scalN`
+and the team of the launch. There is one text of the operation (`Kernel/Ops/Update.lean`); this is its call on the
+host. -/
 @[specialize] def scal (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : R^[n] :=
-  match q, shape, xmap, hx with
-  | _, .leaf e, xmap, hx =>
-    if he : e = 1 then
-      scalWith L a xs xmap hx (Layout.grid1 xmap) rfl
-        (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
-    else
-      scalWith L a xs xmap hx ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid1 xmap he)
-        [Layout.offZ xmap, Layout.leafStride xmap] (KernelLang.Ops.Lemmas.one_ints0 xmap he)
-  | _, shape, xmap, hx =>
-    let ax := Layout.axes1 xmap
-    scalWith L a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl
-      (Layout.offZ xmap :: Axes.strides ax 0) rfl
+  KernelLang.Ops.scal a xs xmap hx L.scalN (L.team shape.numel)
 
 /-- `Ops.mul` with the compiled launch: **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
 @[specialize] def mul (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])

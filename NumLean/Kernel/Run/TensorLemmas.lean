@@ -406,6 +406,31 @@ theorem Kernel.Lemmas.evalTensor_init_irrel (k : Kernel) (params : Env R k.sig.p
 
 /-! ### The laws of the launches -/
 
+/-- **Any two instances of `KernelOps R` are equal**: every launch of the class is fixed by its law (it is the
+reference semantics), so the class has at most one value. A result therefore never depends on which backend
+launched it, and a statement about a launch through one instance is one about every instance. -/
+theorem KernelOps.Lemmas.eq (a b : KernelOps R) : a = b := by
+  rcases a with ⟨l, le, ln, lne, lp, lnp⟩
+  rcases b with ⟨l', le', ln', lne', lp', lnp'⟩
+  have h1 : l = l' := by
+    funext k params ins gdims ds inits h hs
+    rw [le, le']
+  have h2 : ln = ln' := by
+    funext k params ins gdims ms covered h hc
+    rw [lne, lne']
+  subst h1; subst h2
+  have h3 : lp = lp' := by
+    funext k params ins gdims ds inits h hs hp
+    exact Subtype.ext ((lp k params ins gdims ds inits h hs hp).2.trans (lp' k params ins gdims ds inits h hs hp).2.symm)
+  have h4 : lnp = lnp' := by
+    funext k params ins gdims ms covered h hc hp
+    exact Subtype.ext ((lnp k params ins gdims ms covered h hc hp).2.trans (lnp' k params ins gdims ms covered h hc hp).2.symm)
+  subst h3; subst h4
+  rfl
+
+/-- `KernelOps R` has at most one value (`KernelOps.Lemmas.eq`). -/
+instance KernelOps.instSubsingleton : Subsingleton (KernelOps R) := ⟨KernelOps.Lemmas.eq⟩
+
 variable [KernelOps R]
 
 /-- The launch computes the reference, in every instance. -/

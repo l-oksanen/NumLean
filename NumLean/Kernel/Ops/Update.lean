@@ -3,6 +3,7 @@ module
 public import NumLean.Kernel.Lib.Update.LayoutLemmas
 public import NumLean.Kernel.Ops.Axpy
 public import NumLean.Kernel.Run.StoreKernel.Run
+public import NumLean.Kernel.Host.Compiled.Kernels
 
 /-!
 # `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
@@ -50,11 +51,12 @@ def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[
 
 /-! ### `scal` -/
 
-/-- The launch of `scalN` on the grid `g` and the integers `l` of the layout. -/
-def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
-    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
-  (scalN g.dims.length).runInPlace (K := scalN.built g.dims.length) (a, Env.ofList l _)
-    (AnyBuf.ofTensor xs, ()) g .here
+/-- The launch of `scalN` on the grid `g` and the integers `l` of the layout: by the compiled code of the table
+`F` when it has the member (on the team `team`), by the backend (`KernelOps`) otherwise. -/
+@[specialize] def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap)
+    (F : Host.Family (fun r => (scalN r).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[n] :=
+  F.runInPlaceStoreKernelOr g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
@@ -63,21 +65,25 @@ def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xma
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
       exact Update.Lemmas.scalN_inPlace _ a _ _ _ n)
+    team (scalN.built g.dims.length)
 
 /-- **`xs[xmap t] := a * xs[xmap t]`**: what NumLean's `tensorScal` takes. One launch of `scalN`, the kernel with
-the one buffer `xs`; the axes are normalised once, and not at all for a shape of one axis. -/
-def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
+the one buffer `xs`; the axes are normalised once, and not at all for a shape of one axis. `F` is the table of
+compiled code of the launch and `team` its team word (`scalWith`): without them the backend launches, and the
+result is the same tensor for every `F` and `team` (`Internal.scal_eq_ref`). -/
+@[specialize] def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+    (F : Host.Family (fun r => (scalN r).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[n] :=
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>
     if he : e = 1 then
-      scalWith a xs xmap hx (Layout.grid1 xmap) rfl (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
+      scalWith a xs xmap hx (Layout.grid1 xmap) rfl (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl F team
     else
       scalWith a xs xmap hx ⟨e, [e], rfl⟩ (Lemmas.one_grid1 xmap he) [Layout.offZ xmap, Layout.leafStride xmap]
-        (Lemmas.one_ints0 xmap he)
+        (Lemmas.one_ints0 xmap he) F team
   | _, shape, xmap, hx =>
     let ax := Layout.axes1 xmap
     scalWith a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl
-      (Layout.offZ xmap :: Axes.strides ax 0) rfl
+      (Layout.offZ xmap :: Axes.strides ax 0) rfl F team
 
 /-! ### `mul` -/
 

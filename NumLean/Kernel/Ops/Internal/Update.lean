@@ -6,6 +6,7 @@ public import NumLean.Kernel.Ops.Internal.Axpy
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
+public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
@@ -169,23 +170,39 @@ theorem mul_eq {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) 
     (hy : ymap.Injective) : mul xs xmap ys ymap hy = mulRef xs xmap ys ymap hy :=
   update_eq .mul 0 xs xmap ys ymap hy
 
-/-- The launch of `scalN` on a grid and a list of integers is `scalRef`. -/
-theorem scalWith_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
-    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
-    scalWith a xs xmap hx g hg l hl = scalRef a xs xmap hx := by
+/-- The launch of `scalN` on a grid and a list of integers is `scalRef`, for every table of compiled code and
+every team. -/
+theorem scalWith_eq_ref {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap)
+    (F : Host.Family (fun r => (scalN r).toKernel) R) (team : Nat) :
+    scalWith a xs xmap hx g hg l hl F team = scalRef a xs xmap hx := by
   subst hg
   unfold scalWith scalRef
+  refine (Host.Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := scalN) F _ _ _ _ _ _ _).trans ?_
   exact runInPlace_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
 
-/-- **`scal` is `scalRef`**: the same launch, in every model and on every backend. -/
-theorem scal_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
-    scal a xs xmap hx = scalRef a xs xmap hx := by
+/-- **`scal` is `scalRef` for every table of compiled code and every team**: compiled or launched by the backend,
+on one thread or several, the same tensor. -/
+theorem scal_eq_ref {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+    (F : Host.Family (fun r => (scalN r).toKernel) R) (team : Nat) :
+    scal a xs xmap hx F team = scalRef a xs xmap hx := by
   unfold scal
   split
-  · split <;> exact scalWith_eq a xs _ _ _ _ _ _
-  · exact scalWith_eq a xs _ _ _ rfl _ rfl
+  · split <;> exact scalWith_eq_ref a xs _ _ _ _ _ _ _ _
+  · exact scalWith_eq_ref a xs _ _ _ rfl _ rfl _ _
+
+/-- The launch of `scalN` on a grid and a list of integers is `scalRef`. -/
+theorem scalWith_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
+    (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
+    scalWith a xs xmap hx g hg l hl = scalRef a xs xmap hx :=
+  scalWith_eq_ref a xs xmap hx g hg l hl _ _
+
+/-- **`scal` is `scalRef`**: the same launch, in every model and on every backend. -/
+theorem scal_eq {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
+    scal a xs xmap hx = scalRef a xs xmap hx :=
+  scal_eq_ref a xs xmap hx _ _
 
 /-- **The entry of `scal` at the position of the work item `i`.** -/
 theorem getElem_scal_dest {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)

@@ -82,6 +82,21 @@ theorem Lemmas.runInPlaceStoreKernel_eq {out : Ty} {P : Option Ty} {fam : Nat �
     F.runInPlaceStoreKernel r params ins n j h hs team = (fam r).runInPlace params ins n j h hs :=
   Lemmas.runInPlace_eq_runInPlace F r params ins n.dims j _ _
 
+/-- **The update in place by compiled code or by the backend is the update in place of the backend**, whatever the
+table has. -/
+theorem Lemmas.runInPlaceStoreKernelOr_eq {out : Ty} {P : Option Ty} {fam : Nat → StoreKernel out P}
+    (F : Family (fun r => (fam r).toKernel) R) (r : Nat) (params : Env R (fam r).sig.params)
+    (ins : Ins R (fam r).sig.bufs) (n : Grid) (j : Var (fam r).sig.bufs .real)
+    (h : (fam r).Independent params (Ins.views (fam r).sig.bufs ins) n (ins.get j).size)
+    (hs : (fam r).InPlace params (Ins.views (fam r).sig.bufs ins) n (ins.get j).size j.idx) {team : Nat}
+    {K : Kernel} {hK : K = (fam r).toKernel} :
+    F.runInPlaceStoreKernelOr r params ins n j h hs team K hK = (fam r).runInPlace params ins n j h hs K hK := by
+  subst hK
+  unfold runInPlaceStoreKernelOr
+  split
+  · exact Lemmas.runInPlaceStoreKernel_eq F r params ins n j h hs
+  · rfl
+
 /-- **The launch of a member of a family of per-element kernels is its launch** (the flat storage), compiled or
 not. -/
 theorem Lemmas.runFlatElemKernel_eq {out : Ty} {fam : Nat → ElemKernel out} (F : Family (fun r => (fam r).toKernel) R)
