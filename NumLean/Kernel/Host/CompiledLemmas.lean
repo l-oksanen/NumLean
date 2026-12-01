@@ -23,7 +23,7 @@ For a compiled kernel `c : Host.Compiled R`, in the namespace `Host.Compiled.Lem
 `Host.Lemmas.semantics_eq`: the launch that does not run the C is the semantics it is given (the message is
 `dbgTrace`, whose definition this file reads with `import all Init.Util`).
 
-These follow from the logical definition of `Host.Compiled.store`, the one trusted declaration
+These follow from the logical definition of `Host.Compiled.trustedCall`, the one trusted declaration
 (`Host/Compiled.lean`): they say what the launches are in the logic, and they are as true of the compiled code as
 that declaration's assumption is.
 -/
@@ -157,13 +157,13 @@ theorem Lemmas.test_plain (c : Compiled R) (params : Env R c.k.sig.params) (ins 
   · rfl
 
 /-- **A launch of a compiled kernel on operands given as code is the reference.** -/
-theorem Lemmas.runBy_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+theorem Lemmas.runOnOperands_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict)
     (ht : t = c.test params ins gdims o m) (run : Verdict → Rs → Rs)
     (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims 1)
     (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
-    c.runBy params ins gdims o inp init t ht run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
-  unfold runBy
+    c.runOnOperands params ins gdims o inp init t ht run hrun slow hslow = c.k.evalTensorAt params ins gdims o init := by
+  unfold runOnOperands
   dsimp only
   split
   · rw [hslow]
@@ -217,7 +217,7 @@ theorem Lemmas.test_sound' (c : Compiled R) (params : Env R c.k.sig.params) (ins
 
 /-- **The C of a compiled kernel runs only for a launch that passed the tests**: `Host.Lemmas.test_sound` for the
 plan that the compiled kernel holds (`Lemmas.test_sound'` is the same for `Host.Compiled.test`, whose verdict
-the launches of `Host/Compiled.lean` call `Host.Compiled.store` with). -/
+the launches of `Host/Compiled.lean` call `Host.Compiled.trustedCall` with). -/
 theorem Lemmas.test_sound (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (proved : Bool) (w : IntW)
     (h : ((c.plan ()).test c.k params ins gdims o m proved).width? = some w) :

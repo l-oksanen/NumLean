@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import Tests.Kernel.Codegen.Kernels
 public meta import Tests.Kernel.Codegen.Kernels
 public import Tests.Kernel.Lib.Examples.Blas

@@ -14,7 +14,7 @@ constructor of the two-sorted tree: complex `var`, `param`, `lit`, `+ - * /`, un
 `lit`, `+ - * /`, `-`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`, `re`, `im`, `cabs` (the scaled hypot
 of `Complex64.abs`, on data with zeros, infinities and `NaN`s: every branch); and for zips.
 
-**`maxEntry`, `minEntry`** at `Float64` and `Float32`: the instance of the host (`Kernel/Host/MapMax.lean`) runs the
+**`maxEntry`, `minEntry`** at `Float64` and `Float32`: the instance of the host (`Kernel/Host/Ops/MapMax.lean`) runs the
 compiled fold of the library from the floor of the key `mapMax` on; checked bit for bit against the left fold of
 `ROps.max` (`Fin.foldl`), with `NaN`s (by their bits: the last one wins), `±0` ties and infinities.
 

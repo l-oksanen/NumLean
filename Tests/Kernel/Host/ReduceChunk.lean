@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Lib
-public import NumLean.Kernel.Host.GemvMat
+public import NumLean.Kernel.Host.Ops.Gemv
 public import Tests.Kernel.Host.Util
 
 /-!

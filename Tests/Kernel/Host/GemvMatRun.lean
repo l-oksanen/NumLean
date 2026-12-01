@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.GemvMat
+public import NumLean.Kernel.Host.Ops.Gemv
 public import NumLean.Kernel.Host.Lib
 public import Tests.Kernel.Host.Util
 
@@ -24,7 +24,7 @@ public import Tests.Kernel.Host.Util
 * shapes that are not a matrix (rows and columns of rank 2 and 3): `Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`
   against the same operations, with `x` row-major (not gathered) and column-major (gathered).
 
-Then the same with schedules that put every launch of two or more multiply-adds on several threads (`parPer := 1`,
+Then the same with schedules that put every launch of two or more multiply-adds on several threads (`sched.per := 1`,
 the team `cores` and `3`): the rows on the pool give the same bits.
 
 `lake test` runs it (`runGemvMat`).
@@ -170,11 +170,11 @@ def runGemvMat : IO Unit := do
   matPrec T p64 Host.matCodes64 Host.codes64 Host.chunkCodes64
   -- again with every launch of two or more multiply-adds on several threads (the team grows to all the cores of
   -- the process; capped at run time by `NUMLEAN_THREADS`): the same bits
-  matPrec T p32 { Host.matCodes32 with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 } Host.codes32
+  matPrec T p32 { Host.matCodes32 with sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 } } Host.codes32
     Host.chunkCodes32
-  matPrec T p64 { Host.matCodes64 with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 } Host.codes64
+  matPrec T p64 { Host.matCodes64 with sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 } } Host.codes64
     Host.chunkCodes64
-  matPrec T p64 { Host.matCodes64 with parPer := 1, parTeam := 3, cap := 64 } Host.codes64 Host.chunkCodes64
+  matPrec T p64 { Host.matCodes64 with sched := { per := 1, max := 3, cap := 64 } } Host.codes64 Host.chunkCodes64
   IO.println s!"host backend: {← T.launches.get} compiled launches of the matrix-vector product of a matrix through any layout (gemvRowsByChunksMat, gemvNewByChunks, gemvByChunks) agree with the interpreter bit for bit; {← T.calls.get} calls of compiled code agree with the semantics; {← T.allIn.get} of the launches checked that way ran without bounds tests; {← T.fallbacks.get} ran the semantics"
 
 end NumLean.Tests.KernelLang.Host

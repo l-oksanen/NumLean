@@ -2,15 +2,15 @@ module
 
 public import NumLean.Kernel.Complex.Lib.Strip
 public meta import NumLean.Kernel.Complex.Lib.Strip
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 
 /-!
 # The kernels of the complex products by strips, compiled on the host
 
 `@[kernel_extern]` on closed instances of `cgemmStrip conjA conjB tn` and `cuntile tn`
 (`Complex/Lib/Strip.lean`), for strips of `16` and of `32` entries of a row. Each gets `X.host32` and `X.host64`
-(`Host/Attr.lean`), and a second build for a CPU with AVX-512.
+(`Host/Extern/Attr.lean`), and a second build for a CPU with AVX-512.
 
 | kernel | is | for |
 |---|---|---|

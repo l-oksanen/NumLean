@@ -5,7 +5,7 @@ public import NumLean.Rounding.Instances
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
-public import NumLean.Kernel.Host.MapMax
+public import NumLean.Kernel.Host.Ops.MapMax
 public meta import NumLean.Tensor.OperationsLemmas
 public import NumLean.Scalar.Model
 public meta import NumLean.Scalar.Model

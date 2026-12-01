@@ -19,7 +19,7 @@ with the integers `w`, then
 * if the verdict runs the code without bounds tests, `Kernel.launchInBounds … (lz := true)` holds for the launch
   (with `⌊m / wd⌋` elements of the output).
 
-These are the hypotheses of the trusted statement about the compiled code (`Host.Compiled.store`,
+These are the hypotheses of the trusted statement about the compiled code (`Host.Compiled.trustedCall`,
 `Host/Compiled.lean`), and of the soundness theorems of the two analyses
 (`Kernel.Lemmas.storesW_eq_stores_of_launchWidth`, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`,
 `Kernel.Lemmas.storesInBounds_of_launchInBounds`), whose hypothesis `hpre` is the first item.

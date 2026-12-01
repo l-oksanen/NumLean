@@ -76,7 +76,7 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
       (if j.val = 0 then x[(0 : Fin (n + 1))] * x[(0 : Fin (n + 1))] else 1)
   t[(0 : Fin 1)]
 
-/-- `maxEntry` with the instance of the host (the compiled fold of the library, `Kernel/Host/MapMax.lean`). -/
+/-- `maxEntry` with the instance of the host (the compiled fold of the library, `Kernel/Host/Ops/MapMax.lean`). -/
 @[noinline] def maxE64 {n : Nat} (x : @& Float^[n + 1]) : Float := x.maxEntry
 /-- `maxEntry` with NumLean's loop (the `Buffer` instance). -/
 @[noinline] def maxE64L {n : Nat} (x : @& Float^[n + 1]) : Float :=

@@ -9,7 +9,7 @@ public import NumLean.Storage.Uninit
 
 `Host.Compiled R` is **a kernel with its compiled code** for the host tensors of the scalar `R` (`Float32` or
 `Float64`): the kernel `k`, its plan (`Host.Plan`, computed at the first launch), and the calls of the C that
-`@[kernel_extern]` (`Host/Attr.lean`) generated from `Kernel.toHostC k`: with 32-bit and with 64-bit integers,
+`@[kernel_extern]` (`Host/Extern/Attr.lean`) generated from `Kernel.toHostC k`: with 32-bit and with 64-bit integers,
 and optionally the same two texts compiled a second time for a CPU with wider vectors (`Host.Wide`), chosen when
 the CPU that runs has them.
 
@@ -29,18 +29,18 @@ The launches of a compiled kernel `c`, each **logically the reference semantics*
 
 All of them except `runAtIn` are `c.launch`, one launch whose type carries the in-place condition, the proof of the
 launch obligation and the team word (`run`, `runInPlace`, `runPre`, `runInPlacePre` take one: the groups may run
-on the pool of threads, `Host/Par.lean`, never changing the result).
+on the pool of threads, `Host/Extern/Par.lean`, never changing the result).
 
 **Every launch runs the C with 64-bit integers** when the C may run (`Host.Verdict.to64` of the verdict of the
 test: a launch whose integers fit 32 bits fits 64). Measured on the kernels of the library at both precisions
 (`ai/notes/kernel_host_benchmarks.md`): the text with 32-bit integers computes an index as
 `(int32_t)((uint32_t)a + (uint32_t)b)`, a wrap that hides from the C compiler that the entries of a block are
 consecutive, and the reductions over consecutive memory are 4 to 11 times slower with it; the updates are equal
-or up to 20 % slower. The text with 32-bit integers is still compiled and tested (`Host.Compiled.storeCall`).
+or up to 20 % slower. The text with 32-bit integers is still compiled and tested (`Host.Compiled.trustedCallOfLaunch`).
 
 Every launch first asks `Host.Compiled.test`, which is `Host.Plan.test` of the plan of the kernel
 (`Host.Compiled.Lemmas.test_eq`): for the output `0` it is the straight-line code that `@[kernel_extern]` wrote
-for the kernel (`Host/TestText.lean`; the fields `lit`, `litOK`, `test0`). Its verdict chooses the C with 32-bit or 64-bit integers, with or
+for the kernel (`Host/Extern/TestText.lean`; the fields `lit`, `litOK`, `test0`). Its verdict chooses the C with 32-bit or 64-bit integers, with or
 without bounds tests; or the semantics (`Host.semantics`: the interpreter; the program stops with a message that
 names the kernel and the reason, unless `NUMLEAN_ALLOW_SEMANTICS=1`, `Kernel/Run/Semantics.lean`),
 when the grid has more axes than the host code serves, when a buffer of integers is not stored as the text reads
@@ -48,14 +48,14 @@ it, or when the integers of the launch may not fit 64 bits.
 
 ## What is trusted
 
-**One declaration**: `Host.Compiled.store`, whose logical definition is the reference `Kernel.evalTensorAt` and
-whose compiled code (`@[implemented_by Host.Compiled.storeImpl]`) is one call of the C (the call is an argument,
-with the proof that it is the call of the C of the kernel on the launch: `Host.Compiled.storeCall` reads it from
-the tuples of the launch, `Host.Compiled.runBy` takes it written on the operands). No axiom. The assumption,
+**One declaration**: `Host.Compiled.trustedCall`, whose logical definition is the reference `Kernel.evalTensorAt` and
+whose compiled code (`@[implemented_by Host.Compiled.trustedCallImpl]`) is one call of the C (the call is an argument,
+with the proof that it is the call of the C of the kernel on the launch: `Host.Compiled.trustedCallOfLaunch` reads it from
+the tuples of the launch, `Host.Compiled.runOnOperands` takes it written on the operands). No axiom. The assumption,
 shaped as a theorem, is in its docstring. Everything else in this file is ordinary Lean that the compiler
 compiles as written: the test of a launch, the choice of the code, the fallback. That the launches compute the
 semantics (`Host.Compiled.Lemmas.run_eq`, …, `Host/CompiledLemmas.lean`) is then proved, from the definition of
-`store`; and that the C runs only for a launch that passed the tests is `Host.Lemmas.test_sound`
+`trustedCall`; and that the C runs only for a launch that passed the tests is `Host.Lemmas.test_sound`
 (`Host/TestLemmas.lean`) with the law `plan_eq` of a compiled kernel.
 
 A value of `Host.Compiled R` is made by `@[kernel_extern]`: the fields `call32`, `call64` and `wide` are opaque
@@ -69,7 +69,7 @@ fails on every trusted constant (`@[extern]`, `@[implemented_by]`, `unsafe`, `op
 definition whose module hides its body) whose type mentions `Host.Cert` and that the attribute did not issue
 (NumLeanNativeFalse `forged/compiled-with-own-certificate`; `Tests/Kernel/Host/Forged.lean`, and the library
 itself in `Tests/Kernel/Host/Axioms.lean`); in the library, `scripts/check_trusted.py` also rejects a trusted
-declaration that mentions `Host.Cert` outside this file and `Host/Attr.lean`. What no check sees: trusted code of
+declaration that mentions `Host.Cert` outside this file and `Host/Extern/Attr.lean`. What no check sees: trusted code of
 the program's own that returns a value of any type (`(α : Type) → α`), and a metaprogram that declares constants
 or entries of `issuedCerts` itself; such code proves `False` by `native_decide` without NumLean. And the kernel
 the attribute certifies is the kernel the C was printed from: the attribute computes the kernel with the
@@ -95,9 +95,9 @@ namespace Host
 buffer, or a copy of it when something else holds it, after the stores of the launch), its number of scalars, the
 number of the output it is, the number of the input buffer whose storage it is (a number that is no input when it
 is none), the flag `all_in`, the launch (parameters, inputs, grid), and the **team word** of the launch: at most
-`1`, the groups run on the calling thread; more, they may run on that many threads of the pool (`Host/Par.lean`;
+`1`, the groups run on the calling thread; more, they may run on that many threads of the pool (`Host/Extern/Par.lean`;
 the word is `Host.Tuning.ParMax.word`). `@[kernel_extern]` writes such a function per kernel, precision and
-integer width: the arguments of the `extern` read from the launch (`Host/Args.lean`), and the call of the `extern`
+integer width: the arguments of the `extern` read from the launch (`Host/Extern/Args.lean`), and the call of the `extern`
 whose C is `Host.externText k p w`; for a kernel tagged `parallel := true` the `extern` is `Host.driverText k p w`,
 which takes the team word as its last argument, and for any other kernel the team word is not passed. -/
 abbrev Call (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
@@ -138,7 +138,7 @@ instance (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Ty
   (CertPointed k R call32 call64 wide).property
 
 /-- **A kernel with its compiled code** for the host tensors of the scalar `R` (see the module documentation).
-Made by `@[kernel_extern]`: `Host.Compiled.store` trusts the calls to be the ones the attribute generates for
+Made by `@[kernel_extern]`: `Host.Compiled.trustedCall` trusts the calls to be the ones the attribute generates for
 `k`, and the field `cert` (a `Host.Cert`, which safe Lean cannot make) is what keeps any other value out. -/
 structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
@@ -158,7 +158,7 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   /-- `litOK` is that comparison. -/
   litOK_eq : litOK () = lit.same (Plan.of k)
   /-- **The test of a launch to the output `0`, as straight-line code** written from the literal
-  (`Host.testText`, `Host/TestText.lean`); the last argument is the flag `proved` of `Host.Plan.test`. -/
+  (`Host.testText`, `Host/Extern/TestText.lean`); the last argument is the flag `proved` of `Host.Plan.test`. -/
   test0 : Env R k.sig.params → Ins R k.sig.bufs → List Nat → Nat → Bool → Verdict
   /-- The straight-line code is the test of the literal: checked by the kernel of Lean, by reflexivity. -/
   test0_eq : ∀ (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (m : Nat) (proved : Bool),
@@ -175,7 +175,7 @@ structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   names it (`Host.Compiled.slowAt`). -/
   name : String := "(a compiled kernel)"
   /-- The storage of the scalars gives memory that is not initialised (`UninitStorage`): a launch into a fresh
-  output that it stores entirely runs on such memory (`Host.Code.runNew`, `Host/Fresh.lean`). `@[kernel_extern]`
+  output that it stores entirely runs on such memory (`Host.Code.runNew`, `Host/Compiled/Fresh.lean`). `@[kernel_extern]`
   gives the instance of `Buffer`, the default. -/
   uninit : UninitStorage Rs R := by infer_instance
 
@@ -299,7 +299,7 @@ what `runAtIn` runs, whose caller proves that every load and store of the launch
 
 /-- **A launch without a proof runs the C only when every call satisfies its precondition**: the verdict of the
 test without `proved` (with 64-bit integers in the place of 32-bit ones) is not `semantics` only when
-`Kernel.CallsPre` holds (`Host.Lemmas.test_sound`). What the launches of this file give `store` (its hypothesis
+`Kernel.CallsPre` holds (`Host.Lemmas.test_sound`). What the launches of this file give `trustedCall` (its hypothesis
 `_hp`). -/
 theorem Lemmas.callsPre_of_test (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (h : ¬(c.test params ins gdims o m).to64 = .semantics) :
@@ -312,7 +312,7 @@ theorem Lemmas.callsPre_of_test (c : Compiled R) (params : Env R c.k.sig.params)
   exact (Host.Lemmas.test_sound c.k params ins gdims o m false w hw).1 rfl
 
 /-- **The launch obligation of a launch that runs the C**: from the caller's proof when it tests with `proved`,
-from the verdict of the test otherwise (`Lemmas.callsPre_of_test`). What `launch` gives `store`. -/
+from the verdict of the test otherwise (`Lemmas.callsPre_of_test`). What `launch` gives `trustedCall`. -/
 theorem Lemmas.callsPre_of_test' (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (proved : Bool)
     (hp : proved = true → c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims)
@@ -341,12 +341,12 @@ buffer it was given, or a copy. A function of its own, not inlined, so that a la
 case. -/
 @[noinline] def badSize {m : Nat} (_ : Unit) : Tensor R (Fin m) := Tensor.ofFn fun _ => 0
 
-/-- The compiled code of `Host.Compiled.store`: the call `run` of the C on the buffer of `init`. The result is
+/-- The compiled code of `Host.Compiled.trustedCall`: the call `run` of the C on the buffer of `init`. The result is
 checked to have the size of `init` (it has: the C returns the buffer it was given, or a copy), so no proof is
 forged; `init` is not used after the call, so that the C holds its buffer alone when the caller did. Nothing else
 of the launch is used: the tuples `params`, `ins` and the list `gdims` are the specification of the call, and a
 caller that gives `run` as code on the operands themselves builds none of them. -/
-@[inline] def storeImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+@[inline] def trustedCallImpl (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (team : Nat) (run : Rs → Rs)
     (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims team)
     (_hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
@@ -360,14 +360,14 @@ as `init`. `inp` is the number of the input buffer whose storage `init` is (an u
 `c.noAlias`. Logically it is the reference: that output after the stores of the launch, in the sequential order
 of the semantics.
 
-**This is the trusted declaration of the host backend.** Its compiled code is `storeImpl`: one call of `run` on
+**This is the trusted declaration of the host backend.** Its compiled code is `trustedCallImpl`: one call of `run` on
 the buffer of `init`, and **`run` is the call of the C of the kernel for the verdict `v` on the arguments of this
 launch** (the hypothesis `_hrun`: `run` is `c.callOf v` applied to the launch, that is `c.call32`, `c.call64` or
 one of their builds for wider vectors, the `extern`s whose C is `Host.externText c.k p w`, `Kernel.toHostC c.k p w`
-after the binding of its arguments, `Host/Text.lean`, on the arguments read from the launch, `Host/Args.lean`).
+after the binding of its arguments, `Host/Extern/Text.lean`, on the arguments read from the launch, `Host/Extern/Args.lean`).
 `run` is an argument so that a caller may give the same call as code on the operands themselves, without the
-tuples of the launch (the launches `X.launch<p>` that `@[kernel_extern]` writes, `Host/Attr.lean`); that it is the
-same call is proved there, not assumed. `Host.Compiled.storeCall` is the form without the argument.
+tuples of the launch (the launches `X.launch<p>` that `@[kernel_extern]` writes, `Host/Extern/Attr.lean`); that it is the
+same call is proved there, not assumed. `Host.Compiled.trustedCallOfLaunch` is the form without the argument.
 **The assumption** that makes this sound, for a value `c` that `@[kernel_extern]` made and a verdict `v` that is
 not `Verdict.semantics`:
 
@@ -398,7 +398,7 @@ not `Verdict.semantics`:
 
 **The team word** `team` is passed to the C of a kernel tagged `@[kernel_extern (parallel := true)]` (the driver,
 `Host.driverText`) and ignored by every other kernel. With a word above `1` the driver hands the groups to the pool
-of threads (`c/numlean_par.c`, `Host/Par.lean`), and what is assumed of it is: **every group runs exactly once, by
+of threads (`c/numlean_par.c`, `Host/Extern/Par.lean`), and what is assumed of it is: **every group runs exactly once, by
 one thread, with its steps in order on that thread** (the body of a range, `Host.bodyText`, runs the code of a
 group that `Kernel.toHostC` runs, the same text), **on a thread in the default floating-point environment**
 (the workers start in it; the calling thread is in it by the assumption of the text, `Dialect.hostGuards`), the
@@ -408,9 +408,9 @@ because the launch is independent (`Kernel.Independent`, (7); `Stores.Lemmas.run
 below does not mention `team`, and neither does anything proved from it: **the team never changes a bit**. The
 launches of this file pass a word other than `1` only through `launch`, whose hypothesis `_hteam` is (7) (`run`,
 `runInPlace`, `runPre`, `runInPlacePre` give it from their hypothesis `_h`); `runAt`, `runAtPre`, `runAtIn`,
-`storeCall` by default and `runBy` pass `1`.
+`trustedCallOfLaunch` by default and `runOnOperands` pass `1`.
 
-Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `store` with
+Here `wd` is the number of scalars of an element of the output `o`. The launches of this file call `trustedCall` with
 the verdict of `Host.Compiled.test` only (or that verdict with 64-bit integers in the place of 32-bit ones,
 `Verdict.to64`: then `w'` is 32 bits and `w` 64; `runAtIn`: or without bounds tests, `Verdict.withIn`), which is
 the verdict of `Host.Plan.test` (`Lemmas.test_eq`) and gives (1) to (3) (`Host.Lemmas.test_sound`,
@@ -423,24 +423,24 @@ What stands behind the assumption is tested, not proved: the code generator (`Co
 base is listed there), the C compiler, the binding of the arguments, the pool of threads (`Tests/Kernel/Host/Par/`,
 `Tests/Kernel/Host/Concurrent.lean`).
 
-**`store` is public** (the launches on the operands that `@[kernel_extern]` writes reach it through `runBy`, in other
+**`trustedCall` is public** (the launches on the operands that `@[kernel_extern]` writes reach it through `runOnOperands`, in other
 modules), so its type does not enforce (1) to (5) and (7): only `_hrun` and `_hp` are in its type. **A call of
-`store` outside this file is a trusted call site**: it must give a verdict for which (1) to (5) hold and a team word
-for which (7) holds, as the launches here do; no such call exists in NumLean (the generated launches call `runBy`, which takes the verdict of the test). -/
-@[implemented_by storeImpl]
-def store (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+`trustedCall` outside this file is a trusted call site**: it must give a verdict for which (1) to (5) hold and a team word
+for which (7) holds, as the launches here do; no such call exists in NumLean (the generated launches call `runOnOperands`, which takes the verdict of the test). -/
+@[implemented_by trustedCallImpl]
+def trustedCall (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (team : Nat) (run : Rs → Rs)
     (_hrun : run = fun out => c.callOf v out m o inp v.flag params ins gdims team)
     (_hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) : Tensor R (Fin m) :=
   c.k.evalTensorAt params ins gdims o init
 
-/-- **`Host.Compiled.store` with the call read from the launch**: the C of the verdict `v` on the arguments that
-`Host/Args.lean` reads from the tuples `params` and `ins` and from the list `gdims`, with the team word `team`. Not
-trusted: an ordinary definition over `store`. -/
-@[specialize] def storeCall (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
+/-- **`Host.Compiled.trustedCall` with the call read from the launch**: the C of the verdict `v` on the arguments that
+`Host/Extern/Args.lean` reads from the tuples `params` and `ins` and from the list `gdims`, with the team word `team`. Not
+trusted: an ordinary definition over `trustedCall`. -/
+@[specialize] def trustedCallOfLaunch (c : Compiled R) (v : Verdict) (o inp : Nat) (params : Env R c.k.sig.params)
     (ins : Ins R c.k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims) (team : Nat := 1) : Tensor R (Fin m) :=
-  c.store v o inp params ins gdims init team (fun out => c.callOf v out m o inp v.flag params ins gdims team) rfl hp
+  c.trustedCall v o inp params ins gdims init team (fun out => c.callOf v out m o inp v.flag params ins gdims team) rfl hp
 
 /-- **The launch that does not run the C**: the reference for the output number `o`, with the message of
 `Host.semantics`. A function of its own, not inlined: a launch that runs the C then builds nothing for this
@@ -453,13 +453,13 @@ path (no closure that would hold the inputs of the launch). -/
 
 /-- **The launch to the output number `o` of the compiled kernel**, from its contents `init` (`inp` the number of the
 input whose storage `init` is, or `c.noAlias`): the C when the test of the launch allows it, the semantics
-otherwise (`Lemmas.launch_eq`). Every launch below is this one, and its type carries what `store` assumes beyond
+otherwise (`Lemmas.launch_eq`). Every launch below is this one, and its type carries what `trustedCall` assumes beyond
 the verdict of the test: `_hinp` is (4) (an update in place stores into an input the launch may store into),
 `hp` with the test gives (6), `_hteam` is (7). `proved`: the caller proves the launch obligation
 (`hp`, `Kernel.CallsPre`) and the test is asked with `proved := true`; without it, the verdict of the test gives
 the obligation (`Lemmas.callsPre_of_test'`). `team`: the team word (`Host.Call`), which the dispatch that calls it
 decides from the shape of the call and the tuning table (`Host.Tuning.Sched`); above `1` the launch must be
-independent (`_hteam`, (7) of `store`), and it changes which threads run the groups, never the result. -/
+independent (`_hteam`, (7) of `trustedCall`), and it changes which threads run the groups, never the result. -/
 @[specialize] def launch (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m))
     (_hinp : inp ≠ c.noAlias → ∃ j : Var c.k.sig.bufs .real, inp = j.idx ∧ (ins.get j).tensor ≍ init ∧
@@ -468,7 +468,7 @@ independent (`_hteam`, (7) of `store`), and it changes which threads run the gro
     (_hteam : 1 < team → c.k.Independent params (Ins.views c.k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
   let v := (c.test params ins gdims o m proved).to64
   if h : v = .semantics then c.slowAt params ins gdims o init proved
-  else c.storeCall v o inp params ins gdims init (Lemmas.callsPre_of_test' c params ins gdims o m proved hp h) team
+  else c.trustedCallOfLaunch v o inp params ins gdims init (Lemmas.callsPre_of_test' c params ins gdims o m proved hp h) team
 
 /-- **The output number `o` of a launch of the compiled kernel**, from its contents `init`: the C when the test
 of the launch allows it, the semantics otherwise (`Lemmas.runAt_eq`). -/
@@ -493,7 +493,7 @@ of the launch allows it, the semantics otherwise (`Lemmas.runAt_eq`). -/
   c.launch params ins gdims 0 j.idx (ins.get j).tensor (fun _ => ⟨j, rfl, .rfl, _hs⟩) false nofun team fun _ => h
 
 /-- **A launch of the compiled kernel on operands given as code**: the output number `o` from its contents `init`
-(`Kernel.evalTensorAt`; `Lemmas.runBy_eq`), `inp` the number of the input whose storage `init` is or `c.noAlias`.
+(`Kernel.evalTensorAt`; `Lemmas.runOnOperands_eq`), `inp` the number of the input whose storage `init` is or `c.noAlias`.
 The caller gives
 
 * `t`, the verdict of the test of the launch (`ht`: it is `Host.Compiled.test` of this launch), computed however
@@ -502,20 +502,20 @@ The caller gives
   `1`: a launch on the operands runs on the calling thread);
 * `slow`, the launch that runs the semantics (`hslow`: it is `c.slowAt` of this launch).
 
-The function is inlined, and so is the compiled code of `store`: with `t`, `run` and `slow` written on the
+The function is inlined, and so is the compiled code of `trustedCall`: with `t`, `run` and `slow` written on the
 operands, **the launch builds no tuple, no list and no closure**: the tuples `params`, `ins` and the list `gdims`
-are the specification of the launch (they appear in the hypotheses and in the logical definition of `store`) and
+are the specification of the launch (they appear in the hypotheses and in the logical definition of `trustedCall`) and
 nothing of the compiled code reads them. `run v` is best one call of a function of its own with every argument
 (`X.callV<p>` of `@[kernel_extern]`): the calls of the four texts given as functions (`Host.Compiled.plain`)
 become closures where the compiler shares the code of a launch between branches. -/
-@[inline] def runBy (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
+@[inline] def runOnOperands (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs) (gdims : List Nat)
     (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict) (ht : t = c.test params ins gdims o m)
     (run : Verdict → Rs → Rs)
     (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims 1)
     (slow : Unit → Tensor R (Fin m)) (_hslow : slow () = c.slowAt params ins gdims o init) : Tensor R (Fin m) :=
   let v := t.to64
   if h : v = .semantics then slow ()
-  else c.store v o inp params ins gdims init 1 (run v) (hrun v)
+  else c.trustedCall v o inp params ins gdims init 1 (run v) (hrun v)
     (Lemmas.callsPre_of_test c params ins gdims o m (by rw [← ht]; exact h))
 
 /-! ### Launches with a proof of the launch obligation
@@ -569,7 +569,7 @@ SciLeanAMR). -/
         params (Ins.views c.k.sig.bufs ins) g () c.k.initState) : Tensor R (Fin m) :=
   let v := (c.test params ins gdims o m true).to64
   if v = .semantics then c.slowAt params ins gdims o init true
-  else c.storeCall v.withIn o c.noAlias params ins gdims init hp
+  else c.trustedCallOfLaunch v.withIn o c.noAlias params ins gdims init hp
 
 end Compiled
 

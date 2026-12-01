@@ -108,6 +108,8 @@ private theorem norm_starIf_entry_error_le {α : Type} (l : List α) (cA cB : Bo
     simp only [hβ, zero_mul, mul_zero, _root_.norm_zero, add_zero]
     exact key
 
+-- The generic structure is not an instance: the laws below are about it, so it is one here.
+attribute [local instance] instTensorRingOpsOfArrayType in
 /-- The norm-form rounding laws of the generic `ArrayType` kernels over a complex scalar. -/
 theorem lawfulRoundingComplexTensorRingOps : LawfulRoundingComplexTensorRingOps Ks K where
   tensorSum_error_le {r _ shape} xs xmap := by

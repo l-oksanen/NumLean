@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.FrontLemmas
+public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Ops.AxpyLemmas
 public import NumLean.Kernel.Ops.GerLemmas
@@ -45,7 +45,7 @@ theorem Lemmas.run_congr (k : Kernel) {p p' : Env R k.sig.params} (hp : p = p') 
   rfl
 
 /-- A launch of a per-element kernel of reals on equal parameters. -/
-theorem Lemmas.runE_congr (k : ElemKernel .real) {p p' : Env R k.sig.params} (hp : p = p') (ins : Ins R k.sig.bufs)
+theorem Lemmas.runElemKernel_congr (k : ElemKernel .real) {p p' : Env R k.sig.params} (hp : p = p') (ins : Ins R k.sig.bufs)
     (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] :
     k.run p ins J = k.run p' ins J := by
   subst hp
@@ -58,7 +58,7 @@ theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).
     {team : Nat} :
     updateWith op F c xs xmap ys ymap hymap g hg l hl team = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
   subst hg
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.updN_independent op _ c _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
@@ -84,8 +84,8 @@ theorem Lemmas.gatherWith_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Lay
     (hd : d = Layout.dims1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints1 xmap) :
     gatherWith L xs xmap d hd l hl = Layout.gather xs xmap := by
   subst hd
-  refine (Family.Lemmas.runE_eq _ _ _ _ _).trans ?_
-  exact Lemmas.runE_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _
+  refine (Family.Lemmas.runElemKernel_eq _ _ _ _ _).trans ?_
+  exact Lemmas.runElemKernel_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _
 
 /-- The compiled `gather` is `Layout.gather`. -/
 theorem Lemmas.gather_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
@@ -102,7 +102,7 @@ theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap
     (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
     scalWith L a xs xmap hx g hg l hl = KernelLang.Ops.scalRef a xs xmap hx := by
   subst hg
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.scalN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints0_inj xmap hx))
     (Update.Lemmas.scalN_inPlace _ a _ _ _ n)
@@ -128,7 +128,7 @@ theorem Lemmas.scatterOpWith_eq (op : Update.Op) (F : Family (fun r => (updN op 
     (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) {team : Nat} :
     scatterOpWith op F c P C cmap hc g hg l hl team = KernelLang.Ops.scatterOp op c P C cmap hc := by
   subst hg
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
     (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
@@ -173,7 +173,7 @@ theorem Lemmas.gerWith_eq (L : LibCodes R) {an : Nat} (alpha : R) (gx : R^[rows.
         (Update.Lemmas.gerN_independent _ alpha _ _ _ _ _ an (KernelLang.Ops.Lemmas.ger_posA_inj amap ha))
         (Update.Lemmas.gerN_inPlace _ alpha _ _ _ _ _ an) := by
   subst hg
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _ _ _
 
 /-- The compiled `gerGathered` is `Ops.gerGathered`. -/

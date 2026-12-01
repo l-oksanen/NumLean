@@ -8,7 +8,7 @@ public import NumLean.Kernel.Host.CopyAuto
 `Host.Lemmas.tensorTypeAuto32_eq`, `tensorTypeAuto64_eq`: the data movement of `Float32` and `Float64` of the host
 is the instance of the scalar (the generic `TensorType`), whatever the threshold of the tuning table: `copySlice`
 by the dispatch is NumLean's loop (`Host.Lemmas.copySliceAuto_eq`). The `@[csimp]` theorems of
-`Kernel/Host/Code.lean` rest on them.
+`Kernel/Host/CsimpSwaps.lean` rest on them.
 -/
 
 @[expose] public section

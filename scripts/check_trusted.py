@@ -13,14 +13,14 @@ declaration, the docstring that `NumLean/README.md` asks for).
 
 A second check (finding `forged/compiled-with-own-certificate` of NumLeanNativeFalse): **no trusted site may mention
 `Host.Cert`** (the certificate that calls are the compiled code of a kernel, `Kernel/Host/Compiled.lean`) outside
-the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Attr.lean` (the
+the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Extern/Attr.lean` (the
 `extern` that `@[kernel_extern]` declares per kernel): a declaration with an `extern`, `implemented_by` or `unsafe`
 whose text names `Cert` or `CertPointed` elsewhere in the library is an error.
 
 A third list: **the hand-written C of the library** (`c/*.c`, the kind `c-file`, one site per file): C that no
 Lean definition describes, linked into the library by `lakefile.lean`; it needs its line in the allow-list too
-(`c/numlean_par.c c-file 1`: the pool of threads of the compiled kernels, whose assumption is clause (6) of
-`Host.Compiled.store`). The externs that call it from Lean are counted as `extern` sites as any other.
+(`c/numlean_par.c c-file 1`: the pool of threads of the compiled kernels, whose assumption is clause (7) of
+`Host.Compiled.trustedCall`). The externs that call it from Lean are counted as `extern` sites as any other.
 
 Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows more than is found
 (stale entry: shrink the allow-list). Run by `scripts/lint-layout.sh` (part 6); not called from
@@ -98,7 +98,7 @@ def strip(text):
 
 
 CERT = re.compile(r"\b(?:Host\.)?Cert(?:Pointed)?\b")
-CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Attr.lean"}
+CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Extern/Attr.lean"}
 
 
 def cert_sites(path, rel):

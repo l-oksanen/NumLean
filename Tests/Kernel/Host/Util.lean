@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Family
+public import NumLean.Kernel.Host.Compiled.Code
 
 /-!
 # Helpers of the tests of the host backend
@@ -12,7 +12,7 @@ public import NumLean.Kernel.Host.Family
   payload an operation on two NaNs keeps is the C compiler's choice of the order of the operands);
 * `check`: **one launch, checked**. The compiled launch of a kernel (`Host.Compiled.runAt`) against the reference
   semantics `Kernel.evalTensorAt`, bit for bit; then every other compiled code that is valid for the launch,
-  called directly (`Host.Compiled.storeCall`, over `Host.Compiled.store`). The test that the launch asks (`Host.Compiled.test`, the straight-line
+  called directly (`Host.Compiled.trustedCallOfLaunch`, over `Host.Compiled.trustedCall`). The test that the launch asks (`Host.Compiled.test`, the straight-line
   code of the kernel) is compared with `Host.Plan.test` of the plan, and the literal of the plan with the plan.
   The other codes: with 64-bit integers when the test of the launch chose 32-bit ones,
   with the bounds tests when it chose the code without them, and without them when the caller knows that every
@@ -130,7 +130,7 @@ def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Cod
     if hpre : c.k.hasPre = false then
       for v' in variants v inside do
         same X s!"{name}, the code {repr v'}"
-          (c.storeCall v' o c.noAlias params ins gdims init (Kernel.Lemmas.callsPre_of_hasPre c.k hpre)) want
+          (c.trustedCallOfLaunch v' o c.noAlias params ins gdims init (Kernel.Lemmas.callsPre_of_hasPre c.k hpre)) want
         T.calls.modify (· + 1)
     else
       throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the kernel calls a primitive with a precondition"

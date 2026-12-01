@@ -4,14 +4,14 @@ public import NumLean.Meta.CodegenCheck
 public meta import NumLean.Meta.CodegenCheck
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Host.RealAction
-public meta import NumLean.Kernel.Host.RealAction
+public import NumLean.Kernel.Host.Ops.RealAction
+public meta import NumLean.Kernel.Host.Ops.RealAction
 
 /-!
 # The code of the callers of a launch on the operands
 
 Checks on the Lean IR (`NumLean/Meta/CodegenCheck.lean`) of code that calls the launches `X.launch<p>`,
-`X.launchIn<p>` that `@[kernel_extern]` writes (`NumLean/Kernel/Host/Attr.lean`), at `Float64`, **as a user's
+`X.launchIn<p>` that `@[kernel_extern]` writes (`NumLean/Kernel/Host/Extern/Attr.lean`), at `Float64`, **as a user's
 code compiles them**: **no closure is built and no float is boxed** on the path that runs the C, and no tuple or
 list is built. `Tests/Kernel/Host/DirectIR.lean` checks the launches alone; here the launches are inlined into
 code that branches before them, where the compiler can share the four calls of the C between the branches as
@@ -22,7 +22,7 @@ closures (the scalar boxed into them): the calls of the C are one function of th
   (`Complex64.realScalK`, `realAxpyK`, `Host/Lib/RealAction.lean`): a branch (the reinterpretation of the
   storage) before the launch;
 * `opsScal`, `opsAxpy`, `opsDot`: the operations of `Host.Direct` over a layout of one axis, at `Float64`
-  (`Host.Ops.scalP`, `axpyP`, `dotByChunksP` with `Host.codes64`, `Host.chunkCodes64`): the launch on the operands, and
+  (`Host.Ops.scalDirect`, `axpyDirect`, `dotByChunksDirect` with `Host.codes64`, `Host.chunkCodes64`): the launch on the operands, and
   the launch through the tuples for a layout that the launch on the operands does not serve, in a function of its
   own;
 * `instScal`, `instAxpy`, `instDot`, `instGemv`: the methods of the instance `TensorRingOps (Buffer Float64)
@@ -54,19 +54,19 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.CodegenCheck
 @[noinline] def callerAxpy {n : Nat} (a : Float64) (x : @& Complex64^[n]) (y : Complex64^[n]) : Complex64^[n] :=
   Complex64.realAxpyK a x y
 
-/-- `Host.Ops.scalP` at `Float64` over a layout of one axis. -/
+/-- `Host.Ops.scalDirect` at `Float64` over a layout of one axis. -/
 @[noinline] def opsScal {n : Nat} (a : Float64) (l : @& Layout h(n) h(n)) (hl : l.Injective) (y : Float64^[n]) :
     Float64^[n] :=
-  Host.Ops.scalP Host.codes64 a y l hl
+  Host.Ops.scalDirect Host.codes64 a y l hl
 
-/-- `Host.Ops.axpyP` at `Float64` over layouts of one axis. -/
+/-- `Host.Ops.axpyDirect` at `Float64` over layouts of one axis. -/
 @[noinline] def opsAxpy {n m : Nat} (a : Float64) (xl : @& Layout h(n) h(n)) (yl : @& Layout h(n) h(m))
     (hl : yl.Injective) (x : @& Float64^[n]) (y : Float64^[m]) : Float64^[m] :=
-  Host.Ops.axpyP Host.codes64 a x xl y yl hl
+  Host.Ops.axpyDirect Host.codes64 a x xl y yl hl
 
-/-- `Host.Ops.dotByChunksP` at `Float64` over layouts of one axis. -/
+/-- `Host.Ops.dotByChunksDirect` at `Float64` over layouts of one axis. -/
 @[noinline] def opsDot {n : Nat} (l : @& Layout h(n) h(n)) (x y : @& Float64^[n]) : Float64^[1] :=
-  Host.Ops.dotByChunksP Host.chunkCodes64 x l y l
+  Host.Ops.dotByChunksDirect Host.chunkCodes64 x l y l
 
 /-- The method `tensorScal` of the instance at `Float64`, over a layout of one axis. -/
 @[noinline] def instScal {n : Nat} (a : Float64) (l : @& Layout h(n) h(n)) (hl : l.Injective) (y : Float64^[n]) :

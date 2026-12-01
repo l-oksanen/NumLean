@@ -112,7 +112,7 @@ theorem assembleArr_getD {m : Nat} (nx ny : Nat) (kappa : ℝ^[m]) (p : Nat) (hp
   simp only [assembleArr, Id.run, forIn_range_id, pure_bind]
   exact h
 
-theorem sum1 (N a T : Nat) (P : Prop) [Decidable P] (g : Nat → ℝ) :
+theorem sumLeaf (N a T : Nat) (P : Prop) [Decidable P] (g : Nat → ℝ) :
     ∑ e ∈ Finset.range N, (if e + a = T ∧ P then g e else 0) = if a ≤ T ∧ T - a < N ∧ P then g (T - a) else 0 := by
   by_cases h : a ≤ T ∧ T - a < N ∧ P
   · obtain ⟨h1, h2, h3⟩ := h
@@ -187,11 +187,11 @@ theorem dsum (ax ay t s : Nat) (v : ℝ) (hax : ax ≤ 1) (hix : ix < nx) (ht : 
     refine (Finset.sum_congr rfl fun ex hex => if_congr (Iff.trans
       (idx_iff nx ey ay ex ax t iy ix s (by have := Finset.mem_range.mp hex; omega) hix ht hs)
       (show _ ↔ ex + ax = ix ∧ (ey + ay = iy ∧ t = s) by tauto)) rfl rfl).trans ?_
-    refine (sum1 (nx - 1) ax ix (ey + ay = iy ∧ t = s)
+    refine (sumLeaf (nx - 1) ax ix (ey + ay = iy ∧ t = s)
       (fun ex => getZ kappa ((ey * (nx - 1) + ex : Nat) : Int) * v)).trans ?_
     exact if_congr (by tauto) rfl rfl
   rw [Finset.sum_congr rfl fun ey _ => e1 ey,
-    sum1 (ny - 1) ay iy (ax ≤ ix ∧ ix - ax < nx - 1 ∧ t = s)
+    sumLeaf (ny - 1) ay iy (ax ≤ ix ∧ ix - ax < nx - 1 ∧ t = s)
       (fun ey => getZ kappa ((ey * (nx - 1) + (ix - ax) : Nat) : Int) * v)]
   unfold cell
   split_ifs <;> first | rfl | (exfalso; tauto)

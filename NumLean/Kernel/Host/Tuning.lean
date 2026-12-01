@@ -14,7 +14,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 
 * `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice`, `realScal`, `realAxpy` (the
   exact dispatches of `TensorScatterAddOps`, of `TensorType.copySlice` and of the real action,
-  `Host/ScatterAdd.lean`, `Host/Copy.lean`, `Host/RealAction.lean`);
+  `Host/ScatterAdd.lean`, `Host/Ops/Copy.lean`, `Host/Ops/RealAction.lean`);
   `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
   for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
@@ -32,11 +32,11 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 * `Host.Tuning.Sched`: **the schedule of a method and a class**, how many threads its launches may use: two end
   points (`ParPoint`), one for compute-bound and one for memory-bound work, each a floor of work and a team
   (`ParMax`) that is **relative to the machine** (`cores`, `l3`, `all`, `<k>xl3`, or a count), capped at run time
-  by `NUMLEAN_THREADS`, the allowed CPUs and the free threads (`Host/Par.lean`). The matrix product uses the
+  by `NUMLEAN_THREADS`, the allowed CPUs and the free threads (`Host/Extern/Par.lean`). The matrix product uses the
   compute-bound end point. The two end points are there so that a later dispatch can choose between them, or
   interpolate, by the arithmetic intensity of a kernel (operations per byte, counted from its IR), and a tuner can
   measure both per machine, without a change of the format. **A schedule never changes a bit** (the launches it
-  applies to are independent, `Host.Compiled.store`): a table made on another machine costs speed at worst;
+  applies to are independent, `Host.Compiled.trustedCall`): a table made on another machine costs speed at worst;
 * a text format (`Host.Tuning.Tables.toText`, `Host.Tuning.Tables.parse`), version 2: a header line, a line
   `machine …` (the machine the table was tuned on: CPU, vector features, topology), then one line per scalar,
   method and class, such as `f64 axpy strided 512:1`, and the schedules, such as
@@ -77,23 +77,23 @@ decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Ch
 (`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
 besides their work. `realScal` and `realAxpy` are read by the table `c64` only: the number of complex elements
 from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
-(`Host/RealAction.lean`; equal to NumLean's loop, so speed only). `map` and `zip`: the number of entries from which
+(`Host/Ops/RealAction.lean`; equal to NumLean's loop, so speed only). `map` and `zip`: the number of entries from which
 an element-wise map (zip) of `Tensor.map` (`zipWith`) with compiled code runs it (`Host.mapRun₁`, `Host.mapRun₂`,
-`Host/Map.lean`; the floor only; equal to NumLean's loop, so speed only); for the complex tables the same for
-`Tensor.cmap`, `czipWith` (`Host.cmapRunFn₁`, `Host/ComplexMap.lean`). `mapMax`: the number of entries from which
-`tensorMapMax` of a tree of the library (`maxEntry`, `minEntry`) runs its compiled fold (`Host/MapMax.lean`; equal
+`Host/Ops/Map.lean`; the floor only; equal to NumLean's loop, so speed only); for the complex tables the same for
+`Tensor.cmap`, `czipWith` (`Host.cmapRunFn₁`, `Host/Ops/ComplexMap.lean`). `mapMax`: the number of entries from which
+`tensorMapMax` of a tree of the library (`maxEntry`, `minEntry`) runs its compiled fold (`Host/Ops/MapMax.lean`; equal
 to NumLean's loop). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
-the tiles of the matrix product read `B` from packed panels (`Host.TileCodes.packFrom`, `Gemm.tiledCP`; the same
+the tiles of the matrix product read `B` from packed panels (`Host.GemmCodes.packFrom`, `Gemm.tiledCP`; the same
 bits, so speed only). `gemmRowBlock` is read by the tables `f32` and `f64` only, and its floor is not a work:
 the rows of tiles that the packed product multiplies by every panel of `B` before the next block of rows
-(`Host.TileCodes.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
+(`Host.GemmCodes.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
 `gemmPack` and `gemmRowBlock` are **the serial regime**: a product whose tiles run on the calling thread alone (below
 the floor of the schedule `gemm fast`, or `NUMLEAN_THREADS=1`). `gemmPackPar` and `gemmRowBlockPar` are the same
 two decisions in **the parallel regime** (the tiles on several threads), read by the tables `f32` and `f64` only:
 the floor of `gemmPackPar` is not a work but **the footprint of `B` in percent of the L3 cache of a domain** of the
 machine that runs (`Host.Par.l3Bytes`, the smallest L3 domain of the CPUs this process may use): `B` is packed
-from `K * J * bytes * 100 ≥ floor * l3` on (`Host.TileCodes.packParPct`); the floor of `gemmRowBlockPar` is the rows
-of tiles per block of a parallel packed product (`Host.TileCodes.rowBlockPar`). Both change the speed only. -/
+from `K * J * bytes * 100 ≥ floor * l3` on (`Host.GemmCodes.packParPct`); the floor of `gemmRowBlockPar` is the rows
+of tiles per block of a parallel packed product (`Host.GemmCodes.rowBlockPar`). Both change the speed only. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
   | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax | gemmPack | gemmRowBlock
@@ -263,7 +263,7 @@ of memory: the tiles of a matrix product) and one for memory-bound work (an upda
 packing), whose threads scale very differently between machines (a desktop saturates its memory with a few cores,
 a server with many). A launch uses the end point of its kind; a later dispatch may interpolate between the two by
 the arithmetic intensity of a kernel (operations per byte, counted from its IR), without a change of the format.
-**A schedule never changes a bit**: the launches it applies to are independent (`Host.Compiled.store`, clause
+**A schedule never changes a bit**: the launches it applies to are independent (`Host.Compiled.trustedCall`, clause
 (6)), so a wrong value costs speed only. -/
 structure Sched where
   /-- The end point of compute-bound work. -/
@@ -453,7 +453,7 @@ def complexCutoffs32 : List (Op × Nat) :=
     (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0), (.map, 4096), (.zip, 4096)]
 
 /-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`), and the
-real action (`Complex64.realScal`, `realAxpy`, `Host/RealAction.lean`): its compiled kernels were measured faster
+real action (`Complex64.realScal`, `realAxpy`, `Host/Ops/RealAction.lean`): its compiled kernels were measured faster
 than NumLean's loop from 20 and from 16 complex elements on. -/
 def complexCutoffs64 : List (Op × Nat) := complexCutoffs32 ++ [(.realScal, 20), (.realAxpy, 16)]
 

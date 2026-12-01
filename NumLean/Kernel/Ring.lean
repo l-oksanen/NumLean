@@ -7,6 +7,7 @@ public import NumLean.Kernel.Ring.Internal.ReduceBound
 public import NumLean.Kernel.Ring.Internal.RoundingGemm
 public import NumLean.Kernel.Ring.Internal.RoundingReduce
 public import NumLean.Kernel.Ring.Internal.RoundingUpdate
+public import NumLean.Kernel.Ring.ReduceDenseLemmas
 public import NumLean.Kernel.Ring.RoundingLemmas
 public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ring.TensorRingOpsLemmas

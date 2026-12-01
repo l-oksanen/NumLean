@@ -10,7 +10,7 @@ Not a test: `lake exe hostParBench [REPS] [key=value ...]` measures the tiles of
 (`Host.Ops.tiledC`, `B` read in place; `Host.Ops.tiledCP`, `B` packed into panels first, the panels with the same
 team), and the dispatch of the instance (`Host.Ops.tiledAuto` with the tables of the build: what `Tensor.matMul`
 runs), at `Float32` and `Float64`, square sizes, with the team words `1`, `2`, `4`, `8`, `16`, `32` (capped by
-`NUMLEAN_THREADS` and the allowed CPUs, `Host/Par.lean`). One line per measurement:
+`NUMLEAN_THREADS` and the allowed CPUs, `Host/Extern/Par.lean`). One line per measurement:
 `gemm <prec> <variant> n=<n> team=<word> <GFLOP/s> GFLOP/s (<µs> us)`, the best of `REPS` loops (default 5). The
 output buffer is a fresh tensor of zeros per call (one fill, as in the library).
 
@@ -38,7 +38,7 @@ every call a call: the scale `alpha` depends on it). -/
 @[noinline] def run64 (variant : String) (n team : Nat) (A B : AnyBuf Float64 .real) (s : Float)
     (mb : Option Nat := none) (pteam : Option Nat := none) : Float :=
   let alpha : Float := if s > 1e300 then 2.0 else 1.25
-  let L := Host.tiles64
+  let L := Host.gemmCodes64
   let L := { L with rowBlock := mb.getD L.rowBlock }
   let pt := pteam.getD team
   match L.pick n n with
@@ -55,7 +55,7 @@ every call a call: the scale `alpha` depends on it). -/
 @[noinline] def run32 (variant : String) (n team : Nat) (A B : AnyBuf Float32 .real) (s : Float)
     (mb : Option Nat := none) (pteam : Option Nat := none) : Float :=
   let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
-  let L := Host.tiles32
+  let L := Host.gemmCodes32
   let L := { L with rowBlock := mb.getD L.rowBlock }
   let pt := pteam.getD team
   match L.pick n n with
@@ -73,7 +73,7 @@ every call a call: the scale `alpha` depends on it). -/
 the team word `team` on every launch (`0`: the schedule of the build). -/
 @[noinline] def gemv64 (n team : Nat) (A : Float64^[n * n]) (x : Float64^[n]) (s : Float) : Float :=
   let alpha : Float := if s > 1e300 then 2.0 else 1.25
-  let M := if team == 0 then Host.matCodes64 else { Host.matCodes64 with parPer := 1, parTeam := team, cap := 4096 }
+  let M := if team == 0 then Host.matCodes64 else { Host.matCodes64 with sched := { per := 1, max := team, cap := 4096 } }
   let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
   let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
   (Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0
@@ -81,7 +81,7 @@ the team word `team` on every launch (`0`: the schedule of the build). -/
 /-- The same at `Float32`. -/
 @[noinline] def gemv32 (n team : Nat) (A : Float32^[n * n]) (x : Float32^[n]) (s : Float) : Float :=
   let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
-  let M := if team == 0 then Host.matCodes32 else { Host.matCodes32 with parPer := 1, parTeam := team, cap := 4096 }
+  let M := if team == 0 then Host.matCodes32 else { Host.matCodes32 with sched := { per := 1, max := team, cap := 4096 } }
   let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
   let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
   ((Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0).toFloat

@@ -151,12 +151,13 @@ checked against it (the `getElem_…` theorems).
 # Kernels and backends
 
 **What runs.** A tensor operation is a method of a class of `Interface/` (`TensorRingOps`, `TensorKernelOps`,
-`TensorScatterAddOps`, `TensorType`), resolved at the storage and the scalar of the tensor. The generic instances
+`TensorScatterAddOps`, `TensorType`), resolved at the storage and the scalar of the tensor. The generic structures
 (`Interface/Host/`) are NumLean's loops, written once for every `ArrayType`; at `ℝ`, `ℂ` and `Array` storage they
-are what runs. At the float scalars on `Buffer` storage the code that runs is **the host backend of the kernel
+are what runs. The generic `TensorRingOps` is a definition (`instTensorRingOpsOfArrayType`), declared an instance
+per scalar (`ℝ`, `ℂ`, the complex floats), so a storage and a scalar have one instance of it. At the float scalars on `Buffer` storage the code that runs is **the host backend of the kernel
 language** (`Kernel/Host/`): the operations written as kernels (`Kernel/Ops/`, with their proofs), compiled to C by
 `@[kernel_extern]` inside the C of their modules, at `Float32` and `Float64`. A launch of a compiled kernel is
-logically the reference semantics of the kernel; the one trusted statement is `Host.Compiled.store`.
+logically the reference semantics of the kernel; the one trusted statement is `Host.Compiled.trustedCall`.
 
 **The size-aware dispatch.** A launch has a fixed cost, so the float instances choose per call between NumLean's
 loops and the compiled kernels, by the size of the call and the class of its layouts:
@@ -164,12 +165,12 @@ loops and the compiled kernels, by the size of the call and the class of its lay
 * `TensorRingOps (Buffer Float64) Float64` and `… Float32` **are** the dispatches `Host.tensorRingOpsAuto64`,
   `…32` (`Kernel/Host/Auto.lean`). The compiled kernels fuse (`fma`) and sum in the order of their chunks, so the
   two branches differ in the last bits: **on the real floats only the rounding laws are promised**
-  (`LawfulRoundingTensorRingOps`), and both branches satisfy them. A module below `Kernel/Host/Auto.lean` sees the
-  generic instance at the floats, so it must not resolve this class at a float by instance search
+  (`LawfulRoundingTensorRingOps`), and both branches satisfy them. They are the only instances at the real floats: a
+  module below `Kernel/Host/Auto.lean` has none, and instance search for the class at a float fails there
   (`Tests/Scalar/FloatTensorRingOpsDiamonds.lean`).
 * The other float instances (the complex `TensorRingOps`, `TensorScatterAddOps`, `TensorType`, the real action on
   `Complex64` tensors) are the generic instances under names (`Interface/Host/Float.lean`), and their code is
-  replaced by `@[csimp]` with dispatches **proved equal** to them (`Kernel/Host/Code.lean`): the complex kernels
+  replaced by `@[csimp]` with dispatches **proved equal** to them (`Kernel/Host/CsimpSwaps.lean`): the complex kernels
   compute the specification exactly, so there the choice changes no bit.
 * `TensorKernelOps` (the maps and map-reductions) runs NumLean's loops at every scalar.
 
@@ -189,9 +190,9 @@ make a result wrong: the dispatch is lawful for every table.
 **Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (the tiles and panels of the matrix product; the
 rows of the matrix-vector product; the element-wise updates `axpy`, `scal`, `mul`, `axpySelf`, the copies and
 scatters through layouts, the gather, the rank-one update, the ordered scatter-add; the maps and zips that
-`compile_map` compiles at a call site) runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Par.lean`): every group exactly once,
+`compile_map` compiles at a call site) runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Extern/Par.lean`): every group exactly once,
 on one thread, the groups of an independent launch (`Kernel.Independent`) in any order, so **the bits do not depend
-on the threads** (clause (7) of `Host.Compiled.store`). How many threads a launch may use is a schedule of the tuning
+on the threads** (clause (7) of `Host.Compiled.trustedCall`). How many threads a launch may use is a schedule of the tuning
 table (`Host.Tuning.Sched`: a floor of work and a team relative to the machine, two end points, compute-bound and
 memory-bound; for the memory-bound kernels the floor is the work per thread, so the team grows with the work,
 `Host.teamPer`), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),

@@ -88,6 +88,8 @@ private theorem gemvEntry_error_le {rk : Rank} {ks : Shape rk} (cA cB : Bool)
     rwa [FinHTuple.Lemmas.length_entries_zeroRange, FinHTuple.Lemmas.sum_map_entries_ofEntry ks P,
       FinHTuple.Lemmas.sum_map_entries_ofEntry ks (fun j => |P j|)] at key
 
+-- The generic structure is not an instance: the laws below are about it, so it is one here.
+attribute [local instance] instTensorRingOpsOfArrayType in
 /-- The rounding laws of the generic `ArrayType` kernels over a real scalar. -/
 theorem lawfulRoundingTensorRingOps : LawfulRoundingTensorRingOps Ks R where
   tensorSum_error_le {r _ shape} xs xmap := by

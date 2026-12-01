@@ -52,7 +52,7 @@ compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-
 program with `-ffast-math` (subnormals flushed), the program stops at the first call of the kernel with a message
 (`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A package that launches compiled kernels can check
 that no code of its own makes a certificate of compiled code with `#check_host_certificates` in a module that
-imports all of its own (`NumLean/Kernel/Host/Attr.lean`).
+imports all of its own (`NumLean/Kernel/Host/Extern/Attr.lean`).
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
@@ -79,7 +79,7 @@ own); results computed on such a thread are that code's responsibility, not NumL
 runs kernels from eight tasks against a sequential run, bit for bit.
 
 **Parallel kernels.** A large matrix product at `Float32` or `Float64` runs its tiles on several threads, a pool of
-NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Par.lean`). **The result is the same bits for every number
+NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Extern/Par.lean`). **The result is the same bits for every number
 of threads**: every entry of the product is computed by the same code in the same order on whichever thread runs it;
 the threads decide only who computes which tiles. Whether a call uses threads, and how many at most, is decided by
 its size and the tuning table, relative to the machine (all performance cores, one L3 domain, …), and capped when

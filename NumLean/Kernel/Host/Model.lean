@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Auto
-public import NumLean.Kernel.Host.Code
+public import NumLean.Kernel.Host.CsimpSwaps
 public import NumLean.Scalar.Model
 
 /-!
@@ -22,7 +22,7 @@ import order (`import NumLean.Scalar` does not build the kernel language; a modu
 float scalars imports this file).
 
 **The tensor algebra of `Complex64` and `Complex32`** is, for the logic, the generic instance under a name
-(`Interface/Host/Float.lean`), and its code is the dispatch of the host (`Kernel/Host/Code.lean`, imported here so
+(`Interface/Host/Float.lean`), and its code is the dispatch of the host (`Kernel/Host/CsimpSwaps.lean`, imported here so
 that the model instances below are compiled with it).
 
 `Tests/Scalar/FloatTensorRingOpsDiamonds.lean` checks that the parent of the model, the instance and the

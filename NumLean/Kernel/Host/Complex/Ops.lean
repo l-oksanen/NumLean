@@ -4,8 +4,8 @@ public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Complex.Ops.Products
-public import NumLean.Kernel.Host.Front
-public import NumLean.Kernel.Host.GemmFast
+public import NumLean.Kernel.Host.Compiled.Kernels
+public import NumLean.Kernel.Host.Ops.Gemm
 public import NumLean.Kernel.Host.Ops
 
 /-!
@@ -34,7 +34,7 @@ parameters from one normalisation of the axes (`Host.Ops.cupdWith`, `Host.Cx.gat
 built from a list, `Env.ofList`), as the real operations do.
 
 **An operand whose layout is row-major from position 0 and covers its storage is not gathered**
-(`Host.Cx.rowMajor`: `Layout.plain`, `Host/GemmFast.lean`, a walk over the strides; the operand itself is then
+(`Host.Cx.rowMajor`: `Layout.plain`, `Host/Ops/Gemm.lean`, a walk over the strides; the operand itself is then
 the row-major buffer). Every operation that gathers an operand (`caxpySelfR`, `cdotR`, `csumR`, `cgerR`, the
 products) does it through `Host.Cx.rowMajor`: a product of whole row-major matrices, a dot product or a sum of
 whole vectors launch the kernel on the storage of their operands, and a transposed, strided or sliced operand
@@ -48,7 +48,7 @@ that text the C compiler loads the consecutive entries of a row of `B` as vector
 `cgemmK`, entry by entry. The matrix-vector product runs by strips of rows in the same way (`cgemvStrip`,
 `Host.CxVStrip`, `Host.pickVStrip`, `L.vstrips`): `tm` rows side by side, each the fold of `cgemvK`.
 
-The complex gather is launched by `Host.Family.runArrE` (`Host/Front.lean`: a member of a family of per-element
+The complex gather is launched by `Host.Family.runArrElemKernel` (`Host/Compiled/Kernels.lean`: a member of a family of per-element
 kernels of small arrays).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
@@ -74,7 +74,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[specialize] def Cx.gatherWith (L : CxCodes R) {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
     (xmap : Layout shape h(n)) (d : List Nat) (_hd : d = Layout.dims1 xmap) (l : List Int)
     (_hl : (fun j => l.getD j 0) = Layout.ints1 xmap) : Tensor (SmallTensor R h(2)) (Fin shape.numel) :=
-  L.cgatherN.runArrE d.length (Env.ofList l _) (AnyBuf.ofTensorArr P, ()) (Fin shape.numel)
+  L.cgatherN.runArrElemKernel d.length (Env.ofList l _) (AnyBuf.ofTensorArr P, ()) (Fin shape.numel)
 
 /-- `Cx.gather` with the compiled launch: **the complex entries a layout selects, as a fresh row-major buffer of
 `real[2]`**. -/
@@ -121,7 +121,7 @@ matrix-vector product. -/
     Tensor R (Fin (axesSize [(I + S.tm - 1) / S.tm] * (S.tm * 2))) :=
   (S.strip conjA).run ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + S.tm - 1) / S.tm]
     (Tensor.ofFn fun _ => 0) (ElemKernel.Lemmas.independent_toKernel (cgemvStrip conjA S.tm) _ _ _ _)
-    (teamPer S.parPer S.parTeam S.cap (4 * (I * K)))
+    (S.sched.team (4 * (I * K)))
 
 /-- `Cx.vstripped` with the compiled launches: **`alpha` times the complex matrix-vector product of a row-major
 matrix and a vector, by strips of rows**. -/
@@ -136,7 +136,7 @@ namespace Ops
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2)))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) : Tensor R (Fin (m * 2)) :=
-  (L.cupdN op).runInPlaceS g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) g
+  (L.cupdN op).runInPlaceStoreKernel g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) g
     .here
     (by
       subst hg

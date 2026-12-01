@@ -58,6 +58,6 @@ take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kerne
 * `Kernel/Codegen/`: the code generator: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
   lowering, the dialects (GNU C for the host, OpenCL C) and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`);
 * `Kernel/Host/`: `@[kernel_extern]`: a kernel compiled to C inside the C of its module, launches of the compiled
-  code that are logically the reference semantics (the trusted statement is `Host.Compiled.store`), and the
+  code that are logically the reference semantics (the trusted statement is `Host.Compiled.trustedCall`), and the
   kernels of the library compiled at `Float32` and `Float64`.
 -/

@@ -33,7 +33,7 @@ kernels are lawful, `Host.Cx.Lemmas.lawfulTensorRingOps`), so the two structures
 They are definitions, not instances: the instances of the two scalars are `instTensorRingOpsBufferComplex32`
 and `instTensorRingOpsBufferComplex64` (`Interface/Host/Float.lean`, the generic instance under
 two names), and **these structures are the code that runs for them** in every module that imports
-`Kernel/Host/Code.lean` (the `@[csimp]` theorems there). There are no theorems here.
+`Kernel/Host/CsimpSwaps.lean` (the `@[csimp]` theorems there). There are no theorems here.
 -/
 
 @[expose] public section
@@ -51,14 +51,14 @@ def floors64 : Array Nat := Tuning.current.c64.floors
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by size**: NumLean's generic loops below
 the floors of the table `c32` of the tuning of this build, the compiled kernels `Host.Cx.tensorRingOps32` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto32_eq_generic`). Not an instance: the code
-that runs for the instance `instTensorRingOpsBufferComplex32` (`Kernel/Host/Code.lean`). -/
+that runs for the instance `instTensorRingOpsBufferComplex32` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto32 : TensorRingOps (Buffer Complex32) Complex32 :=
   tensorRingOpsDispatch (Choice.ofFloors floors32) instTensorRingOpsOfArrayType tensorRingOps32
 
 /-- **The tensor algebra interface of `Complex64` on `Buffer Complex64`, by size**: NumLean's generic loops below
 the floors of the table `c64` of the tuning of this build, the compiled kernels `Host.Cx.tensorRingOps64` from
 them on. The same bits as either (`Host.Cx.Lemmas.tensorRingOpsAuto64_eq_generic`). Not an instance: the code
-that runs for the instance `instTensorRingOpsBufferComplex64` (`Kernel/Host/Code.lean`). -/
+that runs for the instance `instTensorRingOpsBufferComplex64` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible, inline] def tensorRingOpsAuto64 : TensorRingOps (Buffer Complex64) Complex64 :=
   tensorRingOpsDispatch (Choice.ofFloors floors64) instTensorRingOpsOfArrayType tensorRingOps64
 

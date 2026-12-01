@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Complex.Lib.StripLemmas
 public import NumLean.Kernel.Complex.Ops.ProductsLemmas
 public import NumLean.Kernel.Host.Complex.Ops
-public import NumLean.Kernel.Host.GemmFastLemmas
+public import NumLean.Kernel.Host.Ops.GemmLemmas
 public import NumLean.Kernel.Host.OpsLemmas
 
 /-!
@@ -17,7 +17,7 @@ In the namespace `Host.Ops.Lemmas`: `cupdFlat_eq`, `cupdK_eq`, `cupdRow_eq`, `cs
 theorems of `Complex/OpsLemmas.lean` and `Complex/Ops/ProductsLemmas.lean` (the entries in every model, the
 `Vector` specifications of `LawfulTensorRingOps`) hold for the compiled operations.
 
-The complex gather rests on `Host.Family.Lemmas.runArrE_eq` (`Host/FrontLemmas.lean`).
+The complex gather rests on `Host.Family.Lemmas.runArrElemKernel_eq` (`Host/Compiled/KernelsLemmas.lean`).
 -/
 
 @[expose] public section
@@ -55,7 +55,7 @@ theorem Cx.Lemmas.gatherWith_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTens
     (hl : (fun j => l.getD j 0) = Layout.ints1 xmap) :
     Cx.gatherWith L P xmap d hd l hl = KernelLang.Cx.gather P xmap := by
   subst hd
-  refine (Family.Lemmas.runArrE_eq _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runArrElemKernel_eq _ _ _ _ _).trans ?_
   exact Ops.Lemmas.runArr_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _
 
 /-- The compiled `Cx.gather` is `Cx.gather`. -/
@@ -141,11 +141,11 @@ theorem Lemmas.cupdRun_eq (L : CxCodes R) (op : Cx.Op) (r : Nat) (a : SmallTenso
       (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2))
     (hs' : (cupdN op r).InPlace (R := R) (a, p')
       (Ins.views _ (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ()))) n (m * 2) 0) {team : Nat} :
-    (L.cupdN op).runInPlaceS r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h hs team
+    (L.cupdN op).runInPlaceStoreKernel r (a, p) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h hs team
       = (cupdN op r).runInPlace (a, p') (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) n .here h' hs'
           (K := cupdN.built op r) := by
   subst hp
-  exact Family.Lemmas.runInPlaceS_eq (L.cupdN op) r _ _ n .here h hs
+  exact Family.Lemmas.runInPlaceStoreKernel_eq (L.cupdN op) r _ _ n .here h hs
 
 /-- The launch of `cupdFlat` on a grid and a list of integers is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))

@@ -47,7 +47,7 @@ about a minute.
 
 * **the serial phase** (`tuneSerial`): everything above, the tables of one thread and the entries `gemmPack` and
   `gemmRowBlock` of the serial regime of the matrix product, in a child process of the tuner (`serialChild`) with
-  `NUMLEAN_THREADS=1` (no thread is created; every product is in the serial regime, `Host.TileCodes.parallel`) that
+  `NUMLEAN_THREADS=1` (no thread is created; every product is in the serial regime, `Host.GemmCodes.parallel`) that
   pins itself to one core (`NUMLEAN_TUNE_CORE`, default `3`; `Host.Par.pinCaller`);
 * **the parallel phase** (`tunePar`, in the tuner itself, on every CPU it may use): the launches of the matrix
   product on the teams `1`, `2`, `4`, half of the performance cores and all of them (`teamGrid`), at both
@@ -280,22 +280,22 @@ def breaks (ms : List (Nat × Float × Float)) : Tuning.Breaks :=
 /-- The sizes `n` of the products `n x n x n` at which the packing of `B` is measured (`packRows`). -/
 def packSizes : List Nat := [24, 32, 48, 64, 96, 128, 160, 192, 256, 320, 384, 512]
 
-/-- **The packing of `B` in the matrix product** at `n x n x n` (row-major operands, no batch): `Host.gemmNewTile`
+/-- **The packing of `B` in the matrix product** at `n x n x n` (row-major operands, no batch): `Host.gemmNewByTiles`
 with `B` read in place (`packFrom := never`, the variant `0` of the entry `gemmPack`) and with `B` packed into
 panels (`packFrom := 0`, the variant `1`), one right after the other. The same bits either way
 (`Host.Ops.Lemmas.getElem_tiledAuto`). -/
 @[specialize] def packRows {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] (L : Host.TileCodes R) (ofFloat : Float → R)
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] (L : Host.GemmCodes R) (ofFloat : Float → R)
     (toFloat : R → Float) (n0 : Nat) : IO (Row × Row) := do
   let n := n0 + (← IO.rand 0 0)
   let A : R^[(h(n).prod h(n)).numel] := mk ofFloat _ 3
   let B : R^[(h(n).prod h(n)).numel] := mk ofFloat _ 4
   let a : R := ofFloat 0.001
   let pmap := (Layout.rowMajor (h(n).prod h(n))).unitBatch
-  let plain : Host.TileCodes R := { L with packFrom := Host.Tuning.never }
-  let packed : Host.TileCodes R := { L with packFrom := 0 }
-  let tPlain ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewTile plain a A pmap B pmap)) id
-  let tPacked ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewTile packed a A pmap B pmap)) id
+  let plain : Host.GemmCodes R := { L with packFrom := Host.Tuning.never }
+  let packed : Host.GemmCodes R := { L with packFrom := 0 }
+  let tPlain ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewByTiles plain a A pmap B pmap)) id
+  let tPacked ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewByTiles packed a A pmap B pmap)) id
   let w := n0 * n0 * n0
   return ((.gemmPack, .fast, w, tPlain), (.gemmPack, .fast, w, tPacked))
 
@@ -307,7 +307,7 @@ def measurePack (f32 : Bool) : IO (List Row × List Row) := do
   let mut last : Option (Nat × Float) := none
   for n in packSizes do
     if ← cappedNext last n 3 s!"gemmPack {n}^3" then break
-    let (p, q) ← if f32 then packRows Host.tiles32 Float.toFloat32 Float32.toFloat n else packRows Host.tiles64 id id n
+    let (p, q) ← if f32 then packRows Host.gemmCodes32 Float.toFloat32 Float32.toFloat n else packRows Host.gemmCodes64 id id n
     g := g ++ [p]
     c := c ++ [q]
     last := some (n, slowest [p, q])
@@ -320,13 +320,13 @@ def rowBlockSizes : List Nat := [8, 16, 32, 64]
 of `A` do not stay in the cache from one panel of `B` to the next (one block: all of `A` read once per panel). -/
 def rowBlockN : Nat := 1536
 
-/-- **The blocks of rows of the packed matrix product** (`gemmRowBlock`): `Host.gemmNewTile` at
+/-- **The blocks of rows of the packed matrix product** (`gemmRowBlock`): `Host.gemmNewByTiles` at
 `rowBlockN x rowBlockN x rowBlockN` (row-major operands, `B` packed) with one block of every row of tiles and with
 the blocks of `rowBlockSizes`, one right after the other. The same bits for every size of block
 (`Gemm.Lemmas.getElem_tiledCP`). The rows: work the size of block (`never` for one block), the time of one block,
 the time of the size. -/
 @[specialize] def rowBlockRows {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] (L : Host.TileCodes R) (ofFloat : Float → R)
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] (L : Host.GemmCodes R) (ofFloat : Float → R)
     (toFloat : R → Float) : IO (List (Nat × Float)) := do
   let n := rowBlockN
   let A : R^[(h(n).prod h(n)).numel] := mk ofFloat _ 3
@@ -335,8 +335,8 @@ the time of the size. -/
   let pmap := (Layout.rowMajor (h(n).prod h(n))).unitBatch
   let mut out : List (Nat × Float) := []
   for mb in Host.Tuning.never :: rowBlockSizes do
-    let L' : Host.TileCodes R := { L with packFrom := 0, rowBlock := mb }
-    let t ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewTile L' a A pmap B pmap)) id
+    let L' : Host.GemmCodes R := { L with packFrom := 0, rowBlock := mb }
+    let t ← time (0 : Float) (fun acc => acc + first toFloat (Host.gemmNewByTiles L' a A pmap B pmap)) id
     out := out ++ [(mb, t)]
   return out
 
@@ -507,7 +507,7 @@ def tuneSerial : IO (String × String) := do
     -- predicted from the largest packed product measured
     let lastPack := (pcomp.getLast?).map fun (_, _, w, t) => (Float.cbrt w.toFloat |>.round.toUInt64.toNat, t)
     let ts ← if ← cappedNext lastPack rowBlockN 3 s!"gemmRowBlock {rowBlockN}^3" then pure []
-      else if f32 then rowBlockRows Host.tiles32 Float.toFloat32 Float32.toFloat else rowBlockRows Host.tiles64 id id
+      else if f32 then rowBlockRows Host.gemmCodes32 Float.toFloat32 Float32.toFloat else rowBlockRows Host.gemmCodes64 id id
     let (l, r) := rowBlockLine prec ts
     out := out ++ l
     raw := raw ++ r
@@ -677,7 +677,7 @@ of the loop (the scale depends on it, so that every call is a call). Not inlined
 launch. -/
 @[noinline] def par32 (kind n mb pteam team : Nat) (A B : AnyBuf Float32 .real) (s : Float) : Float :=
   let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
-  match Host.tiles32.pick n n with
+  match Host.gemmCodes32.pick n n with
   | some T =>
     let r : Float32 := match kind with
       | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
@@ -689,7 +689,7 @@ launch. -/
 /-- One launch of the parallel phase at `Float64` (see `par32`). -/
 @[noinline] def par64 (kind n mb pteam team : Nat) (A B : AnyBuf Float64 .real) (s : Float) : Float :=
   let alpha : Float := if s > 1e300 then 2.0 else 1.25
-  match Host.tiles64.pick n n with
+  match Host.gemmCodes64.pick n n with
   | some T =>
     match kind with
     | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
@@ -755,7 +755,7 @@ def tuneParScalar (prec : String) (f32 : Bool) (t : Topo) : IO (String × String
   let pteam := match memory with | some (_, k) => (teamWord t k).word | none => 1
   others := max others (othersBusy s0 (← cpuSample) t.cpus)
   -- the rows of tiles per block on several threads, at a footprint of `B` of twice the L3 cache of a domain
-  let l3 := if t.l3min == 0 then Host.TileCodes.l3Unknown else t.l3min
+  let l3 := if t.l3min == 0 then Host.GemmCodes.l3Unknown else t.l3min
   let s1 ← cpuSample
   let nrb := nOfFootprint 200 l3 bytes
   let mut rowBlockPar := (Tuning.Tables.default.get? prec |>.map (·.floor .gemmRowBlockPar)).getD Tuning.never

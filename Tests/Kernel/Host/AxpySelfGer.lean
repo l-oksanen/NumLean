@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.AxpySelf
-public import NumLean.Kernel.Host.GerRows
+public import NumLean.Kernel.Host.Ops.AxpySelf
+public import NumLean.Kernel.Host.Ops.Ger
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
 public import NumLean.Kernel.Host.Lib.GerRows

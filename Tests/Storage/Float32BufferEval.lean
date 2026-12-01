@@ -8,8 +8,11 @@ public meta import NumLean.Scalar.Float32.Storage
 public meta import NumLean.Scalar.Model
 public import NumLean.Tensor.Algebra.OpsLemmas
 public meta import NumLean.Tensor.Algebra.OpsLemmas
+public import NumLean.Kernel.Host.Auto
+public meta import NumLean.Kernel.Host.Auto
 
-/-! `#eval` on packed `Float32` storage: `Buffer Float32` and `Float32^[n]`. -/
+/-! `#eval` on packed `Float32` storage: `Buffer Float32` and `Float32^[n]`. The sum of two tensors needs the
+tensor algebra of `Float32`, whose one instance is in `NumLean/Kernel/Host/Auto.lean`. -/
 
 @[expose] public section
 

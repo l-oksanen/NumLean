@@ -7,7 +7,7 @@ public meta import NumLean
 # The axioms of the theorems the host instances rest on
 
 The backend adds no axiom: every theorem below depends on Lean's three (`propext`, `Classical.choice`,
-`Quot.sound`) at most. What is trusted of the compiled code is the `implemented_by` of `Host.Compiled.store`, which
+`Quot.sound`) at most. What is trusted of the compiled code is the `implemented_by` of `Host.Compiled.trustedCall`, which
 is no axiom of the logic (`scripts/check_trusted.py`).
 
 The theorems are the ones the instances of the float scalars stand on:
@@ -19,7 +19,7 @@ The theorems are the ones the instances of the float scalars stand on:
 * the complex `TensorRingOps`: the compiled structure is the model and lawful, the dispatch is the generic
   instance, the rounding laws;
 * the scatter-add, `copySlice`, the real action on `Complex64`: each dispatch is the generic instance;
-* every `@[csimp]` theorem that replaces the code of an instance (`Kernel/Host/Code.lean`), and the code of a
+* every `@[csimp]` theorem that replaces the code of an instance (`Kernel/Host/CsimpSwaps.lean`), and the code of a
   tensor of zeros (`Host.Compiled.Lemmas.zeroT_eq_zeroFill`).
 -/
 
@@ -35,7 +35,7 @@ meta def theorems : List Name := [
   ``NumLean.KernelLang.Host.Lemmas.test_sound,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.run_eq,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.runInPlace_eq_runInPlace,
-  ``NumLean.KernelLang.Host.Compiled.Lemmas.runBy_eq,
+  ``NumLean.KernelLang.Host.Compiled.Lemmas.runOnOperands_eq,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.callsPre_of_test,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.runAtPre_eq,
   ``NumLean.KernelLang.Host.Compiled.Lemmas.runInPlacePre_eq,
@@ -53,8 +53,8 @@ meta def theorems : List Name := [
   ``NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsAuto32,
   ``NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsAuto64,
   ``NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsDispatch,
-  ``NumLean.KernelLang.Host.Lemmas.gemmNewTile_eq,
-  ``NumLean.KernelLang.Host.Lemmas.gemmTile_eq,
+  ``NumLean.KernelLang.Host.Lemmas.gemmNewByTiles_eq,
+  ``NumLean.KernelLang.Host.Lemmas.gemmByTiles_eq,
   -- the complex tensor algebra
   ``NumLean.KernelLang.Host.Cx.Lemmas.tensorRingOps_eq,
   ``NumLean.KernelLang.Host.Cx.Lemmas.lawfulTensorRingOps32,

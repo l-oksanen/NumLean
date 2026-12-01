@@ -106,7 +106,7 @@ compiler shares the specialisations of equal terms, and the family of a declarat
 run_meta do
   -- 5. The instance: `A *ᵥ B` as a user writes it contains both branches of the dispatch, each specialised
   -- into its family: the generic loops, and the product by tiles of the compiled kernels.
-  assertIRHas ``matMulInstF64 ["gemmBatchStrided", "gemmNewTile"] (family := true) (boxed := false)
+  assertIRHas ``matMulInstF64 ["gemmBatchStrided", "gemmNewByTiles"] (family := true) (boxed := false)
 
 end IR
 
