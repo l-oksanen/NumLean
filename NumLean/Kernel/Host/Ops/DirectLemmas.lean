@@ -35,11 +35,15 @@ theorem axpyDirect_eq [Direct R] (L : LibCodes R) {n m : Nat} (a : R) (xs : R^[n
     · next he =>
       split
       · rfl
-      unfold axpy update
+      unfold axpy update KernelLang.Ops.update
       simp only [he, ↓reduceDIte]
-      unfold updateWith Family.runInPlaceStoreKernel
+      unfold KernelLang.Ops.updateWith
+      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
       refine (Direct.axpyLeaf_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.updAxpy 1
+      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := updN .axpy) _ _ _ _ _ _ _ _).trans ?_
+      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := updN .axpy) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
+      unfold Family.runInPlaceStoreKernel
+      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (updN .axpy r).toKernel) R) 1
         (a, (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl
@@ -80,11 +84,15 @@ theorem mulDirect_eq [Direct R] (L : LibCodes R) {n m : Nat} (xs : R^[n]) (xmap 
     · next he =>
       split
       · rfl
-      unfold mul update
+      unfold mul update KernelLang.Ops.update
       simp only [he, ↓reduceDIte]
-      unfold updateWith Family.runInPlaceStoreKernel
+      unfold KernelLang.Ops.updateWith
+      rw [Subsingleton.elim (instKernelOpsDefault : KernelOps R) ‹KernelOps R›]
       refine (Direct.mulLeaf_eq _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Family.Lemmas.runInPlace_eq L.updMul 1
+      refine (Family.Lemmas.runInPlaceStoreKernelOr_eq (fam := updN .mul) _ _ _ _ _ _ _ _).trans ?_
+      refine (Family.Lemmas.runInPlaceStoreKernel_eq (fam := updN .mul) Family.nil _ _ _ _ _ _ _ (team := 1)).symm.trans ?_
+      unfold Family.runInPlaceStoreKernel
+      exact Family.Lemmas.runInPlace_eq (Family.nil : Family (fun r => (updN .mul r).toKernel) R) 1
         ((0 : R), (Layout.offZ _, (Layout.leafStride _, (Layout.offZ _, (Layout.leafStride _, ())))))
         (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) [_] .here _ _
   · rfl

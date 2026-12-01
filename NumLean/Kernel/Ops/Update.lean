@@ -40,14 +40,33 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-- The launch of `updN op r true` on the grid `g` and the integers `l` of the layout: by the compiled code of the
+table `F` when it has the member (on the team `team`), by the backend (`KernelOps`) otherwise. -/
+@[specialize] def scatterOpWith {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid) (hg : g = Layout.grid1 cmap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints0 cmap)
+    (F : Host.Family (fun r => (updN op r true).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[cn] :=
+  F.runInPlaceStoreKernelOr g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
+    (by
+      subst hg
+      rw [KernelLang.Lemmas.ofList_eq, hl]
+      exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+    team (updN.built op g.dims.length true)
+
 /-- **An update of the entries of a destination layout from a row-major operand**, in place: one launch of
-`updN op r true` over the normalised axes of `cmap`, the operand read at the work item. -/
-def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
-    (hc : cmap.Injective) : R^[cn] :=
-  (updN op (Layout.grid1 cmap).dims.length true).runInPlace (K := updN.built op _ true)
-    (c, Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
-    (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
-    (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+`updN op r true` over the normalised axes of `cmap` (normalised once), the operand read at the work item. `F` is
+the table of compiled code of the launch and `team` its team word (`scatterOpWith`): without them the backend
+launches, and the result is the same tensor for every `F` and `team` (`Internal.scatterOp_eq_ref`). -/
+@[specialize] def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
+    (cmap : Layout shape h(cn)) (hc : cmap.Injective)
+    (F : Host.Family (fun r => (updN op r true).toKernel) R := Host.Family.nil) (team : Nat := 1) : R^[cn] :=
+  let ax := Layout.axes1 cmap
+  scatterOpWith op c P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
+    (Layout.offZ cmap :: Axes.strides ax 0) rfl F team
 
 /-! ### `scal` -/
 
