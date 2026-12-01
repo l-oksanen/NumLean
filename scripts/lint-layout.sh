@@ -244,7 +244,7 @@ print "\n== 5. Modules without a module docstring ==\n";
 print @undocumented ? "" : "(none)\n";
 print "$_\n" for @undocumented;
 
-print "\n== 6. Trusted run-time code against the allow-list ==\n";
+print "\n== 6. Trusted run-time code (scripts/check_trusted.py) ==\n";
 my $trusted = `python3 -I scripts/check_trusted.py 2>&1`;
 my $trusted_status = $? >> 8;
 my @trusted_errors = grep { /^error:/ } split(/\n/, $trusted);

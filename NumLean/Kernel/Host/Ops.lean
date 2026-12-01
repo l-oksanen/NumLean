@@ -29,9 +29,6 @@ products by tiles (`Host/Ops/Gemm.lean`):
 | `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
-(The lane reductions, the register-blocked and sliced matrix products and the gathered `axpySelf` were compiled
-here too; they were measured slower than the forms on the instance path and retired.)
-
 **The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
 `scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the parameters built from a list, `Env.ofList`,
