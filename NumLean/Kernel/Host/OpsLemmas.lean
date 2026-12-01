@@ -11,7 +11,9 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 
 `Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterR_eq`,
 `scatterAddR_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
-`Host/Ops.lean`, for any codes `L`, is the operation of `Ops/` it copies, through any instance of `KernelOps R`. So the theorems of
+`Host/Ops.lean`, for any codes `L`, is the operation of `Ops/`, through any instance of `KernelOps R` (for the
+operations with one text, by `Ops.Internal.update_eq_ref`, `scal_eq_ref`, `scatterOp_eq_ref`: the same tensor for
+every table of compiled code; any two instances of `KernelOps R` are equal, `KernelOps.Lemmas.eq`). So the theorems of
 `Ops/*Lemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps` over the reals) and
 the rounding bounds of `Ring/` hold for the compiled operations.
 -/
