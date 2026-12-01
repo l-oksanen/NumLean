@@ -170,12 +170,12 @@ theorem Lemmas.reindex_eq_gemmNew (L : LibCodes R) (hb : bs.numel = 1) {an bn : 
           (fun k => (Ops.rowMajorBuf L A amap).view.read (((i.val * ks.numel + k : Nat) : Int)))
           (fun k => (Ops.rowMajorBuf L B bmap).view.read (((k * js.numel + j.val : Nat) : Int)))
           ks.numel) :
-    P.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+    P.reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
       = KernelLang.Ops.gemmNew alpha A amap B bmap := by
   rw [KernelLang.Ops.Internal.gemmNew_eq]
   refine Tensor.Lemmas.ext fun g => ?_
   rw [Tensor.Lemmas.getElem_reindex, KernelLang.Ops.Internal.getElem_gemmNewRef]
-  generalize hp : (IndexType.fromFin (Fin.cast (numel_of_batch_one hb).symm (IndexType.toFin g)) :
+  generalize hp : (IndexType.fromFin (Fin.cast (Lemmas.numel_of_batch_one hb).symm (IndexType.toFin g)) :
     Fin is.numel × Fin js.numel) = p
   obtain ⟨i, j⟩ := p
   have hv : i.val * js.numel + j.val = g.val := Internal.val_pair_of_fromFin _ i j hp
@@ -208,21 +208,21 @@ theorem Lemmas.flat_eq_gemmNew (L : LibCodes R) (hb : bs.numel = 1) {an bn : Nat
             (fun k => (Ops.rowMajorBuf L A amap).view.read (((i.val * ks.numel + k : Nat) : Int)))
             (fun k => (Ops.rowMajorBuf L B bmap).view.read (((k * js.numel + j.val : Nat) : Int)))
             ks.numel) :
-    P.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+    P.reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
       = KernelLang.Ops.gemmNew alpha A amap B bmap := by
   -- the same tensor over pairs of indices
   let Q : Tensor R (Fin is.numel × Fin js.numel) := Tensor.ofFn fun p =>
     P[(⟨p.1.val * js.numel + p.2.val, Nat.mul_add_lt_mul_of_lt_of_lt_right p.1.isLt p.2.isLt⟩ :
       Fin (is.numel * js.numel))]
-  have hQ : P.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
-      = Q.reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb) := by
+  have hQ : P.reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
+      = Q.reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb) := by
     refine Tensor.Lemmas.ext fun g => ?_
     rw [Tensor.Lemmas.getElem_reindex, Tensor.Lemmas.getElem_reindex, Tensor.Lemmas.getElem_ofFn]
     congr 1
     refine Fin.ext ?_
     have h1 := IndexType.val_toFin_pair
-      (IndexType.fromFin (Fin.cast (numel_of_batch_one hb).symm (IndexType.toFin g)) : Fin is.numel × Fin js.numel).1
-      (IndexType.fromFin (Fin.cast (numel_of_batch_one hb).symm (IndexType.toFin g)) : Fin is.numel × Fin js.numel).2
+      (IndexType.fromFin (Fin.cast (Lemmas.numel_of_batch_one hb).symm (IndexType.toFin g)) : Fin is.numel × Fin js.numel).1
+      (IndexType.fromFin (Fin.cast (Lemmas.numel_of_batch_one hb).symm (IndexType.toFin g)) : Fin is.numel × Fin js.numel).2
     simp only [Prod.mk.eta, IndexType.toFin_fromFin] at h1
     exact h1
   rw [hQ]

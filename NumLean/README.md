@@ -138,7 +138,7 @@ checked against it (the `getElem_…` theorems).
 * **The kernel rule.** The definition is the formula (the entry-wise or fold definition, which is what a reader checks). The kernel is
   attached by `@[csimp]` to its run-time body `…Impl`, proved equal; there is no `implemented_by`, and the IR tests (`Tests/IR/`) check
   that the compiled code is the kernel. The only trusted code is `IndexArray.unsafeStorage`; `python3 -I scripts/check_trusted.py`
-  lists the trusted sites and compares them with `scripts/trusted_allowlist.txt`.
+  checks the generated list of the trusted sites, `scripts/trusted_sites.txt`.
 * **The internal family.** An `Internal/` folder has `Kernels.lean` (the loops), `KernelsSpec.lean` (what they compute),
   `Dispatch.lean` (the dispatch on the storage, with the equation `…_eq` that tier 1 restates) and `Formula.lean` (the logical
   definition, if it is not in tier 1). A folder with several families prefixes each file with its family (`RowsKernels`,
@@ -257,9 +257,9 @@ printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOp
 are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar and compiled to C at
 the float scalars.
 
-**Trusted code.** The list of the trusted run-time code and of the tests that pin it is the section "Trusted
-run-time code" of `AGENTS.md`; `python3 -I scripts/check_trusted.py` compares the trusted sites with
-`scripts/trusted_allowlist.txt`. The current state and the open items of the kernel language are in
+**Trusted code.** The overview of the trusted run-time code and of the tests that pin it is `NumLean/TRUSTED.md`;
+the assumption of a trusted declaration is in its docstring. `python3 -I scripts/check_trusted.py` checks the
+generated list of the trusted sites, `scripts/trusted_sites.txt`, and that each trusted declaration has a docstring. The current state and the open items of the kernel language are in
 `ai/notes/kernel_port_plan.md`.
 
 # Layout

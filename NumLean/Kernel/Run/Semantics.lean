@@ -38,7 +38,7 @@ fall-back there ends the process of `lean` with the message (the module fails to
 worker stops and shows the message). Give the opt-in to `lake build` (`NUMLEAN_ALLOW_SEMANTICS=1 lake build`, or to
 the editor's environment) to evaluate such terms anyway.
 
-The trusted part is `runSemanticsImpl` (an `implemented_by`, `scripts/trusted_allowlist.txt`).
+The trusted part is `runSemanticsImpl` (an `implemented_by`, `scripts/trusted_sites.txt`).
 -/
 
 @[expose] public section

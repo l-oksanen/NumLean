@@ -66,7 +66,7 @@ The mutable variables of the loop are updated in both branches. The contract:
 * a named membership proof (`for_all h : (i : Idx lo hi) in …`) is rejected: its type differs between the
   branches;
 * the check is ordinary code (`Int` comparisons on the bounds, once per loop), and both branches are ordinary
-  loops: no new trusted code (the grep of "Trusted run-time code" in `AGENTS.md` is unchanged).
+  loops: no new trusted code (`scripts/trusted_sites.txt` is unchanged).
 -/
 
 @[expose] public section

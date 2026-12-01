@@ -34,15 +34,9 @@ scalar (two for a CPU with AVX-512, one for 256-bit vectors), the flag of the CP
 the codes of the library (`Host/Codes.lean`); `Host.gemmCodes32` and `Host.gemmCodes64` (`Host/Lib.lean`) are the two
 values.
 
-**The integers of the tiles.** A launch runs the C with 64-bit integers also when the integers of the launch fit
-32 bits (`Host.Compiled.runAt`, `Verdict.to64`). The C compiler loads the 48 consecutive entries of a row of `B` as
-three vectors from that text, and one by one (`vgatherdps`) from the text with 32-bit integers, whose wrapping
-index arithmetic hides that they are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`,
-`Float32`: 300 against 40 to 75 GFLOP/s).
-
 `Layout.plain` and its specification are in `Run/Layout.lean`. Proof obligations kept here:
-`Host.numel_of_batch_one` (without a batch the product has the entries of one matrix), for the type of
-`Host.gemmNewByTiles`; `Host.Ops.rowTiles_pos` (a matrix with room for a tile has a row of tiles), for the covered
+`Host.Lemmas.numel_of_batch_one` (without a batch the product has the entries of one matrix), for the type of
+`Host.gemmNewByTiles`; `Host.Ops.Lemmas.rowTiles_pos` (a matrix with room for a tile has a row of tiles), for the covered
 launch of `Host.Ops.tiledCP`.
 
 **Fresh outputs without a fill.** The product of the tiles and the panels of `B` are fresh tensors that the launches
@@ -61,8 +55,6 @@ namespace Host
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-! ### The codes of the tiles -/
-
 /-! ### The launches -/
 
 namespace Ops
@@ -71,7 +63,7 @@ variable {q : Rank} {shape : Shape q}
 
 omit [ROps R] in
 /-- A matrix with room for a tile has a row of tiles. (Proof obligation of `tiledCP`.) -/
-theorem rowTiles_pos (T : Tile R) {I : Nat} (h : T.tm ≤ I) : 0 < (I + T.tm - 1) / T.tm :=
+theorem Lemmas.rowTiles_pos (T : Tile R) {I : Nat} (h : T.tm ≤ I) : 0 < (I + T.tm - 1) / T.tm :=
   Nat.div_pos (by have := T.tm_pos; omega) T.tm_pos
 
 /-- `Gemm.tiledC` with the compiled launch: **`alpha` times the product of two
@@ -110,7 +102,7 @@ def tiledCP (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (pa
       (Gemm.Lemmas.tileCP_independent T.tm T.tn I J K _ _ _ alpha A.view
         (AnyBuf.ofTensor (packB T J K B packTeam)).view (I * J))
       (Gemm.Lemmas.tileCP_covers T.tm T.tn I J K _ _ T.tm_pos T.tn_pos hf.1 hf.2
-        (Gemm.Lemmas.rowBlocks_cover _ mb (rowTiles_pos T hf.1)).1 (Gemm.Lemmas.rowBlocks_cover _ mb (rowTiles_pos T hf.1)).2
+        (Gemm.Lemmas.rowBlocks_cover _ mb (Lemmas.rowTiles_pos T hf.1)).1 (Gemm.Lemmas.rowBlocks_cover _ mb (Lemmas.rowTiles_pos T hf.1)).2
         alpha A.view (AnyBuf.ofTensor (packB T J K B packTeam)).view) team
   else
     T.pcode.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (AnyBuf.ofTensor (packB T J K B packTeam), ()))
@@ -158,8 +150,9 @@ end Ops
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- Without a batch, the entries of the product are the entries of one matrix. -/
-theorem numel_of_batch_one (hb : bs.numel = 1) : is.numel * js.numel = (bs.prod (is.prod js)).numel := by
+/-- Without a batch, the entries of the product are the entries of one matrix. (Proof obligation of the type of
+`gemmNewByTiles`.) -/
+theorem Lemmas.numel_of_batch_one (hb : bs.numel = 1) : is.numel * js.numel = (bs.prod (is.prod js)).numel := by
   show _ = bs.numel * (is.numel * js.numel)
   rw [hb, Nat.one_mul]
 
@@ -174,10 +167,10 @@ def gemmNewByTiles (L : GemmCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     match L.pick is.numel js.numel with
     | some T =>
       (Ops.tiledAuto L T is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
-        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
     | none =>
       (Ops.entries L.entry is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
-        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (numel_of_batch_one hb)
+        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
   else
     gemmBatch.runHost L.lib.gemmBatch ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
       (Ops.rowMajorBuf L.lib A amap, (Ops.rowMajorBuf L.lib B bmap, ())) (Fin (bs.prod (is.prod js)).numel)

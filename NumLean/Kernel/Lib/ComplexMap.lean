@@ -412,7 +412,7 @@ def liftReal (nvar r nreal : Nat) (v : Var (List.replicate nreal Ty.real) .real)
 
 /-- The position of the work item in the layout of the input `i`. -/
 def posOf (nvar r nreal : Nat) (i : Fin nvar) {Γ : List Ty} : Expr (ssig (sig nvar r nreal)) Γ .int :=
-  Expr.layoutPos r (MapExpr.nInts nvar r) (i.val * (r + 1)) (MapExpr.posOf_lt r i) (liftInt nvar r nreal)
+  Expr.layoutPos r (MapExpr.nInts nvar r) (i.val * (r + 1)) (MapExpr.Lemmas.posOf_lt r i) (liftInt nvar r nreal)
 
 /-- The real parameter `j` (`0` beyond them). -/
 def parOf (nvar r nreal : Nat) (j : Nat) {Γ : List Ty} : Expr (ssig (sig nvar r nreal)) Γ .real :=

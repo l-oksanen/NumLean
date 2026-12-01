@@ -50,6 +50,8 @@ meta def getRuleProcDecl? (declName : Name) : CoreM (Option RuleProcDecl) := do
 unsafe def evalRuleProcImpl (proc : Expr) : MetaM RuleProc := do
   Meta.evalExpr RuleProc (mkConst ``RuleProc) proc (safety := .unsafe)
 
+/-- The rule procedure that the expression `proc` denotes. Trusted (`evalRuleProcImpl`, `Meta.evalExpr`): `proc`
+has the type `RuleProc`. Runs in the elaborator only; no value of the logic depends on it (it is `opaque`). -/
 @[implemented_by evalRuleProcImpl]
 opaque evalRuleProc (proc : Expr) : MetaM RuleProc
 

@@ -1634,3 +1634,12 @@ load of other processes 3-4. Time per call in µs, one thread → 16 threads (th
 * The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
   whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
   is 480 µs, the compiled kernel on 16 threads 41-47.
+
+## The integers of the tiles of the matrix product (moved from `Kernel/Host/Ops/Gemm.lean`, 2026-12-01)
+
+A launch runs the C with 64-bit integers also when the integers of the launch fit 32 bits (`Host.Compiled.runAt`,
+`Verdict.to64`). The C compiler loads the 48 consecutive entries of a row of `B` as three vectors from that text,
+and one by one (`vgatherdps`) from the text with 32-bit integers, whose wrapping index arithmetic hides that they
+are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s).
+On the kernels of the library at both precisions, the reductions over consecutive memory are 4 to 11 times slower
+with the 32-bit text, and the updates are equal or up to 20 % slower.

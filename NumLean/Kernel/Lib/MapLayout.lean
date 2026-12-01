@@ -85,8 +85,9 @@ def liftReal (k : MapExpr K nvar nparam) (r : Nat) (v : Var (List.replicate (npa
     Var (ssig (k.layoutSig r)).params .real :=
   .there (.there (Var.inr _ v))
 
-/-- The first integer parameter of the layout of the input `i` is inside the integers. -/
-theorem posOf_lt (r : Nat) (i : Fin nvar) : i.val * (r + 1) + r < nInts nvar r := by
+/-- The first integer parameter of the layout of the input `i` is inside the integers. (Proof obligation of
+`MapExpr.posOf`, and of the complex map in `Kernel/Lib/ComplexMap.lean`.) -/
+theorem Lemmas.posOf_lt (r : Nat) (i : Fin nvar) : i.val * (r + 1) + r < nInts nvar r := by
   have : (i.val + 1) * (r + 1) ≤ nvar * (r + 1) := Nat.mul_le_mul_right _ i.isLt
   rw [Nat.add_mul, Nat.one_mul] at this
   unfold nInts
@@ -95,7 +96,7 @@ theorem posOf_lt (r : Nat) (i : Fin nvar) : i.val * (r + 1) + r < nInts nvar r :
 /-- **The position of the work item in the layout of the input `i`**: the offset plus the indices of the work item
 along the axes times the strides. -/
 def posOf (k : MapExpr K nvar nparam) (r : Nat) (i : Fin nvar) : Expr (ssig (k.layoutSig r)) [] .int :=
-  Expr.layoutPos r (nInts nvar r) (i.val * (r + 1)) (posOf_lt r i) (k.liftInt r)
+  Expr.layoutPos r (nInts nvar r) (i.val * (r + 1)) (Lemmas.posOf_lt r i) (k.liftInt r)
 
 /-- The real parameter `j` of `mapN k r` (`0` beyond them): the parameter `j` of the tree, or its literal
 `j - nparam`. -/
