@@ -1,7 +1,7 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Code
+public import NumLean.Kernel.Host.CsimpSwaps
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Util
 

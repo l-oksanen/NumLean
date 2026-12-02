@@ -18,11 +18,11 @@ take a result type `R`: `R = K` for the real instance, the real scalar of `K` fo
 At run time each operation is an `unsafe` strided loop that calls `f` directly
 (`NumLean/Interface/Host/Internal/StridedTensorKernel.lean`), attached with `@[implemented_by]`.
 
-The two class instances (`instTensorKernelOpsOfArrayType`,
+The two structures (`instTensorKernelOpsOfArrayType`,
 `instComplexTensorKernelOpsOfArrayType`) are tables over these definitions: they drop the kernel
-tree `k`, its parameters and the proof, since a host runs `f`. They have `low` priority so that
-storage-specific instances (a device storage that runs the tree, a native host kernel) take
-precedence.
+tree `k`, its parameters and the proof, since a host runs `f`. The real one is a definition that a storage
+declares its instance with (`Interface/Host/TensorKernel.lean`); the complex one is an instance of `low`
+priority, the only one of the library.
 
 Unlike `LawfulTensorRingOps`, which is registered only at the specification storage `Array K`
 because the float loops add in an order that differs from any mathematical sum, the lawful

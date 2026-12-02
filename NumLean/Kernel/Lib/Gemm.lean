@@ -12,8 +12,8 @@ The kernels of the matrix product, in `Lib/Gemm/`:
 |---|---|---|---|
 | `Gemm/Tiled.lean` | `gemmTiled ts`: a work-group program, tiles in shared memory | a device | tests, examples |
 | `Gemm/RegB.lean` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNewD` |
-| `Gemm/TileC.lean` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/GemmFast.lean` |
-| `Gemm/Entry.lean` | `gemmBatch`, `gemmEntryA`: an entry per work item | both | `Ops.gemmNewR`, `Host/GemmFast.lean` |
+| `Gemm/TileC.lean` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/Ops/Gemm.lean` |
+| `Gemm/Entry.lean` | `gemmBatch`, `gemmEntryA`: an entry per work item | both | `Ops.gemmNewR`, `Host/Ops/Gemm.lean` |
 
 `Gemm/Entry.lean` also holds the launches on flat matrices `Gemm.entries` and `Gemm.tiledC`, the reference of the
 compiled launches of the host.

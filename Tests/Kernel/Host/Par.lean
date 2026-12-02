@@ -7,7 +7,7 @@ public import NumLean
 
 The tiles of the matrix product (`gemmTileC…`, `gemmTileCP…`, `gemmPackB…`) are compiled with
 `@[kernel_extern (parallel := true)]`: a launch with a team word above `1` runs its groups on the pool of threads
-(`Host/Par.lean`, `c/numlean_par.c`). What is checked here, in the test program (`run`, from the `main` of
+(`Host/Extern/Par.lean`, `c/numlean_par.c`). What is checked here, in the test program (`run`, from the `main` of
 `Tests.lean`) and in child processes of it (`child`, the variable `NUMLEAN_TEST_PAR_CHILD`):
 
 * **bit identity across teams**, in one process: `Host.Ops.tiledC` and `tiledCP` (the panels and the tiles) with the
@@ -65,40 +65,40 @@ def buf32 (n seed : Nat) : AnyBuf Float32 .real :=
 
 /-- The products of one shape `I x K` by `K x J` at `Float64` with the team word `team`: by tiles reading `B`, and by
 tiles on packed panels (the panels with the same team), hashed. -/
-@[noinline] def tiles64 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
-  match Host.tiles64.pick I J with
+@[noinline] def gemmCodes64 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
+  match Host.gemmCodes64.pick I J with
   | some T =>
     let A := buf64 (I * K) seed
     let B := buf64 (K * J) (seed + 1)
     mixHash (hash64 (Host.Ops.tiledC T I J K 1.25 A B team))
-      (hash64 (Host.Ops.tiledCP T Host.tiles64.rowBlock I J K 1.25 A B team team))
+      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A B team team))
   | none => 0
 
 /-- The same at `Float32`. -/
-@[noinline] def tiles32 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
-  match Host.tiles32.pick I J with
+@[noinline] def gemmCodes32 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
+  match Host.gemmCodes32.pick I J with
   | some T =>
     let A := buf32 (I * K) seed
     let B := buf32 (K * J) (seed + 1)
     mixHash (hash32 (Host.Ops.tiledC T I J K 1.25 A B team))
-      (hash32 (Host.Ops.tiledCP T Host.tiles32.rowBlock I J K 1.25 A B team team))
+      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A B team team))
   | none => 0
 
-/-- **The regimes of `Host.Ops.tiledAuto`** at `Float32` (`Host.TileCodes.parallel`, `packPar`): the codes of the
+/-- **The regimes of `Host.Ops.tiledAuto`** at `Float32` (`Host.GemmCodes.parallel`, `packPar`): the codes of the
 build with the decisions forced: serial unpacked, serial packed (blocks of `8` rows of tiles), parallel unpacked,
 parallel packed (blocks of `16`, the panels on the performance cores), parallel packed in one block. -/
-def regimes32 : List (TileCodes Float32) :=
-  let L := Host.tiles32
-  let par : TileCodes Float32 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
+def regimes32 : List (GemmCodes Float32) :=
+  let L := Host.gemmCodes32
+  let par : GemmCodes Float32 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
   [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
    { par with packParPct := Tuning.never },
    { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
    { par with packParPct := 0, rowBlockPar := Tuning.never, packParFloor := 1, packParTeam := 7 }]
 
 /-- The same at `Float64`. -/
-def regimes64 : List (TileCodes Float64) :=
-  let L := Host.tiles64
-  let par : TileCodes Float64 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
+def regimes64 : List (GemmCodes Float64) :=
+  let L := Host.gemmCodes64
+  let par : GemmCodes Float64 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
   [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
    { par with packParPct := Tuning.never },
    { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
@@ -107,24 +107,24 @@ def regimes64 : List (TileCodes Float64) :=
 /-- The product of `tiledAuto` in the regime `i` of `regimes32` / `regimes64` (`f32`), hashed. -/
 @[noinline] def autoHash (f32 : Bool) (i I J K : Nat) : UInt64 :=
   if f32 then
-    match Host.tiles32.pick I J with
-    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.tiles32) T I J K 1.25 (buf32 (I * K) 1)
+    match Host.gemmCodes32.pick I J with
+    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.gemmCodes32) T I J K 1.25 (buf32 (I * K) 1)
         (buf32 (K * J) 2))
     | none => 0
   else
-    match Host.tiles64.pick I J with
-    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.tiles64) T I J K 1.25 (buf64 (I * K) 1)
+    match Host.gemmCodes64.pick I J with
+    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.gemmCodes64) T I J K 1.25 (buf64 (I * K) 1)
         (buf64 (K * J) 2))
     | none => 0
 
 /-- The hash of the unpacked tiles on the calling thread (the reference of `autoHash`). -/
 @[noinline] def refHash (f32 : Bool) (I J K : Nat) : UInt64 :=
   if f32 then
-    match Host.tiles32.pick I J with
+    match Host.gemmCodes32.pick I J with
     | some T => hash32 (Host.Ops.tiledC T I J K 1.25 (buf32 (I * K) 1) (buf32 (K * J) 2) 1)
     | none => 0
   else
-    match Host.tiles64.pick I J with
+    match Host.gemmCodes64.pick I J with
     | some T => hash64 (Host.Ops.tiledC T I J K 1.25 (buf64 (I * K) 1) (buf64 (K * J) 2) 1)
     | none => 0
 
@@ -132,8 +132,8 @@ def regimes64 : List (TileCodes Float64) :=
 than one thread in the process; a parallel product packs `B` from its footprint against the L3 cache (8 MiB when
 unknown). -/
 def decisionsOK : Bool :=
-  let L : TileCodes Float32 :=
-    { Host.tiles32 with
+  let L : GemmCodes Float32 :=
+    { Host.gemmCodes32 with
       parFloor := 1000
       parTeam := Tuning.ParMax.cores.word
       cap := 16
@@ -223,25 +223,25 @@ public def child (mode : String) : IO Unit := do
         while !(← stop.get) do h := mixHash h (load i)
         return h)
     -- the data of a task depend on it (its seed), so that no task's product is a constant computed once
-    let got ← together 8 fun i => if i % 2 == 0 then tiles32 288 288 288 Tuning.ParMax.cores.word (i + 1)
-      else tiles64 288 288 288 Tuning.ParMax.cores.word (i + 1)
+    let got ← together 8 fun i => if i % 2 == 0 then gemmCodes32 288 288 288 Tuning.ParMax.cores.word (i + 1)
+      else gemmCodes64 288 288 288 Tuning.ParMax.cores.word (i + 1)
     stop.set true
     for t in loaders do discard <| IO.wait t
     let ok := (List.range 8).all fun i =>
-      got[i]! == (if i % 2 == 0 then tiles32 288 288 288 1 (i + 1) else tiles64 288 288 288 1 (i + 1))
+      got[i]! == (if i % 2 == 0 then gemmCodes32 288 288 288 1 (i + 1) else gemmCodes64 288 288 288 1 (i + 1))
     IO.println s!"race {if ok then "equal" else "DIFFER"} workers {← (Par.workers : BaseIO UInt32)}"
   | "nest" =>
     for k in [8, 32] do
       let t0 ← IO.monoMsNow
-      let got ← together k fun i => tiles32 512 512 512 Tuning.ParMax.cores.word (i % 4 + 1)
+      let got ← together k fun i => gemmCodes32 512 512 512 Tuning.ParMax.cores.word (i % 4 + 1)
       let t1 ← IO.monoMsNow
-      let want := (List.range 4).toArray.map fun j => tiles32 512 512 512 1 (j + 1)
+      let want := (List.range 4).toArray.map fun j => gemmCodes32 512 512 512 1 (j + 1)
       let ok := (List.range k).all fun i => got[i]! == want[i % 4]!
       IO.println s!"nest {k} tasks {if ok then "equal" else "DIFFER"} {t1 - t0} ms"
   | "capped" =>
     -- a table of a 32-thread machine (the team words `32` and `all`) on the CPUs this process may use
     let ok := [32, Tuning.ParMax.all.word, Tuning.ParMax.cores.word].all fun t =>
-      tiles32 288 300 200 t == tiles32 288 300 200 1 && tiles64 288 300 200 t == tiles64 288 300 200 1
+      gemmCodes32 288 300 200 t == gemmCodes32 288 300 200 1 && gemmCodes64 288 300 200 t == gemmCodes64 288 300 200 1
     IO.println s!"capped {if ok then "equal" else "DIFFER"} threads {← (Par.threads : BaseIO UInt32)} \
       workers {← (Par.workers : BaseIO UInt32)}"
   | m => throw <| IO.userError s!"Par.child: no mode {m}"
@@ -262,11 +262,11 @@ public def run : IO Unit := do
   -- 1. every team, in this process
   for n in sizes do
     for (I, J, K) in shapes n do
-      let r64 := tiles64 I J K 1
-      let r32 := tiles32 I J K 1
+      let r64 := gemmCodes64 I J K 1
+      let r32 := gemmCodes32 I J K 1
       for t in teams.drop 1 do
-        if tiles64 I J K t != r64 then bad := bad.push s!"Float64 {I}x{J}x{K} team {t}"
-        if tiles32 I J K t != r32 then bad := bad.push s!"Float32 {I}x{J}x{K} team {t}"
+        if gemmCodes64 I J K t != r64 then bad := bad.push s!"Float64 {I}x{J}x{K} team {t}"
+        if gemmCodes32 I J K t != r32 then bad := bad.push s!"Float32 {I}x{J}x{K} team {t}"
   -- the regimes of `tiledAuto` (serial or parallel, packed or not, any blocks): the bits of the unpacked tiles
   unless decisionsOK do bad := bad.push "the decisions of the regimes"
   for n in [100, 288] do

@@ -10,16 +10,16 @@ Diamond tests for the tensor algebra of the float scalars.
 
 The instances `TensorRingOps (Buffer Float64) Float64` and `TensorRingOps (Buffer Float32) Float32` are the
 dispatch `KernelLang.Host.tensorRingOpsAuto64`, `tensorRingOpsAuto32` between the generic loops and the compiled
-kernels (`NumLean/Kernel/Host/Auto.lean`). The dispatch is declared above the kernel language in the import order,
-and the generic instance `instTensorRingOpsOfArrayType` (low priority) applies at the floats in every module
-below it. The two are not equal (the compiled kernels fuse and reorder), so a module below that resolved the
-class at a float by instance search would use another structure than its importers. Here:
+kernels (`NumLean/Kernel/Host/Auto.lean`). They are the only instances at the floats: the generic loops `instTensorRingOpsOfArrayType` are a definition,
+not an instance, so a module below the dispatch in the import order finds no instance (an error), never another
+structure. The dispatch and the generic loops are not equal (the compiled kernels fuse and reorder), so a
+declaration of the library must not name the generic structure at a float either. Here:
 
 * the instance found by instance search, the parent of `RealModelOps`, and the structure that the rounding
   instance `LawfulRoundingTensorRingOps` is about are one structure, at `with_reducible_and_instances rfl`, for
   both scalars;
-* no declaration of the library, in its type or in its value, contains the generic instance at `Buffer Float64`
-  or `Buffer Float32` (a scan of the environment). A file that names the generic instance at a float on purpose
+* no declaration of the library, in its type or in its value, contains the generic structure at `Buffer Float64`
+  or `Buffer Float32` (a scan of the environment). A file that names the generic structure at a float on purpose
   (to test the generic loops) is a test or a benchmark, not a module of `NumLean/`;
 * for the complex scalars the instance is the generic one under a name, the same in every module, and the model
   takes it.

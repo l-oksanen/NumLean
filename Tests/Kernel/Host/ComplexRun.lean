@@ -357,9 +357,9 @@ or more entries on several threads (the team of all the cores; capped at run tim
 def parCx {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] (L : Host.CxCodes R) : Host.CxCodes R :=
   { L with
-    parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64
+    sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 }
     strips := L.strips.map fun S => { S with parFloor := 1, parTeam := Host.Tuning.ParMax.cores.word }
-    vstrips := L.vstrips.map fun S => { S with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 } }
+    vstrips := L.vstrips.map fun S => { S with sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 } } }
 
 /-- The compiled complex kernels, the compiled structures against the interpreter and against the instances of
 the host. -/

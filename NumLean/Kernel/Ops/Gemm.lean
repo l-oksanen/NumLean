@@ -40,7 +40,7 @@ the compiled code per kernel object, so a launch uses the same object every time
 * else the aligned loads (`al = true`) when `K` and `J` are multiples of `4`;
 * else the loads element by element at the edges.
 
-The host runs the same operations by tiles of its own (`Host/GemmFast.lean`, `Host.Lemmas.gemmNewTile_eq`).
+The host runs the same operations by tiles of its own (`Host/Ops/Gemm.lean`, `Host.Lemmas.gemmNewByTiles_eq`).
 
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry of `gemmNew` is
 `alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model; over `ℝ`

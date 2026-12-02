@@ -4,7 +4,7 @@ public import NumLean.Interface.Host.Float
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Tuning.Built
-public import NumLean.Kernel.Host.Par
+public import NumLean.Kernel.Host.Extern.Par
 public import NumLean.Kernel.Ops.ScatterAdd
 
 /-!
@@ -33,7 +33,7 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   `Host.tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64`: the structures. They are **the
   code** of the instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64`
   (`Interface/Host/Float.lean`, the generic instance under a name), attached by `@[csimp]`
-  (`Kernel/Host/Code.lean`), as for the tensor algebra of the complex scalars: the instance stays below the
+  (`Kernel/Host/CsimpSwaps.lean`), as for the tensor algebra of the complex scalars: the instance stays below the
   kernel language, where every module sees the same one.
 
 There are no theorems here.
@@ -57,7 +57,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))
     (hA : ScatterAdd.ok A = true) (team : Nat := 1) : R^[m] :=
-  F.runInPlaceS (scatterGrid A).dims.length
+  F.runInPlaceStoreKernel (scatterGrid A).dims.length
     (Env.ofList (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
     (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid A) .here
     (by
@@ -108,7 +108,7 @@ the compiled launch through `F` otherwise, on that team. Equal to the generic lo
   else scatterAddLarge F src srcMap dst dstMap team
 
 /-- **The ordered scatter-add of `Float32` on `Buffer Float32`**: `scatterAddAuto` with the compiled members of
-`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Kernel/Host/Code.lean`). -/
+`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat32` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto scatterRedN.host32 (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap fun work =>
@@ -116,7 +116,7 @@ the compiled launch through `F` otherwise, on that team. Equal to the generic lo
         (Tuning.current.f32.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
 
 /-- **The ordered scatter-add of `Float64` on `Buffer Float64`**: `scatterAddAuto` with the compiled members of
-`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Kernel/Host/Code.lean`). -/
+`scatterRedN`. The code of the instance `instTensorScatterAddOpsBufferFloat64` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64 where
   tensorScatterAdd src srcMap dst dstMap :=
     scatterAddAuto scatterRedN.host64 (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap fun work =>

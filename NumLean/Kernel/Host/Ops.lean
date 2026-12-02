@@ -14,10 +14,10 @@ public import NumLean.Kernel.Ops.Update
 the host launches through a layout (`Host.codes32`, `Host.codes64` in `Host/Lib.lean` are the two values).
 
 An operation of `Ops/` is written with the launches of `KernelOps`. **Its compiled form is its text with every
-launch replaced by the compiled launch** of `Host/Front.lean`, and takes the codes `L : Host.LibCodes R`. The
+launch replaced by the compiled launch** of `Host/Compiled/Kernels.lean`, and takes the codes `L : Host.LibCodes R`. The
 forms here are the ones that `Host.tensorRingOps` (`Host/Ring.lean`) reaches, directly or as the fallback of a
-launch on the operands (`Host/Direct.lean`), of the matrix-vector product (`Host/GemvMat.lean`) and of the
-products by tiles (`Host/GemmFast.lean`):
+launch on the operands (`Host/Ops/Direct.lean`), of the matrix-vector product (`Host/Ops/Gemv.lean`) and of the
+products by tiles (`Host/Ops/Gemm.lean`):
 
 | `Ops/` | compiled form |
 |---|---|
@@ -28,9 +28,6 @@ products by tiles (`Host/GemmFast.lean`):
 | `Ops.scatterOp` | `Host.Ops.scatterOp op F` |
 | `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
-
-(The lane reductions, the register-blocked and sliced matrix products and the gathered `axpySelf` were compiled
-here too; they were measured slower than the forms on the instance path and retired.)
 
 **The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
@@ -69,7 +66,7 @@ layouts. -/
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
     (team : Nat := 1) : R^[m] :=
-  F.runInPlaceS g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
+  F.runInPlaceStoreKernel g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
@@ -110,7 +107,7 @@ of one axis. -/
 @[specialize] def gatherWith (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (d : List Nat)
     (_hd : d = Layout.dims1 xmap) (l : List Int) (_hl : (fun j => l.getD j 0) = Layout.ints1 xmap) :
     R^[shape.numel] :=
-  L.gatherN.runE d.length (Env.ofList l _) (AnyBuf.ofTensor xs, ()) (Fin shape.numel) (L.team shape.numel)
+  L.gatherN.runElemKernel d.length (Env.ofList l _) (AnyBuf.ofTensor xs, ()) (Fin shape.numel) (L.team shape.numel)
 
 /-- `Layout.gather` with the compiled launch: **the entries a layout selects, as a fresh row-major tensor**. -/
 @[specialize] def gather (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[shape.numel] :=
@@ -130,7 +127,7 @@ of one axis. -/
 @[specialize] def scalWith (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
     (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
-  L.scalN.runInPlaceS g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
+  L.scalN.runInPlaceStoreKernel g.dims.length (a, Env.ofList l _) (AnyBuf.ofTensor xs, ()) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
@@ -168,7 +165,7 @@ once, and not at all for a shape of one axis. -/
     (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (g : Grid)
     (hg : g = Layout.grid1 cmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 cmap) (team : Nat := 1) :
     R^[cn] :=
-  F.runInPlaceS g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
+  F.runInPlaceStoreKernel g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
@@ -216,7 +213,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 @[specialize] def gerWith (L : LibCodes R) {an : Nat} (alpha : R) (gx : R^[rows.numel]) (gy : R^[cols.numel]) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) (g : Grid) (hg : g = Layout.grid1 amap)
     (l : List Int) (hl : (fun j => l.getD j 0) = gerInts amap) : R^[an] :=
-  L.gerN.runInPlaceS g.dims.length (alpha, Env.ofList l _)
+  L.gerN.runInPlaceStoreKernel g.dims.length (alpha, Env.ofList l _)
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, (AnyBuf.ofTensor gy, ()))) g .here
     (by
       subst hg

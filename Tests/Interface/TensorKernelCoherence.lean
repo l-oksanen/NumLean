@@ -4,7 +4,7 @@ public import NumLean
 public meta import NumLean
 
 /-! The instances of `TensorKernelOps` found at the scalars: at `Float64`/`Float32` the instances of the host with
-the compiled folds of the maximum (`Kernel/Host/MapMax.lean`), and the generic instance at `ℝ`. The models (`RealModelOps`) do not carry the
+the compiled folds of the maximum (`Kernel/Host/Ops/MapMax.lean`), and the generic instance at `ℝ`. The models (`RealModelOps`) do not carry the
 element-wise kernels: a generic `[RealModelOps R Rs]` does not give `TensorKernelOps Rs R`. -/
 
 open NumLean

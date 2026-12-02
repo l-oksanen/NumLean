@@ -4,15 +4,15 @@ public import NumLean.Kernel.Complex.Lib
 public meta import NumLean.Kernel.Complex.Lib
 public import NumLean.Kernel.Complex.Lib.Dense
 public meta import NumLean.Kernel.Complex.Lib.Dense
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 
 /-!
 # The complex kernels of the library, compiled on the host
 
 `@[kernel_extern]` on every kernel that an operation of `NumLean/Kernel/Complex/Ops.lean` and
 `Complex/Ops/Products.lean` launches: kernels on buffers of `real[2]`, compiled at `Float32` (for `Complex32`)
-and at `Float64` (for `Complex64`). Each gets `X.host32` and `X.host64` (`Host/Attr.lean`).
+and at `Float64` (for `Complex64`). Each gets `X.host32` and `X.host64` (`Host/Extern/Attr.lean`).
 
 | kernel | launched by | compiled |
 |---|---|---|

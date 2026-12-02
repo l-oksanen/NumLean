@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Lib.Update
 public meta import NumLean.Kernel.Lib.Update
 public import NumLean.Kernel.Lib.Update.Layout
@@ -11,7 +11,7 @@ public meta import NumLean.Kernel.Lib.Update.Layout
 # The update kernels of the library, compiled on the host
 
 `@[kernel_extern]` on the store kernels that the operations of `NumLean/Kernel/Ops/` launch in place. Each gets
-`X.host32` and `X.host64` (`Host/Attr.lean`).
+`X.host32` and `X.host64` (`Host/Extern/Attr.lean`).
 
 | kernel | launched by | compiled |
 |---|---|---|

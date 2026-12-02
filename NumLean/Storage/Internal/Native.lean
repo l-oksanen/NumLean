@@ -158,18 +158,27 @@ conversion round-trips. -/
 
 /-! ### `UInt16` -/
 
+/-- The `UInt16` in the 2 bytes of `bs` at `off`: logically the little-endian number `readLE`. Trusted: its compiled
+code is one unaligned `memcpy`, the same number on a little-endian machine; `off` is a small scalar because
+`off + 2 ≤ bs.size`. -/
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 2); v_; })"]
 def readUInt16 (bs : @& ByteArray) (off : @& Nat) (h : off + 2 ≤ bs.size) : UInt16 :=
   UInt16.ofNat (readLE bs off 2 h)
 
+/-- `bs` with `x` in the 2 bytes at `off`, little-endian: logically `writeLE`. Trusted: its compiled code is one
+`memcpy` into the array (copied first when it is shared), the same bytes on a little-endian machine. -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint16_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
 def writeUInt16 (bs : ByteArray) (off : @& Nat) (x : UInt16) (h : off + 2 ≤ bs.size) : ByteArray :=
   writeLE bs off 2 (x.toNat) h
 
+/-- `readUInt16` at a `USize` byte offset: logically `readUInt16` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `readUInt16`). -/
 @[extern c inline "({ uint16_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 2); v_; })"]
 def ureadUInt16 (bs : @& ByteArray) (off : USize) (h : off.toNat + 2 ≤ bs.size) : UInt16 :=
   readUInt16 bs off.toNat h
 
+/-- `writeUInt16` at a `USize` byte offset: logically `writeUInt16` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `writeUInt16`). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint16_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 2); b_; })"]
 def uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16) (h : off.toNat + 2 ≤ bs.size) :
     ByteArray :=
@@ -177,18 +186,27 @@ def uwriteUInt16 (bs : ByteArray) (off : USize) (x : UInt16) (h : off.toNat + 2 
 
 /-! ### `UInt32` -/
 
+/-- The `UInt32` in the 4 bytes of `bs` at `off`: logically the little-endian number `readLE`. Trusted: its compiled
+code is one unaligned `memcpy`, the same number on a little-endian machine; `off` is a small scalar because
+`off + 4 ≤ bs.size`. -/
 @[extern c inline "({ uint32_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 4); v_; })"]
 def readUInt32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : UInt32 :=
   UInt32.ofNat (readLE bs off 4 h)
 
+/-- `bs` with `x` in the 4 bytes at `off`, little-endian: logically `writeLE`. Trusted: its compiled code is one
+`memcpy` into the array (copied first when it is shared), the same bytes on a little-endian machine. -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint32_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def writeUInt32 (bs : ByteArray) (off : @& Nat) (x : UInt32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toNat) h
 
+/-- `readUInt32` at a `USize` byte offset: logically `readUInt32` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `readUInt32`). -/
 @[extern c inline "({ uint32_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 4); v_; })"]
 def ureadUInt32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : UInt32 :=
   readUInt32 bs off.toNat h
 
+/-- `writeUInt32` at a `USize` byte offset: logically `writeUInt32` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `writeUInt32`). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint32_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
@@ -196,18 +214,27 @@ def uwriteUInt32 (bs : ByteArray) (off : USize) (x : UInt32) (h : off.toNat + 4 
 
 /-! ### `UInt64` -/
 
+/-- The `UInt64` in the 8 bytes of `bs` at `off`: logically the little-endian number `readLE`. Trusted: its compiled
+code is one unaligned `memcpy`, the same number on a little-endian machine; `off` is a small scalar because
+`off + 8 ≤ bs.size`. -/
 @[extern c inline "({ uint64_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 8); v_; })"]
 def readUInt64 (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : UInt64 :=
   UInt64.ofNat (readLE bs off 8 h)
 
+/-- `bs` with `x` in the 8 bytes at `off`, little-endian: logically `writeLE`. Trusted: its compiled code is one
+`memcpy` into the array (copied first when it is shared), the same bytes on a little-endian machine. -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); uint64_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def writeUInt64 (bs : ByteArray) (off : @& Nat) (x : UInt64) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toNat) h
 
+/-- `readUInt64` at a `USize` byte offset: logically `readUInt64` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `readUInt64`). -/
 @[extern c inline "({ uint64_t v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 8); v_; })"]
 def ureadUInt64 (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : UInt64 :=
   readUInt64 bs off.toNat h
 
+/-- `writeUInt64` at a `USize` byte offset: logically `writeUInt64` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `writeUInt64`). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); uint64_t v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def uwriteUInt64 (bs : ByteArray) (off : USize) (x : UInt64) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=
@@ -231,18 +258,28 @@ bound by their writes (measured: `Tensor.set` of `Float` +15 %, of `Complex64` +
 
 /-! ### `Float32` -/
 
+/-- The `Float32` in the 4 bytes of `bs` at `off`: logically `ofBits` of the little-endian number `readLE`. Trusted:
+its compiled code is one unaligned `memcpy` of the value, which is core's run-time `ofBits` on a little-endian
+machine; `off` is a small scalar because `off + 4 ≤ bs.size`. -/
 @[extern c inline "({ float v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 4); v_; })"]
 def readFloat32 (bs : @& ByteArray) (off : @& Nat) (h : off + 4 ≤ bs.size) : Float32 :=
   Float32.ofBits (UInt32.ofNat (readLE bs off 4 h))
 
+/-- `bs` with `x` in the 4 bytes at `off`: logically `writeLE` of `x.toBits`. Trusted: its compiled code is one
+`memcpy` of the value into the array (copied first when it is shared), on a little-endian machine. It differs
+from the logic for a `NaN` whose bits are not the canonical ones ("The bytes of a `NaN`" above). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); float v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def writeFloat32 (bs : ByteArray) (off : @& Nat) (x : Float32) (h : off + 4 ≤ bs.size) : ByteArray :=
   writeLE bs off 4 (x.toBits.toNat) h
 
+/-- `readFloat32` at a `USize` byte offset: logically `readFloat32` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `readFloat32`). -/
 @[extern c inline "({ float v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 4); v_; })"]
 def ureadFloat32 (bs : @& ByteArray) (off : USize) (h : off.toNat + 4 ≤ bs.size) : Float32 :=
   readFloat32 bs off.toNat h
 
+/-- `writeFloat32` at a `USize` byte offset: logically `writeFloat32` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `writeFloat32`). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); float v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 4); b_; })"]
 def uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32) (h : off.toNat + 4 ≤ bs.size) :
     ByteArray :=
@@ -250,18 +287,28 @@ def uwriteFloat32 (bs : ByteArray) (off : USize) (x : Float32) (h : off.toNat + 
 
 /-! ### `Float` -/
 
+/-- The `Float` in the 8 bytes of `bs` at `off`: logically `ofBits` of the little-endian number `readLE`. Trusted:
+its compiled code is one unaligned `memcpy` of the value, which is core's run-time `ofBits` on a little-endian
+machine; `off` is a small scalar because `off + 8 ≤ bs.size`. -/
 @[extern c inline "({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + lean_unbox(#2), 8); v_; })"]
 def readFloat (bs : @& ByteArray) (off : @& Nat) (h : off + 8 ≤ bs.size) : Float :=
   Float.ofBits (UInt64.ofNat (readLE bs off 8 h))
 
+/-- `bs` with `x` in the 8 bytes at `off`: logically `writeLE` of `x.toBits`. Trusted: its compiled code is one
+`memcpy` of the value into the array (copied first when it is shared), on a little-endian machine. It differs
+from the logic for a `NaN` whose bits are not the canonical ones ("The bytes of a `NaN`" above). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = lean_unbox(#2); double v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def writeFloat (bs : ByteArray) (off : @& Nat) (x : Float) (h : off + 8 ≤ bs.size) : ByteArray :=
   writeLE bs off 8 (x.toBits.toNat) h
 
+/-- `readFloat` at a `USize` byte offset: logically `readFloat` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `readFloat`). -/
 @[extern c inline "({ double v_; __builtin_memcpy(&v_, lean_sarray_cptr(#1) + (#2), 8); v_; })"]
 def ureadFloat (bs : @& ByteArray) (off : USize) (h : off.toNat + 8 ≤ bs.size) : Float :=
   readFloat bs off.toNat h
 
+/-- `writeFloat` at a `USize` byte offset: logically `writeFloat` at `off.toNat`. Trusted: its compiled code is the
+same `memcpy` on the unboxed offset (see `writeFloat`). -/
 @[extern c inline "({ lean_object* b_ = (#1); size_t o_ = (#2); double v_ = (#3); b_ = lean_sarray_ensure_exclusive(b_); __builtin_memcpy(lean_sarray_cptr(b_) + o_, &v_, 8); b_; })"]
 def uwriteFloat (bs : ByteArray) (off : USize) (x : Float) (h : off.toNat + 8 ≤ bs.size) :
     ByteArray :=

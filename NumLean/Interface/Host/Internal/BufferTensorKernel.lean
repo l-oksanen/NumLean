@@ -11,11 +11,11 @@ public import NumLean.Interface.Host.TensorKernel
 /-!
 # `TensorKernelOps (Buffer K) K`
 
-The generic instance `instTensorKernelOpsOfArrayType` (`NumLean/Interface/Host/Internal/TensorKernel.lean`)
-already serves `Buffer K`; this module adds a `Buffer`-specific instance on top of it, at default
-priority so that it wins over the generic instance (`priority := low`).
+The generic structure `instTensorKernelOpsOfArrayType` (`NumLean/Interface/Host/Internal/TensorKernel.lean`)
+serves any storage; this module has the `Buffer`-specific one. Neither is an instance: a storage and a scalar
+declare theirs (`Interface/Host/TensorKernel.lean`, `Interface/Host/BufferTensorKernel.lean`).
 
-The two instances have the same logical definitions: `Buffer.tensorMap` and `Buffer.tensorZip` are
+The two structures have the same logical definitions: `Buffer.tensorMap` and `Buffer.tensorZip` are
 `ArrayType.tensorMap` and `ArrayType.tensorZip` (equal by `rfl`), and the reductions are the generic
 ones. They differ at run time only. When the layout covers the whole storage contiguously
 (`layoutCount r shape == n.toUSize`, `layoutContiguous r shape xmap.stride`, offset `0`: the walk

@@ -34,37 +34,40 @@ declared in a file of `Interface/Host/` (named below) as a one-line call to its 
 * `ArrayType (Buffer K) K` for every `ByteRepr K`: `Host/Buffer.lean`; every method is a direct
   `Buffer` function, `copyRange` is a `memcpy` (`Storage/Buffer/Ops.lean`).
 
-**Generic instances** for every `ArrayType Ks K` (all of them `low` priority, so that a
-storage-specific instance wins). They run the strided walks of `Internal/LayoutWalk.lean`
+**Generic instances** for every `ArrayType Ks K` (`TensorType`, `TensorScatterAddOps`: `low` priority, the named float
+instances unfold to them; the generic `TensorRingOps` and `TensorKernelOps` are definitions, not instances). They run the strided walks of `Internal/LayoutWalk.lean`
 (`Tensor.walk1`/`walk2`/`walk3`, `layoutCount`, `layoutContiguous`) on the packed payload:
 * `TensorType Ks`: `Host/TensorType.lean`, with the loops in `Internal/StridedTensorType.lean`.
   `copyGather` is not one of them: it is the gather dispatch `Tensor.Internal.gatherBlocks`
   (`Tensor/Internal/Gather/Dispatch.lean`), one match on the storage of the `IndexArray` table and a
   kernel per width, proved equal to its formula (no trusted code).
-* `TensorRingOps Ks K` (`[RingOps K] [Star K]`): `Host/TensorAlgebra.lean`, loops in
+* `TensorRingOps Ks K` (`[RingOps K] [Star K]`): the definition `instTensorRingOpsOfArrayType` and the
+  instances of `ℝ` and `ℂ` on `Array` storage, `Host/TensorAlgebra.lean`, loops in
   `Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance is at `Array` storage only.
 * `TensorScatterAddOps Ks K`: `Host/TensorScatter.lean`; the lawful instance is at `Array` only,
   because the float accumulation order is observable.
-* `TensorKernelOps Ks K` and `ComplexTensorKernelOps Ks K` with their lawful instances:
-  `Host/TensorKernel.lean`, loops in `Internal/StridedTensorKernel.lean`.
+* `TensorKernelOps Ks K` (the definition `instTensorKernelOpsOfArrayType` and the instance of `Array K`) and
+  `ComplexTensorKernelOps Ks K`, with their lawful instances: `Host/TensorKernel.lean`, loops in
+  `Internal/StridedTensorKernel.lean`.
 
 **Storage-specific instances**:
-* `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, default
-  priority over the generic one: a map or zip over a contiguous layout is `Buffer.mapInPlace` /
-  `Buffer.zipWithInPlace`.
+* `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, a definition
+  (`instTensorKernelOpsBuffer`): a map or zip over a contiguous layout is `Buffer.mapInPlace` /
+  `Buffer.zipWithInPlace`. The instances of `Buffer Float32` and `Buffer Float64` are declared with it in
+  `Kernel/Host/Ops/MapMax.lean`.
 * `TensorRingOps (Buffer K) K` of the complex floats, `TensorType (Buffer K)` of the real floats and
-  `TensorScatterAddOps (Buffer K) K` of the four float scalars: `Host/Float.lean`; each is the generic instance
-  under a name of its own, at default priority. The code that runs for them is the dispatch between the generic
-  loops and the compiled kernels of the kernel language, attached by `@[csimp]` in `Kernel/Host/Code.lean`.
+  `TensorScatterAddOps (Buffer K) K` of the four float scalars: `Host/Float.lean`; each is the generic structure
+  under a name of its own. The code that runs for them is the dispatch between the generic
+  loops and the compiled kernels of the kernel language, attached by `@[csimp]` in `Kernel/Host/CsimpSwaps.lean`.
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
   `Internal/Complex64/RealAction.lean`, the generic loops under names of their own. The code that runs for
   `realScal` and `realAxpy` is the dispatch between NumLean's loops and the compiled kernels of the kernel language
-  (`Kernel/Host/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/Code.lean`).
+  (`Kernel/Host/Ops/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/CsimpSwaps.lean`).
 
 The tensor algebra of the real float scalars, `TensorRingOps (Buffer Float64) Float64` and
 `TensorRingOps (Buffer Float32) Float32`, is not declared here: it is the dispatch
 `KernelLang.Host.tensorRingOpsAuto64`, `tensorRingOpsAuto32` (`Kernel/Host/Auto.lean`), which is above this folder
-in the import order. A module that imports only this folder sees the generic instance at the floats.
+in the import order. A module that imports only this folder has no instance of it at the real floats.
 
 The laws of the host instances against floating-point rounding are in `Rounding/ScalarInstances.lean`
 (`LawfulRoundingROps`, `LawfulRoundingRCOps`) and `Rounding/Instances.lean` (the `LawfulRounding…` tensor

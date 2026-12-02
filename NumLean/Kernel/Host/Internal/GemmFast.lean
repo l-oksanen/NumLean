@@ -1,12 +1,12 @@
 module
 
 public import NumLean.Index.IndexType
-public import NumLean.Kernel.Host.GemmFast
+public import NumLean.Kernel.Host.Ops.Gemm
 
 /-!
 # The fast matrix product on the host: the arithmetic of the positions
 
-Two facts about the row-major position of a pair of indices, for the proofs of `Host/GemmFastLemmas.lean`:
+Two facts about the row-major position of a pair of indices, for the proofs of `Host/Ops/GemmLemmas.lean`:
 `Host.Internal.val_pair_of_fromFin` (the position of the pair that `IndexType.fromFin` gives) and
 `Host.Internal.div_mod_of_pair` (the quotients and the remainder of the position `i * J + j`).
 -/

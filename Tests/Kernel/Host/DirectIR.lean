@@ -9,7 +9,7 @@ public meta import NumLean.Kernel.Host.Lib.Update
 # The code of a launch on the operands themselves
 
 Checks on the Lean IR (`NumLean/Meta/CodegenCheck.lean`) of the launches `X.launch<p>`, `X.launchIn<p>` that
-`@[kernel_extern]` writes (`NumLean/Kernel/Host/Attr.lean`), at `Float64`: `directScal` and `directAxpy` (a launch
+`@[kernel_extern]` writes (`NumLean/Kernel/Host/Extern/Attr.lean`), at `Float64`: `directScal` and `directAxpy` (a launch
 in place on scalars, integers and tensors) **build no object (no tuple, no list), no closure, call no allocating
 function and box no float**. What the preset `assertHotPath` forbids and they do, allowed by name: the arithmetic
 on natural numbers and integers of the straight-line test of the launch (exact). They do not interpret the plan

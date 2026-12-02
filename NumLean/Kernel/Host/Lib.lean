@@ -12,7 +12,7 @@ public import NumLean.Kernel.Host.Lib.GerRows
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.Update
 public import NumLean.Kernel.Host.Tuning.Built
-public import NumLean.Kernel.Host.Par
+public import NumLean.Kernel.Host.Extern.Par
 
 /-!
 # The kernels of the library, compiled on the host, and the tables of their code
@@ -35,7 +35,7 @@ standard error). The `@[kernel_extern]` tags are in the files of `Host/Lib/`:
 
 **The tables of the compiled code** (the structures of `Host/Codes.lean`) at the two scalars are here:
 `Host.codes32`, `codes64` (`LibCodes`), `chunkCodes32`, `…64`, `matCodes32`, `…64`, `gerCodes32`, `…64`,
-`tiles32`, `tiles64` (`TileCodes`: the tiles for a CPU with AVX-512 and for 256-bit vectors), `xcodes32`, `…64`,
+`gemmCodes32`, `gemmCodes64` (`GemmCodes`: the tiles for a CPU with AVX-512 and for 256-bit vectors), `realCodes32`, `…64` (`RealCodes`: all of them),
 `cxCodes32`, `…64`. A compiled operation over a table at `Float64` is the operation of `Ops/` at `Float64`, compiled
 (`Host.Ops.axpy Host.codes64 …` is `Ops.axpy`).
 
@@ -57,9 +57,7 @@ def codes32 : LibCodes Float32 where
   scalS := scalS.host32
   gatherN := gatherN.host32
   gemmBatch := gemmBatch.host32
-  parPer := (Tuning.current.f32.schedOf .axpy .fast).memory.floor
-  parTeam := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f32.schedOf .axpy .fast).memory.floor, max := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word, cap := (Par.cap ()).toNat }
 
 /-- **The compiled code of the kernels of the library at `Float64`.** -/
 def codes64 : LibCodes Float64 where
@@ -72,9 +70,7 @@ def codes64 : LibCodes Float64 where
   scalS := scalS.host64
   gatherN := gatherN.host64
   gemmBatch := gemmBatch.host64
-  parPer := (Tuning.current.f64.schedOf .axpy .fast).memory.floor
-  parTeam := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f64.schedOf .axpy .fast).memory.floor, max := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word, cap := (Par.cap ()).toNat }
 
 /-- **The compiled code of the reductions for the host at `Float32`.** -/
 def chunkCodes32 : ChunkCodes Float32 where
@@ -95,9 +91,7 @@ def matCodes32 : MatCodes Float32 where
   gemvMatSet4 := gemvMatSet4.host32
   gemvMatSet4Narrow := gemvMatSet4Narrow.host32
   col := gemvCol32.host32
-  parPer := (Tuning.current.f32.schedOf .gemv .fast).memory.floor
-  parTeam := (Tuning.current.f32.schedOf .gemv .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f32.schedOf .gemv .fast).memory.floor, max := (Tuning.current.f32.schedOf .gemv .fast).memory.max.word, cap := (Par.cap ()).toNat }
 
 /-- **The compiled code of the rows of a matrix at `Float64`.** -/
 def matCodes64 : MatCodes Float64 where
@@ -106,9 +100,7 @@ def matCodes64 : MatCodes Float64 where
   gemvMatSet4 := gemvMatSet4.host64
   gemvMatSet4Narrow := gemvMatSet4Narrow.host64
   col := gemvCol32.host64
-  parPer := (Tuning.current.f64.schedOf .gemv .fast).memory.floor
-  parTeam := (Tuning.current.f64.schedOf .gemv .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f64.schedOf .gemv .fast).memory.floor, max := (Tuning.current.f64.schedOf .gemv .fast).memory.max.word, cap := (Par.cap ()).toNat }
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix at `Float32`.** -/
 def gerCodes32 : GerCodes Float32 where
@@ -124,8 +116,8 @@ def gerCodes64 : GerCodes Float64 where
 AVX-512, of `6 x 16` otherwise; the launches on several threads from the work of the schedules `gemm fast` (the
 tiles) and `gemmPack fast` (the panels); `B` packed into panels from the work of the tuning entry `gemmPack` in the
 serial regime, from the footprint `gemmPackPar` (percent of the L3 cache of a domain of this machine,
-`Host.Par.l3Bytes`) in the parallel regime (`Host.Tuning.current`, `Host.TileCodes.parallel`). -/
-def tiles32 : TileCodes Float32 where
+`Host.Par.l3Bytes`) in the parallel regime (`Host.Tuning.current`, `Host.GemmCodes.parallel`). -/
+def gemmCodes32 : GemmCodes Float32 where
   wide := gemmTileC8x48.cpu ()
   big :=
     { tm := 8, tn := 48, tm_pos := by decide, tn_pos := by decide
@@ -157,8 +149,8 @@ def tiles32 : TileCodes Float32 where
   l3 := (Par.l3Bytes ()).toNat
 
 /-- **The compiled code of the fast matrix product at `Float64`**: tiles of `8 x 24` and `4 x 8` for a CPU with
-AVX-512, of `6 x 8` otherwise; the schedules and the packing as for `Float32` (`Host.tiles32`). -/
-def tiles64 : TileCodes Float64 where
+AVX-512, of `6 x 8` otherwise; the schedules and the packing as for `Float32` (`Host.gemmCodes32`). -/
+def gemmCodes64 : GemmCodes Float64 where
   wide := gemmTileC8x24.cpu ()
   big :=
     { tm := 8, tn := 24, tm_pos := by decide, tn_pos := by decide
@@ -189,14 +181,18 @@ def tiles64 : TileCodes Float64 where
   cap := (Par.cap ()).toNat
   l3 := (Par.l3Bytes ()).toNat
 
-/-- **The codes of `Host.XCodes` at `Float32`.** -/
-def xcodes32 : XCodes Float32 where
+/-- **The compiled code of `Float32`**: every table of the tensor algebra. -/
+def realCodes32 : RealCodes Float32 where
+  gemm := gemmCodes32
+  chunk := chunkCodes32
   axpySelfN := axpySelfN.host32
   ger := gerCodes32
   mat := matCodes32
 
-/-- **The codes of `Host.XCodes` at `Float64`.** -/
-def xcodes64 : XCodes Float64 where
+/-- **The compiled code of `Float64`**: every table of the tensor algebra. -/
+def realCodes64 : RealCodes Float64 where
+  gemm := gemmCodes64
+  chunk := chunkCodes64
   axpySelfN := axpySelfN.host64
   ger := gerCodes64
   mat := matCodes64
@@ -218,9 +214,7 @@ def cxGemvPar64 : Tuning.ParPoint := (Tuning.current.f64.schedOf .gemv .fast).me
 /-- **The compiled code of the complex kernels of the library at `Float32`** (the parts of `Complex32`). -/
 def cxCodes32 : CxCodes Float32 where
   cupdN := cupdN.host32
-  parPer := (Tuning.current.f32.schedOf .axpy .fast).memory.floor / 2
-  parTeam := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f32.schedOf .axpy .fast).memory.floor / 2, max := (Tuning.current.f32.schedOf .axpy .fast).memory.max.word, cap := (Par.cap ()).toNat }
   cgatherN := cgatherN.host32
   couterK := couterK.host32
   cgemvK := cgemvK.host32
@@ -234,14 +228,12 @@ def cxCodes32 : CxCodes Float32 where
        parFloor := cxGemmPar32.floor, parTeam := cxGemmPar32.max.word }]
   vstrips :=
     [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host32, untile := cuntileV.u8.host32,
-       parPer := cxGemvPar32.floor, parTeam := cxGemvPar32.max.word, cap := (Par.cap ()).toNat }]
+       sched := { per := cxGemvPar32.floor, max := cxGemvPar32.max.word, cap := (Par.cap ()).toNat } }]
 
 /-- **The compiled code of the complex kernels of the library at `Float64`** (the parts of `Complex64`). -/
 def cxCodes64 : CxCodes Float64 where
   cupdN := cupdN.host64
-  parPer := (Tuning.current.f64.schedOf .axpy .fast).memory.floor / 2
-  parTeam := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word
-  cap := (Par.cap ()).toNat
+  sched := { per := (Tuning.current.f64.schedOf .axpy .fast).memory.floor / 2, max := (Tuning.current.f64.schedOf .axpy .fast).memory.max.word, cap := (Par.cap ()).toNat }
   cgatherN := cgatherN.host64
   couterK := couterK.host64
   cgemvK := cgemvK.host64
@@ -253,6 +245,6 @@ def cxCodes64 : CxCodes Float64 where
        parFloor := cxGemmPar64.floor, parTeam := cxGemmPar64.max.word }]
   vstrips :=
     [{ tm := 8, tm_pos := by decide, strip := cgemvStrip.host64, untile := cuntileV.u8.host64,
-       parPer := cxGemvPar64.floor, parTeam := cxGemvPar64.max.word, cap := (Par.cap ()).toNat }]
+       sched := { per := cxGemvPar64.floor, max := cxGemvPar64.max.word, cap := (Par.cap ()).toNat } }]
 
 end NumLean.KernelLang.Host

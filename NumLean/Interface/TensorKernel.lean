@@ -203,7 +203,7 @@ end TensorKernelOps
 /-! ## Compiled code of a tree: `MapCode₁`, `MapCode₂`
 
 A tree `k` that `compile_map` finds at a call site at a concrete scalar can have compiled code: a backend registers
-it by instance search (`Kernel/Host/Registry.lean`: `@[kernel_extern]` declares `Host.HasFamilyCode` of the kernel
+it by instance search (`Kernel/Host/Compiled/Registry.lean`: `@[kernel_extern]` declares `Host.HasFamilyCode` of the kernel
 of the tree, and the host's instances of `MapCode₁`, `MapCode₂` read it; `map_code` at the call site compiles the
 kernel). `Tensor.map`, `Tensor.zipWith` take a `MapCode₁`, `MapCode₂` filled by `map_code` and run it when it is
 there (`TensorKernelOps.tensorMapCode`, `tensorZipCode`), and the instance of `TensorKernelOps` otherwise. The

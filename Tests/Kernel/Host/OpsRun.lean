@@ -140,7 +140,7 @@ def opsAll (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) : IO Unit := do
 /-- The codes `L` with every element-wise launch of two or more entries on several threads (the team grows to all
 the cores of the process, `Host.teamPer`; capped at run time by `NUMLEAN_THREADS`). -/
 def parAll (L : Host.LibCodes R) : Host.LibCodes R :=
-  { L with parPer := 1, parTeam := Host.Tuning.ParMax.cores.word, cap := 64 }
+  { L with sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 } }
 
 end
 
@@ -192,7 +192,7 @@ def runOps : IO Unit := do
   -- again with every launch of two or more entries on several threads: the same bits
   opsAll T p32 (parAll Host.codes32)
   opsAll T p64 (parAll Host.codes64)
-  opsAll T p64 { Host.codes64 with parPer := 1, parTeam := 3, cap := 64 }
+  opsAll T p64 { Host.codes64 with sched := { per := 1, max := 3, cap := 64 } }
   IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpyRef, scalRef, mulRef, scatterR, scatterAddR, gerGathered) agree with the interpreter bit for bit"
 
 end NumLean.Tests.KernelLang.Host

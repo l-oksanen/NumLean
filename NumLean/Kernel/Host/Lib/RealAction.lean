@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.StoreKernel.Run
@@ -17,8 +17,8 @@ compiled kernels, with `@[kernel_extern]` and a second build for AVX-512:
 * `axpyFlatS`: `y[i] := y[i] + a * x[i]`, **not fused**: the rounding of each entry is the rounding of the logical
   body (`re v + a * re w`), bit for bit.
 
-The launches and the dispatch that runs them for `Complex64.realScal`, `realAxpy` are in `Host/RealAction.lean`.
-There are no theorems here (`Host/RealActionLemmas.lean`).
+The launches and the dispatch that runs them for `Complex64.realScal`, `realAxpy` are in `Host/Ops/RealAction.lean`.
+There are no theorems here (`Host/Ops/RealActionLemmas.lean`).
 -/
 
 @[expose] public section

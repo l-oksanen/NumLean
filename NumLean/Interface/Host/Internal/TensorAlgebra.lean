@@ -25,8 +25,9 @@ unbatched product. The flags `conjA`, `conjB` read `star a` for the entries of t
 `beta = none` overwrites the selected entries of the destination without reading them
 (`tensorGemv` likewise, with `conjA` and `beta`).
 
-The instance has `low` priority so that storage-specific instances (the `Complex64` native
-kernels) take precedence. `LawfulTensorRingOps` is registered only at the specification storage
+The structure is a definition, not an instance (`Interface/Host/TensorAlgebra.lean`): a scalar that uses the
+loops declares its instance with it (`ℝ`, `ℂ`, the complex floats), so no priority chooses between two
+instances. `LawfulTensorRingOps` is registered only at the specification storage
 `Array K` (`ℝ`, `ℂ`): the float storages `Buffer Float64` etc. deliberately have no exact lawful instance
 (they have the rounding-error laws `LawfulRoundingTensorRingOps`/`LawfulRoundingComplexTensorRingOps`
 instead), because their run-time loops add in the order of the `for_all` loop, which differs
@@ -372,7 +373,7 @@ end Star
 
 end ArrayType
 
-/-- The construction of the instance `TensorRingOps Ks K` (declared in
+/-- The construction of the generic `TensorRingOps Ks K` (`instTensorRingOpsOfArrayType`, a definition, in
 `Interface/Host/TensorAlgebra.lean`). -/
 @[instance_reducible]
 def Internal.instTensorRingOpsOfArrayType {Ks : Type} {K : Type} [ArrayType Ks K]

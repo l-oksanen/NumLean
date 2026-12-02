@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Lib.Reduce.Chunk
 public meta import NumLean.Kernel.Lib.Reduce.Chunk
 
@@ -18,7 +18,7 @@ public meta import NumLean.Kernel.Lib.Reduce.Chunk
 | `gemvMatSet4` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | with a second build for AVX-512 | `ac = 1` and `xs = 1` |
 | `gemvMatSet4Narrow` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | without it | the other strides |
 
-Each gets `X.host32` and `X.host64` (`Host/Attr.lean`), `parallel := true`: a launch may run its groups (the rows)
+Each gets `X.host32` and `X.host64` (`Host/Extern/Attr.lean`), `parallel := true`: a launch may run its groups (the rows)
 on several threads (`Host.MatCodes.team`), the rows being independent (`Reduce.Lemmas.gemvMatChunk_independent`,
 `gemvMatSet_independent`). The two constants of a pair are the same kernel
 (`gemvMatChunk 4`, `gemvMatSet 4`), so the two compiled codes compute the same; the second ones (`…Narrow`, for

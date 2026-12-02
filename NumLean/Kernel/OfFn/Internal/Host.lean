@@ -3,9 +3,9 @@ module
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Internal.Meta
 public meta import NumLean.Kernel.OfFn.Internal.Meta
-public import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Host.FrontLemmas
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Compiled.KernelsLemmas
+public meta import NumLean.Kernel.Host.Extern.Attr
 
 /-!
 # `compile_ofFn`: the launch of the compiled code, and the tactic

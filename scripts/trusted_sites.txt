@@ -1,0 +1,198 @@
+# The trusted run-time code of NumLean, by declaration. GENERATED: `python3 -I scripts/check_trusted.py --write`.
+# One line `<path> <declaration> <kind>=<count> ...`; a kind is `unsafe`, `unsafeCast`, `implemented_by`, `extern`,
+# `lcProof`, or `c-file` (a hand-written C file). A change of this file is a change of what NumLean trusts: review it.
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMap implemented_by=1
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMapImpl unsafe=1
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZip implemented_by=1
+NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZipImpl lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk1 unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Rec unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Then unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk2 unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk2Rec unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk2Then unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk3 unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk3Rec unsafe=1
+NumLean/Interface/Host/Internal/LayoutWalk.lean walk3Then unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean axpySelfStrided lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean axpyStrided lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean dotStrided lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmBatchStrided unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmColsStrided unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmDispatch unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmRowsStrided unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmRun unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemmWithBeta lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemvDispatch unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemvRowsStrided unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemvRun unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gemvWithBeta lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean gerRowsStrided lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean mulAddStrided lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean mulAddWalk unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean mulStrided lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean scalStrided lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean sumStrided lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorAxpyImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorAxpySelfImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorDotImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGemmImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGemmNewImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGemvImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGemvNewImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGerImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorMulImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorScalImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorSumImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapMaxStrided lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapStrided lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapSumStrided lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapMaxImpl lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapSumImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorZipImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorKernel.lean zipStrided lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceImpl lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceSelfImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean copyStrided lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean copyStridedSelf lcProof=2 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean gatherStrided lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean layoutGatherImpl lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean swapSliceSelfImpl unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean swapStrided lcProof=4 unsafe=1
+NumLean/Interface/Host/Internal/StridedTensorType.lean tensorOfData lcProof=1 unsafe=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorAxpy implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorAxpySelf implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorDot implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGemm implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGemmNew implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGemv implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGemvNew implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGer implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorMul implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorScal implemented_by=1
+NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorSum implemented_by=1
+NumLean/Interface/Host/Internal/TensorKernel.lean tensorMap implemented_by=1
+NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapMax implemented_by=1
+NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapSum implemented_by=1
+NumLean/Interface/Host/Internal/TensorKernel.lean tensorZip implemented_by=1
+NumLean/Interface/Host/Internal/TensorScatter.lean scatterStrided lcProof=3 unsafe=1
+NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAdd implemented_by=1
+NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAddImpl unsafe=1
+NumLean/Interface/Host/Internal/TensorType.lean copySlice implemented_by=1
+NumLean/Interface/Host/Internal/TensorType.lean copySliceSelf implemented_by=1
+NumLean/Interface/Host/Internal/TensorType.lean swapSliceSelf implemented_by=1
+NumLean/Kernel/Host/Compiled.lean trustedCall implemented_by=1
+NumLean/Kernel/Host/Extern/Attr.lean evalAs implemented_by=1
+NumLean/Kernel/Host/Extern/Attr.lean evalAsImpl unsafe=1
+NumLean/Kernel/Host/Extern/Par.lean cap extern=1
+NumLean/Kernel/Host/Extern/Par.lean describe extern=1
+NumLean/Kernel/Host/Extern/Par.lean describeMachine extern=1
+NumLean/Kernel/Host/Extern/Par.lean l3Bytes extern=1
+NumLean/Kernel/Host/Extern/Par.lean pinCaller extern=1
+NumLean/Kernel/Host/Extern/Par.lean threads extern=1
+NumLean/Kernel/Host/Extern/Par.lean workers extern=1
+NumLean/Kernel/Run/Semantics.lean runSemantics implemented_by=1
+NumLean/Kernel/Run/Semantics.lean runSemanticsImpl unsafe=1
+NumLean/Meta/Visualize/Command.lean <top> unsafe=2
+NumLean/Scalar/AdaptiveFloat.lean foldComps implemented_by=1
+NumLean/Scalar/AdaptiveFloat.lean foldCompsImpl lcProof=1 unsafe=1
+NumLean/Scalar/AdaptiveFloat.lean grow implemented_by=1
+NumLean/Scalar/AdaptiveFloat.lean growImpl lcProof=1 unsafe=1
+NumLean/Scalar/Float32.lean exactCeil implemented_by=1
+NumLean/Scalar/Float32.lean exactFloor implemented_by=1
+NumLean/Scalar/Float32.lean exactRound implemented_by=1
+NumLean/Scalar/Float64.lean exactCeil implemented_by=1
+NumLean/Scalar/Float64.lean exactFloor implemented_by=1
+NumLean/Scalar/Float64.lean exactRound implemented_by=1
+NumLean/Scalar/Internal/FastLiterals.lean float32OfNatFast extern=1
+NumLean/Scalar/Internal/FastLiterals.lean float32OfScientificFast extern=1
+NumLean/Scalar/Internal/FastLiterals.lean floatOfNatFast extern=1
+NumLean/Scalar/Internal/FastLiterals.lean floatOfScientificFast extern=1
+NumLean/SmallTensor/Internal/Generate.lean $ lcProof=1 unsafe=1
+NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlat implemented_by=1
+NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlatImpl lcProof=1 unsafe=1
+NumLean/SmallTensor/Internal/HasFlatRepr.lean writeFlat implemented_by=1
+NumLean/Storage/Buffer.lean get! implemented_by=1
+NumLean/Storage/Buffer.lean getBangImpl lcProof=1 unsafe=1
+NumLean/Storage/Buffer.lean getD implemented_by=1
+NumLean/Storage/Buffer.lean getDImpl lcProof=1 unsafe=1
+NumLean/Storage/Buffer.lean getNat! implemented_by=1
+NumLean/Storage/Buffer.lean getNatBangImpl lcProof=1 unsafe=1
+NumLean/Storage/Buffer.lean unsafeToByteArray unsafe=1 unsafeCast=1
+NumLean/Storage/Buffer/Build.lean ofFnBlocksInPlace implemented_by=1
+NumLean/Storage/Buffer/Build.lean uninit implemented_by=1
+NumLean/Storage/Buffer/Ops.lean set! implemented_by=1
+NumLean/Storage/HasFlatRepr.lean fitsWord implemented_by=1
+NumLean/Storage/Internal/BufferBuild.lean ofFnInPlaceGen implemented_by=1
+NumLean/Storage/Internal/BufferBuild.lean ofFnInPlaceGenImpl lcProof=2 unsafe=1
+NumLean/Storage/Internal/BufferBuild.lean uninitImpl unsafe=1
+NumLean/Storage/Internal/BufferBuildBlocks.lean ofFnBlocksInPlaceImpl lcProof=4 unsafe=1
+NumLean/Storage/Internal/BufferBuildMap.lean mapIdxInPlaceGen implemented_by=1
+NumLean/Storage/Internal/BufferBuildMap.lean mapIdxInPlaceGenImpl lcProof=5 unsafe=1
+NumLean/Storage/Internal/BufferOps.lean setBangImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprElem.lean readElem implemented_by=1
+NumLean/Storage/Internal/ByteReprElem.lean readElemImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprElem.lean ureadElem implemented_by=1
+NumLean/Storage/Internal/ByteReprElem.lean ureadElemImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprElem.lean uwriteElem implemented_by=1
+NumLean/Storage/Internal/ByteReprElem.lean uwriteElemImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprElem.lean writeElem implemented_by=1
+NumLean/Storage/Internal/ByteReprElem.lean writeElemImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprProd.lean prodRead implemented_by=1
+NumLean/Storage/Internal/ByteReprProd.lean prodReadImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/ByteReprProd.lean prodUread implemented_by=1
+NumLean/Storage/Internal/ByteReprProd.lean prodUreadImpl lcProof=2 unsafe=1
+NumLean/Storage/Internal/ByteReprProd.lean prodUwrite implemented_by=1
+NumLean/Storage/Internal/ByteReprProd.lean prodUwriteImpl lcProof=2 unsafe=1
+NumLean/Storage/Internal/ByteReprProd.lean prodWrite implemented_by=1
+NumLean/Storage/Internal/ByteReprProd.lean prodWriteImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/IndexArray/Raw.lean unsafeStorage unsafe=1 unsafeCast=1
+NumLean/Storage/Internal/Native.lean allocUninit extern=1 unsafe=1
+NumLean/Storage/Internal/Native.lean copyRange extern=1
+NumLean/Storage/Internal/Native.lean copyRangeBlocks extern=1
+NumLean/Storage/Internal/Native.lean ltSizeDiv extern=1 unsafe=1
+NumLean/Storage/Internal/Native.lean pushZeros extern=1
+NumLean/Storage/Internal/Native.lean readFloat extern=1
+NumLean/Storage/Internal/Native.lean readFloat32 extern=1
+NumLean/Storage/Internal/Native.lean readUInt16 extern=1
+NumLean/Storage/Internal/Native.lean readUInt32 extern=1
+NumLean/Storage/Internal/Native.lean readUInt64 extern=1
+NumLean/Storage/Internal/Native.lean reserve extern=1
+NumLean/Storage/Internal/Native.lean shrink extern=1
+NumLean/Storage/Internal/Native.lean unboxIndex extern=1 unsafe=1
+NumLean/Storage/Internal/Native.lean unshareUninit extern=1 unsafe=1
+NumLean/Storage/Internal/Native.lean ureadFloat extern=1
+NumLean/Storage/Internal/Native.lean ureadFloat32 extern=1
+NumLean/Storage/Internal/Native.lean ureadUInt16 extern=1
+NumLean/Storage/Internal/Native.lean ureadUInt32 extern=1
+NumLean/Storage/Internal/Native.lean ureadUInt64 extern=1
+NumLean/Storage/Internal/Native.lean uwriteFloat extern=1
+NumLean/Storage/Internal/Native.lean uwriteFloat32 extern=1
+NumLean/Storage/Internal/Native.lean uwriteUInt16 extern=1
+NumLean/Storage/Internal/Native.lean uwriteUInt32 extern=1
+NumLean/Storage/Internal/Native.lean uwriteUInt64 extern=1
+NumLean/Storage/Internal/Native.lean writeFloat extern=1
+NumLean/Storage/Internal/Native.lean writeFloat32 extern=1
+NumLean/Storage/Internal/Native.lean writeUInt16 extern=1
+NumLean/Storage/Internal/Native.lean writeUInt32 extern=1
+NumLean/Storage/Internal/Native.lean writeUInt64 extern=1
+NumLean/Storage/Internal/Native.lean zeros extern=1
+NumLean/Storage/Internal/OfFlatFn.lean readFlat implemented_by=1
+NumLean/Storage/Internal/OfFlatFn.lean readFlatImpl lcProof=1 unsafe=1
+NumLean/Storage/Internal/OfFlatFn.lean writeFlat implemented_by=1
+NumLean/Storage/Internal/OfFlatFn.lean writeFlatImpl unsafe=1
+NumLean/Storage/Internal/OfFlatFn.lean writeFlatLoop lcProof=2 unsafe=1
+NumLean/Storage/Uninit.lean withUninit implemented_by=1
+NumLean/Storage/Uninit.lean withUninitImpl lcProof=1 unsafe=1
+NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigUnsafe implemented_by=1 unsafe=2
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProc implemented_by=1 unsafe=1
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProcImpl unsafe=2
+NumLean/Tensor/Internal/ReadBlock.lean readBlock implemented_by=1
+NumLean/Tensor/Internal/ReadBlock.lean readBlockImpl lcProof=2 unsafe=1
+NumLean/Tensor/Internal/RealAction.lean realInner implemented_by=1
+NumLean/Tensor/Internal/RealAction.lean realInnerImpl unsafe=1
+NumLean/Tensor/Internal/RealAction.lean realInnerLoop lcProof=6 unsafe=1
+NumLean/Tensor/View.lean extract implemented_by=1
+NumLean/Tensor/View.lean extractImpl unsafe=1
+c/numlean_par.c <C> c-file=1

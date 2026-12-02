@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Lib.Gather
 public meta import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Gemm.Entry
@@ -11,13 +11,13 @@ public meta import NumLean.Kernel.Lib.Gemm.Entry
 # The kernels of the matrix product of the library, compiled on the host
 
 `@[kernel_extern]` on the gather and the batched product that the products by tiles of the host launch
-(`Host.gemmNewTile`, `Host/GemmFast.lean`) besides the tiles of `Host/Lib/GemmTile.lean` and the updates of
-`Host/Lib/Update.lean`. Each gets `X.host32` and `X.host64` (`Host/Attr.lean`).
+(`Host.gemmNewByTiles`, `Host/Ops/Gemm.lean`) besides the tiles of `Host/Lib/GemmTile.lean` and the updates of
+`Host/Lib/Update.lean`. Each gets `X.host32` and `X.host64` (`Host/Extern/Attr.lean`).
 
 | kernel | launched by | compiled |
 |---|---|---|
 | `gatherN r` | `Layout.gather` (the operands of every product) | the members `r = 0, …, 6` |
-| `gemmBatch` | `Host.gemmNewTile` (a batch) | |
+| `gemmBatch` | `Host.gemmNewByTiles` (a batch) | |
 
 `gatherN` and `gemmBatch` have a second build for a CPU with AVX-512 (`wide := "avx512f"`: loops over
 contiguous entries, which the C compiler vectorises wider).

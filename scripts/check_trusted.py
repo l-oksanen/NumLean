@@ -1,36 +1,37 @@
 #!/usr/bin/env python3
-"""List the trusted run-time code of NumLean and compare it with an allow-list.
+"""List the trusted run-time code of NumLean, by declaration, and check it against the checked-in list.
 
-Usage: python3 -I scripts/check_trusted.py [--root DIR] [--all]
+Usage: python3 -I scripts/check_trusted.py [--root DIR] [--all] [--write]
 
 Scans NumLean.lean and NumLean/**/*.lean after removing comments and string literals (with --all also
-Tests/ and Benchmarks/, for information only). Sites: `unsafe`, `unsafeCast`, `implemented_by`,
-`extern`, `lcProof`; each is printed with the declaration it belongs to.
+Tests/ and Benchmarks/, printed for information only). Sites: `unsafe`, `unsafeCast`, `implemented_by`,
+`extern`, `lcProof`, each with the declaration it belongs to; and the hand-written C of the library (`c/*.c`,
+the kind `c-file`).
 
-The allow-list is scripts/trusted_allowlist.txt: one line `<path> <kind> <count>` per file and kind, `#`
-starts a comment. A site that is added to the library needs its line there (and, for an `unsafe`
-declaration, the docstring that `NumLean/README.md` asks for).
+Three checks; exit status 1 when one fails:
 
-A second check (finding `forged/compiled-with-own-certificate` of NumLeanNativeFalse): **no trusted site may mention
-`Host.Cert`** (the certificate that calls are the compiled code of a kernel, `Kernel/Host/Compiled.lean`) outside
-the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Attr.lean` (the
-`extern` that `@[kernel_extern]` declares per kernel): a declaration with an `extern`, `implemented_by` or `unsafe`
-whose text names `Cert` or `CertPointed` elsewhere in the library is an error.
+1. **The list is current.** `scripts/trusted_sites.txt` is generated (`--write`): one line per declaration with a
+   trusted site. A site that is added, moved or removed changes that file, so the change shows in review; nothing
+   is kept by hand.
+2. **Every trusted declaration says what it trusts.** A declaration that is `unsafe` or carries `implemented_by`
+   or `extern` has a docstring: the logical definition it implements and the assumption that makes it sound. The
+   assumption lives there, once (the compiled kernels: `Host.Compiled.trustedCall`).
+3. **No trusted site mentions `Host.Cert`** (the certificate that calls are the compiled code of a kernel) outside
+   the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Extern/Attr.lean`
+   (the `extern` that `@[kernel_extern]` declares per kernel); finding `forged/compiled-with-own-certificate` of
+   NumLeanNativeFalse.
 
-A third list: **the hand-written C of the library** (`c/*.c`, the kind `c-file`, one site per file): C that no
-Lean definition describes, linked into the library by `lakefile.lean`; it needs its line in the allow-list too
-(`c/numlean_par.c c-file 1`: the pool of threads of the compiled kernels, whose assumption is clause (6) of
-`Host.Compiled.store`). The externs that call it from Lean are counted as `extern` sites as any other.
-
-Exit status 1 when a site is not allowed, exceeds its entry, or an entry allows more than is found
-(stale entry: shrink the allow-list). Run by `scripts/lint-layout.sh` (part 6); not called from
-`lake build` or `lake test`.
+Run by `scripts/lint-layout.sh` (part 6); not called from `lake build` or `lake test`.
 """
 import os
 import re
 import sys
 
-ALLOWLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trusted_allowlist.txt")
+SITES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "trusted_sites.txt")
+HEADER = """# The trusted run-time code of NumLean, by declaration. GENERATED: `python3 -I scripts/check_trusted.py --write`.
+# One line `<path> <declaration> <kind>=<count> ...`; a kind is `unsafe`, `unsafeCast`, `implemented_by`, `extern`,
+# `lcProof`, or `c-file` (a hand-written C file). A change of this file is a change of what NumLean trusts: review it.
+"""
 
 KINDS = [
     ("unsafeCast", re.compile(r"\bunsafeCast\b")),
@@ -98,7 +99,7 @@ def strip(text):
 
 
 CERT = re.compile(r"\b(?:Host\.)?Cert(?:Pointed)?\b")
-CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Attr.lean"}
+CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Extern/Attr.lean"}
 
 
 def cert_sites(path, rel):
@@ -143,19 +144,48 @@ def scan(path, rel):
     return [(rel, a, b, c) for a, b, c in sites]
 
 
-def load_allowlist(path):
-    """(path, kind) -> allowed count, from the lines `<path> <kind> <count>` of the allow-list file."""
-    allow = {}
+def undocumented(path, rel):
+    """Declarations that are `unsafe`, or carry `implemented_by` or `extern`, without a docstring."""
     with open(path, encoding="utf-8") as f:
-        for no, line in enumerate(f, 1):
-            line = line.split("#", 1)[0].strip()
-            if not line:
-                continue
-            parts = line.split()
-            if len(parts) != 3 or not parts[2].isdigit():
-                sys.exit(f"{path}:{no}: expected `<path> <kind> <count>`")
-            allow[(parts[0], parts[1])] = int(parts[2])
-    return allow
+        raw = f.read().split("\n")
+    lines = strip("\n".join(raw)).split("\n")
+    out = []
+    for a, line in enumerate(lines):
+        m = DECL.match(line)
+        if not m:
+            continue
+        lo = a
+        while lo > 0 and re.match(r"^\s*@\[", lines[lo - 1]):
+            lo -= 1
+        head = "\n".join(lines[lo:a + 1])
+        trusted = re.search(r"\b(implemented_by|extern)\b", "\n".join(lines[lo:a]) + "\n" + line.split(m.group(1))[0]) \
+            or re.search(r"\bunsafe\s+(?:\w+\s+)*" + m.group(1) + r"\b", line)
+        if not trusted or (m.group(2) or "").startswith("$"):
+            continue  # `$…`: a declaration inside a syntax quotation, its docstring is spliced in
+        k = lo - 1
+        while k >= 0 and raw[k].strip() == "":
+            k -= 1
+        if k < 0 or not raw[k].rstrip().endswith("-/"):
+            out.append((rel, a + 1, m.group(2) or m.group(1)))
+            continue
+        # the comment that ends on line k must be a docstring (`/--`)
+        t = k
+        while t >= 0 and "/-" not in raw[t]:
+            t -= 1
+        if t < 0 or "/--" not in raw[t]:
+            out.append((rel, a + 1, m.group(2) or m.group(1)))
+    return out
+
+
+def listing(sites):
+    """The checked-in list: one line `<path> <declaration> <kind>=<count> ...` per declaration with a trusted site."""
+    per = {}
+    for rel, _no, kind, decl in sites:
+        if is_library(rel):
+            d = per.setdefault((rel, decl), {})
+            d[kind] = d.get(kind, 0) + 1
+    return [f"{rel} {decl} " + " ".join(f"{k}={c}" for k, c in sorted(kinds.items()))
+            for (rel, decl), kinds in sorted(per.items())]
 
 
 def files(root, show_all):
@@ -177,7 +207,7 @@ def is_library(rel):
 
 
 def main(argv):
-    root, show_all = ".", False
+    root, show_all, write = ".", False, False
     args = argv[1:]
     while args:
         a = args.pop(0)
@@ -185,10 +215,11 @@ def main(argv):
             root = args.pop(0)
         elif a == "--all":
             show_all = True
+        elif a == "--write":
+            write = True
         else:
             print(__doc__)
             return 2
-    allow = load_allowlist(ALLOWLIST)
     sites = []
     for rel in files(root, show_all):
         sites += scan(os.path.join(root, rel), rel)
@@ -197,35 +228,32 @@ def main(argv):
         for f in sorted(os.listdir(cdir)):
             if f.endswith(".c"):
                 sites.append((f"c/{f}", 1, "c-file", "<C>"))
-    counts = {}
-    for rel, no, kind, decl in sites:
-        print(f"{rel}:{no} {kind} {decl}")
-        counts[(rel, kind)] = counts.get((rel, kind), 0) + 1
-    print()
-    per_file = {}
-    for (rel, kind), c in sorted(counts.items()):
-        per_file.setdefault(rel, []).append(f"{kind}={c}")
-    for rel, items in per_file.items():
-        print(f"{rel}: {', '.join(items)}")
+    new = listing(sites)
+    if write:
+        with open(SITES, "w", encoding="utf-8") as f:
+            f.write(HEADER + "\n".join(new) + "\n")
+        print(f"wrote {len(new)} declarations to {os.path.relpath(SITES, root)}")
+    if show_all:
+        for rel, no, kind, decl in sites:
+            print(f"{rel}:{no} {kind} {decl}")
     bad = False
+    old = []
+    if os.path.exists(SITES):
+        with open(SITES, encoding="utf-8") as f:
+            old = [l.rstrip("\n") for l in f if l.strip() and not l.startswith("#")]
+    for l in sorted(set(new) - set(old)):
+        print(f"error: not in the list (run with --write and review the diff): {l}")
+        bad = True
+    for l in sorted(set(old) - set(new)):
+        print(f"error: stale line of the list (run with --write): {l}")
+        bad = True
     for rel in files(root, False):
-        for r, no, decl in cert_sites(os.path.join(root, rel), rel):
+        path = os.path.join(root, rel)
+        for r, no, decl in cert_sites(path, rel):
             print(f"error: {r}:{no}: the trusted declaration {decl} mentions `Host.Cert` outside {sorted(CERT_HOMES)}")
             bad = True
-    for (rel, kind), c in sorted(counts.items()):
-        if not is_library(rel):
-            continue  # tests and benchmarks are information only
-        allowed = allow.get((rel, kind))
-        if allowed is None:
-            print(f"error: {rel}: {kind} not in the allow-list ({c} found)")
-            bad = True
-        elif c > allowed:
-            print(f"error: {rel}: {kind} found {c}, allowed {allowed}")
-            bad = True
-    for (rel, kind), allowed in sorted(allow.items()):
-        c = counts.get((rel, kind), 0)
-        if c < allowed:
-            print(f"error: stale entry: shrink the allow-list: {rel} {kind} allows {allowed}, found {c}")
+        for r, no, decl in undocumented(path, rel):
+            print(f"error: {r}:{no}: the trusted declaration {decl} has no docstring (what it implements, what it assumes)")
             bad = True
     return 1 if bad else 0
 

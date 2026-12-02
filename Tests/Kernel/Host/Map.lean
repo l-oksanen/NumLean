@@ -1,9 +1,9 @@
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Host.MapLemmas
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Ops.MapLemmas
 public meta import NumLean.Kernel.Lib.Map
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Util

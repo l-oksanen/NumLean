@@ -43,7 +43,8 @@ laws that floats break.
 Their compiled code is found where the scalar is known at the call site; code that is generic in the
 scalar would not find it, and a model that promised the kernels would hide that. Code that wants
 them takes `[TensorKernelOps Rs R]` (or the complex class) as an instance argument of its own; at a
-concrete scalar the instance is found as before.
+concrete scalar the instance is found (`Array K`: `Interface/Host/TensorKernel.lean`; `Buffer Float32`,
+`Buffer Float64`: `Kernel/Host/Ops/MapMax.lean`). No generic instance fills it in for code that forgot the argument.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is
 above the kernel language in the import order, because their tensor algebra is the dispatch between the generic

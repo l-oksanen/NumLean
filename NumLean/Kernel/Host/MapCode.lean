@@ -2,16 +2,17 @@ module
 
 public import Lean
 public meta import Lean
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
-public import NumLean.Kernel.Host.MapLemmas
-public meta import NumLean.Kernel.Host.MapLemmas
-public import NumLean.Kernel.Host.Registry
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Ops.MapLemmas
+public meta import NumLean.Kernel.Host.Ops.MapLemmas
+public import NumLean.Kernel.Host.Compiled.Registry
 public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Host.Codes
-public import NumLean.Kernel.Host.Par
-public import NumLean.Kernel.Host.ComplexMapLemmas
+public import NumLean.Kernel.Host.Extern.Par
+public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
+public import NumLean.Kernel.Host.Ops.MapMaxLemmas
 public import NumLean.Interface.Host.TensorKernel
 
 /-!
@@ -35,7 +36,7 @@ declaration `d`:
 No annotation by the user; the run is exactly `Vector.tensorMap f` (`Host.Lemmas.toVector_mapRunFn₁`), so the code
 changes no bit. Elsewhere (a generic scalar, no declaration, a tree with free variables) `map_code` is the default
 `exact inferInstance`: at `Float32`, `Float64` the run with no compiled member (NumLean's loop), at a generic scalar
-`MapCode₁.none` (the known gap of `Host/Registry.lean`).
+`MapCode₁.none` (the known gap of `Host/Compiled/Registry.lean`).
 
 **What it costs.** A call site at `Float64` compiles one kernel: about half a second of elaboration (the handler of
 `@[kernel_extern]`, `ai/notes/kernel_compile_plan.md`). Two call sites with equal trees compile twice.

@@ -151,7 +151,7 @@ What the data of the machines says about the kernels, and what a kernel would ne
 tuner can fit it to a machine. Add to it when a machine shows something new.
 
 1. **GEMM has no blocking for the caches.** The compiled matrix product is register tiles only (`8 x 48`/`8 x 24`
-   with AVX-512, `6 x 16`/`6 x 8` without; `Host/GemmFast.lean`, `Host/Lib.lean`), no packing and no `KC`/`MC`/`NC`
+   with AVX-512, `6 x 16`/`6 x 8` without; `Host/Ops/Gemm.lean`, `Host/Lib.lean`), no packing and no `KC`/`MC`/`NC`
    blocks. On the i7-9750H (L2 256 KiB per core, L3 12 MiB) it peaks at 73-76 GFLOP/s (`Float32`) at `n = 288` and
    falls to 35 at `n = 2000`, where OpenBLAS keeps 102: 2.9 times slower (`Float64`: 27 falling to 13, against
    50; 3.7 times). The i7-1280P shows the same (63 GFLOP/s at `2000` against 96).

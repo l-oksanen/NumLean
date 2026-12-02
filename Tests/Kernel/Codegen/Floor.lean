@@ -4,8 +4,8 @@ public import NumLean
 public meta import NumLean
 public import NumLean.Kernel.Codegen.Print
 public meta import NumLean.Kernel.Codegen.Print
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 
 /-!
 # `floorIn`: the text of a call, the bounds of its result

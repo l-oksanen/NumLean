@@ -57,7 +57,7 @@ def floorLoad (lo hi : Int) : ElemKernel .real := kernel% [xs] =>
 @[kernel_extern] def floorWide : ElemKernel .real := floorLoad (-2147483648) 2147483648
 
 /-- `floorIn[-2^31, 2^31]` on a load, **`parallel := true`**: a launch with a team word above `1` runs its groups on
-the pool of threads (`Host/Par.lean`), a proof-taking launch included. -/
+the pool of threads (`Host/Extern/Par.lean`), a proof-taking launch included. -/
 @[kernel_extern (parallel := true)] def floorPar : ElemKernel .real := floorLoad (-2147483648) 2147483648
 
 /-- A family: the member `r` is `floorIn[0, 16 · 2^r]` on a load (members `0, 1` compiled). -/
@@ -354,7 +354,7 @@ def checkCsr : IO Unit := do
   let init : Float64^[m] := Tensor.ofFn fun _ => 0
   let c := csrBad.host64
   -- `runAt` branches on exactly this verdict (`let v := (c.test …).to64; if v = .semantics then slowAt … else
-  -- storeCall v …`): `.i64` means that it ran the C with its bounds tests, not the semantics
+  -- trustedCallOfLaunch v …`): `.i64` means that it ran the C with its bounds tests, not the semantics
   let v := (c.1.test () csrIns gdims 0 m).to64
   unless v == .i64 do fail s!"csrBad: the verdict of runAt is {repr v}, not i64"
   if v == .semantics then fail "csrBad: runAt runs the semantics"

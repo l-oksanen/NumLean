@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Codegen.Sig
-public import NumLean.Kernel.Host.Args
+public import NumLean.Kernel.Host.Extern.Args
 public import NumLean.Kernel.Machine.InBounds
 public import NumLean.Kernel.Machine.CallsPre
 
@@ -38,7 +38,7 @@ straight-line arithmetic: a sum of the terms of a polynomial without a leading `
 monomial without a leading `1` (`Host.monoVal`, `termVal`, `polyVal`), the conjunction of the conditions without
 a trailing `true` (`Host.condsOK`), a limit tested by a shift (`Host.below`), the elements of an output whose
 elements are one scalar without a division (`Host.elemsUp`, `elemsDown`). `@[kernel_extern]` writes that
-straight-line code per kernel (`Host/TestText.lean`) and the kernel of Lean checks that it is this test.
+straight-line code per kernel (`Host/Extern/TestText.lean`) and the kernel of Lean checks that it is this test.
 
 **The sizes of the output.** The launch stores to the output number `o`, a tensor of `m` scalars; the other
 outputs are empty. `Kernel.launchWidth` is asked with `⌈m / w⌉` elements (`w` the scalars of an element), so

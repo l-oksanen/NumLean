@@ -50,6 +50,9 @@ theorem hl2 : IsMap₂ l2 ![] g2 := by unfold g2 l2; compile_map
 
 section Generic
 
+-- The `Buffer` fast path is a definition (a scalar declares its instance with it): here it is the instance.
+attribute [local instance] instTensorKernelOpsBuffer
+
 variable {K : Type} {nb : Nat} [ByteRepr K nb] [NeZero nb] [ROps K]
   [HasDefaultFlatRepr K (Buffer K)]
 

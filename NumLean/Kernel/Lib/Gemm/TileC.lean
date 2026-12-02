@@ -36,7 +36,7 @@ padded. The kernels:
 
 `Gemm.tileStart`, `Gemm.tileCSig` and `Gemm.tileCStores` are the specification side. The theorems are in
 `Lib/Gemm/TileCLemmas.lean`, in the namespace `Gemm.Lemmas`. The launches on NumLean's layouts with compiled code
-are in `Kernel/Host/GemmFast.lean`.
+are in `Kernel/Host/Ops/Gemm.lean`.
 -/
 
 @[expose] public section

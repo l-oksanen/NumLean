@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Host.FrontLemmas
+public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.ScatterAdd
 public import NumLean.Kernel.Ops.ScatterAddLemmas
@@ -34,7 +34,7 @@ theorem Ops.Lemmas.scatterRedWith_eq [KernelOps R] (F : Family (fun p => (scatte
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (hA : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) {team : Nat} :
     Ops.scatterRedWith F src srcMap dst dstMap (Layout.axes2 srcMap dstMap) hA team = Ops.scatterAddRed src srcMap dst dstMap hA := by
-  refine (Family.Lemmas.runInPlaceS_eq _ _ _ _ _ _ _ _).trans ?_
+  refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Ops.Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq]; rfl) _ _ _ _ _
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
       (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok hA) _ _))

@@ -21,6 +21,7 @@ public import NumLean.Kernel.Ops.Internal.Ger
 public import NumLean.Kernel.Ops.Internal.Map
 public import NumLean.Kernel.Ops.Internal.MapLayout
 public import NumLean.Kernel.Ops.Internal.MapReduce
+public import NumLean.Kernel.Ops.Internal.MapSum
 public import NumLean.Kernel.Ops.Internal.Reduce
 public import NumLean.Kernel.Ops.Internal.Scatter
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
@@ -33,6 +34,8 @@ public import NumLean.Kernel.Ops.MapReduceLemmas
 public import NumLean.Kernel.Ops.MapSum
 public import NumLean.Kernel.Ops.MapSumLemmas
 public import NumLean.Kernel.Ops.Reduce
+public import NumLean.Kernel.Ops.ReduceDense
+public import NumLean.Kernel.Ops.ReduceDenseLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
 public import NumLean.Kernel.Ops.Scatter
 public import NumLean.Kernel.Ops.ScatterAdd
@@ -66,8 +69,8 @@ the proofs go through (`…Ref`) are in `Ops/Internal/`.
 | `tensorGer` | `gerByEntry` (`Ger.lean`) | a matrix: one launch in place, a work item per entry; else `gerGathered` | device structure, host model |
 | | `gerByRows` | a matrix: one launch in place, a work item per row or per column; else `gerGathered` | host compiled (`Host.Ops.gerByRows`), the same tensor |
 | | `gerGathered` | the vectors gathered, one launch of `gerN` | the fallback of both |
-| `tensorGemmNew` | `gemmNew` (`Gemm.lean`) | one launch of the register-blocked `gemmRegB` for any batch, the tile by the size | device structure, host model; the host compiles its own tiles (`Host.gemmNewTile`), the same tensor |
-| `tensorGemm` | `gemm` (`Gemm.lean`) | `gemmNew`, then one launch into `C` | as `gemmNew` (`Host.gemmTile`) |
+| `tensorGemmNew` | `gemmNew` (`Gemm.lean`) | one launch of the register-blocked `gemmRegB` for any batch, the tile by the size | device structure, host model; the host compiles its own tiles (`Host.gemmNewByTiles`), the same tensor |
+| `tensorGemm` | `gemm` (`Gemm.lean`) | `gemmNew`, then one launch into `C` | as `gemmNew` (`Host.gemmByTiles`) |
 
 The device structure is `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), the host model
 `Host.tensorRingOpsModel` (`Host/Ring.lean`): the device structure with the four reductions by chunks; the host

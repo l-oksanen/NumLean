@@ -20,7 +20,7 @@ Checks on the Lean IR (`NumLean/Meta/CodegenCheck.lean`) of a launch of a compil
   application of the two functions that a compiled kernel holds (its plan, the call of its C), and the closure of
   the launch that runs the semantics instead, which is built in a function of its own
   (`Host.Compiled.slowAt`);
-* `axpyS.test64`, **the test of a launch as straight-line code** (`Host/TestText.lean`), builds no object and
+* `axpyS.test64`, **the test of a launch as straight-line code** (`Host/Extern/TestText.lean`), builds no object and
   no closure, and does not interpret the plan (no call of `Host.polyVal`, `Host.condsOK`, `Host.Plan.test`);
 * `launchFam` (`Host.Family.run` for a number `r` of the launch) **does not build the kernel of the member**: the
   kernel `(axpyFam r).toKernel` is in the types of the launch only. It is built where the semantics runs

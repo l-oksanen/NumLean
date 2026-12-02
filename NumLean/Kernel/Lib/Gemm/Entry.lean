@@ -23,7 +23,7 @@ and to the same bits.
   object every time;
 * `gemmEntryA`: one matrix, `alpha` times the entry `(i, j)`, for the matrices smaller than a tile of `gemmTileC`.
 
-**The launches on flat matrices** (the reference that the compiled launches of `Kernel/Host/GemmFast.lean` are
+**The launches on flat matrices** (the reference that the compiled launches of `Kernel/Host/Ops/Gemm.lean` are
 proved equal to):
 
 * `Gemm.entries I J K alpha A B`: one launch of `gemmEntryA`;

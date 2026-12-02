@@ -13,9 +13,10 @@ public import NumLean.Scalar.Float64.Storage
 /-!
 # The named instances of the float scalars, whose code is replaced
 
-Instances of the `Interface/` classes at the float scalars that **are** the generic instances of `ArrayType`
-(NumLean's loops), under names of their own and at default priority (so they are chosen over the low-priority
-generic ones, to which they unfold):
+Instances of the `Interface/` classes at the float scalars that **are** the generic structures of `ArrayType`
+(NumLean's loops), under names of their own. The generic `TensorRingOps` is a definition, not an instance
+(`Host/TensorAlgebra.lean`), so the complex scalars have this one instance; the generic `TensorType` and
+`TensorScatterAddOps` are low-priority instances, to which the named ones here unfold:
 
 * `TensorRingOps (Buffer K) K` of the complex scalars: `instTensorRingOpsBufferComplex64`,
   `instTensorRingOpsBufferComplex32` (`instTensorRingOpsOfArrayType`);
@@ -25,7 +26,7 @@ generic ones, to which they unfold):
   `instTensorScatterAddOpsBufferFloat32`, …, and their exact laws `instLawfulTensorScatterAddOpsBufferFloat32`, …
   (`LawfulTensorScatterAddOps`: the additions into one destination in the order of the indices).
 
-**The names exist so that the code that runs can be replaced**: a program that imports `Kernel/Host/Code.lean`
+**The names exist so that the code that runs can be replaced**: a program that imports `Kernel/Host/CsimpSwaps.lean`
 (every program that imports `NumLean`) runs the dispatches of the host in their place (`@[csimp]`, the theorems
 `Lemmas.<instance>_eq_code` there): NumLean's loops for small calls, the compiled kernels otherwise. Each dispatch
 is equal to the generic instance, so nothing changes for the logic and no bit of a result changes. (The real
@@ -40,13 +41,13 @@ namespace NumLean
 
 /-! ### The tensor algebra of the complex scalars -/
 
-/-- The tensor algebra of `Complex64` tensors: the generic instance, named. Default priority, so it is chosen
-over the low-priority generic instance, to which it unfolds. -/
+/-- The tensor algebra of `Complex64` tensors: the generic loops (`instTensorRingOpsOfArrayType`), named. The one
+instance of `TensorRingOps (Buffer Complex64) Complex64`. -/
 instance instTensorRingOpsBufferComplex64 : TensorRingOps (Buffer Complex64) Complex64 :=
   instTensorRingOpsOfArrayType
 
-/-- The tensor algebra of `Complex32` tensors: the generic instance, named. Default priority, so it is chosen
-over the low-priority generic instance, to which it unfolds. -/
+/-- The tensor algebra of `Complex32` tensors: the generic loops (`instTensorRingOpsOfArrayType`), named. The one
+instance of `TensorRingOps (Buffer Complex32) Complex32`. -/
 instance instTensorRingOpsBufferComplex32 : TensorRingOps (Buffer Complex32) Complex32 :=
   instTensorRingOpsOfArrayType
 

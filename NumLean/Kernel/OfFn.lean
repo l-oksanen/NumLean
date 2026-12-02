@@ -19,7 +19,7 @@ def cell (input hidden cell : R^[b]) (W : R^[l, 2, 4, b]) (i : Fin l) : R^[b] :=
 
 The translation is a meta-program; it proves what it produces, so `Tensor.ofFnK f` is `Tensor.ofFn f` in every
 model, with no trusted step. At `Float32` and `Float64` the kernel is compiled to C
-when the term is elaborated (`@[kernel_extern]`, `Kernel/Host/Attr.lean`) and a launch runs that C; at other
+when the term is elaborated (`@[kernel_extern]`, `Kernel/Host/Extern/Attr.lean`) and a launch runs that C; at other
 scalars it runs through `KernelOps R` (the interpreter by default, the device on device tensors).
 
 * `OfFnKernel R f`: a per-element kernel with its parameters and input buffers, and the proof that the element of

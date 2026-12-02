@@ -1,25 +1,25 @@
 module
 
 public import NumLean.Interface.Host.Float
-public import NumLean.Kernel.Host.CopyLemmas
+public import NumLean.Kernel.Host.Ops.CopyLemmas
 public import NumLean.Kernel.Host.Tuning.Built
-public import NumLean.Kernel.Host.Par
+public import NumLean.Kernel.Host.Extern.Par
 public import NumLean.Kernel.Host.Codes
 
 /-!
 # `TensorType` of the host
 
 * `Host.tensorTypeAuto F thr : TensorType (Buffer R)`: NumLean's generic `TensorType` (`Internal.instTensorTypeKs`)
-  with `copySlice` by the dispatch `Host.copySliceAuto F thr` (`Host/Copy.lean`), and its laws;
+  with `copySlice` by the dispatch `Host.copySliceAuto F thr` (`Host/Ops/Copy.lean`), and its laws;
 * `Host.tensorTypeAuto32`, `tensorTypeAuto64`: at `Float32`, `Float64`, the compiled members `updN.set.host32`,
   `updN.set.host64` and the floor of the key `copySlice` in the tuning tables of this build (`Host.Tuning.current`; by
   default the measured threshold `Host.Tuning.thresholdsOne .copySlice`, `Host/Tuning.lean`; the dispatch is
   equal to NumLean's loop for every threshold, so a tuning file changes its speed only). They are **the code** of
   the instances `instTensorTypeBufferFloat32`, `instTensorTypeBufferFloat64` (`Interface/Host/Float.lean`),
-  attached by `@[csimp]` (`Kernel/Host/Code.lean`; the equality: `Host/CopyAutoLemmas.lean`).
+  attached by `@[csimp]` (`Kernel/Host/CsimpSwaps.lean`; the equality: `Host/CopyAutoLemmas.lean`).
 
 The other methods (`copyGather`, `copySliceSelf`, `swapSliceSelf`) are NumLean's loops. The law of `copySlice` is
-`Host.Lemmas.toVector_copySliceAuto` (`Host/CopyLemmas.lean`); there are no theorems here.
+`Host.Lemmas.toVector_copySliceAuto` (`Host/Ops/CopyLemmas.lean`); there are no theorems here.
 -/
 
 @[expose] public section

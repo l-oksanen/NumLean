@@ -4,7 +4,7 @@ public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Ops.ReduceDense
 public import NumLean.Kernel.Host.Tuning
-public import NumLean.Kernel.Host.Par
+public import NumLean.Kernel.Host.Extern.Par
 
 /-!
 # The dispatch of the host: which of two `TensorRingOps` a call runs

@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Host.Attr
-public meta import NumLean.Kernel.Host.Attr
+public import NumLean.Kernel.Host.Extern.Attr
+public meta import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Lib.Reduce.Chunk
 public meta import NumLean.Kernel.Lib.Reduce.Chunk
 
@@ -9,7 +9,7 @@ public meta import NumLean.Kernel.Lib.Reduce.Chunk
 # The reductions for the host, compiled
 
 `@[kernel_extern]` on the kernels of `Lib/Reduce/Chunk.lean` that the operations of `Ops/Reduce.lean` launch.
-Each gets `X.host32` and `X.host64` (`Host/Attr.lean`).
+Each gets `X.host32` and `X.host64` (`Host/Extern/Attr.lean`).
 
 | kernel | launched by | compiled |
 |---|---|---|

@@ -7,7 +7,7 @@ public import NumLean.Storage.IndexArrayLemmas
 
 `unsafeStorage` is the view of an array as the `Storage` that it holds, for foreign code and for tests that
 observe the width. No kernel runs behind it: the operations dispatch with the safe `Internal.withStorage`. It is the
-one trusted line of the foreign-code interface (`scripts/trusted_allowlist.txt`).
+one trusted line of the foreign-code interface (`scripts/trusted_sites.txt`).
 
 `IndexArray.ofBuffer`, `toBuffer` and `toBuffer64Wrapping` (`Storage/IndexArray.lean`) are written over `IndexWord`
 (`Storage/Internal/IndexArray/Storage.lean`); their laws are in `IndexArray.Lemmas` (`Storage/IndexArrayLemmas.lean`).
