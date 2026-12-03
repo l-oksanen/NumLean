@@ -6,7 +6,10 @@ public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.Packed
 
 /-!
-# The fast matrix product on the host: tiles, on NumLean's layouts
+# The matrix product of the host, by tiles: `Host.gemmNewByTiles`, `Host.gemmByTiles`
+
+The compiled counterpart of the plain matrix product `Ops.gemmNew`, `Ops.gemm` (`Kernel/Ops/Gemm.lean`). It is not
+a copy of it launch for launch: the plain product computes an entry per work item, this one a tile.
 
 `Host.gemmNewByTiles L alpha A amap B bmap`: the arguments of `Ops.gemmNew` (NumLean's `tensorGemmNew` without the
 conjugation flags) and the codes `L : Host.GemmCodes R`; **the same tensor as `Ops.gemmNew`**

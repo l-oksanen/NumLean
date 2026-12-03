@@ -50,7 +50,7 @@ def Write.sharedKeysAll (ws : List (Write R (shared ++ S.outs))) : List (Nat × 
 def Write.sharedKeys (sh : Bufs R shared) (ws : List (Write R (shared ++ S.outs))) : List (Nat × Int) :=
   (Write.sharedKeysAll ws).filter fun k => decide (0 ≤ k.2 ∧ k.2.toNat < Bufs.sizeAt sh k.1)
 
-/-- **In every step of the run, the stores to shared arrays go to different locations.** -/
+/-- In every step of the run, the stores to shared arrays go to different locations. -/
 def Prog.RaceFree (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
@@ -70,7 +70,7 @@ def Prog.RaceFree (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
       body.RaceFree groupSize gdims params bufs g (l + k, δ)
         (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
-/-- **A step is safe**: whatever the state, the stores of its work items to shared arrays go to different
+/-- A step is safe: whatever the state, the stores of its work items to shared arrays go to different
 destinations. For most programs this does not depend on the state at all, because the index of a store is a
 function of the local index. -/
 def Stmt.StepSafe (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty}
@@ -88,7 +88,7 @@ def Prog.AllSteps (P : {d : Nat} → {Γ : List Ty} → Stmt (stepSig S shared d
   | _, _, .letMut _ rest => rest.AllSteps P
   | _, _, .forRange _ _ body => body.AllSteps P
 
-/-- **The stores of scalars that a store is**, to the output buffer number `j` read as a flat buffer of reals. A
+/-- The stores of scalars that a store is, to the output buffer number `j` read as a flat buffer of reals. A
 store of a real at `i` is itself. A store of a small array of `n` reals at `i` is the stores of its components at
 `n i, …, n i + n - 1` (row-major): the element `i` of a tensor of small arrays is these scalars of its storage, and
 an element outside the tensor is scalars outside its storage. A store of another type is none: outputs of
@@ -101,7 +101,7 @@ def Write.scalarsAt {outs : List Ty} (j : Nat) : Write R outs → List (Int × R
     else []
   | _ => []
 
-/-- **The stores of a launch to the output buffer number `j`**, as stores of scalars to its flat storage, in the
+/-- The stores of a launch to the output buffer number `j`, as stores of scalars to its flat storage, in the
 order of the launch. -/
 def Kernel.outStores (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (j : Nat) : List (Int × R) :=
@@ -115,7 +115,7 @@ def Prog.noOut : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Bool
   | _, _, .letMut _ rest => rest.noOut
   | _, _, .forRange _ _ body => body.noOut
 
-/-- **The launch is independent, for every output**: in every group and every step the stores to shared arrays
+/-- The launch is independent, for every output: in every group and every step the stores to shared arrays
 go to different locations, and for every output `j`, of `ms[j]` elements, no two stores inside it have the same
 destination. A conjunction over the outputs: it is proved, and transferred, one output at a time. -/
 def Kernel.IndependentAll (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
@@ -124,14 +124,14 @@ def Kernel.IndependentAll (k : Kernel) (params : Env R k.sig.params) (bufs : Buf
     k.body.RaceFree k.groupSize gdims params bufs g () k.initState) ∧
   ∀ (j : Nat) (h : j < ms.length), Stores.Independent ms[j] (k.outStores params bufs gdims j)
 
-/-- **The launch is independent**: `Kernel.IndependentAll` for the one output `0` of `m` elements. In every group
+/-- The launch is independent: `Kernel.IndependentAll` for the one output `0` of `m` elements. In every group
 and every step the stores to shared arrays go to different locations, and no two stores inside the output have
 the same destination (`Kernel.Lemmas.independent_of`, `Kernel.Lemmas.independent_out`). -/
 def Kernel.Independent (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (m : Nat) : Prop :=
   k.IndependentAll params bufs gdims [m]
 
-/-- **Every output has a store at every position**: for every output `j`, of `ms[j]` elements, every position
+/-- Every output has a store at every position: for every output `j`, of `ms[j]` elements, every position
 `d` of it is the destination of a store of the launch. Then the result does not depend on the initial contents
 of the outputs (`Kernel.Lemmas.run_eq_runNew_of_covers`). -/
 def Kernel.Covers (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
@@ -154,14 +154,14 @@ def Write.outDestsAt {outs : List Ty} (o : Nat) (ws : List (Write R outs)) : Lis
 def Write.outDests {outs : List Ty} (ws : List (Write R outs)) : List Int :=
   Write.outDestsAt 0 ws
 
-/-- **The load of the element `i` of a buffer of elements of `w` scalars touches no destination**: when the
+/-- The load of the element `i` of a buffer of elements of `w` scalars touches no destination: when the
 buffer is the one numbered `j`, the storage of an output of `m` scalars, none of the scalars `w i + c` of the
 element inside the output is in `dests`. -/
 def FreeLoad (w j m : Nat) (dests : List Int) {Δ : List Ty} {σ : Ty} (b : Var Δ σ) (i : Int) : Prop :=
   b.idx = j → ∀ c : Nat, c < w → Stores.InB m ((w : Int) * i + (c : Int)) → (w : Int) * i + (c : Int) ∉ dests
 
-/-- **The condition of a load when the input buffer number `j`, of elements of `w` scalars, is the storage of
-the output number `o`**, of `m` scalars. A scalar of the element loaded at a location that some store of the
+/-- The condition of a load when the input buffer number `j`, of elements of `w` scalars, is the storage of
+the output number `o`, of `m` scalars. A scalar of the element loaded at a location that some store of the
 launch to the output `o` goes to (`dests`) must be at a destination of the work item's own stores of this step
 to that output (`own`), which it has not issued yet (`ws`: its stores so far). Loads from other buffers, scalars
 outside the output and scalars at locations that nobody stores to are free. -/
@@ -171,8 +171,8 @@ def InPlaceLoadAt (shared : List Ty) (o w j m : Nat) (dests own : List Int)
     (w : Int) * i + (c : Int) ∈ dests →
       (w : Int) * i + (c : Int) ∈ own ∧ (w : Int) * i + (c : Int) ∉ Write.outDestsAt o (Write.toOuts (S := S) ws)
 
-/-- **In every step of the run of a group, the loads from the input buffer number `j`, of elements of `w`
-scalars, are compatible with storing the output number `o` into it**: a work item loads from it only where
+/-- In every step of the run of a group, the loads from the input buffer number `j`, of elements of `w`
+scalars, are compatible with storing the output number `o` into it: a work item loads from it only where
 nobody stores, or at a destination of its own stores of the step before it issues them (`InPlaceLoadAt`). A
 private variable is not initialised, and a bound of a loop of the group is not computed, from a location that
 the launch stores to. -/
@@ -206,8 +206,8 @@ def Prog.InPlaceAt (groupSize : Nat) (gdims : List Nat) (params : Env R S.params
       body.InPlaceAt groupSize gdims params bufs g o w j m dests (l + k, δ)
         (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
-/-- **The launch may store its output number `o` into its input buffer number `j`, a buffer of elements of `w`
-scalars** (an update in place of an output of `m` scalars): every work item loads from that buffer only elements
+/-- The launch may store its output number `o` into its input buffer number `j`, a buffer of elements of `w`
+scalars (an update in place of an output of `m` scalars): every work item loads from that buffer only elements
 none of whose scalars a store of the launch to the output `o` goes to, or whose scalars that some store goes to
 are destinations of its own stores of the step to that output, before it issues them. Then no work item ever
 loads a scalar that another has stored, or that it has stored itself, and reading the buffer while the launch
@@ -218,14 +218,14 @@ def Kernel.InPlaceAt (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k
     k.body.InPlaceAt k.groupSize gdims params bufs g o w j m ((k.outStores params bufs gdims o).map Prod.fst) ()
       k.initState
 
-/-- **The launch may store into its input buffer number `j`** (an update in place of its output `0`, of `m`
+/-- The launch may store into its input buffer number `j` (an update in place of its output `0`, of `m`
 scalars): `Kernel.InPlaceAt` for the output `0` and a buffer of reals. It is the proposition that
 `Kernel.runInPlace` demands, next to independence. -/
 def Kernel.InPlace (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (j m : Nat) : Prop :=
   k.InPlaceAt params bufs gdims 0 1 j m
 
-/-- **The launch may store into its input buffer number `j`, a buffer of elements of `w` scalars** (an update
+/-- The launch may store into its input buffer number `j`, a buffer of elements of `w` scalars (an update
 in place of its output `0`, of `m` scalars: a tensor of small arrays): `Kernel.InPlaceAt` for the output `0`. It
 is the proposition that `Kernel.runInPlaceArr` demands, next to independence. -/
 def Kernel.InPlaceW (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)

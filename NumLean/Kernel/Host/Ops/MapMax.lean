@@ -11,21 +11,26 @@ public import NumLean.Interface.Host.BufferTensorKernel
 /-!
 # The compiled fold of the maximum of `maxEntry` and `minEntry` at `Float32` and `Float64`
 
-`Tensor.maxEntry` is `x.mapMax fun v => v` and `Tensor.minEntry` is `-(x.mapMax fun v => -v)`: they are written once,
-generic in the scalar, so `map_code` at their call site finds no code (`Host/Compiled/Registry.lean`, the known gap). Their
-trees are fixed: `var 0` and `neg (var 0)`. Here the library compiles the folds of these two trees once
-(`Host.maxVar64`, `maxNeg64`, `maxVar32`, `maxNeg32`: `MapExpr.maxN`, members `0` and `1`), and the instances
-`TensorKernelOps (Buffer Float64) Float64`, `… Float32` (`instTensorKernelOpsF64`, `…F32`) recognise the tree of a call
-of `tensorMapMax` at run time (`MapExpr.isVar0`, `isNegVar0`, one test of a constructor): from the floor of the
-tuning key `mapMax` on, the compiled fold of the library; otherwise NumLean's loop. The instance is resolved where the
-scalar is concrete, so a generic `maxEntry`, `softmax`, `logSumExp` called at `Float64` runs the compiled fold.
+`Tensor.maxEntry` is `x.mapMax fun v => v` and `Tensor.minEntry` is `-(x.mapMax fun v => -v)`: they are written
+once, generic in the scalar, so `map_code` at their call site finds no code (`Host/Compiled/Registry.lean`, the
+known gap). Their trees are fixed: `var 0` and `neg (var 0)`. Here the library compiles the folds of these two
+trees once, and offers the fold of `tensorMapMax` that uses them:
 
-The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMax_eq_foldl`), operation by operation,
-so the instances are lawful with the laws of the generic loops (`instLawfulTensorKernelOpsF64`): no bit changes.
-The maps and the zips are those of `instTensorKernelOpsBuffer`.
+* `Host.maxVar64`, `maxNeg64`, `maxVar32`, `maxNeg32`: the kernels `MapExpr.maxN` of the two trees, compiled
+  (members `0` and `1`);
+* `Host.mapMaxCompiled t F xs xmap`: the compiled counterpart of `Ops.mapMax` (`Kernel/Ops/MapReduce.lean`) for a
+  tree without parameters: one launch of the compiled member of `MapExpr.maxFam t`, `none` when the family has no
+  member for the axes of the layout;
+* `Host.mapMaxAuto FV FN floor f k xs xmap`: the dispatch: it recognises the tree of a call at run time
+  (`MapExpr.isVar0`, `isNegVar0`, one test of a constructor) and runs the compiled fold from `floor` entries on,
+  NumLean's loop (`ArrayType.tensorMapMax f`) otherwise.
 
-Measured (`Benchmarks/Kernel/Host/MapBench.lean`, `ai/notes/kernel_host_benchmarks.md`): the compiled fold costs
-`0.3` ns an entry against `2` ns for NumLean's loop of `ROps.max`.
+The instances `TensorKernelOps (Buffer Float64) Float64`, `… Float32` whose `tensorMapMax` is `mapMaxAuto` are in
+`Host/MapAuto.lean`.
+
+The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMax_eq_foldl`), operation by
+operation, so `mapMaxAuto` is NumLean's loop (`Host.Lemmas.mapMaxAuto_eq`, `Host/Ops/MapMaxLemmas.lean`): no bit
+changes, only the time (`ai/notes/kernel_host_benchmarks.md`). There are no theorems here.
 -/
 
 @[expose] public section
@@ -79,8 +84,8 @@ no member for the normalised axes of the layout. -/
       (MapExpr.Lemmas.maxN_independent t _ _ _ ![] _ 1))[(0 : Fin 1)])
   | none => none
 
-/-- **`tensorMapMax` with the compiled folds of the library**: from `floor` entries on, the compiled fold of
-`maxVarFam` (`maxNegFam`) when the tree is `var 0` (`neg (var 0)`); NumLean's loop otherwise. -/
+/-- **`tensorMapMax` with the compiled folds of the library**: from `floor` entries on, the compiled fold of the
+family `FV` (`FN`) when the tree is `var 0` (`neg (var 0)`); NumLean's loop otherwise. -/
 @[inline] def mapMaxAuto (FV : Family (MapExpr.maxFam (.var 0 : MapExpr R 1 0)) R)
     (FN : Family (MapExpr.maxFam (.neg (.var 0) : MapExpr R 1 0)) R) (floor : Nat) (f : R → R)
     {nparam : Nat} (k : MapExpr R 1 nparam) {m n : Nat} (xs : R^[n]) (xmap : Layout h(m + 1) h(n)) : R :=

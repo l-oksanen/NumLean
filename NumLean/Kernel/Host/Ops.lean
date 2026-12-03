@@ -6,7 +6,7 @@ public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Ger
 
 /-!
-# Operations of `Ops/` with compiled launches
+# The updates, scatters and gathers of `Ops/` with compiled launches
 
 `Host.LibCodes R` is the compiled code of the kernels of the library at the scalar `R` that the instance path of
 the host launches through a layout (`Host.codes32`, `Host.codes64` in `Host/Lib.lean` are the two values).
@@ -27,16 +27,20 @@ products by tiles (`Host/Ops/Gemm.lean`):
 | `Ops.scatterSet`, `Ops.scatterXpby`, `Ops.scatterOpt` | `Host.Ops.scatterSet L`, `scatterXpby L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
-**The numbers of a launch are computed once**, with the helpers of `Ops/Update.lean`: a launch through a layout
+**The numbers of a launch are computed once**, with the helpers of `Run/Layout.lean`: a launch through a layout
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
-`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Grid.ofAxes` and the parameters built from a list, `Env.ofList`,
-`Layout.ints1List`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
-(`Layout.leafStride`, `Layout.Lemmas.one_grid2`, …).
+`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Grid.ofAxes` and the parameters built from
+a list, `Env.ofList`, `Layout.ints1List`), and `update`, `scal` over a shape of one axis take them from the
+layouts without normalising (`Layout.leafStride`, `Layout.Lemmas.one_grid2`, …). On the specification side the
+same is done by the run-time bodies `Ops.Internal.updateImpl`, `Ops.Internal.scalImpl`
+(`Ops/Internal/UpdateImpl.lean`).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
 
-There are no theorems here: the proof obligations of the launches are those of `Ops/Update.lean`.
+The other compiled operations: `Host/Ops/AxpySelf.lean`, `Host/Ops/Copy.lean`, `Host/Ops/Reduce.lean`,
+`Host/Ops/Gemv.lean`, `Host/Ops/Ger.lean`, `Host/Ops/Gemm.lean`, `Host/Ops/Map.lean`, `Host/Ops/MapMax.lean`,
+`Host/ScatterAdd.lean`. There are no theorems here.
 -/
 
 @[expose] public section

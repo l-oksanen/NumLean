@@ -6,14 +6,18 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 # The matrix product on the host with `B` packed into panels
 
 `gemmTileC` (`Lib/Gemm/TileC.lean`) reads, for every `k`, `tn` consecutive entries of a row of `B` that lies `J`
-entries after the one before: a new page of memory at every `k` once a row is longer than a page. Here:
+entries after the one before. For a large `B` that is a new page of memory at every `k`, which a CPU does not
+follow, so the tiles read a copy of `B` in the order they use it (`ai/notes/kernel_host_benchmarks.md`):
 
-* `gemmPackB tn`: `B` copied once into panels, the panel `gx` the `K x tn` columns of the tile column `gx`;
-* `gemmTileCP tm tn`: `gemmTileC tm tn` reading the panels;
-* `Gemm.packStores`, `Gemm.tileCPStores`: the specification side.
+* `gemmPackB tn`: `B` copied once into **panels**. The panel `gx` is the `K x tn` columns of the tile column `gx`,
+  row-major, so a tile reads `tn K` consecutive scalars;
+* `gemmTileCP tm tn`: `gemmTileC tm tn` reading the panels, the rows of tiles in blocks;
+* `Gemm.packStores`, `Gemm.tileCPStores`, `Gemm.packSig`: the specification side.
 
-The theorems are in `Lib/Gemm/TileCPLemmas.lean` (proved in `Lib/Internal/Gemm/TileCP.lean`); the launches
-`Gemm.packB`, `Gemm.tiledCP` and their entries (those of `Gemm.tiledC`, bit for bit) are in `Lib/Gemm/Packed.lean`.
+The terms and their order are those of `gemmTileC`: the same bits (`Gemm.Lemmas.getElem_tiledCP`,
+`Lib/Gemm/PackedLemmas.lean`). The theorems are in `Lib/Gemm/TileCPLemmas.lean` (proved in
+`Lib/Internal/Gemm/TileCP.lean`); the launches `Gemm.packB`, `Gemm.tiledCP` are in `Lib/Gemm/Packed.lean`. The
+other kernels of the product are in `Lib/Gemm.lean`.
 -/
 
 @[expose] public section
@@ -22,21 +26,13 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-! ### Packed `B`
-
-For large matrices `gemmTileC` reads, for every `k`, `tn` consecutive entries of a row of `B` that lies `J`
-entries after the one before: a new page of memory at every `k` once a row is longer than a page, which the
-translation buffer and the prefetcher of a CPU do not follow (on an i7-9750H, `Float32` at `2000 x 2000`: 36
-GFLOP/s, OpenBLAS 102). `gemmPackB tn` copies `B` once into **panels**: the panel `gx` is the `K x tn` columns of
-the tile column `gx`, row-major, so a tile reads `tn K` consecutive scalars. `gemmTileCP tm tn` is `gemmTileC tm tn`
-reading the panels (82 GFLOP/s there, packing included). The terms and their order are those of `gemmTileC`: the
-same bits (`Gemm.Lemmas.getElem_tiledCP`, `Lib/Gemm/PackedLemmas.lean`). -/
+/-! ### The kernels -/
 
 /-- **The panels of `B`**: the group `(k, gx)` stores the `tn` entries of the row `k` of `B` in the tile column
 `gx`, from the column `start = min (J - tn) (gx tn)` (as in `gemmTileC`), at `(gx K + k) tn + n` of the panels.
-Over the grid `[K, ⌈J / tn⌉]`, for `tn ≤ J`. A grid of two axes is two nested loops on the host (no division per
-scalar: a flat index split by `K` cost 0.44 ms of 0.47 at `288 x 288`), the column of tiles inside, so that the
-rows of `B` are read in order. -/
+Over the grid `[K, ⌈J / tn⌉]`, for `tn ≤ J`. The grid has two axes, which the host runs as two nested loops, so
+that no index is divided per scalar; the column of tiles is the inner one, so that the rows of `B` are read in
+order. -/
 def gemmPackB (tn : Nat) : Kernel :=
   kernel% (J K : int) [B] -> [Bp] items [_ty < 1, _tx < 1] groups [k, gx] =>
     let col0 := min(J - ↑(tn), gx * ↑(tn))
@@ -71,6 +67,8 @@ def gemmTileCP (tm tn : Nat) : Kernel :=
             C[(row0 + m) * J + (col0 + n)] := alpha * acc[m, n]
 
 derive_steps gemmTileCP
+
+/-! ### The specification side -/
 
 /-- **The stores of the tile `(gy, gx)` of `gemmTileCP`**: those of `Gemm.tileCStores`, the term `k` of the column
 `n` read from the panels `Bp` at `(gx K + k) tn + n`. The specification side of `gemmTileCP`

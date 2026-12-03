@@ -8,36 +8,38 @@ public import NumLean.Kernel.IR.Prog
 /-!
 # The register-blocked complex matrix product of a batch
 
-`cgemmRegB conjA conjB wy wx tm tn bk`: the batched product `C[b] = alpha * op(A[b]) op(B[b])` of row-major complex
-operands (buffers of `real[2]`) into a flat output of reals (the parts of every entry, `re` then `im`), computed by
-work-groups of `wy x wx` work items that each own `tm x tn` entries of a `bm x bn` tile (`bm = wy tm`,
-`bn = wx tn`): the entry `m, n` of the work item `(ty, tx)` is the row `ty + m wy`, the column `tx + n wx` of the
-tile (the rows and columns of `gemmRegB` with vectors of one entry: `Gemm.rrow`, `Gemm.rcol` with `v = 1`). For
-every tile of `bk` values of `k` the group stages the tiles of `op(A[b])` and `op(B[b])` in two shared arrays of
-`real[2]` (the conjugation is done once, when the tile is staged), then every work item adds the terms to its sums,
-kept as two private matrices of reals (the real and the imaginary parts). A term is added as `Cx.muladd` adds it,
-on the parts: `acc_re + (a_re b_re - a_im b_im)`, `acc_im + (a_re b_im + a_im b_re)`, nothing fused; the terms
-of every entry in the order of `k`. At the end every entry inside the product is stored as `alpha` times its sum
-(`Cx.mul`), its two parts at `2 p` and `2 p + 1`.
+`cgemmRegB conjA conjB wy wx tm tn bk`, for a device backend: the batched product
+`C[b] = alpha * op(A[b]) op(B[b])` of row-major complex operands (buffers of `real[2]`) into a flat output of reals
+(the parts of every entry, `re` then `im`), computed by work-groups of `wy x wx` work items that each own `tm x tn`
+entries of a `bm x bn` tile (`bm = wy tm`, `bn = wx tn`): the entry `m, n` of the work item `(ty, tx)` is the row
+`ty + m wy`, the column `tx + n wx` of the tile (the rows and columns of `gemmRegB` with vectors of one entry:
+`Gemm.rrow`, `Gemm.rcol` with `v = 1`). For every tile of `bk` values of `k` the group stages the tiles of
+`op(A[b])` and `op(B[b])` in two shared arrays of `real[2]` (the conjugation is done once, when the tile is
+staged), then every work item adds the terms to its sums, kept as two private matrices of reals (the real and the
+imaginary parts). A term is added as `Cx.muladd` adds it, on the parts: `acc_re + (a_re b_re - a_im b_im)`,
+`acc_im + (a_re b_im + a_im b_re)`; the terms of every entry in the order of `k`. At the end every entry inside
+the product is stored as `alpha` times its sum (`Cx.mul`), its two parts at `2 p` and `2 p + 1`.
 
 So **every entry is the value the work item of `cgemmTiled` computes** (`Cx.Tile.entry`: `alpha` times the left
-fold of the unfused products in the order of `k`), in every model: what differs is that an entry of an operand is
-loaded from shared memory once per `tm` (`tn`) entries of the product, not once per entry.
+fold of the products in the order of `k`), in every model: what differs is that an entry of an operand is loaded
+from shared memory once per `tm` (`tn`) entries of the product, not once per entry.
 
 The grid is `NB GY x ⌈J / bn⌉` groups: the rows of groups of the batch elements one after the other, `GY` each
 (as for `gemmRegB`: `Gemm.gyb`, `Gemm.gyr`).
 
-The conjugation flags are Lean booleans written as literals (`↑(cA) == 1`), which the code generator decides.
+The conjugation flags are Lean booleans (`Complex/Pair.lean`), written in the kernel as literals (`↑(cA) == 1`)
+that the code generator decides.
 
 Parameters: `I`, `J`, `K`, `GY`, `alpha`. Buffers: `A`, `B` (of `real[2]`). Output: `C` (reals, `2 NB I J`).
 
-`Cx.RegB.sig` is the signature, `Cx.RegB.params` the parameters of a launch, `Cx.RegB.row`, `Cx.RegB.col`,
-`Cx.RegB.pos` the positions of the entries of a work item. The theorems are in `Complex/Lib/GemmRegBLemmas.lean`,
-proved in `Complex/Internal/GemmRegB.lean`.
+* `cgemmRegB conjA conjB wy wx tm tn bk`: the kernel; `Cx.RegB.sig`: its signature; `Cx.RegB.params`: the
+  parameters of a launch;
+* `Cx.RegB.row`, `Cx.RegB.col`, `Cx.RegB.pos`: the positions of the entries of a work item;
+* `cgemmRegB64 conjA conjB`: the kernel with blocks of `64 x 64` entries (`16 x 16` work items of `4 x 4`
+  entries, `bk = 8`), the same object at every call.
 
-`cgemmRegB64 conjA conjB` is the kernel with blocks of `64 x 64` entries (`16 x 16` work items of `4 x 4`
-entries, `bk = 8`), the same object at every call. Proof obligation kept here: `cgemmRegB64.Lemmas.eq_cached`
-(the `@[csimp]` equation).
+The theorems are in `Complex/Lib/GemmRegBLemmas.lean`, proved in `Complex/Internal/GemmRegB.lean`. Proof obligation
+kept here: `cgemmRegB64.Lemmas.eq_cached` (the `@[csimp]` equation).
 -/
 
 @[expose] public section
@@ -46,7 +48,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- **The register-blocked complex product of a batch**: work-groups of `wy x wx` work items, `tm x tn` entries per
+/-- The register-blocked complex product of a batch: work-groups of `wy x wx` work items, `tm x tn` entries per
 work item, tiles of `bk` values of `k`; `alpha` in the kernel; the output flat (two reals per entry). Launch it over
 a grid of `NB GY x ⌈J / (wx tn)⌉` groups. -/
 def cgemmRegB (conjA conjB : Bool) (wy wx tm tn bk : Nat) : Kernel :=
@@ -129,9 +131,8 @@ end Cx.RegB
 
 /-! ### The kernels with blocks of `64`, built once -/
 
-/-- **The register-blocked complex product with blocks of `64 x 64` entries**: work-groups of `16 x 16` work items
-of `4 x 4` entries, tiles of `8` values of `k`: what the operations of `Complex/Ops/GemmTiled.lean` launch for
-products of at least `64` blocks. -/
+/-- The register-blocked complex product with blocks of `64 x 64` entries: work-groups of `16 x 16` work items
+of `4 x 4` entries, tiles of `8` values of `k`: what `Cx.regB` (`Complex/Ops/GemmTiled.lean`) launches. -/
 def cgemmRegB64 (conjA conjB : Bool) : Kernel := cgemmRegB conjA conjB 16 16 4 4 8
 
 /-- `cgemmRegB64 false false`, built once. -/

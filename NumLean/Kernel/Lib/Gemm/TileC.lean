@@ -8,35 +8,27 @@ public import NumLean.Kernel.Notation.Kernel
 /-!
 # The matrix product on the host: a tile of the product per work item
 
-Kernels without shared memory, one work item per group, written for one core of a CPU, where a work item is an
-iteration of a loop and its small-array locals are registers. A work item computes a `tm x tn` tile of `C = A B`:
-every entry is the terms `A[i, k] * B[k, j]` added in the order of `k`, from `0`, each by one fused multiply-add
-(the fold `Update.fmaSum`, which is the fold of `Gemm.entry` and of `gemmBatch`); the `tm tn` sums of a work item
-are independent chains, which a compiler computes side by side.
+`gemmTileC tm tn`: a kernel without shared memory, one work item per group, written for one core of a CPU, where
+a work item is an iteration of a loop and its small-array locals are registers. The other kernels of the product
+are in `Lib/Gemm.lean`.
+
+A work item computes a `tm x tn` tile of `C = A B`: every entry is the terms `A[i, k] * B[k, j]` added in the
+order of `k`, from `0`, each by one fused multiply-add (the fold `Update.fmaSum`, which is the fold of
+`Gemm.entry` and of `gemmBatch`), then one product by `alpha`. The `tm tn` sums of a work item are independent
+chains, which a compiler computes side by side.
 
 **The tiles at the end overlap their neighbours**: the tile `(gy, gx)` starts at the row `min (gy tm) (I - tm)`
-and the column `min (gx tn) (J - tn)`.
+and the column `min (gx tn) (J - tn)` (the picture is at `gemmTileC`). So for `I ≥ tm` and `J ≥ tn` every load is
+inside its buffer for every extent: nothing is tested and nothing is padded. A tile stores into the row-major
+product the entries that no tile before it has, and a tile that is not moved inward stores all of them without a
+test. So the launch is independent (`Kernel.Independent`: no two stores to one location, also of equal values).
 
-```
-J = 10, tn = 4:   columns  0 1 2 3 4 5 6 7 8 9
-tile 0                     x x x x
-tile 1                             x x x x
-tile 2 (moved inward)                  x x x x      the columns 6, 7 are computed twice: the same fold
-```
+* `gemmTileC tm tn`: the kernel. Its launch is `Gemm.tiledC` (`Lib/Gemm/Entry.lean`); a matrix smaller than a tile
+  takes `gemmEntryA` (`Gemm.entries`, the same file);
+* `Gemm.tileStart`, `Gemm.tileCSig`, `Gemm.tileCStores`: the specification side.
 
-So for `I ≥ tm` and `J ≥ tn` every load is inside its buffer for every extent: nothing is tested and nothing is
-padded. The kernels:
-
-* **`gemmTileC tm tn`** (what the host runs): the tile stores into the row-major product the entries that no
-  tile before it has; a tile that is not moved inward stores all of them, without a test. So the launch is
-  independent (`Kernel.Independent`: no two stores to one location, also of equal values), and gives the product,
-  times `alpha`. The launch is `Gemm.tiledC` (`Lib/Gemm/Entry.lean`).
-* `gemmEntryA` (`Lib/Gemm/Entry.lean`): one entry per work item, times `alpha`, for the matrices smaller than a tile
-  (`Gemm.entries`).
-
-`Gemm.tileStart`, `Gemm.tileCSig` and `Gemm.tileCStores` are the specification side. The theorems are in
-`Lib/Gemm/TileCLemmas.lean`, in the namespace `Gemm.Lemmas`. The launches on NumLean's layouts with compiled code
-are in `Kernel/Host/Ops/Gemm.lean`.
+The theorems are in `Lib/Gemm/TileCLemmas.lean`, in the namespace `Gemm.Lemmas`. The launches on NumLean's layouts
+with compiled code are in `Kernel/Host/Ops/Gemm.lean`.
 -/
 
 @[expose] public section

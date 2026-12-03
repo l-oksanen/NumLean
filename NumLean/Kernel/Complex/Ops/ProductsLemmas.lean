@@ -7,7 +7,8 @@ public import NumLean.Kernel.Complex.Internal.ProductsSpec
 /-!
 # Complex products and reductions through NumLean's layouts: what they compute
 
-The theorems about the operations of `Complex/Ops/Products.lean`. They are proved in
+The theorems about the operations of `Complex/Ops/Products.lean`, stated with the specifications on the complex
+scalar of that file (`Ops.cgemvEntry`, `Ops.cgemmEntry`, `Ops.cdotSpec`, `Ops.csumSpec`). They are proved in
 `Complex/Internal/Products.lean` and `Complex/Internal/ProductsSpec.lean`:
 
 In the namespace `Cx.Lemmas`:
@@ -24,14 +25,15 @@ included):
   instance;
 * `getElem_cger`, `toVector_cger`, `cger_eq_tensorGer`: the same for `cger`; `cgerByEntry_eq`: the launch
   over the entries of a matrix is `cger`;
-* `getElem_cgemvNew`, `getElem_cgemv`: the entries of the matrix-vector product are `cgemvEntry` (`alpha` times
-  the left fold of `op(A[amap (i, k)]) * x[xmap k]` over the columns in row-major order), plus `β * y[idx]` for
-  `beta = some β`;
-* `getElem_cgemmNew`, `getElem_cgemm`: the entries of the batched product are `cgemmEntry`;
+* `getElem_cgemvNewPairs`, `getElem_cgemvNew`, `getElem_cgemv`: the entries of the matrix-vector product are
+  `cgemvEntry` (`alpha` times the left fold of `op(A[amap (i, k)]) * x[xmap k]` over the columns in row-major
+  order), plus `β * y[idx]` for `beta = some β`;
+* `getElem_cgemmNewPairs`, `getElem_cgemmNew`, `getElem_cgemm`: the entries of the batched product are
+  `cgemmEntry`;
 * `cdot_eq_spec`, `csum_eq_spec`: the reductions are the left folds `cdotSpec`, `csumSpec`.
 
 **The `Vector` specifications, in every model** (`Complex/Internal/ProductsSpec.lean`; these are the laws of
-`LawfulTensorRingOps`, collected in `Cx.Lemmas.lawfulTensorRingOps`, `Complex/TensorRingOps.lean`):
+`LawfulTensorRingOps`, collected in `Cx.Lemmas.lawfulTensorRingOps`, `Complex/TensorRingOpsLemmas.lean`):
 
 * `toVector_cgemv`, `toVector_cgemvNew`, `toVector_cgemm`, `toVector_cgemmNew`: the products compute
   `Vector.tensorGemv`, `tensorGemvNew`, `tensorGemm`, `tensorGemmNew`;

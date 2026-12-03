@@ -34,7 +34,7 @@ parameters from one normalisation of the axes (`Host.Ops.cupdWith`, `Host.Cx.gat
 built from a list, `Env.ofList`), as the real operations do.
 
 **An operand whose layout is row-major from position 0 and covers its storage is not gathered**
-(`Host.Cx.rowMajor`: `Layout.plain`, `Host/Ops/Gemm.lean`, a walk over the strides; the operand itself is then
+(`Host.Cx.rowMajor`: `Layout.plain`, `Run/Layout.lean`, a walk over the strides; the operand itself is then
 the row-major buffer). Every operation that gathers an operand (`caxpySelf`, `cdot`, `csum`, `cger`, the
 products) does it through `Host.Cx.rowMajor`: a product of whole row-major matrices, a dot product or a sum of
 whole vectors launch the kernel on the storage of their operands, and a transposed, strided or sliced operand

@@ -5,16 +5,19 @@ public import NumLean.Kernel.Lib.ReduceLemmas
 /-!
 # The sum on tensors: the partial sums of the lanes
 
-`sumPartials G x zero`: one launch of `sumLanes8` over `G` groups of `256` lanes, the partial sums of the groups,
-through `Kernel.run` with the proof that it is independent (`Reduce.Lemmas.sum_independent`). The sum of a tensor
-is two launches: `sumPartials G`, then `sumPartials 1` on the `G` partial sums (`Ops.sumByLanes`, `Ops/Reduce.lean`).
+* `sumLanes8`: `sumLanes 8` as a constant, so that a launch hands the backend the same kernel object every time
+  (`Kernel/Run/Cached.lean`);
+* `sumPartials G x zero`: one launch of `sumLanes8` over `G` groups of `256` lanes, the partial sums of the
+  groups, through `Kernel.run` with the proof that it is independent (`Reduce.Lemmas.sum_independent`);
+* `sumPartialsNew G x`: the same launch into a fresh output (`Kernel.runNew`), with no tensor of zeros to be
+  given; the compiled `sumPartials` is it.
 
-`sumPartialsNew` is the same launch into a fresh output (`Kernel.runNew`), with no tensor of zeros to be given; the
-compiled `sumPartials` is it. Proof obligations kept here (the `@[csimp]` equation and what it needs):
-`Reduce.Lemmas.sumPartials_eq_new`, `Reduce.Lemmas.sumPartials_eq_impl`.
+A device adds `G` partial sums by `sumPartialsNew 1`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`
+(`Kernel/Ops/Reduce.lean`) and `Ops.mapSumByLanes` (`Kernel/Ops/MapSum.lean`). The other kernels of the reductions
+are in `Lib/Reduce.lean`.
 
-The kernel is a constant (`sumLanes8`): a launch finds the plan of a kernel by the kernel object, so a kernel of a
-family is bound once.
+Proof obligations kept here (the `@[csimp]` equation and what it needs): `Reduce.Lemmas.sumPartials_eq_new`,
+`Reduce.Lemmas.sumPartials_eq_impl`.
 -/
 
 @[expose] public section

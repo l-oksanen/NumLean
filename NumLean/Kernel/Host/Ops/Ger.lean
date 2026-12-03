@@ -18,8 +18,9 @@ public import NumLean.Kernel.Ops.Ger
   normalised, nothing is gathered, and when nothing else holds `A` nothing is copied;
 * otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerN`).
 
-The theorems are in `Host/Ops/GerLemmas.lean`: `Host.Ops.Lemmas.gerByRows_eq`, the compiled form is `Ops.gerGathered` (and
-`Ops.gerByRows`) through any instance of `KernelOps R`.
+The theorems are in `Host/Ops/GerLemmas.lean`: the compiled form is `Ops.gerByRows`
+(`Host.Ops.Lemmas.gerByRows_eq`), which is `Ops.gerGathered` and `Ops.gerByEntry`, through any instance of
+`KernelOps R`.
 
 There are no theorems here.
 -/

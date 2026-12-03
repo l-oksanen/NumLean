@@ -5,13 +5,14 @@ public import NumLean.Kernel.Ops.Internal.MapReduce
 /-!
 # The reductions of an element-wise map: what they compute
 
-The theorems about `gatherMap`, `mapMax` (`Ops/MapReduce.lean`), in the namespace `Ops.Lemmas`, proved in
+The theorems about `gatherMap`, `mapMax`, `mapMaxSeg`, `mapMaxSeg2` (`Ops/MapReduce.lean`), in the namespace
+`Ops.Lemmas`, proved in
 `Ops/Internal/MapReduce.lean`:
 
 * `getElem_gatherMap`, `getElem_gatherMap_eq`: the entry `t` of the gather is the tree at the entry of the layout at
   `fromFin t`, in every model (`f` of the entry when the tree computes `f`);
-* `mapMaxSeg_eq_foldl`, `mapMaxSeg2_eq_foldl`: the fold by segments (on one or two levels) is the same left fold **when `ROps.max` is associative** (the
-  maxima of the segments folded in order);
+* `mapMaxSeg_eq_foldl`, `mapMaxSeg2_eq_foldl`: the fold by segments (on one or two levels) is the same left fold
+  **when `ROps.max` is associative** (the maxima of the segments folded in order);
 * `mapMax_eq_foldl`: **the fold is the left fold of `ROps.max` of the law of `TensorKernelOps.tensorMapMax`**,
   `Fin.foldl m (fun acc i => max acc (f xᵢ₊₁)) (f x₀)` over a layout of one axis of `m + 1` entries, in every model.
 -/

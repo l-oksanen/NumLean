@@ -4,28 +4,34 @@ public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Run.LayoutLemmas
 
 /-!
-# Reductions of a matrix stored by columns, in the order of its memory
+# The sum and the dot product of the host: `sumByChunksDense`, `dotByChunksDense`
 
-`Ops.sumByChunks` and `Ops.dotByChunks` (`Ops/Reduce.lean`) add the entries of a layout in the order of its row-major
-positions: `16` lanes over consecutive positions, then their tree. For a matrix stored by columns (the rows have
-the stride `1`, the columns the stride `I`) the entry at a row-major position is found by a division and a
-remainder, and consecutive positions lie a column apart: on an i7-9750H the sum of `10^6` entries of `Float32` took
-5.1 ms, against 65 us for the same entries contiguous.
+`Ops.sumByChunks` and `Ops.dotByChunks` (`Ops/Reduce.lean`) add the entries of a layout in the order of its
+row-major positions: `16` lanes over consecutive positions, then their tree. For a matrix stored by columns (the
+rows have the stride `1`, the columns the stride `I`) the entry at a row-major position is found by a division
+and a remainder, and consecutive positions lie a column apart in memory, which is slow.
 
 **Such a layout selects exactly the entries of a contiguous range**, `offset, …, offset + I K - 1`, in another
-order. A sum or a dot product promises only the rounding laws (`LawfulRoundingTensorRingOps`): its error is bounded
-by `γ (N - 1) Σ |xⱼ|`, which does not depend on the order of the entries. So `Ops.sumByChunksDense` and `Ops.dotByChunksDense` reduce
-such a layout over the contiguous range (the fast path of `sumByChunks`, `dotByChunks`) and every other layout as `sumByChunks`,
-`dotByChunks` do. The result is a function of the shapes and the layouts, as before; the bits of a matrix stored by
-columns are those of the contiguous range, no longer those of the row-major order.
+order. A sum or a dot product promises only the rounding laws (`LawfulRoundingTensorRingOps`): its error is
+bounded by `γ (N - 1) Σ |xⱼ|`, which does not depend on the order of the entries. So `Ops.sumByChunksDense` and
+`Ops.dotByChunksDense` reduce such a layout over the contiguous range and every other layout as `sumByChunks`,
+`dotByChunks` do. The result is a function of the shapes and the layouts; the bits of the sum of a matrix stored
+by columns are those of the sum of the contiguous range, not those of the row-major order.
+
+These two are the methods `tensorSum` and `tensorDot` of the host specification `Host.tensorRingOpsSpec`
+(`Host/Ring.lean`).
 
 * `Layout.colDense l`: the layout of an `I x K` matrix is stored by columns with nothing between the columns
   (strides `1` and `I`), `I` and `K` positive; `Layout.Lemmas.colDense_bound`: it fits, `offset + I K ≤ m`;
 * `Layout.denseRange l h`: the contiguous range as a layout of one axis;
 * `Ops.sumByChunksDense`, `Ops.dotByChunksDense`.
 
-The theorems (the entries are the same multiset: the sums over the two layouts are the same, the rounding bounds,
-over `ℝ` NumLean's `tensorSum`, `tensorDot`) are in `Ops/ReduceDenseLemmas.lean`.
+The theorems are in `Ops/ReduceDenseLemmas.lean` (a sum over the indices of the matrix is the sum over the range;
+over `ℝ` the two are NumLean's `tensorSum`, `tensorDot`) and `Ring/ReduceDenseLemmas.lean` (the rounding bounds).
+Proof obligation kept here: `Layout.Lemmas.colDense_bound`, for the type of `Layout.denseRange`.
+
+Compiled counterpart: `Host.Ops.sumByChunksDense`, `Host.Ops.dotByChunksDense` (`Host/Ops/Reduce.lean`), joined by
+`Host.Ops.Lemmas.sumByChunksDense_eq`, `dotByChunksDense_eq`.
 -/
 
 @[expose] public section
@@ -39,7 +45,8 @@ stride `1`, the columns the stride `I`, and the matrix has entries. -/
 def Layout.colDense {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m)) : Bool :=
   decide (0 < I) && decide (0 < K) && Layout.rowStride l == 1 && Layout.colStride l == (I : Int)
 
-/-- A matrix stored by columns fits its storage: its last entry, at `offset + I K - 1`, is inside. -/
+/-- A matrix stored by columns fits its storage: its last entry, at `offset + I K - 1`, is inside. (Proof
+obligation of `Layout.denseRange`.) -/
 theorem Layout.Lemmas.colDense_bound {I K m : Nat} (l : Layout (.prod (.leaf I) (.leaf K)) h(m))
     (h : Layout.colDense l = true) : (l.offset.toScalar : Nat) + I * K ≤ m := by
   simp only [Layout.colDense, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h

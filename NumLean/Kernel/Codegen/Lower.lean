@@ -12,29 +12,29 @@ because the two targets differ in structure and not only in spelling:
 * `Kernel.lowerHost k`: **sequential**. Loops over the groups of the launch (nested loops over the axes of the
   grid when the kernel reads its position on them, `LaunchSig.hostGrid`); in a group, a step is a loop over the
   work items in the order of their local index; a private variable is an array with one entry per work item, so
-  it lives across the steps; a shared array is a local array, zeroed for every group.
-  **A kernel with one work item per group has no item loop and its private variables are scalars**: a
-  per-element kernel (`ElemKernel.toKernel`) or a store kernel (`StoreKernel.toKernel`) is a plain loop nest that
-  a C compiler vectorises.
-* `Kernel.lowerDevice k`, from `Kernel.lowerSpmd k`: **the code of one work item** (OpenCL). The position of the work item comes from the
-  device, the shared arrays are work-group memory, zeroed by the work items in turn, and a barrier goes before a
-  step exactly when it stores to a shared array that may still be read, reads one that may still be stored to, or
-  stores to one that an earlier step stores to (`Codegen.Pend`, the analysis of NumLeanKernel's printer).
+  it lives across the steps; a shared array is a local array, zeroed for every group. A kernel with one work
+  item per group has no item loop and its private variables are scalars: a per-element kernel
+  (`ElemKernel.toKernel`) or a store kernel (`StoreKernel.toKernel`) is a plain loop nest that a C compiler
+  vectorises. `Kernel.lowerHostRange k` is the same code for a range of groups (a parallel launch).
+* `Kernel.lowerDevice k`, from `Kernel.lowerSpmd k`: the code of one work item (OpenCL). The position of the work
+  item comes from the device, the shared arrays are work-group memory, zeroed by the work items in turn, and a
+  barrier goes before a step exactly when it stores to a shared array that may still be read, reads one that may
+  still be stored to, or stores to one that an earlier step stores to (`Codegen.Pend`).
 
 Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`); `Codegen/Print.lean` prints it.
+`Kernel.codegenIssues k` lists what the generated code of `k` would not compute as the semantics does.
 
-## What the generated code computes, and what is trusted
+## What the generated code computes
 
-**The specification is `IR/Eval.lean` and `IR/Prog.lean`.** The lowering follows it construct by construct:
+The specification is `IR/Eval.lean` and `IR/Prog.lean`. The lowering follows it construct by construct:
 
 * integers are machine integers of the width chosen when the tree is printed. `+ - *` and unary `-` go through
-  the unsigned type, so nothing is undefined in C whatever the launch, except in the host's code without bounds
-  tests (the copy under `all_in`, `Cfg.pidx`): there they are **plain signed arithmetic at the index type `P`**
-  (`ptrdiff_t`), which a C compiler may vectorise (on a device the wrap is kept: NVIDIA's compiler made the
-  `128²` tile of `gemmRegB` 12 % slower at `1024³` with plain signed `int`): that copy
-  runs only for launches whose integers fit the width (`Kernel.bound` bounds every integer of the kernel, of
-  every branch, and the scalar positions a backend forms), so no operation of it overflows `P` either. The
-  quotient and the remainder are the helpers `idiv`/`imod` (`a / 0 = 0`, `a % 0 = a`, toward zero), or C's
+  the unsigned type, so nothing is undefined in C whatever the launch. The exception is the host's code without
+  bounds tests (the copy under `all_in`, `Cfg.pidx`), where they are plain signed arithmetic at the index type
+  `P` (`ptrdiff_t`), so that a C compiler can vectorise the loops. That copy runs only for launches whose
+  integers fit the width (`Kernel.bound` bounds every integer of the kernel, of every branch, and the scalar
+  positions a backend forms), so no operation of it overflows `P`. On a device the wrap is kept in both copies.
+  The quotient and the remainder are the helpers `idiv`/`imod` (`a / 0 = 0`, `a % 0 = a`, toward zero), or C's
   operators for a literal divisor other than `0` and `-1`. The result is the semantics on `Int` only for a launch
   whose integers fit the width (`Machine/Int.lean`, `Kernel.evalGroupW`); deciding that is the caller's;
 * a load outside its buffer is zero and a store outside is dropped; a store of a small array to an output is the
@@ -47,20 +47,21 @@ Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`)
   with contraction off), and a fused multiply-add appears only where the kernel calls the primitive `fma`;
 * both sides of a `select` are *values* of the semantics, and C evaluates only the selected one: this is the same
   value because expressions have no effects and every operation is total. The same holds for `&&`, `||` and for
-  a component of a small array chosen by a computed index.
+  a component of a small array chosen by a computed index;
+* an argument of an elementary function that reads no memory is printed behind `Helper.opaque` (`elemArg`; on a
+  device a `volatile` local, on the host the value), so that a device compiler does not evaluate the call when it
+  builds the kernel, with other bits than the device computes at run time.
 
 **The code is there twice**, under the flag `all_in`: with a bounds test at every load and store, and without
 any. (On a device, a kernel with shared arrays is two kernels instead, `kmain` with the tests and `kmain_in`
-without, and the driver chooses by the flag, `LaunchSig.deviceEntry`: its code has barriers, and two regions with
-barriers under one run-time condition are miscompiled by PoCL 5.0, though they are valid: every work item of a
-group sees the same flag.) The second is for the launches in which every load and store *that the semantics performs under its guards*
-is inside its buffer: in it a load guarded by a `select`, an `if`, `&&` or `||` of the kernel stays under that
-guard (the sharing of subexpressions does not move it out, `Codegen/Share.lean`), so a load that the guard
-excludes is not performed. Whether a launch may set the flag is the caller's to decide; the specification of
-"inside" that this code needs is `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` of
-`Machine/InBounds.lean`, which `Kernel.inBounds … (lz := true)` decides. There the size of an output counts
-**elements**: for an output of small arrays of `n` scalars it is `wn / n` (rounded down), so that an element
-inside has all its scalars inside.
+without, and the driver chooses by the flag, `LaunchSig.deviceEntry`; the reason is in `Codegen/Sig.lean`.) The
+second is for the launches in which every load and store *that the semantics performs under its guards* is
+inside its buffer: in it a load guarded by a `select`, an `if`, `&&` or `||` of the kernel stays under that guard
+(the sharing of subexpressions does not move it out, `Codegen/Share.lean`), so a load that the guard excludes is
+not performed. Whether a launch may set the flag is the caller's to decide; the specification of "inside" that
+this code needs is `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` of `Machine/InBounds.lean`, which
+`Kernel.inBounds … (lz := true)` decides. There the size of an output counts **elements**: for an output of small
+arrays of `n` scalars it is `wn / n` (rounded down), so that an element inside has all its scalars inside.
 
 **A step is the step of the semantics** when no step reads a shared array that it stores to (`Prog.stepsOK`):
 this lowering requires it (`Kernel.codegenIssues` reports a kernel without it). The semantics lets a step read
@@ -69,52 +70,52 @@ index; the sequential code stores at once, in that order, and a step that does n
 tell the difference. On a device the stores of a step must also go to different locations
 (`Kernel.Independent`, which a launch demands).
 
-**Trusted base.** That this lowering and the printers compute the semantics is **tested, not proved**
-(`Tests/Kernel/Codegen/`: the host text is compiled and compared bit for bit with `Kernel.evalTensor`). Trusted
-are: this file, `Codegen/Share.lean`, `Codegen/Dialect.lean`, `Codegen/Print.lean`; the text of every library
-primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec` whenever its condition
-`LibOp.Pre` holds of the arguments; the C compiler with `-ffp-contract=off` and the C library's
-`exp`, `log`, `sin`, `cos` being the model's; and the two decisions of the caller (the integers fit, the flag).
-The texts of `fma` and `tanh` are the C library's (`fma`/`fmaf`, `tanh`/`tanhf`), which `Float.fma` and
-`Float.tanh` call. The texts of the conversions to `int` (`LibOp.truncI32`, `floorI32`, the primitive
-`Lib.floorIn`) are trusted under their conditions, at `float` and `double`: `(int)x` truncates toward zero and is
-defined when the truncated value fits `int` (C11 6.3.1.4; a cast in OpenCL C rounds toward zero), which a finite
-`x` with `0 ≤ ⌊x⌋ < 2^31` (truncation is then the floor) or `-2^31 ≤ ⌊x⌋ < 2^31` (with the correction
-`t - (x < (T)t)`, `(T)t` exact) satisfies; the arguments are in the docstring of `LibOp.Pre`. A launch runs them
-only with a proof of the conditions (`Kernel.CallsPre`).
+## What is trusted
 
-**Compilers that change the floating-point meaning of the text.** The host text starts every body with pragmas of
-clang (`Dialect.bodyPragmas`: precise floating point, no contraction, no reassociation), which undo
-`-fassociative-math`, `-fno-signed-zeros`, `-freciprocal-math` and `-fno-honor-nans`; what they do not cover is
-refused (`Dialect.hostGuards`, NumLeanNativeFalse `config/*`): `-ffast-math` and `-ffinite-math-only` when the text
-is compiled (a preprocessor error), and `-ffp-contract=fast` (which clang applies whatever a pragma says, and which
-is GCC's default), `-funsafe-math-optimizations` and an FPU that flushes subnormals at the first call of the
-compiled function (a probe of each transformation, then `lean_internal_panic`). The host check compiles the
-kernels under each of these flags with clang and GCC: each compilation agrees bit for bit or is refused. A device compiler may evaluate an elementary function of
-constants when it builds the kernel, with other bits than the device computes at run time (NVIDIA:
-`exp(0.7f)`, NumLeanNativeFalse `device/device-fn/literals`): an argument of an elementary function that reads no
-memory is printed behind `Helper.opaque` (`elemArg`; on a device a `volatile` local, on the host the value).
+That this lowering and the printers compute the semantics is tested, not proved (`Tests/Kernel/Codegen/`: the
+host text is compiled and compared bit for bit with `Kernel.evalTensor`). The overview of the trusted base is
+`NumLean/TRUSTED.md`. What this file adds to it:
+
+* the lowering itself, with `Codegen/Share.lean`, `Codegen/Dialect.lean` and `Codegen/Print.lean`;
+* the text of every library primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec`
+  whenever its condition `LibOp.Pre` holds of the arguments. The docstring of `LibOp.Pre` (`IR/Prim.lean`) has
+  the argument from the C standard for the conversions to `int`; a launch runs them only with a proof of the
+  conditions (`Kernel.CallsPre`);
+* the C compiler with contraction off, and the C library's `exp`, `log`, `sin`, `cos`, `fma`, `tanh` being the
+  model's. The host text undoes or refuses the compiler flags that change the floating-point meaning of the
+  text (`Dialect.bodyPragmas`, `Dialect.hostGuards` in `Codegen/Dialect.lean`);
+* the two decisions of the caller: the integers of the launch fit the width, and the flag `all_in`.
 
 ## Primitives
 
 Only the primitives of NumLean's library are printed: `Prim.tag` is the text of the library operation
 (`LibOp.tag`), and a primitive that is not one (`lib := none`, any primitive a user makes) is printed as an
 undeclared name, so that a text with it does not compile; `Kernel.codegenIssues` reports it, and no backend runs
-such a kernel. The text is a template (`Codegen.primC`): a constant (no arguments); `#set:K` and `#setd` (a small array
-with a component replaced); a text with `{i}` (argument `i`), `{i@}` (the component of argument `i` that is being
-computed) and `{i@k}` (its component `k`), which becomes a verbatim node `C.Expr.tmpl`; or the name of a
-function; `#floor32` (the floor of a real by a conversion to `int` and a correction, `LibOp.floorI32`) is the text
-`t - (I)(x < (T)t)` with `t = (I)(int)(x)` one node, which `C.share` computes once. The templates of `Lib/` use the
-type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines.
+such a kernel. The text is a template (`Codegen.primC`), in one of these forms:
+
+* a constant (no arguments);
+* `#set:K` and `#setd`: a small array with a component replaced;
+* a text with `{i}` (argument `i`), `{i@}` (the component of argument `i` that is being computed) and `{i@k}`
+  (its component `k`), which becomes a verbatim node `C.Expr.tmpl`;
+* the name of a function;
+* `#floor32` (the floor of a real by a conversion to `int` and a correction, `LibOp.floorI32`): the text
+  `t - (I)(x < (T)t)` with `t = (I)(int)(x)` one node, which `C.share` computes once.
+
+The templates of `Lib/` use the type names `T`, `I`, `U`, `uint`, `ulong`, which every dialect defines.
 
 ## Names
 
-`v<l>`: the local at the de Bruijn level `l` (the private variables first); `c<l>`, `lo<l>`, `hi<l>`: a loop of
-a statement; `u<d>`, `ulo<d>`, `uhi<d>`: a loop of the group; `t<n>`: temporaries; `s<a>`: the shared array `a`;
-`gid`, `g<a>`: the position of the group and its index along the axis `a`; `lid`/`p`: the local index; the
-arguments are named in `Codegen/Sig.lean`.
+| name | what it is |
+|---|---|
+| `v<l>` | the local at the de Bruijn level `l` (the private variables first) |
+| `c<l>`, `lo<l>`, `hi<l>` | the counter and the bounds of a loop of a statement |
+| `u<d>`, `ulo<d>`, `uhi<d>` | the counter and the bounds of a loop of the group |
+| `t<n>` | a temporary |
+| `s<a>` | the shared array `a` |
+| `gid`, `g<a>` | the position of the group and its index along the axis `a` |
+| `lid`, `p` | the local index (device, host) |
 
-There are no theorems.
+The arguments are named in `Codegen/Sig.lean`. There are no theorems.
 -/
 
 @[expose] public section
@@ -746,18 +747,11 @@ end Codegen
 
 namespace Codegen
 
-/-- The type of the scalars of a shared array with elements of the type `τ`. -/
-def sharedElem : Ty → C.Ty
-  | .real | .arr _ => .real
-  | .int | .iarr _ => .int
-  | .uint b => .uint b
-  | .bool => .bool
-
 /-- The shared array `a` of `k`, in the address space `space`. -/
 def sharedRef (k : Kernel) (space : C.Space) (a : Nat) : BufRef :=
   let n := k.sharedSizes.getD a 0
-  { ptr := .var s!"s{a}" (sharedElem (k.shared.getD a .real)), size := C.Expr.int n, space := space
-    elem := sharedElem (k.shared.getD a .real), dim := fun ax => C.Expr.int (if ax == 0 then n else 1) }
+  { ptr := .var s!"s{a}" (tyOf (k.shared.getD a .real)), size := C.Expr.int n, space := space
+    elem := tyOf (k.shared.getD a .real), dim := fun ax => C.Expr.int (if ax == 0 then n else 1) }
 
 /-- The input buffer `i` of `k`. -/
 def inputRef (k : Kernel) (istore : List (Nat × Bool)) (i : Nat) : BufRef :=
@@ -848,7 +842,7 @@ def hostGroup (k : Kernel) (istore : List (Nat × Bool)) (tests : Bool) : C.Stmt
     { k := k, istore := istore, tests := tests, vecLoad := false, pidx := !tests, space := .priv, grid := gridRank k
       lid := if single then C.Expr.int 0 else p, item := if single then none else some p }
   let sharedDecls := k.shared.zipIdx.map fun (τ, a) =>
-    C.Stmt.decl false .priv (sharedElem τ) s!"s{a}" [max (k.sharedSizes.getD a 0 * τ.width) 1] .zero
+    C.Stmt.decl false .priv (tyOf τ) s!"s{a}" [max (k.sharedSizes.getD a 0 * τ.width) 1] .zero
   let lidx := (List.range r).flatMap fun l =>
     let j := r - 1 - l
     if single then [C.Stmt.decl false .priv .int s!"v{l}" [] (.expr (C.Expr.int 0))]
@@ -974,7 +968,7 @@ def Kernel.lowerSpmd (k : Kernel) (istore : List (Nat × Bool) := []) (copy : Op
     -- a shared array: its scalars are zeroed by the work items in turn
     let sharedDecls := k.shared.zipIdx.flatMap fun (τ, a) =>
       let n := k.sharedSizes.getD a 0 * τ.width
-      let elem := Codegen.sharedElem τ
+      let elem := Codegen.tyOf τ
       [C.Stmt.decl false .wgroup elem s!"s{a}" [max n 1] .none (aligned := true),
        .loop .int "z" lid (C.Expr.int n) (max k.groupSize 1)
          (.store (.var s!"s{a}" elem) (.var "z" .int) (.atom (.litInt 0 elem)))]

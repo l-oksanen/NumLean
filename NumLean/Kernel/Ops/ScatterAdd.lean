@@ -6,7 +6,7 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Ops.ScatterAdd.PlanLemmas
 
 /-!
-# The ordered scatter-add through NumLean's layouts as one launch
+# The ordered scatter-add as one launch: `scatterAdd`
 
 `scatterAdd src srcMap dst dstMap h`: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]` for the indices `i` of
 the shape in their row-major order (repeated destinations allowed): **NumLean's `tensorScatterAdd`, bit for bit**,
@@ -28,8 +28,11 @@ indices; no sort, no colouring, no atomic operation.
 The theorems are in `Ops/ScatterAddLemmas.lean`, proved in `Ops/Internal/ScatterAdd.lean`:
 **`Ops.Lemmas.toVector_scatterAdd`, the result is `Vector.tensorScatterAdd`**, in every model.
 
-No theorem is kept here: the proofs the launch takes are `ScatterAdd.Lemmas.posN_inj`
-(`Ops/ScatterAdd/PlanLemmas.lean`) and `Update.Lemmas.scatterRedN_inPlace` (`Lib/ScatterRedLemmas.lean`).
+There are no theorems here.
+
+Compiled counterpart: `Host.Ops.scatterRedWith` (`Host/ScatterAdd.lean`), joined by
+`Host.Ops.Lemmas.scatterRedWith_eq`. The dispatch `Host.scatterAddAuto` runs it, or NumLean's loop when the plan
+does not apply.
 -/
 
 @[expose] public section

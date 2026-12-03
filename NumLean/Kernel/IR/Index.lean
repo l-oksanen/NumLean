@@ -7,10 +7,12 @@ public import NumLean.Kernel.IR.Uses
 
 A buffer is a flat list of elements with the extents of the axes of the tensor behind it (`Expr.dim b k`); a launch
 has one work item per index of an index type, `gid` is its row-major position, `Expr.odim k` the extents and
-`Expr.gaxis r k` the index along axis `k`. The functions here build the IR of
+`Expr.gaxis r k` the index along axis `k`.
 
-* `Expr.loadN b [i₀, i₁, …]`: the element at a multi-index, **zero when an index is outside its axis** (so a
-  neighbour beyond an edge of a grid is zero, on every axis);
+* `Expr.loadN b [i₀, i₁, …]`: the IR of the element at a multi-index, **zero when an index is outside its axis**
+  (so a neighbour beyond an edge of a grid is zero, on every axis). The notation `x[i, j]` expands to it.
+* `Expr.inAxes`, `Expr.flatIndex`, `Expr.zeroOf`: its parts: the test that every index is on its axis, the
+  row-major position, the zero of an element type.
 
 The theorems are in `IR/IndexLemmas.lean`, in the namespace `Expr.Lemmas`.
 -/

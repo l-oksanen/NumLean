@@ -10,28 +10,29 @@ public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 public import NumLean.Kernel.Ring.ReduceDenseLemmas
 
 /-!
-# `TensorRingOps` from the compiled kernels: the laws
+# `TensorRingOps` of the host: the laws
 
-* `Host.Lemmas.tensorRingOps_eq`: **the structure of the compiled kernels is the model**,
-  `Host.tensorRingOps T C = Host.tensorRingOpsSpec`, for any codes and through any instance of `KernelOps R`
+* `Host.Lemmas.tensorRingOps_eq`: **the compiled structure is the specification**,
+  `Host.tensorRingOps K = Host.tensorRingOpsSpec`, for any codes and through any instance of `KernelOps R`
   (every instance computes the reference semantics, and so does the compiled code: field by field, from the
-  theorems of `Host/OpsLemmas.lean`, `Host/Ops/ReduceLemmas.lean`, `Host/Ops/GemmLemmas.lean`);
+  theorems of `Host/Ops/DirectLemmas.lean`, `Host/Ops/GemvLemmas.lean`, `Host/Ops/GemmLemmas.lean`);
 * `Host.Lemmas.tensorRingOps32_eq`, `tensorRingOps64_eq`: the two structures of the host, for every
   `KernelOps Float32`, `KernelOps Float64`;
-* `Host.Lemmas.tensorRingOpsSpec_real_eq`: **over `ℝ` the model is every lawful `TensorRingOps`** (field by
-  field, from the theorems `…_eq_tensor…` of `NumLean/Kernel/Ops/*Lemmas.lean`, the ones the structure of the
-  kernels is proved with);
-* `Host.Lemmas.lawfulRoundingTensorRingOpsSpec`: `LawfulRoundingTensorRingOps Rs R` for the model, every field
-  as the class states it, for a real scalar with `LawfulRoundingROps` where adding a zero is exact, from the bounds
-  of the operations (`Ring/RoundingLemmas.lean`): the seven fields it shares with `tensorRingOpsByLanes` have the
-  same bounds, the four reductions by chunks their own (`Ops.Lemmas.sumByChunksDense_error_le`, `dotByChunksDense_error_le`,
-  `gemvByChunks_error_le`, `gemvNewByChunks_error_le`);
+* `Host.Lemmas.tensorRingOpsSpec_real_eq`: **over `ℝ` the specification is every lawful `TensorRingOps`** (field
+  by field, from the theorems `…_eq_tensor…` of `NumLean/Kernel/Ops/*Lemmas.lean`);
+* `Host.Lemmas.lawfulRoundingTensorRingOpsSpec`: `LawfulRoundingTensorRingOps Rs R` for the specification, every
+  field as the class states it, for a real scalar with `LawfulRoundingROps` where adding a zero is exact, from the
+  bounds of the operations (`Ring/RoundingLemmas.lean`, `Ring/ReduceDenseLemmas.lean`): `axpy_error_le`,
+  `axpySelf_error_le`, `scal_error_le`, `mul_error_le`, `gerByEntry_error_le` (the five methods it shares with
+  `tensorRingOpsByLanes`), `sumByChunksDense_error_le`, `dotByChunksDense_error_le`, `gemvByChunks_error_le`,
+  `gemvNewByChunks_error_le`, `gemm_error_le`, `gemmNew_error_le`;
   `Host.Lemmas.lawfulRoundingTensorRingOps`: the same for `Host.tensorRingOps K`;
 * **`Host.Lemmas.lawfulRoundingTensorRingOps32`, `lawfulRoundingTensorRingOps64`**: the rounding laws of the two
   structures of the host.
 
-The compiled structure is not `tensorRingOpsByLanes` on floats: its four reductions add in the order of the
-host (`Ops.sumByChunksDense`, …), not in the lanes of a device. Both satisfy the same rounding laws.
+The compiled structure is not the device structure `tensorRingOpsByLanes` on floats: its four reductions add in
+the order of the host (`Ops.sumByChunksDense`, …), not in the lanes of a device. Both satisfy the same rounding
+laws.
 -/
 
 @[expose] public section
@@ -40,7 +41,8 @@ namespace NumLean.KernelLang.Host.Lemmas
 
 open NumLean.Tensor
 
-/-- **The tensor algebra by compiled kernels is the model**, for any codes and through any instance of
+/-- **The tensor algebra by compiled kernels is its specification** `Host.tensorRingOpsSpec`, for any codes and
+through any instance of
 `KernelOps R`. -/
 theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] [Direct R] (K : RealCodes R) :
@@ -58,13 +60,13 @@ theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r →
     Ops.Lemmas.gemvNewByChunks_eq, hg, Lemmas.gemmNewByTiles_eq]
   rfl
 
-/-- **`Host.tensorRingOps32` is the model on `Float32`**, for every `KernelOps Float32` (the interpreter, a
+/-- **`Host.tensorRingOps32` is the specification on `Float32`**, for every `KernelOps Float32` (the interpreter, a
 backend). -/
 theorem tensorRingOps32_eq (ops : KernelOps Float32) :
     tensorRingOps32 = @tensorRingOpsSpec Float32 (Buffer Float32) _ _ _ _ _ ops :=
   tensorRingOps_eq realCodes32
 
-/-- **`Host.tensorRingOps64` is the model on `Float64`**, for every `KernelOps Float64` (the interpreter, a
+/-- **`Host.tensorRingOps64` is the specification on `Float64`**, for every `KernelOps Float64` (the interpreter, a
 backend). -/
 theorem tensorRingOps64_eq (ops : KernelOps Float64) :
     tensorRingOps64 = @tensorRingOpsSpec Float64 (Buffer Float64) _ _ _ _ _ ops :=
@@ -77,9 +79,8 @@ open NumLean.KernelLang.Ops.Lemmas
 variable {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [HasDefaultFlatRepr ℝ Rs]
   [ArrayType Rs ℝ] [KernelOps ℝ]
 
-/-- **Over `ℝ` the model is every lawful `TensorRingOps`**: equal to it, field by field (the theorems the
-structure of the kernels is proved with, `KernelLang.Lemmas.tensorRingOpsByLanes_real_eq`, and those of the
-four reductions by chunks). -/
+/-- **Over `ℝ` the specification is every lawful `TensorRingOps`**: equal to it, field by field (the theorems
+`…_eq_tensor…` of the operations of `Kernel/Ops/`). -/
 theorem tensorRingOpsSpec_real_eq [inst : TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
     (tensorRingOpsSpec : TensorRingOps Rs ℝ) = inst := by
   have hstar : ∀ x : ℝ, star x = x := fun _ => rfl
@@ -112,10 +113,9 @@ open NumLean.KernelLang.Ops.Lemmas
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [ToReal R] [LawfulRoundingROps R]
 
-/-- **The rounding laws of the model**, as the class states them, for a real scalar with `LawfulRoundingROps`
-where adding a zero is exact: every field is the bound of the operation the method is (`Ring/RoundingLemmas.lean`);
-the seven fields shared with `tensorRingOpsByLanes` are its bounds, the four reductions by chunks have their
-own. -/
+/-- **The rounding laws of the specification**, as the class states them, for a real scalar with
+`LawfulRoundingROps` where adding a zero is exact: every field is the bound of the operation the method is
+(`Ring/RoundingLemmas.lean`, `Ring/ReduceDenseLemmas.lean`). -/
 theorem lawfulRoundingTensorRingOpsSpec [KernelOps R] (h0 : AddZeroExact R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ tensorRingOpsSpec :=
   letI : TensorRingOps Rs R := tensorRingOpsSpec

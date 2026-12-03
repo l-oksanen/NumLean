@@ -129,8 +129,8 @@ def gemvSetMat (M : MatCodes R) {I K an xn yn : Nat} (alpha : R) (A : R^[an])
 
 /-- **`x` is gathered first** for a matrix whose columns have the stride `1` and a vector that has not: the
 launch then reads both with vector loads (`gemvMatChunk4`), and the gather is one pass over `K` entries. A
-strided `x` otherwise sends the whole product to the build that loads every entry by itself: on an i7-9750H at
-`1000 x 1000` (`Float32`) 499 us against 92 us. -/
+strided `x` otherwise sends the whole product to the build that loads every entry by itself, which is several
+times slower. -/
 @[inline] def xGather {I K an xn : Nat} (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (xmap : Layout (.leaf K) h(xn)) : Bool :=
   Layout.colStride amap == 1 && Layout.leafStride xmap != 1

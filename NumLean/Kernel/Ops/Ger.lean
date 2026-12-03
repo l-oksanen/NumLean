@@ -10,16 +10,17 @@ public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
 
 /-!
-# `tensorGer` through NumLean's layouts of any rank
+# The rank-one update: `gerGathered`, `gerByEntry`, `gerByRows`
 
 `A[amap (i, j)] := A[…] + alpha * x[xmap i] * y[ymap j]` for the indices `i` of `rows` and `j` of `cols`: the
-arguments of NumLean's `tensorGer`. Three operations, the same tensor in every model (`Ops/GerLemmas.lean`):
+arguments of NumLean's `tensorGer`. **Three operations, the same tensor in every model**
+(`Ops.Lemmas.gerByEntry_eq`, `gerByRows_eq`: each is `gerGathered`; `Ops/GerLemmas.lean`):
 
 | operation | for a matrix (`rows = .leaf I`, `cols = .leaf J`) | other shapes | who runs it |
 |---|---|---|---|
-| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place over the two axes of the matrix, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsByLanes`), the host model |
-| `gerByRows` | `gerByRowsMat`: one launch in place, a work item per row (`gerRowsMat`) or per column (`gerColsMat`) | `gerGathered` | the compiled host (`Host.Ops.gerByRows`) |
-| `gerGathered` | the two vectors gathered (`Layout.gather`), then one launch of `gerN` over the normalised axes of the layout of `A` | the same | the fallback of both |
+| `gerGathered` | the two vectors gathered (`Layout.gather`), then one launch of `gerN` over the normalised axes of the layout of `A` | the same | the fallback of the other two |
+| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place over the two axes of the matrix, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsByLanes`), the host specification (`Host.tensorRingOpsSpec`) |
+| `gerByRows` | `gerByRowsMat`: one launch in place, a work item per row (`gerRowsMat`) or per column (`gerColsMat`) | `gerGathered` | what the host compiles |
 
 For a matrix the layout gives an offset and two strides (`Layout.offZ`, `Layout.rowStride`, `Layout.colStride`:
 row-major, column-major, strided) and the vectors are read through their one-axis layouts (`Layout.leafStride`):
@@ -33,6 +34,10 @@ The theorems are in `Ops/GerLemmas.lean`, proved in `Ops/Internal/Ger.lean`.
 Proof obligations kept here (the independence of the launches, from the injectivity of the layout):
 `Lemmas.ger_posA`, `ger_posA_inj`, `gerCols_dest_inj`, `gerByEntry_dest_inj` (with `Layout.Lemmas.mat_inj`,
 `Run/LayoutLemmas.lean`).
+
+Compiled counterpart: `Host.Ops.gerByRows` (`Host/Ops/Ger.lean`) and `Host.Ops.gerGathered` (`Host/Ops.lean`),
+joined by `Host.Ops.Lemmas.gerByRows_eq`, `gerGathered_eq`. `gerByEntry` has none: a device backend runs it, and
+the host specification is joined to the compiled `gerByRows` by `Ops.Lemmas.gerByEntry_eq_gerByRows`.
 -/
 
 @[expose] public section
@@ -88,7 +93,9 @@ theorem Lemmas.ger_posA_inj {an : Nat} (amap : Layout (.prod rows cols) h(an)) (
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. -/
+/-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. The two
+vectors are gathered to row-major tensors, then one launch of `gerN` over the normalised axes of the layout of `A`
+updates the entries. -/
 def gerGathered {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   (gerN (Layout.grid1 amap).dims.length).runInPlace (K := gerN.built _) (alpha, Env.ints (gerInts amap) _)

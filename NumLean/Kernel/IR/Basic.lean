@@ -15,6 +15,9 @@ Their meaning is in `IR/Eval.lean`.
 * `Body S Γ τ`: a statement list that ends in the returned expression.
 * `ElemKernel out`: a signature and a body that computes the output element of the work item `gid`. The general
   form of a kernel, the program of a work item of a work-group, is `Kernel` (`IR/Prog.lean`).
+* Derived forms: `Expr.ulit` and `Expr.izero` (an unsigned literal and the zero array of integers, as primitives
+  without arguments), `Stmt.seqOf` (the statements of a Lean list, for staged loops), `Stmt.groupFor` (a loop
+  shared by the work items of a group).
 
 There are no theorems about the trees themselves; the ones about their semantics are in `IR/EvalLemmas.lean`.
 What a tree reads and calls (`dimUses`, `userPrims`, `axisRanks`, `loadBufs`, `storesTo`) is in `IR/Uses.lean`.
@@ -53,7 +56,10 @@ inductive Expr (S : Sig) (Γ : List Ty) : Ty → Type 2 where
   | var {τ : Ty} (v : Var Γ τ) : Expr S Γ τ
   /-- A scalar parameter of the kernel. -/
   | param {τ : Ty} (v : Var S.params τ) : Expr S Γ τ
-  /-- The index of the work item, which is the index of the output element it computes. -/
+  /-- The row-major position in the launch of the group of the work item (`Ctx.gid`). In an `ElemKernel` every
+  group is one work item, so it is the index of the work item, which is the index of the output element it
+  computes. In a step of a `Kernel` (`IR/Prog.lean`) it is the index of the work-group; the position of the work
+  item in its group is the local index, the first parameter of `stepSig`. -/
   | gid : Expr S Γ .int
   /-- The number of elements of the input buffer `b`. -/
   | len {τ : Ty} (b : Var S.bufs τ) : Expr S Γ .int

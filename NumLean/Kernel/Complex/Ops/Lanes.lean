@@ -10,40 +10,38 @@ public import NumLean.Kernel.Run.Launch
 /-!
 # Complex reductions and the matrix-vector product through NumLean's layouts, in parallel
 
-The operations of `Complex/Ops/Products.lean` whose kernels fold serially (`csum`, `cdot`, `cgemvNew`,
-`cgemv`), on the lane kernels of `Complex/Lib/Lanes.lean`: `G` groups of `2 ^ 8` lanes and the halving tree. The
-operands are read **through their layouts** (nothing is gathered), every launch is into a fresh output
-(`Kernel.runNew`), and `alpha` is a parameter of the kernel.
+For a device backend: the operations of `Complex/Ops/Products.lean` whose kernels fold serially (`csum`, `cdot`,
+`cgemvNew`, `cgemv`), on the lane kernels of `Complex/Lib/Lanes.lean` (lanes and the halving tree). The operands are
+read through their layouts (nothing is gathered), every launch is into a fresh output (`Kernel.runNew`), and
+`alpha` is a parameter of the kernel.
 
-* `csumByLanes G xs xmap`: the sum of the entries a layout selects: the arguments of NumLean's `tensorSum` after the
-  number of groups. **One launch for one group** (`csumLanesN8`, `csumPartialsByLanes 1`), else two: `csumLanesN8` over
-  `G` groups, then the sum of the `G` values by one group (`Cx.sumPairs`). The result is the entry `0` of the
-  fresh pairs read as complex scalars (`Cx.ofPairs`: the same storage), so a device returns a pending scalar on
-  the buffer of the launch;
+* `csumByLanes G xs xmap`: the sum of the entries a layout selects: the arguments of NumLean's `tensorSum` after
+  the number of groups `G`, each of `2 ^ 8` lanes. One launch for one group (`csumLanesN8`,
+  `csumPartialsByLanes 1`), else two: `csumLanesN8` over `G` groups, then the sum of the `G` values by one group
+  (`Cx.sumPairs`). The result is the entry `0` of the fresh pairs read as complex scalars (`Cx.ofPairs`: the same
+  storage), so a device returns a pending scalar on the buffer of the launch;
 * `cdotByLanes G xs xmap ys ymap`: the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`: the arguments of
   `tensorDot`. One launch for one group (`cdotLanesN8`, `cdotPartialsByLanes 1`), else two (then `Cx.sumPairs`);
-* `cgemvNewByLanes conjA alpha A amap x xmap`: the fresh product `alpha * op(A) x`, row-major over `rows`: the arguments
-  of `tensorGemvNew`. **One launch** of `cgemvLanesN8 conjA`: a group per row (`cgemvNewByLanesPairs` is the result as
-  pairs);
-* `cgemvByLanes conjA alpha beta A amap x xmap y ymap hy`: `y := alpha * op(A) x + beta * y`: the arguments of
-  `tensorGemv`. **Two launches**: the fresh product, then the update that puts it into `y` through `ymap`
-  (`cscatterOpt`: `set`, or `product + beta * y`).
+* `cgemvNewByLanes conjA alpha A amap x xmap lg`: the fresh product `alpha * op(A) x`, row-major over `rows`: the
+  arguments of `tensorGemvNew`, then the number of lanes. One launch of `cgemvLanesNc conjA lg`: a group of
+  `2 ^ lg` lanes per row, `lg = 8` unless given (`cgemvNewByLanesPairs` is the result as pairs);
+* `cgemvByLanes conjA alpha beta A amap x xmap y ymap hy lg`: `y := alpha * op(A) x + beta * y`: the arguments of
+  `tensorGemv`. Two launches: the fresh product, then the update that puts it into `y` through `ymap`
+  (`cscatterOpt`: `set`, or `product + beta * y`);
+* `cgemvRowL conjA A amap x xmap i lg`: the row `i` of the product before `alpha`, as the complex scalar of the
+  tree over its lanes (the specification);
+* `Cx.gemvInts amap xmap`: the integers of `cgemvLanesN` (the layout of `A`, then the layout of `x`); `Cx.idInts`:
+  the integers of the identity layout of one axis (the second launch of a reduction).
 
 **These are not the left folds of NumLean's specification**: what is added to what is fixed by the number of
-entries and `G` (lanes and a tree), so on floats the results differ from those of `csum`, … in the last places.
-What holds: over `ℂ` they are NumLean's `TensorRingOps` methods, and on floats the rounding law
+entries, `G` and `lg` (lanes and a tree), so on floats the results differ from those of `csum`, … in the last
+places. What holds: over `ℂ` they are NumLean's `TensorRingOps` methods, and on floats the rounding law
 `LawfulRoundingComplexTensorRingOps` (`Complex/TensorRingOpsLemmas.lean`).
-
-`cgemvRowL conjA A amap x xmap i`: the row `i` of the product before `alpha`, as the complex scalar of the tree
-over its lanes (the specification).
-
-`Cx.gemvInts amap xmap`: the integers of `cgemvLanesN` (the layout of `A`, then the layout of `x`);
-`Cx.idInts`: the integers of the identity layout of one axis (the second launch of a reduction).
 
 The theorems are listed in `Complex/Ops/LanesLemmas.lean` and proved in `Complex/Internal/LanesOps.lean`.
 
-No theorem is kept here: the proofs the launches take are `Cx.Lemmas.csumLanesN_independent`, `cdotLanesN_independent`,
-`cgemvLanesN_independent` (`Complex/Lib/LanesLemmas.lean`).
+No theorem is kept here: the proofs the launches take are `Cx.Lemmas.csumLanesN_independent`,
+`cdotLanesN_independent`, `cgemvLanesN_independent` (`Complex/Lib/LanesLemmas.lean`).
 -/
 
 @[expose] public section
@@ -58,7 +56,7 @@ namespace Cx
 `1` (the entry at the row-major position `e` is at `e`). -/
 def idInts : Nat → Int := fun j => if j = 3 then 1 else 0
 
-/-- **The integers of `cgemvLanesN` for the layouts of the matrix and of the vector**: the `3 ra + 1` integers of
+/-- The integers of `cgemvLanesN` for the layouts of the matrix and of the vector: the `3 ra + 1` integers of
 the layout of `A` on its normalised axes (`Layout.ints1`), then the `3 rx + 1` integers of the layout of `x`. -/
 def gemvInts {ra rc : Rank} {rows : Shape ra} {cols : Shape rc} {an xn : Nat}
     (amap : Layout (.prod rows cols) h(an)) (xmap : Layout cols h(xn)) : Nat → Int :=
@@ -70,7 +68,7 @@ section Pairs
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The sum of `G` pairs by one group of `2 ^ 8` lanes**: the second launch of a reduction (`csumLanesN8` on
+/-- The sum of `G` pairs by one group of `2 ^ 8` lanes: the second launch of a reduction (`csumLanesN8` on
 the identity layout of one axis). The entry `0` is the tree over the lanes of the `G` pairs. -/
 def sumPairs {G : Nat} (part : Tensor (SmallTensor R h(2)) (Fin G)) : Tensor (SmallTensor R h(2)) (Fin 1) :=
   pairsOfFlat ((csumLanesN8 1).runNew ((G : Int), (((1 * 2 ^ 8 : Nat) : Int), Env.ints idInts _))
@@ -99,7 +97,7 @@ def csumPartialsByLanes (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layo
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs), ()) [G] (G * 2)
     (Cx.Lemmas.csumLanesN_independent 8 _ _ _ _ _ G (G * 2)))
 
-/-- **The sum of the entries a layout selects, in parallel**: what NumLean's `tensorSum` takes, after the number
+/-- The sum of the entries a layout selects, in parallel: what NumLean's `tensorSum` takes, after the number
 of groups `G`. One group: one launch, its pair the result; else the partial sums of `G` groups of `2 ^ 8` lanes,
 then their sum by one group: two launches. No gather; the result is the entry `0` of the fresh pairs read as
 complex scalars (on a device a pending scalar on that buffer: no further launch). -/
@@ -115,7 +113,7 @@ def cdotPartialsByLanes (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : La
     (AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs), (AnyBuf.ofTensorArr (Cx.toPairs (R := R) ys), ())) [G] (G * 2)
     (Cx.Lemmas.cdotLanesN_independent 8 _ _ _ _ _ _ G (G * 2)))
 
-/-- **The sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, in parallel**: what NumLean's `tensorDot`
+/-- The sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, in parallel: what NumLean's `tensorDot`
 takes (the first argument is conjugated), after the number of groups `G`. One group: one launch; else the partial
 products of `G` groups of `2 ^ 8` lanes, then their sum by one group: two launches. No gather; the result is the
 entry `0` of the fresh pairs read as complex scalars. -/
@@ -130,7 +128,7 @@ section Gemv
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- **The row of the product by lanes, before `alpha`**: the complex scalar of the tree over the lanes of the row
+/-- The row of the product by lanes, before `alpha`: the complex scalar of the tree over the lanes of the row
 `i`. The entry of `cgemvNewByLanes` is `alpha` times it
 (`Ops.Lemmas.getElem_cgemvNewByLanesPairs_row`): the specification of the lanes of a row, on the complex scalar. -/
 def cgemvRowL {an xn : Nat} (conjA : Bool) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
@@ -154,15 +152,15 @@ def cgemvNewByLanesPairs {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K 
     [rows.numel] (rows.numel * 2)
     (Cx.Lemmas.cgemvLanesN_independent conjA lg _ _ _ _ _ _ _ rows.numel (rows.numel * 2)))
 
-/-- **The fresh complex matrix-vector product `alpha * op(A) x`, in parallel**, row-major over `rows`: what
-NumLean's `tensorGemvNew` takes; `op` conjugates the entries of `A` when `conjA` is set. One launch, `2 ^ lg` lanes
-per row. -/
+/-- The fresh complex matrix-vector product `alpha * op(A) x`, in parallel, row-major over `rows`: what
+NumLean's `tensorGemvNew` takes, then the number of lanes; `op` conjugates the entries of `A` when `conjA` is set.
+One launch of `cgemvLanesNc conjA lg`, `2 ^ lg` lanes per row. -/
 def cgemvNewByLanes {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
     Tensor K (Fin rows.numel) :=
   Cx.ofPairs (cgemvNewByLanesPairs conjA alpha A amap x xmap lg)
 
-/-- **`y := alpha * op(A) x + beta * y` on complex tensors through layouts of any rank, in parallel**: what
+/-- `y := alpha * op(A) x + beta * y` on complex tensors through layouts of any rank, in parallel: what
 NumLean's `tensorGemv` takes. The fresh product by lanes, then one update that puts it into `y` through `ymap`:
 two launches. -/
 def cgemvByLanes {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))

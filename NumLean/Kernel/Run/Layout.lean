@@ -16,10 +16,12 @@ are general: the operations of `Ops/`, the host code of `Host/` and the complex 
 * `Layout.offZ l`, `Layout.strsZ l`: the offset and the strides of the layout, as integers of a kernel;
 * `Layout.axes1 l`, `Layout.dims1 l`, `Layout.grid1 l`: the normalised axes of the shape for one layout
   (`Axes.normOf`: axes of extent `1` dropped, chained axes merged), their extents, and the launch over them;
-  `Layout.axes2 xl yl`, `Layout.dims2 xl yl`: the same for two layouts of one shape (an update, a dot product);
+  `Layout.axes2 xl yl`, `Layout.dims2 xl yl`, `Layout.grid2 xl yl`: the same for two layouts of one shape (an
+  update, a dot product);
 * `Layout.ints1 l`: the integers of the layout on its normalised axes for `Expr.posAt` (the row-major strides,
   the extents, the offset and the strides: `Axes.layoutInts`); `Layout.ints0 l`: the offset and the strides for
-  `Expr.layoutPos` at the position of the work item;
+  `Expr.layoutPos` at the position of the work item; `Layout.ints2 xl yl`: the offset and the strides of two
+  layouts on their normalised axes, the first layout then the second;
 * `Layout.leafStride l` (a vector), `Layout.rowStride l`, `Layout.colStride l` (a matrix): the strides of a layout
   of one or two axes, read without building a list: the entry `k` of a vector is at `offZ + k * leafStride`, the
   entry `(i, j)` of a matrix at `offZ + i * rowStride + j * colStride` (`Layout.Lemmas.pos_vec`, `pos_mat`);
@@ -35,6 +37,14 @@ Predicates decided by a walk over the strides, which builds no list:
   consecutive memory (the class `fast` of a dispatch, `Host/Dispatch.lean`);
 * `Layout.rowGo`: the walk; `Layout.rowStridesAcc`, `Layout.rowMajorStrides` (with `Axes.rowStrides`,
   `IR/Axes.lean`): its specification.
+
+## The numbers of a launch, computed once
+
+For the run-time bodies of the operations, which normalise the axes once and pass the numbers as a grid and a
+list: `Env.ofList` (integer parameters from a list), `Grid.ofAxes` (the grid over axes that are already
+normalised), `Layout.ints1List` and `Axes.axesIntsList` (`Layout.ints1` and `Axes.axesInts` as lists).
+
+## Theorems
 
 That the position `Expr.layoutPos` computes for the work item `i` is the entry the layout sends that index to:
 `Axes.Lemmas.layout_pos` (`Run/LayoutLemmas.lean`). The theorems are in `Run/LayoutLemmas.lean`, in the

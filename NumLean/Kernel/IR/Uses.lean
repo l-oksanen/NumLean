@@ -47,6 +47,7 @@ def Expr.dimUses {S : Sig} {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → List 
   -- a backend computes the implementation of a library call, and the arguments of a primitive
   | _, .call _ xs => (List.finRange _).flatMap fun j => (xs j).dimUses
 
+/-- The extents a statement reads, as `Expr.dimUses`. -/
 def Stmt.dimUses {S : Sig} : {Γ : List Ty} → Stmt S Γ → List (Option Nat × Nat)
   | _, .skip => []
   | _, .seq a b => a.dimUses ++ b.dimUses
@@ -57,6 +58,7 @@ def Stmt.dimUses {S : Sig} : {Γ : List Ty} → Stmt S Γ → List (Option Nat �
   | _, .forRange lo hi body => lo.dimUses ++ hi.dimUses ++ body.dimUses
   | _, .store _ i e => i.dimUses ++ e.dimUses
 
+/-- The extents a body reads, as `Expr.dimUses`. -/
 def Body.dimUses {S : Sig} : {Γ : List Ty} → {τ : Ty} → Body S Γ τ → List (Option Nat × Nat)
   | _, _, .ret e => e.dimUses
   | _, _, .letMut e rest => e.dimUses ++ rest.dimUses
@@ -112,6 +114,7 @@ def Expr.axisRanks {S : Sig} {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → Lis
   | _, .vofFn f => (List.finRange _).flatMap fun j => (f j).axisRanks
   | _, .call _ xs => (List.finRange _).flatMap fun j => (xs j).axisRanks
 
+/-- The numbers of axes `r` of the indices `gaxis r k` that a statement reads. -/
 def Stmt.axisRanks {S : Sig} : {Γ : List Ty} → Stmt S Γ → List Nat
   | _, .skip => []
   | _, .seq a b => a.axisRanks ++ b.axisRanks
@@ -122,6 +125,7 @@ def Stmt.axisRanks {S : Sig} : {Γ : List Ty} → Stmt S Γ → List Nat
   | _, .forRange lo hi body => lo.axisRanks ++ hi.axisRanks ++ body.axisRanks
   | _, .store _ i e => i.axisRanks ++ e.axisRanks
 
+/-- The numbers of axes `r` of the indices `gaxis r k` that a body reads. -/
 def Body.axisRanks {S : Sig} : {Γ : List Ty} → {τ : Ty} → Body S Γ τ → List Nat
   | _, _, .ret e => e.axisRanks
   | _, _, .letMut e rest => e.axisRanks ++ rest.axisRanks

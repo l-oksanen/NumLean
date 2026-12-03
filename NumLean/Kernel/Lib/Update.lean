@@ -19,8 +19,11 @@ into the buffer they read (`StoreKernel.InPlace`): a work item reads the output 
 theorems are in `Lib/UpdateLemmas.lean`. `Update.fmaSum` is the fused fold of the products, `Update.gerDest` the
 destination of a work item of `gerS`.
 
-`scalS.built`, `gerS.built` are the kernels of these store kernels (`StoreKernel.toKernel`) as constants, built
-once: a launch with `k.runInPlace … (K := k.built)` hands the backend the same kernel object every time.
+`scalS.built`, `gerS.built` are the kernels of these store kernels (`StoreKernel.toKernel`) as constants, so that
+a launch hands the backend the same kernel object every time (`Kernel/Run/Cached.lean`).
+
+`Ops.scalAll` (`Kernel/Ops/Update.lean`) launches `scalS`, `Ops.gerByEntry` (`Kernel/Ops/Ger.lean`) launches `gerS`.
+The updates through layouts of any rank are in `Lib/Update/Layout.lean`.
 -/
 
 @[expose] public section
@@ -39,7 +42,8 @@ def scalS : StoreKernel where
   val := (kernel% (slot loc : int) (a : real) (yo ys : int) [y] => return a * y[loc]).body
 
 /-- The fused sum of the first `n` products `f k * g k`, in the order of `k`, from `0`: the fold of the entries of
-the products (`gemmBatch`, `gemmTileC`, the products of `Ops/`). -/
+the products (`gemmBatch`, `gemmTileC`, the products of `Kernel/Ops/`). `Gemm.entry` (`Lib/Gemm.lean`) is the same
+fold on two flat matrices (`Ops.Lemmas.entry_eq_fmaSum`, `Kernel/Ops/GemmLemmas.lean`). -/
 def Update.fmaSum {R : Type} [ROps R] (f g : Nat → R) : Nat → R
   | 0 => 0
   | n + 1 => ROps.fma (f n) (g n) (Update.fmaSum f g n)
@@ -64,9 +68,7 @@ def gerS : StoreKernel where
 
 /-! ### The kernels, built once
 
-A backend keeps what it knows about a kernel by the kernel object, and `StoreKernel.toKernel` builds a new one at every
-call. `X.built` is the kernel of `X` as one object: a launch is `X.runInPlace … (K := X.built)`, which is
-`X.runInPlace …` by `rfl`. -/
+A launch is `X.runInPlace … (K := X.built)`, which is `X.runInPlace …` by `rfl`. -/
 
 /-- **The kernel of `scalS`** (`StoreKernel.toKernel`), built once: the same object at every launch. -/
 def scalS.built : Kernel := scalS.toKernel

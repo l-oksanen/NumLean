@@ -10,9 +10,13 @@ public import NumLean.Interface.MapExpr.BasicLemmas
 # The compiled fold of the maximum of `maxEntry` and `minEntry`: the theorems
 
 * `MapExpr.Lemmas.eval_of_isVar0`, `eval_of_isNegVar0`: what the trees that the dispatch recognises compute;
-* `Host.Lemmas.mapMaxAuto_eq`: **`mapMaxAuto` is NumLean's `ArrayType.tensorMapMax f`** (the left fold of the law of
-  `tensorMapMax`), whatever the floor and the families, when the tree computes `f`;
-* the instances `instLawfulTensorKernelOpsF64`, `instLawfulTensorKernelOpsF32`: the laws of `LawfulTensorKernelOps`.
+* `Host.Lemmas.mapMaxCompiled_eq`: the compiled fold, when it runs, is `ArrayType.tensorMapMax f` for an `f` the
+  tree computes (through `Ops.mapMax` and `Ops.Lemmas.mapMax_eq_foldl`);
+* `Host.Lemmas.mapMaxAuto_eq`: **`mapMaxAuto` is NumLean's `ArrayType.tensorMapMax f`** (the left fold of the law
+  of `tensorMapMax`), whatever the floor and the families, when the tree computes `f`.
+
+The lawful instances that rest on it, `instLawfulTensorKernelOpsF64`, `instLawfulTensorKernelOpsF32`, are in
+`Host/MapAutoLemmas.lean`.
 -/
 
 @[expose] public section

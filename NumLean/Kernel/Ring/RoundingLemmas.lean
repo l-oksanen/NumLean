@@ -9,8 +9,9 @@ public import NumLean.Kernel.Ring.Internal.RoundingReduce
 The bounds of `LawfulRoundingTensorRingOps` (`NumLean/Rounding/Interface.lean`) for the operations of
 `NumLean/Kernel/Ops/`, each with the statement of the field of the class, about the operation, in the namespace
 `Ops.Lemmas`, for a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`). The
-structures of the kernels (`tensorRingOpsByLanes`, `Ring/TensorRingOpsLemmas.lean`; the host model,
-`Host/RingLemmas.lean`) take their rounding laws field by field from here.
+structures take their rounding laws field by field from here: the device structure `tensorRingOpsByLanes`
+(`Ring/TensorRingOpsLemmas.lean`) and the specification structure of the host `Host.tensorRingOpsSpec`
+(`Host/RingLemmas.lean`).
 
 | field | theorems | the entry the kernel stores |
 |---|---|---|
@@ -18,25 +19,30 @@ structures of the kernels (`tensorRingOpsByLanes`, `Ring/TensorRingOpsLemmas.lea
 | `tensorMul_error_le` | `mul_error_le` | `y * x` |
 | `tensorAxpy_error_le` | `axpy_error_le` | `fma a x y` |
 | `tensorAxpySelf_error_le` | `axpySelf_error_le` | `fma a x y` |
-| `tensorGer_error_le` | `gerByEntry_error_le`, `gerByRows_error_le`, `gerGathered_error_le` | `fma (α * x) y A` |
-| `tensorGemm_error_le` | `gemmByBlocks_error_le` | `α * fmaSum` or `fma β c (α * fmaSum)` |
-| `tensorGemmNew_error_le` | `gemmNewByBlocks_error_le` | `α * fmaSum` |
+| `tensorGer_error_le` | `gerGathered_error_le`, `gerByEntry_error_le`, `gerByRows_error_le` | `fma (α * x) y A` |
+| `tensorGemm_error_le` | `gemm_error_le` (the plain product), `gemmByBlocks_error_le` (by blocks) | `α * fmaSum` or `fma β c (α * fmaSum)` |
+| `tensorGemmNew_error_le` | `gemmNew_error_le` (the plain product), `gemmNewByBlocks_error_le` (by blocks) | `α * fmaSum` |
 | `tensorSum_error_le` | `sumByLanes_error_le` (every number of groups), `sumByChunks_error_le` | lanes `acc + x`, the halving tree |
 | `tensorDot_error_le` | `dotByLanes_error_le` (every number of groups), `dotByChunks_error_le` | lanes `fma x y acc`, the halving tree |
 | `tensorGemv_error_le` | `gemvByLanes_error_le`, `gemvByChunks_error_le` | `α * row` or `fma β y (α * row)`, `row` the tree of fused lanes |
 | `tensorGemvNew_error_le` | `gemvNewByLanes_error_le`, `gemvNewByChunks_error_le` | `α * row` |
 
-The reductions (the last eight) also need that **adding a zero is exact** (`AddZeroExact`,
-`NumLean/Rounding/Scalar.lean`: IEEE floats, `AddZeroExact.of_ieeeBinary`, and the exact models,
-`AddZeroExact.of_unitRoundoff_eq_zero`): they add `2 ^ 8` lanes (by lanes) or `2 ^ 4` lanes (by chunks) by a halving
-tree whatever the number of entries, so with few entries a value goes through more additions than the `N - 1`
-that the bounds count; the additions beyond are additions of a zero.
+The bounds of `sumByChunksDense`, `dotByChunksDense` (the sum and the dot product of the host) are in
+`Ring/ReduceDenseLemmas.lean`.
 
-The proofs are in `Ring/Internal/`: the bounds of the reference forms of the updates and of the matrix product
-(`RoundingUpdate.lean`, `RoundingGemm.lean`), carried to the operations by their equalities
-(`Ops/Internal/*.lean`); the bounds of a halving tree over `2 ^ lg` lanes, for every `lg`, and of the matrix-vector
-product from any rows with the invariant of a fused sum (`RoundingReduce.lean`), instantiated at `lg = 8` and
-`lg = 4`.
+**Adding a zero is exact.** The reductions (the last eight theorems) also need the hypothesis `AddZeroExact`
+(`NumLean/Rounding/Scalar.lean`): a finite sum with an operand of value `0` has the value of the other operand.
+It holds for IEEE floats (`AddZeroExact.of_ieeeBinary`) and for the exact models
+(`AddZeroExact.of_unitRoundoff_eq_zero`). The reductions add `2 ^ 8` lanes (by lanes) or `2 ^ 4` lanes (by chunks)
+by a halving tree whatever the number of entries, so with few entries a value goes through more additions than
+the `N - 1` that the bounds of the class count; the additions beyond are additions of a zero. In
+`LawfulRoundingROps` only `0 + a` with the literal `0` is exact.
+
+The proofs are in `Ring/Internal/`: the bounds of the updates and of the plain matrix product
+(`Ring/Internal/RoundingUpdate.lean`, `Ring/Internal/RoundingGemm.lean`), carried to the strategies by their
+equalities (`Ops/Internal/*.lean`); the bounds of a halving tree over `2 ^ lg` lanes, for every `lg`, and of the
+matrix-vector product from any rows with the invariant of a fused sum (`Ring/Internal/RoundingReduce.lean`),
+instantiated at `lg = 8` and `lg = 4`.
 -/
 
 @[expose] public section
@@ -155,7 +161,7 @@ theorem gerByRows_error_le {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Lay
 
 end Ger
 
-/-! ### The matrix product -/
+/-! ### The matrix product: plain (`gemm`, `gemmNew`) and by blocks (`gemmByBlocks`, `gemmNewByBlocks`) -/
 
 section Gemm
 
@@ -201,7 +207,8 @@ theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (
   Internal.gemmNew_error_le alpha A amap B bmap b i j
 
 /-- **`gemmByBlocks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
-destination layout, with `N = ks.numel`, for either width of the tiles; `beta = none` is the value `β = 0`. -/
+destination layout, with `N = ks.numel`, for every device tuning; `beta = none` is the value `β = 0`. It is the
+bound of `gemm_error_le` (`Ops.Lemmas.gemmByBlocks_eq_gemm`). -/
 theorem gemmByBlocks_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune)
@@ -223,7 +230,8 @@ theorem gemmByBlocks_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A 
   exact Internal.gemm_error_le alpha beta A amap B bmap C cmap hc b i j
 
 /-- **`gemmNewByBlocks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of
-the index `(b, i, j)`, with `N = ks.numel`, for either width of the tiles. -/
+the index `(b, i, j)`, with `N = ks.numel`, for every device tuning. It is the bound of `gemmNew_error_le`
+(`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`). -/
 theorem gemmNewByBlocks_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune)
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :

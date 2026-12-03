@@ -26,8 +26,8 @@ The theorems about `Cx.tensorRingOps` and `Cx.tensorRingOpsLanes` (`Complex/Tens
   class for `Complex64` on `Buffer Complex64` over `Float64` and for `Complex32` on `Buffer Complex32` over
   `Float32`, for every `KernelOps` of the real scalar (the interpreter, a backend).
 
-The hypothesis `AddZeroExact R` (`NumLean/Rounding/Scalar.lean`: a finite sum with an operand of value `0` has the value
-of the other operand; IEEE floats and the exact models have it) is needed by the four fields whose kernels add
+The hypothesis `AddZeroExact R` (`NumLean/Rounding/Scalar.lean`: a finite sum with an operand of value `0` has
+the value of the other operand; IEEE floats and the exact models have it) is needed by the four fields whose kernels add
 `2 ^ 8` lane values per group by a halving tree whatever the number of entries: with few entries most lanes are
 empty and the tree adds zeros.
 
@@ -40,21 +40,23 @@ with the statement of the field of the class:
 | `tensorDot_error_le` | `cdotByLanes_error_le` | lanes `Cx.muladd acc (conj x) y`, the tree, two launches |
 | `tensorGemvNew_error_le` | `cgemvNewByLanes_error_le` | `alpha * row`, `row` the tree over the lanes `Cx.muladd acc (op A) x` |
 | `tensorGemv_error_le` | `cgemvByLanes_error_le` | `alpha * row`, or `alpha * row + beta * y` |
-| `tensorGemm_error_le`, `tensorGemmNew_error_le` | from the exact-order structure through `Ops.Lemmas.cgemmByTiles_eq_cgemm`, `cgemmNewByTiles_eq_cgemmNew`; with `fused`: `Ops.Lemmas.cgemmFused_error_le`, `cgemmNewFused_error_le` | the left fold of `cgemmK`, by tiles or register-blocked; with `fused` four chains of fused multiply-adds per entry (`Cx.fusedDot`) |
+| `tensorGemm_error_le`, `tensorGemmNew_error_le` | from the exact-order structure, by `cgemmByTiles_eq_cgemm`, `cgemmNewByTiles_eq_cgemmNew` | the left fold of `cgemmK` |
+| the same, with `fused` | `cgemmFused_error_le`, `cgemmNewFused_error_le` | four chains of fused multiply-adds per entry (`Cx.fusedDot`) |
 | the five updates | from the exact-order structure (`lawfulRoundingComplexTensorRingOps_exact`): the same operations | `caxpy`, `cscal`, `cmul`, `caxpySelf`, `cger` |
 
-`csumByLanes_error_le` and `cdotByLanes_error_le` hold for every number of groups `G > 0`. Behind them: every part of a lane
-and of the tree is a real padded reduction (`Cx.Internal.re_tree`, `im_tree`), the invariants `Reduce.Internal.SumBound` and
-`Cx.ProdBound` are kept by additions, and the norm follows from the two parts (`Complex/Internal/LanesBound.lean`).
+`csumByLanes_error_le` and `cdotByLanes_error_le` hold for every number of groups `G > 0`. Behind them: every
+part of a lane and of the tree is a real padded reduction (`Cx.Internal.re_tree`, `im_tree`), the invariants
+`Reduce.Internal.SumBound` and `Cx.ProdBound` are kept by additions, and the norm follows from the two parts
+(`Complex/Internal/LanesBound.lean`).
 
 ## The structure by lanes: the exact model
 
 * `tensorRingOpsLanes_complex_eq`: **over `ℂ` the structure (without `fused`) is equal to every
   `TensorRingOps Ks ℂ` that satisfies `LawfulTensorRingOps`**;
 * `lawfulTensorRingOpsLanes_complex`: hence it satisfies `LawfulTensorRingOps` there;
-* in the namespace `Ops.Internal`: `csumByLanes_eq_tensorSum`, `cdotByLanes_eq_tensorDot`, `cgemvNewByLanes_eq_tensorGemvNew`,
-  `cgemvByLanes_eq_tensorGemv`: the operations are NumLean's methods over `ℂ` (the rounding bounds with unit roundoff
-  `0`).
+* in the namespace `Ops.Internal`: `csumByLanes_eq_tensorSum`, `cdotByLanes_eq_tensorDot`,
+  `cgemvNewByLanes_eq_tensorGemvNew`, `cgemvByLanes_eq_tensorGemv`: the operations are NumLean's methods over `ℂ`
+  (the rounding bounds with unit roundoff `0`).
 
 On floats the reductions reorder, and `LawfulTensorRingOps` does not hold.
 -/

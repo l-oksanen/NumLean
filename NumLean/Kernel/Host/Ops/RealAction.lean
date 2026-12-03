@@ -28,10 +28,8 @@ That they are the operations is proved (`Complex64.Lemmas.realScalK_eq`, `realAx
 (`Tests/Interface/Complex64RealActionKernels.lean`).
 
 **They are the code of `Complex64.realScal`, `realAxpy`** and of the two instances, by the `@[csimp]` theorems of
-`Kernel/Host/CsimpSwaps.lean`. Measured (`Tests/Interface/Complex64RealActionBench.lean`, pinned core, best of 60)
-against the C that ran before (`ai/notes/kernel_host_benchmarks.md`): from about 20 complex elements on the
-kernels are faster (at `1024` elements 0.2 and 0.3 times the time of the C, at `10^6` 0.4 and 0.5); below that
-NumLean's loop runs, up to some 20 % slower than the C was at `16` elements.
+`Kernel/Host/CsimpSwaps.lean`. The kernels are faster than NumLean's loop from about 20 complex elements on, so
+the loop runs below that (`Tests/Interface/Complex64RealActionBench.lean`, `ai/notes/kernel_host_benchmarks.md`).
 -/
 
 @[expose] public section

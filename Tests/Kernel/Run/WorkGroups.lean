@@ -184,7 +184,7 @@ def run : IO Unit := do
     "WorkGroups: the reference semantics of the tiled product is not the fold over k"
   let cH : Float32^[I * J] := (gemmTiled ts).run ((I : Int), ((J : Int), ((K : Int), ())))
     (AnyBuf.ofTensor aH, (AnyBuf.ofTensor bH, ())) gdims (Tensor.ofFn fun _ => (0 : Float32))
-    (Gemm.Lemmas.independent ts I J K _ _ _ _ _)
+    (Gemm.Lemmas.tiled_independent ts I J K _ _ _ _ _)
   let c := cH.data.toArray
   check (c.size == I * J && (c.toList.zip fold.toList).all (fun (a, b) => a.toBits == b.toBits))
     s!"WorkGroups: the tiled product on host tensors differs from the fold over k: {c}"

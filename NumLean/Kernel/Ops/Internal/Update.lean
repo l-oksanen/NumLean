@@ -12,10 +12,20 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # Updates in place through NumLean's layouts: the proofs
 
-The proofs behind `Ops/UpdateLemmas.lean`, in the namespace `Ops.Internal`: the entries of `update`, `axpy`,
-`axpySelf`, `scatterOp`, `scal`, `mul`, `scatterOpt` at a destination and elsewhere, the equalities with the
-methods of `TensorRingOps` over `ℝ`, and `toVector_copySlice`. `Ops.axpySelfRef` is `tensorAxpySelf` by a gather
-and a scatter, the form the equality of `axpySelf` with the method goes through.
+The proofs behind `Ops/UpdateLemmas.lean`, in the namespace `Ops.Internal`, about the operations of
+`Ops/Update.lean`:
+
+* `getElem_update_dest`, `getElem_update_other`, `getElem_update`: the entries of `update` at a destination and
+  elsewhere; from them `getElem_axpy`, `getElem_mul`, and the same three theorems for `axpySelf`, `scatterOp`,
+  `scal`, `scatterOpt`;
+* `axpy_eq_tensorAxpy`, `axpy_eq_tensorAxpy_real`, `scal_eq_tensorScal`, `mul_eq_tensorMul`,
+  `axpySelfRef_eq_tensorAxpySelf`: over `ℝ` each is the method of `TensorRingOps`;
+* `toVector_copySlice`: `copySlice` is `Vector.copySlice`.
+
+`Ops.axpySelfRef` (defined here, in the namespace `Ops`) is `tensorAxpySelf` by a gather of the source and
+`scatterOp .axpy`: the form through which `axpySelf` is proved equal to the method (`axpySelf_eq`: `axpySelf` is
+`axpySelfRef`; `axpySelfRef_eq_tensorAxpySelf`) and through which its rounding bound is proved
+(`Ring/Internal/RoundingUpdate.lean`). No structure calls it.
 -/
 
 @[expose] public section
@@ -29,8 +39,11 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`data[dst t] := a * data[src t] + data[dst t]`**: what NumLean's `tensorAxpySelf` takes. The source is
-gathered first: the update reads the old contents (the disjointness of the layouts is not used). -/
+/-! ### `axpySelfRef`: `axpySelf` by a gather, for the proofs -/
+
+/-- **`data[dst t] := a * data[src t] + data[dst t]` by a gather of the source**, then `scatterOp .axpy` into the
+destination layout: a form of `Ops.axpySelf` for the proofs (the disjointness of the layouts is not an argument).
+`Ops.axpySelf` is equal to it (`Ops.Internal.axpySelf_eq`). -/
 def axpySelfRef {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) : R^[n] :=
   scatterOp .axpy a (Layout.gather data srcMap) data dstMap hd
 
@@ -250,6 +263,8 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-! ### The entries of `scatterOp` -/
+
 /-- **The entry of `scatterOp` at the position of the work item `i`.** -/
 theorem getElem_scatterOp_dest {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
@@ -325,6 +340,8 @@ section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+/-! ### The entries of `mul` and of `scal` -/
 
 /-- **The entry of `mul` at the position of the work item `i`.** -/
 theorem getElem_mul_dest {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -405,6 +422,8 @@ theorem getElem_scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (
     refine getElem_scal_other a xs xmap hx ⟨idx, hidx⟩ fun i he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) i, he⟩
 
+/-! ### `axpySelf` is `axpySelfRef` -/
+
 open Classical in
 /-- **Every entry of `axpySelfRef`, in the form of NumLean's `getElem_tensorAxpySelf`**: the same expression as
 `getElem_axpySelf`. -/
@@ -436,6 +455,8 @@ theorem axpySelf_eq {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout sha
     getElem_axpySelfRef]
 
 end
+
+/-! ### Over `ℝ`: `scal`, `mul` and `axpySelf` are the methods of the class -/
 
 section Real
 
@@ -489,6 +510,8 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-! ### The entries of `scatterOpt` -/
+
 /-- **The entry of `scatterOpt` at the position of the work item `i`.** -/
 theorem getElem_scatterOpt_dest {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
@@ -537,6 +560,8 @@ variable {q : Rank} {shape : Shape q}
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+/-! ### `copySlice` -/
 
 /-- **`copySlice` is `Vector.copySlice`**, in every model. -/
 theorem toVector_copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])

@@ -19,6 +19,8 @@ the parameters `(I, J, K, alpha)`, the views `A`, `B` and a grid of `nb x gyn x 
   proposition that `Kernel.runNew` demands;
 * `stepsSafe`: every step of a group is safe (its stores to the shared tiles go to different slots);
 * `store_mem`: every entry `(b, i, j)` of the product inside the grid of groups is stored by the launch;
+* `covers`: the launch of `cgemmTiled16` over the grid of `nb x ⌈I / 16⌉ x ⌈J / 16⌉` groups stores every scalar of
+  the flat output of `nb I J` pairs: the hypothesis of `Kernel.runNewCovered`;
 * `dest_inj`, `dest_surj`: the destination of an entry determines the group and the work item; every entry inside
   the grid is the entry of a work item.
 -/

@@ -15,25 +15,29 @@ public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank: the proofs
+# The matrix-vector product: the proofs
 
-The reference forms and the proofs of the theorems of `Ops/GemvLemmas.lean`, in the namespace `Ops.Internal`.
+The proofs of the theorems of `Ops/GemvLemmas.lean`, in the namespace `Ops.Internal`, and the forms `…Ref` they
+go through. A form `…Ref` is not an operation that a structure calls: it has the tensor of zeros as an extra
+argument and does in several launches what the operation does in one, so that a proof can take it apart.
 
-* `gemvRowsRef A amap x xmap zero`, `gemvNewRef`, `gemvRef`: **the reference forms** of the products by lanes: `x`
-  gathered, one launch of `gemvLanesN8` (a group per row) into a tensor of zeros, the scaling by `alpha` in place
-  (`scalAll`), the store into `y` (`scatterOpt`); `getElem_gemvRowsRef` (every model), `gemvRowsRef_real`,
+* `Ops.gemvRowsRef lg A amap x xmap zero`, `Ops.gemvNewRef`, `Ops.gemvRef`: **the forms `…Ref` of the products by
+  lanes**: `x` gathered, one launch of `gemvLanesN lg` (a group per row) into a tensor of zeros, the scaling by
+  `alpha` in place (`scalAll`), the store into `y` (`scatterOpt`); `getElem_gemvRowsRef` (every model),
+  `gemvRowsRef_real`,
   `gemvNewRef_eq_tensorGemvNew`, `gemvRef_eq_tensorGemv` (over `ℝ`);
 * `posZ_shift`, `posZ_congr`, `tree_congrD`: the position of a layout read from integers that start at an offset or
   agree on the `3 r + 1` it reads, and the halving tree depends on its `2 ^ lg` lanes only;
   `gemvNewByLanes_eq`, `gemvByLanes_eq`: **`gemvNewByLanes` and `gemvByLanes` are `gemvNewRef` and `gemvRef`** in
   every model, for any tensor of zeros (bit for bit on floats);
-* `gemvNewByChunksRef A amap x xmap zero`, `gemvByChunksRef`: **the reference forms** of the products by chunks:
+* `Ops.gemvNewByChunksRef alpha A amap x xmap zero`, `Ops.gemvByChunksRef`: **the forms `…Ref` of the products by
+  chunks**:
   the rows of `gemvRowsByChunks` for every shape; `getElem_gemvRowsByChunks`, `gemvRowsByChunks_real`,
   `gemvNewByChunksRef_eq_tensorGemvNew`, `gemvByChunksRef_eq_tensorGemv`;
 * `getElem_gemvRowsMat`, `gemvRowsMat_eq`, `getElem_gemvNewMat`,
   `gemvNewMat_eq`, `getElem_run_untouched`, `gemvSetMat_eq`: the launches for a matrix are the rows by chunks;
   `gemvRowsByChunksMat_eq`, `gemvNewByChunks_eq`, `gemvByChunks_eq`: **`gemvNewByChunks` and `gemvByChunks` are
-  their reference forms** with the tensor of zeros they make, in every model.
+  their forms `…Ref`** with the tensor of zeros they make, in every model.
 -/
 
 @[expose] public section
@@ -47,7 +51,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-! ### The reference forms -/
+/-! ### The forms `…Ref` -/
 
 /-- The rows of `A x`, row-major over `rows`, into `zero`: one launch, a group of `2 ^ lg` lanes per row. -/
 def gemvRowsRef (lg : Nat) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])

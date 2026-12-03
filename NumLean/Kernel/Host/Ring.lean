@@ -8,43 +8,40 @@ public import NumLean.Kernel.Host.Ops.Reduce
 public import NumLean.Kernel.Ring.TensorRingOps
 
 /-!
-# `TensorRingOps` from the compiled kernels
+# `TensorRingOps` of the host: the compiled structure `Host.tensorRingOps` and its specification
 
-`Host.tensorRingOps K : TensorRingOps Rs R`: the tensor algebra interface of NumLean
-(`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, **every method a compiled operation** over the
-codes `K : Host.RealCodes R` (below `T = K.gemm`, `L = T.lib : Host.LibCodes R`, `C = K.chunk` and `X = K`),
-with the launches on the operands `[Host.Direct R]` (`Host/Ops/Direct.lean`: for a shape of one
-axis, and for a matrix in `tensorGer`, an operation is the straight-line test of its launch and one call of the
-C, and builds no tuple):
+Two structures `TensorRingOps Rs R` for a real scalar `R` (`NumLean/Interface/TensorAlgebra.lean`), method for
+method the two sides of the host:
 
-| method | compiled operation | the operation of `Ops/` it is equal to |
+* `Host.tensorRingOpsSpec`: the specification: every method an operation of `Kernel/Ops/`, a launch through
+  `KernelOps` (the interpreter, any backend);
+* `Host.tensorRingOps K`: the compiled structure: every method a compiled operation over the codes
+  `K : Host.RealCodes R`, with the launches on the operands `[Host.Direct R]` (`Host/Ops/Direct.lean`: for a
+  shape of one axis, and for a matrix in `tensorGer`, an operation is the straight-line test of its launch and one
+  call of the C, and builds no tuple). It is equal to the specification (`Host.Lemmas.tensorRingOps_eq`).
+
+| method | `Host.tensorRingOpsSpec` | `Host.tensorRingOps K` |
 |---|---|---|
-| `tensorSum` | `Host.Ops.sumByChunksDirect C`, entry `0` of the result | `Ops.sumByChunksDense` (the sum in the order of the host; a matrix stored by columns in the order of its storage) |
-| `tensorDot` | `Host.Ops.dotByChunksDirect C`, entry `0` of the result | `Ops.dotByChunksDense` |
-| `tensorAxpy` | `Host.Ops.axpyDirect L` | `Ops.axpy` |
-| `tensorAxpySelf` | `Host.Ops.axpySelfDirect X.axpySelfN` (one launch in place, nothing gathered) | `Ops.axpySelf` |
-| `tensorScal` | `Host.Ops.scalDirect L` (one launch of `scalN`, one buffer) | `Ops.scal` |
-| `tensorMul` | `Host.Ops.mulDirect L` | `Ops.mul` |
-| `tensorGemv` | `Host.Ops.gemvByChunks X.mat L C` (a matrix: its kernel reads `A` and `x` through their layouts) | `Ops.gemvByChunks` |
-| `tensorGer` | `Host.Ops.gerByRowsDirect X.ger L` (a matrix: one launch by rows or by columns) | `Ops.gerByEntry` (the same tensor as `Ops.gerByRows`) |
-| `tensorGemm` | `Host.gemmByTiles T` (the product by tiles into the destination layout) | `Ops.gemm` |
-| `tensorGemvNew` | `Host.Ops.gemvNewByChunks X.mat L C` | `Ops.gemvNewByChunks` |
-| `tensorGemmNew` | `Host.gemmNewByTiles T` (the product by tiles) | `Ops.gemmNew` |
+| `tensorSum`, `tensorDot` | `Ops.sumByChunksDense`, `Ops.dotByChunksDense`, entry `0` | `Host.Ops.sumByChunksDirect`, `dotByChunksDirect` |
+| `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorMul` | `Ops.axpy`, `axpySelf`, `scal`, `mul` | `Host.Ops.axpyDirect`, `axpySelfDirect`, `scalDirect`, `mulDirect` |
+| `tensorGemvNew`, `tensorGemv` | `Ops.gemvNewByChunks`, `Ops.gemvByChunks` | `Host.Ops.gemvNewByChunks`, `gemvByChunks` |
+| `tensorGer` | `Ops.gerByEntry` | `Host.Ops.gerByRowsDirect` (the same tensor: `Ops.Lemmas.gerByEntry_eq_gerByRows`) |
+| `tensorGemmNew`, `tensorGemm` | `Ops.gemmNew`, `Ops.gemm` (the plain product) | `Host.gemmNewByTiles`, `Host.gemmByTiles` |
 
-* `Host.tensorRingOpsSpec : TensorRingOps Rs R`: the structure of the third column, by the launches of
-  `KernelOps` (the interpreter, any backend): what the compiled structure is equal to. It is
-  `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`, the device structure) with the four reductions in the order
-  of the host (`sumByChunks`, `dotByChunks`, `gemvByChunks`, `gemvNewByChunks`) in place of the lanes of a device,
-  so on floats its sums differ from those of `tensorRingOpsByLanes` in the last bits;
+What each operation launches is in the table of `Kernel/Ops.lean`. The specification differs from the device
+structure `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`) in six methods: the four reductions are by chunks,
+in the order of the host, so on floats its sums differ from those of a device in the last bits; and the matrix
+product is the plain one, which is the same tensor as the product by blocks.
+
 * `Host.tensorRingOps32 : TensorRingOps (Buffer Float32) Float32`, over `Host.realCodes32`;
 * `Host.tensorRingOps64 : TensorRingOps (Buffer Float64) Float64`, over `Host.realCodes64`.
 
-They are **definitions, not instances**: which `TensorRingOps` a scalar uses is chosen per scalar.
+They are **definitions, not instances**: the instance of the two scalars is the dispatch of `Host/Auto.lean`.
 
-The theorems are in `Host/RingLemmas.lean`: the compiled structure is the model through any instance of
-`KernelOps` (`Host.Lemmas.tensorRingOps_eq`), over `ℝ` the model is every lawful `TensorRingOps`
+The theorems are in `Host/RingLemmas.lean`: the compiled structure is the specification through any instance of
+`KernelOps` (`Host.Lemmas.tensorRingOps_eq`), over `ℝ` the specification is every lawful `TensorRingOps`
 (`Host.Lemmas.tensorRingOpsSpec_real_eq`), and the rounding laws `LawfulRoundingTensorRingOps` hold for the
-model and for the two structures of the host (`Host.Lemmas.lawfulRoundingTensorRingOps32`,
+specification and for the two structures of the host (`Host.Lemmas.lawfulRoundingTensorRingOps32`,
 `lawfulRoundingTensorRingOps64`).
 -/
 
@@ -57,11 +54,12 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The tensor algebra interface of a real scalar by the kernels of the host**, through the launches of
-`KernelOps`: `tensorRingOpsByLanes` with `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` by the
-reductions in the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`, `gemvByChunks`, `gemvNewByChunks`)
-and the plain matrix product (`Ops.gemm`, `Ops.gemmNew`). What
-`Host.tensorRingOps` is equal to. Not an instance. -/
+/-- **The specification of the tensor algebra of the host**: every method an operation of `Kernel/Ops/`, a launch
+through `KernelOps`. The updates and `tensorGer` are those of `tensorRingOpsByLanes` (`Ops.axpy`, `axpySelf`,
+`scal`, `mul`, `gerByEntry`); `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` are the reductions in
+the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`, `gemvByChunks`, `gemvNewByChunks`); the matrix
+product is the plain one (`Ops.gemm`, `Ops.gemmNew`). What `Host.tensorRingOps` is equal to
+(`Host.Lemmas.tensorRingOps_eq`). Not an instance. -/
 @[instance_reducible] def tensorRingOpsSpec [KernelOps R] : TensorRingOps Rs R :=
   { tensorRingOpsByLanes with
     tensorSum := fun xs xmap => (KernelLang.Ops.sumByChunksDense xs xmap)[(0 : Fin 1)]

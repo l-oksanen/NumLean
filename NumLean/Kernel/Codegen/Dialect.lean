@@ -218,9 +218,8 @@ def hostTy (elem : C.Ty) : String :=
 /-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
 def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh"]
 
-/-- **The checks of the host text that its floating-point operations compute what they say** (finding `config/*`
-of NumLeanNativeFalse). The text is compiled with the flags of the package that tags the kernel, by the C compiler
-that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets
+/-- **The checks of the host text that its floating-point operations compute what they say.** The text is
+compiled with the flags of the package that tags the kernel, by the C compiler that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets
 `-ffp-contract=fast` fuse `a * b + c` whatever a pragma says, and `-ffinite-math-only` folds the tests for a NaN.
 
 * **When the text is compiled** (a preprocessor test, spelled with the digraph `%:`, since `#` is the placeholder

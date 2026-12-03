@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.IR.Axes
 
 /-!
-# The ordered scatter-add through layouts: which entries add into which destination
+# The plan of the ordered scatter-add: which entries add into which destination
 
 A scatter-add through two layouts of one shape (`TensorScatterAddOps`, `NumLean/Interface/TensorScatter.lean`) adds
 `src[srcMap i]` into `dst[dstMap i]` for the indices `i` of the shape in their row-major order; a destination that
@@ -33,8 +33,14 @@ order**, with no sort and no colouring, and the result is the reference bit for 
   along the axes after it (or, for `injCheck`, before it): then the positions of the indices of the axes are
   different (`ScatterAdd.Lemmas.dot_inj`).
 
-The theorems are in `Ops/ScatterAdd/PlanLemmas.lean`, proved in `Ops/Internal/ScatterAdd/Plan.lean`. There are no theorems
-here.
+* `ScatterAdd.ok A`: the plan applies: at most one axis of the second kind, and `injCheck` of the axes of the
+  first kind. It is the hypothesis of `Ops.scatterAdd` (`Ops/ScatterAdd.lean`).
+
+The theorems are in `Ops/ScatterAdd/PlanLemmas.lean`, proved in `Ops/Internal/ScatterAdd/Plan.lean`. There are no
+theorems here.
+
+Compiled counterpart: none of its own. The compiled launch `Host.Ops.scatterRedWith` and the dispatch
+`Host.scatterAddAuto` (`Host/ScatterAdd.lean`) decide with the same `ScatterAdd.ok`.
 -/
 
 @[expose] public section

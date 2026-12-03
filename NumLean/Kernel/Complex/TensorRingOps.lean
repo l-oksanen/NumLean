@@ -13,47 +13,58 @@ public import NumLean.Kernel.Ring.TensorRingOps
 
 Two structures of NumLean's interface `TensorRingOps Ks K` for a complex scalar `K` over its real scalar `R`, whose
 storage can be read as pairs (`PairStorage R K Rs Ks`) and whose reals run kernels (`KernelOps R`); every method
-is a launch of kernels on buffers of `real[2]` over the storage of the tensor:
+is a launch of kernels on buffers of `real[2]` over the storage of the tensor.
 
-* `Cx.tensorRingOps`: **the exact-order structure**: the operations of `Complex/Ops.lean` and
-  `Complex/Ops/Products.lean`, each of which does the operations of NumLean's `Vector` specification in its order
-  and fuses nothing; it satisfies **every law of `LawfulTensorRingOps`** (`Cx.Lemmas.lawfulTensorRingOps`), in the
-  float models too, and is NumLean's generic instance. The host compiles it (`Host/Complex/Ring.lean`);
-* `Cx.tensorRingOpsLanes`: **the same structure with the reductions and the products in parallel**: the sum, the
-  dot product and the matrix-vector products by lanes (`Complex/Ops/Lanes.lean`), the matrix products by tiles
-  (`Complex/Ops/GemmTiled.lean`), the rank-one update of a matrix by one launch over its entries (`cgerByEntry`,
-  the same tensor as `cger`); the other updates are those of `Cx.tensorRingOps`. A device runs it.
+* `Cx.tensorRingOps`: **the exact-order structure**. Each method does the operations of NumLean's `Vector`
+  specification in its order, so it satisfies every law of `LawfulTensorRingOps`
+  (`Cx.Lemmas.lawfulTensorRingOps`), in the float models too, and is NumLean's generic instance. The host compiles
+  it (`Host/Complex/Ring.lean`).
 
-| method | operation of `Cx.tensorRingOpsLanes` | launches |
+| method | operation (`Ops.`) | what it launches |
 |---|---|---|
-| `tensorSum` | `csumByLanes` with `reduceGroups tune shape.numel` groups (lanes and a tree) | 1 below `tune.reduceOne` entries, else 2 |
-| `tensorDot` | `cdotByLanes` with `reduceGroups tune shape.numel` groups (lanes and a tree) | 1 below `tune.reduceOne` entries, else 2 |
-| `tensorGemvNew` | `cgemvNewByLanes` (a group of `2 ^ lg` lanes per row, `Ops.gemvLanesD`: `256`, or `64` resp. `32` from `512` rows on, by `tune`) | 1 |
-| `tensorGemv` | `cgemvByLanes` (the same, then the update into `y`) | 2 |
-| `tensorGemmNew` | `cgemmNewByTiles` (`Cx.gemmDevice`: register-blocked, `4 x 4` entries per work item, for a 4-byte scalar and at least `64` blocks of `64 x 64`, else tiles of `16 x 16`; the operands staged in shared arrays, an operand gathered only when its layout is not plain); with `fused`: `cgemmNewFused` (`Cx.gemmFused`: the same with four fused sums per entry, `Cx.fusedTile`) | 1 |
-| `tensorGemm` | `cgemmByTiles`, with `fused` `cgemmFused` (the same, then the update into `C`) | 2 |
-| `tensorAxpy`, `tensorScal`, `tensorMul` | `caxpy`, `cscal`, `cmul` | 1 |
-| `tensorAxpySelf` | `caxpySelf` | 2 |
-| `tensorGer` | `cgerByEntry` (a matrix: `cgerS`, a work item per entry, the vectors read through their layouts; else `cger`; the exact-order structure: `cger`) | 1 (else 4) |
+| `tensorAxpy`, `tensorScal`, `tensorMul` | `caxpy`, `cscal`, `cmul` | `cupdN` |
+| `tensorAxpySelf` | `caxpySelf` | `cgatherN`, then `cupdN` |
+| `tensorSum` | `csum` | `cgatherN`, then `csumK` |
+| `tensorDot` | `cdot` | `cgatherN` twice, then `cdotK` |
+| `tensorGer` | `cger` | `cgatherN` twice, `couterK`, then `cupdN` |
+| `tensorGemvNew` | `cgemvNew` | `cgatherN` twice, then `cgemvK` |
+| `tensorGemv` | `cgemv` | the same, then `cupdN` |
+| `tensorGemmNew` | `cgemmNew` | `cgatherN` twice, then `cgemmK` |
+| `tensorGemm` | `cgemm` | the same, then `cupdN` |
 
-The number of groups of a reduction is `reduceGroups tune n` (`Ring/TensorRingOps.lean`: `1` below
-`tune.reduceOne` entries, `2 ^ 15` by default and `2 ^ 12` for `DeviceTune.c64`, else `n / tune.reducePer` between
-`tune.reduceMin` and `tune.reduceMax`), so what is added to what is fixed by the number of entries and the table
-`tune` (a device tuning table, fixed for a run).
+* `Cx.tensorRingOpsLanes tune fused`: the structure for a device backend, with the reductions and the products in
+  parallel; `tune` is the tuning table of the device (`DeviceTune`, fixed for a run). The methods that are not in
+  the table are those of `Cx.tensorRingOps`.
 
-**What `Cx.tensorRingOpsLanes` satisfies.** The reductions and the matrix-vector product reorder their sums, so on
-floats it does not satisfy `LawfulTensorRingOps` (without `fused` the matrix products do not reorder: every entry is
-the left fold of the exact-order kernel, and `cgemmNewByTiles`, `cgemmByTiles` are equal to `cgemmNew`, `cgemm` in every
-model; with `fused` every entry is `alpha` times four fused sums, `Cx.fusedDot`). It satisfies **the rounding law**
-`LawfulRoundingComplexTensorRingOps`, every field as the class states it, for every complex scalar that computes on
-pairs over a real scalar where adding a zero is exact (`Complex64`, `Complex32`, the exact model), with and without
-`fused`, and over `ℂ` (without `fused`) it is equal to every lawful `TensorRingOps`.
+| method | operation (`Ops.`) | what it launches |
+|---|---|---|
+| `tensorSum` | `csumByLanes`, `reduceGroups tune shape.numel` groups | `csumLanesN8`, once for one group, else twice |
+| `tensorDot` | `cdotByLanes`, the same number of groups | `cdotLanesN8`; for several groups then `csumLanesN8` |
+| `tensorGemvNew` | `cgemvNewByLanes`, `2 ^ Ops.gemvLanesD rows.numel tune` lanes per row | `cgemvLanesNc` |
+| `tensorGemv` | `cgemvByLanes` | the same, then `cupdN` |
+| `tensorGemmNew` | `cgemmNewByTiles` | `cgemmRegB64` or `cgemmTiled16` (`Cx.gemmDevice`) |
+| `tensorGemmNew`, `fused` | `cgemmNewFused` | `cgemmRegBFt` (`Cx.gemmFused`) |
+| `tensorGemm` | `cgemmByTiles`, `cgemmFused` | the same, then `cupdN` |
+| `tensorGer` | `cgerByEntry` | `cgerS` for a matrix, else as `cger` |
 
-Both are **definitions, not instances**: which structure a scalar uses is the choice of the backend
-(`Complex64` and `Complex32` run the compiled host dispatch `Host.Cx.tensorRingOpsAuto64`, `tensorRingOpsAuto32`,
+An operand of a matrix product is gathered first (`cgatherN`) only when its layout is not plain
+(`Ops.operandPairs`). The number of groups of a reduction is `reduceGroups tune n` (`Ring/TensorRingOps.lean`), so
+what is added to what is fixed by the number of entries and the table.
+
+What `Cx.tensorRingOpsLanes` satisfies. The reductions and the matrix-vector product reorder their sums, so on
+floats it does not satisfy `LawfulTensorRingOps`. Without `fused` the matrix products do not reorder: every entry
+is the left fold of the exact-order kernel, and `cgemmNewByTiles`, `cgemmByTiles` are equal to `cgemmNew`, `cgemm`
+in every model; with `fused` every entry is `alpha` times four fused sums (`Cx.fusedDot`). It satisfies the
+rounding law `LawfulRoundingComplexTensorRingOps`, every field as the class states it, for every complex scalar
+that computes on pairs over a real scalar where adding a zero is exact (`Complex64`, `Complex32`, the exact model),
+with and without `fused`, and over `ℂ` (without `fused`) it is equal to every lawful `TensorRingOps`.
+
+Both are definitions, not instances: which structure a scalar uses is the choice of the backend (`Complex64` and
+`Complex32` run the compiled host dispatch `Host.Cx.tensorRingOpsAuto64`, `tensorRingOpsAuto32`,
 `Host/Complex/Auto.lean`). To use one locally: `attribute [local instance] Cx.tensorRingOps`.
 
-The theorems are in `Complex/TensorRingOpsLemmas.lean`, proved in `Complex/Internal/TensorRingOps.lean`.
+The theorems are in `Complex/TensorRingOpsLemmas.lean`, proved in `Complex/Internal/TensorRingOps.lean` and
+`Complex/Internal/TensorRingOpsLanes.lean`. No theorem is kept here.
 -/
 
 @[expose] public section
@@ -66,8 +77,9 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
   [KernelOps R]
 
-/-- **The complex kernels as NumLean's `TensorRingOps`** at the complex scalar `K`: every method is a launch of
-kernels on buffers of `real[2]` over the storage of the tensor. -/
+/-- The complex kernels as NumLean's `TensorRingOps` at the complex scalar `K`, in the order of the
+specification: every method is an operation of `Complex/Ops.lean` or `Complex/Ops/Products.lean` (the first table
+of the module docstring). -/
 @[instance_reducible] def tensorRingOps : TensorRingOps Ks K where
   tensorSum xs xmap := Ops.csum xs xmap
   tensorAxpy a xs xmap ys ymap hymap := Ops.caxpy a xs xmap ys ymap hymap
@@ -82,13 +94,13 @@ kernels on buffers of `real[2]` over the storage of the tensor. -/
   tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNew conjA alpha A amap x xmap
   tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNew conjA conjB alpha A amap B bmap
 
-/-- **The complex kernels as NumLean's `TensorRingOps`, with the reductions and the matrix-vector product by
-lanes** (`tune`: the device tuning, `DeviceTune.c64` for the parts `Float64`, which takes the number of groups of the
-reductions, `reduceOne`, and the tiles of the matrix products): the sum, the dot product and the matrix-vector
-products are the parallel operations of `Complex/Ops/Lanes.lean`; the matrix products are those of
-`Complex/Ops/GemmTiled.lean` (the left fold of unfused products, by tiles or register-blocked) or, with `fused`,
-those of `Complex/Ops/GemmFused.lean` (four chains of fused multiply-adds per entry); the updates in place are
-those of `Cx.tensorRingOps`. -/
+/-- The complex kernels as NumLean's `TensorRingOps` for a device backend (the second table of the module
+docstring): the sum, the dot product and the matrix-vector products by lanes (`Complex/Ops/Lanes.lean`), the
+matrix products by tiles or register-blocked (`Complex/Ops/GemmTiled.lean`) or, with `fused`, by four chains of
+fused multiply-adds per entry (`Complex/Ops/GemmFused.lean`), the rank-one update of a matrix by one launch; the
+other updates are those of `Cx.tensorRingOps`. `tune` is the tuning table of the device (`DeviceTune.c64` for the
+parts `Float64`): it gives the number of groups of the reductions, the lanes of a row and the tiles of the matrix
+products. -/
 @[instance_reducible] def tensorRingOpsLanes (tune : DeviceTune := {}) (fused : Bool := false) : TensorRingOps Ks K :=
   { tensorRingOps (R := R) with
     tensorSum {_ _ shape} xs xmap := Ops.csumByLanes (reduceGroups tune shape.numel) xs xmap

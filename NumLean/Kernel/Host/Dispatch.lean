@@ -89,8 +89,7 @@ first**: below it the generic loop runs and the layouts are not looked at (`cls`
 /-- **Whether an element-wise call of `work` entries runs on several threads** by the schedule of the table (the
 memory-bound end point of `axpy fast`, read as the entries per thread, `Host.teamPer`) and the threads of this
 process (`Host.Par.cap`): then the compiled kernel runs, whatever the variant of the table for one thread (the
-generic loop runs on the calling thread only; strided `mul` at `Float64`, `10^6` entries, 16 threads: 480 µs
-generic against 41 µs compiled). -/
+generic loop runs on the calling thread only). -/
 @[inline] def parWorth (t : Tuning.Table) (work : Nat) : Bool :=
   let p := (t.schedOf .axpy .fast).memory
   p.floor != 0 && 2 * p.floor ≤ work && 2 ≤ p.max.word && 1 < (Par.cap ()).toNat

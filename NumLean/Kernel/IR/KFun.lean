@@ -6,7 +6,7 @@ public import NumLean.Kernel.IR.EvalLemmas
 /-!
 # Kernel functions and primitives
 
-**A primitive** (`Prim`, `IR/Basic.lean`) has a name, a meaning in every model and a tag that the backend prints.
+**A primitive** (`Prim`, `IR/Prim.lean`) has a name, a meaning in every model and a tag that the backend prints.
 It has no implementation in the language; a call of it is the expression `Expr.call`, built from a tuple of
 arguments by `Prim.call`.
 

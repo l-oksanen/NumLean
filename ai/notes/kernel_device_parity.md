@@ -151,13 +151,13 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
   measured first and changes nothing (14.1 against 14.2 µs, `Float64` `1024²`). The references and their
   theorems take the number of lanes (`Ops.gemvRowsRef lg`, `gemvRowsRef_dotBound lg`, …); the laws are those of
   any tree. `Float64` `1024²` 13.7 → 7.5 µs (device; hand-written fused 9.6), `2048²` 30.0 → 19.8 (21.8);
-  `Float32` `2048²` 11.6 → 9.6 (13.6). The lab table is in the docstring of `gemvLanesD`.
+  `Float32` `2048²` 11.6 → 9.6 (13.6). The lab table is in the appendix below (it was the docstring of `gemvLanesD`).
 
 * **One group of a reduction up to `2 ^ 15` entries** (was `2 ^ 14`), **and up to `2 ^ 12` for `Complex64`**
   (`reduceGroups n one`, `Cx.reduceOne wide`; `Cx.tensorRingOpsLanes wide`): a second launch costs the host about
   `7` µs, and one group is faster up to about `5 · 10 ^ 4` entries, except for complex `double` products, which
   one compute unit adds at a small rate. `Complex64` `dot` `10 ^ 4` 24.8 → 17.3 µs (hand-written 16.3, fused
-  14.9). The table is in the docstring of `reduceGroups`.
+  14.9). The table is in the appendix below (it was the docstring of `reduceGroups`).
 
 * **The lanes of a row of the complex matrix-vector product by the shape** (`Ops.cgemvNewL … lg`,
   `cgemvLanesNc` from tables of `2 ^ 8`, `2 ^ 6`, `2 ^ 5` lanes; `Cx.tensorRingOpsLanes wide` passes
@@ -244,3 +244,53 @@ NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The fourth pass").
   runtime `clSetKernelArg` and `clEnqueueNDRangeKernel` take 2.2 thousand more per call (the complex kernel has
   seven arguments against four: the parts of a complex parameter are two scalars with their device pointers, and
   the operand that `scal` does not read). Not located further.
+
+## Appendix: the lab tables that were in docstrings
+
+Moved here from the code on 2026-12-03 (the docstrings now state the rule only).
+
+### `Ops.gemvLanesD` (`NumLean/Kernel/Ops/Gemv.lean`)
+
+**The number of lanes of a row of `gemvNewByLanes`** (`2 ^ lg`, `tune`: the device tuning, `DeviceTune`),
+measured on the RTX 5070 Ti (70 compute units; device µs of `gemvLanesAN lg` alone, row-major):
+
+| rows x columns | `Float32` 256 / 64 / 32 lanes | `Float64` 256 / 64 / 32 lanes |
+|---|---|---|
+| `64 x 65536` | **18.2** / 51.1 / 96.1 | **30.7** / 98.3 / 141 |
+| `256 x 16384` | **11.3** / 16.3 / 26.7 | **20.3** / 28.5 / 39.0 |
+| `512 x 512` | 6.0 / **4.1** / 5.5 | 9.8 / 6.3 / **6.0** |
+| `1024 x 1024` | 7.2 / **6.0** / 6.0 | 14.2 / 9.9 / **8.0** |
+| `1024 x 4096` | 10.3 / **10.1** / 12.1 | 24.3 / 20.3 / **18.2** |
+| `2048 x 2048` | 12.2 / **10.1** / 12.0 | 30.7 / 22.3 / **20.4** |
+| `16384 x 256` | 41.0 / **16.0** / 16.2 | 125 / 39.0 / **26.7** |
+
+A row has `256` lanes when there are few rows (their groups are the parallelism), and `64` (`32` for an 8-byte
+scalar, which the device multiplies at a small fraction of the rate) from `512` rows on: then the groups are many,
+and the halving tree of `256` lanes (16 barriers) is most of the time of a short row. The rule reads the device
+tuning: `2 ^ tune.gemvLgSmall` lanes below `tune.gemvRows` rows, else `2 ^ tune.gemvLg` (the defaults `8`, `512`,
+`6`; `DeviceTune.f64`: `5`).
+
+### `reduceGroups` (`NumLean/Kernel/Ring/TensorRingOps.lean`)
+
+The number of work-groups of the reductions `tensorSum` and `tensorDot` over `n` entries, by the device
+tuning `tune` (`DeviceTune`): one group below `tune.reduceOne` entries, so one launch (`Ops.sumByLanes`,
+`Ops.dotByLanes`); else a group of `256` lanes for every `tune.reducePer` entries, at least `tune.reduceMin` and at
+most `tune.reduceMax` (and at least `1`, whatever the table). The default values (`2 ^ 15`; `2 ^ 13`, a lane adds
+`32` entries or more; `64`; `1024`) are the rule of the hand-written reduction of NumLeanOpenCL. Few groups leave a
+device bound by the latency of its memory: on the RTX 5070 Ti the sum of `10 ^ 7` `Float32` took `32` µs with at most
+`64` groups against `25` with `1024`, and a sum of `10 ^ 5` `Float64` with `12` groups was `1.1` times the one with
+`64` (`ai/notes/kernel_device_parity.md`).
+
+One group against `64` (µs per call, the dot product on the RTX 5070 Ti; two launches cost about `15` µs of the
+host whatever the size):
+
+| entries | `Float32` | `Float64` | `Complex32` | `Complex64` |
+|---|---|---|---|---|
+| `3000` | **7.6** / 14.6 | **7.9** / 14.7 | **9.8** / 16.6 | **12.4** / 17.1 |
+| `10 ^ 4` | **7.9** / 15.2 | **8.3** / 15.2 | **9.6** / 16.6 | 24.8 / **16.6** |
+| `3 · 10 ^ 4` | **10.4** / 14.7 | **12.7** / 15.3 | **11.3** / 16.6 | 61.6 / **16.6** |
+| `6 · 10 ^ 4` | 15.9 / **14.7** | 20.9 / **15.2** | 18.5 / **16.7** | 114 / **16.6** |
+
+So one group below `2 ^ 15` entries, and below `2 ^ 12` for a complex scalar of 8 bytes (one group of complex
+`double` products is bound by the rate of one compute unit; `DeviceTune.c64`). What is added to what is fixed by
+`n` and the table, which a backend fixes for a run. It is positive (`Lemmas.reduceGroups_pos`).

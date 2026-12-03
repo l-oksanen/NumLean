@@ -192,7 +192,11 @@ place of an output of `m` scalars). The load of the element `p` of that buffer r
 `w p, …, w p + w - 1`. For every work item: the number of its slots, its prelude and the destination of a slot
 are computed without a load of an element of which a scalar is a destination of a store of the launch
 (`FreeLoad`); the value of a slot may load such an element when those scalars are the slot's own, and nowhere
-else. -/
+else.
+
+The order of the last arguments differs from that of the proposition of a kernel: here it is
+`k.InPlaceW params bufs n m w j` (the size of the output, the width, the buffer), and for a kernel
+`Kernel.InPlaceW k params bufs gdims w j m` (the width, the buffer, the size). -/
 def InPlaceW (w j : Nat) : Prop :=
   ∀ i, i < n.n →
     k.count.Loads (fun {_} b p => FreeLoad w j m ((k.stores params bufs n).map Prod.fst) b p)
@@ -208,7 +212,11 @@ def InPlaceW (w j : Nat) : Prop :=
         (vctx params bufs n i s (k.destAt params bufs n i s) P (k.preAt params bufs n i)) ()
 
 /-- **The launch may store into its input buffer number `j`, a buffer of reals**: `InPlaceW` with `w = 1`. This
-is the proposition that `StoreKernel.runInPlace` demands, next to independence. -/
+is the proposition that `StoreKernel.runInPlace` demands, next to independence.
+
+The order of the last arguments differs from that of the proposition of a kernel: here it is
+`k.InPlace params bufs n m j` (the size of the output, then the buffer), and for a kernel
+`Kernel.InPlace k params bufs gdims j m` (the buffer, then the size). -/
 def InPlace (j : Nat) : Prop := k.InPlaceW params bufs n m 1 j
 
 end StoreKernel

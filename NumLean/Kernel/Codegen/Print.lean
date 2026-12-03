@@ -20,7 +20,9 @@ integers `w`. It only builds a string.
   (`Kernel.lowerHost`), with nothing before it;
 * `Kernel.toHostC k p w`: the body of that function alone, a block `{ … }`: this is the text for the inline
   `extern` of a Lean function, as `({ <bindings of the arguments> <the block> <the result> })`. It reads its
-  arguments by their names.
+  arguments by their names;
+* `Kernel.toHostCRange k p w`: the same block for the groups of a range (`Kernel.lowerHostRange`), the body of
+  a parallel launch.
 
 The arguments, their names, order and types are `Kernel.launchSig k istore` (`Codegen/Sig.lean`) in every case;
 `LaunchSig.proto` prints the C declaration of an argument for a dialect. `istore` is the storage of the buffers

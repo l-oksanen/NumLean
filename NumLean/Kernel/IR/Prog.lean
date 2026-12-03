@@ -5,6 +5,10 @@ public import NumLean.Kernel.IR.Eval
 /-!
 # `Kernel`: the program of a work item of a work-group
 
+This file defines `Kernel`, the general form of a kernel, its program (`Prog`, hence the name of the file) and
+its semantics (`Prog.eval`, `Kernel.evalGroup`, `Kernel.stores`). There are no theorems here; the ones about a
+launch are in `Run/`.
+
 A `Kernel` is the program of **one work item** of a work-group, in the bulk-synchronous model. The work-group is
 a line, a rectangle or a box of work items (`Kernel.groupAxes`), and a launch is a grid of groups with as many axes:
 

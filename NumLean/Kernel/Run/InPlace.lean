@@ -5,9 +5,9 @@ public import NumLean.Kernel.Run.Independent
 /-!
 # Proving that a launch may store into a buffer it reads, step by step
 
-`Kernel.InPlaceAt` and its special cases `Kernel.InPlace`, `Kernel.InPlaceW` (`Run/Launch.lean`) are
-propositions about the run of a program: the loads of every step, from the state the step starts in. This file has the conditions **on a step alone**, in
-the style of `Stmt.StepSafe` for the stores to shared arrays:
+`Kernel.InPlaceAt` and its special cases `Kernel.InPlace`, `Kernel.InPlaceW` (`Run/Independent.lean`) are
+propositions about the run of a program: the loads of every step, from the state the step starts in. This file
+has the conditions **on a step alone**, in the style of `Stmt.StepSafe` for the stores to shared arrays:
 
 * `Stmt.StepInPlace`: whatever the state, every work item of the step loads from the buffer (of elements of `w`
   scalars) only where no store of the launch goes, or at a destination of its own stores of the step before it

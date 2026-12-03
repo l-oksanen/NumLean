@@ -16,7 +16,8 @@ the lanes partition the entries, so the result has the invariant of all the entr
   matrix-vector product has the invariant of its entries;
 * `lanesTree_sum_error_le`, `lanesTree_dot_error_le`: a value that is the halving tree over the `2 ^ lg` lanes of
   all the entries has the bound of `tensorSum_error_le`, `tensorDot_error_le`;
-* `sumRef_error_le`, `dotRef_error_le`: the two launches of the reference forms, for every number of groups;
+* `sumRef_error_le`, `dotRef_error_le`: the two launches of `Ops.sumRef`, `Ops.dotRef` (the forms of the
+  reductions by lanes for the proofs, `Ops/Internal/Reduce.lean`), for every number of groups;
 * `rows_dotBound`: a row that is the halving tree over the `2 ^ lg` lanes of the row has the invariant `DotBound`
   of its products; `gemvRowsRef_dotBound` (any `lg`), `gemvRowsByChunks_dotBound` (`lg = 4`);
 * `scatterOptValue_rows_error_le`, `gemvNew_rows_error_le`, `gemv_rows_error_le`: for any tensor of rows with that

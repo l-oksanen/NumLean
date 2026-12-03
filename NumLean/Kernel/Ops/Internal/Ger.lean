@@ -8,7 +8,7 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorGer` through NumLean's layouts of any rank: the proofs
+# The rank-one update: the proofs
 
 The proofs of the theorems of `Ops/GerLemmas.lean`, in the namespace `Ops.Internal`.
 

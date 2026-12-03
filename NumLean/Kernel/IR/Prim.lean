@@ -11,6 +11,7 @@ public import NumLean.Kernel.IR.Ty
   `icomp`, `isetc`.
 * `Prim args ret`: a primitive: a name, a meaning in every model, optionally a precondition, a range rule, and
   the library operation it is (`Prim.ofLib`), if any.
+* `litNatVal`: the value of a natural literal in a model (the meaning of `Expr.litNat`).
 
 There are no theorems here.
 -/

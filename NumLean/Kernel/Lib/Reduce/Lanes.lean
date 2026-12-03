@@ -16,11 +16,18 @@ halving tree and the store of the group's value are those of `sumLanes` (`Reduce
   of the axes in the row-major numbering, the extents of the axes, the offset of the layout, the strides of the
   layout;
 * `dotLanesN lg r`: the dot product of the entries of two layouts, every product added by one fused multiply-add;
-* `gemvLanesN lg r`: the group is a row of a matrix given by a layout, its lanes run over the columns;
+* `gemvLanesN lg r`: the group is a row of a matrix given by a layout, its lanes run over the columns, `x` is
+  row-major. No operation launches it: it is the reference form of the proofs about the next one
+  (`Kernel/Ops/Internal/Gemv.lean`);
 * `gemvLanesAN lg ra rx`: the same with the vector through its layout and `alpha` in the kernel (below);
-* `sumLanesN8`, `dotLanesN8`, `gemvLanesN8`, `gemvLanesAN8`: the kernels with `2 ^ 8` lanes per group, from tables
-  built once (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`); `gemvLanesAN6`, `gemvLanesAN5` with `2 ^ 6` and `2 ^ 5` lanes, and
-  `gemvLanesANc lg`: `gemvLanesAN lg` from the table of its number of lanes (the kernel of `Ops.gemvNewByLanes`).
+* `sumLanesN8`, `dotLanesN8`, `gemvLanesAN8`: the kernels with `2 ^ 8` lanes per group, from tables built once
+  (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`, `Kernel/Run/Cached.lean`); `gemvLanesAN6`, `gemvLanesAN5` with `2 ^ 6` and `2 ^ 5`
+  lanes, and `gemvLanesANc lg`: `gemvLanesAN lg` from the table of its number of lanes;
+* `gemvLanesN8` and its table: used by tests only.
+
+A device launches them: `Ops.sumByLanes` and `Ops.dotByLanes` (`Kernel/Ops/Reduce.lean`) launch `sumLanesN8` and
+`dotLanesN8`, `Ops.gemvNewByLanes` (`Kernel/Ops/Gemv.lean`) launches `gemvLanesANc`. The other kernels of the
+reductions are in `Lib/Reduce.lean`.
 
 `dotLanesN`, `gemvLanesN` and `gemvLanesAN` are general lane programs (`Reduce.lanesBody`, `Reduce.lanesBodyF`:
 any number of iterations and any update per lane).
@@ -325,7 +332,8 @@ def dotLanesN8.cached (r : Nat) : Kernel := Cached.get dotLanesN8.table dotLanes
 /-- The compiled function takes the kernel from the table. -/
 @[csimp] theorem dotLanesN8.Lemmas.eq_cached : @dotLanesN8 = @dotLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
-/-- The rows of a matrix-vector product through a layout over `r` axes, with `2 ^ 8` lanes per group. -/
+/-- The rows of a matrix-vector product through a layout over `r` axes, with `2 ^ 8` lanes per group. Used by
+tests only. -/
 def gemvLanesN8 (r : Nat) : Kernel := gemvLanesN 8 r
 
 /-- The kernels `gemvLanesN8 0, …, gemvLanesN8 8`, built once. -/

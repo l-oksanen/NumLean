@@ -3,23 +3,35 @@ module
 public import NumLean.Kernel.Lib.MapLayout
 
 /-!
-# The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`)
+# The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`, `MapExpr.maxSegN`)
 
 The reductions of `TensorKernelOps` (`tensorMapMax`, `tensorMapSum`) are a map followed by a fold. Their laws are
 left folds (`Fin.foldl` of `ROps.max` from the first entry, `Vector.tensorSum` from `0`); a kernel keeps such a law
-exactly only if it does the same operations in the same order. Two kernels of a real tree `k`:
+exactly only if it does the same operations in the same order. Three kernels of a real tree `k`:
 
 * `MapExpr.gmapN k r`: **the tree at the entries of a layout, into a fresh output**: the work item `g` stores the
   tree at the entries of the inputs, each read at the position of the work item in its layout, at the entry `g` of
   the output (`dest = gid`); through the normalised axes of the layout (`Layout.grid1`) the work item `g` is the
   index `fromFin g` of the shape. Parameters as `MapExpr.mapN` (`MapExpr.layoutParams`). A device computes the
-  entries of a reduction with it in parallel and folds them after;
+  entries of a reduction with it in parallel and folds them after (`Ops.gatherMap`, `Kernel/Ops/MapReduce.lean`);
 * `MapExpr.maxN k r`: **the left fold of `ROps.max` over the tree at the entries of a layout, by one work item**:
   `acc := k(x[pos 0])`, then `acc := max(acc, k(x[pos e]))` for `e = 1, …, count - 1`, stored at the entry `0`. The
   position of the entry at the row-major position `e` is `Expr.posAt` with the integers of the layout on its `r`
   normalised axes (`Layout.ints1`). Parameters: the `3 r + 1` integers of the layout, the count, then the parameters
   and the literals of the tree. This is the fold of the law, operation by operation: a host runs it compiled
-  (one loop over the memory), a device runs it on the entries that a gather computed (`k = var 0`).
+  (one loop over the memory), a device runs it on the entries that a gather computed (`k = var 0`); the operation
+  is `Ops.mapMax`;
+* `MapExpr.maxSegN k r`: **the same fold by segments, one work item a segment**: the work item `g` folds the tree at
+  the `C` entries from `g C` on and stores the maximum of its segment at the entry `g`. Parameters: those of
+  `maxN`, with the length `C` of a segment after the count. The left fold of the maxima of the segments is the
+  left fold of all the entries when `ROps.max` is associative; a device runs it (`Ops.mapMaxSeg`,
+  `Ops.mapMaxSeg2`).
+
+Each kernel has its family by the number of axes, from a lazy table (`LazyCached`, `Lib/MapLayout.lean`):
+`gmapFam`, `gmapFamCached`; `maxFam`, `maxFamCached`; `maxSegFam`, `maxSegFamCached`. The definitions before `maxN`
+(`foldSig`, `foldInt`, `foldCount`, `foldReal`, `foldPar`, `foldEntry`) and before `maxSegN` (`segSig`, `segInt`,
+`segCount`, `segLen`, `segReal`, `segPar`, `segBase`, `segEntry`) are the signature of the kernel and how its bodies
+reach its parameters; `foldParams`, `segParams` are the values of the parameters.
 
 The theorems are in `Lib/MapReduceLemmas.lean`, proved in `Lib/Internal/MapReduce.lean`. There are no theorems here.
 -/
@@ -32,7 +44,7 @@ open NumLean.KernelLang
 
 variable {K : Type} {nvar nparam : Nat}
 
-/-! ### The gather -/
+/-! ### The gather: `gmapN` and its family -/
 
 /-- **The tree at the entries of a layout, into a fresh output**: the work item `g` stores the tree at the entries
 of the inputs, each at the position of the work item in its layout, at the entry `g`. -/
@@ -52,7 +64,9 @@ def gmapFamTable (k : MapExpr K nvar nparam) : Array (Thunk Kernel) :=
 /-- `gmapFam k r` from its table. -/
 @[inline] def gmapFamCached (k : MapExpr K nvar nparam) (r : Nat) : Kernel := LazyCached.get k.gmapFamTable k.gmapFam r
 
-/-! ### The fold of the maximum -/
+/-! ### The fold of the maximum: the parameters of `maxN`
+
+The signature of the kernel `maxN` below and how its bodies reach its parameters. -/
 
 /-- The signature of `maxN k r`: the `3 r + 1` integers of the layout, the count of the entries, the parameters and
 the literals of the tree; the input as a buffer of reals. -/
@@ -84,6 +98,8 @@ def foldEntry (k : MapExpr K 1 nparam) (r : Nat) {Γ : List Ty} (e : Expr (ssig 
   k.toIR (fun _ => .load .here (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) (k.foldInt r) e))
     (fun j => k.foldPar r j) 0
 
+/-! ### The fold of the maximum: the kernel `maxN` and its family -/
+
 /-- **The left fold of `ROps.max` over the tree at the entries of a layout, by one work item**, stored at the entry
 `0` of the output. -/
 def maxN (k : MapExpr K 1 nparam) (r : Nat) : StoreKernel where
@@ -105,7 +121,9 @@ def maxFamTable (k : MapExpr K 1 nparam) : Array (Thunk Kernel) :=
 /-- `maxFam k r` from its table. -/
 @[inline] def maxFamCached (k : MapExpr K 1 nparam) (r : Nat) : Kernel := LazyCached.get k.maxFamTable k.maxFam r
 
-/-! ### The fold of the maximum by segments -/
+/-! ### The fold of the maximum by segments: the parameters of `maxSegN`
+
+The signature of the kernel `maxSegN` below and how its bodies reach its parameters. -/
 
 /-- The signature of `maxSegN k r`: the integers of the layout, the count of the entries and the length of a
 segment, the parameters and the literals of the tree. -/
@@ -145,6 +163,8 @@ def segEntry (k : MapExpr K 1 nparam) (r : Nat) {Γ : List Ty} (e : Expr (ssig (
   k.toIR (fun _ => .load .here (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) (k.segInt r)
     (.ibin .add (segBase (.param (k.segLen r))) e))) (fun j => k.segPar r j) 0
 
+/-! ### The fold of the maximum by segments: the kernel `maxSegN` and its family -/
+
 /-- **The left fold of `ROps.max` over the segments of a layout, one work item a segment**: the work item `g` folds
 the tree at the entries `g C, …, min (g C + C, n) - 1` from the first one and stores the result at the entry `g`. A
 launch over `⌈n / C⌉` work items computes the maxima of the segments; their left fold is the left fold of all the
@@ -170,6 +190,8 @@ def maxSegFamTable (k : MapExpr K 1 nparam) : Array (Thunk Kernel) := LazyCached
   LazyCached.get k.maxSegFamTable k.maxSegFam r
 
 variable {R : Type} {Rt : {r : NumLean.Tensor.Rank} → NumLean.Tensor.Shape r → Type} [NumLean.SmallTensorOps R Rt]
+
+/-! ### The values of the parameters -/
 
 /-- The parameters of `maxN k r`: the integers `f` of the layout, the count, the parameters of the tree. -/
 def foldParams [Zero R] (k : MapExpr R 1 nparam) (r : Nat) (f : Nat → Int) (count : Int) (params : Fin nparam → R) :

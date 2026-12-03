@@ -6,10 +6,11 @@ public import NumLean.Kernel.IR.EvalLemmas
 /-!
 # The core names of the kernel language that have no counterpart in NumLean
 
-Most core names are operations of NumLean and the editor leads there (`sqrt` to `ROps.sqrt`, `dot` to
-`SmallTensor.dot`, …). The others have their definition here, with the signature they have in the semantics: the
-editor shows it when the name is hovered, and the theorems `Expr.eval_*` state that the IR of the name evaluates
-to it.
+These definitions exist for hover in the editor and are not a second semantics: the meaning of a kernel is
+`Expr.eval` (`IR/Eval.lean`). Most core names are operations of NumLean and the editor leads there (`sqrt` to
+`ROps.sqrt`, `dot` to `SmallTensor.dot`, …). The others have their definition here, with the signature they have
+in the semantics: the editor shows it when the name is hovered, and a theorem states that the IR of the name
+evaluates to it.
 
 * `gid`, `len`, `real`, `select`, `vec`;
 * the componentwise forms of the real functions on small arrays (`sqrtVec`, …, `minVec`, `maxVec`);

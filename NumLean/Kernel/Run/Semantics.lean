@@ -14,9 +14,8 @@ and a program that falls back to it silently looks hung. So **a fall-back stops 
 names the launch, the reason and the opt-in, unless the opt-in is given:
 
 * `runSemantics what why f`: logically `f ()`, the semantics. At run time (`runSemanticsImpl`): with the
-  environment variable `NUMLEAN_ALLOW_SEMANTICS=1`, prints a line on standard error (as every fall-back did before)
-  and computes `f ()`; without it, prints `semanticsStop what why` on standard error and **exits the process with
-  code 1**.
+  environment variable `NUMLEAN_ALLOW_SEMANTICS=1`, prints a line on standard error and computes `f ()`;
+  without it, prints `semanticsStop what why` on standard error and **exits the process with code 1**.
 * `runSemanticsLarge work what why f`: the same for the backend that is the interpreter itself (the default
   `KernelOps` instance, `instKernelOpsDefault`, `Kernel/Run/Launch.lean`): a launch of at most `semanticsSmall` work
   items runs the semantics silently (tests, `#eval` of small examples, a kernel run on the host without a backend);

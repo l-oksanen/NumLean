@@ -7,31 +7,52 @@ public import NumLean.Kernel.Machine.GuardedLoads
 # Loads and stores in bounds: conditions on the numbers of a launch, found once
 
 A load outside its buffer is zero and a store outside its output is dropped, so generated code tests every load
-and every store. Here the question "is every load and every store of this launch inside its buffer?" is answered
-**once per kernel**, with the numbers of a launch as symbols: `Kernel.boundsWhen k` is a list of conditions on
-these numbers (`InBounds.Cond`), and in every launch in which all of them hold, every load of every work item is
-inside its buffer and every store is inside its output or its shared array. A launch evaluates a few polynomials
-(`Kernel.inBounds`) and then runs the code without the tests.
+and every store. This file answers the question "is every load and every store of this launch inside its
+buffer?" **once per kernel**, with the numbers of a launch as symbols (`Bound.Atom`). A launch evaluates a few
+polynomials and then runs the code without the tests.
 
-## The analysis
+The entry points, after the steps of the analysis:
 
-* The abstract value of an integer (`InBounds.SV`) is a set of **lower bounds** and a set of **upper bounds**, each a
-  polynomial with integer coefficients (`InBounds.SPoly`, a difference of two `Bound.Poly`) in the numbers of a
-  launch (`Bound.Atom`): the value is at least every lower bound and at most every upper bound. Several bounds
-  are kept because a minimum has two upper bounds and neither is the smaller for every launch.
+* `Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List InBounds.Cond)`: the conditions on the
+  numbers of a launch (`none`: some load or store has no bounds, and the launch keeps its tests). With
+  `lz := true` the loads are the ones performed by code that evaluates `select`, `&&` and `||` lazily, as the C
+  of the code generator does;
+* `Kernel.inBounds`: the test of a launch, the conditions at its numbers `Kernel.atoms` (`Kernel.condsHold`,
+  `InBounds.Cond.holds`);
+* `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors (`Ins`);
+* the specification: `Prog.GLoadsInBounds` with its two cases `Prog.LoadsInBounds` and
+  `Prog.GuardedLoadsInBounds`, and `Prog.StoresInBounds` (every load and every store of every work item in
+  every step of a group), from the loads that a statement performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`).
+
+What they guarantee (`Machine/InBoundsLemmas.lean`; the proofs are in `Machine/Internal/`): in every launch in
+which the conditions hold and whose calls satisfy their preconditions, every load of every work item is inside
+its buffer and every store is inside its output or its shared array
+(`Kernel.Lemmas.loadsInBounds_of_boundsWhen`, `guardedLoadsInBounds_of_boundsWhen`,
+`storesInBounds_of_boundsWhen`; from the test `…_of_inBounds`, and on tensors `…_of_launchInBounds`).
+
+What the analysis refuses (`Kernel.boundsWhen = none`): a load or a store whose index has no bounds. An index
+has none when it depends on something the analysis does not follow; the list is under "Limits".
+
+## How the analysis works
+
+* The abstract value of an integer (`InBounds.SV`) is a set of lower bounds and a set of upper bounds, each a
+  polynomial with integer coefficients (`InBounds.SPoly`, a difference of two `Bound.Poly`, `Machine/Poly.lean`)
+  in the numbers of a launch: the value is at least every lower bound and at most every upper bound. Several
+  bounds are kept because a minimum has two upper bounds and neither is the smaller for every launch.
 * `+`, `-` and the product with a literal are exact on the bounds. A product of two values needs both to be
-  non-negative; what is needed and is not evident from the bounds becomes a **condition of the launch**
+  non-negative; what is needed and is not evident from the bounds becomes a condition of the launch
   (`St.need`): "one of these polynomials is non-negative". A quotient or a remainder of non-negative integers is
   between `0` and the dividend; by a positive literal, a literal bound is divided, and a remainder is below the
   literal.
-* **A quotient by `c`**, a literal or a polynomial (a parameter, a product of parameters), also keeps that `c`
-  times it is at most the dividend (`SV.qhi`), through sums, products and the variable of a loop that it bounds:
-  the vector load at `i * (K / c) + k / c` is inside a buffer of `I * K` scalars, and for `j < a / P` the product
-  `j * P` is at most `a - P`. The quotient itself, of an integer below `a` by `c` when `a` and `c` are products of
-  numbers of the launch, is below **the quotient of these numbers rounded up**, which is a number of the launch
-  (`Bound.Atom.cdiv`, `SPoly.quotBound`): the index `e / cols` of the entry `e < rows * cols` is below `rows`.
-  **A remainder by a polynomial `c`** in the numbers of the launch is below `c`, with the condition `c ≥ 1`.
-* **A bound may mention the value of a local and the index of the running group**, as symbolic atoms
+* A quotient by `c`, a literal or a polynomial (a parameter, a product of parameters), also keeps that `c`
+  times it is at most the dividend (the field `qhi` of `SV`), through sums, products and the variable of a loop
+  that it bounds: the vector load at `i * (K / c) + k / c` is inside a buffer of `I * K` scalars, and for
+  `j < a / P` the product `j * P` is at most `a - P`. The quotient itself, of an integer below `a` by `c` when
+  `a` and `c` are products of numbers of the launch, is below the quotient of these numbers rounded up, which is
+  a number of the launch (`Bound.Atom.cdiv`, `SPoly.quotBound`): the index `e / cols` of the entry
+  `e < rows * cols` is below `rows`. A remainder by a polynomial `c` in the numbers of the launch is below `c`,
+  with the condition `c ≥ 1`.
+* A bound may mention the value of a local and the index of the running group, as symbolic atoms
   (`Bound.Atom.loc`, `Bound.Atom.gix`): a local that is evidently non-negative has, besides its bounds, itself as
   a lower and an upper bound (`symVar`), and so has `Expr.gaxis r k`. The lane `p` reads `x[p + j * P]` for
   `j < (n - p + P - 1) / P`: the bound `n - p - 1` of `j * P` and the bound `p` of `p` add to `n - 1`. Such a
@@ -50,40 +71,27 @@ inside its buffer and every store is inside its output or its shared array. A la
   `i` of the output `j` the conditions `0 ≤ i` and `i < osize j`. The sizes of the shared arrays are literals of
   the kernel, so a load or a store of a shared array is decided when the kernel is built, or becomes a condition
   on the other numbers.
-* **Conditions of the kernel are used** (`InBounds.Facts`): under `if c` a comparison of `c` between two integer
+* Conditions of the kernel are used (`InBounds.Facts`): under `if c` a comparison of `c` between two integer
   expressions bounds each of them by the bounds of the other, for the branch in which it holds; the fact is
   attached to the expression itself (`InBounds.IKey`, a syntactic key), so `if i * K + j < n then … x[i * K + j]`
   is in bounds, and so is a variable compared with a bound (the staged loop of a group, `Stmt.groupFor`). Facts
   follow the statements of the branch as long as none assigns a local, and are dropped in the body of a loop.
-* With `lz := true` the analysis is for code that **evaluates a `select`, `&&` and `||` lazily** (as the code
-  generator's C does): the selected side of `select(c, a, b)` and the second operand of `&&` and `||` use the
+* With `lz := true` the selected side of `select(c, a, b)` and the second operand of `&&` and `||` use the
   condition, and a load there is asked to be in bounds only when it is performed (`Expr.GLoads true`). With
   `lz := false` both sides of a selection count, as in `Expr.Loads`.
-* What the analysis does not follow gives no bounds, and a load or a store whose index has none makes the answer
-  `none` ("not known": the launch keeps its tests).
 
-## What this file offers
+The steps: `InBounds.SV`, `InBounds.Cond`, `InBounds.St` are the abstract values, the conditions and the state
+of the analysis; `InBounds.exprSV`, `InBounds.stmtSV`, `InBounds.progSV` the walk over expressions, statements
+and programs; `InBounds.prune` keeps the conditions without the ones another implies, `InBounds.maxima` the
+alternatives of a condition without the ones another makes superfluous.
 
-* `InBounds.SV`, `InBounds.Cond`, `InBounds.St`: abstract values (bounds that are signed polynomials, `InBounds.SPoly`,
-  `Machine/Poly.lean`), conditions, the state of the analysis; `InBounds.exprSV`, `InBounds.stmtSV`, `InBounds.progSV`: the walk over expressions, statements
-  and programs; `InBounds.prune`: the conditions without the ones another implies; `InBounds.maxima`: the
-  alternatives of a condition without the ones another makes superfluous;
-* **`Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List InBounds.Cond)`**;
-* `InBounds.Cond.holds`, **`Kernel.inBounds`**: the test of a launch, on its numbers `Kernel.atoms`;
-  `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors;
-* the specification: `Prog.GLoadsInBounds` and its two cases `Prog.LoadsInBounds`, `Prog.GuardedLoadsInBounds`,
-  and `Prog.StoresInBounds` (every load and every store of every work item in every step of a group), from the
-  loads that a statement performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`).
+## Limits
 
-The soundness theorems are in `Machine/InBoundsLemmas.lean` (`Kernel.Lemmas.loadsInBounds_of_boundsWhen`,
-`guardedLoadsInBounds_of_boundsWhen`, `storesInBounds_of_boundsWhen`); the proofs are in
-`Machine/Internal/InBounds*.lean`.
-
-## What the analysis does not follow
+What the analysis does not follow gives no bounds:
 
 * an `int` variable assigned in a loop or in a branch of an `if` (it has no bounds in the loop and after it); a
   private `int` variable assigned in a loop of the group;
-* a small array of integers, the result of an integer primitive, an element of a **shared** array of integers;
+* a small array of integers, the result of an integer primitive, an element of a shared array of integers;
 * a negative `int` parameter or a buffer of integers with a negative element: the conditions fail; a remainder
   by a parameter that is zero (an axis without indices): the condition `c ≥ 1` fails;
 * relations between two integers other than the ones above: a local enters a bound only as itself (not a local
@@ -108,6 +116,12 @@ open NumLean.Tensor
 namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
+
+/-! ## The steps of the abstract interpretation
+
+From here to the end of the namespace `InBounds`: the abstract values, the operations on them, the facts that a
+condition of the kernel gives, and the walk over expressions, statements and programs. The entry points
+(`Kernel.boundsWhen`, …) come after the specification, at the end of the file. -/
 
 /-! ### Abstract values, conditions and the state -/
 
@@ -857,7 +871,7 @@ def Prog.StoresInBounds (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims
 
 end Spec
 
-/-! ### The conditions of a kernel and the test of a launch -/
+/-! ### The entry points: the conditions of a kernel and the test of a launch -/
 
 /-- **The conditions on the numbers of a launch under which every load of the kernel is inside its buffer and
 every store inside its output or its shared array**, found once per kernel; `none` when some load or store has no

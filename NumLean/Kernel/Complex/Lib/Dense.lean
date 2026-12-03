@@ -13,7 +13,8 @@ public import NumLean.Kernel.Run.Layout
 
 Per-element kernels with an output of `real[2]`: the work item `gid` of a launch computes the complex entry
 `gid` of a fresh row-major tensor. They are written in the kernel notation with the complex kernel functions of
-`Complex/Fn.lean`; a launch is `ElemKernel.runArr` (no proof is asked).
+`Complex/Fn.lean`; a launch is `ElemKernel.runArr` (no proof is asked). These are the kernels the host compiles
+(`Host/Lib/Complex.lean`).
 
 * `cgatherN r`: the entry of a buffer of `real[2]` at the position of the row-major position `gid` in a layout
   over `r` axes (the complex `gatherN`);
@@ -23,14 +24,13 @@ Per-element kernels with an output of `real[2]`: the work item `gid` of a launch
 * `cgemmK conjA conjB`: `alpha * ∑ₖ op(A[b, i, k]) * op(B[b, k, j])` for row-major operands of `nb x I x K` and
   `nb x K x J`, at `gid = (b I + i) J + j` (the complex `gemmBatch`);
 * `cdotK`: `∑ₑ conj(x[e]) * y[e]` over `N` entries, by one work item;
-* `csumK`: `∑ₑ x[e]` over `N` entries, by one work item.
+* `csumK`: `∑ₑ x[e]` over `N` entries, by one work item;
+* `Cx.mulSum`, `Cx.sumN`: the sums of these kernels on pairs, the specification side.
 
-**The conjugation flags are Lean booleans**: `cgemvK true` and `cgemvK false` are two kernels, each without a
-test at run time.
-
-**The sums are left folds from `0` in the order of the index**, with the unfused accumulation `acc + a * b`
-(`cmuladd`): the order and the operations of NumLean's specifications (`Vector.tensorGemv`, `tensorGemm`,
-`tensorDot`, `tensorSum`), so the kernels return their bits. `Cx.mulSum` and `Cx.sumN` are these folds on pairs.
+**The sums are left folds from `0` in the order of the index**, with the accumulation `acc + a * b` of `cmuladd`:
+the order and the operations of NumLean's specifications (`Vector.tensorGemv`, `tensorGemm`, `tensorDot`,
+`tensorSum`), so the kernels return their bits. The conjugation flags choose one of the kernels `cgemvK.plain`,
+`cgemvK.conj` and `cgemmK.nn`, `cn`, `nc`, `cc` (`Complex/Pair.lean`).
 
 The theorems (what a work item computes, in every model) are listed in `Complex/Lib/DenseLemmas.lean` and proved
 in `Complex/Internal/Dense.lean`.
@@ -38,8 +38,8 @@ in `Complex/Internal/Dense.lean`.
 `cgatherN.built r`, `couterK.built`, `cgemvK.built conjA`, `cgemmK.built conjA conjB`, `cdotK.built`,
 `csumK.built` are the kernels of these per-element kernels (`ElemKernel.toKernel`) as objects built once (a table
 for `cgatherN`, constants for the others): the launches of `Complex/Ops/Products.lean` hand them to the backend
-(`ElemKernel.runArr … (K := X.built)`). Proof obligations kept here, the `@[csimp]` equations: `cgatherN.Lemmas.built_eq_cached`,
-`cgemvK.Lemmas.built_eq_cached`, `cgemmK.Lemmas.built_eq_cached`.
+(`ElemKernel.runArr … (K := X.built)`). Proof obligations kept here, the `@[csimp]` equations:
+`cgatherN.Lemmas.built_eq_cached`, `cgemvK.Lemmas.built_eq_cached`, `cgemmK.Lemmas.built_eq_cached`.
 -/
 
 @[expose] public section
@@ -52,8 +52,8 @@ namespace Cx
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- **The sum of the first `n` complex products `f k * g k`**, in the order of `k`, from `0`, on pairs: the
-accumulation is `acc + f k * g k` (`Cx.muladd`, not fused). -/
+/-- The sum of the first `n` complex products `f k * g k`, in the order of `k`, from `0`, on pairs: the
+accumulation is `acc + f k * g k` (`Cx.muladd`). -/
 def mulSum (f g : Nat → SmallTensor R h(2)) : Nat → SmallTensor R h(2)
   | 0 => 0
   | n + 1 => muladd (mulSum f g n) (f n) (g n)
@@ -65,13 +65,13 @@ def sumN (f : Nat → SmallTensor R h(2)) : Nat → SmallTensor R h(2)
 
 end Cx
 
-/-- **The complex entry of a layout over `r` axes at the row-major position of the work item.** Parameters: the
+/-- The complex entry of a layout over `r` axes at the row-major position of the work item. Parameters: the
 `3 r + 1` integers of the layout (`Axes.layoutInts`). -/
 def cgatherN (r : Nat) : ElemKernel (.vec 2) where
   sig := { params := List.replicate (3 * r + 1) Ty.int, bufs := [.vec 2] }
   body := .ret (.load .here (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) id .gid))
 
-/-- **An entry of the complex outer product** of two row-major vectors: the work item `gid = i J + j` computes
+/-- An entry of the complex outer product of two row-major vectors: the work item `gid = i J + j` computes
 `(alpha * u[i]) * v[j]`. -/
 def couterK : ElemKernel (.vec 2) := kernel% (J : int) (alpha : real[2]) [u : real[2], v : real[2]] : real[2] =>
   let au := cmul(alpha, u[gid / J])
@@ -94,7 +94,7 @@ def cgemvK.conj : ElemKernel (.vec 2) :=
       acc := cmuladd(acc, a, x[k])
     return cmul(alpha, acc)
 
-/-- **The complex matrix-vector product, row by row**: the work item `gid` is the row; `K` is the length of a
+/-- The complex matrix-vector product, row by row: the work item `gid` is the row; `K` is the length of a
 row; the entries of `A` are conjugated when `conjA` is set. Parameters: `K`, `alpha`. Buffers: `A`, `x`. -/
 def cgemvK (conjA : Bool) : ElemKernel (.vec 2) where
   sig := { params := [.int, .vec 2], bufs := [.vec 2, .vec 2] }
@@ -151,7 +151,7 @@ def cgemmK.cc : ElemKernel (.vec 2) :=
       acc := cmuladd(acc, a, bb)
     return cmul(alpha, acc)
 
-/-- **The batched complex matrix product, entry by entry**: the work item `gid = (b I + i) J + j` computes
+/-- The batched complex matrix product, entry by entry: the work item `gid = (b I + i) J + j` computes
 `alpha` times the fold of `op(A[b, i, k]) * op(B[b, k, j])` in the order of `k`, for row-major operands; `op`
 conjugates the entries of the operand whose flag is set. Parameters: `I`, `J`, `K`, `alpha`. Buffers: `A`, `B`. -/
 def cgemmK (conjA conjB : Bool) : ElemKernel (.vec 2) where
@@ -163,7 +163,7 @@ def cgemmK (conjA conjB : Bool) : ElemKernel (.vec 2) where
     | false, true => cgemmK.nc.body
     | true, true => cgemmK.cc.body
 
-/-- **The sesquilinear dot product of two row-major complex vectors of `N` entries**, by one work item:
+/-- The sesquilinear dot product of two row-major complex vectors of `N` entries, by one work item:
 `∑ₑ conj(x[e]) * y[e]`, a left fold from `0` in the order of `e` (the order of NumLean's `tensorDot`). -/
 def cdotK : ElemKernel (.vec 2) :=
   kernel% (N : int) [x : real[2], y : real[2]] : real[2] =>
@@ -173,7 +173,7 @@ def cdotK : ElemKernel (.vec 2) :=
       acc := cmuladd(acc, a, y[e])
     return acc
 
-/-- **The sum of a row-major complex vector of `N` entries**, by one work item: a left fold from `0` in the order
+/-- The sum of a row-major complex vector of `N` entries, by one work item: a left fold from `0` in the order
 of the entries (the order of NumLean's `tensorSum`). -/
 def csumK : ElemKernel (.vec 2) :=
   kernel% (N : int) [x : real[2]] : real[2] =>
@@ -190,7 +190,7 @@ every call. `X.built` is the kernel of `X` as one object: a launch is `X.runArr 
 two conjugation flags are constants; the compiled `cgatherN.built`, `cgemvK.built`, `cgemmK.built` take them from
 there (`@[csimp]`). -/
 
-/-- **The kernel of `cgatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
+/-- The kernel of `cgatherN r`, the same object at every call for `r ≤ 8`: what a launch hands the backend
 (`(cgatherN r).runArr … (K := cgatherN.built r)`). -/
 def cgatherN.built (r : Nat) : Kernel := (cgatherN r).toKernel
 
@@ -204,13 +204,13 @@ def cgatherN.built.cached (r : Nat) : Kernel := Cached.get cgatherN.table cgathe
 @[csimp] theorem cgatherN.Lemmas.built_eq_cached : @cgatherN.built = @cgatherN.built.cached :=
   Cached.Lemmas.eq_get 9 _
 
-/-- **The kernel of `couterK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+/-- The kernel of `couterK` (`ElemKernel.toKernel`), built once: the same object at every launch. -/
 def couterK.built : Kernel := couterK.toKernel
 
-/-- **The kernel of `cdotK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+/-- The kernel of `cdotK` (`ElemKernel.toKernel`), built once: the same object at every launch. -/
 def cdotK.built : Kernel := cdotK.toKernel
 
-/-- **The kernel of `csumK`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+/-- The kernel of `csumK` (`ElemKernel.toKernel`), built once: the same object at every launch. -/
 def csumK.built : Kernel := csumK.toKernel
 
 /-- The kernel of `cgemvK false`, built once. -/
@@ -219,7 +219,7 @@ def cgemvK.builtPlain : Kernel := (cgemvK false).toKernel
 /-- The kernel of `cgemvK true`, built once. -/
 def cgemvK.builtConj : Kernel := (cgemvK true).toKernel
 
-/-- **The kernel of `cgemvK conjA`**, the same object at every call: what a launch hands the backend
+/-- The kernel of `cgemvK conjA`, the same object at every call: what a launch hands the backend
 (`(cgemvK conjA).runArr … (K := cgemvK.built conjA)`). -/
 def cgemvK.built (conjA : Bool) : Kernel := (cgemvK conjA).toKernel
 
@@ -246,7 +246,7 @@ def cgemmK.builtNC : Kernel := (cgemmK false true).toKernel
 /-- The kernel of `cgemmK true true`, built once. -/
 def cgemmK.builtCC : Kernel := (cgemmK true true).toKernel
 
-/-- **The kernel of `cgemmK conjA conjB`**, the same object at every call: what a launch hands the backend
+/-- The kernel of `cgemmK conjA conjB`, the same object at every call: what a launch hands the backend
 (`(cgemmK conjA conjB).runArr … (K := cgemmK.built conjA conjB)`). -/
 def cgemmK.built (conjA conjB : Bool) : Kernel := (cgemmK conjA conjB).toKernel
 

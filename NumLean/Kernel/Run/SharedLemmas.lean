@@ -5,8 +5,9 @@ public import NumLean.Kernel.Run.LaunchLemmas
 /-!
 # Stores: general lemmas
 
-Facts about the stores of a program that proofs by induction over programs use (they were first proved for the
-forward mode of `Kernel`, in NumLeanAD). A name in the lists exists under the namespace given.
+Lemmas about the stores of one step of a program (which of them go to a shared array, which to an output, and
+what a shared array holds after them), for proofs by induction over programs. A name in the lists exists under
+the namespace given.
 
 The lemmas about variables, environments and tuples of buffers (`Var.Lemmas.eq_of_idx`, `split_*`, `castTo?_*`,
 `Env.Lemmas.get_set_*`, `get_append_*`, `Bufs.Lemmas.get_append_*`) are in `IR/EvalLemmas.lean`.
@@ -27,7 +28,7 @@ In the namespace `Stores.Lemmas`: `run_cons`, `run_congr`, `independent_of_map_f
 In the namespace `Lemmas`: `getFlat_zero`, `getFlat_const` (the components of constant small arrays).
 
 The lemmas about the state of a work-group (`Prog.Lemmas.eval_seq`, `get_sh_step`, …) are in
-`Run/LaunchLemmas.lean`, which this file imports.
+`Run/IndependentLemmas.lean`.
 -/
 
 @[expose] public section

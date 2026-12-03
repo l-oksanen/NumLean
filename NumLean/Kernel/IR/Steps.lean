@@ -12,8 +12,8 @@ A kernel written with `kernel%` is one term. `derive_steps k` gives every step o
   parameters of `k`;
 * `k.body_eq`: the body of `k` written with these names (`rfl`).
 
-A proof about `k` then rewrites with `k.body_eq` and proves a lemma per step, stated about `k.stepI …`: the steps
-of the kernel are no longer anonymous subterms of one large term, and each lemma is elaborated on its own.
+A proof about `k` then rewrites with `k.body_eq` and proves a lemma per step, stated about `k.stepI …`: every
+step is a constant with a name instead of a subterm of one large term, and each lemma is elaborated on its own.
 -/
 
 public meta section

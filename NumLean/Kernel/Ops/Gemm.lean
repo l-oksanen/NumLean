@@ -6,9 +6,9 @@ public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Run.ElemKernel
 
 /-!
-# `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank
+# The plain matrix product: `gemmNew`, `gemm`
 
-What the batched matrix product means, as launches:
+What the batched matrix product of `tensorGemmNew` and `tensorGemm` means, as launches:
 
 * `gemmNew alpha A amap B bmap`: `alpha * A[b] * B[b]` for every `b` of the batch, into a fresh row-major tensor.
   The operands are gathered to row-major (`Layout.gather`), and one launch of `gemmBatch` (`Lib/Gemm/Entry.lean`)
@@ -16,16 +16,16 @@ What the batched matrix product means, as launches:
 * `gemm alpha beta A amap B bmap C cmap hc`: that product put into `C` through the layout `cmap`, overwriting
   (`beta = none`) or added to `β * C` (`scatterOpt`, `Ops/Update.lean`).
 
-Faster launches of the same product, each equal to `gemmNew` bit for bit:
-
-* on a device, `gemmNewByBlocks tune` and `gemmByBlocks` (`Ops/GemmBlocks.lean`: register-blocked tiles in shared
-  memory; `Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`);
-* on the host, `Host.gemmNewByTiles` and `Host.gemmByTiles` (`Host/Ops/Gemm.lean`: a tile per work item, compiled
-  to C; `Host.Lemmas.gemmNewByTiles_eq`).
+The host specification `Host.tensorRingOpsSpec` (`Host/Ring.lean`) has these two as its methods. A device runs
+the same product by register-blocked tiles, `gemmNewByBlocks tune` and `gemmByBlocks` (`Ops/GemmBlocks.lean`),
+equal to `gemmNew` and `gemm` in every model (`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`).
 
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry in every model
 (`Lemmas.getElem_gemmNew`), and over `ℝ` the equalities with `tensorGemmNew` and `tensorGemm`. There are no
 theorems here.
+
+Compiled counterpart: `Host.gemmNewByTiles`, `Host.gemmByTiles` (`Host/Ops/Gemm.lean`: a tile of the product per
+work item), joined by `Host.Lemmas.gemmNewByTiles_eq`, `gemmByTiles_eq`.
 -/
 
 @[expose] public section

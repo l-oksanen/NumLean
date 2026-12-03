@@ -5,12 +5,14 @@ public import NumLean.Kernel.Ring.Internal.RoundingUpdate
 /-!
 # The rounding errors of the matrix product
 
-For a real scalar with `LawfulRoundingROps`, the bounds of `LawfulRoundingTensorRingOps` for the reference forms
-of the batched matrix product: `gemmNew_error_le`, `gemm_error_le` (and `scatterOptValue_gemmNew_error_le`, the
+For a real scalar with `LawfulRoundingROps`, the bounds of `LawfulRoundingTensorRingOps` for the plain batched
+matrix product `Ops.gemmNew`, `Ops.gemm` (`Ops/Gemm.lean`): `gemmNew_error_le`, `gemm_error_le` (and
+`scatterOptValue_gemmNew_error_le`, the
 value `scatterOpt` stores). An entry is `alpha` times one fused fold of its products (`getElem_gemmNew_idx`,
 `Ring/Internal/Entries.lean`), so `scatterOptValue_mul_error_le` with the bound of a fused sum gives it.
 
-The bounds of `Ops.gemmByBlocks`, `Ops.gemmNewByBlocks` are in `Ring/RoundingLemmas.lean`.
+The bounds of the product by blocks, `Ops.gemmByBlocks`, `Ops.gemmNewByBlocks`, are in `Ring/RoundingLemmas.lean`:
+it is equal to the plain product.
 -/
 
 @[expose] public section

@@ -32,7 +32,7 @@ Every conjugation flag, `beta` given or not, row-major, column-major and strided
 groups, sizes below, at and above multiples of the `2 ^ 8` lanes of a group. Then the kernels: `Kernel.bound`
 exists and `Kernel.launchInBounds` (with `lz := true`) accepts the launches of the operations and refuses a buffer
 that is one entry short. Then the axioms of the theorems and the laws as instances. The matrix products are in
-`Tests/Kernel/Complex/LanesGemm.lean`.
+`Tests/Kernel/Complex/GemmTiled.lean`.
 -/
 
 @[expose] public section

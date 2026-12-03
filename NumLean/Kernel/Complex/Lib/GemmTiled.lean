@@ -8,33 +8,34 @@ public import NumLean.Kernel.Lib.Gemm.Tiled
 /-!
 # The batched complex matrix product as a work-group program
 
-`cgemmTiled conjA conjB ts`: the batched product `C[b] = alpha * op(A[b]) op(B[b])` of row-major complex operands
-of `nb x I x K` and `nb x K x J` entries (buffers of `real[2]`), computed by work-groups of `ts x ts` work items
-that each own one entry of a `ts x ts` tile of one `C[b]`: the complex counterpart of `gemmTiled`
-(`Lib/Gemm/Tiled.lean`), with the batch as a third axis of the grid of groups.
+`cgemmTiled conjA conjB ts`, for a device backend: the batched product `C[b] = alpha * op(A[b]) op(B[b])` of
+row-major complex operands of `nb x I x K` and `nb x K x J` entries (buffers of `real[2]`), computed by work-groups
+of `ts x ts` work items that each own one entry of a `ts x ts` tile of one `C[b]`: the complex counterpart of
+`gemmTiled` (`Lib/Gemm/Tiled.lean`), with the batch as a third axis of the grid of groups.
 
 For every tile of `ts` values of `k`, the group first stores the tiles of `op(A[b])` and `op(B[b])` it needs in
-two **shared arrays of `real[2]`** (zero outside the matrices; the conjugation is done once, when the tile is
+two shared arrays of `real[2]` (zero outside the matrices; the conjugation is done once, when the tile is
 staged), then every work item adds `As[ty, kk] * Bs[kk, tx]` for the `kk` of the tile that are below `K`, in
-order, to its private sum, by `Cx.muladd` (the complex product, then the sum: nothing is fused). At the end the
-work item stores `alpha` times its sum (`Cx.mul`). So **every entry is the value the work item of `cgemmK`
-computes**: `alpha` times the left fold `Cx.mulSum` of `op(A[b, i, k]) * op(B[b, k, j])` over `k` in order, in
-every model; what differs is that an entry of an operand is loaded from the buffer once per group and not once per
-entry of the product.
+order, to its private sum, by `Cx.muladd`. At the end the work item stores `alpha` times its sum (`Cx.mul`). So
+**every entry is the value the work item of `cgemmK` computes**: `alpha` times the left fold `Cx.mulSum` of
+`op(A[b, i, k]) * op(B[b, k, j])` over `k` in order, in every model; what differs is that an entry of an operand
+is loaded from the buffer once per group and not once per entry of the product.
 
 A work-group is a `ts x ts` square of work items and the launch is a grid of `nb x ⌈I / ts⌉ x ⌈J / ts⌉` groups.
+A work item owns one entry; the register-blocked product, in which a work item owns `tm x tn` entries kept in two
+private matrices of reals, is `cgemmRegB` (`Complex/Lib/GemmRegB.lean`).
 
-**It is not register-blocked**: a work item owns one entry, not the `tm x tn` entries of `gemmRegB`. The private
-matrices of `gemmRegB` are matrices of reals; the complex counterpart (two matrices per work item) is not written.
+* `Cx.Tile.sig`, `Cx.Tile.Priv`, `Cx.Tile.step0`, …, `Cx.Tile.step3`, `Cx.Tile.tiles`: the signature, the private
+  variables and the steps of the kernel;
+* `cgemmTiled conjA conjB ts`: the kernel; the conjugation flags choose it (`Complex/Pair.lean`);
+* `Cx.Tile.entry`, `Cx.Tile.gb`, `Cx.Tile.gy`, `Cx.Tile.gx`, `Cx.Tile.row`, `Cx.Tile.col`, `Cx.Tile.Inv`: the
+  specification side (the fold of an entry, the group and the entry of a work item, the invariant of the loop
+  over the tiles);
+* `cgemmTiled16 conjA conjB`: the kernel with tiles of `16` (groups of `256` work items), the same object at
+  every call.
 
-The conjugation flags are Lean booleans: `cgemmTiled true false ts` and `cgemmTiled false false ts` are two
-kernels, each without a test at run time.
-
-`Cx.Tile.entry`, `Cx.Tile.gb`, `Cx.Tile.row`, `Cx.Tile.col` are the specification side. The theorems are listed in
-`Complex/Lib/GemmTiledLemmas.lean` and proved in `Complex/Internal/GemmTiled.lean`.
-
-`cgemmTiled16 conjA conjB` is the kernel with tiles of `16` (groups of `256` work items), the same object at every
-call. Proof obligation kept here: `cgemmTiled16.Lemmas.eq_cached` (the `@[csimp]` equation).
+The theorems are listed in `Complex/Lib/GemmTiledLemmas.lean` and proved in `Complex/Internal/GemmTiled.lean`.
+Proof obligation kept here: `cgemmTiled16.Lemmas.eq_cached` (the `@[csimp]` equation).
 -/
 
 @[expose] public section
@@ -135,7 +136,7 @@ def step3 : Stmt (stepSig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
 
 end Cx.Tile
 
-/-- **The batched complex matrix product by tiles of `ts`**: `I`, `J`, `K` are the extents, `A` is
+/-- The batched complex matrix product by tiles of `ts`: `I`, `J`, `K` are the extents, `A` is
 `nb x I x K` and `B` is `nb x K x J`, row-major, `alpha` the complex factor. A work-group is a `ts x ts` square of
 work items; the work item `(ty, tx)` of the group `(b, gy, gx)` owns the entry `(i, j) = (gy ts + ty, gx ts + tx)`
 of `C[b]` and stores, at `(b I + i) J + j`, `alpha` times the fold of `op(A[b, i, k]) * op(B[b, k, j])` over `k`
@@ -171,8 +172,8 @@ def row (ts nb gyn gxn g lid : Nat) : Nat := gy nb gyn gxn g * ts + Gemm.ty ts l
 /-- The column of the entry of the work item `lid` of the group `g`. -/
 def col (ts nb gyn gxn g lid : Nat) : Nat := gx nb gyn gxn g * ts + Gemm.tx ts lid
 
-/-- **The fold of the first `n` terms of the entry `(b, i, j)` of the batched product**, in the order of `k`,
-from `0`, on pairs: every term `op(A[b, i, k]) * op(B[b, k, j])` is added by `Cx.muladd` (not fused). It is
+/-- The fold of the first `n` terms of the entry `(b, i, j)` of the batched product, in the order of `k`,
+from `0`, on pairs: every term `op(A[b, i, k]) * op(B[b, k, j])` is added by `Cx.muladd`. It is
 `Cx.mulSum` of these terms: the fold of `cgemmK`. -/
 def entry (conjA conjB : Bool) (A B : BufView R (.vec 2)) (I J K : Nat) (b i j : Nat) (n : Nat) :
     SmallTensor R h(2) :=
@@ -197,8 +198,8 @@ end Cx.Tile
 
 /-! ### The kernels with tiles of `16`, built once -/
 
-/-- **The batched complex product by tiles of `16`** (work-groups of `256` work items): what the operations of
-`Complex/Ops/GemmTiled.lean` launch. -/
+/-- The batched complex product by tiles of `16` (work-groups of `256` work items): what `Cx.tiled`
+(`Complex/Ops/GemmTiled.lean`) launches. -/
 def cgemmTiled16 (conjA conjB : Bool) : Kernel := cgemmTiled conjA conjB 16
 
 /-- `cgemmTiled16 false false`, built once. -/

@@ -8,9 +8,10 @@ public import NumLean.Rounding.Interface
 # The rounding errors of the updates
 
 For a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`), the bounds of
-`LawfulRoundingTensorRingOps` for the reference forms of the operations of `NumLean/Kernel/Ops/` whose entries are
-one expression: `scal_error_le`, `mul_error_le`, `axpy_error_le`, `axpySelfRef_error_le`,
-`gerGathered_error_le`. Each is the entry of the operation in every model (`Ring/Internal/Entries.lean`) and a bound
+`LawfulRoundingTensorRingOps` for the operations of `NumLean/Kernel/Ops/` whose entries are one expression:
+`scal_error_le`, `mul_error_le`, `axpy_error_le`, `gerGathered_error_le`, and `axpySelfRef_error_le` for
+`Ops.axpySelfRef` (the form of `axpySelf` by a gather, `Ops/Internal/Update.lean`). Each is the entry of the operation
+in every model (`Ring/Internal/Entries.lean`) and a bound
 of `NumLean/Rounding/FusedLemmas.lean`.
 
 `scatterOptValue_mul_error_le`: the entry a product stores at a destination, `α * acc` or the fused `β * c + α * acc`, for an

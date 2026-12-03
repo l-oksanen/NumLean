@@ -8,48 +8,48 @@ public import NumLean.Kernel.Lib.Reduce.Lanes
 /-!
 # Complex reductions as a fixed tree: lanes on buffers of `real[2]`
 
-The complex counterparts of `Lib/Reduce.lean` and `Lib/Reduce/Lanes.lean`: a sum, a dot product and the rows of a
-matrix-vector product of complex tensors, **in parallel**. `P = G L` lanes: `G` work-groups of `L = 2 ^ lg` work
-items. A lane accumulates complex terms (a `real[2]`), from `0`, in the order of its entries; the `L` lane values
-of a group go to a shared array of `real[2]` and are added, part by part, by the halving tree of the real
-reductions (for `s = L / 2, …, 1` the lane `v < s` adds the value of the lane `v + s` to its own); the lane `0`
-stores the value of the group at `part[g]`.
+The complex counterparts of `Lib/Reduce.lean` and `Lib/Reduce/Lanes.lean`, for a device backend: a sum, a dot
+product and the rows of a matrix-vector product of complex tensors, in parallel. `P = G L` lanes: `G` work-groups
+of `L = 2 ^ lg` work items. A lane accumulates complex terms (a `real[2]`), from `0`, in the order of its entries;
+the `L` lane values of a group go to a shared array of `real[2]` and are added, part by part, by the halving tree
+of the real reductions (for `s = L / 2, …, 1` the lane `v < s` adds the value of the lane `v + s` to its own); the
+lane `0` stores the value of the group at `part[g]`.
 
 What is added to what is fixed by the number of entries, `G` and `L`, so the result does not depend on the
 device. It is **not the left fold of NumLean's specification**: on floats these kernels satisfy the rounding law
-(`LawfulRoundingComplexTensorRingOps`, `Complex/TensorRingOpsLemmas.lean`), not `LawfulTensorRingOps`. The exact-order
-kernels are `csumK`, `cdotK`, `cgemvK` (`Complex/Lib/Dense.lean`).
+(`LawfulRoundingComplexTensorRingOps`, `Complex/TensorRingOpsLemmas.lean`), not `LawfulTensorRingOps`. The
+exact-order kernels are `csumK`, `cdotK`, `cgemvK` (`Complex/Lib/Dense.lean`).
 
-**The arithmetic is that of `Complex/Pair.lean`, with nothing fused**: an entry of a sum is added by `Cx.add`, a
-product by `Cx.muladd` (the complex product `(a c - b d, a d + b c)`, then the sum), so every part of a lane and
-of the tree is a chain of the real operations of NumLean's complex scalars, and their rounding laws apply as they
-are.
+The arithmetic is that of `Complex/Pair.lean`: an entry of a sum is added by `Cx.add`, a product by `Cx.muladd`,
+so every part of a lane and of the tree is a chain of the real operations of NumLean's complex scalars, and their
+rounding laws apply as they are.
 
-* `Cx.Lanes.body lg ps bs cnt upd fin`: **a general complex lane program**: the lane `v` runs `cnt` iterations
-  of `acc := upd` from `0`; the tree; the lane `0` stores `fin` (an expression of the value of the tree, for
-  instance its product with a parameter) at `part[g]`;
+* `Cx.Lanes.body lg ps bs cnt upd fin`: a general complex lane program: the lane `v` runs `cnt` iterations of
+  `acc := upd` from `0` (`Cx.Lanes.stepU`); the tree (`Cx.Lanes.levels`); the lane `0` stores `fin` (an expression
+  of the value of the tree, for instance its product with a parameter) at `part[g]` (`Cx.Lanes.stepV`);
 * `csumLanesN lg r`: the entries `x[xpos e]` of a layout over `r` axes, for the row-major positions `e` of the
   lane `p = g L + v`: `p, p + P, …` below `n`;
 * `cdotLanesN lg r`: the products `conj(x[xpos e]) * y[ypos e]` of two layouts over `r` axes (the first argument
   conjugated: the sesquilinear dot product of NumLean's `tensorDot`);
-* `cgemvLanesN conjA lg ra rx`: **the rows of a matrix-vector product**: the group `g` is the row `g` of a matrix
+* `cgemvLanesN conjA lg ra rx`: the rows of a matrix-vector product: the group `g` is the row `g` of a matrix
   given by a layout over `ra` axes (`rows x cols`), its lane `v` adds the products
   `op(A[apos (g K + k)]) * x[xpos k]` for the columns `k = v, v + L, …` below `K` (`x` through a layout over `rx`
-  axes; `op` conjugates when `conjA` is set, a Lean boolean: two kernels), and the group stores `alpha` times the
-  value of the tree;
+  axes; `op` conjugates when `conjA` is set), and the group stores `alpha` times the value of the tree;
 * `csumLanesN8`, `cdotLanesN8`, `cgemvLanesN8`: the kernels with `2 ^ 8` lanes per group, from tables built once
-  for the first ranks (a backend keeps what it knows about a kernel by the kernel object).
+  for the first ranks (a backend keeps what it knows about a kernel by the kernel object); `cgemvLanesN6`,
+  `cgemvLanesN5`: the rows with `2 ^ 6` and `2 ^ 5` lanes; `cgemvLanesNc conjA lg ra rx`: `cgemvLanesN` that takes
+  the kernel from the table of its number of lanes.
 
-**The specifications, on pairs** (in every model): `Cx.tree` (the halving tree with `Cx.add`), `Cx.laneSumF`,
+The specifications, on pairs (in every model): `Cx.tree` (the halving tree with `Cx.add`), `Cx.laneSumF`,
 `Cx.laneDotF`, `Cx.rowLane` (the lanes, which are `Cx.laneAdd` and `Cx.laneMulAdd` of what they read, by
 definition); `Cx.reduce2` (the two launches of a sum or a dot product), `Cx.reduceL` (one launch for one group,
-else `reduce2`); `Cx.part` (a part of a pair by its
-number).
+else `reduce2`); `Cx.part` (a part of a pair by its number).
 
 The theorems are listed in `Complex/Lib/LanesLemmas.lean` and proved in `Complex/Internal/Lanes.lean`.
 
 Proof obligations kept here (the `@[csimp]` equations of the tables): `csumLanesN8.Lemmas.eq_cached`,
-`cdotLanesN8.Lemmas.eq_cached`, `cgemvLanesN8.Lemmas.eq_cached`.
+`cdotLanesN8.Lemmas.eq_cached`, `cgemvLanesN8.Lemmas.eq_cached`, `cgemvLanesN6.Lemmas.eq_cached`,
+`cgemvLanesN5.Lemmas.eq_cached`, `cgemvLanesNc.Lemmas.eq_cached`.
 -/
 
 @[expose] public section
@@ -62,7 +62,7 @@ namespace Cx
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
-/-- **The halving tree on pairs**: the values of `2 ^ lg` lanes after `k` levels. The level `k` adds
+/-- The halving tree on pairs: the values of `2 ^ lg` lanes after `k` levels. The level `k` adds
 (`Cx.add`: part by part), for the lanes below `2 ^ (lg - 1 - k)`, the value of the lane that far above. After
 `lg` levels the lane `0` holds the value of the tree. Its parts are the real trees (`Reduce.tree`) of the parts
 (`Cx.Internal.re_tree`, `im_tree`). -/
@@ -71,17 +71,17 @@ def tree (lg : Nat) (f : Nat → SmallTensor R h(2)) : Nat → Nat → SmallTens
   | k + 1, v =>
     if v < 2 ^ (lg - 1 - k) then add (tree lg f k v) (tree lg f k (v + 2 ^ (lg - 1 - k))) else tree lg f k v
 
-/-- **A lane of a sum**: the pairs `rd e` for the positions `e = p, p + P, …` below `n`, added (`Cx.add`) in this
+/-- A lane of a sum: the pairs `rd e` for the positions `e = p, p + P, …` below `n`, added (`Cx.add`) in this
 order, from `0`. -/
 def laneAdd (rd : Int → SmallTensor R h(2)) (n P p : Int) : SmallTensor R h(2) :=
   forLoop 0 (Reduce.laneCount n P p) (fun i acc => add acc (rd (p + i * P))) 0
 
-/-- **A lane of a sum of products**: the products `a e * b e` for the positions `e = p, p + P, …` below `n`, each
-added by `Cx.muladd` (the complex product, then the sum: not fused) in this order, from `0`. -/
+/-- A lane of a sum of products: the products `a e * b e` for the positions `e = p, p + P, …` below `n`, each
+added by `Cx.muladd` in this order, from `0`. -/
 def laneMulAdd (a b : Int → SmallTensor R h(2)) (n P p : Int) : SmallTensor R h(2) :=
   forLoop 0 (Reduce.laneCount n P p) (fun i acc => muladd acc (a (p + i * P)) (b (p + i * P))) 0
 
-/-- **The two launches of a reduction, on pairs**: `G` groups of `2 ^ 8` lanes, the lane `p` with the value
+/-- The two launches of a reduction, on pairs: `G` groups of `2 ^ 8` lanes, the lane `p` with the value
 `lane p`; the value of the group `g` is the tree over its lanes `g 2 ^ 8 + w`; then one group of `2 ^ 8` lanes adds
 the values of the `G` groups (the lane `v` adds the groups `v, v + 2 ^ 8, …` below `G`) and the tree adds its
 lanes. -/
@@ -89,7 +89,7 @@ def reduce2 (G : Nat) (lane : Nat → SmallTensor R h(2)) : SmallTensor R h(2) :
   tree 8 (fun v => laneAdd (fun e => tree 8 (fun w => lane (e.toNat * 2 ^ 8 + w)) 8 0)
     (G : Int) ((2 ^ 8 : Nat) : Int) (v : Int)) 8 0
 
-/-- **The launches of a reduction, on pairs**: for one group (`G = 1`) the one launch, the tree over its `2 ^ 8`
+/-- The launches of a reduction, on pairs: for one group (`G = 1`) the one launch, the tree over its `2 ^ 8`
 lanes; else the two launches (`reduce2`). -/
 def reduceL (G : Nat) (lane : Nat → SmallTensor R h(2)) : SmallTensor R h(2) :=
   if G = 1 then tree 8 lane 8 0 else reduce2 G lane
@@ -100,15 +100,15 @@ def laneSumF (x : BufView R (.vec 2)) (F : Int → Int) (n P p : Int) : SmallTen
   forLoop 0 (Reduce.laneCount n P p) (fun i acc => add acc (x.read (F (p + i * P)))) 0
 
 /-- The dot product of the lane `p` of the entries of two layouts (at the positions `Fx e`, `Fy e` of `x`, `y`)
-for the row-major positions `e = p, p + P, …` below `n`: the products `conj(x) * y`, each added by `Cx.muladd`
-(not fused), from `0`. -/
+for the row-major positions `e = p, p + P, …` below `n`: the products `conj(x) * y`, each added by `Cx.muladd`,
+from `0`. -/
 def laneDotF (x y : BufView R (.vec 2)) (Fx Fy : Int → Int) (n P p : Int) : SmallTensor R h(2) :=
   forLoop 0 (Reduce.laneCount n P p)
     (fun i acc => muladd acc (conj (x.read (Fx (p + i * P)))) (y.read (Fy (p + i * P)))) 0
 
 /-- The lane `v` of the row `row` of a matrix-vector product: the products `op(A[FA (row K + k)]) * x[Fx k]` for
-the columns `k = v, v + L, …` below `K`, each added by `Cx.muladd` (not fused), from `0`; `op` conjugates when
-`conjA` is set. -/
+the columns `k = v, v + L, …` below `K`, each added by `Cx.muladd`, from `0`; `op` conjugates when `conjA` is
+set. -/
 def rowLane (conjA : Bool) (A x : BufView R (.vec 2)) (FA Fx : Int → Int) (K L row v : Int) : SmallTensor R h(2) :=
   forLoop 0 (Reduce.laneCount K L v)
     (fun i acc => muladd acc (conjIf conjA (A.read (FA (row * K + (v + i * L))))) (x.read (Fx (v + i * L)))) 0
@@ -142,7 +142,7 @@ def levels {S : Sig} (lg : Nat) : Prog S [Ty.vec 2] 0 [.vec 2, .int, .int] :=
     (Prog.step (levelRead ((2 : Int) ^ (lg - 1 - lvl.val)))).seq
       ((Prog.step (levelStore ((2 : Int) ^ (lg - 1 - lvl.val)))).seq Prog.skip))
 
-/-- **The first step of a complex lane program**: the lane `v` of the group runs `cnt` iterations of
+/-- The first step of a complex lane program: the lane `v` of the group runs `cnt` iterations of
 `acc := upd`, from `0`, and stores the result at `buf[v]`. `cnt` sees the locals `(acc, p, v)` (with
 `p = g L + v`, `g` the index of the group) and `upd` sees `(j, acc, p, v)`: which entries a lane adds, and how, is
 theirs. -/
@@ -156,7 +156,7 @@ def stepU (lg : Nat) (ps bs : List Ty)
       ((Stmt.forRange (.litInt 0) cnt (Stmt.assign (.there .here) upd)).seq
         (Stmt.store .here (.var (.there (.there .here))) (.var .here))))
 
-/-- **The last step of a complex lane program**: the lane `0` stores `fin`, an expression of the value of the
+/-- The last step of a complex lane program: the lane `0` stores `fin`, an expression of the value of the
 tree (the local `acc`), at `part[g]`. -/
 def stepV (ps bs : List Ty)
     (fin : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] (.vec 2)) :
@@ -164,7 +164,7 @@ def stepV (ps bs : List Ty)
   Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
     (Stmt.store (.there .here) (.gaxis 1 0) fin) Stmt.skip
 
-/-- **A general complex lane program**: the first step `stepU`, the halving tree, the store of the group
+/-- A general complex lane program: the first step `stepU`, the halving tree, the store of the group
 (`stepV`). -/
 def body (lg : Nat) (ps bs : List Ty)
     (cnt : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int)
@@ -221,7 +221,7 @@ end Lanes
 
 end Cx
 
-/-- **The lane sums of the complex entries of a layout over `r` axes, and the halving tree of every group**:
+/-- The lane sums of the complex entries of a layout over `r` axes, and the halving tree of every group:
 `part[g]` is the sum of the lanes of the group `g`. The lane `p = g L + v` adds the entries `x[xpos e]` for the
 row-major positions `e = p, p + P, …` below `n`, from `0`. Parameters: the number of entries `n`, the number of
 lanes `P`, then the row-major strides of the `r` axes, their extents, the offset and the `r` strides of the
@@ -238,9 +238,9 @@ def csumLanesN (lg r : Nat) : Kernel where
           (Cx.Lanes.dotEntry lg (3 * r + 1) [.vec 2]))))
     (Expr.var .here)
 
-/-- **The lane dot products of the complex entries of two layouts over `r` axes, and the halving tree of every
-group.** The lane `p = g L + v` adds the products `conj(x[xpos e]) * y[ypos e]` for the row-major positions
-`e = p, p + P, …` below `n`, each by `Cx.muladd` (the complex product, then the sum: not fused), from `0`.
+/-- The lane dot products of the complex entries of two layouts over `r` axes, and the halving tree of every
+group. The lane `p = g L + v` adds the products `conj(x[xpos e]) * y[ypos e]` for the row-major positions
+`e = p, p + P, …` below `n`, each by `Cx.muladd`, from `0`.
 Parameters: `n`, `P`, then the row-major strides of the `r` axes, their extents, the offset and the strides of
 the layout of `x`, the offset and the strides of the layout of `y` (`Ops.dotInts`). Buffers: `x`, `y`, of
 `real[2]`. -/
@@ -260,9 +260,9 @@ def cdotLanesN (lg r : Nat) : Kernel where
           (Cx.Lanes.dotEntry lg (4 * r + 2) [.vec 2, .vec 2]))))
     (Expr.var .here)
 
-/-- **The rows of a complex matrix-vector product as lanes**: the group `g` is the row `g` of a matrix given by a
+/-- The rows of a complex matrix-vector product as lanes: the group `g` is the row `g` of a matrix given by a
 layout over `ra` axes (`rows x cols`), and its lane `v` adds the products `op(A[apos (g K + k)]) * x[xpos k]` for
-the columns `k = v, v + L, …` below `K`, each by `Cx.muladd` (not fused), from `0`; `op` conjugates when `conjA`
+the columns `k = v, v + L, …` below `K`, each by `Cx.muladd`, from `0`; `op` conjugates when `conjA`
 is set, and `x` is read through its layout over `rx` axes. The halving tree adds the lanes and the group stores
 `alpha` times the row (`Cx.mul`) at `part[g]`. Parameters: `K`, `alpha`, then the `3 ra + 1` integers of the
 layout of `A` (`Layout.ints1`), then the `3 rx + 1` integers of the layout of `x`. Buffers: `A`, `x`, of
@@ -378,7 +378,7 @@ def cgemvLanesN5.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
   funext conjA ra rx
   cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
 
-/-- **`cgemvLanesN conjA lg ra rx` with the kernels of `2 ^ 5`, `2 ^ 6` and `2 ^ 8` lanes from their tables**: the
+/-- `cgemvLanesN conjA lg ra rx` with the kernels of `2 ^ 5`, `2 ^ 6` and `2 ^ 8` lanes from their tables: the
 kernel of `Ops.cgemvNewByLanesPairs`, whose number of lanes is chosen by the shape (`Ops.gemvLanesD`). -/
 def cgemvLanesNc (conjA : Bool) (lg ra rx : Nat) : Kernel := cgemvLanesN conjA lg ra rx
 

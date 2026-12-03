@@ -11,13 +11,19 @@ halving tree of every group**: the lane `p = g L + v` (`L = 2 ^ lg`) adds `k(x[p
 `e = p, p + P, …` below `n`, in this order, from `0`, the tree evaluated at the load; the halving tree adds the
 lanes and the group stores its sum at `part[g]`. That is `sumLanesN` (`Lib/Reduce/Lanes.lean`) of the tensor of the
 tree at the entries of the layout (what `MapExpr.gmapN` stores), read through the identity layout: the same
-additions in the same order, without the fresh tensor of the gather (`Ops.Lemmas.mapSumByLanes_eq`).
+additions in the same order, without the fresh tensor of the gather (`Ops.Lemmas.mapSumByLanes_eq`,
+`Kernel/Ops/MapSumLemmas.lean`). A device launches it (`Ops.mapSumByLanes`, `Kernel/Ops/MapSum.lean`); the other
+kernels of the reductions are in `Lib/Reduce.lean`.
 
 Parameters: `n`, `P`, then the row-major strides of the `r` axes, their extents, the offset and the strides of
 the layout (the `3 r + 1` integers of `sumLanesN`), then the parameters and the literals of the tree. Buffer: `x`.
 
 `MapExpr.sumLanesFam k r` (`lg = 8`), `sumLanesFamTable`, `sumLanesFamCached`: the kernels of a tree by the number
-of axes, each built when it is first read.
+of axes, each built when it is first read (`LazyCached`, `Lib/MapLayout.lean`).
+
+The definitions before the kernel (`sumPs`, `sumW`, `sumInt`, `sumReal`, `sumPar`, `sumEntry`, `sumCnt`, `sumUpd`)
+are its parameters and the count and the update of a lane; `sumParams` is the values of the parameters, and
+`laneMapSumF` the value of a lane (the specification side).
 
 The theorems are in `Lib/MapSumLemmas.lean`, proved in `Lib/Internal/MapSum.lean`. There are no theorems here.
 -/
@@ -29,6 +35,11 @@ namespace NumLean.MapExpr
 open NumLean.KernelLang
 
 variable {K : Type} {nparam : Nat}
+
+/-! ### The parameters of `sumLanesN`, and the count and the update of a lane
+
+What the kernel `sumLanesN` below is built from: its parameters, how its steps reach them, and the two
+expressions it hands to the lane program `Reduce.lanesBody`. -/
 
 /-- The parameters of `sumLanesN k lg r`: `n`, `P`, the `3 r + 1` integers of the layout, the parameters and the
 literals of the tree. -/
@@ -77,8 +88,11 @@ def sumUpd (k : MapExpr K 1 nparam) (lg r : Nat) : Expr (k.sumW r) [.int, .real,
         (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) (k.sumInt r) (k.sumEntry lg r)))
       (k.sumPar r) 0)
 
-/-- **The lane sums of the tree `k` at the entries of a layout of `r` axes, and the halving tree of every group**
-(see the module documentation). -/
+/-! ### The kernel `sumLanesN` and its family -/
+
+/-- **The lane sums of the tree `k` at the entries of a layout of `r` axes, and the halving tree of every group**:
+the lane `p = g L + v` adds `k(x[pos e])` for the row-major positions `e = p, p + P, …` below `n`, from `0`, and
+the group stores the halving tree of its lanes at `part[g]`. -/
 def sumLanesN (k : MapExpr K 1 nparam) (lg r : Nat) : Kernel where
   sig := Reduce.sigU (k.sumPs r) [.real]
   shared := [.real]

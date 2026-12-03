@@ -21,9 +21,8 @@ A family is a table of the members `0, …, 6` of the number `r` of axes of the 
 runs the semantics.
 
 Every member has a second build for AVX-512 (`wide := "avx512f"`), which a CPU with it runs: a block of `16`
-entries of `Float32` is one register. Measured on such a CPU (the sum of `10^7` entries of `Float32`: 575 us with
-256-bit vectors, 430 us with 512-bit ones; the rows of a `1000 x 1000` matrix of `Float64`: 77 us, 64 us); the
-sizes that fit the cache of a core are as fast with either.
+entries of `Float32` is one register. The wider build is faster for operands larger than the cache of a core; the
+sizes that fit it are as fast with either.
 
 There are no theorems.
 -/

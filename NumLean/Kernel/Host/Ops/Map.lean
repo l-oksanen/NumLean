@@ -6,7 +6,9 @@ public import NumLean.Kernel.Ops.Map
 public import NumLean.Interface.TensorKernel
 
 /-!
-# Element-wise maps by the compiled kernel of their tree
+# Element-wise maps by the compiled kernel of their tree: `Host.mapRunFn₁`, `mapRunFn₂`, `mapAll`, `zipAll`
+
+The compiled counterparts of `Ops.map`, `Ops.zip`, `Ops.mapAll`, `Ops.zipAll` (`Kernel/Ops/Map.lean`).
 
 **Through layouts of any rank, with the Lean function as the fallback** (what `Tensor.map`, `Tensor.zipWith` run at
 `Float32`, `Float64`; `Host/MapCode.lean`):
@@ -36,10 +38,10 @@ def t : MapExpr Float64 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
 ```
 
 Then the result is `xs.toVector.map f` for any `f` the tree computes (`Host.Lemmas.toVector_mapAll`,
-`Host/Ops/MapLemmas.lean`): the law of `TensorKernelOps.tensorMap` on a tensor read whole. On the host this is 5 to 13
-times NumLean's loop for arithmetic maps of 10^4 to 10^6 entries, the same for maps bound by `exp`
-(`ai/notes/kernel_host_benchmarks.md`). The instance `TensorKernelOps` cannot run it by itself: its methods receive
-the tree as a value, for which no compiled code exists.
+`Host/Ops/MapLemmas.lean`): the law of `TensorKernelOps.tensorMap` on a tensor read whole. On the host this is
+several times faster than NumLean's loop for arithmetic maps, and as fast for maps bound by `exp`
+(`ai/notes/kernel_host_benchmarks.md`). The instance `TensorKernelOps` cannot run it by itself: its methods
+receive the tree as a value, for which no compiled code exists.
 
 There are no theorems here.
 -/

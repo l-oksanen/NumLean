@@ -8,13 +8,16 @@ public import NumLean.Kernel.Ops.Internal.Update
 The theorems about the operations of `Ops/Update.lean`, in the namespace `Ops.Lemmas`, proved in
 `Ops/Internal/Update.lean`:
 
-* `getElem_update`, `getElem_axpy`, `getElem_mul`, `getElem_scal`, `getElem_axpySelf`, `getElem_scatterOp`,
-  `getElem_scatterOpt`: every entry of each result, in every model, in the form of the theorem of the class
-  method with the fused product: inside the range of the destination layout the updated value for the index that
-  goes there, outside it the old entry;
+* `getElem_axpy`, `getElem_mul`, `getElem_scal`, `getElem_axpySelf`, `getElem_scatterOp`, `getElem_scatterOpt`:
+  every entry of each result, in every model, in the form of the theorem of the class method with the fused
+  product: inside the range of the destination layout the updated value for the index that goes there, outside it
+  the old entry (for `update` itself: `Ops.Internal.getElem_update`);
 * `axpy_eq_tensorAxpy` (whenever the fused product is `y + a * x`), `axpy_eq_tensorAxpy_real`,
   `axpySelf_eq_tensorAxpySelf`, `scal_eq_tensorScal`, `mul_eq_tensorMul`: over `ℝ` each is NumLean's method;
 * `toVector_copySlice`: `copySlice` is `Vector.copySlice`, in every model.
+
+The `@[csimp]` equations of `update` and `scal` (`update_eq_updateImpl`, `scal_eq_scalImpl`) are in
+`Ops/Update.lean`; the rounding bounds are in `Ring/RoundingLemmas.lean`.
 -/
 
 @[expose] public section
@@ -27,6 +30,8 @@ variable {q : Rank} {shape : Shape q}
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+/-! ### `axpy` and `axpySelf` -/
 
 open Classical in
 /-- **Every entry of `axpy`, in the form of NumLean's `getElem_tensorAxpy`**: inside the range of the destination
@@ -95,7 +100,7 @@ namespace NumLean.KernelLang.Ops.Lemmas
 
 open NumLean.Tensor
 
-/-! ### Proved in `Ops/Internal/Update.lean` -/
+/-! ### `scatterOp`, `scal` and `mul` -/
 
 section
 
@@ -208,6 +213,8 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-! ### `scatterOpt` -/
+
 /-- **The entry of `scatterOpt` at the position of the work item `i`.** -/
 theorem getElem_scatterOpt_dest {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
@@ -247,6 +254,8 @@ variable {q : Rank} {shape : Shape q}
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
+
+/-! ### `copySlice` -/
 
 /-- **`copySlice` is `Vector.copySlice`**, in every model. -/
 theorem toVector_copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])

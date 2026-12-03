@@ -17,26 +17,30 @@ public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank: the proofs
+# The matrix product, plain and by blocks: the proofs
 
-The reference forms and the proofs of the theorems of `Ops/GemmLemmas.lean`.
+The proofs of the theorems of `Ops/GemmLemmas.lean`, in the namespace `Ops.Internal`.
 
-* `gemmNew alpha A amap B bmap`, `gemm …`: **the reference forms** of `gemmNewByBlocks` and `gemmByBlocks`: the two operands
-  gathered through their layouts (`Layout.gather`), then one launch of `gemmBatch` that computes every entry by
-  itself (and `scatterOpt` into the destination layout);
-* `Internal.fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: over `ℝ` the fused fold is the sum of the products,
-  in every model it depends on its terms below the count only, and the entry `Gemm.entry` of the kernels of
-  `Lib/Gemm/Tiled.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
-  `Internal.getElem_scalAll`: the entries of `scalAll`;
-* `Internal.read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`)
-  reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmPickD`, `getElem_gemmRunD`: the entry
-  `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the batch
-  element `b`;
-* `Ops.Internal.getElem_gemmNew`: in every model the entry of `gemmNew` at the row-major position `g` is
-  `alpha` times the fused fold over `k` (`Update.fmaSum`) of the products of the gathered entries;
-  `gemmNew_eq_tensorGemmNew`, `gemm_eq_tensorGemm`: over `ℝ` they are NumLean's;
-* `Ops.Internal.gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`: **`gemmNewByBlocks` and `gemmByBlocks` are `gemmNew` and `gemm`** in every model, for
-  any tile and either kind of loads (bit for bit on floats).
+About the plain product `Ops.gemmNew`, `Ops.gemm` (`Ops/Gemm.lean`):
+
+* `getElem_gemmNew`: in every model the entry of `gemmNew` at the row-major position `g` is `alpha` times the
+  fused fold over `k` (`Update.fmaSum`) of the products of the gathered entries;
+* `gemmNew_eq_tensorGemmNew`, `gemm_eq_tensorGemm`: over `ℝ` they are NumLean's `tensorGemmNew`, `tensorGemm`.
+
+About the product by blocks `Ops.gemmNewByBlocks`, `Ops.gemmByBlocks` (`Ops/GemmBlocks.lean`):
+
+* `read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`) reads as
+  its gathered tensor inside the shape;
+* `getElem_gemmLaunchD`, `getElem_gemmPickD`, `getElem_gemmLaunchPD`, `getElem_gemmPickPD`, `getElem_gemmRunD`:
+  the entry `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the
+  batch element `b`, for every tile and every kind of loads;
+* `gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`: **the product by blocks is the plain product** in every
+  model (bit for bit on floats). The theorems about the product by blocks in `Ops/GemmLemmas.lean` follow from
+  these two and the theorems about the plain product.
+
+Shared: `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum` (over `ℝ` the fused fold is the sum of the products; in
+every model it depends on its terms below the count only; the entry `Gemm.entry` of the kernels of
+`Lib/Gemm/Tiled.lean` is one); `lt_grid` (the grid of `⌈n / b⌉` tiles of `b` covers `n`); `getElem_scalAll`.
 -/
 
 @[expose] public section
@@ -125,7 +129,7 @@ theorem read_operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap 
     exact Layout.Lemmas.pos_plain xmap h ⟨e, he⟩
   · rfl
 
-/-! ### The launch -/
+/-! ### The launch of a tile (the product by blocks) -/
 
 /-- **The entry `b (I J) + i J + j` of the launch of `gemmRegB`**, on a grid of `NB * GY` rows of groups: `alpha`
 times the fold over `k` of the matrices of the batch element `b`, for `b < NB` and `(i, j)` inside the product and
@@ -229,7 +233,7 @@ end
 
 end NumLean.KernelLang.Ops.Internal
 
-/-! ## The products -/
+/-! ## The plain product, and the product by blocks as the plain product -/
 
 namespace NumLean.KernelLang.Ops.Internal
 

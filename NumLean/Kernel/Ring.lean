@@ -15,13 +15,21 @@ public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 /-!
 # Ring: `TensorRingOps` from the kernels
 
-`tensorRingOpsByLanes wide : TensorRingOps Rs R` (`TensorRingOps`): the tensor algebra interface of NumLean for a
-real scalar `R` with `[KernelOps R]`, every method one of the operations of `Kernel/Ops/`; a definition, not an
-instance. `TensorRingOpsLemmas`: it satisfies `LawfulTensorRingOps` over `ℝ` and
-`LawfulRoundingTensorRingOps` for a scalar with `LawfulRoundingROps` where adding a zero is exact (`AddZeroExact`,
-`NumLean/Rounding/Scalar.lean`: the IEEE floats and the exact models). `RoundingLemmas`: the rounding bounds of
-every operation of `Kernel/Ops/` that a method of the structure, or of the host model, is (`Ops.Lemmas.…_error_le`).
-`Internal/`: the invariants of a padded reduction, the lanes and the halving tree, the bounds of the reference
-forms; `Internal/Lawful`: two lawful `TensorRingOps` are equal, and the generic instance is lawful on every
-storage (used by the complex structures of `Complex/` and `Host/Complex/`).
+The structure a device backend instantiates, its laws, and the rounding bounds of the operations of `Kernel/Ops/`.
+
+* `TensorRingOps`: `tensorRingOpsByLanes tune : TensorRingOps Rs R`, the tensor algebra interface of NumLean for a
+  real scalar `R` with `[KernelOps R]`. Every method is an operation of `Kernel/Ops/` in the strategy for a
+  device (reductions by lanes, the matrix product by blocks), chosen by the device tuning `tune : DeviceTune`. A
+  definition, not an instance.
+* `TensorRingOpsLemmas`: its laws. Over `ℝ` it is every lawful `TensorRingOps`
+  (`Lemmas.tensorRingOpsByLanes_real_eq`), and it satisfies `LawfulRoundingTensorRingOps` for a scalar with
+  `LawfulRoundingROps` where adding a zero is exact (`Lemmas.lawfulRoundingTensorRingOps`).
+* `RoundingLemmas`, `ReduceDenseLemmas`: the rounding bounds of the operations of `Kernel/Ops/`
+  (`Ops.Lemmas.axpy_error_le`, …), for every strategy. The device structure takes its rounding laws from them, and
+  so does the specification structure of the host, `Host.tensorRingOpsSpec` (`Host/Ring.lean`,
+  `Host/RingLemmas.lean`). The hypothesis that adding a zero is exact (`AddZeroExact`) is explained in
+  `RoundingLemmas`.
+* `Internal/`: the invariants of a padded reduction, through the lanes and the halving tree; the bounds of the
+  plain operations and of the forms `…Ref`. `Internal/Lawful`: two lawful `TensorRingOps` are equal, and the
+  generic instance is lawful on every storage (used by the complex structures of `Complex/` and `Host/Complex/`).
 -/

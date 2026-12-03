@@ -103,7 +103,6 @@ regenerates it). The groups, and where to read:
 - `Kernel/`: Kernel: expressions and programs that a backend runs as one kernel
   - `Kernel/Codegen.lean`: Codegen: a kernel as C text
   - `Kernel/Complex.lean`: Complex: complex scalars as `real[2]` in kernels
-  - `Kernel/DeviceTune.lean`: The tuning of the device kernels
   - `Kernel/Host.lean`: Host: kernels compiled to C on the host, and the instances of the float scalars
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
@@ -111,10 +110,10 @@ regenerates it). The groups, and where to read:
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
   - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
+  - `Kernel/Relation.lean`: Relation: index maps given in both directions, for adjoints of gathers
   - `Kernel/Ring.lean`: Ring: `TensorRingOps` from the kernels
   - `Kernel/Run.lean`: Run: a kernel on tensors
-  - `Kernel/Scatter.lean`: Scatter: writes through index maps, and adjoints
-  - `Kernel/Tuning.lean`: Tuning: tables that a backend fixes when NumLean is built
+  - `Kernel/TuningFiles.lean`: Tuning files: how the tuning table of a backend is chosen when NumLean is built
   - `Kernel/Codegen/`: Codegen: a kernel as C text
     - `Kernel/Codegen/C.lean`: A small C tree
     - `Kernel/Codegen/Dialect.lean`: Dialects of C
@@ -135,13 +134,13 @@ regenerates it). The groups, and where to read:
       - `Kernel/Complex/Lib/Dense.lean`: Complex kernels on buffers of `real[2]`: per-element kernels
       - `Kernel/Complex/Lib/GemmFused.lean`: The register-blocked complex matrix product with fused sums
       - `Kernel/Complex/Lib/GemmRegB.lean`: The register-blocked complex matrix product of a batch
+      - `Kernel/Complex/Lib/GemmTiled.lean`: The batched complex matrix product as a work-group program
       - `Kernel/Complex/Lib/Lanes.lean`: Complex reductions as a fixed tree: lanes on buffers of `real[2]`
-      - `Kernel/Complex/Lib/LanesGemm.lean`: The batched complex matrix product as a work-group program
       - `Kernel/Complex/Lib/Strip.lean`: The complex products for a CPU: a strip of the result per work item
     - `Kernel/Complex/Ops/`: Complex operations through NumLean's layouts of any rank: updates in place
       - `Kernel/Complex/Ops/GemmFused.lean`: The batched complex matrix product with fused sums through NumLean's layouts
+      - `Kernel/Complex/Ops/GemmTiled.lean`: The batched complex matrix product through NumLean's layouts, by tiles
       - `Kernel/Complex/Ops/Lanes.lean`: Complex reductions and the matrix-vector product through NumLean's layouts, in parallel
-      - `Kernel/Complex/Ops/LanesGemm.lean`: The batched complex matrix product through NumLean's layouts, by tiles
       - `Kernel/Complex/Ops/Products.lean`: Complex operations through NumLean's layouts of any rank: products and reductions
   - `Kernel/Host/`: Host: kernels compiled to C on the host, and the instances of the float scalars
     - `Kernel/Host/Auto.lean`: The size-aware tensor algebra of the host: a dispatch between NumLean's loops and the compiled kernels
@@ -151,10 +150,11 @@ regenerates it). The groups, and where to read:
     - `Kernel/Host/CsimpSwaps.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
     - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
+    - `Kernel/Host/MapAuto.lean`: `TensorKernelOps` of the host: the instances of `Float32` and `Float64`
     - `Kernel/Host/MapCode.lean`: The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
-    - `Kernel/Host/Ops.lean`: Operations of `Ops/` with compiled launches
-    - `Kernel/Host/Ring.lean`: `TensorRingOps` from the compiled kernels
+    - `Kernel/Host/Ops.lean`: The updates, scatters and gathers of `Ops/` with compiled launches
+    - `Kernel/Host/Ring.lean`: `TensorRingOps` of the host: the compiled structure `Host.tensorRingOps` and its specification
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
@@ -189,15 +189,15 @@ regenerates it). The groups, and where to read:
       - `Kernel/Host/Lib/ReduceChunk.lean`: The reductions for the host, compiled
       - `Kernel/Host/Lib/ScatterRed.lean`: The ordered scatter-add, compiled on the host
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
-    - `Kernel/Host/Ops/`: Operations of `Ops/` with compiled launches
+    - `Kernel/Host/Ops/`: The updates, scatters and gathers of `Ops/` with compiled launches
       - `Kernel/Host/Ops/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
       - `Kernel/Host/Ops/ComplexMap.lean`: Complex element-wise maps by the compiled kernel of their tree
       - `Kernel/Host/Ops/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
       - `Kernel/Host/Ops/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
-      - `Kernel/Host/Ops/Gemm.lean`: The fast matrix product on the host: tiles, on NumLean's layouts
+      - `Kernel/Host/Ops/Gemm.lean`: The matrix product of the host, by tiles: `Host.gemmNewByTiles`, `Host.gemmByTiles`
       - `Kernel/Host/Ops/Gemv.lean`: The matrix-vector product of a matrix through any layout, with compiled launches
       - `Kernel/Host/Ops/Ger.lean`: The rank-one update of a matrix by rows or by columns, with compiled launches
-      - `Kernel/Host/Ops/Map.lean`: Element-wise maps by the compiled kernel of their tree
+      - `Kernel/Host/Ops/Map.lean`: Element-wise maps by the compiled kernel of their tree: `Host.mapRunFn₁`, `mapRunFn₂`, `mapAll`, `zipAll`
       - `Kernel/Host/Ops/MapMax.lean`: The compiled fold of the maximum of `maxEntry` and `minEntry` at `Float32` and `Float64`
       - `Kernel/Host/Ops/RealAction.lean`: The real action on `Complex64` tensors by compiled kernels
       - `Kernel/Host/Ops/Reduce.lean`: The reductions in the order of the host, with compiled launches
@@ -205,7 +205,7 @@ regenerates it). The groups, and where to read:
       - `Kernel/Host/Tuning/Built.lean`: The tuning tables of the host in this build
   - `Kernel/IR/`: IR: the kernel language and its semantics
     - `Kernel/IR/Axes.lean`: The axes of a launch as lists
-    - `Kernel/IR/Basic.lean`: The kernel IR
+    - `Kernel/IR/Basic.lean`: The kernel IR: expressions, statements and per-element kernels
     - `Kernel/IR/Builtin.lean`: The core names of the kernel language that have no counterpart in NumLean
     - `Kernel/IR/ElemKernel.lean`: A per-element kernel is a kernel
     - `Kernel/IR/Eval.lean`: The semantics, polymorphic in the model
@@ -214,9 +214,12 @@ regenerates it). The groups, and where to read:
     - `Kernel/IR/KFun.lean`: Kernel functions and primitives
     - `Kernel/IR/Loads.lean`: The loads of an expression and of a statement
     - `Kernel/IR/Matrix.lean`: Vectors and matrices: the terms the kernel notation is made of
+    - `Kernel/IR/Prim.lean`: Primitives: the functions a kernel calls that the language does not define
     - `Kernel/IR/Prog.lean`: `Kernel`: the program of a work item of a work-group
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
     - `Kernel/IR/Subst.lean`: Substitution: placing a tree in another signature, among other locals, at another item
+    - `Kernel/IR/Ty.lean`: The types, variables and signature of the kernel language
+    - `Kernel/IR/Uses.lean`: What a tree reads and calls
     - `Kernel/IR/WP.lean`: Hoare triples about statements, for Lean's `vcgen`
     - `Kernel/IR/Internal/`: tier 3, 7 files
   - `Kernel/Lib/`: Lib: kernels and the functions to call from kernels
@@ -227,9 +230,9 @@ regenerates it). The groups, and where to read:
     - `Kernel/Lib/GerRows.lean`: The rank-one update of a matrix, one work item per row or per column
     - `Kernel/Lib/IVec.lean`: Small arrays of integers: `int[n]`
     - `Kernel/Lib/LinAlg.lean`: LinAlg: linear algebra to call from kernels
-    - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.toKernel`)
+    - `Kernel/Lib/Map.lean`: The kernel of an element-wise map (`MapExpr.elemKernel`)
     - `Kernel/Lib/MapLayout.lean`: The kernel of an element-wise map through layouts of any rank (`MapExpr.mapN`)
-    - `Kernel/Lib/MapReduce.lean`: The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`)
+    - `Kernel/Lib/MapReduce.lean`: The kernels of the reductions of an element-wise map (`MapExpr.gmapN`, `MapExpr.maxN`, `MapExpr.maxSegN`)
     - `Kernel/Lib/MapSum.lean`: The sum of an element-wise map by lanes, the tree at the loads (`MapExpr.sumLanesN`)
     - `Kernel/Lib/Prim.lean`: Primitives: the fused multiply-add and the hyperbolic tangent
     - `Kernel/Lib/Reduce.lean`: Reductions: the sum as a fixed tree, and lane programs
@@ -275,44 +278,44 @@ regenerates it). The groups, and where to read:
     - `Kernel/OfFn/Compile.lean`: The `compile_ofFn` tactic
     - `Kernel/OfFn/Internal/`: tier 3, 4 files
   - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
-    - `Kernel/Ops/Axpy.lean`: Updates through two of NumLean's layouts of any rank: `tensorAxpy`, `tensorAxpySelf`
-    - `Kernel/Ops/ComplexMap.lean`: Element-wise maps of complex tensors by the kernel of their tree
-    - `Kernel/Ops/Copy.lean`: `copySlice` through NumLean's layouts as one launch
-    - `Kernel/Ops/Gemm.lean`: `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank
-    - `Kernel/Ops/Gemv.lean`: `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank
-    - `Kernel/Ops/Ger.lean`: `tensorGer` through NumLean's layouts of any rank
-    - `Kernel/Ops/Map.lean`: Element-wise maps of tensors by the kernel of their tree
-    - `Kernel/Ops/MapReduce.lean`: The reductions of an element-wise map by the kernels of their tree
-    - `Kernel/Ops/MapSum.lean`: The sum of an element-wise map on a device: the tree at the loads of the lanes
-    - `Kernel/Ops/Reduce.lean`: `tensorSum` and `tensorDot` through NumLean's layouts of any rank
-    - `Kernel/Ops/ReduceDense.lean`: Reductions of a matrix stored by columns, in the order of its memory
-    - `Kernel/Ops/Scatter.lean`: Scattering a row-major tensor into a destination given by a NumLean layout
-    - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add through NumLean's layouts as one launch
-    - `Kernel/Ops/Update.lean`: `tensorScal`, `tensorMul` and the updates from a row-major operand through NumLean's layouts of any rank
-    - `Kernel/Ops/Internal/`: tier 3, 15 files
+    - `Kernel/Ops/ComplexMap.lean`: Element-wise maps of complex tensors: `cmap`, `czip`, `gatherRealMap`
+    - `Kernel/Ops/DeviceTune.lean`: The tuning of the device kernels
+    - `Kernel/Ops/Gemm.lean`: The plain matrix product: `gemmNew`, `gemm`
+    - `Kernel/Ops/GemmBlocks.lean`: The matrix product by register-blocked tiles, for a device: `gemmNewByBlocks`, `gemmByBlocks`
+    - `Kernel/Ops/Gemv.lean`: The matrix-vector product: `gemvNewByLanes`, `gemvByLanes`, `gemvNewByChunks`, `gemvByChunks`
+    - `Kernel/Ops/Ger.lean`: The rank-one update: `gerGathered`, `gerByEntry`, `gerByRows`
+    - `Kernel/Ops/Map.lean`: Element-wise maps by the kernel of their tree: `map`, `zip`, `mapAll`, `zipAll`
+    - `Kernel/Ops/MapReduce.lean`: The reductions of an element-wise map: `gatherMap`, `mapMax`, `mapMaxSeg`, `mapMaxSeg2`
+    - `Kernel/Ops/MapSum.lean`: The sum of an element-wise map by lanes: `mapSumByLanes`
+    - `Kernel/Ops/Reduce.lean`: The sum and the dot product: `sumByLanes`, `dotByLanes`, `sumByChunks`, `dotByChunks`
+    - `Kernel/Ops/ReduceDense.lean`: The sum and the dot product of the host: `sumByChunksDense`, `dotByChunksDense`
+    - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add as one launch: `scatterAdd`
+    - `Kernel/Ops/Update.lean`: Updates in place through layouts: `update`, `axpy`, `mul`, `copySlice`, `axpySelf`, `scal`, `scatterOp`
+    - `Kernel/Ops/Internal/`: tier 3, 13 files
       - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
-    - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch
-      - `Kernel/Ops/ScatterAdd/Plan.lean`: The ordered scatter-add through layouts: which entries add into which destination
+    - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add as one launch: `scatterAdd`
+      - `Kernel/Ops/ScatterAdd/Plan.lean`: The plan of the ordered scatter-add: which entries add into which destination
+  - `Kernel/Relation/`: Relation: index maps given in both directions, for adjoints of gathers
+    - `Kernel/Relation/AccessPattern.lean`: Access patterns: the index maps of a relation as expressions
+    - `Kernel/Relation/Rel.lean`: Relations that come with their transpose
+    - `Kernel/Relation/Internal/`: tier 3, 2 files
   - `Kernel/Ring/`: Ring: `TensorRingOps` from the kernels
-    - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels
+    - `Kernel/Ring/TensorRingOps.lean`: `TensorRingOps` from the kernels, for a device: `tensorRingOpsByLanes`
     - `Kernel/Ring/Internal/`: tier 3, 7 files
   - `Kernel/Run/`: Run: a kernel on tensors
     - `Kernel/Run/Buffers.lean`: The inputs of a launch: tensors as buffers
     - `Kernel/Run/Cached.lean`: Families of kernels, built once
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel
     - `Kernel/Run/InPlace.lean`: Proving that a launch may store into a buffer it reads, step by step
+    - `Kernel/Run/Independent.lean`: What a launch demands: independent stores, and loads that an update in place allows
+    - `Kernel/Run/Launch.lean`: Launches of a kernel on tensors, and the class `KernelOps` of a backend
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
     - `Kernel/Run/Semantics.lean`: The reference semantics at run time: a stop, or an opt-in
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores
-    - `Kernel/Run/Tensor.lean`: Work-group programs on tensors
     - `Kernel/Run/Internal/`: tier 3, 6 files
     - `Kernel/Run/StoreKernel/`: Store kernels: work items that store to computed locations
       - `Kernel/Run/StoreKernel/Run.lean`: Store kernels on tensors
-  - `Kernel/Scatter/`: Scatter: writes through index maps, and adjoints
-    - `Kernel/Scatter/AccessPattern.lean`: Access patterns: the index maps of a relation as expressions
-    - `Kernel/Scatter/Relation.lean`: Relations that come with their transpose
-    - `Kernel/Scatter/Internal/`: tier 3, 2 files
 - `Loop/`: Loops: folds, ranges and the `for_all` notation
   - `Loop/Fold.lean`: Folds over a collection
   - `Loop/ForAll.lean`: `for_all` and `for_all_fast`

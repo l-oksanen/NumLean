@@ -177,3 +177,12 @@ s/ensorRingOpsOfKernels/ensorRingOpsByLanes/g
 
 Run it twice: a pattern consumes the character after a match, so two matches separated by one character need a
 second pass.
+
+## Later in the same pass
+
+| Before | After |
+|---|---|
+| `LazyCached.table`, `LazyCached.get`, `LazyCached.Lemmas.get_table` in `Lib/MapLayout.lean` | the same names in `Run/Cached.lean` |
+| `Gemm.Lemmas.evalGroup_eq`, `independent`, `store_mem`, `dest_inj`, `dest_surj`, `stepsSafe` (about `gemmTiled`) | `Gemm.Lemmas.evalGroup_tiled`, `tiled_independent`, `tiled_store_mem`, `tiled_dest_inj`, `tiled_dest_surj`, `tiled_stepsSafe` |
+| `Ops.cdotSpec`, `csumSpec`, `cgemvEntry`, `cgemmEntry` in `Complex/Internal/Products.lean` | the same names in `Complex/Ops/Products.lean` |
+| `Codegen.sharedElem` | `Codegen.tyOf` |

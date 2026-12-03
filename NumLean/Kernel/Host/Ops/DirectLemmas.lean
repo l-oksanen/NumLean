@@ -9,9 +9,11 @@ public import NumLean.Kernel.Host.Ops.ReduceLemmas
 /-!
 # Launches on the operands themselves: the operations are the operations
 
-`Host.Ops.Lemmas.axpyDirect_eq`, `scalDirect_eq`, `mulDirect_eq`, `axpySelfDirect_eq`, `sumByChunksDirect_eq`, `dotByChunksDirect_eq`,
-`gerByRowsDirect_eq`: the operation by the launch on the operands is the compiled operation of `Host/Ops.lean`
-(`Host/Ops/Reduce.lean`, …), for any codes, so it is the operation of `Ops/` it is named after.
+`Host.Ops.Lemmas.axpyDirect_eq`, `scalDirect_eq`, `mulDirect_eq`, `axpySelfDirect_eq`, `sumByChunksDirect_eq`,
+`dotByChunksDirect_eq`, `gerByRowsDirect_eq`: the operation by the launch on the operands is the compiled
+operation of `Host/Ops.lean` (`Host/Ops/Reduce.lean`, …), for any codes, so it is the operation of `Ops/`:
+`Ops.axpy`, `Ops.scal`, `Ops.mul`, `Ops.axpySelf`, `Ops.sumByChunksDense`, `Ops.dotByChunksDense`,
+`Ops.gerByRows`. These are the equalities `Host.Lemmas.tensorRingOps_eq` is proved with.
 -/
 
 @[expose] public section

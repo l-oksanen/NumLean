@@ -5,7 +5,7 @@ public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Complex.Repr
 
 /-!
-# Element-wise maps of complex tensors by the kernel of their tree
+# Element-wise maps of complex tensors: `cmap`, `czip`, `gatherRealMap`
 
 The complex counterparts of `Ops.map`, `Ops.zip` (`Ops/Map.lean`), on tensors of a complex scalar `K` over its real
 scalar `R` (`[RCOps R K]`), through the correspondence of `Complex/Repr.lean`: the tensor is handed to the kernel as
@@ -27,9 +27,11 @@ exactly `Vector.tensorMap f` (`Vector.tensorZip f`), the laws of `LawfulComplexT
 (`Ops.Lemmas.toVector_cmap`, `toVector_czip`, `Ops/ComplexMapLemmas.lean`, proved in
 `Ops/Internal/ComplexMap.lean`).
 
-No theorem is kept here: the proofs the launches take are `ComplexMapExpr.Lemmas.cmapN_independent`,
-`cmapN_inPlace`, `RealMapExpr.Lemmas.rgmapN_independent` (`Lib/ComplexMapLemmas.lean`), `Layout.Lemmas.posN_ints0_inj`
-and `Ops.Lemmas.zip_posX_inj`.
+There are no theorems here.
+
+Compiled counterpart: `Host.cmapRunFn₁`, `Host.czipRunFn₂` for `cmap`, `czip` (`Host/Ops/ComplexMap.lean`), joined
+by `Host.Lemmas.toVector_cmapRunFn₁`, `toVector_czipRunFn₂` (the law that `Ops.Lemmas.toVector_cmap`,
+`toVector_czip` state). `gatherRealMap` has none: a device backend runs it.
 -/
 
 @[expose] public section

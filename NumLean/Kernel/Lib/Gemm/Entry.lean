@@ -11,17 +11,17 @@ public import NumLean.Kernel.Run.Launch
 /-!
 # The matrix product entry by entry, and the launches on flat matrices
 
-**One entry per work item.** The sum is the fused fold in the order of `k`, from `0` (`Update.fmaSum`): the same
-fold as the entry of the tiled and of the register-blocked products (`Gemm.entry`), which compute one matrix faster
-and to the same bits.
+**One entry per work item**: `alpha` times the fused fold of its terms in the order of `k` (`Update.fmaSum`). The
+variants of the product and how they are related are in `Lib/Gemm.lean`.
 
 * `gemmBatch`: `P[b, i, j] = alpha * ∑ₖ A[b, i, k] * B[b, k, j]` for row-major contiguous operands (`A` of
   `nb x I x K`, `B` of `nb x K x J`), one work item per entry of the row-major output of `nb x I x J`. It is the
-  product behind `tensorGemm` for every layout (`Ops.gemmNewR`): the operands are gathered through their layouts
-  (`Layout.gather`), and a batch is no special case. `gemmBatch.built` is its kernel (`ElemKernel.toKernel`) as a
-  constant, built once: a launch with `gemmBatch.run … (K := gemmBatch.built)` hands the backend the same kernel
-  object every time;
-* `gemmEntryA`: one matrix, `alpha` times the entry `(i, j)`, for the matrices smaller than a tile of `gemmTileC`.
+  reference of the matrix product: `Ops.gemmNew` (`Kernel/Ops/Gemm.lean`) is one launch of it on the operands
+  gathered through their layouts (`Layout.gather`), and a batch is no special case;
+* `gemmBatch.built`: its kernel (`ElemKernel.toKernel`) as a constant, so that a launch hands the backend the same
+  kernel object every time (`Kernel/Run/Cached.lean`);
+* `gemmEntryA`: one matrix, `alpha` times the entry `(i, j)`, the indices read from the launch. The host runs it
+  for the matrices smaller than a tile of `gemmTileC`.
 
 **The launches on flat matrices** (the reference that the compiled launches of `Kernel/Host/Ops/Gemm.lean` are
 proved equal to):

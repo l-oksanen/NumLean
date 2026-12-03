@@ -29,34 +29,77 @@ It is above `Tensor/` and `Interface/` in the import order. The design and the o
 `ai/notes/kernel_port_plan.md`. (The tree of an element-wise map, `MapExpr`, which the classes of `Interface/`
 take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kernel/Lib/Map.lean`.)
 
-* `Kernel/IR/`: the tree of a kernel (`Ty`, `Expr`, `Stmt`, `Sig`, `ElemKernel`, `Prog`, `Kernel`) and its
-  semantics, kernel functions and primitives (`KFun`), Hoare triples for `vcgen` (`WP`);
-* `Kernel/Notation/`: `kernel%` and `kernel_fn`;
-* `Kernel/Run/`: a kernel on tensors: the inputs of a launch, the reference `Kernel.evalTensor`, the proposition
-  `Kernel.Independent`, the class `KernelOps` (the two launches of a backend) with `Kernel.run`, store kernels
-  and updates in place, and NumLean's layouts as integers of a launch (`Run/Layout.lean`: offsets, strides,
-  normalised axes, the row-major test `Layout.plain`);
-* `Kernel/Lib/`: functions to call from kernels (`Prim`, `LinAlg`, `UInt`, `IVec`) and kernels with their proofs,
-  by family (updates, gathers and scatters, the reductions of `Lib/Reduce/`, the matrix products of `Lib/Gemm/`,
-  the kernel of an element-wise map): the table is in `Kernel/Lib.lean`;
-* `Kernel/Relation/`: writes through index maps: relations with their transpose and access patterns (for
-  NumLeanAD);
-* `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
-  (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals; the ordered
-  scatter-add of `TensorScatterAddOps` with its axis plan (`Ops/ScatterAdd/Plan.lean`);
-* `Kernel/Ring/`: `tensorRingOpsByLanes`, the `TensorRingOps` of a real scalar from `Ops/`, with
-  `LawfulRoundingTensorRingOps` for a scalar where adding a zero is exact (the IEEE floats);
-* `Kernel/Complex/`: complex scalars as `real[2]`: the complex kernels and operations, and two structures
-  `TensorRingOps` (`Complex/TensorRingOps.lean`): `Cx.tensorRingOps` (exact order, every law of
-  `LawfulTensorRingOps`) and `Cx.tensorRingOpsLanes` (the reductions and products in parallel, the rounding law);
-* `Kernel/Machine/`: the semantics on machine integers, the bound of the integers of a kernel
-  (`Kernel.bound`, `Kernel.width`) and the conditions under which the loads and stores of a launch are in bounds
-  (`Kernel.boundsWhen`), found once per kernel, with their soundness;
-* `Kernel/OfFn.lean`, `Kernel/OfFn/`: `Tensor.ofFnK`, a per-element kernel translated from the body of a lambda by
-  the tactic `compile_ofFn` (`OfFn/Compile.lean`);
-* `Kernel/Codegen/`: the code generator: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
-  lowering, the dialects (GNU C for the host, OpenCL C) and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`);
-* `Kernel/Host/`: `@[kernel_extern]`: a kernel compiled to C inside the C of its module, launches of the compiled
-  code that are logically the reference semantics (the trusted statement is `Host.Compiled.trustedCall`), and the
-  kernels of the library compiled at `Float32` and `Float64`.
+## The folders, in reading order
+
+Every folder `X/` has an umbrella `X.lean` with its own map.
+
+1. `Kernel/IR/`: the language. The trees (`Expr`, `Stmt`, `ElemKernel`, `Kernel`), their semantics
+   (`Expr.eval`, `Kernel.evalGroup`), kernel functions and primitives. `Kernel/IR.lean` has a glossary, the
+   forms of a kernel, a reading order and an example: start there.
+2. `Kernel/Notation/`: `kernel%` and `kernel_fn`, the notation that produces the trees; the grammar is in
+   `Notation/Syntax.lean`.
+3. `Kernel/Run/`: a kernel on tensors. The inputs of a launch (`Ins`), what a launch means
+   (`Kernel.evalTensor`), the propositions a caller proves (`Kernel.Independent`), the class `KernelOps` of a
+   backend with the launches `Kernel.run`, …; store kernels (`StoreKernel`); NumLean's layouts as the integers
+   of a launch (`Run/Layout.lean`).
+4. `Kernel/Machine/`: a kernel on machine integers. The bound of every integer of a kernel (`Kernel.bound`) and
+   the conditions under which every load and store of a launch is inside its buffer (`Kernel.boundsWhen`), with
+   their soundness.
+5. `Kernel/Lib/`: functions to call from kernels (`Lib.fma`, `KFun.matmul`, unsigned integers, small arrays of
+   integers) and the kernels of the library with what they compute, by family; the table of the families is in
+   `Kernel/Lib.lean`.
+6. `Kernel/Ops/`: the operations of `TensorRingOps`, `TensorScatterAddOps` and the element-wise maps on tensors
+   read through layouts, each a launch (or a few) of a kernel of `Lib/`, with its equality with NumLean's
+   operation over the reals; the table of the methods is in `Kernel/Ops.lean`.
+7. `Kernel/Ring/`: `tensorRingOpsByLanes`, a structure `TensorRingOps` of a real scalar made of the operations
+   of `Ops/`, with its laws and rounding bounds.
+8. `Kernel/Complex/`: complex scalars as `real[2]`: the arithmetic on pairs, the complex kernels and
+   operations, and the structures `Cx.tensorRingOps` and `Cx.tensorRingOpsLanes`.
+9. `Kernel/Codegen/`: a kernel as C text: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
+   lowering, the dialects and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`).
+10. `Kernel/Host/`: the host backend. `@[kernel_extern]` compiles a kernel into the C of its module; the
+    launches of compiled code (one trusted declaration, `Host.Compiled.trustedCall`); the kernels of the library
+    compiled at `Float32` and `Float64`; the instances of the float scalars.
+
+On the side:
+
+* `Kernel/OfFn.lean`, `Kernel/OfFn/`: `Tensor.ofFnK`, `Tensor.ofFn` as one launch of a per-element kernel that
+  the tactic `compile_ofFn` translates from the body of a lambda.
+* `Kernel/Relation/`: index maps given with their transpose (`Rel`) and as expressions (`AccessPattern`), for
+  the reverse mode of NumLeanAD.
+* `Kernel/TuningFiles.lean`: how the tuning table of a backend is chosen when the library is built.
+
+## Which tuning is which
+
+* `Kernel/TuningFiles.lean`: for any backend, how its table is chosen at build time (the setting
+  `NUMLEAN_TUNING`, the built file, `Tuning.readBuilt`). It has no table of its own.
+* `Kernel/Host/Tuning.lean`: the table of the host (`Host.Tuning.Tables`): from which size a call runs a
+  compiled kernel instead of NumLean's loop, and on how many threads.
+* `Kernel/Ops/DeviceTune.lean`: `DeviceTune`, the numbers of groups, lanes and tiles of the operations for a
+  device backend. The host does not read it.
+
+## Host and device
+
+The host is the backend of this repository. It runs a kernel as C compiled into the module that tags it
+(`Kernel/Host/`), and its launches do not go through a class: the instance `TensorRingOps` of `Float32` and
+`Float64` is the dispatch `Host.tensorRingOpsAuto32`, `Host.tensorRingOpsAuto64` between NumLean's loops and the
+compiled operations. The
+kernels and operations written for it take consecutive memory in order: the `…ByChunks` operations of `Ops/`,
+the tiles of `Lib/Gemm/TileC.lean`, the strips of `Complex/Lib/Strip.lean`.
+
+The following exist for a device backend, which is outside this repository:
+
+* the class `KernelOps` (`Run/Launch.lean`). Its one instance here is the interpreter `instKernelOpsDefault`,
+  which runs the semantics; a device backend supplies an instance, and every launch `Kernel.run` goes through it;
+* `Kernel.toOpenCL` and the device lowering `Kernel.lowerDevice` (`Kernel/Codegen/`);
+* the `…ByLanes` and `…ByBlocks` operations of `Ops/` (`Ops.sumByLanes`, `Ops.gemvNewByLanes`,
+  `Ops.gemmNewByBlocks`), the structure `tensorRingOpsByLanes` that is made of them, and `DeviceTune`;
+* in `Complex/`, the operations by lanes and by tiles (`Complex/Ops/Lanes.lean`, `Complex/Ops/GemmTiled.lean`,
+  `Complex/Ops/GemmFused.lean`) and the structure `Cx.tensorRingOpsLanes`.
+
+The host is specified with operations of `Ops/` as well: the compiled structure is proved equal to
+`Host.tensorRingOpsSpec` (`Kernel/Host/Ring.lean`), which takes the reductions by chunks and the plain matrix
+product `Ops.gemmNew`, not the device forms above.
+
+To follow one operation from the instance down to the C, read the trace in `Kernel/Host.lean`.
 -/

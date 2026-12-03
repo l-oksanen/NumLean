@@ -8,15 +8,15 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.Cached
 
 /-!
-# Element-wise maps of tensors by the kernel of their tree
+# Element-wise maps by the kernel of their tree: `map`, `zip`, `mapAll`, `zipAll`
 
-**Through layouts of any rank** (what `TensorKernelOps` takes):
+**Through layouts of any rank** (the arguments of `TensorKernelOps.tensorMap` and `tensorZip`):
 
 * `map k params xs xmap hx`: **`xs[xmap t] := k(xs[xmap t])`**, the other entries unchanged: one launch in place of
   `MapExpr.mapN k` (`Lib/MapLayout.lean`) over the normalised axes of the layout (`Layout.grid1`, `Layout.ints0`:
   a contiguous layout of any rank is one axis);
 * `zip k params xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place of
-  `MapExpr.mapN k` over the normalised axes of the two layouts (`Layout.grid2`, `Layout.ints2`, `Ops/Update.lean`).
+  `MapExpr.mapN k` over the normalised axes of the two layouts (`Layout.grid2`, `Layout.ints2`, `Run/Layout.lean`).
 
 Both hand the backend the kernel object of `MapExpr.mapFamCached k` (a table of the kernels of up to four axes),
 and are inlined: at a call site where the tree is a constant, the table is a closed term, built once, so a backend
@@ -39,9 +39,11 @@ so **`f` of them when `IsMap₁ k params f`** (`IsMap₂`): the result `TensorKe
 (`Ops.Lemmas.toVector_mapAll`, `toVector_zipAll`).
 
 Proof obligation kept here: `Lemmas.zip_posX_inj` (the launch of `zip` is independent: an injective destination
-layout). The proofs the other launches take are `MapExpr.Lemmas.elemKernel_inPlace` (`Lib/MapLemmas.lean`),
-`MapExpr.Lemmas.mapN_independent`, `mapN_inPlace` (`Lib/MapLayoutLemmas.lean`) and
-`Layout.Lemmas.posN_ints0_inj` (`Lib/Update/LayoutLemmas.lean`).
+layout).
+
+Compiled counterpart: `Host.mapRunFn₁`, `Host.mapRunFn₂` for `map`, `zip` and `Host.mapAll`, `Host.zipAll` for
+`mapAll`, `zipAll` (`Host/Ops/Map.lean`), joined by `Host.Lemmas.toVector_mapRunFn₁`, `toVector_mapRunFn₂` (the
+law that `Ops.Lemmas.toVector_map`, `toVector_zip` state) and `Host.Lemmas.mapAll_eq`, `zipAll_eq`.
 -/
 
 @[expose] public section

@@ -10,7 +10,7 @@ public import NumLean.Kernel.Lib.GemmLemmas
 
 `gemmTiledT` is the launch of `gemmTiled` as a function on tensors: `A : R^[I, K]`, `B : R^[K, J]`, the result in
 `R^[I * J]` (row-major), over a grid of `⌈I / ts⌉ x ⌈J / ts⌉` groups. It goes through `Kernel.run`, with the proof
-that the launch is independent (`Gemm.Lemmas.independent`): on device tensors it is one launch of the kernel.
+that the launch is independent (`Gemm.Lemmas.tiled_independent`): on device tensors it is one launch of the kernel.
 
 * `getElem_gemmTiledT`: **in every model**, the entry `(i, j)` of the result is `Gemm.entry … i j K`: the terms
   `A[i, k] * B[k, j]` added in the order of `k`, from `0`, each by one fused multiply-add. On the floats this fixes
@@ -41,7 +41,7 @@ theorem lt_grid {n b i : Nat} (hb : 0 < b) (hi : i < n) : i < (n + b - 1) / b * 
 /-- The tiled product on tensors: one launch of `gemmTiled` over the grid that covers the product, into `zero`. -/
 def gemmTiledT (ts : Nat) {I J K : Nat} (A : R^[I, K]) (B : R^[K, J]) (zero : R^[I * J]) : R^[I * J] :=
   (gemmTiled ts).run ((I : Int), ((J : Int), ((K : Int), ()))) (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ()))
-    [(I + ts - 1) / ts, (J + ts - 1) / ts] zero (Gemm.Lemmas.independent ts I J K _ _ _ _ _)
+    [(I + ts - 1) / ts, (J + ts - 1) / ts] zero (Gemm.Lemmas.tiled_independent ts I J K _ _ _ _ _)
 
 /-- **The entries of the tiled product, in every model**: the fold of the `K` terms in the order of `k`. -/
 theorem getElem_gemmTiledT (ts : Nat) (hts : 0 < ts) {I J K : Nat} (A : R^[I, K]) (B : R^[K, J]) (zero : R^[I * J])
@@ -49,7 +49,7 @@ theorem getElem_gemmTiledT (ts : Nat) (hts : 0 < ts) {I J K : Nat} (A : R^[I, K]
     (gemmTiledT ts A B zero)[(⟨i.val * J + j.val, h⟩ : Fin (I * J))]
       = Gemm.entry (AnyBuf.ofTensor A).view (AnyBuf.ofTensor B).view J K i.val j.val K :=
   Kernel.Lemmas.getElem_run_of_store _ _ _ _ _ _ _ _ h
-    (Gemm.Lemmas.store_mem ts I J K _ _ _ _ i.val j.val i.isLt j.isLt (lt_grid hts i.isLt) (lt_grid hts j.isLt))
+    (Gemm.Lemmas.tiled_store_mem ts I J K _ _ _ _ i.val j.val i.isLt j.isLt (lt_grid hts i.isLt) (lt_grid hts j.isLt))
 
 end
 

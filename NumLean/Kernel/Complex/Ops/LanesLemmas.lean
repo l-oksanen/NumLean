@@ -11,25 +11,25 @@ The theorems about the operations of `Complex/Ops/Lanes.lean`. They are proved i
 
 **In every model** (namespace `Ops.Lemmas`):
 
-* `getElem_csumPartialsByLanes`, `getElem_cdotPartialsByLanes`: the entry `g` of the first launch of a reduction is the
-  halving tree over the lanes of the group `g`; `Cx.Lemmas.getElem_sumPairs`: the second launch;
-* `csumByLanes_eq_reduceL`, `cdotByLanes_eq_reduceL`: **the reductions are `Cx.reduceL`** (the launches on pairs: one for one
-  group, else two, `Cx.reduce2`) over the
-  lanes of the pairs the layouts select;
-* `getElem_cgemvNewByLanesPairs`, `getElem_cgemvNewByLanesPairs_row`: **the entry of the fresh product for the row `i`** is `alpha`
-  times the tree over the lanes of the row (`cgemvRowL`);
+* `getElem_csumPartialsByLanes`, `getElem_cdotPartialsByLanes`: the entry `g` of the first launch of a reduction
+  is the halving tree over the lanes of the group `g`; `Cx.Lemmas.getElem_sumPairs`: the second launch;
+* `csumByLanes_eq_reduceL`, `cdotByLanes_eq_reduceL`: **the reductions are `Cx.reduceL`** (the launches on pairs:
+  one for one group, else two, `Cx.reduce2`) over the lanes of the pairs the layouts select;
+* `getElem_cgemvNewByLanesPairs`, `getElem_cgemvNewByLanesPairs_row`: the entry of the fresh product for the row
+  `i` is `alpha` times the tree over the lanes of the row (`cgemvRowL`);
 * `Cx.Lemmas.getElem_pairs_runNew`: the pairs of a launch into a fresh flat output whose groups store one pair
   each.
 
 **The rounding bounds** (namespace `Ops.Lemmas`; for `[LawfulRoundingROps R] [LawfulRoundingRCOps K]
 [ComplexPairArith R K]` and `AddZeroExact R`), each with the statement of the field of
-`LawfulRoundingComplexTensorRingOps`: `csumByLanes_error_le`, `cdotByLanes_error_le` (for every number of groups `G > 0`),
-`cgemvNewByLanes_error_le`, `cgemvByLanes_error_le`; `cgemvRowL_approx`: a row approximates the sum of its products within the
-bound of a sum of `N` complex products.
+`LawfulRoundingComplexTensorRingOps`: `csumByLanes_error_le`, `cdotByLanes_error_le` (for every number of groups
+`G > 0`), `cgemvNewByLanes_error_le`, `cgemvByLanes_error_le`; `cgemvRowL_approx`: a row approximates the sum of
+its products within the bound of a sum of `N` complex products.
 
 **Over `ℂ`** (namespace `Ops.Internal`, `Complex/Internal/TensorRingOpsLanes.lean`, listed in
-`Complex/TensorRingOpsLemmas.lean`): `csumByLanes_eq_tensorSum`, `cdotByLanes_eq_tensorDot`, `cgemvNewByLanes_eq_tensorGemvNew`,
-`cgemvByLanes_eq_tensorGemv`: the operations are NumLean's `TensorRingOps` methods.
+`Complex/TensorRingOpsLemmas.lean`): `csumByLanes_eq_tensorSum`, `cdotByLanes_eq_tensorDot`,
+`cgemvNewByLanes_eq_tensorGemvNew`, `cgemvByLanes_eq_tensorGemv`: the operations are NumLean's `TensorRingOps`
+methods.
 -/
 
 @[expose] public section

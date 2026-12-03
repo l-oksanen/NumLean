@@ -11,44 +11,48 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.Launch
 
 /-!
-# `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank
+# The matrix product by register-blocked tiles, for a device: `gemmNewByBlocks`, `gemmByBlocks`
 
-* `gemmNewByBlocks alpha A amap B bmap tune`: the arguments of NumLean's `tensorGemmNew` (without the conjugation flags,
-  which change nothing on a real scalar): the batched product `alpha * A[b] B[b]` of two operands given by layouts
-  over `bs x (is x ks)` and `bs x (ks x js)`, the four groups of axes being shapes of **any rank**, into a fresh
-  row-major tensor over `bs x (is x js)`. **One launch of the register-blocked product of a batch** (`gemmRegB`,
-  `Lib/Gemm/RegB.lean`) on a grid of `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups, `alpha` in the kernel; an operand whose
-  layout is row-major from position `0` (`Layout.plain`, a walk over the strides that builds no list) is passed as
-  it is, another one is gathered first (`operandD`, one more launch);
-* `gemmByBlocks alpha beta A amap B bmap C cmap hc tune`: the arguments of `tensorGemm`: the fresh product, then one launch
-  that puts it into `C` through `cmap` (`scatterOpt`): overwriting for `beta = none`, `β * C + product` (fused, in
-  place) for `beta = some β`;
-* `scalAll a y`: `y := a * y`, every entry, in place.
+The driver of the matrix product on a device. It computes the same tensor as the plain product `Ops.gemmNew`,
+`Ops.gemm` (`Ops/Gemm.lean`) in every model, for every tile and every kind of loads
+(`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`). The device structure `tensorRingOpsByLanes`
+(`Ring/TensorRingOps.lean`) has the two as its methods.
 
-The tile of the launch is chosen by the size and the scalar (`gemmTileD`, `tune`: the device tuning, `DeviceTune`),
-among constant kernels (`gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16`, the variants `…e` with the
-element-by-element loads and `…x` with the exact loads; `gemmPipe128`, `gemmPipe64`): the driver of a device keeps
-the compiled code per kernel object, so a launch uses the same object every time. Of the loads of a tile
-(`gemmPickD`, `gemmPickPD`):
+* `gemmNewByBlocks alpha A amap B bmap tune`: the batched product `alpha * A[b] B[b]` of two operands given by
+  layouts over `bs x (is x ks)` and `bs x (ks x js)`, the four groups of axes shapes of any rank, into a fresh
+  row-major tensor over `bs x (is x js)`. **One launch** of a register-blocked kernel on a grid of
+  `bs.numel * ⌈I / b⌉ x ⌈J / b⌉` groups of blocks of `b x b`, `alpha` in the kernel. An operand whose layout is
+  row-major from position `0` (`Layout.plain`) is passed as it is; another one is gathered first (`operandD`, one
+  more launch).
+* `gemmByBlocks alpha beta A amap B bmap C cmap hc tune`: that product, then one launch that puts it into `C`
+  through `cmap` (`scatterOpt`, `Ops/Update.lean`).
 
-* **the exact loads** when every tile of every group is inside its matrices (`Gemm.ExactOK`: `I`, `J` and `K`
-  multiples of the block and of the depth of a tile): the text has vector loads without any condition. For blocks
-  of `128` and `64` the kernel is then **the pipelined product** `gemmPipe` (two pairs of shared tiles, one barrier
-  per tile, the next tile loaded while the terms of this one are added; on the RTX 5070 Ti `Float32`: `4096³`
-  4.47 against 4.95 ms for `gemmRegB` with the exact loads, `512³` with `64²` blocks 22.6 against 27.2 µs); for blocks of `32` and
-  `16` it is `gemmRegB … false true` (`…x`);
-* else the aligned loads (`al = true`) when `K` and `J` are multiples of `4`;
-* else the loads element by element at the edges.
+From the kernel to the operation:
 
-The host runs the same operations by tiles of its own (`Host/Ops/Gemm.lean`, `Host.Lemmas.gemmNewByTiles_eq`).
+* The kernels are constants, because the driver of a device keeps the compiled code per kernel object:
+  `gemmRegB128`, `gemmRegB64`, `gemmRegB32`, `gemmRegB16` (`gemmRegB`, `Lib/Gemm/RegB.lean`, with aligned vector
+  loads), their variants `…e` (loads element by element at the edges) and `…x` (exact loads), and the pipelined
+  `gemmPipe128`, `gemmPipe64` (`gemmPipe`, `Lib/Gemm/Pipe.lean`).
+* The tile `GemmTileD` (`128`, `64`, `32` or `16`) is chosen by `gemmTileD` from the size of the product and
+  the device tuning `tune : DeviceTune` (`Ops/DeviceTune.lean`).
+* The loads of the tile are chosen by `gemmPickD`, `gemmPickPD`:
+  * the exact loads when every tile of every group is inside its matrices (`Gemm.ExactOK`: `I`, `J` and `K`
+    multiples of the block and of the depth of a tile): vector loads without any condition. For blocks of `128`
+    and `64` the kernel is then the pipelined product, for blocks of `32` and `16` the variant `…x`;
+  * else the aligned loads when `K` and `J` are multiples of `4`;
+  * else the loads element by element at the edges.
+* The launch is `gemmLaunchD` (`gemmLaunchPD` for a pipelined kernel), into a fresh output that the launch
+  stores entirely (`gemmCoversD`); `gemmRunD` is the launch of a tile on its grid.
+
+Why these tiles and loads: `ai/notes/kernel_device_parity.md`.
 
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry of `gemmNewByBlocks` is
-`alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model; over `ℝ`
-`gemmNewByBlocks` and `gemmByBlocks` are NumLean's `tensorGemmNew` and `tensorGemm`.
+`alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model
+(`Ops.Lemmas.getElem_gemmNewByBlocks`); over `ℝ` the two are NumLean's `tensorGemmNew` and `tensorGemm`. No proof
+obligation is kept here.
 
-No proof obligation is kept here. The proofs the launches take are `Gemm.Lemmas.regB_independent`
-(`Lib/Gemm/RegBLemmas.lean`), `Gemm.Lemmas.pipe_independent` (`Lib/Gemm/PipeLemmas.lean`), `Update.Lemmas.scalS_independent` and `Update.Lemmas.scalS_inPlace`
-(`Lib/UpdateLemmas.lean`).
+No compiled counterpart on the host: a device backend runs it. The host compiles tiles of its own
+(`Host.gemmNewByTiles`, `Host/Ops/Gemm.lean`).
 -/
 
 @[expose] public section
@@ -57,7 +61,7 @@ namespace NumLean.KernelLang.Ops
 
 open NumLean.Tensor
 
-/-! ### The tiles -/
+/-! ### The kernels and the tiles -/
 
 /-- `gemmRegB` with blocks of `128 x 128`, `8 x 8` entries per work item, steps of `16` in `k`, vectors of `4`,
 aligned loads (for `K` and `J` multiples of `4`). -/
@@ -81,8 +85,8 @@ def gemmRegB32 : Kernel := gemmRegB 16 16 1 1 8 2 true
 def gemmRegB32e : Kernel := gemmRegB 16 16 1 1 8 2 false
 /-- `gemmRegB32` with the exact loads. -/
 def gemmRegB32x : Kernel := gemmRegB 16 16 1 1 8 2 false true
-/-- `gemmRegB` with blocks of `16 x 16`, one entry per work item, steps of `16` in `k`, no vectors: the shape of
-the hand-written tiled product (with vectors of `1` the aligned loads change nothing, so there is one kernel). -/
+/-- `gemmRegB` with blocks of `16 x 16`, one entry per work item, steps of `16` in `k`, no vectors (with vectors
+of `1` the aligned loads change nothing, so there is one kernel). -/
 def gemmRegB16 : Kernel := gemmRegB 16 16 1 1 16 1 false
 /-- `gemmRegB16` with the exact loads. -/
 def gemmRegB16x : Kernel := gemmRegB 16 16 1 1 16 1 false true
@@ -106,17 +110,11 @@ def GemmTileD.size : GemmTileD → Nat
   | .t32 => 32
   | .t16 => 16
 
-/-- **The tile of a product of `nb` matrices of `I x J`** (`tune`: the device tuning, `DeviceTune`), measured on
-the RTX 5070 Ti (70 compute units; `lake exe ringBenchmark --gemm-tiles` in NumLeanOpenCL,
-`ai/notes/kernel_device_parity.md`). With `G b = ⌈I / b⌉ ⌈J / b⌉ nb` the number of groups of blocks of `b x b`: for a
-scalar of 4 bytes **the largest block that leaves at least `64` groups** (square `Float32`: `16` at `64` and `128`,
-`32` at `256`, `64` at `512`, `128` from `1024`, each the fastest of the four there); for a scalar of 8 bytes, which
-the device multiplies at a small fraction of the rate, blocks of `16`, and of `32` from `4096` groups of them
-(`2048²`: 1 to 2 % faster).
-
-The rule reads the device tuning `tune`: the largest block of at most `tune.gemmMaxTile` with at least
-`tune.gemmMinGroups` groups, else `16`. The defaults (`64`, `128`) are the rule of a 4-byte scalar above;
-`DeviceTune.f64` (`4096`, `32`) that of an 8-byte scalar. Every tile is lawful. -/
+/-- **The tile of a product of `nb` matrices of `I x J`**, by the device tuning `tune` (`DeviceTune`). With
+`G b = ⌈I / b⌉ ⌈J / b⌉ nb` the number of groups of blocks of `b x b`: the largest block of at most
+`tune.gemmMaxTile` that leaves at least `tune.gemmMinGroups` groups, else `16`. A device needs enough groups to
+be busy, and a scalar of 8 bytes wants smaller blocks (`DeviceTune.f64`); the measurements are in
+`ai/notes/kernel_device_parity.md`. Every tile is lawful. -/
 def gemmTileD (I J nb : Nat) (tune : DeviceTune) : GemmTileD :=
   let G (b : Nat) : Nat := (I + b - 1) / b * ((J + b - 1) / b) * nb
   if 128 ≤ tune.gemmMaxTile ∧ tune.gemmMinGroups ≤ G 128 then .t128
@@ -252,7 +250,7 @@ def gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K
 
 end
 
-/-! ### The operands -/
+/-! ### The operands and the two operations -/
 
 section
 
@@ -267,10 +265,10 @@ def operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout 
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- **The batched product through layouts of any rank as one launch**, into a fresh row-major tensor: what
-NumLean's `tensorGemmNew` takes. One launch of `gemmRegB` for every batch size (with the tile of `gemmTileD`;
-`tune`: the device tuning, `DeviceTune`), `alpha` in the kernel, an operand gathered only when its layout is not
-plain. Its entries do not depend on the tile (`Ops.Lemmas.getElem_gemmNewByBlocks`). -/
+/-- **The batched product through layouts of any rank by register-blocked tiles**, into a fresh row-major
+tensor: the arguments of `Ops.gemmNew` and the device tuning `tune`. One launch for every batch size (the tile:
+`gemmTileD`), `alpha` in the kernel, an operand gathered only when its layout is not plain. The same tensor as
+`Ops.gemmNew` for every tile (`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`). -/
 def gemmNewByBlocks {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     R^[(bs.prod (is.prod js)).numel] :=
@@ -281,9 +279,10 @@ def gemmNewByBlocks {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod
     gemmRunD t false is.numel js.numel ks.numel bs.numel (fun h => absurd h Bool.false_ne_true) alpha
       (operandD A amap) (operandD B bmap) _
 
-/-- **The batched product into a destination layout**: what NumLean's `tensorGemm` takes. The fresh product by
-one launch (`gemmNewByBlocks`), then one launch that puts it into `C` through `cmap` (`scatterOpt`): overwriting for
-`beta = none` (`C` is not read), `β * C + product` (fused, in place) for `beta = some β`. -/
+/-- **The batched product into a destination layout, by register-blocked tiles**: the arguments of `Ops.gemm`
+and the device tuning. The fresh product by one launch (`gemmNewByBlocks`), then one launch that puts it into `C`
+through `cmap` (`scatterOpt`): overwriting for `beta = none` (`C` is not read), `β * C + product` (fused, in
+place) for `beta = some β`. The same tensor as `Ops.gemm` (`Ops.Lemmas.gemmByBlocks_eq_gemm`). -/
 def gemmByBlocks {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : R^[cn])
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) : R^[cn] :=

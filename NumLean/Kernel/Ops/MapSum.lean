@@ -5,7 +5,7 @@ public import NumLean.Kernel.Ops.MapReduce
 public import NumLean.Kernel.Ops.Reduce
 
 /-!
-# The sum of an element-wise map on a device: the tree at the loads of the lanes
+# The sum of an element-wise map by lanes: `mapSumByLanes`
 
 * `mapSumPartials G k params xs xmap`: **the partial sums of the tree `k` at the entries of a layout over `G`
   groups of `256` lanes, into a fresh output**: one launch of `MapExpr.sumLanesN k 8` on the normalised axes of
@@ -19,8 +19,9 @@ without the fresh tensor of the gather. A device that computes `tensorMapSum` as
 (NumLeanOpenCL) runs this, with the same value.
 
 The kernel object is the one of a table built once (`MapExpr.sumLanesFamCached`). The theorems are in
-`Ops/MapSumLemmas.lean`, proved in `Ops/Internal/MapSum.lean`. No theorem is kept here: the proof the launch takes is
-`MapExpr.Lemmas.sumLanesN_independent`.
+`Ops/MapSumLemmas.lean`, proved in `Ops/Internal/MapSum.lean`. There are no theorems here.
+
+No compiled counterpart on the host: a device backend runs it.
 -/
 
 @[expose] public section

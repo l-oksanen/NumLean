@@ -22,11 +22,9 @@ Each takes the proof that the store kernel is independent (and may store into th
 propositions of its kernel follow (`StoreKernel.Lemmas.independent_toKernel`, `inPlace_toKernel`). Nothing is
 checked when it runs.
 
-**The kernel object.** `k.toKernel` is a new kernel object at every call, and a backend keeps what it knows about
-a kernel by the object. Every launch takes, last, an optional object `K` with the proof `hK` that it is
-`k.toKernel` (by default `k.toKernel` itself and `rfl`): a constant `k.built`, or an entry of the table of a family
-(`updN.built op r`), for which the proof is found by `rfl`. Logically the launch is that of `k.toKernel`
-(`Kernel.built`); its compiled code launches the object `K` and builds no kernel.
+Every launch takes, last, an optional kernel object `K` built once, with the proof `hK` that it is `k.toKernel`
+(by default `k.toKernel` and `rfl`), which the compiled code launches without building a kernel: see
+`Kernel.built` (`Run/Launch.lean`).
 
 The theorems are in `Run/StoreKernel/RunLemmas.lean`.
 -/

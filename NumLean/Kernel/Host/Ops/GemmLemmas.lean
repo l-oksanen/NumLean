@@ -10,7 +10,7 @@ public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.UpdateLemmas
 
 /-!
-# The fast matrix product on the host: it is `Ops.gemmNew`
+# The matrix product of the host, by tiles: it is the plain product `Ops.gemmNew`
 
 The theorems about `Host/Ops/Gemm.lean`. The one to use:
 

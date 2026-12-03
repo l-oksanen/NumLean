@@ -11,16 +11,18 @@ public import NumLean.Rounding.Internal.Host
 The laws of any dispatch (`tensorRingOpsDispatch_self`, `leafSplit_eq`, `lawfulRoundingTensorRingOpsDispatch`)
 are in `Host/DispatchLemmas.lean`.
 
-* `Host.Lemmas.tensorRingOpsAuto_eq`: the dispatch over the compiled kernels is the dispatch over the model,
+* `Host.Lemmas.tensorRingOpsAuto_eq`: the dispatch over the compiled kernels is the dispatch over the
+  specification `Host.tensorRingOpsSpec` (`Host.tensorRingOpsAutoSpec`),
   through any instance of `KernelOps R`; `tensorRingOpsAuto32_eq`, `tensorRingOpsAuto64_eq`;
 * `Host.Lemmas.tensorRingOpsAutoSpec_real_eq`: **over `ℝ` the dispatch is every lawful `TensorRingOps`** whose
   storage has the generic instance lawful (the two branches are then the same function);
   `tensorRingOpsDispatch_real_eq` is the form for any two branches that are lawful;
 * `Host.Lemmas.lawfulRoundingTensorRingOpsAutoSpec`, `lawfulRoundingTensorRingOpsAuto`: the rounding laws of
-  the dispatch over the model and over the compiled kernels, for a real scalar with `LawfulRoundingROps` where
-  adding a zero is exact;
+  the dispatch over the specification and over the compiled kernels, for a real scalar with `LawfulRoundingROps`
+  where adding a zero is exact;
 * **`Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`, `lawfulRoundingTensorRingOpsAuto64`**: the rounding laws of
-  `Host.tensorRingOpsAuto32` and `Host.tensorRingOpsAuto64`, for any decisions for the measured thresholds in particular.
+  `Host.tensorRingOpsAuto32` and `Host.tensorRingOpsAuto64`: they hold for any decisions, so for the thresholds
+  of every tuning table.
 -/
 
 @[expose] public section
@@ -34,7 +36,7 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The size-aware tensor algebra over the compiled kernels is the one over the model**, for any decisions and
+/-- **The size-aware tensor algebra over the compiled kernels is the one over the specification**, for any decisions and
 codes and through any instance of `KernelOps R`. -/
 theorem tensorRingOpsAuto_eq [KernelOps R] [Direct R] (ch : Choice) (K : RealCodes R) :
     (tensorRingOpsAuto ch K : TensorRingOps Rs R) = tensorRingOpsAutoSpec ch := by
@@ -43,7 +45,7 @@ theorem tensorRingOpsAuto_eq [KernelOps R] [Direct R] (ch : Choice) (K : RealCod
 
 variable [ToReal R] [LawfulRoundingROps R]
 
-/-- **The rounding laws of the size-aware tensor algebra over the model**, for any decisions, for a real scalar
+/-- **The rounding laws of the size-aware tensor algebra over the specification**, for any decisions, for a real scalar
 with `LawfulRoundingROps` where adding a zero is exact. -/
 theorem lawfulRoundingTensorRingOpsAutoSpec [KernelOps R] (h0 : AddZeroExact R) (ch : Choice) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsAutoSpec ch) :=
@@ -61,12 +63,14 @@ theorem lawfulRoundingTensorRingOpsAuto [Direct R] (h0 : AddZeroExact R) (ch : C
 
 end
 
-/-- **`Host.tensorRingOpsAuto32` is the dispatch over the model on `Float32`**, for every `KernelOps Float32`. -/
+/-- **`Host.tensorRingOpsAuto32` is the dispatch over the specification on `Float32`**, for every `KernelOps Float32`.
+-/
 theorem tensorRingOpsAuto32_eq (ops : KernelOps Float32) :
     tensorRingOpsAuto32 = @tensorRingOpsAutoSpec Float32 (Buffer Float32) _ _ _ _ _ ops choice32 :=
   tensorRingOpsAuto_eq choice32 realCodes32
 
-/-- **`Host.tensorRingOpsAuto64` is the dispatch over the model on `Float64`**, for every `KernelOps Float64`. -/
+/-- **`Host.tensorRingOpsAuto64` is the dispatch over the specification on `Float64`**, for every `KernelOps Float64`.
+-/
 theorem tensorRingOpsAuto64_eq (ops : KernelOps Float64) :
     tensorRingOpsAuto64 = @tensorRingOpsAutoSpec Float64 (Buffer Float64) _ _ _ _ _ ops choice64 :=
   tensorRingOpsAuto_eq choice64 realCodes64
@@ -78,7 +82,7 @@ variable {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ 
 
 /-- **Over `ℝ` a dispatch between two lawful structures is every lawful `TensorRingOps`**: a lawful structure is
 determined by its laws, so the two branches are the same function. Here the branch for the big problems is the
-model. -/
+specification `Host.tensorRingOpsSpec`. -/
 theorem tensorRingOpsDispatch_real_eq (ch : Choice) (small : TensorRingOps Rs ℝ)
     (hs : @LawfulTensorRingOps Rs ℝ _ _ _ _ small) [inst : TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
     tensorRingOpsDispatch ch small tensorRingOpsSpec = inst := by

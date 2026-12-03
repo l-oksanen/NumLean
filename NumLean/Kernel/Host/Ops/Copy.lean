@@ -17,10 +17,10 @@ the same result. Here:
 * `Host.copySliceAuto F thr`: **the dispatch of `copySlice`**: NumLean's loop (`ArrayType.copySlice`: one `memcpy`
   when both layouts are contiguous, a strided walk otherwise) below `thr` entries
   and when the normalised axes of the two layouts are one axis (NumLean's `memcpy` or strided loop is as fast or
-  faster); the compiled launch otherwise;
+  faster); the compiled launch otherwise.
 
 The structures `TensorType (Buffer R)` that use it are in `Host/CopyAuto.lean`; the theorems (the launch is
-`Ops.copySlice`, the dispatch is NumLean's loop) are in `Host/Ops/UpdateLemmas.lean`. There are no theorems here.
+`Ops.copySlice`, the dispatch is NumLean's loop) are in `Host/Ops/CopyLemmas.lean`. There are no theorems here.
 -/
 
 @[expose] public section
@@ -42,7 +42,7 @@ once. -/
 
 /-- **The `copySlice` of the host**: NumLean's loop below `thr` entries and when the
 normalised axes of the two layouts are one axis (two contiguous layouts: one `memcpy`; a strided vector: NumLean's
-strided loop is as fast); the compiled launch otherwise (a transpose, a block of a matrix: 2 to 8 times NumLean's
+strided loop is as fast); the compiled launch otherwise (a transpose, a block of a matrix: faster than NumLean's
 loop, `ai/notes/kernel_host_benchmarks.md`). `team`: the team word of a copy of that many entries (`Host.teamPer`);
 a copy that several threads would run takes the compiled launch on that team even for one axis. Equal to NumLean's
 loop (`Host.Lemmas.copySliceAuto_eq`). -/

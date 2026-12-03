@@ -9,9 +9,10 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 
 `Ops.update` and `Ops.scal` (`Ops/Update.lean`) name the grid and the integers of their launch by functions of the
 layouts, each of which normalises the axes. The bodies here are the same launch with the axes normalised once,
-and not at all for a shape of one axis of an extent other than `1` (`Run/Layout.lean`, "The numbers of a launch,
-computed once"). They replace the operations in compiled code (`Ops.Lemmas.update_eq_updateImpl`,
-`scal_eq_scalImpl`, `@[csimp]`, `Ops/Update.lean`).
+and not at all for a shape of one axis of an extent other than `1` (the helpers: `Run/Layout.lean`, "The numbers
+of a launch, computed once"). They replace the operations in compiled code (`Ops.Lemmas.update_eq_updateImpl`,
+`scal_eq_scalImpl`, `@[csimp]`, `Ops/Update.lean`), so `Ops.axpy`, `Ops.mul` and `Ops.copySlice`, which are
+`Ops.update`, run them too.
 
 * `Internal.updateImpl`, on the launch `Internal.updateWith` of a grid and a list of integers;
 * `Internal.scalImpl`, on `Internal.scalWith`;

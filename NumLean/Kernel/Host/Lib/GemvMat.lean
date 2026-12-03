@@ -29,9 +29,7 @@ the build without the wide vectors) are declared here, the first ones are the ke
 build for AVX-512 runs it with 512-bit registers. In the general loop the `16` entries of a block are apart, and
 from the build for AVX-512 the C compiler loads them with gather instructions (and, without AVX-512DQ, computes
 their 64-bit positions with emulated vector multiplications); the build without it loads them one by one with
-positions it adds up, which is faster: measured on a CPU with AVX-512 (`Float64`, the transpose of a
-`288 x 288` matrix), 43 us with the gathers and 34 us without; a strided sub-matrix of `1000 x 1000`, 617 us
-and 311 us.
+positions it adds up, which is faster (up to twice for a strided sub-matrix).
 
 There are no theorems.
 -/

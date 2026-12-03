@@ -4,7 +4,7 @@ public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Ops.Internal.UpdateImpl
 
 /-!
-# Updates in place through NumLean's layouts of any rank
+# Updates in place through layouts: `update`, `axpy`, `mul`, `copySlice`, `axpySelf`, `scal`, `scatterOp`
 
 Every operation here is one launch of a store kernel of `Lib/Update/Layout.lean` over the normalised axes of the
 shape (`Axes.normOf`: axes of extent 1 dropped, chained axes merged), in place in the destination.
@@ -24,17 +24,18 @@ shape (`Axes.normOf`: axes of extent 1 dropped, chained axes merged), in place i
   (the first for `none`, the second for `some β`); `scatterOptValue` is the value a destination gets.
 
 Each definition is the plain launch: its grid and its integers are functions of the layouts (`Layout.grid2`,
-`Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update` and `scal` are
-replaced by bodies that normalise the axes once (`Internal.updateImpl`, `Internal.scalImpl`,
-`Ops/Internal/UpdateImpl.lean`).
-
-On the host the compiled operations are `Host.Ops.update`, `axpy`, `scal`, `mul`, `scatterOp`, … (`Host/Ops.lean`),
-`Host.Ops.axpySelf` (`Host/Ops/AxpySelf.lean`) and `Host.Ops.copySlice` (`Host/Ops/Update.lean`), each equal to the
-operation here (`Host/OpsLemmas.lean`).
+`Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update` and `scal` (and so
+`axpy`, `mul`, `copySlice`) are replaced by bodies that normalise the axes once (`Internal.updateImpl`,
+`Internal.scalImpl`, `Ops/Internal/UpdateImpl.lean`).
 
 The theorems are in `Ops/UpdateLemmas.lean`, proved in `Ops/Internal/Update.lean`: every entry of each result in
 every model, and over `ℝ` the equalities with the methods of the classes. Proof obligations kept here: the
 `@[csimp]` equations `Lemmas.update_eq_updateImpl` and `Lemmas.scal_eq_scalImpl`.
+
+Compiled counterpart: `Host.Ops.update`, `axpy`, `mul`, `scal`, `scalAll`, `scatterOp`, `scatterSet`,
+`scatterXpby`, `scatterOpt` (`Host/Ops.lean`; `Host.Ops.Lemmas.update_eq`, `axpy_eq`, …, `Host/OpsLemmas.lean`),
+`Host.Ops.axpySelf` (`Host/Ops/AxpySelf.lean`; `Host.Ops.Lemmas.axpySelf_eq`) and `Host.Ops.copySlice`
+(`Host/Ops/Copy.lean`; `Host.Ops.Lemmas.copySlice_eq`).
 -/
 
 @[expose] public section
@@ -93,7 +94,7 @@ def axpySelf {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)
     (Update.Lemmas.axpySelfN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints2_y_inj srcMap dstMap hd))
     (Update.Lemmas.axpySelfN_inPlace _ a _ _ _ n (Layout.Lemmas.posN_ints2_disj srcMap dstMap h))
 
-/-! ## `scal` -/
+/-! ## `scal` and `scalAll`: an update of one tensor -/
 
 /-- **`xs[xmap t] := a * xs[xmap t]`**: what NumLean's `tensorScal` takes. One launch of `scalN`, the kernel with
 the one buffer `xs`, over the normalised axes of the layout. -/
@@ -108,13 +109,17 @@ def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.In
   funext q shape R Rs _ Rt _ _ _ _ n a xs xmap hx
   exact (Internal.scalImpl_eq a xs xmap hx).symm
 
-/-- `y := a * y`, every entry, in place: one launch of `scalS`. -/
+/-- `y := a * y`, every entry of a tensor, in place: one launch of `scalS`. The products by chunks scale their
+fresh result with it (`gemvNewByChunks`). -/
 def scalAll {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] [KernelOps R] {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
   scalS.runInPlace (K := scalS.built) (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
     (Update.Lemmas.scalS_independent a 0 1 (by decide) _ m m) (Update.Lemmas.scalS_inPlace a 0 1 _ m m)
 
-/-! ## Updates from a row-major operand -/
+/-! ## Updates from a row-major operand: `scatterOp`
+
+The result of a product is a fresh row-major tensor over the shape of its destination. These operations put it
+into the destination through its layout. -/
 
 /-- **An update of the entries of a destination layout from a row-major operand**, in place: one launch of
 `updN op r true` over the normalised axes of `cmap`, the operand read at the work item. -/
@@ -143,7 +148,8 @@ def scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn]) (
   | none => scatterSet P C cmap hc
   | some β => scatterXpby β P C cmap hc
 
-/-- The value a destination gets. -/
+/-- The value a destination of `scatterOpt beta` gets from the operand entry `p` and its old entry `c`: `p` for
+`none`, the fused `β * c + p` for `some β`. -/
 def scatterOptValue (beta : Option R) (p c : R) : R :=
   match beta with
   | none => p

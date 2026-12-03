@@ -4,7 +4,13 @@ public import Init.System.IO
 public meta import Lean.CoreM
 
 /-!
-# Tuning: tables that a backend fixes when NumLean is built
+# Tuning files: how the tuning table of a backend is chosen when NumLean is built
+
+The plumbing of tuning files, the same for every backend: what a backend declares about its table
+(`Tuning.Spec`), the cache directory of a user (`Tuning.cacheDir`), the built file that Lake writes and the
+library reads (`Tuning.builtFile`, `Tuning.readBuilt`), the tuner of a backend and its command line
+(`Tuning.Tuner`, `Tuning.main`). No table is defined here: the table of the host is in `Kernel/Host/Tuning.lean`,
+and the thresholds of a device backend are `DeviceTune` (`Kernel/Ops/DeviceTune.lean`).
 
 A backend that can run an operation in several ways (NumLean's loops or a compiled kernel on the host; work-group
 sizes, tiles or lanes on a device) chooses by **a tuning table**. A table is like a compiler flag: **it is chosen
@@ -21,8 +27,8 @@ library, with Lake rebuilding the library and every importer when it changes, is
 **Every backend tunes itself, per device.** The table of a backend is a type of its own (its keys and its variants
 are its own business). What it gives this file is a `Tuning.Spec`: its name, the version of its format, its
 default table, and how a table is read from text. A table is kept per **device**: a string that names the hardware
-the table was measured on (the model of the CPU for the host; the platform and the device of OpenCL, so that a GPU
-and an OpenCL driver that runs on the CPU have tables of their own).
+the table was measured on (the model of the CPU for the host; for a device backend, the platform and the device,
+so that two drivers on one machine have tables of their own).
 
 * **The setting of a backend `b`**, read by Lake when it builds (the `lakefile.lean` of the package of the backend):
   the environment variable `NUMLEAN_TUNING_<B>` (`B`: the name in capitals, `Tuning.envName`) when it is set, else

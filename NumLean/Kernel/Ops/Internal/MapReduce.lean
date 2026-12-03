@@ -9,11 +9,13 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 /-!
 # The reductions of an element-wise map: the proofs
 
-The proofs of the theorems about `Ops.gatherMap`, `Ops.mapMax` (`Ops/MapReduce.lean`), listed in
-`Ops/MapReduceLemmas.lean`:
+The proofs of the theorems about `Ops.gatherMap`, `Ops.mapMax`, `Ops.mapMaxSeg`, `Ops.mapMaxSeg2`
+(`Ops/MapReduce.lean`), listed in `Ops/MapReduceLemmas.lean`:
 
 * `getElem_gatherMap`: the entry `t` of the gather is the tree at the entry of the layout at `fromFin t`;
-* `mapMax_eq_foldl`: the fold is the left fold of `ROps.max` of the law of `TensorKernelOps.tensorMapMax`.
+* `mapMax_eq_foldl`: the fold is the left fold of `ROps.max` of the law of `TensorKernelOps.tensorMapMax`;
+* `mapMaxSeg_eq_foldl`, `mapMaxSeg2_eq_foldl`: the folds by segments are that fold when `ROps.max` is associative
+  (through `mfold`, the fold over a range of entries, and `mfold_append`, `mfold_segs`, `mfold_parts`).
 -/
 
 @[expose] public section

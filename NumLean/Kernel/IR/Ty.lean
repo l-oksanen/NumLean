@@ -12,7 +12,8 @@ What every tree of the language is indexed by.
   `Ty.denote R`, the values of a type in the model `R`. The language mentions no scalar type: `Ty.real` is a
   symbol that each model interprets, so one tree has a meaning at `ℝ`, at `Float32` and at `Float64`. `int` is the
   mathematical integers in every model; a backend chooses a machine width per launch (`Kernel/Machine/`).
-* `Env R Γ`: the values of the variables of a context `Γ`.
+  `Ty.width` is the number of scalars a value takes in a buffer.
+* `Env R Γ`: the values of the variables of a context `Γ` (`Env.ofFn`: from one value per position).
 * `Range.Itv`, `Range.InR`: an interval of integers and the values of a type inside it, for the range rule of a
   primitive.
 * `Var Γ τ`: a typed de Bruijn index into the context `Γ` (the innermost variable is `here`); `Var.inl`,
@@ -69,7 +70,9 @@ abbrev Ty.mat (m n : Nat) : Ty := .arr h(m, n)
   | .iarr s => SmallTensor Int s
 
 /-- The number of scalars of a value of the type in a buffer: the number of components of a small array, else
-`1`. -/
+`1`. `Ty.outWidth` (`IR/ElemKernel.lean`) is the same number for the element of an output, where only reals and
+small arrays of reals are stored. Neither is the width of the machine integers of a launch, which is `IntW`
+(`Kernel/Machine/Int.lean`). -/
 def Ty.width : Ty → Nat
   | .arr s => s.numel
   | .iarr s => s.numel

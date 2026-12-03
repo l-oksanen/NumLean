@@ -20,7 +20,9 @@ In the namespace `Cx.Lemmas`, about `Cx.toPairs`, `Cx.ofPairs`, `Cx.flatPairs` a
   `2 j + 1`;
 * `flatPairs_pair`: the pair read at `2 j`, `2 j + 1` of the flat storage is the pair of the entry `j`;
 * `getElem_ofFlatPairs`: the entry `j` of the complex tensor of a flat storage is `make f[2 j] f[2 j + 1]`;
-* `getElem_pairsOfFlat`: the entry `j` of a flat storage grouped in pairs is the pair `(f[2 j], f[2 j + 1])`.
+* `getElem_pairsOfFlat`: the entry `j` of a flat storage grouped in pairs is the pair `(f[2 j], f[2 j + 1])`;
+* `re_getElem`, `im_getElem`, `getElem_eq_get`: an entry of a tensor of pairs, and of a tensor of scalars, read
+  from the storage.
 -/
 
 @[expose] public section

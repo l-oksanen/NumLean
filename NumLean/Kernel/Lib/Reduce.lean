@@ -8,15 +8,52 @@ public import NumLean.Kernel.IR.Steps
 /-!
 # Reductions: the sum as a fixed tree, and lane programs
 
-`P = G L` **lanes**: `G` work-groups of `L = 2 ^ lg` work items. The lane `p = g L + v` adds the entries
-`p, p + P, p + 2 P, …` below `n` in this order, from `0` (in every step all lanes read one contiguous block of `P`
-entries). The `L` lane sums of a group go to shared memory and are added by the halving tree: for
-`s = L / 2, …, 1` the lane `v < s` adds the sum of the lane `v + s` to its own; the group stores the sum of the
-lane `0` at `part[g]`. What is added to what is fixed by `n`, `G` and `L`, so the result does not depend on the
-device.
+The kernels of the sum, of the dot product and of the matrix-vector product are in this file and in
+`Lib/Reduce/`. This docstring relates them; this file holds the simplest one, `sumLanes`, and what they share.
 
-* `sumLanes lg`: the entries are `x[i]`. A sum is two launches: the lanes over `G` groups, then `sumLanes` over one
-  group on the `G` partial sums (`Lib/Reduce/Run.lean`);
+## Lanes and the halving tree
+
+`P = G L` **lanes**: `G` work-groups of `L = 2 ^ lg` work items. The lane `p = g L + v` adds the entries
+`p, p + P, p + 2 P, …` below `n` in this order, from `0`. The `L` lane sums of a group go to shared memory and are
+added by the halving tree: for `s = L / 2, …, 1` the lane `v < s` adds the sum of the lane `v + s` to its own; the
+group stores the sum of the lane `0` at `part[g]`. What is added to what is fixed by `n`, `G` and `L`, so the
+result does not depend on the backend that runs the kernel.
+
+A dot product adds each product by one fused multiply-add; a matrix-vector product has a group per row, whose
+lanes run over the columns.
+
+## The kernels
+
+Two orders of the loops (for a sum and a dot product they add in different orders, and differ in the last bits
+on floats): **lanes that
+walk the whole array with the stride `P`** (a device: every step reads one contiguous block of `P` entries), and
+**lanes over consecutive memory** (the host: one loop over the blocks of `L` entries, `Lib/Reduce/Chunk.lean`).
+
+| kernels | file | what distinguishes it | launched by | runs on |
+|---|---|---|---|---|
+| `sumLanes lg`, `sumLanes8` | here, `Reduce/Run.lean` | the sum of a flat tensor `x[i]`; the launches `sumPartials`, `sumPartialsNew` | the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.mapSumByLanes`: the sum of the `G` partial sums by one group | a device |
+| `sumLanesN lg r`, `sumLanesN8` | `Reduce/Lanes.lean` | the sum of the entries of a layout of `r` axes | `Ops.sumByLanes` (`Ops.sumPartialsByLanes`) | a device |
+| `dotLanesN lg r`, `dotLanesN8` | `Reduce/Lanes.lean` | the dot product of the entries of two layouts | `Ops.dotByLanes` (`Ops.dotPartialsByLanes`) | a device |
+| `gemvLanesAN lg ra rx`, `gemvLanesANc lg` | `Reduce/Lanes.lean` | the rows of `alpha * A x`, `A` and `x` through their layouts, `alpha` in the kernel; `gemvLanesAN8`, `gemvLanesAN6`, `gemvLanesAN5` are its tables by the number of lanes | `Ops.gemvNewByLanes` | a device |
+| `gemvLanesN lg r` | `Reduce/Lanes.lean` | the rows of `A x` for a row-major `x` | the reference form of the proofs (`Kernel/Ops/Internal/Gemv.lean`); `gemvLanesN8` and its table are used by tests only | |
+| `MapExpr.sumLanesN k lg r` | `Lib/MapSum.lean` | `sumLanesN` with the tree `k` of an element-wise map at the loads | `Ops.mapSumByLanes` | a device |
+| `sumChunkN lg r`, `sumChunkN4` | `Reduce/Chunk.lean` | the sum of a layout, one group of `16` lanes over consecutive entries | `Ops.sumByChunks`; `Host.Ops.sumByChunks` | the host |
+| `dotChunkN lg r`, `dotChunkN4` | `Reduce/Chunk.lean` | the dot product of two layouts, the same order | `Ops.dotByChunks`; `Host.Ops.dotByChunks` | the host |
+| `gemvChunkN lg r`, `gemvChunkN4` | `Reduce/Chunk.lean` | the rows of `A x` for a layout of any rank and a row-major `x` | `Ops.gemvRowsByChunks`; `Host.Ops.gemvRowsByChunksBuf` | the host |
+| `gemvMatChunk lg`, `gemvMatChunk4` | `Reduce/Chunk.lean` | the rows of `A x` for a matrix, from the offsets and strides of `A` and `x`: no division, no gather | `Ops.gemvRowsMat`; `Host.Ops.gemvRowsMat` | the host |
+| `gemvMatSet lg`, `gemvMatSet4` | `Reduce/Chunk.lean` | `gemvMatChunk` storing `alpha` times the row through a layout of `y` | `Ops.gemvNewMat`, `Ops.gemvSetMat`; `Host.Ops.gemvNewMat`, `Host.Ops.gemvSetMat` | the host |
+| `gemvCol tr` | `Reduce/Col.lean`, `Reduce/ColRun.lean` | the sums of `gemvMatChunk` for a matrix stored by columns, a block of `tr` rows per group; the launch `Gemv.colNew` | `Host.Ops.gemvNewMat`, for a matrix stored by columns | the host |
+
+The kernels of the rows of a matrix-vector product with the same number of lanes store the same bits, in either
+order of the loops (a lane of a row is the same sum): a launch of `gemvChunkN lg r` stores what a launch of
+`gemvLanesN lg r` stores (`Reduce.Lemmas.outStores_gemvChunkN_eq`), the lane of `gemvMatChunk` is the lane of
+`gemvChunkN` (`Reduce.Lemmas.matLane_eq_rowLane`, both in `Lib/Reduce/ChunkLemmas.lean`), and the entries of
+`Gemv.colNew` are those of `gemvMatChunk 4` (`Gemv.Lemmas.getElem_colNew`, `Lib/Reduce/ColRunLemmas.lean`). The
+operations by lanes and by chunks are in `Kernel/Ops/Reduce.lean` and `Kernel/Ops/Gemv.lean`.
+
+## This file
+
+* `sumLanes lg`: the entries are `x[i]`;
 * `Reduce.levelRead`, `Reduce.levelStore`, `Reduce.levels`: the halving tree as steps of a program;
 * **lane programs** (`Reduce.sigU`, `Reduce.lanesStepU`, `Reduce.lanesStepF`, `Reduce.lanesBodyF`): a first step in
   which every lane runs a loop of updates and stores its value to the shared array, the halving tree, and a last
@@ -26,9 +63,8 @@ device.
   `Reduce.laneSumF`, `Reduce.laneDotF`, `Reduce.rowLaneX` (`Reduce.laneSum` and `Reduce.rowLane` are their cases
   with the identity for a layout).
 
-The kernels built from these programs: the lanes through layouts on a device (`Lib/Reduce/Lanes.lean`), the
-lanes over consecutive memory on the host (`Lib/Reduce/Chunk.lean`). The theorems are in `Lib/ReduceLemmas.lean`,
-in the namespace `Reduce.Lemmas`; over `ℝ` in `Lib/Reduce/RealLemmas.lean`.
+The theorems are in `Lib/ReduceLemmas.lean`, in the namespace `Reduce.Lemmas`; over `ℝ` in
+`Lib/Reduce/RealLemmas.lean`.
 -/
 
 @[expose] public section

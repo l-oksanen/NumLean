@@ -10,11 +10,15 @@ public import NumLean.Kernel.IR.Prog
 `gemmTiled ts`: the product `C = A B` of an `I x K` and a `K x J` matrix (row-major, flat), computed by
 work-groups of `ts * ts` work items that each own one entry of a `ts x ts` tile of `C`.
 
+**No operation launches it.** It is the simplest work-group program of the product (shared memory, a barrier,
+one entry per work item, no batch and no `alpha`): an example of the form, and a kernel of the tests of the code
+generator and of the analyses. A device runs `gemmRegB` (`Lib/Gemm/RegB.lean`); the kernels of the product are
+related in `Lib/Gemm.lean`.
+
 For every tile of `ts` values of `k`, the group first stores the tiles of `A` and `B` it needs in two shared
 arrays (zero outside the matrices), then every work item adds `As[ty, kk] * Bs[kk, tx]` for the `kk` of the tile
 that are below `K`, in order, to its private sum. So every entry is the fold `acc + A[i, k] * B[k, j]` over
-`k = 0, …, K - 1` in order: NumLean's `tensorGemm`. On the device it gives NumLeanOpenCL's `Tensor.matMul` bit for
-bit, at the speed of its `gemm_tiled`.
+`k = 0, …, K - 1` in order, each term added by one fused multiply-add: `Gemm.entry`.
 
 A work-group is a `ts x ts` square of work items and the launch is a grid of `⌈I / ts⌉ x ⌈J / ts⌉` groups: the
 kernel reads its positions `(ty, tx)` and `(gy, gx)` from the device, and divides nothing.

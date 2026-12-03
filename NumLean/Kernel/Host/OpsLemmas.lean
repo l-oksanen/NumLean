@@ -8,11 +8,13 @@ public import NumLean.Kernel.Ops.GerLemmas
 /-!
 # Operations with compiled launches: they are the operations of `Ops/`
 
-`Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterSet_eq`,
-`scatterXpby_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
-`Host/Ops.lean`, for any codes `L`, is the operation of `Ops/` it copies, through any instance of `KernelOps R`. So the theorems of
-`Ops/*Lemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps` over the reals) and
-the rounding bounds of `Ring/` hold for the compiled operations.
+`Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`,
+`scatterSet_eq`, `scatterXpby_eq`, `scatterOpt_eq`, `gerGathered_eq`: **an operation of `Host/Ops.lean`, for any
+codes `L`, is the operation of `Ops/` of the same name**, through any instance of `KernelOps R`
+(`Host.Ops.update op F … = Ops.update op …`). So the theorems of `Ops/*Lemmas.lean` (the entries in every model,
+the equality with NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/` hold for the
+compiled operations. The forms `…With` have their own (`updateWith_eq`, `scalWith_eq`, …), and
+`run_congr`, `runInPlace_congr`, `runElemKernel_congr` rewrite the parameters of a launch.
 -/
 
 @[expose] public section

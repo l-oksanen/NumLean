@@ -28,7 +28,7 @@ a buffer one entry short, and the axioms of the theorems.
 
 @[expose] public section
 
-namespace NumLean.Tests.KernelLang.Cx.LanesGemm
+namespace NumLean.Tests.KernelLang.Cx.GemmTiled
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean NumLean.Tensor NumLean.Tests.KernelLang
   NumLean.Tests.KernelLang.Cx
@@ -246,4 +246,4 @@ info: 'NumLean.KernelLang.Ops.Lemmas.cgemmByTiles_eq_cgemm' depends on axioms: [
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmByTiles_eq_cgemm
 
-end NumLean.Tests.KernelLang.Cx.LanesGemm
+end NumLean.Tests.KernelLang.Cx.GemmTiled

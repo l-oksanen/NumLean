@@ -20,7 +20,52 @@ the indices from the position (`IR/AxesLemmas.lean`).
 * `ivar N k`, `Env.ints f N`: the parameter `k` of `N` integer parameters, and their values `f 0, …, f (N - 1)`:
   the signature of a kernel over `r` axes has a number of integer parameters that depends on `r`;
 * `Expr.layoutPos r N B`: the position of the work item in the layout whose offset is the integer parameter `B`
-  and whose strides are the parameters `B + 1, …, B + r`.
+  and whose strides are the parameters `B + 1, …, B + r`;
+* `Expr.digitAt`, `Expr.posAt`: the index along an axis, and the position in a layout, of the entry at a
+  row-major position that is an expression (`Expr.linSum`: the sum they are built with); `Axes.digitZ`,
+  `Axes.posZ`: their values; `Axes.axesInts`, `Axes.layoutInts`: the integers a launch passes for them.
+
+The theorems are in `IR/AxesLemmas.lean`, in the namespaces `Axes.Lemmas` and `Expr.Lemmas`.
+
+## Positions on axes
+
+"The index along the axis `k` of the row-major position `i`" is defined once per level, and the lemmas say that
+the levels agree.
+
+| level | definitions | where |
+|---|---|---|
+| `Nat`, one axis | `axisStride`, `axisIndex`: the meaning of `Expr.gaxis` | `IR/Eval.lean` |
+| `Nat`, the local indices of a work item in its group | `axisEnv`, `axisEnvFrom`, with `axesSize` for the strides | `IR/Prog.lean` |
+| `Nat`, all axes | `Axes.digits` (`axisIndex` for every axis), `Axes.dig` (by division, recursive in the axes) | here |
+| `Int`, from the integers of a launch | `Axes.digitZ`, `Axes.posZ` | here |
+| IR expressions of the work item | `Expr.gaxis`, `Expr.axisSum`, `Expr.layoutPos` | `IR/Basic.lean`, here |
+| IR expressions of any position | `Expr.digitAt`, `Expr.posAt` | here |
+| IR expressions, the position substituted | `Expr.axisStrideOf`, `Expr.gaxisOf` | `IR/Subst.lean` |
+| C | `Cfg.gaxis` | `Codegen/Lower.lean` |
+
+`Axes.dig` is next to `Axes.digits` because the two are used differently. `Axes.digits` is what a kernel
+computes (`Expr.gaxis` evaluates to `axisIndex`). `Axes.dig` is a recursion on the list of extents, which the
+normalisation and `Axes.pos` are stated and proved with. They are equal for a position on the axes
+(`Axes.Lemmas.digits_eq_dig`, for `i < dims.prod`). `Axes.Lemmas.digitZ_eq` and `Axes.Lemmas.posZ_eq` say that
+the `Int` forms are `axisIndex` and `Axes.dot` of `Axes.digits`, and `Expr.Lemmas.eval_digitAt`,
+`Expr.Lemmas.eval_posAt` that the expressions evaluate to the `Int` forms.
+
+**The integer arguments `r N D B`** of `Expr.layoutPos`, `Expr.digitAt` and `Expr.posAt` are positions in a
+block of integer parameters; `Axes.digitZ` and `Axes.posZ` take the same `r D B`, with a function `f` for the
+values of the block.
+
+* `r`: the number of axes.
+* `N`: the number of integer parameters of the block, the context `List.replicate N Ty.int`. The argument `lift`
+  places the block among the parameters of the kernel; `ivar N k` is the parameter `k` and `Env.ints f N` are the
+  values `f 0, …, f (N - 1)`.
+* `D`: where the integers of the axes start. The parameters `D, …, D + r - 1` are the row-major strides of the
+  axes and `D + r, …, D + 2 r - 1` their extents (`D + 2 r ≤ N`). The stride of the last axis and the extent of
+  the first are not read.
+* `B`: where a layout starts. The parameter `B` is its offset and `B + 1, …, B + r` are its strides (`B + r < N`).
+  Several layouts are several values of `B` in one block.
+
+`Axes.axesInts dims tail` is the block with `D = 0` (the strides, the extents, then `tail`), and
+`Axes.layoutInts dims off strs` the block of one layout, with `D = 0` and `B = 2 r`.
 -/
 
 @[expose] public section

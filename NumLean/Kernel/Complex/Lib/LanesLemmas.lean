@@ -7,14 +7,15 @@ public import NumLean.Kernel.Complex.Internal.Lanes
 
 The theorems about the kernels of `Complex/Lib/Lanes.lean`, in the namespace `Cx.Lemmas`, each in every model:
 
-* `csumLanesN_group`, `cdotLanesN_group`, `cgemvLanesN_group`: **what a group stores**: one pair, at its own index `g`: the
-  halving tree `Cx.tree` over the values of its `2 ^ lg` lanes (`Cx.laneSumF`, `Cx.laneDotF`, `Cx.rowLane`, read
-  at the positions `Axes.posZ` of the layouts), for `cgemvLanesN` times `alpha` (`Cx.mul`); and in every step its
-  stores to the shared array go to different locations (`Prog.RaceFree`);
-* `outStores_csumLanesN`, `outStores_cdotLanesN`, `outStores_cgemvLanesN`: the stores of a launch to the flat output: for every
-  group `g`, the two parts of its value (`Cx.part`) at `2 g` and `2 g + 1`;
-* `csumLanesN_independent`, `cdotLanesN_independent`, `cgemvLanesN_independent`: **the launch is independent**, for every input,
-  layout, grid of groups and output size: the proposition that `Kernel.runNew` demands;
+* `csumLanesN_group`, `cdotLanesN_group`, `cgemvLanesN_group`: **what a group stores**: one pair, at its own
+  index `g`: the halving tree `Cx.tree` over the values of its `2 ^ lg` lanes (`Cx.laneSumF`, `Cx.laneDotF`,
+  `Cx.rowLane`, read at the positions `Axes.posZ` of the layouts), for `cgemvLanesN` times `alpha` (`Cx.mul`); and
+  in every step its stores to the shared array go to different locations (`Prog.RaceFree`);
+* `outStores_csumLanesN`, `outStores_cdotLanesN`, `outStores_cgemvLanesN`: the stores of a launch to the flat
+  output: for every group `g`, the two parts of its value (`Cx.part`) at `2 g` and `2 g + 1`;
+* `csumLanesN_independent`, `cdotLanesN_independent`, `cgemvLanesN_independent`: the launch is independent, for
+  every input, layout, grid of groups and output size: the proposition that `Kernel.runNew` demands.
+
 The proofs, with the general complex lane program (`Cx.Lanes.body`), the halving tree in a shared array of
 `real[2]` and the parts of the tree on pairs (`re_tree`, `im_tree`), are in `Complex/Internal/Lanes.lean`.
 -/

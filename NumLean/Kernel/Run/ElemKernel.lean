@@ -7,30 +7,31 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # A per-element kernel on tensors: one launch of its kernel
 
-`ElemKernel.runFlat k params ins gdims` launches `k.toKernel` (`IR/ElemKernel.lean`) over the axes `gdims` and
-returns the flat storage of the output (`ElemKernel.run k params ins J` returns it as a tensor of reals over the
-index type `J`, and `ElemKernel.runArr k params ins J` as a tensor of small arrays over `J`): `out.outWidth` scalars per work item, the scalars of its element
-(`Ty.scalar`). There is no class for per-element kernels: this is `Kernel.run`, so a backend that runs kernels
-runs these.
+A per-element kernel runs through its kernel `k.toKernel` (`IR/ElemKernel.lean`). There is no class for
+per-element kernels: a launch is `Kernel.run`, so a backend that runs kernels runs these.
 
-The launch takes no proof from the caller: `ElemKernel.Lemmas.independent_toKernel` (kept here, proved in
-`Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel. The width of an element type
-and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the theorems about the result are in
-`Run/ElemKernelLemmas.lean`.
+* `ElemKernel.runFlat k params ins gdims`: one launch over the axes `gdims`, with the flat storage of the output
+  as its result: `out.outWidth` scalars per work item, the scalars of its element (`Ty.scalar`);
+* `ElemKernel.run k params ins J`: the same for a kernel of reals, as a tensor over the index type `J`;
+* `ElemKernel.runArr k params ins J`: the same for a kernel of small arrays, as a tensor of small arrays over
+  `J`;
+* `ElemKernel.runInPlace k params ins j h`: the launch of a kernel of reals that stores into its input buffer
+  `j` (`Kernel.runInPlace` of `k.toKernel`): an update `y[i] := f(y[i], …)` written as a per-element kernel.
+
+The launch takes no proof of independence from the caller: `ElemKernel.Lemmas.independent_toKernel` (kept here,
+proved in `Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel.
 
 The output of a launch is fresh: logically `runFlat` is `Kernel.run` from a tensor of zeros, and its compiled
-code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNew`). Proof obligations kept
-here: `ElemKernel.Lemmas.independent_toKernel`, `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new` and `runFlat_eq_runFlatNew` (the
-`@[csimp]` equation),
-`Lemmas.axesSize_shape`.
+code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNew`).
 
-**The kernel object.** `k.toKernel` is a new kernel object at every call. Every launch takes, last, an optional
-object `K` with the proof `hK` that it is `k.toKernel` (by default `k.toKernel` and `rfl`): a constant `k.built`,
-or an entry of the table of a family (`gatherN.built r`), for which the proof is found by `rfl`. Logically the
-launch is that of `k.toKernel` (`Kernel.built`); its compiled code launches the object `K` and builds no kernel.
+Every launch takes, last, an optional kernel object `K` built once, with the proof `hK` that it is `k.toKernel`
+(by default `k.toKernel` and `rfl`), which the compiled code launches without building a kernel: see
+`Kernel.built` (`Run/Launch.lean`).
 
-`ElemKernel.runInPlace k params ins j h` is the launch of a kernel of reals that stores into its input buffer
-`j` (`Kernel.runInPlace` of `k.toKernel`): an update `y[i] := f(y[i], …)` written as a per-element kernel.
+The width of an element type and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the
+theorems about the result are in `Run/ElemKernelLemmas.lean`. Proof obligations kept here:
+`ElemKernel.Lemmas.independent_toKernel`, `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new`
+and `runFlat_eq_runFlatNew` (the `@[csimp]` equation), `Lemmas.axesSize_shape`.
 -/
 
 @[expose] public section

@@ -8,13 +8,24 @@ public import NumLean.Kernel.Relation.Rel
 public import NumLean.Kernel.Relation.RelLemmas
 
 /-!
-# Scatter: writes through index maps, and adjoints
+# Relation: index maps given in both directions, for adjoints of gathers
 
-`Relation`: index maps given in both directions with one law (`Rel`, `Rel.Transposed`), their instances (the grid
-shift for any number of axes, a table checked once), and the kernel function of the grid shift with two axes.
-`AccessPattern`: the index maps of a relation as expressions, with the item and the slot as arguments
-(`AccessPattern.Computes`), for the identity, the grid shift and the table, and for relations of a user. The
-consumer of `Rel` and `AccessPattern` is the reverse mode of NumLeanAD (its patterns); in NumLean they are used by
-the tests of `Tests/Kernel/Relation/`. (The ordered scatter-add of `TensorScatterAddOps` is an operation of
-`Ops/`: `Ops/ScatterAdd.lean` and its axis plan `Ops/ScatterAdd/Plan.lean`.)
+A kernel is a gather. When its index map is given in both directions, the adjoint of the gather is a gather
+again; this folder has such index maps. It contains no scatter.
+
+* `Relation/Rel.lean`: index maps given in both directions with one law (`Rel`, `Rel.Transposed`), their
+  instances (the grid shift for any number of axes, a table checked once), and the kernel function of the grid
+  shift with two axes (`shiftIdx`). Theorems in `Relation/RelLemmas.lean`, proofs in `Relation/Internal/Rel.lean`.
+* `Relation/AccessPattern.lean`: the index maps of a relation as expressions of the kernel language, with the
+  item and the slot as arguments (`AccessPattern`, `AccessPattern.Computes`), for the identity, the grid shift
+  and the table, and for relations of a user. Theorems in `Relation/AccessPatternLemmas.lean`, proofs in
+  `Relation/Internal/AccessPattern.lean`.
+
+The consumer of `Rel` and `AccessPattern` is the reverse mode of NumLeanAD (its patterns); in NumLean they are
+used by the tests of `Tests/Kernel/Relation/`.
+
+The scatters are operations of `Ops/`: `Ops.scatterSet`, `Ops.scatterXpby` and `Ops.scatterOpt`
+(`Kernel/Ops/Update.lean`), and the ordered scatter-add of `TensorScatterAddOps`, `Ops.scatterAdd`
+(`Kernel/Ops/ScatterAdd.lean`, with its axis plan `Kernel/Ops/ScatterAdd/Plan.lean`), whose kernel is
+`scatterRedN` (`Kernel/Lib/ScatterRed.lean`).
 -/

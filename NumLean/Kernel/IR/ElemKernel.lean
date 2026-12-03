@@ -47,7 +47,9 @@ with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
   body := .step (k.body.toStore k.stepMap .here)
 
 /-- The number of scalars an element of the type takes in the flat storage of an output: `1` for a real, the
-number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). -/
+number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). On reals
+and small arrays of reals it is `Ty.width` (`IR/Ty.lean`), the number of scalars in any buffer. It is not the
+width of the machine integers of a launch (`IntW`, `Kernel/Machine/Int.lean`). -/
 def Ty.outWidth : Ty → Nat
   | .real => 1
   | .arr s => s.numel

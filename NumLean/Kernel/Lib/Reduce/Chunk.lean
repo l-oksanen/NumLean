@@ -52,8 +52,10 @@ A group stores the halving tree over the lane values `Reduce.laneSumF`, `Reduce.
 over one group with `P = L` lanes, in every model. Every group of a launch of `sumChunkN` and `dotChunkN`
 computes the sum of all the entries: these are launched over one group.
 
-`sumChunkN4`, `dotChunkN4`, `gemvChunkN4` are the kernels with `L = 16`, which is what the operations of
-`Ops/Reduce.lean` launch.
+`sumChunkN4`, `dotChunkN4`, `gemvChunkN4` are the kernels with `L = 16`, which the operations by chunks launch
+(`Ops.sumByChunks`, `Ops.dotByChunks`, `Kernel/Ops/Reduce.lean`; `Ops.gemvRowsByChunks`, `Kernel/Ops/Gemv.lean`) and
+the host compiles (`Kernel/Host/Lib/ReduceChunk.lean`). Further down: `gemvMatChunk`, `gemvMatSet` (the rows of a
+matrix from its offset and strides). The other kernels of the reductions are in `Lib/Reduce.lean`.
 
 Proof obligations of the compiled code (the kernels of the first ranks are built once, in a table):
 `sumChunkN4.Lemmas.eq_cached`, `dotChunkN4.Lemmas.eq_cached`, `gemvChunkN4.Lemmas.eq_cached`.
@@ -300,7 +302,7 @@ def gemvChunkN (lg r : Nat) : Kernel where
 
 /-! ## The rows of a matrix through any layout
 
-`gemvChunkN lg r` (`Lib/Reduce/Chunk.lean`) finds the entry `(row g, column e)` of a matrix from its row-major
+`gemvChunkN lg r` (above) finds the entry `(row g, column e)` of a matrix from its row-major
 position `g * K + e` by the digits of that position on the `r` normalised axes of the layout: divisions per entry,
 unless the layout is one axis with the stride `1`. And it reads `x` row-major, so `x` is gathered first.
 

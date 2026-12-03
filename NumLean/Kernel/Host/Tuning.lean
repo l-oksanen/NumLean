@@ -14,7 +14,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 
 * `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice`, `realScal`, `realAxpy` (the
   exact dispatches of `TensorScatterAddOps`, of `TensorType.copySlice` and of the real action,
-  `Host/ScatterAdd.lean`, `Host/Ops/Update.lean`, `Host/Ops/RealAction.lean`);
+  `Host/ScatterAdd.lean`, `Host/Ops/Copy.lean`, `Host/Ops/RealAction.lean`);
   `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
   for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
@@ -431,7 +431,7 @@ def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
     #[match cs.lookup op with | some n => .from n | none => #[], #[], #[], #[]])
 
 /-- **The cutoffs of `Complex32` on the host**, measured against NumLean's generic loops
-(`Tests/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
+(`Benchmarks/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
 
 * `dot`: 0.49 us against 0.60 to 0.76 us at `n = 1000`, 0.12 us against 0.05 us at `n = 64`;
 * `axpy`, `scal`, `mul`: 0.58 to 0.77 us against 0.73 to 0.83 us at `n = 1000`, 0.23 us against 0.05 us at

@@ -3,20 +3,32 @@ module
 public import NumLean.Kernel.Ops.Internal.Gemm
 
 /-!
-# `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank: what they compute
+# The matrix product, plain and by blocks: what they compute
 
-The theorems about `gemmNewByBlocks` and `gemmByBlocks` (`Ops/Gemm.lean`), in the namespace `Ops.Lemmas`, proved in
-`Ops/Internal/Gemm.lean`:
+The theorems about the plain product `gemmNew`, `gemm` (`Ops/Gemm.lean`) and about the product by blocks
+`gemmNewByBlocks`, `gemmByBlocks` (`Ops/GemmBlocks.lean`), in the namespace `Ops.Lemmas`, proved in
+`Ops/Internal/Gemm.lean`.
 
-* `getElem_gemmNewByBlocks`: **in every model**, the entry of `gemmNewByBlocks` at the row-major position `g` is `alpha` times the
+The plain product:
+
+* `getElem_gemmNew`: in every model, the entry of `gemmNew` at the row-major position `g` is `alpha` times the
   fused fold over `k` (`Update.fmaSum`) of the products of the entries of the operands, gathered through their
-  layouts: the same for every tile and either kind of loads;
-* `gemmNewByBlocks_eq_tensorGemmNew`: **over `ℝ`, `gemmNewByBlocks` is NumLean's `tensorGemmNew`**, for layouts over groups of axes
-  of any rank and any batch;
-* `gemmByBlocks_eq_tensorGemm`: **over `ℝ`, `gemmByBlocks` is NumLean's `tensorGemm`**, `beta` given or not;
-* `getElem_scalAll`, `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`, `lt_grid`, `read_operandD`,
-  `getElem_gemmLaunchD`, `getElem_gemmRunD`: the entries of `scalAll`, the
-  fused fold, the grids and the operands of the launches.
+  layouts;
+* `gemmNew_eq_tensorGemmNew`, `gemm_eq_tensorGemm`: over `ℝ` they are NumLean's `tensorGemmNew` and
+  `tensorGemm`, for layouts over groups of axes of any rank, any batch, `beta` given or not.
+
+The product by blocks:
+
+* `gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`: **it is the plain product** in every model, for every
+  tile and every kind of loads;
+* `getElem_gemmNewByBlocks`, `gemmNewByBlocks_eq_tensorGemmNew`, `gemmByBlocks_eq_tensorGemm`: hence the same
+  entries, and over `ℝ` NumLean's methods;
+* `read_operandD`, `getElem_gemmLaunchD`, `getElem_gemmRunD`: the operands and the entries of the launch of a
+  tile.
+
+Shared: `getElem_scalAll`, `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`, `lt_grid`.
+
+The rounding bounds of both are in `Ring/RoundingLemmas.lean`.
 -/
 
 @[expose] public section
@@ -162,8 +174,8 @@ theorem gemm_eq_tensorGemm {an bn cn : Nat} (alpha : ℝ) (beta : Option ℝ) (A
       = TensorRingOps.tensorGemm (Ks := Rs) false false alpha beta A amap B bmap C cmap hc :=
   Internal.gemm_eq_tensorGemm alpha beta A amap B bmap C cmap hc
 
-/-- **Over `ℝ`, `gemmNewByBlocks` is NumLean's `tensorGemmNew`**, for layouts over groups of axes of any rank, any batch
-and either width of the tiles. -/
+/-- **Over `ℝ`, `gemmNewByBlocks` is NumLean's `tensorGemmNew`**, for layouts over groups of axes of any rank, any
+batch and every device tuning. -/
 theorem gemmNewByBlocks_eq_tensorGemmNew {an bn : Nat} (alpha : ℝ) (A : ℝ^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (tune : DeviceTune := {}) :
