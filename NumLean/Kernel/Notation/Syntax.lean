@@ -239,7 +239,7 @@ grid, when that node exists, and the transpose reads `j - off k`. Its loop has z
 runs `body` with the point `(jy, jx) = (iy + dy, ix + dx)` when it is a point of the grid `my x mx`, and not at
 all otherwise (`Rel.shift2`, and `Rel.shiftAxes` for any number of axes). The adjoint of a kernel that gathers
 through it is the same loop with the offsets negated and the two grids exchanged (`Rel.Lemmas.shift2_transposed`).
-It is notation for `let`s and one `if` on the bounds. `Scatter/Relation.lean` has the
+It is notation for `let`s and one `if` on the bounds. `Relation/Rel.lean` has the
 specification side (`Rel.table`), the check that a table is the transpose of a connectivity (`Table.check`) and
 the law that makes a gather over the rows the adjoint of a gather over the connectivity. -/
 

@@ -18,9 +18,9 @@ public meta import Tests.Kernel.Complex.Util
 /-!
 # Complex lane reductions and the matrix-vector product by lanes on host tensors
 
-`csumL`, `cdotL`, `cgemvNewL`, `cgemvL` (`Complex/Ops/Lanes.lean`) and the structure `Cx.tensorRingOpsLanes` run by
-the interpreter on host tensors of `Complex64` and `Complex32`, against the exact-order operations `csumR`,
-`cdotR`, `cgemvNewR`, `cgemvR`:
+`csumByLanes`, `cdotByLanes`, `cgemvNewByLanes`, `cgemvByLanes` (`Complex/Ops/Lanes.lean`) and the structure `Cx.tensorRingOpsLanes` run by
+the interpreter on host tensors of `Complex64` and `Complex32`, against the exact-order operations `csum`,
+`cdot`, `cgemvNew`, `cgemv`:
 
 * **bit for bit on exactly representable data** (small integer parts: every sum and product is exact, whatever
   the order);
@@ -85,48 +85,48 @@ def gemvBound (u : Float) (N : Nat) (alpha : Float) (T : Float) (betaY : Float) 
   2.02 * (((1 + u) * (1 + mu) * (1 + Float.sqrt 2 * gam u (N + 1)) - 1) * alpha * T
     + ((1 + u) * (1 + mu) - 1) * betaY)
 
-/-- `csumL` and `cdotL` on `Complex64` for a shape and a number of groups. -/
+/-- `csumByLanes` and `cdotByLanes` on `Complex64` for a shape and a number of groups. -/
 def testVec64 {q : Rank} (shape : Shape q) (G : Nat) (name : String) : IO Unit := do
   let n := shape.numel
   let one (xmap ymap : Layout shape h(n)) (lname : String) : IO Unit := do
     -- exactly representable data: bit for bit
     let xe := t64 n (e64 1)
     let ye := t64 n (e64 7)
-    check (sameZ64 (csumL G xe xmap) (csumR xe xmap))
-      s!"Complex64 {name}, G = {G}, {lname}: csumL differs from csumR on exact data"
-    check (sameZ64 (cdotL G xe xmap ye ymap) (cdotR xe xmap ye ymap))
-      s!"Complex64 {name}, G = {G}, {lname}: cdotL differs from cdotR on exact data"
+    check (sameZ64 (csumByLanes G xe xmap) (csum xe xmap))
+      s!"Complex64 {name}, G = {G}, {lname}: csumByLanes differs from csum on exact data"
+    check (sameZ64 (cdotByLanes G xe xmap ye ymap) (cdot xe xmap ye ymap))
+      s!"Complex64 {name}, G = {G}, {lname}: cdotByLanes differs from cdot on exact data"
     -- data that rounds: within twice the bound of the class
     let xs := t64 n (c64 1)
     let ys := t64 n (c64 77)
-    check ((z64 (csumL G xs xmap)).dist (z64 (csumR xs xmap)) ≤ sumBound u64 (ents64 xs))
-      s!"Complex64 {name}, G = {G}, {lname}: csumL is not within the bound of csumR"
-    check ((z64 (cdotL G xs xmap ys ymap)).dist (z64 (cdotR xs xmap ys ymap)) ≤ dotBound u64 (ents64 xs) (ents64 ys))
-      s!"Complex64 {name}, G = {G}, {lname}: cdotL is not within the bound of cdotR"
+    check ((z64 (csumByLanes G xs xmap)).dist (z64 (csum xs xmap)) ≤ sumBound u64 (ents64 xs))
+      s!"Complex64 {name}, G = {G}, {lname}: csumByLanes is not within the bound of csum"
+    check ((z64 (cdotByLanes G xs xmap ys ymap)).dist (z64 (cdot xs xmap ys ymap)) ≤ dotBound u64 (ents64 xs) (ents64 ys))
+      s!"Complex64 {name}, G = {G}, {lname}: cdotByLanes is not within the bound of cdot"
   one (Layout.rowMajor _) (Layout.rowMajor _) "row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) "col/row"
   one (Layout.rowMajor _) (Layout.colMajor _) "row/col"
 
-/-- `csumL` and `cdotL` on `Complex32` for a shape and a number of groups. -/
+/-- `csumByLanes` and `cdotByLanes` on `Complex32` for a shape and a number of groups. -/
 def testVec32 {q : Rank} (shape : Shape q) (G : Nat) (name : String) : IO Unit := do
   let n := shape.numel
   let one (xmap ymap : Layout shape h(n)) (lname : String) : IO Unit := do
     let xe := t32 n (e32 1)
     let ye := t32 n (e32 7)
-    check (sameZ32 (csumL G xe xmap) (csumR xe xmap))
-      s!"Complex32 {name}, G = {G}, {lname}: csumL differs from csumR on exact data"
-    check (sameZ32 (cdotL G xe xmap ye ymap) (cdotR xe xmap ye ymap))
-      s!"Complex32 {name}, G = {G}, {lname}: cdotL differs from cdotR on exact data"
+    check (sameZ32 (csumByLanes G xe xmap) (csum xe xmap))
+      s!"Complex32 {name}, G = {G}, {lname}: csumByLanes differs from csum on exact data"
+    check (sameZ32 (cdotByLanes G xe xmap ye ymap) (cdot xe xmap ye ymap))
+      s!"Complex32 {name}, G = {G}, {lname}: cdotByLanes differs from cdot on exact data"
     let xs := t32 n (c32 1)
     let ys := t32 n (c32 77)
-    check ((z32 (csumL G xs xmap)).dist (z32 (csumR xs xmap)) ≤ sumBound u32 (ents32 xs))
-      s!"Complex32 {name}, G = {G}, {lname}: csumL is not within the bound of csumR"
-    check ((z32 (cdotL G xs xmap ys ymap)).dist (z32 (cdotR xs xmap ys ymap)) ≤ dotBound u32 (ents32 xs) (ents32 ys))
-      s!"Complex32 {name}, G = {G}, {lname}: cdotL is not within the bound of cdotR"
+    check ((z32 (csumByLanes G xs xmap)).dist (z32 (csum xs xmap)) ≤ sumBound u32 (ents32 xs))
+      s!"Complex32 {name}, G = {G}, {lname}: csumByLanes is not within the bound of csum"
+    check ((z32 (cdotByLanes G xs xmap ys ymap)).dist (z32 (cdot xs xmap ys ymap)) ≤ dotBound u32 (ents32 xs) (ents32 ys))
+      s!"Complex32 {name}, G = {G}, {lname}: cdotByLanes is not within the bound of cdot"
   one (Layout.rowMajor _) (Layout.rowMajor _) "row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) "col/row"
 
-/-- `csumL` and `cdotL` through strided layouts of one axis: `len` entries of a tensor of `n`, from `off`, every
+/-- `csumByLanes` and `cdotByLanes` through strided layouts of one axis: `len` entries of a tensor of `n`, from `off`, every
 `inc`-th. -/
 def testStrided64 (n len off inc G : Nat) (hb : off + len * inc ≤ n ∧ inc ≠ 0) : IO Unit := do
   let xe := t64 n (e64 3)
@@ -134,17 +134,17 @@ def testStrided64 (n len off inc G : Nat) (hb : off + len * inc ≤ n ∧ inc �
   let m : Layout h(len) h(n) := FinHTupleMap.strided1D off inc hb
   let c : Layout h(len) h(n) := FinHTupleMap.strided1D 0 1
     ⟨by have := Nat.le_mul_of_pos_right len (Nat.pos_of_ne_zero hb.2); omega, by omega⟩
-  check (sameZ64 (csumL G xe m) (csumR xe m)) s!"Complex64 strided {off} + {inc} i, G = {G}: csumL differs from csumR"
-  check (sameZ64 (cdotL G xe m ye c) (cdotR xe m ye c))
-    s!"Complex64 strided {off} + {inc} i, G = {G}: cdotL differs from cdotR"
-  check (sameZ64 (cdotL G xe c ye m) (cdotR xe c ye m))
-    s!"Complex64 strided {off} + {inc} i (second operand), G = {G}: cdotL differs from cdotR"
+  check (sameZ64 (csumByLanes G xe m) (csum xe m)) s!"Complex64 strided {off} + {inc} i, G = {G}: csumByLanes differs from csum"
+  check (sameZ64 (cdotByLanes G xe m ye c) (cdot xe m ye c))
+    s!"Complex64 strided {off} + {inc} i, G = {G}: cdotByLanes differs from cdot"
+  check (sameZ64 (cdotByLanes G xe c ye m) (cdot xe c ye m))
+    s!"Complex64 strided {off} + {inc} i (second operand), G = {G}: cdotByLanes differs from cdot"
 
 /-- The sum of the products of the norms of the row `i` of a row-major `I x K` matrix with a vector. -/
 def rowT (A x : Array Z) (K i : Nat) : Float :=
   (List.range K).foldl (fun a k => a + (A.getD (i * K + k) ⟨0, 0⟩).norm * (x.getD k ⟨0, 0⟩).norm) 0
 
-/-- `cgemvNewL`, `cgemvL` on `Complex64`. -/
+/-- `cgemvNewByLanes`, `cgemvByLanes` on `Complex64`. -/
 def testMat64 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let an := (rows.prod cols).numel
   let alphaE : Complex64 := ⟨2, -1⟩
@@ -157,16 +157,16 @@ def testMat64 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String)
       let y := t64 rows.numel (e64 23)
       -- every number of lanes of a row (`Ops.gemvLanesD`: `2 ^ 8`, `2 ^ 6`, `2 ^ 5`)
       for lg in [8, 6, 5] do
-        check (same64 (cgemvNewL conjA alphaE A amap x (Layout.colMajor _) lg)
-            (cgemvNewR conjA alphaE A amap x (Layout.colMajor _)))
-          s!"Complex64 {name}, {lname}, conjA = {conjA}, lanes 2 ^ {lg}: cgemvNewL differs from cgemvNewR on exact data"
+        check (same64 (cgemvNewByLanes conjA alphaE A amap x (Layout.colMajor _) lg)
+            (cgemvNew conjA alphaE A amap x (Layout.colMajor _)))
+          s!"Complex64 {name}, {lname}, conjA = {conjA}, lanes 2 ^ {lg}: cgemvNewByLanes differs from cgemvNew on exact data"
       for beta in [none, some (⟨-1, 2⟩ : Complex64)] do
         check (same64
-            (cgemvL conjA alphaE beta A amap x (Layout.rowMajor _) y (Layout.colMajor _)
+            (cgemvByLanes conjA alphaE beta A amap x (Layout.rowMajor _) y (Layout.colMajor _)
               (FinHTupleMap.Lemmas.bijective_colMajorMap _).1)
-            (cgemvR conjA alphaE beta A amap x (Layout.rowMajor _) y (Layout.colMajor _)
+            (cgemv conjA alphaE beta A amap x (Layout.rowMajor _) y (Layout.colMajor _)
               (FinHTupleMap.Lemmas.bijective_colMajorMap _).1))
-          s!"Complex64 {name}, {lname}, conjA = {conjA}, beta = {beta.isSome}: cgemvL differs from cgemvR on exact data"
+          s!"Complex64 {name}, {lname}, conjA = {conjA}, beta = {beta.isSome}: cgemvByLanes differs from cgemv on exact data"
   one (Layout.rowMajor _) "A row-major"
   one (Layout.colMajor _) "A column-major"
   -- data that rounds, row-major (the rows of the bound are read row-major): within twice the bound of the class
@@ -174,24 +174,24 @@ def testMat64 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String)
   let x := t64 cols.numel (c64 11)
   let y := t64 rows.numel (c64 23)
   for conjA in [false, true] do
-    let P := ents64 (cgemvNewL conjA alpha A (Layout.rowMajor _) x (Layout.rowMajor _))
-    let Q := ents64 (cgemvNewR conjA alpha A (Layout.rowMajor _) x (Layout.rowMajor _))
+    let P := ents64 (cgemvNewByLanes conjA alpha A (Layout.rowMajor _) x (Layout.rowMajor _))
+    let Q := ents64 (cgemvNew conjA alpha A (Layout.rowMajor _) x (Layout.rowMajor _))
     for i in List.range rows.numel do
       check ((P.getD i ⟨0, 0⟩).dist (Q.getD i ⟨0, 0⟩)
           ≤ gemvBound u64 cols.numel (z64 alpha).norm (rowT (ents64 A) (ents64 x) cols.numel i) 0)
-        s!"Complex64 {name}, conjA = {conjA}, row {i}: cgemvNewL is not within the bound of cgemvNewR"
+        s!"Complex64 {name}, conjA = {conjA}, row {i}: cgemvNewByLanes is not within the bound of cgemvNew"
     let beta : Complex64 := ⟨-0.3, 2.1⟩
-    let P := ents64 (cgemvL conjA alpha (some beta) A (Layout.rowMajor _) x (Layout.rowMajor _) y (Layout.rowMajor _)
+    let P := ents64 (cgemvByLanes conjA alpha (some beta) A (Layout.rowMajor _) x (Layout.rowMajor _) y (Layout.rowMajor _)
       (FinHTupleMap.Lemmas.injective_rowMajorMap _))
-    let Q := ents64 (cgemvR conjA alpha (some beta) A (Layout.rowMajor _) x (Layout.rowMajor _) y (Layout.rowMajor _)
+    let Q := ents64 (cgemv conjA alpha (some beta) A (Layout.rowMajor _) x (Layout.rowMajor _) y (Layout.rowMajor _)
       (FinHTupleMap.Lemmas.injective_rowMajorMap _))
     for i in List.range rows.numel do
       check ((P.getD i ⟨0, 0⟩).dist (Q.getD i ⟨0, 0⟩)
           ≤ gemvBound u64 cols.numel (z64 alpha).norm (rowT (ents64 A) (ents64 x) cols.numel i)
               ((z64 beta).norm * ((ents64 y).getD i ⟨0, 0⟩).norm))
-        s!"Complex64 {name}, conjA = {conjA}, row {i}: cgemvL is not within the bound of cgemvR"
+        s!"Complex64 {name}, conjA = {conjA}, row {i}: cgemvByLanes is not within the bound of cgemv"
 
-/-- `cgemvNewL`, `cgemvL` on `Complex32`, exactly representable data. -/
+/-- `cgemvNewByLanes`, `cgemvByLanes` on `Complex32`, exactly representable data. -/
 def testMat32 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String) : IO Unit := do
   let an := (rows.prod cols).numel
   let alphaE : Complex32 := ⟨2, -1⟩
@@ -199,16 +199,16 @@ def testMat32 {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) (name : String)
   let x := t32 cols.numel (e32 11)
   let y := t32 rows.numel (e32 23)
   for conjA in [false, true] do
-    check (same32 (cgemvNewL conjA alphaE A (Layout.colMajor _) x (Layout.rowMajor _))
-        (cgemvNewR conjA alphaE A (Layout.colMajor _) x (Layout.rowMajor _)))
-      s!"Complex32 {name}, conjA = {conjA}: cgemvNewL differs from cgemvNewR on exact data"
+    check (same32 (cgemvNewByLanes conjA alphaE A (Layout.colMajor _) x (Layout.rowMajor _))
+        (cgemvNew conjA alphaE A (Layout.colMajor _) x (Layout.rowMajor _)))
+      s!"Complex32 {name}, conjA = {conjA}: cgemvNewByLanes differs from cgemvNew on exact data"
     for beta in [none, some (⟨-1, 2⟩ : Complex32)] do
       check (same32
-          (cgemvL conjA alphaE beta A (Layout.rowMajor _) x (Layout.colMajor _) y (Layout.colMajor _)
+          (cgemvByLanes conjA alphaE beta A (Layout.rowMajor _) x (Layout.colMajor _) y (Layout.colMajor _)
             (FinHTupleMap.Lemmas.bijective_colMajorMap _).1)
-          (cgemvR conjA alphaE beta A (Layout.rowMajor _) x (Layout.colMajor _) y (Layout.colMajor _)
+          (cgemv conjA alphaE beta A (Layout.rowMajor _) x (Layout.colMajor _) y (Layout.colMajor _)
             (FinHTupleMap.Lemmas.bijective_colMajorMap _).1))
-        s!"Complex32 {name}, conjA = {conjA}, beta = {beta.isSome}: cgemvL differs from cgemvR on exact data"
+        s!"Complex32 {name}, conjA = {conjA}, beta = {beta.isSome}: cgemvByLanes differs from cgemv on exact data"
 
 /-- The structure `Cx.tensorRingOpsLanes` on `Complex64` against the exact-order structure `Cx.tensorRingOps`:
 the reductions and the matrix-vector product bit for bit on exactly representable data, the updates the same
@@ -268,14 +268,14 @@ def testStruct64 (n : Nat) : IO Unit := do
 #guard (cgemvLanesN8 true 2 1).bound.isSome
 #guard (cgemvLanesN8 true 3 2).bound.isSome
 
-/-- The launch of `csumPartialsL` is in bounds. -/
+/-- The launch of `csumPartialsByLanes` is in bounds. -/
 def sumInBounds {q : Rank} {shape : Shape q} (G : Nat) {n : Nat} (xs : Complex64^[n]) (xmap : Layout shape h(n)) :
     Bool :=
   (csumLanesN8 (Layout.dims1 xmap).length).launchInBounds (R := Float64)
     ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (Layout.ints1 xmap) _))
     (AnyBuf.ofTensorArr (KernelLang.Cx.toPairs (R := Float64) xs), ()) [G] [G] true
 
-/-- The launch of `cdotPartialsL` is in bounds. -/
+/-- The launch of `cdotPartialsByLanes` is in bounds. -/
 def dotInBounds {q : Rank} {shape : Shape q} (G : Nat) {n m : Nat} (xs : Complex64^[n]) (xmap : Layout shape h(n))
     (ys : Complex64^[m]) (ymap : Layout shape h(m)) : Bool :=
   (cdotLanesN8 (Layout.dims2 xmap ymap).length).launchInBounds (R := Float64)
@@ -283,7 +283,7 @@ def dotInBounds {q : Rank} {shape : Shape q} (G : Nat) {n m : Nat} (xs : Complex
     (AnyBuf.ofTensorArr (KernelLang.Cx.toPairs (R := Float64) xs),
       (AnyBuf.ofTensorArr (KernelLang.Cx.toPairs (R := Float64) ys), ())) [G] [G] true
 
-/-- The launch of `cgemvNewPL` is in bounds. -/
+/-- The launch of `cgemvNewByLanesPairs` is in bounds. -/
 def gemvInBounds {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} {an xn : Nat} (conjA : Bool)
     (A : Complex64^[an]) (amap : Layout (.prod rows cols) h(an)) (x : Complex64^[xn]) (xmap : Layout cols h(xn)) :
     Bool :=
@@ -323,14 +323,14 @@ info: 'NumLean.KernelLang.Cx.Lemmas.tensorRingOpsLanes_complex_eq' depends on ax
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.tensorRingOpsLanes_complex_eq
 
 /--
-info: 'NumLean.KernelLang.Cx.Lemmas.csumN_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Cx.Lemmas.csumLanesN_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.csumN_independent
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.csumLanesN_independent
 
 /--
-info: 'NumLean.KernelLang.Cx.Lemmas.cgemvN_group' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Cx.Lemmas.cgemvLanesN_group' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.cgemvN_group
+#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.cgemvLanesN_group
 
 /-- The rounding law on `Complex64`, for the interpreter. -/
 example : @LawfulRoundingComplexTensorRingOps (Buffer Complex64) Complex64 Float64 _ _ _ _ _
@@ -345,14 +345,14 @@ example : @LawfulRoundingComplexTensorRingOps (Buffer Complex32) Complex32 Float
 /-- Over `ℂ` on its storage `Array ℂ` (pairs in `Array ℝ`), the sum by lanes is NumLean's `tensorSum`, for every
 number of groups. -/
 example {q : Rank} {shape : Shape q} {n : Nat} (G : Nat) (hG : 0 < G) (xs : ℂ^[n]) (xmap : Layout shape h(n)) :
-    csumL G xs xmap = TensorRingOps.tensorSum xs xmap :=
-  Ops.Internal.csumL_eq_tensorSum G hG xs xmap
+    csumByLanes G xs xmap = TensorRingOps.tensorSum xs xmap :=
+  Ops.Internal.csumByLanes_eq_tensorSum G hG xs xmap
 
 /-- Over `ℂ` on its storage `Array ℂ`, the matrix-vector product by lanes is NumLean's `tensorGemv`. -/
 example {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} {an xn yn : Nat} (conjA : Bool) (alpha : ℂ)
     (beta : Option ℂ) (A : ℂ^[an]) (amap : Layout (.prod rows cols) h(an)) (x : ℂ^[xn]) (xmap : Layout cols h(xn))
     (y : ℂ^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
-    cgemvL conjA alpha beta A amap x xmap y ymap hy = TensorRingOps.tensorGemv conjA alpha beta A amap x xmap y ymap hy :=
-  Ops.Internal.cgemvL_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hy
+    cgemvByLanes conjA alpha beta A amap x xmap y ymap hy = TensorRingOps.tensorGemv conjA alpha beta A amap x xmap y ymap hy :=
+  Ops.Internal.cgemvByLanes_eq_tensorGemv conjA alpha beta A amap x xmap y ymap hy
 
 end NumLean.Tests.KernelLang.Cx.Lanes

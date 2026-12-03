@@ -65,14 +65,14 @@ namespace Reduce
 
 /-- A level of the halving tree, the step that reads: the work item `v < s` adds the sum of the lane `v + s`. The
 private variables are `(acc, p, v)`, the shared array is the first buffer. -/
-def levelRead {S : Sig} (s : Int) : Stmt (wsig S [Ty.real] 0) [.real, .int, .int] :=
+def levelRead {S : Sig} (s : Int) : Stmt (stepSig S [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.assign .here (Expr.rbin RBin.add (Expr.var .here)
       (Expr.loadN .here [Expr.ibin IBin.add (Expr.var (.there (.there .here))) (Expr.litInt s)])))
     Stmt.skip
 
 /-- A level of the halving tree, the step that stores: the work item `v < s` stores its sum at `buf[v]`. -/
-def levelStore {S : Sig} (s : Int) : Stmt (wsig S [Ty.real] 0) [.real, .int, .int] :=
+def levelStore {S : Sig} (s : Int) : Stmt (stepSig S [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.store .here (Expr.var (.there (.there .here))) (Expr.var .here)) Stmt.skip
 
@@ -109,9 +109,9 @@ group. -/
 `p = g L + v`, `g` the index of the group) and `upd` sees `(j, acc, p, v)`: which entries a lane adds, and how, is
 theirs. -/
 def lanesStepU (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
-    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   (Stmt.assign (.there .here)
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there .here))))).seq
     ((Stmt.assign .here (.litNat 0)).seq
@@ -123,17 +123,17 @@ def lanesStepU (lg : Nat) (ps bs : List Ty)
 
 /-- **The last step of a lane program that stores an expression of the value of the tree**: the lane `0` stores
 `fin` (which sees the locals `(acc, p, v)`, `acc` the value of the tree) at `part[g]`. -/
-def lanesStepF (ps bs : List Ty) (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
-    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+def lanesStepF (ps bs : List Ty) (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
     (Stmt.store (.there .here) (.gaxis 1 0) fin) Stmt.skip
 
 /-- **A general lane program with a last step of its own**: the first step `lanesStepU`, the halving tree, the
 store of `fin` of the value of the group (`lanesStepF`). -/
 def lanesBodyF (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
-    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
     ((Prog.step (lanesStepU lg ps bs cnt upd)).seq
@@ -141,14 +141,14 @@ def lanesBodyF (lg : Nat) (ps bs : List Ty)
 
 /-- The last step of a general lane program: the lane `0` stores the value of the group at `part[g]`
 (`lanesStepF` of the value). -/
-def lanesStepV (ps bs : List Ty) : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+def lanesStepV (ps bs : List Ty) : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   lanesStepF ps bs (.var .here)
 
 /-- **A general lane program**: the first step `lanesStepU`, the halving tree, the store of the group
 (`lanesBodyF` with the last step `lanesStepV`). -/
 def lanesBody (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   lanesBodyF lg ps bs cnt upd (.var .here)
 

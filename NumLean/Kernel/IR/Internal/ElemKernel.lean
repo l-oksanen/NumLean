@@ -34,7 +34,7 @@ theorem Write.Internal.toOuts_nil_shared {S : Sig} (ws : List (Write R (([] : Li
 theorem ElemKernel.Internal.stepMap_agree (k : ElemKernel out) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (g lid : Nat) :
     k.stepMap.Agree (R := R) { params := params, bufs := bufs, gid := g, odims := gdims }
-      (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () lid) () :=
+      (stepCtx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () lid) () :=
   { param := fun _ => rfl, buf := fun _ => rfl, gid := rfl, gaxis := fun _ _ => rfl, odim := fun _ => rfl }
 
 /-- **What a group of the kernel of a per-element kernel stores**: the stores of the statements of the body, and
@@ -43,10 +43,10 @@ theorem ElemKernel.Internal.evalGroup_toKernel (k : ElemKernel out) (params : En
     (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (g : Nat) :
     k.toKernel.evalGroup params bufs gdims g = k.itemStores params bufs gdims g := by
   have h := Body.Lemmas.writes_toStore_nil (ElemKernel.Internal.stepMap_agree k params bufs gdims g 0)
-    (Var.here : Var (wsig k.ksig [] 0).outs out) k.body
+    (Var.here : Var (stepSig k.ksig [] 0).outs out) k.body
   show (([] : List (Write R k.ksig.outs)) ++ (List.finRange 1).flatMap fun lid : Fin 1 => Write.toOuts (S := k.ksig) (shared := [])
       (Vector.ofFn fun lid : Fin 1 => (k.body.toStore k.stepMap .here).writes
-        (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () lid.val) ())[lid]) = _
+        (stepCtx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () lid.val) ())[lid]) = _
   simp only [List.nil_append, List.finRange_succ, List.finRange_zero, List.map_nil, List.flatMap_cons,
     List.flatMap_nil, List.append_nil, Write.Internal.toOuts_nil_shared, Fin.getElem_fin, Vector.getElem_ofFn]
   exact h

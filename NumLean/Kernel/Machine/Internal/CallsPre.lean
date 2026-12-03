@@ -258,11 +258,11 @@ theorem PreLoad.Internal.unshareAll_holds {shared bufs : List Ty} {o : Option (L
 
 /-- A program whose preconditioned calls are on loads of the kernel's buffers satisfies its obligation in every run
 of a group when their entries hold for every element of the buffers. -/
-theorem Prog.Internal.callsPre_of_preLoads {shared : List Ty} (lsize : Nat) (gdims : List Nat)
+theorem Prog.Internal.callsPre_of_preLoads {shared : List Ty} (groupSize : Nat) (gdims : List Nat)
     (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
     ∀ ls, w.preLoads = some ls → (∀ l ∈ ls, ∀ j : Int, l.pre ((bufs.get l.b).read j)) →
-      ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
-      w.CallsPre lsize gdims params bufs g δ st := by
+      ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs groupSize Γ),
+      w.CallsPre groupSize gdims params bufs g δ st := by
   induction w with
   | skip => intros; trivial
   | seq a b iha ihb =>

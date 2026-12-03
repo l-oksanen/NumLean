@@ -12,7 +12,7 @@ public import Tests.Kernel.Host.Util
   through the interpreter, for shapes of ranks 1 to 8 and the row-major and column-major layouts of `x` and of
   `y`: **strided layouts**, and a launch over more axes than the compiled members of the family, which runs the
   semantics;
-* `Host.Ops.scal`, `mul`, `scatterR`, `scatterAddR` (the updates through one or two layouts, in place, and the
+* `Host.Ops.scal`, `mul`, `scatterSet`, `scatterXpby` (the updates through one or two layouts, in place, and the
   scatters) against the operations of `Ops/`, for the same shapes and layouts as `axpy`;
 * `Host.Ops.gerGathered` against `Ops.gerGathered`, for row and column shapes of ranks 1 and 2 and row-major and column-major
   layouts of the matrix and of the vectors;
@@ -58,7 +58,7 @@ def opsAxpy (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shape 
   one row col hcol "row/col"
   one col col hcol "col/col"
 
-/-- `scal`, `mul`, `scatterR` and `scatterAddR` over a shape, through row-major and column-major
+/-- `scal`, `mul`, `scatterSet` and `scatterXpby` over a shape, through row-major and column-major
 layouts. -/
 def opsUpdate (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shape : Shape q) (name : String) :
     IO Unit := do
@@ -74,8 +74,8 @@ def opsUpdate (T : Tally) (X : PrecOps R) (L : Host.LibCodes R) {q : Rank} (shap
   let one (xmap ymap : Layout shape h(N)) (hy : ymap.Injective) (lname : String) : IO Unit := do
     same X s!"scal {name} {lname}" (Host.Ops.scal L a y ymap hy) (Ops.scal a y ymap hy)
     same X s!"mul {name} {lname}" (Host.Ops.mul L x xmap y ymap hy) (Ops.mul x xmap y ymap hy)
-    same X s!"scatterR {name} {lname}" (Host.Ops.scatterR L P y ymap hy) (Ops.scatterR P y ymap hy)
-    same X s!"scatterAddR {name} {lname}" (Host.Ops.scatterAddR L a P y ymap hy) (Ops.scatterAddR a P y ymap hy)
+    same X s!"scatterSet {name} {lname}" (Host.Ops.scatterSet L P y ymap hy) (Ops.scatterSet P y ymap hy)
+    same X s!"scatterXpby {name} {lname}" (Host.Ops.scatterXpby L a P y ymap hy) (Ops.scatterXpby a P y ymap hy)
     T.launches.modify (· + 4)
   one row row hrow "row/row"
   one col row hrow "col/row"
@@ -193,6 +193,6 @@ def runOps : IO Unit := do
   opsAll T p32 (parAll Host.codes32)
   opsAll T p64 (parAll Host.codes64)
   opsAll T p64 { Host.codes64 with sched := { per := 1, max := 3, cap := 64 } }
-  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpy, scal, mul, scatterR, scatterAddR, gerGathered) agree with the interpreter bit for bit"
+  IO.println s!"host backend: {← T.launches.get} compiled launches of the operations (axpy, scal, mul, scatterSet, scatterXpby, gerGathered) agree with the interpreter bit for bit"
 
 end NumLean.Tests.KernelLang.Host

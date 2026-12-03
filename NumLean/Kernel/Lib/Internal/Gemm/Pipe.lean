@@ -47,7 +47,7 @@ namespace Gemm
 abbrev pipeShared : List Ty := [Ty.real, Ty.real, Ty.real, Ty.real]
 
 /-- The signature of a step of `gemmPipe` inside `d` loops. -/
-abbrev PS (d : Nat) : Sig := wsig regSig pipeShared d
+abbrev PS (d : Nat) : Sig := stepSig regSig pipeShared d
 
 /-- The terms of one tile of `k`, read from the shared arrays `va` (of `A`) and `vb` (of `B`): the statement of
 `gemmPipe` that adds them, wherever it stands. -/
@@ -274,7 +274,7 @@ def pTileB (wx gn kv v GY J K gyn gxn g : Nat) (B : BufView R .real) (dB : Var (
 arrays `sh`. -/
 abbrev pipeCtx {d : Nat} (I J K GY : Nat) (alpha : R) (gyn gxn g : Nat) (A B : BufView R .real)
     (δ : Env R (counters d)) (sh : Bufs R pipeShared) (lid : Nat) : Ctx R (PS d) :=
-  wctx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g δ sh lid
+  stepCtx [gyn, gxn] ((I : Int), ((J : Int), ((K : Int), ((GY : Int), (alpha, ()))))) (A, (B, ())) g δ sh lid
 
 /-- **The stores of the loads of the tile `T`**, for the whole group: one per component of every vector of the
 two tiles, of the value `padRead` of the matrices of the batch element of the group, when the tile is inside the
@@ -343,7 +343,7 @@ theorem Internal.pipeLoads_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) {d : Nat} (
     rw [← Nat.add_assoc]
     refine Eq.trans ?_ hval
     simp only [Expr.eval, Expr.Lemmas.eval_vecGet, hI, hK, htl]
-    simp only [Env.get, wctx, Bufs.get, Bufs.append, IBin.eval]
+    simp only [Env.get, stepCtx, Bufs.get, Bufs.append, IBin.eval]
     simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add]
     have hd : (T * (kv * v) + e % kv * v) / v = T * (kv * v) / v + e % kv := by
       rw [show T * (kv * v) + e % kv * v = (T * kv + e % kv) * v by ring, Nat.mul_div_cancel _ hv,
@@ -379,7 +379,7 @@ theorem Internal.pipeLoads_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) {d : Nat} (
     rw [← Nat.add_assoc]
     refine Eq.trans ?_ hval
     simp only [Expr.eval, Expr.Lemmas.eval_vecGet, hJ, hK, htl]
-    simp only [Env.get, wctx, Bufs.get, Bufs.append, IBin.eval]
+    simp only [Env.get, stepCtx, Bufs.get, Bufs.append, IBin.eval]
     simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add]
     have hgx' : axisIndex [gyn, gxn] g 2 1 = gx gxn g := by
       simp [axisIndex, axisStride, gx]
@@ -503,7 +503,7 @@ theorem Internal.pipeStores_writes (wy wx gm gn v : Nat) (I J K GY : Nat) (alpha
   rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
   simp only [List.filterMap_flatMap]
   refine List.flatMap_congr fun n _ => ?_
-  simp [regLocals, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, wctx, Env.append]
+  simp [regLocals, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, stepCtx, Env.append]
   have er : ((gyr GY gyn gxn g : Int) * (↑wy * (↑gm * ↑v)) + ↑(wty wy wx lid) * ↑v
         + (↑↑m / ↑v * (↑v * ↑wy) + ↑↑m % ↑v))
       = ((rrow wy wx gm v GY gyn gxn g lid m.val : Nat) : Int) := by
@@ -586,7 +586,7 @@ theorem Internal.pipe_step2_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K GY 
   refine Internal.pipeLoads_mem wy wx gm gn kv v hv _ _ _ _ _ _ I J K GY alpha gyn gxn g (2 * t2 + 1) A B _ st.sh
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun l x ρ => ?_) hex (by rw [show 2 * t2 + 1 + 1 = 2 * t2 + 2 by ring]; exact ht)
     _ (fun l => ?_) w
-  · simp only [Expr.eval, IBin.eval, Env.get, wctx, Env.append]; push_cast; ring
+  · simp only [Expr.eval, IBin.eval, Env.get, stepCtx, Env.append]; push_cast; ring
   · obtain ⟨acc, he, hacc⟩ := hpv l.val l.isLt
     simp only [Fin.getElem_fin, he]
     obtain ⟨acc', h1, _⟩ := Internal.pipeTerms_pv wy wx gm gn kv v hv _ _ Var.here Var.here.there rfl rfl
@@ -684,7 +684,7 @@ theorem Internal.pipe_step3_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K GY 
         (Expr.param Var.here.there.there.there.there)).eval
         (pipeCtx (d := 1) I J K GY alpha gyn gxn g A B ((t2 : Int), ()) st.sh l) ρ = true := by
     intro l ρ
-    simp only [Expr.eval, IBin.eval, Cmp.evalInt, Env.get, wctx, Env.append, decide_eq_true_eq]
+    simp only [Expr.eval, IBin.eval, Cmp.evalInt, Env.get, stepCtx, Env.append, decide_eq_true_eq]
     have : ((t2 * (2 * (kv * v)) + 3 * (kv * v) : Nat) : Int) ≤ (K : Int) := by
       exact_mod_cast (show t2 * (2 * (kv * v)) + 3 * (kv * v) ≤ K by nlinarith)
     push_cast at this
@@ -693,7 +693,7 @@ theorem Internal.pipe_step3_mem (wy wx gm gn kv v : Nat) (hv : 0 < v) (I J K GY 
   refine Internal.pipeLoads_mem wy wx gm gn kv v hv _ _ _ _ _ _ I J K GY alpha gyn gxn g (2 * t2 + 2) A B _ st.sh
     (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun l x ρ => ?_) hex
     (by rw [show 2 * t2 + 2 + 1 = 2 * t2 + 3 by ring]; exact ht) _ (fun l => ?_) w
-  · simp only [Expr.eval, IBin.eval, Env.get, wctx, Env.append]; push_cast; ring
+  · simp only [Expr.eval, IBin.eval, Env.get, stepCtx, Env.append]; push_cast; ring
   · obtain ⟨acc, he, hacc⟩ := hpv l.val l.isLt
     simp only [Fin.getElem_fin, he]
     obtain ⟨acc', h1, _⟩ := Internal.pipeTerms_pv wy wx gm gn kv v hv _ _ Var.here.there.there
@@ -840,7 +840,7 @@ theorem Internal.pipe_step4_out (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 <
         (pipeCtx (d := 0) I J K GY alpha gyn gxn g A B () st.sh lid.val) (regLocals wy wx gm gn v GY gyn gxn g lid.val acc)
         = regLocals wy wx gm gn v GY gyn gxn g lid.val accF ∧
       RegAcc wy wx gm gn v I J K GY A B gyn gxn g lid.val K accF := by
-    simp only [Stmt.eval, Expr.eval, IBin.eval, Cmp.evalInt, Env.get, wctx, Env.append]
+    simp only [Stmt.eval, Expr.eval, IBin.eval, Cmp.evalInt, Env.get, stepCtx, Env.append]
     have hK' : ((K : Int).tdiv ((kv * v : Nat) : Int)) = (q : Int) := by
       rw [← Int.ofNat_tdiv, hKq]
     rw [hK', show ((q : Int).tmod 2) = ((q % 2 : Nat) : Int) from (Int.ofNat_tmod q 2).symm]
@@ -888,7 +888,7 @@ theorem Internal.evalGroup_pipe (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 <
                   Write R [.real])]
               else [] := by
   have hb : 0 < kv * v := Nat.mul_pos hkv hv
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   rw [gemmPipe.body_eq]
   dsimp only [gemmPipe]
   simp only [out_eval_letMut, eval_seq, eval_skip]
@@ -917,7 +917,7 @@ theorem Internal.evalGroup_pipe (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 <
           rw [gyr, Gemm.Internal.gy_eq]; norm_cast
         have eb : ((g : Int) / (gxn : Int)).tdiv (GY : Int) = ((gyb GY gyn gxn g : Nat) : Int) := by
           rw [gyb, Gemm.Internal.gy_eq]; norm_cast
-        simp [Env.get, eg, eb, regLocals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, IBin.eval, wctx,
+        simp [Env.get, eg, eb, regLocals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, IBin.eval, stepCtx,
           Env.append, wty, wtx, gx, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
       · simp [entry, litNatVal]
   obtain ⟨h0o, h0A0, h0B0, h0A1, h0B1, h0pv⟩ := h0
@@ -935,7 +935,7 @@ theorem Internal.evalGroup_pipe (wy wx gm gn kv v : Nat) (hv : 0 < v) (hkv : 0 <
     refine eval_forRange_inv (S := regSig) _ _ _ _ _ _ _ _ _ _ (PipeInv wy wx gm gn kv v I J K GY A B gyn gxn g) h1 ?_
     intro t st' ht hinv
     have ht' : t < K / (2 * (kv * v)) := by
-      rw [← hcount]; simpa [Expr.eval, uctx, Env.get, Env.append, IBin.eval] using ht
+      rw [← hcount]; simpa [Expr.eval, uniformCtx, Env.get, Env.append, IBin.eval] using ht
     have ht2 : (2 * t + 2) * (kv * v) ≤ K := by
       have := (Nat.le_div_iff_mul_le (Nat.mul_pos (by decide) hb)).mp ht'
       calc (2 * t + 2) * (kv * v) = (t + 1) * (2 * (kv * v)) := by ring
@@ -1027,14 +1027,14 @@ theorem Internal.pipe_stepsSafe (wy wx gm gn kv v : Nat) (gdims : List Nat) (par
   · intro δ sh pv
     rw [Internal.pipe_step1_eq]
     exact Internal.pipeLoads_nodup wy wx gm gn kv v _ _ _ _ _ _ Var.here Var.here.there rfl rfl (by decide)
-      (fun l => wctx gdims params (A, (B, ())) g δ sh l.val) (fun l => pv[l]) (fun _ => rfl)
+      (fun l => stepCtx gdims params (A, (B, ())) g δ sh l.val) (fun l => pv[l]) (fun _ => rfl)
   · intro δ sh pv
     rw [Internal.pipe_step2_eq]
     simp only [Stmt.writes, Internal.pipeTerms_writes, List.nil_append]
     exact Internal.pipeLoads_nodup wy wx gm gn kv v _ _ _ _ _ _ Var.here.there.there Var.here.there.there.there rfl rfl
-      (by decide) (fun l => wctx gdims params (A, (B, ())) g δ sh l.val)
+      (by decide) (fun l => stepCtx gdims params (A, (B, ())) g δ sh l.val)
       (fun l => (pipeTerms wy wx gm gn kv v (d := 1) Var.here Var.here.there).eval
-        (wctx gdims params (A, (B, ())) g δ sh l.val) pv[l]) (fun _ => rfl)
+        (stepCtx gdims params (A, (B, ())) g δ sh l.val) pv[l]) (fun _ => rfl)
   · intro δ sh pv
     rw [Internal.pipe_step3_eq]
     simp only [Stmt.writes, Internal.pipeTerms_writes, List.nil_append]
@@ -1044,9 +1044,9 @@ theorem Internal.pipe_stepsSafe (wy wx gm gn kv v : Nat) (gdims : List Nat) (par
         (Expr.ibin IBin.add (Expr.ibin IBin.mul (Expr.param Var.here.there) (Expr.litInt (2 * ↑(kv * v))))
           (Expr.litInt (3 * ↑(kv * v))))
         (Expr.litInt ↑(kv * v)))
-      Var.here Var.here.there rfl rfl (by decide) (fun l => wctx gdims params (A, (B, ())) g δ sh l.val)
+      Var.here Var.here.there rfl rfl (by decide) (fun l => stepCtx gdims params (A, (B, ())) g δ sh l.val)
       (fun l => (pipeTerms wy wx gm gn kv v (d := 1) Var.here.there.there Var.here.there.there.there).eval
-        (wctx gdims params (A, (B, ())) g δ sh l.val) pv[l]) (fun _ => rfl))
+        (stepCtx gdims params (A, (B, ())) g δ sh l.val) pv[l]) (fun _ => rfl))
     refine Internal.flatMap_sublist fun l _ => ?_
     have key : ∀ (b : Bool) (X : List (Write R (pipeShared ++ [Ty.real]))),
         List.Sublist (Write.sharedKeysAll (S := regSig) (bif b then X else [])) (Write.sharedKeysAll (S := regSig) X) := by

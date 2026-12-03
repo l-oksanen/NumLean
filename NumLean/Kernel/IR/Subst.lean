@@ -105,7 +105,7 @@ def Expr.rename {Γ Γ' : List Ty} (r : {τ : Ty} → Var Γ τ → Var Γ' τ) 
 
 /-- **The expression with its locals replaced by expressions**: the local `v` becomes `f v`, an expression among
 the locals `Γ'`. With it an expression written with a local for its argument is applied to an argument
-expression (`AccessPattern.lift`, `Scatter/AccessPattern.lean`). -/
+expression (`AccessPattern.lift`, `Relation/AccessPattern.lean`). -/
 def Expr.inst {Γ Γ' : List Ty} (f : {τ : Ty} → Var Γ τ → Expr S Γ' τ) {τ : Ty} (e : Expr S Γ τ) : Expr S Γ' τ :=
   e.substWith f (Subst.id S Γ')
 
@@ -172,7 +172,7 @@ def Subst.atItemOf (σ : Subst S S' Δ) (g : Expr S' Δ .int) (od : Nat → Expr
 
 /-- **The substitution into a signature with more in front**: the parameters `pp`, the buffers `pb` and the
 outputs `po` in front of those of `S`. A parameter is itself and a buffer is itself, at its new position. The
-signatures of a work-group program and of the bodies of a store kernel are of this form (`wsig`, `usig`,
+signatures of a work-group program and of the bodies of a store kernel are of this form (`stepSig`, `uniformSig`,
 `ssig`), and so is a signature with the buffers of an assembled program in front of the buffers of a pattern
 (`AccessPattern.lift`). `Subst.Lemmas.agree_front` is its agreement. -/
 def Subst.front (S : Sig) (pp pb po : List Ty) (Δ : List Ty) :

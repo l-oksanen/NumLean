@@ -17,7 +17,7 @@ in `Complex/Internal/Strip.lean`, each in every model:
 * `getElem_stripped`: **the entries of the product by strips**: `alpha` times the fold over `k` of
   `op(A[r, k]) * op(B[r / I, k, j])`;
 * `stripped_eq`: **the product by strips is the launch of `cgemmK`** (`ElemKernel.runArr`), for `0 < tn ≤ J`: the
-  same tensor, so every theorem about `Ops.cgemmNewP` (its entries, the `Vector` specification of
+  same tensor, so every theorem about `Ops.cgemmNewPairs` (its entries, the `Vector` specification of
   `LawfulTensorRingOps`) holds for the strips.
 
 For the matrix-vector product:

@@ -8,7 +8,7 @@ public import NumLean.Kernel.IR.SubstLemmas
 /-!
 # Access patterns: proofs
 
-The proofs behind `Scatter/AccessPatternLemmas.lean`:
+The proofs behind `Relation/AccessPatternLemmas.lean`:
 
 * the arithmetic of the grid shift on row-major positions (`Rel.Internal.shiftOkZ_encN`, `shiftValZ_encN`,
   `shiftFlatN_encN`, `shiftSlot_encN`);

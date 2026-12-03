@@ -137,11 +137,11 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 /-! ### A program, from its steps -/
 
 /-- **A program all of whose steps may run in place is in place**, from every state. -/
-theorem inPlaceAt_of_steps (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+theorem inPlaceAt_of_steps (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (p : Prog S shared d Γ)
-    (h : p.InPlaceSteps lsize gdims params bufs g o w j m dests) :
-    ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
-      p.InPlaceAt lsize gdims params bufs g o w j m dests δ st := by
+    (h : p.InPlaceSteps groupSize gdims params bufs g o w j m dests) :
+    ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs groupSize Γ),
+      p.InPlaceAt groupSize gdims params bufs g o w j m dests δ st := by
   induction p with
   | skip => intro δ st; trivial
   | seq a b iha ihb => intro δ st; exact ⟨iha h.1 δ st, ihb h.2 δ _⟩
@@ -156,11 +156,11 @@ theorem inPlaceAt_of_steps (lsize : Nat) (gdims : List Nat) (params : Env R S.pa
 
 /-- **A program that does not load the buffer outside its steps, and whose steps may all run in place**, has
 `Prog.InPlaceSteps`. The first hypothesis is computed from the program (`rfl`). -/
-theorem inPlaceSteps_of_allSteps (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+theorem inPlaceSteps_of_allSteps (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (p : Prog S shared d Γ)
     (h0 : p.outerNoLoad j = true)
-    (h : p.AllSteps (fun s => Stmt.StepInPlace lsize gdims params bufs g o w j m dests s)) :
-    p.InPlaceSteps lsize gdims params bufs g o w j m dests := by
+    (h : p.AllSteps (fun s => Stmt.StepInPlace groupSize gdims params bufs g o w j m dests s)) :
+    p.InPlaceSteps groupSize gdims params bufs g o w j m dests := by
   induction p with
   | skip => trivial
   | seq a b iha ihb =>
@@ -187,10 +187,10 @@ theorem inPlaceSteps_of_allSteps (lsize : Nat) (gdims : List Nat) (params : Env 
 
 /-- **A step in which the buffer does not occur may run in place.** `Stmt.loadBufs` is computed from the
 statement, so the hypothesis is proved by `rfl` or `by decide`. -/
-theorem stepInPlace_of_noLoad (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
-    (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ)
+theorem stepInPlace_of_noLoad (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (stepSig S shared d) Γ)
     (h : s.loadBufs.contains (shared.length + j) = false) :
-    Stmt.StepInPlace lsize gdims params bufs g o w j m dests s := by
+    Stmt.StepInPlace groupSize gdims params bufs g o w j m dests s := by
   intro δ sh ρ lid
   refine Stmt.Lemmas.loads_of_mem s ρ [] fun ws {_} b i hm => Lemmas.inPlaceLoadAt_of_idx_ne fun hb => ?_
   have : s.loadBufs.contains (shared.length + j) = true := by simpa using hb ▸ hm
@@ -199,13 +199,13 @@ theorem stepInPlace_of_noLoad (lsize : Nat) (gdims : List Nat) (params : Env R S
 
 /-- **A step in which no work item loads the buffer at a destination of a store of the launch** may run in
 place. -/
-theorem stepInPlace_of_not_dest (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+theorem stepInPlace_of_not_dest (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g o w j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty}
-    (s : Stmt (wsig S shared d) Γ)
-    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin lsize),
+    (s : Stmt (stepSig S shared d) Γ)
+    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin groupSize),
       s.Loads (fun _ {_} b i => FreeLoad w (shared.length + j) m dests b i)
-        (wctx gdims params bufs g δ sh lid.val) ρ []) :
-    Stmt.StepInPlace lsize gdims params bufs g o w j m dests s := by
+        (stepCtx gdims params bufs g δ sh lid.val) ρ []) :
+    Stmt.StepInPlace groupSize gdims params bufs g o w j m dests s := by
   intro δ sh ρ lid
   refine Stmt.Lemmas.loads_mono (fun _ {_} _ _ hp => ?_) s ρ [] (h δ sh ρ lid)
   intro hb c hc hin hd
@@ -215,15 +215,15 @@ theorem stepInPlace_of_not_dest (lsize : Nat) (gdims : List Nat) (params : Env R
 step that it has not issued yet, or where no store of the launch goes**, may run in place (`w = 1`). The
 hypothesis is about the loads of the step alone (`Stmt.Loads`): `ws` are the stores the work item has issued
 before the load. -/
-theorem stepInPlace_of_loads (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
-    (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ)
-    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin lsize),
+theorem stepInPlace_of_loads (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+    (g o j m : Nat) (dests : List Int) {d : Nat} {Γ : List Ty} (s : Stmt (stepSig S shared d) Γ)
+    (h : ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (ρ : Env R Γ) (lid : Fin groupSize),
       s.Loads (fun ws {_} b i => b.idx = shared.length + j → Stores.InB m i →
           (i ∈ Write.outDestsAt o
-              (Write.toOuts (S := S) (s.writes (wctx gdims params bufs g δ sh lid.val) ρ)) ∧
+              (Write.toOuts (S := S) (s.writes (stepCtx gdims params bufs g δ sh lid.val) ρ)) ∧
             i ∉ Write.outDestsAt o (Write.toOuts (S := S) ws)) ∨ i ∉ dests)
-        (wctx gdims params bufs g δ sh lid.val) ρ []) :
-    Stmt.StepInPlace lsize gdims params bufs g o 1 j m dests s := by
+        (stepCtx gdims params bufs g δ sh lid.val) ρ []) :
+    Stmt.StepInPlace groupSize gdims params bufs g o 1 j m dests s := by
   intro δ sh ρ lid
   refine Stmt.Lemmas.loads_mono (fun ws {_} b i hp => ?_) s ρ [] (h δ sh ρ lid)
   refine Lemmas.inPlaceLoadAt_one_iff.mpr fun hb hin hd => ?_
@@ -245,7 +245,7 @@ omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
 `w` scalars. -/
 theorem Kernel.Lemmas.inPlaceAt_of_steps (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (o w j m : Nat)
-    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.lsize gdims params bufs g o w j m
+    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.groupSize gdims params bufs g o w j m
       ((k.outStores params bufs gdims o).map Prod.fst)) :
     k.InPlaceAt params bufs gdims o w j m :=
   fun g hg => Prog.Lemmas.inPlaceAt_of_steps _ _ _ _ g o w j m _ k.body (h g hg) () _
@@ -255,7 +255,7 @@ omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
 reals. -/
 theorem Kernel.Lemmas.inPlace_of_steps (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (j m : Nat)
-    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.lsize gdims params bufs g 0 1 j m
+    (h : ∀ g, g < axesSize gdims → k.body.InPlaceSteps k.groupSize gdims params bufs g 0 1 j m
       ((k.outStores params bufs gdims 0).map Prod.fst)) :
     k.InPlace params bufs gdims j m :=
   Kernel.Lemmas.inPlaceAt_of_steps k params bufs gdims 0 1 j m h

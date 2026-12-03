@@ -10,7 +10,7 @@ public meta import Tests.Kernel.Complex.Util
 /-!
 # The batched complex matrix product with fused sums on host tensors
 
-`cgemmRegBF` (`Complex/Lib/GemmFused.lean`) and the operations `cgemmNewLF`, `cgemmLF`
+`cgemmRegBF` (`Complex/Lib/GemmFused.lean`) and the operations `cgemmNewFused`, `cgemmFused`
 (`Complex/Ops/GemmFused.lean`) run by the interpreter on host tensors, against the specification computed in
 Lean: every entry is `alpha` times `Cx.fusedDot` of its terms (`Cx.Fused.entry`), **bit for bit** on data that
 rounds; the kernel with small blocks (several groups, partial tiles of `k`), every conjugation flag, the three
@@ -51,7 +51,7 @@ def regBFSmallOK (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (nb 
 #guard regBFSmallOK false true 2 2 2 1 5 (by decide) 3 5 6 11
 #guard regBFSmallOK true true 1 1 3 2 2 (by decide) 2 7 4 5
 
-/-- `cgemmNewLF` and `cgemmLF` on `Complex64` against the specification on the gathered operands, bit for bit:
+/-- `cgemmNewFused` and `cgemmFused` on `Complex64` against the specification on the gathered operands, bit for bit:
 the fresh product, and the update with `beta` through the destination layout. -/
 def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
     (conjA conjB : Bool) (wide : Bool) (colA : Bool) : Bool :=
@@ -62,7 +62,7 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
   let alpha : Complex64 := ⟨1.1, 0.7⟩
   let amap : Layout (bs.prod (is.prod ks)) h(an) := if colA then Layout.colMajor _ else Layout.rowMajor _
   let bmap : Layout (bs.prod (ks.prod js)) h(bn) := Layout.rowMajor _
-  let P := cgemmNewLF conjA conjB alpha A amap B bmap (if wide then DeviceTune.c64 else DeviceTune.c32)
+  let P := cgemmNewFused conjA conjB alpha A amap B bmap (if wide then DeviceTune.c64 else DeviceTune.c32)
   let Q : Complex64^[(bs.prod (is.prod js)).numel] := Tensor.ofFn fun e =>
     Cx.ofPair (Cx.mul (Cx.toPair alpha) (Cx.Fused.entry conjA conjB (Internal.gview (R := Float64) A amap)
       (Internal.gview (R := Float64) B bmap) is.numel js.numel ks.numel (e.val / (is.numel * js.numel))
@@ -72,7 +72,7 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
   let C := t64 cn (c64 97)
   let beta : Complex64 := ⟨-0.3, 2.1⟩
   let cmap : Layout (bs.prod (is.prod js)) h(cn) := Layout.rowMajor _
-  let U := cgemmLF conjA conjB alpha (some beta) A amap B bmap C cmap
+  let U := cgemmFused conjA conjB alpha (some beta) A amap B bmap C cmap
     (FinHTupleMap.Lemmas.injective_rowMajorMap _) (if wide then DeviceTune.c64 else DeviceTune.c32)
   let V : Complex64^[cn] := Tensor.ofFn fun e =>
     Cx.ofPair (Cx.muladd (Cx.toPair Q[e]) (Cx.toPair beta) (Cx.toPair C[e]))
@@ -97,7 +97,7 @@ def gemmOK {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) 
 /-- A buffer of `n` pairs of zeros. -/
 def zeroPairs (n : Nat) : Tensor (SmallTensor Float32 h(2)) (Fin n) := Tensor.replicate 0
 
-/-- The test of the launch of `Cx.regBF t` on operands of `na` and `nbB` entries, into an output of `no` reals. -/
+/-- The test of the launch of `Cx.regBFused t` on operands of `na` and `nbB` entries, into an output of `no` reals. -/
 def regBFOK (t : Nat) (conjA conjB : Bool) (nb I J K na nbB no : Nat) : Bool :=
   (cgemmRegBFt t conjA conjB).launchInBounds
     (Cx.RegB.params I J K (Cx.blocks (16 * t) I) (0 : SmallTensor Float32 h(2)))
@@ -123,14 +123,14 @@ info: 'NumLean.KernelLang.Cx.RegBF.Lemmas.independent' depends on axioms: [prope
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.RegBF.Lemmas.independent
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemmNewLF_error_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cgemmNewFused_error_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmNewLF_error_le
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmNewFused_error_le
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemmLF_error_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cgemmFused_error_le' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmLF_error_le
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmFused_error_le
 
 /--
 info: 'NumLean.KernelLang.Cx.Lemmas.lawfulRoundingComplexTensorRingOpsLanes' depends on axioms: [propext,

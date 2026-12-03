@@ -123,44 +123,44 @@ instance Stmt.instDecidableGLoads (lz : Bool)
 variable {shared : List Ty}
 
 /-- **Every load of the run of a program is inside its buffer**: decidable, by running the program. -/
-def Prog.decGLoadsInBounds (lz : Bool) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+def Prog.decGLoadsInBounds (lz : Bool) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) : {d : Nat} → {Γ : List Ty} → (w : Prog S shared d Γ) →
-    (δ : Env R (counters d)) → (st : GroupState R shared S.outs lsize Γ) →
-    Decidable (w.GLoadsInBounds lz lsize gdims params bufs g δ st)
+    (δ : Env R (counters d)) → (st : GroupState R shared S.outs groupSize Γ) →
+    Decidable (w.GLoadsInBounds lz groupSize gdims params bufs g δ st)
   | _, _, .skip, _, _ => isTrue trivial
   | _, _, .seq a b, δ, st =>
-    decAnd (a.decGLoadsInBounds lz lsize gdims params bufs g δ st)
-      (b.decGLoadsInBounds lz lsize gdims params bufs g δ _)
-  | _, _, .step _, _, _ => decAllFin lsize fun _ => inferInstance
+    decAnd (a.decGLoadsInBounds lz groupSize gdims params bufs g δ st)
+      (b.decGLoadsInBounds lz groupSize gdims params bufs g δ _)
+  | _, _, .step _, _, _ => decAllFin groupSize fun _ => inferInstance
   | _, _, .letMut _ rest, δ, _ =>
-    decAnd (decAllFin lsize fun _ => inferInstance) (rest.decGLoadsInBounds lz lsize gdims params bufs g δ _)
+    decAnd (decAllFin groupSize fun _ => inferInstance) (rest.decGLoadsInBounds lz groupSize gdims params bufs g δ _)
   | _, _, .forRange _ _ body, _, _ =>
     decAnd inferInstance
-      (decAnd inferInstance (decBallLT _ fun _ _ => body.decGLoadsInBounds lz lsize gdims params bufs g _ _))
+      (decAnd inferInstance (decBallLT _ fun _ _ => body.decGLoadsInBounds lz groupSize gdims params bufs g _ _))
 
-instance Prog.instDecidableGLoadsInBounds (lz : Bool) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+instance Prog.instDecidableGLoadsInBounds (lz : Bool) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) : Decidable (w.GLoadsInBounds lz lsize gdims params bufs g δ st) :=
-  w.decGLoadsInBounds lz lsize gdims params bufs g δ st
+    (st : GroupState R shared S.outs groupSize Γ) : Decidable (w.GLoadsInBounds lz groupSize gdims params bufs g δ st) :=
+  w.decGLoadsInBounds lz groupSize gdims params bufs g δ st
 
 /-- **Every store of the run of a program is inside its buffer**: decidable, by running the program. -/
-def Prog.decStoresInBounds (ssize osizes : List Nat) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+def Prog.decStoresInBounds (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) : {d : Nat} → {Γ : List Ty} → (w : Prog S shared d Γ) →
-    (δ : Env R (counters d)) → (st : GroupState R shared S.outs lsize Γ) →
-    Decidable (w.StoresInBounds ssize osizes lsize gdims params bufs g δ st)
+    (δ : Env R (counters d)) → (st : GroupState R shared S.outs groupSize Γ) →
+    Decidable (w.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st)
   | _, _, .skip, _, _ => isTrue trivial
   | _, _, .seq a b, δ, st =>
-    decAnd (a.decStoresInBounds ssize osizes lsize gdims params bufs g δ st)
-      (b.decStoresInBounds ssize osizes lsize gdims params bufs g δ _)
-  | _, _, .step _, _, _ => decAllFin lsize fun _ => inferInstance
-  | _, _, .letMut _ rest, δ, _ => rest.decStoresInBounds ssize osizes lsize gdims params bufs g δ _
+    decAnd (a.decStoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st)
+      (b.decStoresInBounds sharedSizes osizes groupSize gdims params bufs g δ _)
+  | _, _, .step _, _, _ => decAllFin groupSize fun _ => inferInstance
+  | _, _, .letMut _ rest, δ, _ => rest.decStoresInBounds sharedSizes osizes groupSize gdims params bufs g δ _
   | _, _, .forRange _ _ body, _, _ =>
-    decBallLT _ fun _ _ => body.decStoresInBounds ssize osizes lsize gdims params bufs g _ _
+    decBallLT _ fun _ _ => body.decStoresInBounds sharedSizes osizes groupSize gdims params bufs g _ _
 
-instance Prog.instDecidableStoresInBounds (ssize osizes : List Nat) (lsize : Nat) (gdims : List Nat)
+instance Prog.instDecidableStoresInBounds (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims : List Nat)
     (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ)
-    (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ) :
-    Decidable (w.StoresInBounds ssize osizes lsize gdims params bufs g δ st) :=
-  w.decStoresInBounds ssize osizes lsize gdims params bufs g δ st
+    (δ : Env R (counters d)) (st : GroupState R shared S.outs groupSize Γ) :
+    Decidable (w.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st) :=
+  w.decStoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st
 
 end NumLean.KernelLang

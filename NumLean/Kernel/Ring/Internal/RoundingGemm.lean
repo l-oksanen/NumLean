@@ -6,9 +6,9 @@ public import NumLean.Kernel.Ring.Internal.RoundingUpdate
 # The rounding errors of the matrix product
 
 For a real scalar with `LawfulRoundingROps`, the bounds of `LawfulRoundingTensorRingOps` for the reference forms
-of the batched matrix product: `gemmNew_error_le`, `gemm_error_le` (and `newVal_gemmNew_error_le`, the
+of the batched matrix product: `gemmNew_error_le`, `gemm_error_le` (and `scatterOptValue_gemmNew_error_le`, the
 value `scatterOpt` stores). An entry is `alpha` times one fused fold of its products (`getElem_gemmNew_idx`,
-`Ring/Internal/Entries.lean`), so `newVal_mul_error_le` with the bound of a fused sum gives it.
+`Ring/Internal/Entries.lean`), so `scatterOptValue_mul_error_le` with the bound of a fused sum gives it.
 
 The bounds of `Ops.gemmByBlocks`, `Ops.gemmNewByBlocks` are in `Ring/RoundingLemmas.lean`.
 -/
@@ -29,14 +29,14 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 /-- The value `scatterOpt` gives a destination from the entry `(b, i, j)` of the batched product: the bound of
 `LawfulRoundingTensorRingOps.tensorGemm_error_le`, with `N = ks.numel`. (For `gemm_error_le` and
 `gemmNew_error_le`.) -/
-theorem newVal_gemmNew_error_le {an bn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+theorem scatterOptValue_gemmNew_error_le {an bn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (c : R) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := newVal beta (gemmNew alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] c
+    let out := scatterOptValue beta (gemmNew alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))] c
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     let βc := (beta.map toReal).getD 0 * toReal c
@@ -45,9 +45,9 @@ theorem newVal_gemmNew_error_le {an bn : Nat} (alpha : R) (beta : Option R) (A :
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p βc hfin hn
-  have e : out = _ := congrArg (fun v => newVal beta v c) (getElem_gemmNew_idx alpha A amap B bmap b i j)
+  have e : out = _ := congrArg (fun v => scatterOptValue beta v c) (getElem_gemmNew_idx alpha A amap B bmap b i j)
   rw [e] at hfin ⊢
-  have key := newVal_mul_error_le beta (Finset.abs_sum_le_sum_abs _ _)
+  have key := scatterOptValue_mul_error_le beta (Finset.abs_sum_le_sum_abs _ _)
     (Rounding.Lemmas.fmaSum_zero_approx _ _ ks.numel (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
   have hS := FinHTuple.Lemmas.sum_range_numel ks (fun k => toReal (if h : k < ks.numel then
       A.atLayout amap (b.prod (i.prod (IndexType.fromFin ⟨k, h⟩))) else 0) * toReal (if h : k < ks.numel then
@@ -77,8 +77,8 @@ theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p hfin hn
-  have key := newVal_gemmNew_error_le alpha none A amap B bmap (0 : R) b i j hfin hn
-  simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
+  have key := scatterOptValue_gemmNew_error_le alpha none A amap B bmap (0 : R) b i j hfin hn
+  simpa only [scatterOptValue, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
 
 /-- `gemm`: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
 destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
@@ -100,11 +100,11 @@ theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p β βc hfin hn
-  have e : out = newVal beta (gemmNew alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
+  have e : out = scatterOptValue beta (gemmNew alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
       (C.atLayout cmap (b.prod (i.prod j))) := by
     show (scatterOpt beta (gemmNew alpha A amap B bmap) C cmap hc).atLayout cmap (b.prod (i.prod j)) = _
     rw [atLayout_scatterOpt]
   rw [e] at hfin ⊢
-  exact newVal_gemmNew_error_le alpha beta A amap B bmap _ b i j hfin hn
+  exact scatterOptValue_gemmNew_error_le alpha beta A amap B bmap _ b i j hfin hn
 
 end NumLean.KernelLang.Ops.Internal

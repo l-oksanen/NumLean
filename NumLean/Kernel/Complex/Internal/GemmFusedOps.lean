@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Complex.Ops.GemmFused
 public import NumLean.Kernel.Complex.Internal.FusedBound
-public import NumLean.Kernel.Complex.Internal.LanesGemmOps
+public import NumLean.Kernel.Complex.Internal.GemmTiledOps
 public import NumLean.Kernel.Complex.Internal.LanesRounding
 public import NumLean.Kernel.Complex.Internal.Products
 
@@ -11,14 +11,14 @@ public import NumLean.Kernel.Complex.Internal.Products
 
 The proofs of the theorems of `Complex/Ops/GemmFusedLemmas.lean`:
 
-* `Cx.RegBF.Internal.getElem_regBF`: the entry `e` of the launch `Cx.regBF` is `alpha` times `Cx.Fused.entry` of
+* `Cx.RegBF.Internal.getElem_regBFused`: the entry `e` of the launch `Cx.regBFused` is `alpha` times `Cx.Fused.entry` of
   the entry `(e / (I J), e / J % I, e % J)` (from the stores of `Cx.RegBF.Lemmas.store_mem`);
-* `Ops.Internal.getElem_cgemmNewLFP`: the entry at the row-major position of `(b, i, j)` reads the operands gathered
-  through their layouts (`Ops.coperandD` reads them so inside the shape);
+* `Ops.Internal.getElem_cgemmNewFusedPairs`: the entry at the row-major position of `(b, i, j)` reads the operands gathered
+  through their layouts (`Ops.operandPairs` reads them so inside the shape);
 * `Ops.Internal.fusedEntry_approx`: that entry before `alpha` is within the bound of a sum of `N` complex products
   of the exact sum `Σ op(A[b, i, k]) op(B[b, k, j])` (`Cx.Internal.fusedDot_error_le`, the reads turned into the
   entries of the layouts);
-* `Ops.Internal.cgemmNewLF_error_le`, `cgemmLF_error_le`: the bounds of `tensorGemmNew_error_le` and
+* `Ops.Internal.cgemmNewFused_error_le`, `cgemmFused_error_le`: the bounds of `tensorGemmNew_error_le` and
   `tensorGemm_error_le` (`Cx.Internal.norm_scaled_mul_error_le_of_approx`, `norm_affine_mul_error_le_of_approx`).
 -/
 
@@ -35,9 +35,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The entries of the fused launch**: the entry `e` is `alpha` times `Cx.Fused.entry` of the entry
 `(e / (I J), e / J % I, e % J)` of the batched product, for `N ≤ nb I J`. -/
-theorem Cx.RegBF.Internal.getElem_regBF (t : Nat) (ht : 0 < t) (conjA conjB : Bool) (nb I J K : Nat)
+theorem Cx.RegBF.Internal.getElem_regBFused (t : Nat) (ht : 0 < t) (conjA conjB : Bool) (nb I J K : Nat)
     (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (e : Fin N) :
-    (Cx.regBF t ht conjA conjB nb I J K alpha A B N)[e]
+    (Cx.regBFused t ht conjA conjB nb I J K alpha A B N)[e]
       = Cx.mul alpha (Cx.Fused.entry conjA conjB A.view B.view I J K (e.val / (I * J)) (e.val / J % I) (e.val % J)
           K) := by
   have he : e.val < nb * (I * J) := Nat.lt_of_lt_of_le e.isLt hN
@@ -66,11 +66,11 @@ theorem Cx.RegBF.Internal.getElem_regBF (t : Nat) (ht : 0 < t) (conjA conjB : Bo
     have ec : ((2 * e.val + c : Nat) : Int) = (2 : Int) * ((e.val : Nat) : Int) + (c : Int) := by push_cast; rfl
     rw [ec]
     exact h
-  have hnew : Cx.regBF t ht conjA conjB nb I J K alpha A B N
+  have hnew : Cx.regBFused t ht conjA conjB nb I J K alpha A B N
       = Cx.pairsOfFlat ((cgemmRegBFt t conjA conjB).runNew (Cx.RegB.params I J K (Cx.blocks (16 * t) I) alpha)
           (A, (B, ())) [nb * Cx.blocks (16 * t) I, Cx.blocks (16 * t) J] (N * 2)
           (Cx.RegBF.Lemmas.independent conjA conjB 16 16 t t 8 (by decide) I J K _ alpha _ _ _ _ (N * 2))) := by
-    unfold Cx.regBF
+    unfold Cx.regBFused
     split
     · exact congrArg Cx.pairsOfFlat (Kernel.Lemmas.runNewCovered_eq_runNew _ _ _ _ _ _ _)
     · rfl
@@ -127,16 +127,16 @@ abbrev gview {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xma
 
 /-- **The entries of the fresh product with fused sums**: at the row-major position of `(b, i, j)`, `alpha` times
 the fused sums of the terms read from the operands gathered through their layouts. -/
-theorem getElem_cgemmNewLFP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem getElem_cgemmNewFusedPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
+    (cgemmNewFusedPairs (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
       = Cx.mul (Cx.toPair alpha) (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
           is.numel js.numel ks.numel (IndexType.toFin tb).val (IndexType.toFin ti).val (IndexType.toFin tj).val
           ks.numel) := by
-  unfold cgemmNewLFP Cx.gemmF
-  rw [Cx.RegBF.Internal.getElem_regBF _ _ conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
+  unfold cgemmNewFusedPairs Cx.gemmFused
+  rw [Cx.RegBF.Internal.getElem_regBFused _ _ conjA conjB bs.numel is.numel js.numel ks.numel _ _ _
     (N := (bs.prod (is.prod js)).numel) (Nat.le_refl _)]
   have hi' := (IndexType.toFin ti).isLt
   have hj' := (IndexType.toFin tj).isLt
@@ -163,11 +163,11 @@ theorem getElem_cgemmNewLFP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : 
   · congr 1
     have hp := Gemm.Lemmas.slot_lt (IndexType.toFin tb).isLt (Gemm.Lemmas.slot_lt hi' hk)
     rw [← Nat.add_assoc] at hp
-    exact read_coperandD A amap _ hp
+    exact read_operandPairs A amap _ hp
   · congr 1
     have hp := Gemm.Lemmas.slot_lt (IndexType.toFin tb).isLt (Gemm.Lemmas.slot_lt hk hj')
     rw [← Nat.add_assoc] at hp
-    exact read_coperandD B bmap _ hp
+    exact read_operandPairs B bmap _ hp
 
 variable [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] [ComplexPairArith R K]
 
@@ -267,19 +267,19 @@ theorem fusedEntry_approx {an bn : Nat} (conjA conjB : Bool) (A : Tensor K (Fin 
 omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 /-- The pair of the fresh product with fused sums at the row-major position of an index is the pair of `alpha`
 times the fused entry. -/
-theorem getElem_cgemmNewLFP_ofPair {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem getElem_cgemmNewFusedPairs_ofPair {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    Cx.ofPair (cgemmNewLFP (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
+    Cx.ofPair (cgemmNewFusedPairs (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (tb.prod (ti.prod tj))]
       = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
           is.numel js.numel ks.numel (IndexType.toFin tb).val (IndexType.toFin ti).val (IndexType.toFin tj).val
           ks.numel) : K) := by
-  rw [getElem_cgemmNewLFP, Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
+  rw [getElem_cgemmNewFusedPairs, Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
 
-/-- **`cgemmNewLF`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemmNew_error_le` at the row-major
+/-- **`cgemmNewFused`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemmNew_error_le` at the row-major
 position of `(b, i, j)`, with `N = ks.numel`. -/
-theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem cgemmNewFused_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js)
     (tune : DeviceTune := {}) :
@@ -288,7 +288,7 @@ theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : 
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmNewLF (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
+    let out := (cgemmNewFused (R := R) conjA conjB alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
     let α' := RCOps.toComplex alpha
     let A' := fun k : FinHTuple ks =>
       starIf conjA (RCOps.toComplex (A.atLayout amap (b.prod (i.prod k))))
@@ -303,15 +303,15 @@ theorem cgemmNewLF_error_le {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : 
   have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap) (gview (R := R) B bmap)
       is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val (IndexType.toFin j).val
       ks.numel) : K) := by
-    show (Cx.ofPairs (cgemmNewLFP conjA conjB alpha A amap B bmap tune))[IndexType.toFin (b.prod (i.prod j))] = _
-    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemmNewLFP_ofPair]
+    show (Cx.ofPairs (cgemmNewFusedPairs conjA conjB alpha A amap B bmap tune))[IndexType.toFin (b.prod (i.prod j))] = _
+    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemmNewFusedPairs_ofPair]
   rw [e] at hfin ⊢
   obtain ⟨hST, hD⟩ := fusedEntry_approx (R := R) conjA conjB A amap B bmap b i j hn
   exact Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
 
-/-- **`cgemmLF`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)`
+/-- **`cgemmFused`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)`
 of the destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
-theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
+theorem cgemmFused_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hcmap : cmap.Injective) (b : FinHTuple bs) (i : FinHTuple is)
@@ -321,7 +321,7 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemmLF (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap tune).atLayout cmap
+    let out := (cgemmFused (R := R) conjA conjB alpha beta A amap B bmap C cmap hcmap tune).atLayout cmap
       (b.prod (i.prod j))
     let α' := RCOps.toComplex alpha
     let β' := (beta.map RCOps.toComplex).getD 0
@@ -343,10 +343,10 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap)
         (gview (R := R) B bmap) is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val
         (IndexType.toFin j).val ks.numel) : K) := by
-      show (cscatterOpt none (cgemmNewLFP conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
+      show (cscatterOpt none (cgemmNewFusedPairs conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
         (b.prod (i.prod j)) = _
       rw [atLayout_cscatterOpt]
-      exact getElem_cgemmNewLFP_ofPair conjA conjB alpha A amap B bmap tune b i j
+      exact getElem_cgemmNewFusedPairs_ofPair conjA conjB alpha A amap B bmap tune b i j
     rw [e] at hfin ⊢
     have key := Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
     simpa [β'] using key
@@ -354,11 +354,11 @@ theorem cgemmLF_error_le {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta
     have e : out = alpha * (Cx.ofPair (Cx.Fused.entry conjA conjB (gview (R := R) A amap)
         (gview (R := R) B bmap) is.numel js.numel ks.numel (IndexType.toFin b).val (IndexType.toFin i).val
         (IndexType.toFin j).val ks.numel) : K) + β * C.atLayout cmap (b.prod (i.prod j)) := by
-      show (cscatterOpt (some β) (cgemmNewLFP conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
+      show (cscatterOpt (some β) (cgemmNewFusedPairs conjA conjB alpha A amap B bmap tune) C cmap hcmap).atLayout cmap
         (b.prod (i.prod j)) = _
       rw [atLayout_cscatterOpt]
       show Cx.ofPair (Cx.muladd _ _ _) = _
-      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemmNewLFP_ofPair, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
+      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemmNewFusedPairs_ofPair, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
     rw [e] at hfin ⊢
     exact Cx.Internal.norm_affine_mul_error_le_of_approx _ alpha β _ _ _ N hST hD hfin hn
 

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Complex.Lib.LanesGemm
+public import NumLean.Kernel.Complex.Lib.GemmTiled
 public import NumLean.Kernel.Lib.Gemm.RegB
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.IR.Prog
@@ -130,7 +130,7 @@ end Cx.RegB
 /-! ### The kernels with blocks of `64`, built once -/
 
 /-- **The register-blocked complex product with blocks of `64 x 64` entries**: work-groups of `16 x 16` work items
-of `4 x 4` entries, tiles of `8` values of `k`: what the operations of `Complex/Ops/LanesGemm.lean` launch for
+of `4 x 4` entries, tiles of `8` values of `k`: what the operations of `Complex/Ops/GemmTiled.lean` launch for
 products of at least `64` blocks. -/
 def cgemmRegB64 (conjA conjB : Bool) : Kernel := cgemmRegB conjA conjB 16 16 4 4 8
 

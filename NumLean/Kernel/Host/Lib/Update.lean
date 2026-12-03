@@ -15,8 +15,8 @@ public meta import NumLean.Kernel.Lib.Update.Layout
 
 | kernel | launched by | compiled |
 |---|---|---|
-| `updN op r` | `Host.Ops.update` (`Ops.axpy`, `Ops.mul`, `Ops.copySliceR`) | `updN.axpy`, `updN.mul`, `updN.set`, each the members `r = 0, …, 6` |
-| `updN op r true` (row-major operand) | `Host.Ops.scatterOp` (`Ops.scatterR`, `Ops.scatterAddR`) | `updN.setRow`, `updN.xpbyRow`, the members `r = 0, …, 6` |
+| `updN op r` | `Host.Ops.update` (`Ops.axpy`, `Ops.mul`, `Ops.copySlice`) | `updN.axpy`, `updN.mul`, `updN.set`, each the members `r = 0, …, 6` |
+| `updN op r true` (row-major operand) | `Host.Ops.scatterOp` (`Ops.scatterSet`, `Ops.scatterXpby`) | `updN.setRow`, `updN.xpbyRow`, the members `r = 0, …, 6` |
 | `scalN r` | `Host.Ops.scal` (`Ops.scal`) | `r = 0, …, 6` |
 | `gerN r` | `Ops.gerGathered` | `r = 0, …, 6` |
 | `scalS` | `Ops.scalAll` | |

@@ -24,10 +24,10 @@ products by tiles (`Host/Ops/Gemm.lean`):
 | `Layout.gather`, `Ops.scalAll` | `Host.Ops.gather L`, `scalAll L` |
 | `Ops.scal` | `Host.Ops.scal L` (`scalN`, one buffer) |
 | `Ops.scatterOp` | `Host.Ops.scatterOp op F` |
-| `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
+| `Ops.scatterSet`, `Ops.scatterXpby`, `Ops.scatterOpt` | `Host.Ops.scatterSet L`, `scatterXpby L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
-**The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
+**The numbers of a launch are computed once**, with the helpers of `Ops/Update.lean`: a launch through a layout
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
 `scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Grid.ofAxes` and the parameters built from a list, `Env.ofList`,
 `Layout.ints1List`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
@@ -36,7 +36,7 @@ takes its grid and its integer parameters from one normalisation of the axes (th
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
 
-There are no theorems here: the proof obligations of the launches are those of `Ops/Axpy.lean`.
+There are no theorems here: the proof obligations of the launches are those of `Ops/Update.lean`.
 -/
 
 @[expose] public section
@@ -183,13 +183,13 @@ the layout `cmap`, the axes normalised once. -/
   scatterOpWith op F c P C cmap hc (Grid.ofAxes shape.numel ax (Layout.grid1 cmap).n_eq) rfl
     (Layout.offZ cmap :: Axes.strides ax 0) rfl team
 
-/-- `Ops.scatterR` with the compiled launch: `C[cmap t] := P[t]`. -/
-@[specialize] def scatterR (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
+/-- `Ops.scatterSet` with the compiled launch: `C[cmap t] := P[t]`. -/
+@[specialize] def scatterSet (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   scatterOp .set L.updSetRow 0 P C cmap hc (L.team shape.numel)
 
-/-- `Ops.scatterAddR` with the compiled launch: `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
-@[specialize] def scatterAddR (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
+/-- `Ops.scatterXpby` with the compiled launch: `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
+@[specialize] def scatterXpby (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
   scatterOp .xpby L.updXpbyRow beta P C cmap hc (L.team shape.numel)
 
@@ -198,8 +198,8 @@ the layout `cmap`, the axes normalised once. -/
 @[specialize] def scatterOpt (L : LibCodes R) {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
   match beta with
-  | none => scatterR L P C cmap hc
-  | some β => scatterAddR L β P C cmap hc
+  | none => scatterSet L P C cmap hc
+  | some β => scatterXpby L β P C cmap hc
 
 /-! ### The matrix-vector product and the rank-one update -/
 

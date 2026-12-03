@@ -8,7 +8,7 @@ public import NumLean.Kernel.IR.MatrixLemmas
 /-!
 # Relations that come with their transpose: what is true about them
 
-The theorems about `Scatter/Relation.lean`; the long proofs are in `Scatter/Internal/Relation.lean`. In the
+The theorems about `Relation/Rel.lean`; the long proofs are in `Relation/Internal/Rel.lean`. In the
 namespace `Rel.Lemmas`:
 
 * `Transposed.sum_eq`, `Transposed.adjoint`: a sum over the pairs of a relation is the sum over the pairs of its

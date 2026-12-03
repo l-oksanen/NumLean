@@ -25,7 +25,7 @@ The cases, one per reason of `Host.Plan.whySemantics` and per site:
   `Family.run` calls for a member without code);
 * `pre`: `tileK16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `runAt`, which takes no
   proof of `Kernel.CallsPre` (the reason names the launches that do);
-* `defaultLarge`: `tensorScal` of `tensorRingOpsOfKernels` at `Float64` on the host, which has no `KernelOps` of its
+* `defaultLarge`: `tensorScal` of `tensorRingOpsByLanes` at `Float64` on the host, which has no `KernelOps` of its
   own (the default instance, the interpreter), over `2 ^ 17` entries: more than `semanticsSmall` work items (only
   the stop: with the opt-in the interpreter takes minutes here);
 * `defaultSmall`: the same over `1000` entries: the interpreter runs silently, without the opt-in.
@@ -82,7 +82,7 @@ def famIns : Ins Float64 (axpyFam 5).toKernel.sig.bufs := (↑(vec 4 (g p64 40))
 /-- `tensorScal` of `n` entries (one work item per entry) by the kernels of the library with the default
 `KernelOps` (the interpreter). -/
 def defaultScal (n : Nat) : UInt64 :=
-  let ops : TensorRingOps (Buffer Float64) Float64 := tensorRingOpsOfKernels
+  let ops : TensorRingOps (Buffer Float64) Float64 := tensorRingOpsByLanes
   let row : Layout h(n) h(n) := Layout.id h(n)
   digest (ops.tensorScal 0.5 (vec n (g p64 3)) row (Layout.Lemmas.injective_id h(n)))
 

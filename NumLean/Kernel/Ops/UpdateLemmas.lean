@@ -14,7 +14,7 @@ The theorems about the operations of `Ops/Update.lean`, in the namespace `Ops.Le
   goes there, outside it the old entry;
 * `axpy_eq_tensorAxpy` (whenever the fused product is `y + a * x`), `axpy_eq_tensorAxpy_real`,
   `axpySelf_eq_tensorAxpySelf`, `scal_eq_tensorScal`, `mul_eq_tensorMul`: over `ℝ` each is NumLean's method;
-* `toVector_copySliceR`: `copySliceR` is `Vector.copySlice`, in every model.
+* `toVector_copySlice`: `copySlice` is `Vector.copySlice`, in every model.
 -/
 
 @[expose] public section
@@ -212,7 +212,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem getElem_scatterOpt_dest {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
     (hj : (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar = j.val) :
-    (scatterOpt beta P C cmap hc)[j] = newVal beta P[i] C[j] :=
+    (scatterOpt beta P C cmap hc)[j] = scatterOptValue beta P[i] C[j] :=
   Internal.getElem_scatterOpt_dest beta P C cmap hc i j hj
 
 /-- **An entry of `scatterOpt` outside the destination layout is the entry of `C`.** -/
@@ -229,7 +229,7 @@ open Classical in
 theorem getElem_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (idx : Nat) (hidx : idx < cn) :
     (scatterOpt beta P C cmap hc)[idx]
-      = if hi : idx ∈ cmap.rangeNat then newVal beta P[IndexType.toFin (cmap.rangeNatInv idx hi)] C[idx]
+      = if hi : idx ∈ cmap.rangeNat then scatterOptValue beta P[IndexType.toFin (cmap.rangeNatInv idx hi)] C[idx]
         else C[idx] :=
   Internal.getElem_scatterOpt beta P C cmap hc idx hidx
 
@@ -248,11 +248,11 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`copySliceR` is `Vector.copySlice`**, in every model. -/
-theorem toVector_copySliceR {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
+/-- **`copySlice` is `Vector.copySlice`**, in every model. -/
+theorem toVector_copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
     (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) :
-    (copySliceR src srcMap dst dstMap hdst).toVector = Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst :=
-  Internal.toVector_copySliceR src srcMap dst dstMap hdst
+    (copySlice src srcMap dst dstMap hdst).toVector = Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst :=
+  Internal.toVector_copySlice src srcMap dst dstMap hdst
 
 end
 

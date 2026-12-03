@@ -14,7 +14,7 @@ public import NumLean.Kernel.Ops.Reduce
   launch alone, else the partial sums and their sum by one group (`sumPartialsNew`), as `sumByLanes`.
 
 **It is `sumByLanes` of the gathered tree** (`Ops.Lemmas.mapSumByLanes_eq`: the same tensor, in every model): the
-lanes add the same values in the same order as the lanes of `sumByLanes G (gmap k params xs xmap) (Layout.id _)`,
+lanes add the same values in the same order as the lanes of `sumByLanes G (gatherMap k params xs xmap) (Layout.id _)`,
 without the fresh tensor of the gather. A device that computes `tensorMapSum` as the device's sum of the gather
 (NumLeanOpenCL) runs this, with the same value.
 
@@ -47,7 +47,7 @@ output**: every group stores its entry. -/
 
 /-- **The sum of the tree `k` at the entries of a layout of any shape**, into fresh outputs: one launch for one
 group; else the partial sums of `G` groups, then their sum by one group. The result is the entry `0`. It is
-`sumByLanes G (gmap k params xs xmap) (Layout.id _)` (`Ops.Lemmas.mapSumByLanes_eq`). -/
+`sumByLanes G (gatherMap k params xs xmap) (Layout.id _)` (`Ops.Lemmas.mapSumByLanes_eq`). -/
 @[inline] def mapSumByLanes (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
   if G = 1 then mapSumPartials 1 k params xs xmap else sumPartialsNew 1 (mapSumPartials G k params xs xmap)

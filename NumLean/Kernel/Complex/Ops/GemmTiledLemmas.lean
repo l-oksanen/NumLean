@@ -1,25 +1,25 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.LanesGemmOps
+public import NumLean.Kernel.Complex.Internal.GemmTiledOps
 
 /-!
 # The batched complex matrix product by tiles through NumLean's layouts: what it computes
 
-The theorems about the operations of `Complex/Ops/LanesGemm.lean`. They are proved in
-`Complex/Internal/LanesGemmOps.lean`, **each in every model** (no hypothesis on the scalars:
+The theorems about the operations of `Complex/Ops/GemmTiled.lean`. They are proved in
+`Complex/Internal/GemmTiledOps.lean`, **each in every model** (no hypothesis on the scalars:
 floats included) **and for every backend**:
 
 * `Cx.Tile.Lemmas.tiled_eq`: the launch `Cx.tiled` of `cgemmTiled16` is the launch of the per-element kernel
   `cgemmK` (`ElemKernel.runArr`), for `N ≤ nb I J`: the same tensor of pairs;
 * `Cx.RegB.Lemmas.regB_eq`: so is the launch `Cx.regB` of the register-blocked `cgemmRegB64`;
-* `Cx.Lemmas.gemmD_eq`: so is `Cx.gemmD`, which takes one of the two (`Cx.regBPick`);
-* `Ops.Lemmas.cgemmNewL_eq_cgemmNewR`: **`cgemmNewL conjA conjB alpha A amap B bmap
-  = cgemmNewR conjA conjB alpha A amap B bmap`**;
-* `Ops.Lemmas.cgemmL_eq_cgemmR`: **`cgemmL conjA conjB alpha beta A amap B bmap C cmap hc
-  = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc`**.
+* `Cx.Lemmas.gemmDevice_eq`: so is `Cx.gemmDevice`, which takes one of the two (`Cx.regBPick`);
+* `Ops.Lemmas.cgemmNewByTiles_eq_cgemmNew`: **`cgemmNewByTiles conjA conjB alpha A amap B bmap
+  = cgemmNew conjA conjB alpha A amap B bmap`**;
+* `Ops.Lemmas.cgemmByTiles_eq_cgemm`: **`cgemmByTiles conjA conjB alpha beta A amap B bmap C cmap hc
+  = cgemm conjA conjB alpha beta A amap B bmap C cmap hc`**.
 
-So every theorem about `cgemmNewR` and `cgemmR` (`Complex/Ops/ProductsLemmas.lean`: the entries `cgemmEntry`, the
-`Vector` specifications, the equalities with `TensorRingOps` over `ℂ`) holds for `cgemmNewL` and `cgemmL` by
+So every theorem about `cgemmNew` and `cgemm` (`Complex/Ops/ProductsLemmas.lean`: the entries `cgemmEntry`, the
+`Vector` specifications, the equalities with `TensorRingOps` over `ℂ`) holds for `cgemmNewByTiles` and `cgemmByTiles` by
 rewriting.
 -/
 
@@ -53,11 +53,11 @@ theorem Cx.RegB.Lemmas.regB_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : Sm
   Cx.RegB.Internal.regB_eq conjA conjB nb I J K alpha A B hN
 
 /-- **The product on a device is the launch of `cgemmK`**, whichever kernel it takes. For `N ≤ nb I J`. -/
-theorem Cx.Lemmas.gemmD_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
+theorem Cx.Lemmas.gemmDevice_eq (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
     (A B : AnyBuf R (.vec 2)) {N : Nat} (hN : N ≤ nb * (I * J)) (tune : DeviceTune := {}) :
-    Cx.gemmD conjA conjB nb I J K alpha A B N tune
+    Cx.gemmDevice conjA conjB nb I J K alpha A B N tune
       = (cgemmK conjA conjB).runArr ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) (Fin N) :=
-  Cx.Internal.gemmD_eq conjA conjB nb I J K alpha A B hN tune
+  Cx.Internal.gemmDevice_eq conjA conjB nb I J K alpha A B hN tune
 
 end Pairs
 
@@ -69,21 +69,21 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- **`cgemmNewL` is `cgemmNewR`**: the same tensor, in every model (floats included) and on every backend. -/
-theorem cgemmNewL_eq_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+/-- **`cgemmNewByTiles` is `cgemmNew`**: the same tensor, in every model (floats included) and on every backend. -/
+theorem cgemmNewByTiles_eq_cgemmNew {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
-    cgemmNewL conjA conjB alpha A amap B bmap tune = cgemmNewR conjA conjB alpha A amap B bmap :=
-  Internal.cgemmNewL_eq_cgemmNewR conjA conjB alpha A amap B bmap tune
+    cgemmNewByTiles conjA conjB alpha A amap B bmap tune = cgemmNew conjA conjB alpha A amap B bmap :=
+  Internal.cgemmNewByTiles_eq_cgemmNew conjA conjB alpha A amap B bmap tune
 
-/-- **`cgemmL` is `cgemmR`**: the same tensor, in every model (floats included) and on every backend. -/
-theorem cgemmL_eq_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
+/-- **`cgemmByTiles` is `cgemm`**: the same tensor, in every model (floats included) and on every backend. -/
+theorem cgemmByTiles_eq_cgemm {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
-    cgemmL conjA conjB alpha beta A amap B bmap C cmap hc tune
-      = cgemmR conjA conjB alpha beta A amap B bmap C cmap hc :=
-  Internal.cgemmL_eq_cgemmR conjA conjB alpha beta A amap B bmap C cmap hc tune
+    cgemmByTiles conjA conjB alpha beta A amap B bmap C cmap hc tune
+      = cgemm conjA conjB alpha beta A amap B bmap C cmap hc :=
+  Internal.cgemmByTiles_eq_cgemm conjA conjB alpha beta A amap B bmap C cmap hc tune
 
 end Ops.Lemmas
 

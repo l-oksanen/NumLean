@@ -17,8 +17,8 @@ which add in different orders (both have the rounding bounds of the class, `Ring
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
-| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsModel`, compiled in `Host/Ops/Gemv.lean`) |
+| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsByLanes`) |
+| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsSpec`, compiled in `Host/Ops/Gemv.lean`) |
 
 ```
    row-major        ar = K, ac = 1     the rows are consecutive: vector loads

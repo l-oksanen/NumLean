@@ -14,7 +14,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 
 * `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice`, `realScal`, `realAxpy` (the
   exact dispatches of `TensorScatterAddOps`, of `TensorType.copySlice` and of the real action,
-  `Host/ScatterAdd.lean`, `Host/Ops/Copy.lean`, `Host/Ops/RealAction.lean`);
+  `Host/ScatterAdd.lean`, `Host/Ops/Update.lean`, `Host/Ops/RealAction.lean`);
   `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
   for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
@@ -42,11 +42,11 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
   method and class, such as `f64 axpy strided 512:1`, and the schedules, such as
   `f64 gemm fast par compute=2097152:cores memory=0:1`. Lines that a file does not have keep their value in the
   tables the file is read over (the default tables); a file of version 1 is read as well (it has no schedule);
-* `Host.Tuning.spec`: the tables as the tuning of the backend `host` (`Kernel/Tuning.lean`), and
+* `Host.Tuning.spec`: the tables as the tuning of the backend `host` (`Kernel/TuningFiles.lean`), and
   `Host.Tuning.device`: the device of the host, the model of its CPU;
 * **`Host.Tuning.current`: the tables of this build** (`Kernel/Host/Tuning/Built.lean`), a literal constant made when
   NumLean is built from the setting `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING` (`default`, `native` or a path; see
-  `Kernel/Tuning.lean`), which Lake reads. The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`)
+  `Kernel/TuningFiles.lean`), which Lake reads. The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`)
   measures the generic loops and the compiled kernels of this machine and writes its file; a build with the setting
   `native` (or the path of the file) bakes it in.
 

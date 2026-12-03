@@ -6,7 +6,7 @@ public import NumLean.Kernel.Run.BuffersLemmas
 /-!
 # Access patterns: what is true about them
 
-The theorems about `Scatter/AccessPattern.lean`; the long proofs are in `Scatter/Internal/AccessPattern.lean`.
+The theorems about `Relation/AccessPattern.lean`; the long proofs are in `Relation/Internal/AccessPattern.lean`.
 
 **The instances compute their relations** (`AccessPattern.Lemmas`), in every model and every context whose
 parameters and buffers hold the relation:

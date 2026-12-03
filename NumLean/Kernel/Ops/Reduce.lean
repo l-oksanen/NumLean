@@ -18,8 +18,8 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `sumByLanes G`, `dotByLanes G` | `G` groups of `256` lanes that walk the array with a large stride (`sumLanesN8`, `dotLanesN8`), their halving trees, then the sum of the `G` partial sums by one group (`sumPartialsNew`); **for one group that launch alone** | a device (`tensorRingOpsOfKernels`) |
-| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/Reduce/Chunk.lean`), one loop over the memory, and their halving tree | the host (`Host.tensorRingOpsModel`, compiled in `Host/Ops/Reduce.lean`) |
+| `sumByLanes G`, `dotByLanes G` | `G` groups of `256` lanes that walk the array with a large stride (`sumLanesN8`, `dotLanesN8`), their halving trees, then the sum of the `G` partial sums by one group (`sumPartialsNew`); **for one group that launch alone** | a device (`tensorRingOpsByLanes`) |
+| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/Reduce/Chunk.lean`), one loop over the memory, and their halving tree | the host (`Host.tensorRingOpsSpec`, compiled in `Host/Ops/Reduce.lean`) |
 
 ```
    G = 1     x ──[ sumLanesN8, 1 group ]──▶ result                       one launch
@@ -28,7 +28,7 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 
 All launch on the normalised axes of the shape (a contiguous layout of any rank is one axis), into fresh outputs
 or tensors of zeros made here, with the numbers of the launch computed once (`Env.ofList`, `Layout.ints1List`,
-`Axes.axesIntsList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
+`Axes.axesIntsList` of `Ops/Update.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
 the integers of two layouts on their normalised axes (`Layout.axes2`, `Layout.dims2`).
 
 The theorems are in `Ops/ReduceLemmas.lean`, proved in `Ops/Internal/Reduce.lean`: over `ℝ` the four are NumLean's

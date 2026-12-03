@@ -13,13 +13,13 @@ public import NumLean.Scalar.Real
 /-!
 # `TensorRingOps` from the kernels: the laws
 
-The theorems about `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), in the namespace `KernelLang.Lemmas`.
+The theorems about `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`), in the namespace `KernelLang.Lemmas`.
 
 * `reduceGroups_pos`: the number of groups of the reductions is positive.
 
 ## Exact models
 
-* `tensorRingOpsOfKernels_real_eq`: **over `ℝ` the structure is equal to every `TensorRingOps Rs ℝ` that
+* `tensorRingOpsByLanes_real_eq`: **over `ℝ` the structure is equal to every `TensorRingOps Rs ℝ` that
   satisfies `LawfulTensorRingOps`**, for either width of the tiles (field by field, from the theorems
   `…_eq_tensor…` of `NumLean/Kernel/Ops/*Lemmas.lean`, which are stated over `ℝ`);
 * `lawfulTensorRingOps_real`: hence it satisfies `LawfulTensorRingOps` there.
@@ -66,8 +66,8 @@ variable {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ 
 
 /-- **Over `ℝ` the structure of the kernels is every lawful `TensorRingOps`**, for either width of the tiles:
 equal to it, field by field (the methods of the kernels compute what the `Vector` specifications say). -/
-theorem tensorRingOpsOfKernels_real_eq (tune : DeviceTune := {}) [inst : TensorRingOps Rs ℝ]
-    [LawfulTensorRingOps Rs ℝ] : (tensorRingOpsOfKernels tune : TensorRingOps Rs ℝ) = inst := by
+theorem tensorRingOpsByLanes_real_eq (tune : DeviceTune := {}) [inst : TensorRingOps Rs ℝ]
+    [LawfulTensorRingOps Rs ℝ] : (tensorRingOpsByLanes tune : TensorRingOps Rs ℝ) = inst := by
   have hstar : ∀ x : ℝ, star x = x := fun _ => rfl
   refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap; exact sumByLanes_eq_tensorSum _ (reduceGroups_pos _ _) xs xmap
@@ -92,21 +92,21 @@ theorem tensorRingOpsOfKernels_real_eq (tune : DeviceTune := {}) [inst : TensorR
 /-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, for either width of the tiles, on
 every storage that has a lawful `TensorRingOps` (it is that structure). -/
 theorem lawfulTensorRingOps_real (tune : DeviceTune := {}) [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
-    @LawfulTensorRingOps Rs ℝ _ _ _ _ (tensorRingOpsOfKernels tune) := by
-  rw [tensorRingOpsOfKernels_real_eq tune]
+    @LawfulTensorRingOps Rs ℝ _ _ _ _ (tensorRingOpsByLanes tune) := by
+  rw [tensorRingOpsByLanes_real_eq tune]
   infer_instance
 
 end Real
 
 /-- **The rounding laws of the tensor algebra by kernels**: `LawfulRoundingTensorRingOps Rs R` for the structure
-`tensorRingOpsOfKernels tune`, every field as the class states it, for either width of the tiles and every
+`tensorRingOpsByLanes tune`, every field as the class states it, for either width of the tiles and every
 `KernelOps` (the interpreter, a backend), for a real scalar with `LawfulRoundingROps` where adding a zero is exact
 (`AddZeroExact.of_ieeeBinary` for `Float32` and `Float64`). -/
 theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type}
     [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] [ToReal R]
     [LawfulRoundingROps R] (tune : DeviceTune := {}) (h0 : AddZeroExact R) :
-    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsOfKernels tune) :=
-  letI : TensorRingOps Rs R := tensorRingOpsOfKernels tune
+    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsByLanes tune) :=
+  letI : TensorRingOps Rs R := tensorRingOpsByLanes tune
   { tensorSum_error_le := fun xs xmap => sumByLanes_error_le h0 _ (reduceGroups_pos _ _) xs xmap
     tensorDot_error_le := fun xs xmap ys ymap => dotByLanes_error_le h0 _ (reduceGroups_pos _ _) xs xmap ys ymap
     tensorScal_error_le := scal_error_le

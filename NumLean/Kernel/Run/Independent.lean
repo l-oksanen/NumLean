@@ -51,36 +51,36 @@ def Write.sharedKeys (sh : Bufs R shared) (ws : List (Write R (shared ++ S.outs)
   (Write.sharedKeysAll ws).filter fun k => decide (0 ≤ k.2 ∧ k.2.toNat < Bufs.sizeAt sh k.1)
 
 /-- **In every step of the run, the stores to shared arrays go to different locations.** -/
-def Prog.RaceFree (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+def Prog.RaceFree (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.RaceFree lsize gdims params bufs g δ st ∧ b.RaceFree lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
+    a.RaceFree groupSize gdims params bufs g δ st ∧ b.RaceFree groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ((List.finRange lsize).flatMap fun lid =>
-      Write.sharedKeys st.sh (s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])).Nodup
+    ((List.finRange groupSize).flatMap fun lid =>
+      Write.sharedKeys st.sh (s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid])).Nodup
   | _, _, .letMut e rest, δ, st =>
-    rest.RaceFree lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    rest.RaceFree groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
     ∀ k : Nat, k < (h - l).toNat →
-      body.RaceFree lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.RaceFree groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 /-- **A step is safe**: whatever the state, the stores of its work items to shared arrays go to different
 destinations. For most programs this does not depend on the state at all, because the index of a store is a
 function of the local index. -/
-def Stmt.StepSafe (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty}
-    (s : Stmt (wsig S shared d) Γ) : Prop :=
-  ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (pv : Vector (Env R Γ) lsize),
-    ((List.finRange lsize).flatMap fun lid =>
-      Write.sharedKeysAll (s.writes (wctx gdims params bufs g δ sh lid.val) pv[lid])).Nodup
+def Stmt.StepSafe (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty}
+    (s : Stmt (stepSig S shared d) Γ) : Prop :=
+  ∀ (δ : Env R (counters d)) (sh : Bufs R shared) (pv : Vector (Env R Γ) groupSize),
+    ((List.finRange groupSize).flatMap fun lid =>
+      Write.sharedKeysAll (s.writes (stepCtx gdims params bufs g δ sh lid.val) pv[lid])).Nodup
 
 /-- A property of every step of a program. -/
-def Prog.AllSteps (P : {d : Nat} → {Γ : List Ty} → Stmt (wsig S shared d) Γ → Prop) :
+def Prog.AllSteps (P : {d : Nat} → {Γ : List Ty} → Stmt (stepSig S shared d) Γ → Prop) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Prop
   | _, _, .skip => True
   | _, _, .seq a b => a.AllSteps P ∧ b.AllSteps P
@@ -121,7 +121,7 @@ destination. A conjunction over the outputs: it is proved, and transferred, one 
 def Kernel.IndependentAll (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (ms : List Nat) : Prop :=
   (∀ g, g < axesSize gdims →
-    k.body.RaceFree k.lsize gdims params bufs g () k.initState) ∧
+    k.body.RaceFree k.groupSize gdims params bufs g () k.initState) ∧
   ∀ (j : Nat) (h : j < ms.length), Stores.Independent ms[j] (k.outStores params bufs gdims j)
 
 /-- **The launch is independent**: `Kernel.IndependentAll` for the one output `0` of `m` elements. In every group
@@ -176,35 +176,35 @@ scalars, are compatible with storing the output number `o` into it**: a work ite
 nobody stores, or at a destination of its own stores of the step before it issues them (`InPlaceLoadAt`). A
 private variable is not initialised, and a bound of a loop of the group is not computed, from a location that
 the launch stores to. -/
-def Prog.InPlaceAt (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+def Prog.InPlaceAt (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (o w j m : Nat) (dests : List Int) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.InPlaceAt lsize gdims params bufs g o w j m dests δ st ∧
-      b.InPlaceAt lsize gdims params bufs g o w j m dests δ (a.eval lsize gdims params bufs g δ st)
+    a.InPlaceAt groupSize gdims params bufs g o w j m dests δ st ∧
+      b.InPlaceAt groupSize gdims params bufs g o w j m dests δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize,
+    ∀ lid : Fin groupSize,
       s.Loads (fun ws {_} b i => InPlaceLoadAt (S := S) shared o w j m dests
           (Write.outDestsAt o
-            (Write.toOuts (S := S) (s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])))
+            (Write.toOuts (S := S) (s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid])))
           ws b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
   | _, _, .letMut e rest, δ, st =>
-    (∀ lid : Fin lsize,
+    (∀ lid : Fin groupSize,
       e.Loads (fun {_} b i => InPlaceLoadAt (R := R) (S := S) shared o w j m dests [] [] b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
-    rest.InPlaceAt lsize gdims params bufs g o w j m dests δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.InPlaceAt groupSize gdims params bufs g o w j m dests δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    lo.Loads (fun {_} b i => FreeLoad w j m dests b i) (uctx gdims params bufs g δ) () ∧
-    hi.Loads (fun {_} b i => FreeLoad w j m dests b i) (uctx gdims params bufs g δ) () ∧
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
+    lo.Loads (fun {_} b i => FreeLoad w j m dests b i) (uniformCtx gdims params bufs g δ) () ∧
+    hi.Loads (fun {_} b i => FreeLoad w j m dests b i) (uniformCtx gdims params bufs g δ) () ∧
     ∀ k : Nat, k < (h - l).toNat →
-      body.InPlaceAt lsize gdims params bufs g o w j m dests (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.InPlaceAt groupSize gdims params bufs g o w j m dests (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 /-- **The launch may store its output number `o` into its input buffer number `j`, a buffer of elements of `w`
 scalars** (an update in place of an output of `m` scalars): every work item loads from that buffer only elements
@@ -215,7 +215,7 @@ stores into it gives what reading its contents before the launch gives (`Stmt.Le
 def Kernel.InPlaceAt (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat)
     (o w j m : Nat) : Prop :=
   ∀ g, g < axesSize gdims →
-    k.body.InPlaceAt k.lsize gdims params bufs g o w j m ((k.outStores params bufs gdims o).map Prod.fst) ()
+    k.body.InPlaceAt k.groupSize gdims params bufs g o w j m ((k.outStores params bufs gdims o).map Prod.fst) ()
       k.initState
 
 /-- **The launch may store into its input buffer number `j`** (an update in place of its output `0`, of `m`

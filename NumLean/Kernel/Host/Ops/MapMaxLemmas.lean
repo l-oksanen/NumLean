@@ -55,7 +55,7 @@ theorem Lemmas.mapMaxCompiled_eq (t : MapExpr R 1 0) (F : Family (MapExpr.maxFam
     have e := StoreKernel.Lemmas.runHost_eq (R := R) (t.maxN (Layout.dims1 xmap).length) c _ (AnyBuf.ofTensor xs, ())
       (1 : Nat) (Tensor.replicate 0 : R^[1]) (MapExpr.Lemmas.maxN_independent t _ (Layout.ints1 xmap)
         (((h(m + 1) : Shape _).numel : Nat) : Int) ![] _ 1) (team := 1)
-    have e2 := Ops.Lemmas.mapMaxR_eq_foldl t ![] f ht xs xmap
+    have e2 := Ops.Lemmas.mapMax_eq_foldl t ![] f ht xs xmap
     have e3 := StoreKernel.Lemmas.runNew_eq_run (R := R) (t.maxN (Layout.dims1 xmap).length)
       (t.foldParams _ (Layout.ints1 xmap) (((h(m + 1) : Shape _).numel : Nat) : Int) ![]) (AnyBuf.ofTensor xs, ())
       (1 : Nat) 1 (MapExpr.Lemmas.maxN_independent t _ (Layout.ints1 xmap)

@@ -558,22 +558,22 @@ def paramBoundsFrom (j : Nat) : List Ty → List (Option BV)
 /-- The bounds of the parameters of a signature: the magnitude of the `int` parameter `j` is its atom. -/
 def paramBounds (params : List Ty) : List (Option BV) := paramBoundsFrom 0 params
 
-/-- The numbers of a launch as the code of a work item sees them (`wsig`), inside the loops of the group with the
+/-- The numbers of a launch as the code of a work item sees them (`stepSig`), inside the loops of the group with the
 counters `ctr`: the shared arrays, whose sizes are literals, come before the buffers, and the local index, which
-is below the size `lsize` of a work-group, before the counters and the parameters. -/
-def wlaunch (shared : List Ty) (ssize : List Nat) (lsize : Nat) (c : Launch) (ctr : List (Option BV)) : Launch :=
+is below the size `groupSize` of a work-group, before the counters and the parameters. -/
+def wlaunch (shared : List Ty) (sharedSizes : List Nat) (groupSize : Nat) (c : Launch) (ctr : List (Option BV)) : Launch :=
   let ns := shared.length
   { gid := c.gid
     gfirst := c.gfirst
     gax := c.gax
     odim := c.odim
-    size := fun b => if b < ns then .ofPoly (.const (ssize.getD b 0)) else c.size (b - ns)
+    size := fun b => if b < ns then .ofPoly (.const (sharedSizes.getD b 0)) else c.size (b - ns)
     dim := fun b a =>
-      if b < ns then .ofPoly (if a = 0 then .const (ssize.getD b 0) else .const 1) else c.dim (b - ns) a
+      if b < ns then .ofPoly (if a = 0 then .const (sharedSizes.getD b 0) else .const 1) else c.dim (b - ns) a
     erange := fun b => if b < ns then none else c.erange (b - ns)
-    iparams := some { p := .const lsize, lit := some ⟨0, (lsize : Int) - 1⟩ } :: (ctr ++ c.iparams) }
+    iparams := some { p := .const groupSize, lit := some ⟨0, (groupSize : Int) - 1⟩ } :: (ctr ++ c.iparams) }
 
-/-- The numbers of a launch as a uniform expression sees them (`usig`). -/
+/-- The numbers of a launch as a uniform expression sees them (`uniformSig`). -/
 def ulaunch (c : Launch) (ctr : List (Option BV)) : Launch := { c with iparams := ctr ++ c.iparams }
 
 end Bound
@@ -582,24 +582,24 @@ end Bound
 the bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the private variables. A private
 variable that a loop of the group assigns has no bound in the loop and after it; that this describes the
 variables before the loop and again after its body is checked (`Bound.entails`). -/
-def Prog.bound {S : Sig} {shared : List Ty} (ssize : List Nat) (lsize : Nat) (c : Bound.Launch) :
+def Prog.bound {S : Sig} {shared : List Ty} (sharedSizes : List Nat) (groupSize : Nat) (c : Bound.Launch) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Bound.BV) → Bound.AEnv → Bound.Acc →
       Bound.AEnv × Bound.Acc
   | _, _, .skip, _, ρ, acc => (ρ, acc)
   | _, _, .seq a b, ctr, ρ, acc =>
-    let ra := a.bound ssize lsize c ctr ρ acc
-    b.bound ssize lsize c ctr ra.1 ra.2
-  | _, _, .step s, ctr, ρ, acc => Bound.stmtBound (Bound.wlaunch shared ssize lsize c ctr) s ρ acc
+    let ra := a.bound sharedSizes groupSize c ctr ρ acc
+    b.bound sharedSizes groupSize c ctr ra.1 ra.2
+  | _, _, .step s, ctr, ρ, acc => Bound.stmtBound (Bound.wlaunch shared sharedSizes groupSize c ctr) s ρ acc
   | _, _, .letMut e rest, ctr, ρ, acc =>
-    let r := Bound.exprBound (Bound.wlaunch shared ssize lsize c ctr) ρ e acc
-    let rr := rest.bound ssize lsize c ctr (r.1 :: ρ) r.2
+    let r := Bound.exprBound (Bound.wlaunch shared sharedSizes groupSize c ctr) ρ e acc
+    let rr := rest.bound sharedSizes groupSize c ctr (r.1 :: ρ) r.2
     (rr.1.tail, rr.2)
   | _, _, .forRange lo hi body, ctr, ρ, acc =>
     let rl := Bound.exprBound (Bound.ulaunch c ctr) [] lo acc
     let rh := Bound.exprBound (Bound.ulaunch c ctr) [] hi rl.2
     let iv := Bound.loopVar rl.1 rh.1
     let ρh := body.assigned.foldl (fun ρ j => ρ.set j none) ρ
-    let rb := body.bound ssize lsize c (iv :: ctr) ρh (rh.2.note iv)
+    let rb := body.bound sharedSizes groupSize c (iv :: ctr) ρh (rh.2.note iv)
     -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
     (ρh, if Bound.entails ρ ρh && Bound.entails rb.1 ρh then rb.2 else { rb.2 with ok := false })
 
@@ -617,8 +617,8 @@ def Kernel.launch (k : Kernel) : Bound.Launch where
 groups, the numbers of scalars of the shared arrays, of the buffers and of the outputs; `groups`, `size` and
 `osize` are the number of groups and the numbers of elements of the buffers and of the outputs. -/
 def Kernel.scalars (k : Kernel) (groups : Bound.Poly) (size osize : Nat → Bound.Poly) : List Bound.Poly :=
-  groups.mul (.const k.lsize) :: groups ::
-    ((k.shared.zipIdx.map fun (τ, a) => Bound.Poly.const (k.ssize.getD a 0 * τ.width)) ++
+  groups.mul (.const k.groupSize) :: groups ::
+    ((k.shared.zipIdx.map fun (τ, a) => Bound.Poly.const (k.sharedSizes.getD a 0 * τ.width)) ++
       (k.sig.bufs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (size j)) ++
       (k.sig.outs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (osize j)))
 
@@ -626,13 +626,13 @@ def Kernel.scalars (k : Kernel) (groups : Bound.Poly) (size osize : Nat → Boun
 launch), with the bounds `scalars` of what a backend passes and addresses; `none` when some integer has no
 bound. -/
 def Kernel.boundIn (k : Kernel) (c : Bound.Launch) (scalars : List Bound.Poly) : Option Bound.Poly :=
-  let na := k.laxes.length
+  let na := k.groupAxes.length
   -- the local indices of a work item along the axes of its group: its first private variables
   let lranges : Bound.AEnv := (List.range na).map fun j =>
-    some { p := .const (k.laxes.getD j 1), lit := some ⟨0, (k.laxes.getD j 1 : Int) - 1⟩ }
+    some { p := .const (k.groupAxes.getD j 1), lit := some ⟨0, (k.groupAxes.getD j 1 : Int) - 1⟩ }
   let acc0 : Bound.Acc :=
     { hull := (((c.iparams.filterMap id).map (·.p)) ++ scalars).foldl Bound.Poly.cmax ⟨[]⟩ }
-  (k.body.bound k.ssize k.lsize c [] lranges acc0).2.poly
+  (k.body.bound k.sharedSizes k.groupSize c [] lranges acc0).2.poly
 
 /-- **The bound of every integer of a kernel**, as a polynomial in the numbers of a launch; `none` when some
 integer has no bound. Computed once per kernel. -/

@@ -31,7 +31,7 @@ The conjugation flags are Lean booleans: `cgemmTiled true false ts` and `cgemmTi
 kernels, each without a test at run time.
 
 `Cx.Tile.entry`, `Cx.Tile.gb`, `Cx.Tile.row`, `Cx.Tile.col` are the specification side. The theorems are listed in
-`Complex/Lib/LanesGemmLemmas.lean` and proved in `Complex/Internal/LanesGemm.lean`.
+`Complex/Lib/GemmTiledLemmas.lean` and proved in `Complex/Internal/GemmTiled.lean`.
 
 `cgemmTiled16 conjA conjB` is the kernel with tiles of `16` (groups of `256` work items), the same object at every
 call. Proof obligation kept here: `cgemmTiled16.Lemmas.eq_cached` (the `@[csimp]` equation).
@@ -54,7 +54,7 @@ abbrev Priv : List Ty := [.vec 2, .int, .int, .int, .int]
 
 /-- The first step: the work item computes its row `i = gy ts + ty` and its column `j = gx ts + tx`, and starts
 its sum at `0`. -/
-def step0 (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
+def step0 (ts : Nat) : Stmt (stepSig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
   (Stmt.assign (.there (.there .here))
       (.ibin .add (.ibin .mul (.gaxis 3 1) (.litInt ts)) (.var (.there (.there (.there .here)))))).seq
     ((Stmt.assign (.there .here)
@@ -62,12 +62,12 @@ def step0 (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
       (Stmt.assign .here (.vconst (.litNat 0))))
 
 /-- The number of tiles of `k`: `(K + ts - 1) / ts`. -/
-def tiles (ts : Nat) : Expr (usig sig 0) [] .int :=
+def tiles (ts : Nat) : Expr (uniformSig sig 0) [] .int :=
   .ibin .div (.ibin .sub (.ibin .add (.param (.there (.there .here))) (.litInt ts)) (.litInt 1)) (.litInt ts)
 
 /-- The step that stages the tiles, in the tile `t` of `k`: the work item `(ty, tx)` stores
 `As[lid] := op(A[b, i, t ts + tx])` and `Bs[lid] := op(B[b, t ts + ty, j])`, zero outside the matrices. -/
-def step1 (conjA conjB : Bool) (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 1) Priv :=
+def step1 (conjA conjB : Bool) (ts : Nat) : Stmt (stepSig sig [Ty.vec 2, Ty.vec 2] 1) Priv :=
   (Stmt.store .here (.param .here)
       (.select
         (.and (.icmp .lt (.var (.there (.there .here))) (.param (.there (.there .here))))
@@ -105,7 +105,7 @@ def step1 (conjA conjB : Bool) (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 
 
 /-- The step that adds the terms of the tile `t`: for `kk < ts` with `t ts + kk < K`, in order,
 `acc := acc + As[ty, kk] * Bs[kk, tx]` (`Cx.muladd`). -/
-def step2 (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 1) Priv :=
+def step2 (ts : Nat) : Stmt (stepSig sig [Ty.vec 2, Ty.vec 2] 1) Priv :=
   Stmt.forRange (.litInt 0) (.litInt ts)
     (Stmt.ite
       (.icmp .lt (.ibin .add (.ibin .mul (.param (.there .here)) (.litInt ts)) (.var .here))
@@ -120,7 +120,7 @@ def step2 (ts : Nat) : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 1) Priv :=
       Stmt.skip)
 
 /-- The last step: a work item whose entry is inside the product stores `alpha * acc` at `(b I + i) J + j`. -/
-def step3 : Stmt (wsig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
+def step3 : Stmt (stepSig sig [Ty.vec 2, Ty.vec 2] 0) Priv :=
   Stmt.ite
     (.and (.icmp .lt (.var (.there (.there .here))) (.param (.there .here)))
       (.icmp .lt (.var (.there .here)) (.param (.there (.there .here)))))
@@ -144,8 +144,8 @@ in order (`op` conjugates the entries of the operand whose flag is set). Launch 
 def cgemmTiled (conjA conjB : Bool) (ts : Nat) : Kernel where
   sig := Cx.Tile.sig
   shared := [.vec 2, .vec 2]
-  ssize := [ts * ts, ts * ts]
-  laxes := [ts, ts]
+  sharedSizes := [ts * ts, ts * ts]
+  groupAxes := [ts, ts]
   body :=
     Prog.letMut (Expr.zeroOf Ty.int)
       (Prog.letMut (Expr.zeroOf Ty.int)
@@ -198,7 +198,7 @@ end Cx.Tile
 /-! ### The kernels with tiles of `16`, built once -/
 
 /-- **The batched complex product by tiles of `16`** (work-groups of `256` work items): what the operations of
-`Complex/Ops/LanesGemm.lean` launch. -/
+`Complex/Ops/GemmTiled.lean` launch. -/
 def cgemmTiled16 (conjA conjB : Bool) : Kernel := cgemmTiled conjA conjB 16
 
 /-- `cgemmTiled16 false false`, built once. -/

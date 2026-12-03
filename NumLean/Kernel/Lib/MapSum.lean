@@ -36,7 +36,7 @@ literals of the tree. -/
   Reduce.psDot (3 * r + 1) ++ List.replicate (nparam + k.nlits) Ty.real
 
 /-- The context of the steps of `sumLanesN k lg r`. -/
-@[reducible] def sumW (k : MapExpr K 1 nparam) (r : Nat) : Sig := wsig (Reduce.sigU (k.sumPs r) [.real]) [Ty.real] 0
+@[reducible] def sumW (k : MapExpr K 1 nparam) (r : Nat) : Sig := stepSig (Reduce.sigU (k.sumPs r) [.real]) [Ty.real] 0
 
 /-- An integer of the layout as the steps of `sumLanesN` see it: behind the local index, `n` and `P`. -/
 def sumInt (k : MapExpr K 1 nparam) (r : Nat) (v : Var (List.replicate (3 * r + 1) Ty.int) .int) :
@@ -82,8 +82,8 @@ def sumUpd (k : MapExpr K 1 nparam) (lg r : Nat) : Expr (k.sumW r) [.int, .real,
 def sumLanesN (k : MapExpr K 1 nparam) (lg r : Nat) : Kernel where
   sig := Reduce.sigU (k.sumPs r) [.real]
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.lanesBody lg (k.sumPs r) [.real] (k.sumCnt lg r) (k.sumUpd lg r)
 
 /-- The kernels `sumLanesN k 8 r` of a tree, a family indexed by the number of axes. -/

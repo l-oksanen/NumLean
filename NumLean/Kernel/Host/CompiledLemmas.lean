@@ -98,9 +98,9 @@ theorem Lemmas.runAtIn_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins 
     (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
     (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims)
     (hl : ∀ g < axesSize gdims,
-      c.k.body.GuardedLoadsInBounds c.k.lsize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
+      c.k.body.GuardedLoadsInBounds c.k.groupSize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
     (hs : ∀ g < axesSize gdims,
-      c.k.body.StoresInBounds c.k.ssize (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.lsize gdims
+      c.k.body.StoresInBounds c.k.sharedSizes (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.groupSize gdims
         params (Ins.views c.k.sig.bufs ins) g () c.k.initState) :
     c.runAtIn params ins gdims o init hp hl hs = c.k.evalTensorAt params ins gdims o init := by
   unfold runAtIn

@@ -125,14 +125,14 @@ namespace Lanes
 
 /-- A level of the halving tree, the step that reads: the work item `v < s` adds the value of the lane `v + s`.
 The private variables are `(acc, p, v)`, the shared array is the first buffer. -/
-def levelRead {S : Sig} (s : Int) : Stmt (wsig S [Ty.vec 2] 0) [.vec 2, .int, .int] :=
+def levelRead {S : Sig} (s : Int) : Stmt (stepSig S [Ty.vec 2] 0) [.vec 2, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.assign .here (Expr.cadd (Expr.var .here)
       (Expr.load .here (Expr.ibin IBin.add (Expr.var (.there (.there .here))) (Expr.litInt s)))))
     Stmt.skip
 
 /-- A level of the halving tree, the step that stores: the work item `v < s` stores its value at `buf[v]`. -/
-def levelStore {S : Sig} (s : Int) : Stmt (wsig S [Ty.vec 2] 0) [.vec 2, .int, .int] :=
+def levelStore {S : Sig} (s : Int) : Stmt (stepSig S [Ty.vec 2] 0) [.vec 2, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.store .here (Expr.var (.there (.there .here))) (Expr.var .here)) Stmt.skip
 
@@ -147,9 +147,9 @@ def levels {S : Sig} (lg : Nat) : Prog S [Ty.vec 2] 0 [.vec 2, .int, .int] :=
 `p = g L + v`, `g` the index of the group) and `upd` sees `(j, acc, p, v)`: which entries a lane adds, and how, is
 theirs. -/
 def stepU (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int)
-    (upd : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] (.vec 2)) :
-    Stmt (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] :=
+    (cnt : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int)
+    (upd : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] (.vec 2)) :
+    Stmt (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] :=
   (Stmt.assign (.there .here)
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there .here))))).seq
     ((Stmt.assign .here (.vconst (.litNat 0))).seq
@@ -159,17 +159,17 @@ def stepU (lg : Nat) (ps bs : List Ty)
 /-- **The last step of a complex lane program**: the lane `0` stores `fin`, an expression of the value of the
 tree (the local `acc`), at `part[g]`. -/
 def stepV (ps bs : List Ty)
-    (fin : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] (.vec 2)) :
-    Stmt (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] :=
+    (fin : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] (.vec 2)) :
+    Stmt (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] :=
   Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
     (Stmt.store (.there .here) (.gaxis 1 0) fin) Stmt.skip
 
 /-- **A general complex lane program**: the first step `stepU`, the halving tree, the store of the group
 (`stepV`). -/
 def body (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int)
-    (upd : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] (.vec 2))
-    (fin : Expr (wsig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] (.vec 2)) :
+    (cnt : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int)
+    (upd : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] (.vec 2))
+    (fin : Expr (stepSig (sigC ps bs) [Ty.vec 2] 0) [.vec 2, .int, .int] (.vec 2)) :
     Prog (sigC ps bs) [Ty.vec 2] 0 [.int] :=
   Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf (Ty.vec 2))
     ((Prog.step (stepU lg ps bs cnt upd)).seq
@@ -181,12 +181,12 @@ def body (lg : Nat) (ps bs : List Ty)
 /-- An integer parameter of `csumLanesN` or `cdotLanesN` as its steps see it: behind the local index, `n` and
 `P`. -/
 def liftDot {N : Nat} {bs : List Ty} (v : Var (List.replicate N Ty.int) .int) :
-    Var (wsig (sigC (psDot N) bs) [Ty.vec 2] 0).params .int :=
+    Var (stepSig (sigC (psDot N) bs) [Ty.vec 2] 0).params .int :=
   .there (.there (.there v))
 
 /-- The number of entries of the lane `g L + v` of `P` lanes over `n` entries: `(n - (g L + v) + P - 1) / P`.
 The locals are `(acc, p, v)`. -/
-def dotCount (lg N : Nat) (bs : List Ty) : Expr (wsig (sigC (psDot N) bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int :=
+def dotCount (lg N : Nat) (bs : List Ty) : Expr (stepSig (sigC (psDot N) bs) [Ty.vec 2] 0) [.vec 2, .int, .int] .int :=
   .ibin .div
     (.ibin .sub
       (.ibin .add
@@ -199,7 +199,7 @@ def dotCount (lg N : Nat) (bs : List Ty) : Expr (wsig (sigC (psDot N) bs) [Ty.ve
 /-- The row-major position of the entry number `j` of the lane `v` of `P` lanes: `g L + v + j P` (`g` is the
 index of the group). The locals are `(j, acc, p, v)`. -/
 def dotEntry (lg N : Nat) (bs : List Ty) :
-    Expr (wsig (sigC (psDot N) bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] .int :=
+    Expr (stepSig (sigC (psDot N) bs) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] .int :=
   .ibin .add
     (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there (.there .here)))))
     (.ibin .mul (.var .here) (.param (.there (.there .here))))
@@ -209,12 +209,12 @@ def dotEntry (lg N : Nat) (bs : List Ty) :
 
 /-- An integer parameter of `cgemvLanesN` as its steps see it: behind the local index, `K` and `alpha`. -/
 def liftGemv {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
-    Var (wsig (sigC (psGemv N) [.vec 2, .vec 2]) [Ty.vec 2] 0).params .int :=
+    Var (stepSig (sigC (psGemv N) [.vec 2, .vec 2]) [Ty.vec 2] 0).params .int :=
   .there (.there (.there v))
 
 /-- The column of the entry number `j` of the lane `v`: `v + j L`. The locals are `(j, acc, p, v)`. -/
 def gemvCol (lg N : Nat) :
-    Expr (wsig (sigC (psGemv N) [.vec 2, .vec 2]) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] .int :=
+    Expr (stepSig (sigC (psGemv N) [.vec 2, .vec 2]) [Ty.vec 2] 0) [.int, .vec 2, .int, .int] .int :=
   .ibin .add (.var (.there (.there (.there .here)))) (.ibin .mul (.var .here) (.litInt (2 ^ lg)))
 
 end Lanes
@@ -229,8 +229,8 @@ layout (`Layout.ints1`). Buffer: `x`, of `real[2]`. -/
 def csumLanesN (lg r : Nat) : Kernel where
   sig := { params := Cx.Lanes.psDot (3 * r + 1), bufs := [.vec 2], outs := [.vec 2] }
   shared := [.vec 2]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Cx.Lanes.body lg (Cx.Lanes.psDot (3 * r + 1)) [.vec 2] (Cx.Lanes.dotCount lg (3 * r + 1) [.vec 2])
     (Expr.cadd (Expr.var (.there .here))
       (Expr.load (.there .here)
@@ -247,8 +247,8 @@ the layout of `x`, the offset and the strides of the layout of `y` (`Ops.dotInts
 def cdotLanesN (lg r : Nat) : Kernel where
   sig := { params := Cx.Lanes.psDot (4 * r + 2), bufs := [.vec 2, .vec 2], outs := [.vec 2] }
   shared := [.vec 2]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Cx.Lanes.body lg (Cx.Lanes.psDot (4 * r + 2)) [.vec 2, .vec 2]
     (Cx.Lanes.dotCount lg (4 * r + 2) [.vec 2, .vec 2])
     (Expr.cmuladd (Expr.var (.there .here))
@@ -270,8 +270,8 @@ layout of `A` (`Layout.ints1`), then the `3 rx + 1` integers of the layout of `x
 def cgemvLanesN (conjA : Bool) (lg ra rx : Nat) : Kernel where
   sig := { params := Cx.Lanes.psGemv (3 * ra + 1 + (3 * rx + 1)), bufs := [.vec 2, .vec 2], outs := [.vec 2] }
   shared := [.vec 2]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Cx.Lanes.body lg (Cx.Lanes.psGemv (3 * ra + 1 + (3 * rx + 1))) [.vec 2, .vec 2]
     -- the number of columns of the lane: `(K - v + L - 1) / L`
     (.ibin .div
@@ -379,7 +379,7 @@ def cgemvLanesN5.cached (conjA : Bool) (ra rx : Nat) : Kernel :=
   cases conjA <;> exact (Cached.Lemmas.get2_table2 5 3 _ ra rx).symm
 
 /-- **`cgemvLanesN conjA lg ra rx` with the kernels of `2 ^ 5`, `2 ^ 6` and `2 ^ 8` lanes from their tables**: the
-kernel of `Ops.cgemvNewPL`, whose number of lanes is chosen by the shape (`Ops.gemvLanesD`). -/
+kernel of `Ops.cgemvNewByLanesPairs`, whose number of lanes is chosen by the shape (`Ops.gemvLanesD`). -/
 def cgemvLanesNc (conjA : Bool) (lg ra rx : Nat) : Kernel := cgemvLanesN conjA lg ra rx
 
 /-- `cgemvLanesNc conjA lg ra rx` from the table of its number of lanes. -/

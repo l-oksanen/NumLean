@@ -2,10 +2,10 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Complex.Ops.LanesGemmLemmas
-public meta import NumLean.Kernel.Complex.Ops.LanesGemmLemmas
-public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
-public meta import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
+public import NumLean.Kernel.Complex.Ops.GemmTiledLemmas
+public meta import NumLean.Kernel.Complex.Ops.GemmTiledLemmas
+public import NumLean.Kernel.Complex.Lib.GemmTiledLemmas
+public meta import NumLean.Kernel.Complex.Lib.GemmTiledLemmas
 public import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
 public meta import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
 public import Tests.Kernel.Complex.Util
@@ -14,9 +14,9 @@ public meta import Tests.Kernel.Complex.Util
 /-!
 # The batched complex matrix product by tiles on host tensors
 
-`cgemmNewL` and `cgemmL` (`Complex/Ops/LanesGemm.lean`) run by the interpreter on host tensors of `Complex64` and
-`Complex32`, against `cgemmNewR` and `cgemmR` (the per-element kernel) **bit for bit** on data that rounds (they
-are equal by `Ops.Lemmas.cgemmNewL_eq_cgemmNewR`, `cgemmL_eq_cgemmR`; this runs the launches), and against
+`cgemmNewByTiles` and `cgemmByTiles` (`Complex/Ops/GemmTiled.lean`) run by the interpreter on host tensors of `Complex64` and
+`Complex32`, against `cgemmNew` and `cgemm` (the per-element kernel) **bit for bit** on data that rounds (they
+are equal by `Ops.Lemmas.cgemmNewByTiles_eq_cgemmNew`, `cgemmByTiles_eq_cgemm`; this runs the launches), and against
 NumLean's `TensorRingOps` methods of the host: every conjugation flag, `beta` given or not, row-major and
 column-major layouts of the operands and of the destination (a column-major layout is a strided one in the
 row-major numbering the kernel works in), a batch, extents below, at and above the tile size `16`; with a batch of
@@ -33,7 +33,7 @@ namespace NumLean.Tests.KernelLang.Cx.LanesGemm
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean NumLean.Tensor NumLean.Tests.KernelLang
   NumLean.Tests.KernelLang.Cx
 
-/-- `cgemmNewL` and `cgemmL` on `Complex64` for the four groups of axes. -/
+/-- `cgemmNewByTiles` and `cgemmByTiles` on `Complex64` for the four groups of axes. -/
 def testGemm64 {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
     (name : String) (flags : List (Bool × Bool)) : IO Unit := do
   let an := (bs.prod (is.prod ks)).numel
@@ -46,17 +46,17 @@ def testGemm64 {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
   let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
       (cmap : Layout (bs.prod (is.prod js)) h(cn)) (hc : cmap.Injective) (lname : String) : IO Unit := do
     for (conjA, conjB) in flags do
-      let P := cgemmNewL conjA conjB alpha A amap B bmap
-      check (same64 P (cgemmNewR conjA conjB alpha A amap B bmap))
-        s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewL differs from cgemmNewR"
+      let P := cgemmNewByTiles conjA conjB alpha A amap B bmap
+      check (same64 P (cgemmNew conjA conjB alpha A amap B bmap))
+        s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewByTiles differs from cgemmNew"
       check (same64 P (TensorRingOps.tensorGemmNew conjA conjB alpha A amap B bmap))
-        s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewL differs from tensorGemmNew"
+        s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewByTiles differs from tensorGemmNew"
       for beta in [none, some (⟨-0.3, 2.1⟩ : Complex64)] do
-        let Q := cgemmL conjA conjB alpha beta A amap B bmap C cmap hc
-        check (same64 Q (cgemmR conjA conjB alpha beta A amap B bmap C cmap hc))
-          s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmL differs from cgemmR"
+        let Q := cgemmByTiles conjA conjB alpha beta A amap B bmap C cmap hc
+        check (same64 Q (cgemm conjA conjB alpha beta A amap B bmap C cmap hc))
+          s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmByTiles differs from cgemm"
         check (same64 Q (TensorRingOps.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hc))
-          s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmL differs from tensorGemm"
+          s!"Complex64 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmByTiles differs from tensorGemm"
   one (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     "row/row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
@@ -64,7 +64,7 @@ def testGemm64 {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
   one (Layout.rowMajor _) (Layout.colMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     "row/col/row"
 
-/-- `cgemmNewL` and `cgemmL` on `Complex32` for the four groups of axes. -/
+/-- `cgemmNewByTiles` and `cgemmByTiles` on `Complex32` for the four groups of axes. -/
 def testGemm32 {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
     (name : String) (flags : List (Bool × Bool)) : IO Unit := do
   let an := (bs.prod (is.prod ks)).numel
@@ -77,17 +77,17 @@ def testGemm32 {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape 
   let one (amap : Layout (bs.prod (is.prod ks)) h(an)) (bmap : Layout (bs.prod (ks.prod js)) h(bn))
       (cmap : Layout (bs.prod (is.prod js)) h(cn)) (hc : cmap.Injective) (lname : String) : IO Unit := do
     for (conjA, conjB) in flags do
-      let P := cgemmNewL conjA conjB alpha A amap B bmap
-      check (same32 P (cgemmNewR conjA conjB alpha A amap B bmap))
-        s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewL differs from cgemmNewR"
+      let P := cgemmNewByTiles conjA conjB alpha A amap B bmap
+      check (same32 P (cgemmNew conjA conjB alpha A amap B bmap))
+        s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewByTiles differs from cgemmNew"
       check (same32 P (TensorRingOps.tensorGemmNew conjA conjB alpha A amap B bmap))
-        s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewL differs from tensorGemmNew"
+        s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}: cgemmNewByTiles differs from tensorGemmNew"
       for beta in [none, some (⟨-0.3, 2.1⟩ : Complex32)] do
-        let Q := cgemmL conjA conjB alpha beta A amap B bmap C cmap hc
-        check (same32 Q (cgemmR conjA conjB alpha beta A amap B bmap C cmap hc))
-          s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmL differs from cgemmR"
+        let Q := cgemmByTiles conjA conjB alpha beta A amap B bmap C cmap hc
+        check (same32 Q (cgemm conjA conjB alpha beta A amap B bmap C cmap hc))
+          s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmByTiles differs from cgemm"
         check (same32 Q (TensorRingOps.tensorGemm conjA conjB alpha beta A amap B bmap C cmap hc))
-          s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmL differs from tensorGemm"
+          s!"Complex32 {name}, {lname}, conj = {conjA} {conjB}, beta = {beta.isSome}: cgemmByTiles differs from tensorGemm"
   one (Layout.rowMajor _) (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _)
     "row/row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
@@ -109,8 +109,8 @@ def allFlags : List (Bool × Bool) := [(false, false), (true, false), (false, tr
 #eval testGemm64 h(2) h(17) h(33) h(19) "2 x (17 x 19) (19 x 33)" [(false, false), (true, true)]
 #eval testGemm32 h(3) h(18) h(5) h(35) "3 x (18 x 35) (35 x 5)" [(true, false)]
 
-/-- With 64 batch elements the product has `64` blocks of `64 x 64` and `cgemmNewL` launches the register-blocked
-kernel (`Cx.regBPick`): the same bits as `cgemmNewR`. (One launch of `64` groups of `256` work items takes the
+/-- With 64 batch elements the product has `64` blocks of `64 x 64` and `cgemmNewByTiles` launches the register-blocked
+kernel (`Cx.regBPick`): the same bits as `cgemmNew`. (One launch of `64` groups of `256` work items takes the
 interpreter about ten seconds.) -/
 def regBPathOK : Bool :=
   let A := t32 (64 * 2 * 9) (c32 5)
@@ -119,19 +119,19 @@ def regBPathOK : Bool :=
   let amap : Layout (h(64).prod (h(2).prod h(9))) h(64 * 2 * 9) := Layout.rowMajor _
   let bmap : Layout (h(64).prod (h(9).prod h(3))) h(64 * 9 * 3) := Layout.rowMajor _
   Cx.regBPick {} 64 2 3 &&
-    same32 (cgemmNewL true false alpha A amap B bmap) (cgemmNewR true false alpha A amap B bmap)
+    same32 (cgemmNewByTiles true false alpha A amap B bmap) (cgemmNew true false alpha A amap B bmap)
 
 #guard regBPathOK
 
-/-- `Cx.gemmD` with `DeviceTune.c64` takes the tiles: the same bits as without (both are `cgemmK`). -/
+/-- `Cx.gemmDevice` with `DeviceTune.c64` takes the tiles: the same bits as without (both are `cgemmK`). -/
 def wideSame : Bool :=
   let A := t32 (64 * 3 * 10) (c32 5)
   let B := t32 (64 * 10 * 5) (c32 61)
   let pa := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) A)
   let pb := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) B)
   let al : SmallTensor Float32 h(2) := Cx.mk 1.1 0.7
-  let P := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5)) DeviceTune.c64
-  let Q := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5))
+  let P := Cx.gemmDevice false true 64 3 5 10 al pa pb (64 * (3 * 5)) DeviceTune.c64
+  let Q := Cx.gemmDevice false true 64 3 5 10 al pa pb (64 * (3 * 5))
   same32 (Cx.ofPairs (K := Complex32) P) (Cx.ofPairs Q)
 
 #guard wideSame
@@ -237,13 +237,13 @@ info: 'NumLean.KernelLang.Cx.RegB.Lemmas.regB_eq' depends on axioms: [propext, C
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.RegB.Lemmas.regB_eq
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemmNewL_eq_cgemmNewR' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cgemmNewByTiles_eq_cgemmNew' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmNewL_eq_cgemmNewR
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmNewByTiles_eq_cgemmNew
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemmL_eq_cgemmR' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cgemmByTiles_eq_cgemm' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmL_eq_cgemmR
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemmByTiles_eq_cgemm
 
 end NumLean.Tests.KernelLang.Cx.LanesGemm

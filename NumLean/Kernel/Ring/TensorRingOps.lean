@@ -10,10 +10,10 @@ public import NumLean.Kernel.Ops.Reduce
 /-!
 # `TensorRingOps` from the kernels
 
-`tensorRingOpsOfKernels tune : TensorRingOps Rs R`: the tensor algebra interface of NumLean
+`tensorRingOpsByLanes tune : TensorRingOps Rs R`: the tensor algebra interface of NumLean
 (`NumLean/Interface/TensorAlgebra.lean`) for a real scalar `R`, every method one of the operations of
 `NumLean/Kernel/Ops/`, which are launches of kernels (`[KernelOps R]`: a backend, or the interpreter). `tune`
-(`DeviceTune`, `Kernel/DeviceTune.lean`) chooses the groups of the reductions, the lanes of the matrix-vector
+(`DeviceTune`, `Kernel/Ops/DeviceTune.lean`) chooses the groups of the reductions, the lanes of the matrix-vector
 products and the tiles of the matrix products; every choice is lawful.
 
 It is a **definition, not an instance**: the library has the generic instance
@@ -45,7 +45,7 @@ No method falls back to the generic implementation. The arguments of the class t
 The kernels fuse (`a * x + y` is one `fma`) and reorder sums (lanes and a halving tree), so on floats the methods
 are not those of the generic instance bit for bit. The theorems are in `Ring/TensorRingOpsLemmas.lean`, in the
 namespace `KernelLang.Lemmas`: over `ℝ` the structure is equal to every lawful `TensorRingOps`
-(`tensorRingOpsOfKernels_real_eq`), so `LawfulTensorRingOps` holds there, and the rounding laws
+(`tensorRingOpsByLanes_real_eq`), so `LawfulTensorRingOps` holds there, and the rounding laws
 `LawfulRoundingTensorRingOps` hold for it on floats (`lawfulRoundingTensorRingOps`, with the hypothesis
 `AddZeroExact` of `NumLean/Rounding/Scalar.lean`, which IEEE floats satisfy), field by field from the bounds of the
 operations (`Ring/RoundingLemmas.lean`).
@@ -92,7 +92,7 @@ tuning `tune` (`DeviceTune`: `Ops.gemmTileD`, `Ops.gemvLanesD`, `reduceGroups`; 
 the RTX 5070 Ti, `DeviceTune.f64` for 8 bytes). The
 conjugation flags are ignored (a real scalar); nothing falls back to the generic implementation. Not an
 instance. -/
-@[instance_reducible] def tensorRingOpsOfKernels (tune : DeviceTune := {}) : TensorRingOps Rs R where
+@[instance_reducible] def tensorRingOpsByLanes (tune : DeviceTune := {}) : TensorRingOps Rs R where
   tensorSum {_ _ shape} xs xmap := (sumByLanes (reduceGroups tune shape.numel) xs xmap)[(0 : Fin 1)]
   tensorAxpy a xs xmap ys ymap hymap := axpy a xs xmap ys ymap hymap
   tensorAxpySelf a data srcMap dstMap hdst h := axpySelf a data srcMap dstMap hdst h

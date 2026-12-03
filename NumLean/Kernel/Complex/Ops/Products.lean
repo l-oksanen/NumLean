@@ -12,25 +12,25 @@ public import NumLean.Kernel.Run.Layout
 The complex counterparts of `Ops/Update.lean` (`axpySelfRef`), `Ops/Ger.lean`, `Ops/Gemv.lean` and `Ops/Gemm.lean`,
 on tensors of a complex scalar `K` over its real scalar `R`. As for the real operations, an operand is gathered
 through its layout into a fresh row-major buffer, a per-element kernel computes a fresh row-major result, and one
-update in place puts it into the destination layout (`cupdRow`: `cupdK` with the row-major layout of the
+update in place puts it into the destination layout (`cupdRow`: `cupd` with the row-major layout of the
 operand).
 
 * `Cx.gather P xmap`: the entries a layout selects from a buffer of `real[2]`, row-major (one launch of
   `cgatherN`);
 * `cupdRow op a P ys ymap hy`: `ys[ymap t] := op(a, ys[ymap t], P[t])` for a row-major operand `P`;
-* `caxpySelfR a data src dst hd`: `data[dst t] := data[dst t] + a * data[src t]`, the arguments of
+* `caxpySelf a data src dst hd`: `data[dst t] := data[dst t] + a * data[src t]`, the arguments of
   `tensorAxpySelf` (the source is gathered first: the update reads the old contents);
-* `cgerR alpha x xmap y ymap A amap ha`: `A[amap (i, j)] := A[amap (i, j)] + alpha * x[xmap i] * y[ymap j]`, the
+* `cger alpha x xmap y ymap A amap ha`: `A[amap (i, j)] := A[amap (i, j)] + alpha * x[xmap i] * y[ymap j]`, the
   arguments of `tensorGer` (`Cx.outer`: the outer product row-major, then the update `add`); `cgerByEntry`: the
   same update, for a matrix by **one launch** of `cgerS` over its entries (the vectors read through their layouts,
-  `cgerFlatMat`, `cgerByEntryMat`), else `cgerR`;
-* `cgemvNewR conjA alpha A amap x xmap`, `cgemvR conjA alpha beta A amap x xmap y ymap hy`: the matrix-vector
+  `cgerFlatMat`, `cgerByEntryMat`), else `cger`;
+* `cgemvNew conjA alpha A amap x xmap`, `cgemv conjA alpha beta A amap x xmap y ymap hy`: the matrix-vector
   product, fresh and into a destination layout: the arguments of `tensorGemvNew` and `tensorGemv`;
-* `cgemmNewR conjA conjB alpha A amap B bmap`, `cgemmR conjA conjB alpha beta A amap B bmap C cmap hc`: the
+* `cgemmNew conjA conjB alpha A amap B bmap`, `cgemm conjA conjB alpha beta A amap B bmap C cmap hc`: the
   batched matrix product: the arguments of `tensorGemmNew` and `tensorGemm`;
-* `cdotR xs xmap ys ymap`: the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, the arguments of
+* `cdot xs xmap ys ymap`: the sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`, the arguments of
   `tensorDot`;
-* `csumR xs xmap`: the sum of the selected entries, the arguments of `tensorSum`.
+* `csum xs xmap`: the sum of the selected entries, the arguments of `tensorSum`.
 
 **The conjugation flags are Lean booleans of the kernel family** (`cgemvK conjA`, `cgemmK conjA conjB`): the
 kernel that is launched has the conjugation or does not.
@@ -38,7 +38,7 @@ kernel that is launched has the conjugation or does not.
 **`beta`.** With `beta = none` the destination is not read (the update `set`); with `beta = some β` the new
 entry is `product + β * old` (the update `xpby`), the order of NumLean's specification.
 
-**The reductions are one work item.** `cdotR` and `csumR` gather their operands (in parallel) and fold them in
+**The reductions are one work item.** `cdot` and `csum` gather their operands (in parallel) and fold them in
 the order of NumLean's specification by one work item, so they return its bits; the fold itself is not parallel.
 A parallel sum would be two real sums (`Ops.sumRef`) over the flat storage, with the layouts `2 * xmap` and
 `2 * xmap + 1`; it is not written here.
@@ -115,11 +115,11 @@ section Update
 
 variable {q : Rank} {shape : Shape q}
 
-/-- **`ys[ymap t] := op(a, ys[ymap t], P[t])` for a row-major operand `P`**, in place: `cupdK` with the row-major
+/-- **`ys[ymap t] := op(a, ys[ymap t], P[t])` for a row-major operand `P`**, in place: `cupd` with the row-major
 layout of the operand. -/
 def cupdRow (op : Cx.Op) {m : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin shape.numel))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
-  cupdK op a P (FinHTupleMap.rowMajorMap shape) ys ymap hymap
+  cupd op a P (FinHTupleMap.rowMajorMap shape) ys ymap hymap
 
 /-- **A row-major operand into a destination layout**, overwriting (`none`: the destination is not read) or
 added to `β` times the destination (`some β`: `P[t] + β * ys[ymap t]`). -/
@@ -132,14 +132,14 @@ def cscatterOpt {m : Nat} (beta : Option K) (P : Tensor (SmallTensor R h(2)) (Fi
 /-- **`data[dst t] := data[dst t] + a * data[src t]` on a complex tensor**: what NumLean's `tensorAxpySelf`
 takes. The source is gathered first, so the update reads the old contents (the disjointness of the layouts is
 not used). Two launches. -/
-def caxpySelfR {n : Nat} (a : K) (data : Tensor K (Fin n)) (srcMap dstMap : Layout shape h(n))
+def caxpySelf {n : Nat} (a : K) (data : Tensor K (Fin n)) (srcMap dstMap : Layout shape h(n))
     (hd : dstMap.Injective) : Tensor K (Fin n) :=
   cupdRow .axpy a (Cx.gather (Cx.toPairs data) srcMap) data dstMap hd
 
 /-- **The sesquilinear dot product `∑ star xs[xmap t] * ys[ymap t]`** of the entries two layouts select: what
 NumLean's `tensorDot` takes (the first argument is conjugated). The operands are gathered and one work item
 folds the products in the order of the indices. -/
-def cdotR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
+def cdot {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : K :=
   Cx.ofPair ((cdotK.runArr (K := cdotK.built) ((shape.numel : Int), ())
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap),
@@ -147,7 +147,7 @@ def cdotR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : T
 
 /-- **The sum of the entries a layout selects**: what NumLean's `tensorSum` takes. The entries are gathered and
 one work item adds them in the order of the indices. -/
-def csumR {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
+def csum {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   Cx.ofPair ((csumK.runArr (K := csumK.built) ((shape.numel : Int), ())
     (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap), ()) (Fin 1))[(0 : Fin 1)])
 
@@ -160,7 +160,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- **`A := A + alpha x yᵀ` on complex tensors through layouts of any rank**, in place: what NumLean's
 `tensorGer` takes (no conjugation: the update is bilinear). The two vectors are gathered, the outer product is
 computed row-major, and one update adds it to `A` through its layout. -/
-def cgerR {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn)) (y : Tensor K (Fin yn))
+def cger {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn)) (y : Tensor K (Fin yn))
     (ymap : Layout cols h(yn)) (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an))
     (ha : amap.Injective) : Tensor K (Fin an) :=
   cupdRow .add (RCOps.make 0 0)
@@ -178,16 +178,16 @@ def cgerByEntryMat {I J an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xma
 
 /-- **`A := A + alpha x yᵀ` on complex tensors through layouts of any rank**, in place: what NumLean's
 `tensorGer` takes. For a matrix (`rows` and `cols` of one axis each) **one launch** over the entries, nothing
-gathered (`cgerByEntryMat`); otherwise `cgerR`. It is `cgerR` (`Ops.Lemmas.cgerByEntry_eq`). -/
+gathered (`cgerByEntryMat`); otherwise `cger`. It is `cger` (`Ops.Lemmas.cgerByEntry_eq`). -/
 def cgerByEntry {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn)) (xmap : Layout rows h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : Tensor K (Fin an) :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
   | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => cgerByEntryMat alpha x xmap y ymap A amap ha
-  | _, _, _, _, xmap, ymap, amap, ha => cgerR alpha x xmap y ymap A amap ha
+  | _, _, _, _, xmap, ymap, amap, ha => cger alpha x xmap y ymap A amap ha
 
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`. -/
-def cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+def cgemvNewPairs {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
   (cgemvK conjA).runArr (K := cgemvK.built conjA) ((cols.numel : Int), (Cx.toPair alpha, ()))
@@ -196,17 +196,17 @@ def cgemvNewP {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
 
 /-- **The fresh complex matrix-vector product `alpha * op(A) x`**, row-major over `rows`: what NumLean's
 `tensorGemvNew` takes; `op` conjugates the entries of `A` when `conjA` is set. -/
-def cgemvNewR {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+def cgemvNew {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
     Tensor K (Fin rows.numel) :=
-  Cx.ofPairs (cgemvNewP conjA alpha A amap x xmap)
+  Cx.ofPairs (cgemvNewPairs conjA alpha A amap x xmap)
 
 /-- **`y := alpha * op(A) x + beta * y` on complex tensors through layouts of any rank**: what NumLean's
 `tensorGemv` takes. The fresh product, then one update that puts it into `y` through `ymap`. -/
-def cgemvR {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
+def cgemv {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) : Tensor K (Fin yn) :=
-  cscatterOpt beta (cgemvNewP conjA alpha A amap x xmap) y ymap hy
+  cscatterOpt beta (cgemvNewPairs conjA alpha A amap x xmap) y ymap hy
 
 end Ger
 
@@ -215,7 +215,7 @@ section Gemm
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
 /-- The fresh batched product as a row-major buffer of `real[2]` over `bs x (is x js)`. -/
-def cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+def cgemmNewPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     Tensor (SmallTensor R h(2)) (Fin (bs.prod (is.prod js)).numel) :=
@@ -226,18 +226,18 @@ def cgemmNewP {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin 
 
 /-- **The fresh batched complex matrix product `alpha * op(A[b]) op(B[b])`**, row-major over `bs x (is x js)`:
 what NumLean's `tensorGemmNew` takes; `op` conjugates the entries of the operand whose flag is set. -/
-def cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+def cgemmNew {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) : Tensor K (Fin (bs.prod (is.prod js)).numel) :=
-  Cx.ofPairs (cgemmNewP conjA conjB alpha A amap B bmap)
+  Cx.ofPairs (cgemmNewPairs conjA conjB alpha A amap B bmap)
 
 /-- **`C[b] := alpha * op(A[b]) op(B[b]) + beta * C[b]` on complex tensors through layouts of any rank**: what
 NumLean's `tensorGemm` takes. The fresh product, then one update that puts it into `C` through `cmap`. -/
-def cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
+def cgemm {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) : Tensor K (Fin cn) :=
-  cscatterOpt beta (cgemmNewP conjA conjB alpha A amap B bmap) C cmap hc
+  cscatterOpt beta (cgemmNewPairs conjA conjB alpha A amap B bmap) C cmap hc
 
 end Gemm
 

@@ -132,7 +132,7 @@ theorem Stmt.Lemmas.writes_loop_fst {α β : Type} (lo : Int) (n : Nat) (f : Int
   Lemmas.forLoop_map Prod.fst _ _ _ f (fun _ _ => rfl) (a, l)
 
 /-- `a + f 0 + f 1 + … + f (n - 1)`, left-associated: what a loop `acc := acc + f k` leaves in `acc`, in every
-model (`Lemmas.forLoop_acc`). Over a commutative monoid it is `a + ∑ k < n, f k` (`Lemmas.accSum_eq_sum`, `Scatter/Relation.lean`). -/
+model (`Lemmas.forLoop_acc`). Over a commutative monoid it is `a + ∑ k < n, f k` (`Lemmas.accSum_eq_sum`, `Relation/Rel.lean`). -/
 def accSum [Add α] (a : α) (f : Nat → α) : Nat → α
   | 0 => a
   | n + 1 => accSum a f n + f n

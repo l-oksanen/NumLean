@@ -41,7 +41,7 @@ inside its buffer and every store is inside its output or its shared array. A la
   group to the next. A condition of the launch has no symbolic atom (`SPoly.launch`).
 * The position of the group (`Expr.gid`) is in `[0, groups)`, its index along the axis `k` of the grid
   (`Expr.gaxis r k`) in `[0, gdim k)` and along the first axis in `[0, gaxis0 r)`; `Expr.odim k` is `gdim k`; the
-  local index `lid` is in `[0, lsize)` and the local indices along the axes of a work-group below the extents
+  local index `lid` is in `[0, groupSize)` and the local indices along the axes of a work-group below the extents
   (literals); the counter of a loop of the group and a loop variable are within the bounds of the loop.
 * An `int` parameter is taken as non-negative, which is a condition of the launch (`Cond.param`); its value is
   then its magnitude, the atom `param j`. An element loaded from a buffer of integers is taken as non-negative
@@ -471,24 +471,24 @@ def AV.ofSV : Option SV → AV
 /-- What a piece of code sees, for the walk: the bounds `pe` of its first `int` parameters, which are not
 parameters of the launch (the local index and the counters of the loops of the group; the parameter number
 `pe.length + j` is the parameter `j` of the launch); the number `ns` of shared arrays in front of its buffers and
-of its outputs, with their sizes `ssize`; and whether a `select`, `&&` and `||` are evaluated lazily (`lz`). -/
+of its outputs, with their sizes `sharedSizes`; and whether a `select`, `&&` and `||` are evaluated lazily (`lz`). -/
 structure Cx where
   pe : List (Option SV) := []
   ns : Nat := 0
-  ssize : List Nat := []
+  sharedSizes : List Nat := []
   lz : Bool := false
 
 /-- The number of elements of the readable buffer at a position: a literal for a shared array, else the atom. -/
 def Cx.size (cx : Cx) (b : Nat) : SPoly :=
-  if b < cx.ns then .const (cx.ssize.getD b 0 : Nat) else .atom (.size (b - cx.ns))
+  if b < cx.ns then .const (cx.sharedSizes.getD b 0 : Nat) else .atom (.size (b - cx.ns))
 
 /-- The extent of an axis of the readable buffer at a position (a shared array has one axis). -/
 def Cx.dim (cx : Cx) (b a : Nat) : SPoly :=
-  if b < cx.ns then (if a = 0 then .const (cx.ssize.getD b 0 : Nat) else .const 1) else .atom (.dim (b - cx.ns) a)
+  if b < cx.ns then (if a = 0 then .const (cx.sharedSizes.getD b 0 : Nat) else .const 1) else .atom (.dim (b - cx.ns) a)
 
 /-- The number of elements of the writable buffer at a position: a literal for a shared array, else the atom. -/
 def Cx.osize (cx : Cx) (j : Nat) : SPoly :=
-  if j < cx.ns then .const (cx.ssize.getD j 0 : Nat) else .atom (.osize (j - cx.ns))
+  if j < cx.ns then .const (cx.sharedSizes.getD j 0 : Nat) else .atom (.osize (j - cx.ns))
 
 /-- The facts that the second part of a guarded expression may use: with lazy evaluation the facts `G` of its
 guard too. -/
@@ -717,16 +717,16 @@ def stmtSV (cx : Cx) : {Γ : List Ty} → Stmt S Γ → AEnv → Facts → St �
 
 /-! ### The walk over programs -/
 
-/-- What the code of a work item sees (`wsig`), inside the loops of the group whose counters have the bounds
-`ctr`: the local index, which is in `[0, lsize)`, before the counters and the parameters, and the shared arrays
+/-- What the code of a work item sees (`stepSig`), inside the loops of the group whose counters have the bounds
+`ctr`: the local index, which is in `[0, groupSize)`, before the counters and the parameters, and the shared arrays
 before the buffers and the outputs. -/
-def wcx (shared : List Ty) (ssize : List Nat) (lsize : Nat) (lz : Bool) (ctr : List (Option SV)) : Cx where
-  pe := some { lo := [SPoly.const 0], hi := [SPoly.const ((lsize : Int) - 1)] } :: ctr
+def wcx (shared : List Ty) (sharedSizes : List Nat) (groupSize : Nat) (lz : Bool) (ctr : List (Option SV)) : Cx where
+  pe := some { lo := [SPoly.const 0], hi := [SPoly.const ((groupSize : Int) - 1)] } :: ctr
   ns := shared.length
-  ssize := ssize
+  sharedSizes := sharedSizes
   lz := lz
 
-/-- What a uniform expression sees (`usig`): the counters before the parameters, and no shared array. -/
+/-- What a uniform expression sees (`uniformSig`): the counters before the parameters, and no shared array. -/
 def ucx (lz : Bool) (ctr : List (Option SV)) : Cx where
   pe := ctr
   lz := lz
@@ -736,25 +736,25 @@ bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the p
 variable that a loop of the group assigns has no bounds in the loop and after it; that the others keep theirs
 through the body is checked (`keeps`). The bounds kept after a step and the bounds of the initial value of a
 private variable have no atom of a local (`Bound.Atom.loc`): they hold for every work item of the group. -/
-def progSV {shared : List Ty} (ssize : List Nat) (lsize : Nat) (lz : Bool) :
+def progSV {shared : List Ty} (sharedSizes : List Nat) (groupSize : Nat) (lz : Bool) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option SV) → AEnv → St → AEnv × St
   | _, _, .skip, _, ρ, s => (ρ, s)
   | _, _, .seq a b, ctr, ρ, s =>
-    let ra := progSV ssize lsize lz a ctr ρ s
-    progSV ssize lsize lz b ctr ra.1 ra.2
+    let ra := progSV sharedSizes groupSize lz a ctr ρ s
+    progSV sharedSizes groupSize lz b ctr ra.1 ra.2
   | _, _, .step st, ctr, ρ, s =>
-    let r := stmtSV (wcx shared ssize lsize lz ctr) st ρ [] s
+    let r := stmtSV (wcx shared sharedSizes groupSize lz ctr) st ρ [] s
     (restrictEnv (fun a => !a.isLoc) r.1, r.2)
   | _, _, .letMut e rest, ctr, ρ, s =>
-    let r := exprSV (wcx shared ssize lsize lz ctr) ρ e [] s
-    let rr := progSV ssize lsize lz rest ctr (r.1.sv?.map (SV.restrict fun a => !a.isLoc) :: ρ) r.2
+    let r := exprSV (wcx shared sharedSizes groupSize lz ctr) ρ e [] s
+    let rr := progSV sharedSizes groupSize lz rest ctr (r.1.sv?.map (SV.restrict fun a => !a.isLoc) :: ρ) r.2
     (rr.1.tail, rr.2)
   | _, _, .forRange lo hi body, ctr, ρ, s =>
     let rl := exprSV (ucx lz ctr) [] lo [] s
     let rh := exprSV (ucx lz ctr) [] hi [] rl.2
     let iv := loopVar rl.1.sv? rh.1.sv?
     let ρh := forget ρ body.assigned
-    let rb := progSV ssize lsize lz body (iv :: ctr) ρh rh.2
+    let rb := progSV sharedSizes groupSize lz body (iv :: ctr) ρh rh.2
     (ρh, if keeps rb.1 ρh then rb.2 else rb.2.fail)
 
 /-! ### The conditions that are kept -/
@@ -784,76 +784,76 @@ variable {shared : List Ty}
 
 /-- **Every load performed by the run of a program is inside its buffer**, with lazy guards or without: in every
 step, for every work item of the group; in the initialiser of a private variable; in the bounds of a loop of the
-group. The shared arrays are buffers of a step (`wctx`), so this includes the loads of the shared arrays. -/
-def Prog.GLoadsInBounds (lz : Bool) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+group. The shared arrays are buffers of a step (`stepCtx`), so this includes the loads of the shared arrays. -/
+def Prog.GLoadsInBounds (lz : Bool) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.GLoadsInBounds lz lsize gdims params bufs g δ st ∧
-      b.GLoadsInBounds lz lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
+    a.GLoadsInBounds lz groupSize gdims params bufs g δ st ∧
+      b.GLoadsInBounds lz groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize,
-      s.GLoads lz (fun _ {_} b i => (wctx gdims params bufs g δ st.sh lid.val).InBuf b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
+    ∀ lid : Fin groupSize,
+      s.GLoads lz (fun _ {_} b i => (stepCtx gdims params bufs g δ st.sh lid.val).InBuf b i)
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
   | _, _, .letMut e rest, δ, st =>
-    (∀ lid : Fin lsize,
-      e.GLoads lz (fun {_} b i => (wctx gdims params bufs g δ st.sh lid.val).InBuf b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
-    rest.GLoadsInBounds lz lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    (∀ lid : Fin groupSize,
+      e.GLoads lz (fun {_} b i => (stepCtx gdims params bufs g δ st.sh lid.val).InBuf b i)
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.GLoadsInBounds lz groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    lo.GLoads lz (fun {_} b i => (uctx gdims params bufs g δ).InBuf b i) (uctx gdims params bufs g δ) () ∧
-    hi.GLoads lz (fun {_} b i => (uctx gdims params bufs g δ).InBuf b i) (uctx gdims params bufs g δ) () ∧
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
+    lo.GLoads lz (fun {_} b i => (uniformCtx gdims params bufs g δ).InBuf b i) (uniformCtx gdims params bufs g δ) () ∧
+    hi.GLoads lz (fun {_} b i => (uniformCtx gdims params bufs g δ).InBuf b i) (uniformCtx gdims params bufs g δ) () ∧
     ∀ k : Nat, k < (h - l).toNat →
-      body.GLoadsInBounds lz lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.GLoadsInBounds lz groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 /-- **Every load evaluated by the run of a program is inside its buffer** (both sides of a selection count, as in
 `Stmt.InBounds`: `Stmt.Lemmas.gLoads_false`): `Prog.GLoadsInBounds false`. -/
-abbrev Prog.LoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+abbrev Prog.LoadsInBounds (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) : Prop :=
-  w.GLoadsInBounds false lsize gdims params bufs g δ st
+    (st : GroupState R shared S.outs groupSize Γ) : Prop :=
+  w.GLoadsInBounds false groupSize gdims params bufs g δ st
 
 /-- The loads that the run of a program performs under lazy guards (`select`, `&&`, `||`) are inside their
 buffers: `Prog.GLoadsInBounds true`. -/
-abbrev Prog.GuardedLoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+abbrev Prog.GuardedLoadsInBounds (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) : Prop :=
-  w.GLoadsInBounds true lsize gdims params bufs g δ st
+    (st : GroupState R shared S.outs groupSize Γ) : Prop :=
+  w.GLoadsInBounds true groupSize gdims params bufs g δ st
 
 /-- The number of elements of the buffer that the code of a work item stores to at a position: a shared array of
-the sizes `ssize`, then the outputs of the sizes `osizes`. -/
-def storeSize (shared : List Ty) (ssize osizes : List Nat) (j : Nat) : Nat :=
-  if j < shared.length then ssize.getD j 0 else osizes.getD (j - shared.length) 0
+the sizes `sharedSizes`, then the outputs of the sizes `osizes`. -/
+def storeSize (shared : List Ty) (sharedSizes osizes : List Nat) (j : Nat) : Nat :=
+  if j < shared.length then sharedSizes.getD j 0 else osizes.getD (j - shared.length) 0
 
 /-- **Every store issued by the run of a program is inside its buffer**: in every step, every store of every work
-item has its index inside the shared array (of the sizes `ssize`) or the output (of the sizes `osizes`) it goes
+item has its index inside the shared array (of the sizes `sharedSizes`) or the output (of the sizes `osizes`) it goes
 to. -/
-def Prog.StoresInBounds (ssize osizes : List Nat) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+def Prog.StoresInBounds (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.StoresInBounds ssize osizes lsize gdims params bufs g δ st ∧
-      b.StoresInBounds ssize osizes lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
+    a.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st ∧
+      b.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize, ∀ w ∈ s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid],
-      0 ≤ w.idx ∧ w.idx < (storeSize shared ssize osizes w.target.idx : Nat)
+    ∀ lid : Fin groupSize, ∀ w ∈ s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid],
+      0 ≤ w.idx ∧ w.idx < (storeSize shared sharedSizes osizes w.target.idx : Nat)
   | _, _, .letMut e rest, δ, st =>
-    rest.StoresInBounds ssize osizes lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    rest.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
     ∀ k : Nat, k < (h - l).toNat →
-      body.StoresInBounds ssize osizes lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.StoresInBounds sharedSizes osizes groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 end Spec
 
@@ -866,9 +866,9 @@ bounds (the launch keeps its tests). With `lz := true` the loads are the ones pe
 (`Prog.LoadsInBounds`). -/
 def Kernel.boundsWhen (k : Kernel) (lz : Bool := false) : Option (List InBounds.Cond) :=
   -- the local indices of a work item along the axes of its group: its first private variables
-  let lranges : InBounds.AEnv := (List.range k.laxes.length).map fun j =>
-    some { lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] }
-  let s := (InBounds.progSV k.ssize k.lsize lz k.body [] lranges {}).2
+  let lranges : InBounds.AEnv := (List.range k.groupAxes.length).map fun j =>
+    some { lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.groupAxes.getD j 1 : Nat) - 1)] }
+  let s := (InBounds.progSV k.sharedSizes k.groupSize lz k.body [] lranges {}).2
   if s.ok then some (InBounds.prune s.conds.reverse) else none
 
 section Atoms

@@ -12,7 +12,7 @@ public import NumLean.Interface.Spec.TensorKernelLemmas
 /-!
 # Element-wise maps of complex tensors: the proofs
 
-The proofs of the theorems about `Ops.cmap`, `Ops.czip`, `Ops.rgmap` (`Ops/ComplexMap.lean`), listed in
+The proofs of the theorems about `Ops.cmap`, `Ops.czip`, `Ops.gatherRealMap` (`Ops/ComplexMap.lean`), listed in
 `Ops/ComplexMapLemmas.lean`:
 
 * `getElem_cmapFlat_dest`, `getElem_cmapFlat_other`: the scalars of the flat launch, at a destination (a part of
@@ -21,7 +21,7 @@ The proofs of the theorems about `Ops.cmap`, `Ops.czip`, `Ops.rgmap` (`Ops/Compl
   the tree on the pairs, outside it the entry;
 * `toVector_cmap`, `toVector_czip`: **`Vector.tensorMap f`, `Vector.tensorZip f`** for a complex scalar that computes
   on pairs, when the tree computes `f`;
-* `getElem_rgmap`: the entry `t` of the gather is the real tree at the entry of the layout at `fromFin t`.
+* `getElem_gatherRealMap`: the entry `t` of the gather is the real tree at the entry of the layout at `fromFin t`.
 -/
 
 @[expose] public section
@@ -418,15 +418,15 @@ theorem toVector_czip [ComplexPairMapArith R K] {nrparam ncparam n m : Nat} (k :
   · simp only [hi, ↓reduceDIte, Tensor.Lemmas.getElem_toVector]
     exact (Tensor.Lemmas.getElem_fin_eq_getElem_nat xs ⟨idx, hidx⟩).symm
 
-/-- **The entry `t` of `rgmap`**: the real tree at the entry of the layout at `fromFin t`, as the tree on pairs. -/
-theorem getElem_rgmap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
+/-- **The entry `t` of `gatherRealMap`**: the real tree at the entry of the layout at `fromFin t`, as the tree on pairs. -/
+theorem getElem_gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (t : Fin shape.numel) :
-    (rgmap k rparams cparams xs xmap)[t]
+    (gatherRealMap k rparams cparams xs xmap)[t]
       = k.evalP (fun _ => Cx.toPair (xs[(xmap.eval (IndexType.fromFin (I := FinHTuple shape) t).val).toScalar]'(
           FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) t).isLt)))
           rparams (fun i => Cx.toPair (cparams i)) := by
-  unfold rgmap
+  unfold gatherRealMap
   rw [getElem_rgmapFlat k rparams cparams (Cx.flatPairs (R := R) xs) xmap t
     ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) t).isLt⟩ rfl,
     Cx.Lemmas.flatPairs_pair]

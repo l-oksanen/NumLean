@@ -35,12 +35,12 @@ Instances:
   (`ptr`, `items`). The law is a decidable property of the three arrays (`Rel.TableOk`, `Rel.Lemmas.table_transposed`),
   checked once when the table is built (`Table.transpose`, `Table.check`).
 
-The kernel side of the grid shift is `Expr.shiftFlatN` (`Scatter/AccessPattern.lean`): the row-major position of
+The kernel side of the grid shift is `Expr.shiftFlatN` (`Relation/AccessPattern.lean`): the row-major position of
 the shifted index, or `-1` for nothing; a load at `-1` is zero. For kernels written in the notation the two-axis
 form is the kernel function `shiftIdx` (specification `Rel.shiftFlat`). Proof obligation kept here:
 `Rel.Lemmas.cond_and5`, which the proof of `shiftIdx` uses.
 
-The theorems are in `Scatter/RelationLemmas.lean`, in the namespaces `Rel.Lemmas` (with `Rel.Lemmas.Transposed`,
+The theorems are in `Relation/RelLemmas.lean`, in the namespaces `Rel.Lemmas` (with `Rel.Lemmas.Transposed`,
 `Rel.Lemmas.TableOk`), `Table.Lemmas` and `NumLean.KernelLang.Lemmas`.
 -/
 
@@ -192,7 +192,7 @@ end Rel
 
 /-- The grid shift on row-major positions: `g` is a position in a grid with rows of `nx` points; the result is the
 position of the point at the offset `(dy, dx)` in the grid `my x mx`, or `-1` when that point is outside (or when
-`g` is itself negative: nothing stays nothing). The two-axis case of `Rel.shiftFlatN` (`Scatter/AccessPattern.lean`)
+`g` is itself negative: nothing stays nothing). The two-axis case of `Rel.shiftFlatN` (`Relation/AccessPattern.lean`)
 without the extent of the first axis of the grid of `g`, as the specification of the kernel function `shiftIdx`. -/
 def Rel.shiftFlat (g nx my mx dy dx : Int) : Int :=
   if 0 ≤ g ∧ 0 ≤ g.tdiv nx + dy ∧ g.tdiv nx + dy < my ∧ 0 ≤ g.tmod nx + dx ∧ g.tmod nx + dx < mx then
@@ -309,7 +309,7 @@ end Table
 
 /-! ### Relations on flat positions
 
-The patterns of `Scatter/AccessPattern.lean` compute relations over multi-indices and points of a grid, numbered
+The patterns of `Relation/AccessPattern.lean` compute relations over multi-indices and points of a grid, numbered
 row-major. A program on flat tensors `R^[n]` wants the relation between `Fin m` and `Fin n`, with the items and
 the sources numbered by themselves, and a program on tensors over an index type wants it between the index
 types, numbered by `IndexType.toFin`. `Rel.relabel` moves a relation along two equivalences

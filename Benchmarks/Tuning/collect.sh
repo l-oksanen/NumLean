@@ -27,7 +27,7 @@
 # have the same rows.
 #
 # Nothing is written into the cache of the user (`~/.cache/numlean`): the tuner writes into the machine directory.
-# The tables are fixed when NumLean is built (`NumLean/Kernel/Tuning.lean`), so the benchmark is built twice, with
+# The tables are fixed when NumLean is built (`NumLean/Kernel/TuningFiles.lean`), so the benchmark is built twice, with
 # `NUMLEAN_TUNING_HOST=default` and with `NUMLEAN_TUNING_HOST=<that file>` (each build rebuilds the modules of NumLean
 # that import the table); the checkout is left built with the tuned table, and the next `lake build` without the
 # variable goes back to the default one. Run it on an idle machine on mains power; it takes at most its budget (15

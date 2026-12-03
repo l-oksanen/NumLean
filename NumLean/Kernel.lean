@@ -44,7 +44,7 @@ take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kerne
 * `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
   (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals; the ordered
   scatter-add of `TensorScatterAddOps` with its axis plan (`Ops/ScatterAdd/Plan.lean`);
-* `Kernel/Ring/`: `tensorRingOpsOfKernels`, the `TensorRingOps` of a real scalar from `Ops/`, with
+* `Kernel/Ring/`: `tensorRingOpsByLanes`, the `TensorRingOps` of a real scalar from `Ops/`, with
   `LawfulRoundingTensorRingOps` for a scalar where adding a zero is exact (the IEEE floats);
 * `Kernel/Complex/`: complex scalars as `real[2]`: the complex kernels and operations, and two structures
   `TensorRingOps` (`Complex/TensorRingOps.lean`): `Cx.tensorRingOps` (exact order, every law of

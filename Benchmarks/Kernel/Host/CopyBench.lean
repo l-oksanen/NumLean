@@ -9,7 +9,7 @@ public import Tests.Kernel.Host.AxpySelfGerUtil
 # Timings of `copySlice` on the host: the compiled launch against NumLean's loop
 
 Not a test: `lake exe hostCopyBench [REPS]` builds and runs it. One thread. For
-`Float32` and `Float64`, `Host.Ops.copySliceC` (one launch in place of `updN .set`) against NumLean's loop
+`Float32` and `Float64`, `Host.Ops.copySlice` (one launch in place of `updN .set`) against NumLean's loop
 (`ArrayType.copySlice`: a strided walk, or one `memcpy` for two contiguous layouts), on `a x b` matrices:
 
 * `transpose`: a column-major source into a row-major destination;
@@ -36,9 +36,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : IO Unit := do
   let it := itersFor shape.numel
   let sink (y : R^[m]) : Float := if h : 0 < m then toFloat y[(⟨m - 1, by omega⟩ : Fin m)] else 0
-  let (tk, s1) ← timeLoop reps it dst (fun d => Host.Ops.copySliceC F src srcMap d dstMap hdst) sink
+  let (tk, s1) ← timeLoop reps it dst (fun d => Host.Ops.copySlice F src srcMap d dstMap hdst) sink
   let (tg, s2) ← timeLoop reps it dst (fun d => ArrayType.copySlice src srcMap d dstMap hdst) sink
-  let same := (Host.Ops.copySliceC F src srcMap dst dstMap hdst).toVector.toList.map bits ==
+  let same := (Host.Ops.copySlice F src srcMap dst dstMap hdst).toVector.toList.map bits ==
     (ArrayType.copySlice src srcMap dst dstMap hdst).toVector.toList.map bits
   IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {fmt2 (tg / tk)}, equal {same}   ({s1} {s2})"
 

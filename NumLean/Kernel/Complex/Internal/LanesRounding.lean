@@ -54,19 +54,19 @@ section Reduce
 variable {q : Rank} {shape : Shape q} [KernelOps R]
 
 omit [LawfulRoundingRCOps K] in
-/-- **`csumL`, for every number of groups**: `‖fl(Σ xⱼ) - Σ xⱼ‖ ≤ γ (N - 1) Σ ‖xⱼ‖`, `N` the number of entries:
+/-- **`csumByLanes`, for every number of groups**: `‖fl(Σ xⱼ) - Σ xⱼ‖ ≤ γ (N - 1) Σ ‖xⱼ‖`, `N` the number of entries:
 the statement of `LawfulRoundingComplexTensorRingOps.tensorSum_error_le`. -/
-theorem csumL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (xs : Tensor K (Fin n))
+theorem csumByLanes_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (xs : Tensor K (Fin n))
     (xmap : Layout shape h(n)) :
     let N := shape.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
-    let s := csumL G xs xmap
+    let s := csumByLanes G xs xmap
     let x' := fun j : FinHTuple shape => RCOps.toComplex (xs.atLayout xmap j)
     RCOps.IsFinite s → Rounding.GammaValid u (N - 1) →
     ‖RCOps.toComplex s - ∑ j : FinHTuple shape, x' j‖ ≤ γ (N - 1) * ∑ j : FinHTuple shape, ‖x' j‖ := by
   intro N u γ s x' hfin hn
-  have e : s = _ := csumL_eq_reduceL (R := R) G xs xmap
+  have e : s = _ := csumByLanes_eq_reduceL (R := R) G xs xmap
   rw [e] at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
   have key := Cx.Internal.reduceL_sum_error_le h0 hG shape.numel _ ((Cx.Internal.isFinite_ofPair _).mp hfin) hn
@@ -79,15 +79,15 @@ theorem csumL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n : Nat} (x
   rw [hS, hT] at key
   exact key
 
-/-- **`cdotL`, for every number of groups**:
+/-- **`cdotByLanes`, for every number of groups**:
 `‖fl(Σ conj xⱼ yⱼ) - Σ conj xⱼ yⱼ‖ ≤ √2 γ (N + 1) Σ ‖xⱼ‖ ‖yⱼ‖ + cdotAbsErr R N`: the statement of
 `LawfulRoundingComplexTensorRingOps.tensorDot_error_le`. -/
-theorem cdotL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat} (xs : Tensor K (Fin n))
+theorem cdotByLanes_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat} (xs : Tensor K (Fin n))
     (xmap : Layout shape h(n)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
     let N := shape.numel
     let u := unitRoundoff R
     let γ := Rounding.gamma u
-    let s := cdotL G xs xmap ys ymap
+    let s := cdotByLanes G xs xmap ys ymap
     let x' := fun j : FinHTuple shape => RCOps.toComplex (xs.atLayout xmap j)
     let y' := fun j : FinHTuple shape => RCOps.toComplex (ys.atLayout ymap j)
     RCOps.IsFinite s → Rounding.GammaValid u (N + 2) →
@@ -95,7 +95,7 @@ theorem cdotL_error_le (h0 : AddZeroExact R) (G : Nat) (hG : 0 < G) {n m : Nat} 
       Real.sqrt 2 * γ (N + 1) * ∑ j : FinHTuple shape, ‖x' j‖ * ‖y' j‖ +
         cdotAbsErr R N := by
   intro N u γ s x' y' hfin hn
-  have e : s = _ := cdotL_eq_reduceL (R := R) G xs xmap ys ymap
+  have e : s = _ := cdotByLanes_eq_reduceL (R := R) G xs xmap ys ymap
   rw [e] at hfin ⊢
   rw [Cx.Internal.toComplex_ofPair]
   have key := Cx.Internal.reduceL_dot_error_le K h0 hG shape.numel true _ _
@@ -130,12 +130,12 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} [KernelOps R]
 
 omit [ToReal R] [LawfulRoundingROps R] [LawfulRoundingRCOps K] in
 /-- The pair of the fresh product by lanes at a row is the pair of `alpha` times the row. -/
-theorem getElem_cgemvNewPL_row {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem getElem_cgemvNewByLanesPairs_row {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (i : FinHTuple rows) (lg : Nat := 8) :
-    Cx.ofPair (cgemvNewPL conjA alpha A amap x xmap lg)[IndexType.toFin i]
+    Cx.ofPair (cgemvNewByLanesPairs conjA alpha A amap x xmap lg)[IndexType.toFin i]
       = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
-  rw [getElem_cgemvNewPL (lg := lg), Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
+  rw [getElem_cgemvNewByLanesPairs (lg := lg), Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair]
   rfl
 
 omit [KernelOps R] in
@@ -194,9 +194,9 @@ theorem cgemvRowL_approx (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (A :
   rw [hS, hT] at key
   exact key
 
-/-- **`cgemvNewL`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemvNew_error_le` at the row-major
+/-- **`cgemvNewByLanes`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemvNew_error_le` at the row-major
 position of the index `i`, with `N = cols.numel`. -/
-theorem cgemvNewL_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem cgemvNewByLanes_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (i : FinHTuple rows) (lg : Nat := 8) :
     let N := cols.numel
@@ -204,7 +204,7 @@ theorem cgemvNewL_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (a
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemvNewL conjA alpha A amap x xmap lg)[toFin i]
+    let out := (cgemvNewByLanes conjA alpha A amap x xmap lg)[toFin i]
     let α' := RCOps.toComplex alpha
     let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
     let x' := fun j : FinHTuple cols => RCOps.toComplex (x.atLayout xmap j)
@@ -215,15 +215,15 @@ theorem cgemvNewL_error_le (h0 : AddZeroExact R) {an xn : Nat} (conjA : Bool) (a
         (1 + u) * ((1 + μ) * ‖α'‖ * cdotAbsErr R N + 2 * κ) := by
   intro N u γ μ κ out α' A' x' hfin hn
   have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
-    show (Cx.ofPairs (cgemvNewPL conjA alpha A amap x xmap lg))[toFin i] = _
-    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemvNewPL_row (lg := lg)]
+    show (Cx.ofPairs (cgemvNewByLanesPairs conjA alpha A amap x xmap lg))[toFin i] = _
+    rw [Cx.Lemmas.getElem_ofPairs, getElem_cgemvNewByLanesPairs_row (lg := lg)]
   rw [e] at hfin ⊢
   obtain ⟨hST, hD⟩ := cgemvRowL_approx h0 conjA A amap x xmap i hn lg
   exact Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
 
-/-- **`cgemvL`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemv_error_le` at the entry `i` of the
+/-- **`cgemvByLanes`**: the bound of `LawfulRoundingComplexTensorRingOps.tensorGemv_error_le` at the entry `i` of the
 destination layout, with `N = cols.numel`; `beta = none` is the value `β = 0`. -/
-theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K)
+theorem cgemvByLanes_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn))
     (xmap : Layout cols h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hymap : ymap.Injective)
     (i : FinHTuple rows) (lg : Nat := 8) :
@@ -232,7 +232,7 @@ theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (a
     let γ := Rounding.gamma u
     let μ := cmulRelErr R
     let κ := cmulAbsErr R
-    let out := (cgemvL conjA alpha beta A amap x xmap y ymap hymap lg).atLayout ymap i
+    let out := (cgemvByLanes conjA alpha beta A amap x xmap y ymap hymap lg).atLayout ymap i
     let α' := RCOps.toComplex alpha
     let β' := (beta.map RCOps.toComplex).getD 0
     let A' := fun j : FinHTuple cols => starIf conjA (RCOps.toComplex (A.atLayout amap (i.prod j)))
@@ -249,18 +249,18 @@ theorem cgemvL_error_le (h0 : AddZeroExact R) {an xn yn : Nat} (conjA : Bool) (a
   cases beta with
   | none =>
     have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg := by
-      show (cscatterOpt none (cgemvNewPL conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
+      show (cscatterOpt none (cgemvNewByLanesPairs conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
       rw [atLayout_cscatterOpt]
-      exact getElem_cgemvNewPL_row conjA alpha A amap x xmap i lg
+      exact getElem_cgemvNewByLanesPairs_row conjA alpha A amap x xmap i lg
     rw [e] at hfin ⊢
     have key := Cx.Internal.norm_scaled_mul_error_le_of_approx _ alpha _ _ N hST hD hfin hn
     simpa [β'] using key
   | some β =>
     have e : out = alpha * cgemvRowL (R := R) conjA A amap x xmap i lg + β * y.atLayout ymap i := by
-      show (cscatterOpt (some β) (cgemvNewPL conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
+      show (cscatterOpt (some β) (cgemvNewByLanesPairs conjA alpha A amap x xmap lg) y ymap hymap).atLayout ymap i = _
       rw [atLayout_cscatterOpt]
       show Cx.ofPair (Cx.muladd _ _ _) = _
-      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemvNewPL_row (lg := lg), Cx.Lemmas.ofPair_toPair,
+      rw [Cx.Lemmas.ofPair_muladd, getElem_cgemvNewByLanesPairs_row (lg := lg), Cx.Lemmas.ofPair_toPair,
         Cx.Lemmas.ofPair_toPair]
     rw [e] at hfin ⊢
     exact Cx.Internal.norm_affine_mul_error_le_of_approx _ alpha β _ _ _ N hST hD hfin hn

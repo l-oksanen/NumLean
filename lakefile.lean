@@ -56,7 +56,7 @@ lean_lib NumLean.Scalar.Internal.FastLiterals where
 
 /-! ## The tuning tables of the build
 
-The tuning table of the host (`NumLean/Kernel/Tuning.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
+The tuning table of the host (`NumLean/Kernel/TuningFiles.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
 NumLean is built: the target `numleanTuningHost` reads the setting (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`:
 unset or `default`, `native`, or a path) and the file it selects, and writes the built file
 `.lake/numlean-tuning/host.txt`, which `Host.Tuning.Built` reads when it is elaborated. The target runs in every
@@ -146,7 +146,7 @@ target numleanTuningHost pkg : System.FilePath := do
     IO.FS.writeFile f text
   inputTextFile f
 
-/-- The types of the tuning (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
+/-- The types of the tuning (`Kernel/TuningFiles.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
 so that the library of the built tables can import them (their imports are Lean's only). -/
 lean_lib NumLeanTuning where
   roots := #[`NumLean.Kernel.TuningFiles, `NumLean.Kernel.Host.Tuning]

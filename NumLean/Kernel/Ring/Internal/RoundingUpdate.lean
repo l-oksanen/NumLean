@@ -13,7 +13,7 @@ one expression: `scal_error_le`, `mul_error_le`, `axpy_error_le`, `axpySelfRef_e
 `gerGathered_error_le`. Each is the entry of the operation in every model (`Ring/Internal/Entries.lean`) and a bound
 of `NumLean/Rounding/FusedLemmas.lean`.
 
-`newVal_mul_error_le`: the entry a product stores at a destination, `α * acc` or the fused `β * c + α * acc`, for an
+`scatterOptValue_mul_error_le`: the entry a product stores at a destination, `α * acc` or the fused `β * c + α * acc`, for an
 accumulator `acc` with the bound of a fused sum (for `Ring/Internal/RoundingReduce.lean`,
 `Ring/Internal/RoundingGemm.lean`).
 
@@ -113,24 +113,24 @@ theorem gerGathered_error_le {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : L
   exact Rounding.Lemmas.fma_ger_error_le hfin hu
 
 omit [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] in
-/-- **The entry a product stores at a destination**, `newVal beta (α * acc) c` (`α * acc` for `beta = none`, the
+/-- **The entry a product stores at a destination**, `scatterOptValue beta (α * acc) c` (`α * acc` for `beta = none`, the
 fused `β * c + α * acc` for `beta = some β`), for an accumulator `acc` with the bound of a fused sum of `N` terms
 (`|acc - S| ≤ γ_N T + loopUnderflow u η N`, `|S| ≤ T`):
 `|fl(α S + β c) - (α S + β c)| ≤ γ_{N+2} (|α| T + |β c|) + gemvUnderflow u η N |α|`, with `β = 0` for `none`. -/
-theorem newVal_mul_error_le {al acc c : R} (beta : Option R) {N : ℕ} {S T : ℝ} (hST : |S| ≤ T)
+theorem scatterOptValue_mul_error_le {al acc c : R} (beta : Option R) {N : ℕ} {S T : ℝ} (hST : |S| ≤ T)
     (hacc : ROps.IsFinite acc → |toReal acc - S|
       ≤ gamma (unitRoundoff R) N * T + loopUnderflow (unitRoundoff R) (underflowBound R) N)
-    (hfin : ROps.IsFinite (newVal beta (al * acc) c))
+    (hfin : ROps.IsFinite (scatterOptValue beta (al * acc) c))
     (hn : GammaValid (unitRoundoff R) (N + 2)) :
     let u := unitRoundoff R
     let η := underflowBound R
     let βc := (beta.map toReal).getD 0 * toReal c
-    |toReal (newVal beta (al * acc) c) - (toReal al * S + βc)|
+    |toReal (scatterOptValue beta (al * acc) c) - (toReal al * S + βc)|
       ≤ gamma u (N + 2) * (|toReal al| * T + |βc|) + gemvUnderflow u η N |toReal al| := by
   cases beta with
   | none =>
     have key := Rounding.Lemmas.mul_fused_error_le_of_approx hST hacc hfin hn
-    simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
+    simpa only [scatterOptValue, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
   | some be =>
     exact Rounding.Lemmas.fma_mul_fused_error_le_of_approx hST hacc hfin hn
 

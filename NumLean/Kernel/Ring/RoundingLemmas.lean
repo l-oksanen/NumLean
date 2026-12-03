@@ -9,7 +9,7 @@ public import NumLean.Kernel.Ring.Internal.RoundingReduce
 The bounds of `LawfulRoundingTensorRingOps` (`NumLean/Rounding/Interface.lean`) for the operations of
 `NumLean/Kernel/Ops/`, each with the statement of the field of the class, about the operation, in the namespace
 `Ops.Lemmas`, for a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`). The
-structures of the kernels (`tensorRingOpsOfKernels`, `Ring/TensorRingOpsLemmas.lean`; the host model,
+structures of the kernels (`tensorRingOpsByLanes`, `Ring/TensorRingOpsLemmas.lean`; the host model,
 `Host/RingLemmas.lean`) take their rounding laws field by field from here.
 
 | field | theorems | the entry the kernel stores |

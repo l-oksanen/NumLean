@@ -8,11 +8,11 @@ public import NumLean.Kernel.Ops.ScatterAddLemmas
 /-!
 # The ordered scatter-add of the host: the theorems
 
-* `Host.Ops.Lemmas.scatterRedWith_eq`: the compiled launch is `Ops.scatterAddRed` (through any instance of
+* `Host.Ops.Lemmas.scatterRedWith_eq`: the compiled launch is `Ops.scatterAdd` (through any instance of
   `KernelOps R`);
 * **`Host.Lemmas.scatterAddAuto_eq`: the dispatch is NumLean's generic loop** (`ArrayType.tensorScatterAdd`),
   whatever the threshold and the compiled members: the compiled launch has the
-  exact result (`Ops.Lemmas.toVector_scatterAddRed`);
+  exact result (`Ops.Lemmas.toVector_scatterAdd`);
 * `Host.Lemmas.tensorScatterAddOpsAuto32_eq`, `tensorScatterAddOpsAuto64_eq`: the structures of the host are the
   instances `instTensorScatterAddOpsBufferFloat32`, `instTensorScatterAddOpsBufferFloat64` (the generic instance,
   named; `Interface/Host/Float.lean`).
@@ -29,11 +29,11 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The compiled ordered scatter-add is `Ops.scatterAddRed`**, through any instance of `KernelOps R`. -/
+/-- **The compiled ordered scatter-add is `Ops.scatterAdd`**, through any instance of `KernelOps R`. -/
 theorem Ops.Lemmas.scatterRedWith_eq [KernelOps R] (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat}
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (hA : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) {team : Nat} :
-    Ops.scatterRedWith F src srcMap dst dstMap (Layout.axes2 srcMap dstMap) hA team = Ops.scatterAddRed src srcMap dst dstMap hA := by
+    Ops.scatterRedWith F src srcMap dst dstMap (Layout.axes2 srcMap dstMap) hA team = Ops.scatterAdd src srcMap dst dstMap hA := by
   refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Ops.Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq]; rfl) _ _ _ _ _
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
@@ -55,7 +55,7 @@ theorem Lemmas.scatterAddAuto_eq (F : Family (fun p => (scatterRedN p).toKernel)
       split
       · let _ : KernelOps R := instKernelOpsDefault
         apply Tensor.Lemmas.toVector_injective
-        rw [Ops.Lemmas.scatterRedWith_eq, Ops.Lemmas.toVector_scatterAddRed,
+        rw [Ops.Lemmas.scatterRedWith_eq, Ops.Lemmas.toVector_scatterAdd,
           ArrayType.toVector_tensorScatterAdd]
       · rfl
     · rfl

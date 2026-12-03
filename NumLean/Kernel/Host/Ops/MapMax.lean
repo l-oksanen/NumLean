@@ -20,7 +20,7 @@ of `tensorMapMax` at run time (`MapExpr.isVar0`, `isNegVar0`, one test of a cons
 tuning key `mapMax` on, the compiled fold of the library; otherwise NumLean's loop. The instance is resolved where the
 scalar is concrete, so a generic `maxEntry`, `softmax`, `logSumExp` called at `Float64` runs the compiled fold.
 
-The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMaxR_eq_foldl`), operation by operation,
+The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMax_eq_foldl`), operation by operation,
 so the instances are lawful with the laws of the generic loops (`instLawfulTensorKernelOpsF64`): no bit changes.
 The maps and the zips are those of `instTensorKernelOpsBuffer`.
 

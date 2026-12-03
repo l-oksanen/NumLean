@@ -31,11 +31,11 @@ C, and builds no tuple):
 | `tensorGemvNew` | `Host.Ops.gemvNewByChunks X.mat L C` | `Ops.gemvNewByChunks` |
 | `tensorGemmNew` | `Host.gemmNewByTiles T` (the product by tiles) | `Ops.gemmNew` |
 
-* `Host.tensorRingOpsModel : TensorRingOps Rs R`: the structure of the third column, by the launches of
+* `Host.tensorRingOpsSpec : TensorRingOps Rs R`: the structure of the third column, by the launches of
   `KernelOps` (the interpreter, any backend): what the compiled structure is equal to. It is
-  `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`, the device structure) with the four reductions in the order
+  `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`, the device structure) with the four reductions in the order
   of the host (`sumByChunks`, `dotByChunks`, `gemvByChunks`, `gemvNewByChunks`) in place of the lanes of a device,
-  so on floats its sums differ from those of `tensorRingOpsOfKernels` in the last bits;
+  so on floats its sums differ from those of `tensorRingOpsByLanes` in the last bits;
 * `Host.tensorRingOps32 : TensorRingOps (Buffer Float32) Float32`, over `Host.realCodes32`;
 * `Host.tensorRingOps64 : TensorRingOps (Buffer Float64) Float64`, over `Host.realCodes64`.
 
@@ -43,7 +43,7 @@ They are **definitions, not instances**: which `TensorRingOps` a scalar uses is 
 
 The theorems are in `Host/RingLemmas.lean`: the compiled structure is the model through any instance of
 `KernelOps` (`Host.Lemmas.tensorRingOps_eq`), over `ℝ` the model is every lawful `TensorRingOps`
-(`Host.Lemmas.tensorRingOpsModel_real_eq`), and the rounding laws `LawfulRoundingTensorRingOps` hold for the
+(`Host.Lemmas.tensorRingOpsSpec_real_eq`), and the rounding laws `LawfulRoundingTensorRingOps` hold for the
 model and for the two structures of the host (`Host.Lemmas.lawfulRoundingTensorRingOps32`,
 `lawfulRoundingTensorRingOps64`).
 -/
@@ -58,12 +58,12 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- **The tensor algebra interface of a real scalar by the kernels of the host**, through the launches of
-`KernelOps`: `tensorRingOpsOfKernels` with `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` by the
+`KernelOps`: `tensorRingOpsByLanes` with `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` by the
 reductions in the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`, `gemvByChunks`, `gemvNewByChunks`)
 and the plain matrix product (`Ops.gemm`, `Ops.gemmNew`). What
 `Host.tensorRingOps` is equal to. Not an instance. -/
-@[instance_reducible] def tensorRingOpsModel [KernelOps R] : TensorRingOps Rs R :=
-  { tensorRingOpsOfKernels with
+@[instance_reducible] def tensorRingOpsSpec [KernelOps R] : TensorRingOps Rs R :=
+  { tensorRingOpsByLanes with
     tensorSum := fun xs xmap => (KernelLang.Ops.sumByChunksDense xs xmap)[(0 : Fin 1)]
     tensorDot := fun xs xmap ys ymap => (KernelLang.Ops.dotByChunksDense xs xmap ys ymap)[(0 : Fin 1)]
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>

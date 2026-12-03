@@ -19,7 +19,7 @@ the lanes partition the entries, so the result has the invariant of all the entr
 * `sumRef_error_le`, `dotRef_error_le`: the two launches of the reference forms, for every number of groups;
 * `rows_dotBound`: a row that is the halving tree over the `2 ^ lg` lanes of the row has the invariant `DotBound`
   of its products; `gemvRowsRef_dotBound` (any `lg`), `gemvRowsByChunks_dotBound` (`lg = 4`);
-* `newVal_rows_error_le`, `gemvNew_rows_error_le`, `gemv_rows_error_le`: for any tensor of rows with that
+* `scatterOptValue_rows_error_le`, `gemvNew_rows_error_le`, `gemv_rows_error_le`: for any tensor of rows with that
   invariant, the entries of `scalAll alpha rows` and of `scatterOpt beta (scalAll alpha rows) y` have the bounds of
   `tensorGemvNew_error_le`, `tensorGemv_error_le` (both forms of `gemvNew` are `scalAll alpha rows`, both forms of
   `gemv` are `scatterOpt beta`).
@@ -362,7 +362,7 @@ theorem gemvRowsByChunks_dotBound (h0 : AddZeroExact R) {an xn : Nat} (A : R^[an
 /-- The value `scatterOpt` gives a destination from the row `i` of `scalAll alpha P`, for a tensor of rows `P` whose
 rows have the invariant of a fused sum of their products: the bound of
 `LawfulRoundingTensorRingOps.tensorGemv_error_le`, with `N = cols.numel`. -/
-theorem newVal_rows_error_le {an xn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+theorem scatterOptValue_rows_error_le {an xn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (P : R^[rows.numel])
     (hP : ∀ ti : FinHTuple rows, ROps.IsFinite P[IndexType.toFin ti] →
       DotBound (unitRoundoff R) (underflowBound R) cols.numel (toReal P[IndexType.toFin ti])
@@ -373,7 +373,7 @@ theorem newVal_rows_error_le {an xn : Nat} (alpha : R) (beta : Option R) (A : R^
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := newVal beta (scalAll alpha P)[IndexType.toFin i] c
+    let out := scatterOptValue beta (scalAll alpha P)[IndexType.toFin i] c
     let p := fun j : FinHTuple cols => toReal (A.atLayout amap (i.prod j)) * toReal (x.atLayout xmap j)
     let βc := (beta.map toReal).getD 0 * toReal c
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
@@ -381,10 +381,10 @@ theorem newVal_rows_error_le {an xn : Nat} (alpha : R) (beta : Option R) (A : R^
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p βc hfin hn
-  have e : out = newVal beta (alpha * P[IndexType.toFin i]) c :=
-    congrArg (fun v => newVal beta v c) (getElem_scalAll alpha _ _)
+  have e : out = scatterOptValue beta (alpha * P[IndexType.toFin i]) c :=
+    congrArg (fun v => scatterOptValue beta v c) (getElem_scalAll alpha _ _)
   rw [e] at hfin ⊢
-  exact newVal_mul_error_le beta
+  exact scatterOptValue_mul_error_le beta
     (S := ∑ j : FinHTuple cols, p j) (T := ∑ j : FinHTuple cols, |p j|) (Finset.abs_sum_le_sum_abs _ _)
     (fun hf => (hP i hf).2.2 (hn.mono unitRoundoff_nonneg (by omega))) hfin hn
 
@@ -408,8 +408,8 @@ theorem gemvNew_rows_error_le {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Lay
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p hfin hn
-  have key := newVal_rows_error_le alpha none A amap x xmap P hP (0 : R) i hfin hn
-  simpa only [newVal, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
+  have key := scatterOptValue_rows_error_le alpha none A amap x xmap P hP (0 : R) i hfin hn
+  simpa only [scatterOptValue, Option.map_none, Option.getD_none, zero_mul, add_zero, abs_zero] using key
 
 /-- **`y := alpha A x + beta y` from rows with the invariant of a fused sum**: the entry `i` of the destination
 layout of `scatterOpt beta (scalAll alpha P) y` has the bound of `LawfulRoundingTensorRingOps.tensorGemv_error_le`,
@@ -434,8 +434,8 @@ theorem gemv_rows_error_le {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R
       γ (N + 2) * (|toReal alpha| * ∑ j : FinHTuple cols, |p j| + |βy|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
   intro N u η γ out p β βy hfin hn
-  have e : out = newVal beta (scalAll alpha P)[IndexType.toFin i] (y.atLayout ymap i) := atLayout_scatterOpt _ _ _ _ _ _
+  have e : out = scatterOptValue beta (scalAll alpha P)[IndexType.toFin i] (y.atLayout ymap i) := atLayout_scatterOpt _ _ _ _ _ _
   rw [e] at hfin ⊢
-  exact newVal_rows_error_le alpha beta A amap x xmap P hP _ i hfin hn
+  exact scatterOptValue_rows_error_le alpha beta A amap x xmap P hP _ i hfin hn
 
 end NumLean.KernelLang.Ops.Internal

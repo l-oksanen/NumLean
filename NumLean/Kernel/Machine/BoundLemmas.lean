@@ -99,7 +99,7 @@ theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (c : Bound
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
     (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
     (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
-    (hpre : k.body.CallsPre k.lsize gdims params bufs g () k.initState) :
+    (hpre : k.body.CallsPre k.groupSize gdims params bufs g () k.initState) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
   Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k c scalars p hp ν params bufs gdims nrm M g hL hM hn
     hpre

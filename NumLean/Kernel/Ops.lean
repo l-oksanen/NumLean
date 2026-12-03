@@ -66,17 +66,17 @@ the proofs go through (`…Ref`) are in `Ops/Internal/`.
 | `tensorGemmNew` | `gemmNew` (`Gemm.lean`) | one launch of the register-blocked `gemmRegB` for any batch, the tile by the size | device structure, host model; the host compiles its own tiles (`Host.gemmNewByTiles`), the same tensor |
 | `tensorGemm` | `gemm` (`Gemm.lean`) | `gemmNew`, then one launch into `C` | as `gemmNew` (`Host.gemmByTiles`) |
 
-The device structure is `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), the host model
-`Host.tensorRingOpsModel` (`Host/Ring.lean`): the device structure with the four reductions by chunks; the host
+The device structure is `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`), the host model
+`Host.tensorRingOpsSpec` (`Host/Ring.lean`): the device structure with the four reductions by chunks; the host
 compiled structure `Host.tensorRingOps` is equal to the model (`Host.Lemmas.tensorRingOps_eq`).
 
 Every update of a destination layout from an operand is one launch of the one family `updN op`
-(`Lib/Update/Layout.lean`): `axpy`, `mul`, `copySliceR` through two layouts, and `scatterOp` (`Update.lean`), the
+(`Lib/Update/Layout.lean`): `axpy`, `mul`, `copySlice` through two layouts, and `scatterOp` (`Update.lean`), the
 row-major operand as the layout `Layout.rowMajor`, for the scatters of a product into its destination.
 
 The other files: `Scatter` (`scatterOpt`: a row-major tensor into a destination layout, `scatterOp .set` or
-`scatterOp .xpby`), `ScatterAdd` (`scatterAddRed`: the ordered scatter-add of `TensorScatterAddOps`, one launch,
-with its axis plan `ScatterAdd/Plan.lean`: which entries add into which destination), `Copy` (`copySliceR`,
+`scatterOp .xpby`), `ScatterAdd` (`scatterAdd`: the ordered scatter-add of `TensorScatterAddOps`, one launch,
+with its axis plan `ScatterAdd/Plan.lean`: which entries add into which destination), `Copy` (`copySlice`,
 `update .set`), `Map` (the operations of the other tensor classes), `MapReduce` (the gather of a tree, the folds of
 the maximum), `MapSum` (the sum of a tree by lanes with the tree at the loads, `mapSumByLanes`: `sumByLanes` of the
 gather without it). The layout helpers the operations share

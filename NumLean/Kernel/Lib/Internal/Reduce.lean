@@ -35,27 +35,27 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 theorem Internal.levelRead_eval (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (a : R) (p v : Int) :
-    (levelRead (S := S) s).eval (wctx gdims params bufs g () sh lid) (a, p, v, ())
+    (levelRead (S := S) s).eval (stepCtx gdims params bufs g () sh lid) (a, p, v, ())
       = (if v < s then a + sh.1.read (v + s) else a, p, v, ()) := by
-  simp only [levelRead, Stmt.eval, Expr.eval, Env.get, Env.set, Cmp.evalInt, RBin.eval, IBin.eval, Expr.loadN, wctx,
+  simp only [levelRead, Stmt.eval, Expr.eval, Env.get, Env.set, Cmp.evalInt, RBin.eval, IBin.eval, Expr.loadN, stepCtx,
     Bufs.get, Bufs.append]
   by_cases h : v < s <;> simp [h]
 
 theorem Internal.levelRead_writes (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (ρ : Env R [.real, .int, .int]) :
-    (levelRead (S := S) s).writes (wctx gdims params bufs g () sh lid) ρ = [] := by
+    (levelRead (S := S) s).writes (stepCtx gdims params bufs g () sh lid) ρ = [] := by
   simp only [levelRead, Stmt.writes]
   cases Expr.eval _ ρ (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s)) <;> rfl
 
 theorem Internal.levelStore_eval (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (ρ : Env R [.real, .int, .int]) :
-    (levelStore (S := S) s).eval (wctx gdims params bufs g () sh lid) ρ = ρ := by
+    (levelStore (S := S) s).eval (stepCtx gdims params bufs g () sh lid) ρ = ρ := by
   simp only [levelStore, Stmt.eval]
   cases Expr.eval _ ρ (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s)) <;> rfl
 
 theorem Internal.levelStore_writes (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (s : Int) (a : R) (p v : Int) :
-    (levelStore (S := S) s).writes (wctx gdims params bufs g () sh lid) (a, p, v, ())
+    (levelStore (S := S) s).writes (stepCtx gdims params bufs g () sh lid) (a, p, v, ())
       = if v < s then [{ τ := .real, target := .here, idx := v, val := a }] else [] := by
   simp only [levelStore, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt]
   by_cases h : v < s <;> simp [h]
@@ -121,7 +121,7 @@ theorem Internal.level_pair (L : Nat) (gdims : List Nat) (params : Env R S.param
     · have hv' : ¬((v : Int) < (s : Int)) := by exact_mod_cast hv
       rw [ite_eq_right hv', ite_eq_right hv]
   have hws1 : ((List.finRange L).flatMap fun lid : Fin L =>
-      (levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid]) = [] := by
+      (levelRead (S := S) (s : Int)).writes (stepCtx gdims params bufs g () st.sh lid.val) st.pv[lid]) = [] := by
     simp [Internal.levelRead_writes]
   have hsh1 : st1.sh.1.size = L ∧ ∀ q, q < L → st1.sh.1.get q = st.sh.1.get q := by
     refine ⟨?_, fun q hq => ?_⟩
@@ -137,7 +137,7 @@ theorem Internal.level_pair (L : Nat) (gdims : List Nat) (params : Env R S.param
     simp [Internal.levelRead_writes, Write.toOuts]
   -- the step that stores
   have hws2 : ((List.finRange L).flatMap fun lid : Fin L =>
-      (levelStore (S := S) (s : Int)).writes (wctx gdims params bufs g () st1.sh lid.val) st1.pv[lid])
+      (levelStore (S := S) (s : Int)).writes (stepCtx gdims params bufs g () st1.sh lid.val) st1.pv[lid])
       = (List.finRange L).flatMap fun lid : Fin L =>
           if lid.val < s then [bufWrite (S := S) (lid.val : Int) (a lid.val + st.sh.1.get (lid.val + s))]
           else [] := by
@@ -154,7 +154,7 @@ theorem Internal.level_pair (L : Nat) (gdims : List Nat) (params : Env R S.param
       (Prog.step (levelStore (S := S) (s : Int))) () st1).trans hsh1.1
   · rw [hst', Prog.Lemmas.out_eval_step, hout1]
     suffices h : ((List.finRange L).flatMap fun lid : Fin L => Write.toOuts (S := S)
-        ((levelStore (S := S) (s : Int)).writes (wctx gdims params bufs g () st1.sh lid.val) st1.pv[lid])) = [] by
+        ((levelStore (S := S) (s : Int)).writes (stepCtx gdims params bufs g () st1.sh lid.val) st1.pv[lid])) = [] by
       rw [h, List.append_nil]
     refine List.flatMap_eq_nil_iff.mpr fun lid _ => ?_
     rw [show st1.pv[lid] = st1.pv[lid.val] from rfl, hpv1 lid.val lid.isLt, Internal.levelStore_writes]
@@ -193,9 +193,9 @@ theorem Internal.level_pair_raceFree (L : Nat) (gdims : List Nat) (params : Env 
       ((Prog.step (levelStore (S := S) (s : Int))).seq Prog.skip)).RaceFree L gdims params bufs g () st := by
   refine ⟨?_, ?_, trivial⟩
   · show ((List.finRange L).flatMap fun lid : Fin L => Write.sharedKeys (S := S) st.sh
-      ((levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid])).Nodup
+      ((levelRead (S := S) (s : Int)).writes (stepCtx gdims params bufs g () st.sh lid.val) st.pv[lid])).Nodup
     have : ((List.finRange L).flatMap fun lid : Fin L => Write.sharedKeys (S := S) st.sh
-        ((levelRead (S := S) (s : Int)).writes (wctx gdims params bufs g () st.sh lid.val) st.pv[lid])) = [] :=
+        ((levelRead (S := S) (s : Int)).writes (stepCtx gdims params bufs g () st.sh lid.val) st.pv[lid])) = [] :=
       List.flatMap_eq_nil_iff.mpr fun lid _ => by rw [Internal.levelRead_writes]; rfl
     rw [this]; exact List.nodup_nil
   · refine Internal.nodup_keys L _ (fun lid => ?_) (fun lid k hk => ?_)
@@ -216,18 +216,18 @@ theorem Internal.level_pair_raceFree (L : Nat) (gdims : List Nat) (params : Env 
 
 /-- **The invariant of a list of programs run one after the other**: every program is race free at the state it
 starts from and takes `P` from its position to the next. -/
-theorem Internal.seqOf_inv {shared : List Ty} (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
-    {d : Nat} {Γ : List Ty} (δ : Env R (counters d)) (P : Nat → GroupState R shared S.outs lsize Γ → Prop) :
-    ∀ (l : List (Prog S shared d Γ)) (k : Nat) (st : GroupState R shared S.outs lsize Γ), P k st →
-      (∀ (i : Nat) (h : i < l.length) (st' : GroupState R shared S.outs lsize Γ), P (k + i) st' →
-        l[i].RaceFree lsize gdims params bufs g δ st' ∧ P (k + i + 1) (l[i].eval lsize gdims params bufs g δ st')) →
-      (Prog.seqOf l).RaceFree lsize gdims params bufs g δ st ∧
-        P (k + l.length) ((Prog.seqOf l).eval lsize gdims params bufs g δ st)
+theorem Internal.seqOf_inv {shared : List Ty} (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+    {d : Nat} {Γ : List Ty} (δ : Env R (counters d)) (P : Nat → GroupState R shared S.outs groupSize Γ → Prop) :
+    ∀ (l : List (Prog S shared d Γ)) (k : Nat) (st : GroupState R shared S.outs groupSize Γ), P k st →
+      (∀ (i : Nat) (h : i < l.length) (st' : GroupState R shared S.outs groupSize Γ), P (k + i) st' →
+        l[i].RaceFree groupSize gdims params bufs g δ st' ∧ P (k + i + 1) (l[i].eval groupSize gdims params bufs g δ st')) →
+      (Prog.seqOf l).RaceFree groupSize gdims params bufs g δ st ∧
+        P (k + l.length) ((Prog.seqOf l).eval groupSize gdims params bufs g δ st)
   | [], _, _, h0, _ => ⟨trivial, h0⟩
   | [a], k, st, h0, hs => hs 0 (by simp) st h0
   | a :: b :: rest, k, st, h0, hs => by
     obtain ⟨r1, p1⟩ := hs 0 (by simp) st h0
-    obtain ⟨r2, p2⟩ := Internal.seqOf_inv lsize gdims params bufs g δ P (b :: rest) (k + 1) (a.eval lsize gdims params bufs g δ st) p1
+    obtain ⟨r2, p2⟩ := Internal.seqOf_inv groupSize gdims params bufs g δ P (b :: rest) (k + 1) (a.eval groupSize gdims params bufs g δ st) p1
       (fun i h st' hp => by
         have := hs (i + 1) (by simp at h ⊢; omega) st' (by rw [show k + (i + 1) = k + 1 + i by omega]; exact hp)
         rw [show k + (i + 1) + 1 = k + 1 + i + 1 by omega] at this
@@ -237,15 +237,15 @@ theorem Internal.seqOf_inv {shared : List Ty} (lsize : Nat) (gdims : List Nat) (
     exact p2
 
 /-- The programs of a list one after the other: a fold over the list. -/
-theorem Internal.eval_seqOf {shared : List Ty} (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+theorem Internal.eval_seqOf {shared : List Ty} (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
     {d : Nat} {Γ : List Ty} (δ : Env R (counters d)) :
-    ∀ (l : List (Prog S shared d Γ)) (st : GroupState R shared S.outs lsize Γ),
-      (Prog.seqOf l).eval lsize gdims params bufs g δ st = l.foldl (fun st w => w.eval lsize gdims params bufs g δ st) st
+    ∀ (l : List (Prog S shared d Γ)) (st : GroupState R shared S.outs groupSize Γ),
+      (Prog.seqOf l).eval groupSize gdims params bufs g δ st = l.foldl (fun st w => w.eval groupSize gdims params bufs g δ st) st
   | [], _ => rfl
   | [_], _ => rfl
   | a :: b :: rest, st => by
-    show (Prog.seqOf (b :: rest)).eval lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st) = _
-    rw [Internal.eval_seqOf lsize gdims params bufs g δ (b :: rest)]
+    show (Prog.seqOf (b :: rest)).eval groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st) = _
+    rw [Internal.eval_seqOf groupSize gdims params bufs g δ (b :: rest)]
     rfl
 
 /-- **The halving tree in shared memory computes `Reduce.tree`.** From a state in which the work item `v` of
@@ -325,13 +325,13 @@ def outWrite {ps bs : List Ty} (i : Int) (x : R) :
 values, nothing is stored to the outputs, and the stores go to different locations. -/
 theorem Internal.lanes_step0 (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s0 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s0 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.eval (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz0 : st0.sh.1.size = 2 ^ lg)
     (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), ∃ (a : R) (p : Int), st0.pv[v] = (a, p, (v : Int), ()))
@@ -343,7 +343,7 @@ theorem Internal.lanes_step0 (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     ((Prog.step s0).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0).out = [] ∧
     (Prog.step s0).RaceFree (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params bufs g () st0 := by
   have hws0 : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st0.sh lid.val) st0.pv[lid])
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st0.sh lid.val) st0.pv[lid])
       = (List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) => [bufWrite (lid.val : Int) (lane lid.val)] := by
     refine List.flatMap_congr fun lid _ => ?_
     obtain ⟨a, p, e⟩ := hpv0 lid.val lid.isLt
@@ -392,10 +392,10 @@ of the tree and a last step in which the first work item stores `φ` of its sum 
 tree of the lane values; and the stores to the shared array go to different locations in every step. -/
 theorem Internal.tree_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s1 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int) (φ : R → R)
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi (φ a)] else [])
     (st1 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz1 : st1.sh.1.size = 2 ^ lg)
     (hpv1 : ∀ (v : Nat) (h : v < 2 ^ lg), st1.pv[v] = (lane v, pval v, (v : Int), ()))
@@ -410,7 +410,7 @@ theorem Internal.tree_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
   generalize hst2 : (levels lg).eval (S := { params := ps, bufs := bs, outs := [.real] }) (2 ^ lg) gdims params
     bufs g () st1 = st2 at hout2 hpv2
   have hw1 : ∀ lid : Fin (2 ^ lg),
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh lid.val)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh lid.val)
         st2.pv[lid]
       = if lid.val < 1 then [outWrite gi (φ (tree lg lane lg lid.val))] else [] := by
     intro lid
@@ -420,7 +420,7 @@ theorem Internal.tree_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     rw [hst2]
     have : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
         Write.sharedKeys (S := { params := ps, bufs := bs, outs := [.real] }) st2.sh
-          (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh
+          (s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh
             lid.val) st2.pv[lid])) = [] := by
       refine List.flatMap_eq_nil_iff.mpr fun lid _ => ?_
       rw [hw1 lid]
@@ -431,7 +431,7 @@ theorem Internal.tree_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
       hout1, List.nil_append]
     have : ((List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
         Write.toOuts (S := { params := ps, bufs := bs, outs := [.real] })
-          (s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh
+          (s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () st2.sh
             lid.val) st2.pv[lid]))
         = (List.finRange (2 ^ lg)).flatMap fun lid : Fin (2 ^ lg) =>
             if lid.val < 1 then [({ τ := .real, target := .here, idx := gi, val := φ (tree lg lane lg lid.val) } :
@@ -448,16 +448,16 @@ step that stores a function `fin` of the value of the tree; and in every step it
 different locations. -/
 theorem Internal.lanes_outF_inner (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s0 s1 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int) (fin : R → R)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.eval (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi (fin a)] else [])
     (st0 : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.real, .int, .int]) (hsz0 : st0.sh.1.size = 2 ^ lg)
     (hpv0 : ∀ (v : Nat) (h : v < 2 ^ lg), ∃ (a : R) (p : Int), st0.pv[v] = (a, p, (v : Int), ()))
@@ -479,16 +479,16 @@ step in which the first work item stores `fin` of its value at `gi` of the outpu
 `fin (tree lg lane lg 0)`. -/
 theorem Internal.lanes_outF (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s0 s1 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int) (fin : R → R)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.eval (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi (fin a)] else [])
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
@@ -511,16 +511,16 @@ value: the sum of the tree of the lane values, `tree lg lane lg 0`; and in every
 array go to different locations (`lanes_outF` for the identity). -/
 theorem Internal.lanes_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s0 s1 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.eval (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi a] else [])
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
@@ -541,19 +541,19 @@ theorem Internal.axisIndex_one (gdims : List Nat) (g : Nat) : axisIndex gdims g 
 
 /-- What the first step of a general lane program computes: the fold of the update, from `0`. -/
 theorem Internal.lanesStepU_eval (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStepU lg ps bs cnt upd).eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
+    (lanesStepU lg ps bs cnt upd).eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
         (a, p, (v : Int), ())
       = (forLoop 0 (C (v : Int)).toNat (fun i acc => U (v : Int) i acc) 0, (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
   simp only [lanesStepU, Stmt.eval, Expr.eval, hc, hu]
-  simp only [Env.get, Env.set, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+  simp only [Env.get, Env.set, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 (C (v : Int) - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => U ρ.2.1 i acc) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at key ⊢
@@ -561,23 +561,23 @@ theorem Internal.lanesStepU_eval (lg : Nat) {ps bs : List Ty}
 
 /-- What the first step of a general lane program stores: the lane value, to the shared array. -/
 theorem Internal.lanesStepU_writes (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStepU lg ps bs cnt upd).writes (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
+    (lanesStepU lg ps bs cnt upd).writes (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
         (a, p, (v : Int), ())
       = [bufWrite (v : Int) (forLoop 0 (C (v : Int)).toNat (fun i acc => U (v : Int) i acc) 0)] := by
   simp only [lanesStepU, Stmt.writes, Stmt.eval, Expr.eval, hc, hu]
-  simp only [Env.get, Env.set, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+  simp only [Env.get, Env.set, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
   have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 (C (v : Int) - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => U ρ.2.1 i acc) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig (sigU ps bs) [Ty.real] 0).outs) 0 (C (v : Int) - 0).toNat
+    (γ := Write R (stepSig (sigU ps bs) [Ty.real] 0).outs) 0 (C (v : Int) - 0).toNat
     (fun i (ρ : R × Int × Int × Unit) => (U ρ.2.2.1 i ρ.1, ρ.2)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at k1 k2
   simp only [List.nil_append, Int.sub_zero]
@@ -588,16 +588,16 @@ theorem Internal.lanesStepU_writes (lg : Nat) {ps bs : List Ty}
 
 /-- What the last step of a lane program with a last step of its own stores. -/
 theorem Internal.lanesStepF_writes {ps bs : List Ty}
-    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) (gdims : List Nat)
+    (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (Fv : R → R)
     (hf : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      fin.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
+      fin.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStepF ps bs fin).writes (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
+    (lanesStepF ps bs fin).writes (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
         (a, p, (v : Int), ())
       = if v < 1 then [outWrite (g : Int) (Fv a)] else [] := by
   simp only [lanesStepF, Stmt.writes, hf]
-  simp only [Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append, Internal.axisIndex_one]
+  simp only [Expr.eval, Env.get, Cmp.evalInt, stepCtx, Env.append, Internal.axisIndex_one]
   by_cases h : v < 1
   · have h' : ((v : Int) < 1) := by exact_mod_cast h
     simp only [h', h, decide_true, Bool.cond_true, ite_true]; rfl
@@ -608,17 +608,17 @@ theorem Internal.lanesStepF_writes {ps bs : List Ty}
 index of the group: `Fv` of the halving tree over the values of its `2 ^ lg` lanes, each the fold of the update
 from `0`; its stores to the shared array go to different locations in every step. In every model. -/
 theorem Internal.lanesBodyF_group (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
-    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (Fv : R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (hf : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      fin.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
+      fin.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
     (lanesBodyF lg ps bs cnt upd fin).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
@@ -634,7 +634,7 @@ theorem Internal.lanesBodyF_group (lg : Nat) {ps bs : List Ty}
 /-- What the last step of a general lane program stores. -/
 theorem Internal.lanesStepV_writes {ps bs : List Ty} (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs)
     (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStepV ps bs).writes (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
+    (lanesStepV ps bs).writes (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid)
         (a, p, (v : Int), ())
       = if v < 1 then [outWrite (g : Int) a] else [] :=
   Internal.lanesStepF_writes (.var .here) gdims params bufs g (fun a => a) (fun _ _ _ => rfl) sh lid a p v
@@ -643,13 +643,13 @@ theorem Internal.lanesStepV_writes {ps bs : List Ty} (gdims : List Nat) (params 
 step, and it stores one value to the output, at the index of the group: the halving tree over the values of its
 `2 ^ lg` lanes, each the fold of the update from `0`. In every model. -/
 theorem Internal.lanesBody_group (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
     (lanesBody lg ps bs cnt upd).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
@@ -670,10 +670,10 @@ theorem Internal.sumLanes_body_eq (lg : Nat) :
 
 theorem Internal.sum_step0_eval (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step0 lg).eval (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+    (sumLanes.step0 lg).eval (stepCtx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
         (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
       = (laneSum x n P ((g : Int) * 2 ^ lg + v), (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
-  simp only [sumLanes.step0, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, wctx,
+  simp only [sumLanes.step0, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, stepCtx,
     Bufs.get, Bufs.append, Env.append, Internal.axisIndex_one]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
@@ -682,15 +682,15 @@ theorem Internal.sum_step0_eval (lg : Nat) (gdims : List Nat) (n P : Int) (x : B
 
 theorem Internal.sum_step0_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step0 lg).writes (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+    (sumLanes.step0 lg).writes (stepCtx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
         (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
       = [bufWrite (v : Int) (laneSum x n P ((g : Int) * 2 ^ lg + v))] := by
-  simp only [sumLanes.step0, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, wctx,
+  simp only [sumLanes.step0, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Env.set, IBin.eval, RBin.eval, Expr.loadN, stepCtx,
     Bufs.get, Bufs.append, Env.append, Internal.axisIndex_one]
   have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (ρ.1 + i * P)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig { params := [.int, .int], bufs := [.real], outs := [.real] } [Ty.real] 0).outs) 0
+    (γ := Write R (stepSig { params := [.int, .int], bufs := [.real], outs := [.real] } [Ty.real] 0).outs) 0
     ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun i (ρ : R × Int × Int × Unit) => (ρ.1 + x.read (ρ.2.1 + i * P), ρ.2)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at k1 k2
@@ -702,10 +702,10 @@ theorem Internal.sum_step0_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x :
 
 theorem Internal.sum_step1_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x : BufView R .real) (g : Nat) (sh : Bufs R [Ty.real]) (lid : Nat)
     (a : R) (p : Int) (v : Nat) :
-    (sumLanes.step1 lg).writes (wctx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
+    (sumLanes.step1 lg).writes (stepCtx (R := R) gdims (S := { params := [.int, .int], bufs := [.real], outs := [.real] })
         (n, (P, ())) (x, ()) g () sh lid) (a, p, (v : Int), ())
       = if v < 1 then [outWrite (g : Int) a] else [] := by
-  simp only [sumLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, wctx, Env.append, Internal.axisIndex_one]
+  simp only [sumLanes.step1, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, stepCtx, Env.append, Internal.axisIndex_one]
   by_cases h : v < 1
   · have h' : ((v : Int) < 1) := by exact_mod_cast h
     simp only [h', h, decide_true, Bool.cond_true, ite_true]; rfl
@@ -715,7 +715,7 @@ theorem Internal.sum_step1_writes (lg : Nat) (gdims : List Nat) (n P : Int) (x :
 one value to the output, at the index of the group: the sum of the halving tree over the lane values of its
 `2 ^ lg` lanes. In every model. -/
 theorem Internal.sum_group (lg : Nat) (n P : Int) (x : BufView R .real) (G g : Nat) :
-    (sumLanes lg).body.RaceFree (R := R) (sumLanes lg).lsize [G] (n, (P, ()))
+    (sumLanes lg).body.RaceFree (R := R) (sumLanes lg).groupSize [G] (n, (P, ()))
       (x, ()) g () (sumLanes lg).initState ∧
     (sumLanes lg).evalGroup (R := R) (n, (P, ())) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),

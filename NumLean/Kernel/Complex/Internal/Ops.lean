@@ -9,7 +9,7 @@ public import NumLean.Kernel.Run.BuffersLemmas
 /-!
 # Complex operations through NumLean's layouts of any rank: the proofs for the updates in place
 
-The theorems about `cupdFlat`, `cupdK`, `caxpyR`, `cmulR` and `cscalR` (`Complex/Ops.lean`), in the namespace
+The theorems about `cupdFlat`, `cupd`, `caxpy`, `cmul` and `cscal` (`Complex/Ops.lean`), in the namespace
 `Ops.Lemmas`; `Complex/OpsLemmas.lean` lists the ones to use.
 -/
 
@@ -142,18 +142,18 @@ theorem eval_of_not_usesX (op : Cx.Op) (h : op.usesX = false) (a y x x' : SmallT
 
 variable [KernelOps R]
 
-/-- **The entry of `cupdK` at the position of the work item `i`**, as the complex scalar of the update on
+/-- **The entry of `cupd` at the position of the work item `i`**, as the complex scalar of the update on
 pairs. -/
-theorem getElem_cupdK_dest (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k))
+theorem getElem_cupd_dest (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (i : Nat) (hi : i < shape.numel) (j : Fin m)
     (hj : (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar = j.val) :
-    (cupdK op a P xmap ys ymap hymap)[j]
+    (cupd op a P xmap ys ymap hymap)[j]
       = Cx.ofPair (op.eval (Cx.toPair a) (Cx.toPair ys[j])
           (if op.usesX then (AnyBuf.ofTensorArr P).view.read
               (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
             else 0)) := by
-  unfold cupdK
+  unfold cupd
   rw [Cx.Lemmas.getElem_ofFlatPairs]
   congr 1
   have h0 := getElem_cupdFlat_dest op (Cx.toPair a) P xmap (Cx.flatPairs (R := R) ys) ymap hymap i hi j hj
@@ -163,14 +163,14 @@ theorem getElem_cupdK_dest (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (Small
   rw [Cx.Lemmas.flatPairs_pair] at h0 h1
   exact Cx.Lemmas.ext ((Cx.Lemmas.re_mk _ _).trans h0) ((Cx.Lemmas.im_mk _ _).trans h1)
 
-/-- **An entry of `cupdK` outside the destination layout is the entry of `ys`.** -/
-theorem getElem_cupdK_other (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k))
+/-- **An entry of `cupd` outside the destination layout is the entry of `ys`.** -/
+theorem getElem_cupd_other (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (j : Fin m)
     (hno : ∀ (i : Nat) (hi : i < shape.numel),
       (ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar ≠ j.val) :
-    (cupdK op a P xmap ys ymap hymap)[j] = ys[j] := by
-  unfold cupdK
+    (cupd op a P xmap ys ymap hymap)[j] = ys[j] := by
+  unfold cupd
   rw [Cx.Lemmas.getElem_ofFlatPairs]
   have h0 := getElem_cupdFlat_other op (Cx.toPair a) P xmap (Cx.flatPairs (R := R) ys) ymap hymap j hno
     ⟨0, by decide⟩
@@ -185,13 +185,13 @@ theorem getElem_cupdK_other (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (Smal
   rw [e, Cx.Lemmas.ofPair_toPair]
 
 open Classical in
-/-- **Every entry of `cupdK`**, for an operand `P` of the size of its layout: inside the range of the destination
+/-- **Every entry of `cupd`**, for an operand `P` of the size of its layout: inside the range of the destination
 layout the complex scalar of the update on pairs, for the index `t` that goes to `idx`; outside it `ys[idx]`. In
 every model. -/
-theorem getElem_cupdK (op : Cx.Op) {n m : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin n))
+theorem getElem_cupd (op : Cx.Op) {n m : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin n))
     (xmap : Layout shape h(n)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     (idx : Nat) (hidx : idx < m) :
-    (cupdK op a P xmap ys ymap hymap)[idx]
+    (cupd op a P xmap ys ymap hymap)[idx]
     =
     if hi : idx ∈ ymap.rangeNat then
       Cx.ofPair (op.eval (Cx.toPair a) (Cx.toPair ys[idx])
@@ -207,7 +207,7 @@ theorem getElem_cupdK (op : Cx.Op) {n m : Nat} (a : K) (P : Tensor (SmallTensor 
         = ymap.rangeNatInv idx hi := IndexType.fromFin_toFin _
     have hsp' := hspec
     rw [← hft] at hsp'
-    have key := getElem_cupdK_dest op a P xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt
+    have key := getElem_cupd_dest op a P xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt
       ⟨idx, hidx⟩ hsp'
     rw [hft] at key
     rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat _ ⟨idx, hidx⟩, key]
@@ -217,16 +217,16 @@ theorem getElem_cupdK (op : Cx.Op) {n m : Nat} (a : K) (P : Tensor (SmallTensor 
     · rfl
   · rename_i hi
     rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat _ ⟨idx, hidx⟩]
-    refine getElem_cupdK_other op a P xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
+    refine getElem_cupd_other op a P xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) ⟨i, hil⟩, he⟩
 
 open Classical in
-/-- **Every entry of `cupdK` for an update that does not read its operand** (`scal`): the operand may have any
+/-- **Every entry of `cupd` for an update that does not read its operand** (`scal`): the operand may have any
 length. -/
-theorem getElem_cupdK_noX (op : Cx.Op) (hop : op.usesX = false) {n m k : Nat} (a : K)
+theorem getElem_cupd_noX (op : Cx.Op) (hop : op.usesX = false) {n m k : Nat} (a : K)
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
-    (cupdK op a P xmap ys ymap hymap)[idx]
+    (cupd op a P xmap ys ymap hymap)[idx]
     =
     if _hi : idx ∈ ymap.rangeNat then Cx.ofPair (op.eval (Cx.toPair a) (Cx.toPair ys[idx]) 0) else ys[idx] := by
   split
@@ -236,37 +236,37 @@ theorem getElem_cupdK_noX (op : Cx.Op) (hop : op.usesX = false) {n m k : Nat} (a
         = ymap.rangeNatInv idx hi := IndexType.fromFin_toFin _
     have hsp' := hspec
     rw [← hft] at hsp'
-    have key := getElem_cupdK_dest op a P xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt
+    have key := getElem_cupd_dest op a P xmap ys ymap hymap _ (IndexType.toFin (ymap.rangeNatInv idx hi)).isLt
       ⟨idx, hidx⟩ hsp'
     rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat _ ⟨idx, hidx⟩, key]
     simp only [hop, Bool.false_eq_true, ite_false]
     rfl
   · rename_i hi
     rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat _ ⟨idx, hidx⟩]
-    refine getElem_cupdK_other op a P xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
+    refine getElem_cupd_other op a P xmap ys ymap hymap ⟨idx, hidx⟩ fun i hil he => hi ?_
     exact ⟨IndexType.fromFin (I := FinHTuple shape) ⟨i, hil⟩, he⟩
 
-/-! ### `caxpyR`, `cmulR`, `cscalR` -/
+/-! ### `caxpy`, `cmul`, `cscal` -/
 
 section Arith
 
 variable [ComplexPairArith R K]
 
 open Classical in
-/-- **Every entry of `caxpyR`, in the form of NumLean's `getElem_tensorAxpy`**: inside the range of the
+/-- **Every entry of `caxpy`, in the form of NumLean's `getElem_tensorAxpy`**: inside the range of the
 destination layout `ys[idx] + a * xs[xmap t]` for the index `t` that goes to `idx`, outside it `ys[idx]`. For
 every complex scalar that computes on pairs, floats included. -/
-theorem getElem_caxpyR {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+theorem getElem_caxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
-    (caxpyR a xs xmap ys ymap hymap)[idx]
+    (caxpy a xs xmap ys ymap hymap)[idx]
     =
     if hi : idx ∈ ymap.rangeNat then
       ys[idx] + a * (xs[xmap (ymap.rangeNatInv idx hi).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
         (ymap.rangeNatInv idx hi).isLt))
     else
       ys[idx] := by
-  unfold caxpyR
-  rw [getElem_cupdK]
+  unfold caxpy
+  rw [getElem_cupd]
   split
   · simp only [Cx.Op.eval, Cx.Op.usesX, ite_true]
     rw [Cx.Lemmas.getElem_toPairs, Cx.Lemmas.ofPair_muladd, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair,
@@ -275,18 +275,18 @@ theorem getElem_caxpyR {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layou
   · rfl
 
 open Classical in
-/-- **Every entry of `cmulR`, in the form of NumLean's `getElem_tensorMul`.** -/
-theorem getElem_cmulR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- **Every entry of `cmul`, in the form of NumLean's `getElem_tensorMul`.** -/
+theorem getElem_cmul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) (idx : Nat) (hidx : idx < m) :
-    (cmulR xs xmap ys ymap hymap)[idx]
+    (cmul xs xmap ys ymap hymap)[idx]
     =
     if hi : idx ∈ ymap.rangeNat then
       ys[idx] * (xs[xmap (ymap.rangeNatInv idx hi).val]'(FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
         (ymap.rangeNatInv idx hi).isLt))
     else
       ys[idx] := by
-  unfold cmulR
-  rw [getElem_cupdK]
+  unfold cmul
+  rw [getElem_cupd]
   split
   · simp only [Cx.Op.eval, Cx.Op.usesX, ite_true]
     rw [Cx.Lemmas.getElem_toPairs, Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair,
@@ -295,71 +295,71 @@ theorem getElem_cmulR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h
   · rfl
 
 open Classical in
-/-- **Every entry of `cscalR`, in the form of NumLean's `getElem_tensorScal`.** -/
-theorem getElem_cscalR {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- **Every entry of `cscal`, in the form of NumLean's `getElem_tensorScal`.** -/
+theorem getElem_cscal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) (idx : Nat) (hidx : idx < n) :
-    (cscalR a xs xmap hxmap)[idx] = if _hi : idx ∈ xmap.rangeNat then a * xs[idx] else xs[idx] := by
-  unfold cscalR
-  rw [getElem_cupdK_noX _ rfl]
+    (cscal a xs xmap hxmap)[idx] = if _hi : idx ∈ xmap.rangeNat then a * xs[idx] else xs[idx] := by
+  unfold cscal
+  rw [getElem_cupd_noX _ rfl]
   split
   · simp only [Cx.Op.eval]
     rw [Cx.Lemmas.ofPair_mul, Cx.Lemmas.ofPair_toPair, Cx.Lemmas.ofPair_toPair]
   · rfl
 
-/-- **`caxpyR` computes the `Vector` specification of `tensorAxpy`**, for every complex scalar that computes on
+/-- **`caxpy` computes the `Vector` specification of `tensorAxpy`**, for every complex scalar that computes on
 pairs, floats included: the law `LawfulTensorRingOps.toVector_tensorAxpy` of an instance whose `tensorAxpy` is
-`caxpyR`. -/
-theorem toVector_caxpyR {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+`caxpy`. -/
+theorem toVector_caxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    (caxpyR a xs xmap ys ymap hymap).toVector = Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap := by
+    (caxpy a xs xmap ys ymap hymap).toVector = Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap := by
   refine Vector.ext fun i hi => ?_
-  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_caxpyR, Vector.getElem_tensorAxpy]
+  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_caxpy, Vector.getElem_tensorAxpy]
   simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
 
-/-- **`cmulR` computes the `Vector` specification of `tensorMul`**, for every complex scalar that computes on
+/-- **`cmul` computes the `Vector` specification of `tensorMul`**, for every complex scalar that computes on
 pairs. -/
-theorem toVector_cmulR {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+theorem toVector_cmul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    (cmulR xs xmap ys ymap hymap).toVector = Vector.tensorMul xs.toVector xmap ys.toVector ymap hymap := by
+    (cmul xs xmap ys ymap hymap).toVector = Vector.tensorMul xs.toVector xmap ys.toVector ymap hymap := by
   refine Vector.ext fun i hi => ?_
-  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_cmulR, Vector.getElem_tensorMul]
+  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_cmul, Vector.getElem_tensorMul]
   simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector, HTuple.Lemmas.getElem_leaf]
 
-/-- **`cscalR` computes the `Vector` specification of `tensorScal`**, for every complex scalar that computes on
+/-- **`cscal` computes the `Vector` specification of `tensorScal`**, for every complex scalar that computes on
 pairs. -/
-theorem toVector_cscalR {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+theorem toVector_cscal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) :
-    (cscalR a xs xmap hxmap).toVector = Vector.tensorScal a xs.toVector xmap hxmap := by
+    (cscal a xs xmap hxmap).toVector = Vector.tensorScal a xs.toVector xmap hxmap := by
   refine Vector.ext fun i hi => ?_
-  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_cscalR, Vector.getElem_tensorScal]
+  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ i hi, getElem_cscal, Vector.getElem_tensorScal]
   simp only [Tensor.Lemmas.getElem_nat_eq_getElem_toVector]
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
 
-/-- **`caxpyR` is NumLean's `tensorAxpy`**, for layouts of any shape and every complex scalar that computes on
+/-- **`caxpy` is NumLean's `tensorAxpy`**, for layouts of any shape and every complex scalar that computes on
 pairs: over `ℂ`, and bit for bit on `Complex64` and `Complex32` (the kernel does the operations of the complex
 scalar in the same order; nothing is fused). -/
-theorem caxpyR_eq_tensorAxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+theorem caxpy_eq_tensorAxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    caxpyR a xs xmap ys ymap hymap = TensorRingOps.tensorAxpy (Ks := Ks) a xs xmap ys ymap hymap := by
+    caxpy a xs xmap ys ymap hymap = TensorRingOps.tensorAxpy (Ks := Ks) a xs xmap ys ymap hymap := by
   refine Tensor.Lemmas.ext fun j => ?_
-  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_caxpyR,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_caxpy,
     TensorRingOps.getElem_tensorAxpy]
 
-/-- **`cmulR` is NumLean's `tensorMul`**, for every complex scalar that computes on pairs. -/
-theorem cmulR_eq_tensorMul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- **`cmul` is NumLean's `tensorMul`**, for every complex scalar that computes on pairs. -/
+theorem cmul_eq_tensorMul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    cmulR xs xmap ys ymap hymap = TensorRingOps.tensorMul (Ks := Ks) xs xmap ys ymap hymap := by
+    cmul xs xmap ys ymap hymap = TensorRingOps.tensorMul (Ks := Ks) xs xmap ys ymap hymap := by
   refine Tensor.Lemmas.ext fun j => ?_
-  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_cmulR,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_cmul,
     TensorRingOps.getElem_tensorMul]
 
-/-- **`cscalR` is NumLean's `tensorScal`**, for every complex scalar that computes on pairs. -/
-theorem cscalR_eq_tensorScal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- **`cscal` is NumLean's `tensorScal`**, for every complex scalar that computes on pairs. -/
+theorem cscal_eq_tensorScal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (hxmap : xmap.Injective) :
-    cscalR a xs xmap hxmap = TensorRingOps.tensorScal (Ks := Ks) a xs xmap hxmap := by
+    cscal a xs xmap hxmap = TensorRingOps.tensorScal (Ks := Ks) a xs xmap hxmap := by
   refine Tensor.Lemmas.ext fun j => ?_
-  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_cscalR,
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat, getElem_cscal,
     TensorRingOps.getElem_tensorScal]
 
 end Arith

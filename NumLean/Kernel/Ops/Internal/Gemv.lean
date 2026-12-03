@@ -172,7 +172,7 @@ theorem gemvRef_eq_tensorGemv {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   · rename_i hi
     rw [getElem_scalAll, gemvRowsRef_real lg]
     cases beta with
-    | none => simp [newVal, starIf]
+    | none => simp [scatterOptValue, starIf]
     | some β =>
       show β * y[j.val] + _ = _ + β * y[j.val]
       rw [add_comm]
@@ -403,7 +403,7 @@ theorem gemvByChunksRef_eq_tensorGemv {Rs : Type} {Rt : {r : Rank} → Shape r �
   · rename_i hi
     rw [getElem_scalAll, gemvRowsByChunks_real]
     cases beta with
-    | none => simp [newVal, starIf]
+    | none => simp [scatterOptValue, starIf]
     | some β =>
       show β * y[j.val] + _ = _ + β * y[j.val]
       rw [add_comm]

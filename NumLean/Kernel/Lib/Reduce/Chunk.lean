@@ -69,38 +69,38 @@ namespace Reduce
 
 /-- An integer parameter of a chunk kernel as a step outside the loop of the group sees it: behind the local
 index and the number of entries. The parameters are the number of entries, then `rest`. -/
-def liftC0 {rest bs : List Ty} (v : Var rest .int) : Var (wsig (sigU (.int :: rest) bs) [Ty.real] 0).params .int :=
+def liftC0 {rest bs : List Ty} (v : Var rest .int) : Var (stepSig (sigU (.int :: rest) bs) [Ty.real] 0).params .int :=
   .there (.there v)
 
 /-- An integer parameter of a chunk kernel as the step of the loop of the group sees it: behind the local index,
 the counter of the loop and the number of entries. -/
-def liftC1 {rest bs : List Ty} (v : Var rest .int) : Var (wsig (sigU (.int :: rest) bs) [Ty.real] 1).params .int :=
+def liftC1 {rest bs : List Ty} (v : Var rest .int) : Var (stepSig (sigU (.int :: rest) bs) [Ty.real] 1).params .int :=
   .there (.there (.there v))
 
 /-- An integer parameter of a chunk kernel as the bound of the loop of the group sees it: behind the number of
 entries. -/
-def liftCU {rest bs : List Ty} (v : Var rest .int) : Var (usig (sigU (.int :: rest) bs) 0).params .int :=
+def liftCU {rest bs : List Ty} (v : Var rest .int) : Var (uniformSig (sigU (.int :: rest) bs) 0).params .int :=
   .there v
 
 /-- The number of whole blocks of `2 ^ lg` among the entries, as a step outside the loop sees it. -/
-def full0 (lg : Nat) (rest bs : List Ty) {Γ : List Ty} : Expr (wsig (sigU (.int :: rest) bs) [Ty.real] 0) Γ .int :=
+def full0 (lg : Nat) (rest bs : List Ty) {Γ : List Ty} : Expr (stepSig (sigU (.int :: rest) bs) [Ty.real] 0) Γ .int :=
   .ibin .div (.param (.there .here)) (.litInt (2 ^ lg))
 
 /-- The entry of the work item `v` in the block of the counter of the loop of the group: `v + j * 2 ^ lg`. The
 locals are `(acc, p, v)`. -/
 def entry1 (lg : Nat) (rest bs : List Ty) :
-    Expr (wsig (sigU (.int :: rest) bs) [Ty.real] 1) [.real, .int, .int] .int :=
+    Expr (stepSig (sigU (.int :: rest) bs) [Ty.real] 1) [.real, .int, .int] .int :=
   .ibin .add (.var (.there (.there .here))) (.ibin .mul (.param (.there .here)) (.litInt (2 ^ lg)))
 
 /-- The entry of the work item `v` in the block after the whole ones: `v + full * 2 ^ lg`. The locals are
 `(acc, p, v)`. -/
 def entry0 (lg : Nat) (rest bs : List Ty) :
-    Expr (wsig (sigU (.int :: rest) bs) [Ty.real] 0) [.real, .int, .int] .int :=
+    Expr (stepSig (sigU (.int :: rest) bs) [Ty.real] 0) [.real, .int, .int] .int :=
   .ibin .add (.var (.there (.there .here))) (.ibin .mul (full0 lg rest bs) (.litInt (2 ^ lg)))
 
 /-- The condition of the last step: the entry of the work item in the block after the whole ones exists. -/
 def tailCond (lg : Nat) (rest bs : List Ty) :
-    Expr (wsig (sigU (.int :: rest) bs) [Ty.real] 0) [.real, .int, .int] .bool :=
+    Expr (stepSig (sigU (.int :: rest) bs) [Ty.real] 0) [.real, .int, .int] .bool :=
   .icmp .lt (entry0 lg rest bs) (.param (.there .here))
 
 /-- The position `offset + e` of the entry at the row-major position `e` of a layout over one axis with the
@@ -136,9 +136,9 @@ def fastStmt {S : Sig} {Γ : List Ty} (r : Nat) (fast : r = 1 → Stmt S Γ) : S
 /-- **The step after the loops of the group**: the work items whose entry in the block that is not whole exists
 (`tc`) run the update once more (`sT`), and every work item stores its sum at `buf[v]`. The locals are
 `(acc, p, v)`. -/
-def chunkTail {ps bs : List Ty} (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
-    (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
-    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+def chunkTail {ps bs : List Ty} (tc : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
+    (sT : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
+    Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   (Stmt.ite tc sT Stmt.skip).seq (Stmt.store .here (.var (.there (.there .here))) (.var .here))
 
 /-- **A lane program in the order of the host**: two loops of the group over the whole blocks, of which one runs
@@ -146,12 +146,12 @@ def chunkTail {ps bs : List Ty} (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.rea
 item, which sees the counter of the loop as its second parameter); the step `chunkTail tc sT` for the block that
 is not whole; the halving tree; the last step `s1`. The private variables are `(acc, p, v)` as in
 `Reduce.lanesBody` (`p` is not used), `acc` is `0` before the loops. -/
-def chunkBodyS (lg : Nat) (ps bs : List Ty) (fullF : Expr (usig (sigU ps bs) 0) [] .int)
-    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
-    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
-    (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
-    (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
-    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
+def chunkBodyS (lg : Nat) (ps bs : List Ty) (fullF : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (tc : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
+    (sT : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
+    (s1 : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.litNat 0)
     ((Prog.forRange (.litInt 0) fullF (Prog.step sF)).seq
@@ -161,11 +161,11 @@ def chunkBodyS (lg : Nat) (ps bs : List Ty) (fullF : Expr (usig (sigU ps bs) 0) 
 
 /-- **A lane program in the order of the host that stores the value of the group** at `part[g]`: `chunkBodyS`
 with the last step `lanesStepV`. -/
-def chunkBody (lg : Nat) (ps bs : List Ty) (fullF : Expr (usig (sigU ps bs) 0) [] .int)
-    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
-    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
-    (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
-    (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
+def chunkBody (lg : Nat) (ps bs : List Ty) (fullF : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (tc : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
+    (sT : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int]) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   chunkBodyS lg ps bs fullF sF fullG sG tc sT (lanesStepV ps bs)
 
@@ -173,18 +173,18 @@ def chunkBody (lg : Nat) (ps bs : List Ty) (fullF : Expr (usig (sigU ps bs) 0) [
 of a layout over `r` axes (`N = 3 r + 1` integers). `x` is the first buffer of the kernel. -/
 def sumGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (.rbin .add (.var .here)
     (.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift e)))
 
 /-- The update of the sum for one axis with the stride `1`: `acc := acc + x[offset + e]`. -/
 def sumFast {d : Nat} (r : Nat) (h : r = 1)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (3 * r + 1)) [.real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (.rbin .add (.var .here)
     (.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift e)))
 
@@ -193,9 +193,9 @@ row-major position `e` of two layouts over `r` axes (`N = 4 r + 2` integers). `x
 kernel. -/
 def dotGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
-      Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (Expr.posAt r (4 * r + 2) 0 (2 * r) (by omega) (by omega) lift e),
       Expr.load (.there (.there .here)) (Expr.posAt r (4 * r + 2) 0 (3 * r + 1) (by omega) (by omega) lift e),
@@ -205,9 +205,9 @@ def dotGen {d : Nat} (r : Nat)
 `acc := fma(x[xoffset + e], y[yoffset + e], acc)`. -/
 def dotFast {d : Nat} (r : Nat) (h : r = 1)
     (lift : Var (List.replicate (4 * r + 2) Ty.int) .int →
-      Var (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (4 * r + 2)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (unitPos (4 * r + 2) (2 * r) (by omega) lift e),
       Expr.load (.there (.there .here)) (unitPos (4 * r + 2) (3 * r + 1) (by omega) lift e),
@@ -218,9 +218,9 @@ the entry at the row-major position `ea` of the layout of `A` over `r` axes (`N 
 column `k`. `A`, `x` are the buffers of the kernel. -/
 def gemvGen {d : Nat} (r : Nat)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
-    (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
+    (ea k : Expr (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) lift ea),
       Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit))
@@ -229,9 +229,9 @@ def gemvGen {d : Nat} (r : Nat)
 `acc := fma(A[offset + ea], x[k], acc)`. -/
 def gemvFast {d : Nat} (r : Nat) (h : r = 1)
     (lift : Var (List.replicate (3 * r + 1) Ty.int) .int →
-      Var (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
-    (ea k : Expr (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d).params .int)
+    (ea k : Expr (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU (psC (3 * r + 1)) [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (unitPos (3 * r + 1) (2 * r) (by omega) lift ea),
       Expr.load (.there (.there .here)) k, Expr.var .here, PUnit.unit))
@@ -245,8 +245,8 @@ then the row-major strides of the `r` axes, their extents, the offset and the `r
 def sumChunkN (lg r : Nat) : Kernel where
   sig := { params := Reduce.psC (3 * r + 1), bufs := [.real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real]
     (Reduce.loopF r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
     (Reduce.fastStmt r fun h => Reduce.sumFast r h Reduce.liftC1 (Reduce.entry1 lg _ _))
@@ -262,8 +262,8 @@ the layout of `y`. Buffers: `x`, `y`. -/
 def dotChunkN (lg r : Nat) : Kernel where
   sig := { params := Reduce.psC (4 * r + 2), bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.chunkBody lg (Reduce.psC (4 * r + 2)) [.real, .real]
     (Reduce.loopF r (fun h => .and (Reduce.unitStride (4 * r + 2) (2 * r) (by omega) Reduce.liftCU)
       (Reduce.unitStride (4 * r + 2) (3 * r + 1) (by omega) Reduce.liftCU)) (.param .here) (2 ^ lg))
@@ -282,8 +282,8 @@ the row-major strides of the `r` axes, their extents, the offset and the strides
 def gemvChunkN (lg r : Nat) : Kernel where
   sig := { params := Reduce.psC (3 * r + 1), bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.chunkBody lg (Reduce.psC (3 * r + 1)) [.real, .real]
     (Reduce.loopF r (fun h => Reduce.unitStride (3 * r + 1) (2 * r) (by omega) Reduce.liftCU) (.param .here) (2 ^ lg))
     (Reduce.fastStmt r fun h => Reduce.gemvFast r h Reduce.liftC1
@@ -365,9 +365,9 @@ def matUnitX {S : Sig} {Γ : List Ty} (lift : Var (List.replicate 5 Ty.int) .int
 kernel; its parameters are any list `ps` in which `lift` finds the five integers. -/
 def matGen {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (matPosA lift e), Expr.load (.there (.there .here)) (matPosX lift e),
       Expr.var .here, PUnit.unit))
@@ -375,9 +375,9 @@ def matGen {d : Nat} {ps : List Ty}
 /-- The update of a row for strides `ac = 1` and `xs = 1`: `acc := fma(A[ao + g * ar + e], x[xo + e], acc)`. -/
 def matFast {d : Nat} {ps : List Ty}
     (lift : Var (List.replicate 5 Ty.int) .int →
-      Var (wsig (sigU ps [.real, .real]) [Ty.real] d).params .int)
-    (e : Expr (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
-    Stmt (wsig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
+      Var (stepSig (sigU ps [.real, .real]) [Ty.real] d).params .int)
+    (e : Expr (stepSig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] .int) :
+    Stmt (stepSig (sigU ps [.real, .real]) [Ty.real] d) [.real, .int, .int] :=
   .assign .here (Lib.fma.call
     (Expr.load (.there .here) (matUnitA lift e), Expr.load (.there (.there .here)) (matUnitX lift e),
       Expr.var .here, PUnit.unit))
@@ -407,8 +407,8 @@ lanes and the group stores the row at `part[g]`. Parameters: `K`, `ao`, `ar`, `a
 def gemvMatChunk (lg : Nat) : Kernel where
   sig := { params := Reduce.psC 5, bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.chunkBody lg (Reduce.psC 5) [.real, .real]
     (Reduce.loopF 1 (fun _ => Reduce.matUnit Reduce.liftCU) (.param .here) (2 ^ lg))
     (Reduce.matFast Reduce.liftC1 (Reduce.entry1 lg _ _))
@@ -452,7 +452,7 @@ def paramsS {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R 
 
 /-- **The last step of `gemvMatSet`**: the lane `0`, which holds the row, stores `alpha * row` at `yo + g * ys`
 of the output. -/
-def setStep (bs : List Ty) : Stmt (wsig (sigU psS bs) [Ty.real] 0) [.real, .int, .int] :=
+def setStep (bs : List Ty) : Stmt (stepSig (sigU psS bs) [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
     (Stmt.store (.there .here)
       (.ibin .add (.param (.there (.there (Var.inr (List.replicate 5 Ty.int) .here))))
@@ -470,8 +470,8 @@ Buffers: `A`, `x`. -/
 def gemvMatSet (lg : Nat) : Kernel where
   sig := { params := Reduce.psS, bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.chunkBodyS lg Reduce.psS [.real, .real]
     (Reduce.loopF 1 (fun _ => Reduce.matUnit (fun v => Reduce.liftCU (Var.inl v))) (.param .here) (2 ^ lg))
     (Reduce.matFast (fun v => Reduce.liftC1 (Var.inl v)) (Reduce.entry1 lg _ _))

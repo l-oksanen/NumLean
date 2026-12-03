@@ -16,7 +16,7 @@ public import NumLean.Kernel.Run.Cached
   `MapExpr.mapN k` (`Lib/MapLayout.lean`) over the normalised axes of the layout (`Layout.grid1`, `Layout.ints0`:
   a contiguous layout of any rank is one axis);
 * `zip k params xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place of
-  `MapExpr.mapN k` over the normalised axes of the two layouts (`Layout.grid2`, `Layout.ints2`, `Ops/Axpy.lean`).
+  `MapExpr.mapN k` over the normalised axes of the two layouts (`Layout.grid2`, `Layout.ints2`, `Ops/Update.lean`).
 
 Both hand the backend the kernel object of `MapExpr.mapFamCached k` (a table of the kernels of up to four axes),
 and are inlined: at a call site where the tree is a constant, the table is a closed term, built once, so a backend
@@ -29,14 +29,14 @@ expression.
 
 **Tensors read whole** (the launches of `MapExpr.elemKernel`):
 
-`mapK k params xs`: the entries of `xs` replaced by the tree `k` (`MapExpr K 1 nparam`) at them, **one launch in
+`mapAll k params xs`: the entries of `xs` replaced by the tree `k` (`MapExpr K 1 nparam`) at them, **one launch in
 place** of `k.elemKernel` (`Lib/Map.lean`): the work item `g` reads `xs[g]` and stores the tree at it into the same
-entry. `zipK k params xs ys`: the same for a tree of two inputs, `xs[g]` and `ys[g]` (the second operand read, the
+entry. `zipAll k params xs ys`: the same for a tree of two inputs, `xs[g]` and `ys[g]` (the second operand read, the
 first one updated), as `TensorKernelOps.tensorZip`.
 
 The theorems are in `Ops/MapLemmas.lean`, proved in `Ops/Internal/Map.lean`: every entry is `k.eval` of the entries,
 so **`f` of them when `IsMap₁ k params f`** (`IsMap₂`): the result `TensorKernelOps` promises, in every model
-(`Ops.Lemmas.toVector_mapK`, `toVector_zipK`).
+(`Ops.Lemmas.toVector_mapAll`, `toVector_zipAll`).
 
 Proof obligation kept here: `Lemmas.zip_posX_inj` (the launch of `zip` is independent: an injective destination
 layout). The proofs the other launches take are `MapExpr.Lemmas.elemKernel_inPlace` (`Lib/MapLemmas.lean`),
@@ -102,12 +102,12 @@ unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of t
     (K := MapExpr.mapFamCached k g.dims.length) (LazyCached.Lemmas.get_table _ _ _)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
-def mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=
+def mapAll {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=
   k.elemKernel.runInPlace (k.kernelParams params) (AnyBuf.ofTensor xs, ()) .here
     (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
 
 /-- **`xs[g] := k(xs[g], ys[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
-def zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs ys : R^[n]) : R^[n] :=
+def zipAll {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs ys : R^[n]) : R^[n] :=
   k.elemKernel.runInPlace (k.kernelParams params) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) .here
     (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
 

@@ -16,7 +16,7 @@ storage read as complex scalars again (`Cx.ofFlatPairs`).
   place of `ComplexMapExpr.cmapN k` (`Lib/ComplexMap.lean`) over the normalised axes of the layout;
 * `czip k rparams cparams xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place
   over the normalised axes of the two layouts;
-* `rgmap k rparams cparams xs xmap`: **the real tree `k` at the entries of a layout, into a fresh real tensor**:
+* `gatherRealMap k rparams cparams xs xmap`: **the real tree `k` at the entries of a layout, into a fresh real tensor**:
   `out[t] := k(xs[xmap t])` for the `t` of the shape in the order of `IndexType.fromFin`: one launch of
   `RealMapExpr.rgmapN k`. What a backend reduces (`tensorMapSum`, `tensorMapMax` of `ComplexTensorKernelOps`);
 * `cmapFlat`, `czipFlat`: the launches on the flat storages.
@@ -108,7 +108,7 @@ unchanged: the storage read as its parts, one launch in place, read as complex s
 
 /-- **The real tree `k` at the entries of a complex tensor through a layout, into a fresh real tensor**:
 `out[t] := k(xs[xmap t])`, `t` in the order of `IndexType.fromFin`. -/
-@[inline] def rgmap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+@[inline] def gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : R^[shape.numel] :=
   rgmapFlat k rparams cparams (Cx.flatPairs xs) xmap
 

@@ -92,10 +92,10 @@ structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   updAxpy : Family (fun r => (updN .axpy r).toKernel) R
   /-- The entry-wise product through two layouts of `r` axes, `updN .mul` (`Ops.mul`). -/
   updMul : Family (fun r => (updN .mul r).toKernel) R
-  /-- A row-major operand into a layout of `r` axes, `updN .set r true` (`Ops.scatterR`). -/
+  /-- A row-major operand into a layout of `r` axes, `updN .set r true` (`Ops.scatterSet`). -/
   updSetRow : Family (fun r => (updN .set r true).toKernel) R
   /-- The fused `c * y + x`, a row-major operand into a layout of `r` axes, `updN .xpby r true`
-  (`Ops.scatterAddR`). -/
+  (`Ops.scatterXpby`). -/
   updXpbyRow : Family (fun r => (updN .xpby r true).toKernel) R
   /-- `y := a y` through a layout of `r` axes, with the one buffer `y` (`Ops.scal`). -/
   scalN : Family (fun r => (scalN r).toKernel) R
@@ -334,18 +334,18 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   cgatherN : Family (fun r => (cgatherN r).toKernel) R
   /-- The complex outer product (`Cx.outer`). -/
   couterK : Code couterK.toKernel R
-  /-- The complex matrix-vector product, row by row (`Ops.cgemvNewP`). -/
+  /-- The complex matrix-vector product, row by row (`Ops.cgemvNewPairs`). -/
   cgemvK : (conjA : Bool) → Code (cgemvK conjA).toKernel R
-  /-- The batched complex matrix product, entry by entry (`Ops.cgemmNewP`). -/
+  /-- The batched complex matrix product, entry by entry (`Ops.cgemmNewPairs`). -/
   cgemmK : (conjA conjB : Bool) → Code (cgemmK conjA conjB).toKernel R
-  /-- The sesquilinear dot product by one work item (`Ops.cdotR`). -/
+  /-- The sesquilinear dot product by one work item (`Ops.cdot`). -/
   cdotK : Code cdotK.toKernel R
-  /-- The sum by one work item (`Ops.csumR`). -/
+  /-- The sum by one work item (`Ops.csum`). -/
   csumK : Code csumK.toKernel R
-  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewP`); a product with fewer columns
+  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewPairs`); a product with fewer columns
   than every strip runs `cgemmK`. -/
   strips : List (CxStrip R)
-  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
+  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewPairs`); a product with fewer
   rows than every strip runs `cgemvK`. -/
   vstrips : List (CxVStrip R)
   /-- **The schedule of the element-wise launches** (`cupdN`, `CxCodes.team`, `Host.teamPer`): the complex entries

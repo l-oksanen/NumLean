@@ -31,7 +31,7 @@ to. -/
 
 /-- The signature of the body as the signature of the one step: the parameters behind the local index, the
 buffers as they are, the buffers to store to behind the output. -/
-def ElemKernel.stepMap (k : ElemKernel out) : Subst k.sig (wsig k.ksig [] 0) [] where
+def ElemKernel.stepMap (k : ElemKernel out) : Subst k.sig (stepSig k.ksig [] 0) [] where
   param v := .param (.there v)
   buf b := b
   out o := .there o
@@ -42,8 +42,8 @@ with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
 @[reducible] def ElemKernel.toKernel (k : ElemKernel out) : Kernel where
   sig := k.ksig
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .step (k.body.toStore k.stepMap .here)
 
 /-- The number of scalars an element of the type takes in the flat storage of an output: `1` for a real, the

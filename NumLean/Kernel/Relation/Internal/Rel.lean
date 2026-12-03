@@ -8,7 +8,7 @@ public import NumLean.Kernel.IR.MatrixLemmas
 /-!
 # Proofs: relations and their transposes
 
-The long proofs behind `Scatter/RelationLemmas.lean`, in the namespace `Rel.Internal`: `Transposed.sum_eq` (the
+The long proofs behind `Relation/RelLemmas.lean`, in the namespace `Rel.Internal`: `Transposed.sum_eq` (the
 sum over the forward slots is the sum over the backward slots), `table_transposed` and `TableOk.congr` (a checked
 table), `block_transposed` (the block relation).
 -/

@@ -180,7 +180,7 @@ def OutDecl.ofFresh {Γ : List Ty} (ins : Ins R Γ) :
 /-- Running work-group programs on the tensors of `R`: **the two launches** that a backend implements, each with
 its law (the reference). Every other launch (`Kernel.run`, `Kernel.runInPlace`, `Kernel.runInPlaceArr`,
 `Kernel.runAll`, `Kernel.runAllInPlace`, `Kernel.runNew`, `Kernel.runNewCovered`, `Kernel.runAllNew`) is a
-definition over them, with its law a theorem (`Run/TensorLemmas.lean`, `Run/InPlaceLemmas.lean`).
+definition over them, with its law a theorem (`Run/LaunchLemmas.lean`, `Run/InPlaceLemmas.lean`).
 
 * `launch`: one launch that returns every output, each stored as declared (`OutDecl`): in a tensor of its own,
   given with its initial contents, or in the storage of an input buffer (of reals or of small arrays), which a
@@ -238,7 +238,7 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
   s!"there is no backend for this scalar (no instance of `KernelOps` but the default, the interpreter), and the " ++
-    s!"launch has {axesSize gdims * k.lsize} work items, more than {semanticsSmall} (`semanticsSmall`), which " ++
+    s!"launch has {axesSize gdims * k.groupSize} work items, more than {semanticsSmall} (`semanticsSmall`), which " ++
     "the interpreter runs silently"
 
 /-- **Without a backend the kernel is interpreted**: the reference itself. A launch of more than `semanticsSmall`
@@ -246,11 +246,11 @@ work items stops the program unless `NUMLEAN_ALLOW_SEMANTICS=1` (`runSemanticsLa
 the interpreter is slow, and a program that runs it at a large size looks hung. -/
 instance (priority := low) instKernelOpsDefault : KernelOps R where
   launch k params ins gdims ds inits _ _ :=
-    runSemanticsLarge (axesSize gdims * k.lsize) (fun _ => "a launch of a kernel by the default `KernelOps`")
+    runSemanticsLarge (axesSize gdims * k.groupSize) (fun _ => "a launch of a kernel by the default `KernelOps`")
       (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (OutDecl.outs ins ds inits)
   launch_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
   launchNew k params ins gdims ms _ _ _ :=
-    runSemanticsLarge (axesSize gdims * k.lsize) (fun _ => "a launch of a kernel by the default `KernelOps`")
+    runSemanticsLarge (axesSize gdims * k.groupSize) (fun _ => "a launch of a kernel by the default `KernelOps`")
       (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (Outs.zeros ms)
   launchNew_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
 

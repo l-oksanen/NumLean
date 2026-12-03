@@ -18,7 +18,7 @@ argument `K`: `X.built` for a constant, `X.built r` for a member of a family (fr
   `Ops.axpy` by `rfl`, and `getElem_axpyBuilt_dest`: the theorem about `runInPlace` applies for every object
   `K`, with the same placeholders;
 * `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNew`: a constant
-  per-element kernel (`gemmBatch.built`); `Ops.Internal.updateWith`: the family `updN` in place (`Ops.scatterR`, …);
+  per-element kernel (`gemmBatch.built`); `Ops.Internal.updateWith`: the family `updN` in place (`Ops.scatterSet`, …);
 * on the IR: the launches build no kernel (no `toKernel`, no constructor of `Kernel`), and neither does the
   launch itself (`StoreKernel.runInPlace`); a launch without the object builds the kernel where it is called, the
   default argument `k.toKernel` (`axpyPlain`);
@@ -60,7 +60,7 @@ theorem axpyBuilt_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     axpyBuilt a xs xmap ys ymap hymap = axpy a xs xmap ys ymap hymap := rfl
 
-/-- **The entry at the position of a work item**, proved as for `Ops.axpy` (`Ops/Internal/Axpy.lean`): the
+/-- **The entry at the position of a work item**, proved as for `Ops.axpy` (`Ops/Internal/Update.lean`): the
 theorem about `StoreKernel.runInPlace` holds for every kernel object, with placeholders for the two proofs. -/
 theorem getElem_axpyBuilt_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (j : Fin m) :
@@ -115,10 +115,10 @@ run_meta do
   assertIRLacks (``Layout.gather ++ `_redArg) (built ++ ["ofFn", "replicate"])
   assertIRHas (``Ops.gemmNew ++ `_redArg) ["gemmBatch.built", "runNew"]
   assertIRLacks (``Ops.gemmNew ++ `_redArg) (built ++ ["ofFn", "replicate"])
-  -- a family of store kernels in place, the one launch of every update (`Ops.scatterR` is `Ops.update`)
+  -- a family of store kernels in place, the one launch of every update (`Ops.scatterSet` is `Ops.update`)
   assertIRHas (``Ops.Internal.updateWith ++ `_redArg) ["updN.built"]
   assertIRLacks (``Ops.Internal.updateWith ++ `_redArg) built
-  assertIRLacks (``Ops.scatterR ++ `_redArg) built
+  assertIRLacks (``Ops.scatterSet ++ `_redArg) built
   -- the kernel of a member of a family is read from a table, a closed constant computed once: the cached form
   -- reads it and builds nothing (`Run/Cached.lean`)
   for (d, t) in [(``updN.built.cached, "updN.table"), (``scalN.built.cached, "scalN.table"),

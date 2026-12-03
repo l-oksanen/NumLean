@@ -180,12 +180,12 @@ theorem stores_real (k : StoreKernel .real P) (params : Env R k.sig.params) (buf
 /-! ### The kernel of a store kernel -/
 
 /-- The context of the step of `k.toKernel` for the group `g`. -/
-abbrev kctx (g : Nat) : Ctx R (wsig k.ksig [] 0) :=
-  wctx (S := k.ksig) (shared := []) (d := 0) n.dims params bufs g () () 0
+abbrev kctx (g : Nat) : Ctx R (stepSig k.ksig [] 0) :=
+  stepCtx (S := k.ksig) (shared := []) (d := 0) n.dims params bufs g () () 0
 
 /-- A body of `count`, `dest` or `pre`, placed in the step with the slot `slot` and the destination `dest`, sees
 the context of the store kernel with their values. -/
-theorem bodySubst_agree {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .int) (δ : Env R Δ) (g s : Nat) (d : Int)
+theorem bodySubst_agree {Δ : List Ty} (slot dest : Expr (stepSig k.ksig [] 0) Δ .int) (δ : Env R Δ) (g s : Nat) (d : Int)
     (hs : slot.eval (kctx k params bufs n g) δ = (s : Int)) (hd : dest.eval (kctx k params bufs n g) δ = d) :
     (k.bodySubst slot dest).Agree (sctx params bufs n g s d) (kctx k params bufs n g) δ where
   param := fun {_} v => by
@@ -252,7 +252,7 @@ theorem slotStmt_spec (g j : Nat) (cnt : Int) :
   have hd := bodySubst_agree k params bufs n (Δ := .int :: .int :: (withPre P [.int])) (.var (.there .here))
     (.litInt 0) ((0 : Int), (j : Int), Env.pre P (k.preAt params bufs n g) ((cnt, ()) : Env R [.int])) g j 0 rfl rfl
   have hv := valSubst_agree k params bufs n g j (k.preAt params bufs n g) cnt
-    ((Expr.zeroOf out : Expr (wsig k.ksig [] 0) (.int :: .int :: (withPre P [.int])) out).eval
+    ((Expr.zeroOf out : Expr (stepSig k.ksig [] 0) (.int :: .int :: (withPre P [.int])) out).eval
       (kctx k params bufs n g)
       (k.dest.eval (sctx params bufs n g j 0) (), (j : Int), Env.pre P (k.preAt params bufs n g) (cnt, ())))
     (k.dest.eval (sctx params bufs n g j 0) ())
@@ -293,7 +293,7 @@ theorem stepStmt_writes (g : Nat) :
   | none => exact hl
   | some τ =>
     have hp := bodySubst_agree k params bufs n (Δ := [τ, .int]) (.litInt 0) (.litInt 0)
-      ((Expr.zeroOf τ : Expr (wsig k.ksig [] 0) [.int] τ).eval (kctx k params bufs n g)
+      ((Expr.zeroOf τ : Expr (stepSig k.ksig [] 0) [.int] τ).eval (kctx k params bufs n g)
         (k.count.eval (sctx params bufs n g 0 0) (), ()), k.count.eval (sctx params bufs n g 0 0) (), ())
       g 0 0 rfl rfl
     have wp := Write.Internal.eq_nil_of_no_outs (Body.writes (sctx params bufs n g 0 0) k.pre ())
@@ -309,7 +309,7 @@ theorem evalGroup_toKernel (g : Nat) :
   show (([] : List (Write R k.ksig.outs)) ++ (List.finRange 1).flatMap fun lid : Fin 1 =>
       Write.toOuts (S := k.ksig) (shared := [])
         (Vector.ofFn fun lid : Fin 1 => k.stepStmt.writes
-          (wctx (S := k.ksig) (shared := []) (d := 0) n.dims params bufs g () () lid.val) ())[lid]) = _
+          (stepCtx (S := k.ksig) (shared := []) (d := 0) n.dims params bufs g () () lid.val) ())[lid]) = _
   simp only [List.nil_append, List.finRange_succ, List.finRange_zero, List.map_nil, List.flatMap_cons,
     List.flatMap_nil, List.append_nil, Write.Internal.toOuts_nil_shared, Fin.getElem_fin, Vector.getElem_ofFn]
   exact h
@@ -334,13 +334,13 @@ theorem outStores_toKernel :
 theorem independent_toKernel (m : Nat) (h : k.Independent params bufs n m) :
     k.toKernel.Independent params bufs n.dims m := by
   refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
-  · have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize n.dims params bufs g
+  · have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.groupSize n.dims params bufs g
         k.stepStmt :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by
         cases P <;> simp [StoreKernel.stepStmt, StoreKernel.preStmt, StoreKernel.loopStmt, Stmt.sharedStores])
     have ha : (Prog.step k.stepStmt : Prog k.ksig [] 0 []).AllSteps
-        (fun s => Stmt.StepSafe (S := k.ksig) (shared := []) k.toKernel.lsize n.dims params bufs g s) := hs
-    exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.lsize n.dims params bufs g _ ha () _
+        (fun s => Stmt.StepSafe (S := k.ksig) (shared := []) k.toKernel.groupSize n.dims params bufs g s) := hs
+    exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.groupSize n.dims params bufs g _ ha () _
   · rw [outStores_toKernel]
     exact h
 
@@ -371,8 +371,8 @@ theorem outDests_slotWrites (g : Nat) (l : List Nat) :
   exact List.flatMap_congr fun s _ => congrArg (List.map Prod.fst) (scalarsAt_slotWrite k params bufs n g s)
 
 /-- The expressions that the parameters of a body of `count`, `dest` or `pre` are replaced by perform no load. -/
-theorem bodySubst_noLoads {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .int)
-    (Q : {σ₁ : Ty} → Var (wsig k.ksig [] 0).bufs σ₁ → Int → Prop) (c' : Ctx R (wsig k.ksig [] 0)) (δ : Env R Δ)
+theorem bodySubst_noLoads {Δ : List Ty} (slot dest : Expr (stepSig k.ksig [] 0) Δ .int)
+    (Q : {σ₁ : Ty} → Var (stepSig k.ksig [] 0).bufs σ₁ → Int → Prop) (c' : Ctx R (stepSig k.ksig [] 0)) (δ : Env R Δ)
     (hs : slot.Loads Q c' δ) (hd : dest.Loads Q c' δ) {τ : Ty} (v : Var (ssig k.sig).params τ) :
     ((k.bodySubst slot dest).param v).Loads Q c' δ := by
   cases v with
@@ -384,8 +384,8 @@ theorem bodySubst_noLoads {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ
 
 /-- The expressions that the parameters of the value body are replaced by in the statement of a slot perform no
 load. -/
-theorem valSubst_noLoads (Q : {σ₁ : Ty} → Var (wsig k.ksig [] 0).bufs σ₁ → Int → Prop)
-    (c' : Ctx R (wsig k.ksig [] 0)) (δ : Env R (out :: .int :: .int :: (withPre P [.int]))) {τ : Ty}
+theorem valSubst_noLoads (Q : {σ₁ : Ty} → Var (stepSig k.ksig [] 0).bufs σ₁ → Int → Prop)
+    (c' : Ctx R (stepSig k.ksig [] 0)) (δ : Env R (out :: .int :: .int :: (withPre P [.int]))) {τ : Ty}
     (v : Var (vsig k.sig P).params τ) :
     ((k.valSubst (.var (.there (.there .here))) (.var (.there .here)) (StoreKernel.preVar P)).param v).Loads
       Q c' δ := by
@@ -419,8 +419,8 @@ theorem inPlace_toKernel (m w j : Nat) (hi : k.Independent params bufs n m) (hs 
   intro lid
   have hlid : lid.val = 0 := Nat.lt_one_iff.mp lid.isLt
   rw [hlid]
-  show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
-        (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
+  show Stmt.Loads (S := stepSig k.ksig [] 0) (fun (ws : List (Write R (stepSig k.ksig [] 0).outs)) {σ₁ : Ty}
+        (b : Var (stepSig k.ksig [] 0).bufs σ₁) (i : Int) =>
       InPlaceLoadAt (R := R) (S := k.ksig) [] 0 w j m
         ((k.toKernel.outStores params bufs n.dims 0).map Prod.fst)
         (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
@@ -460,7 +460,7 @@ theorem inPlace_toKernel (m w j : Nat) (hi : k.Independent params bufs n m) (hs 
       g s 0 rfl rfl
     have hv := valSubst_agree k params bufs n g s (k.preAt params bufs n g)
       (k.count.eval (sctx params bufs n g 0 0) ())
-      ((Expr.zeroOf out : Expr (wsig k.ksig [] 0) (.int :: .int :: (withPre P [.int])) out).eval
+      ((Expr.zeroOf out : Expr (stepSig k.ksig [] 0) (.int :: .int :: (withPre P [.int])) out).eval
         (kctx k params bufs n g)
         (k.dest.eval (sctx params bufs n g s 0) (), (s : Int),
           Env.pre P (k.preAt params bufs n g) ((k.count.eval (sctx params bufs n g 0 0) (), ()) : Env R [.int])))
@@ -499,7 +499,7 @@ theorem inPlace_toKernel (m w j : Nat) (hi : k.Independent params bufs n m) (hs 
   | none => exact hloop
   | some τ =>
     have hp := bodySubst_agree k params bufs n (Δ := [τ, .int]) (.litInt 0) (.litInt 0)
-      ((Expr.zeroOf τ : Expr (wsig k.ksig [] 0) [.int] τ).eval (kctx k params bufs n g)
+      ((Expr.zeroOf τ : Expr (stepSig k.ksig [] 0) [.int] τ).eval (kctx k params bufs n g)
         (k.count.eval (sctx params bufs n g 0 0) (), ()), k.count.eval (sctx params bufs n g 0 0) (), ())
       g 0 0 rfl rfl
     have wp := Write.Internal.eq_nil_of_no_outs (Body.writes (sctx params bufs n g 0 0) k.pre ())

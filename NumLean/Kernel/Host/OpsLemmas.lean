@@ -8,8 +8,8 @@ public import NumLean.Kernel.Ops.GerLemmas
 /-!
 # Operations with compiled launches: they are the operations of `Ops/`
 
-`Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterR_eq`,
-`scatterAddR_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
+`Host.Ops.Lemmas.update_eq`, `axpy_eq`, `gather_eq`, `scalAll_eq`, `scal_eq`, `mul_eq`, `scatterOp_eq`, `scatterSet_eq`,
+`scatterXpby_eq`, `scatterOpt_eq`, `gerGathered_eq`: an operation of
 `Host/Ops.lean`, for any codes `L`, is the operation of `Ops/` it copies, through any instance of `KernelOps R`. So the theorems of
 `Ops/*Lemmas.lean` (the entries in every model, the equality with NumLean's `TensorRingOps` over the reals) and
 the rounding bounds of `Ring/` hold for the compiled operations.
@@ -136,16 +136,16 @@ theorem Lemmas.scatterOp_eq (op : Update.Op) (F : Family (fun r => (updN op r tr
     scatterOp op F c P C cmap hc team = KernelLang.Ops.scatterOp op c P C cmap hc :=
   Lemmas.scatterOpWith_eq op F c P C cmap hc _ rfl _ rfl
 
-/-- The compiled `scatterR` is `Ops.scatterR`. -/
-theorem Lemmas.scatterR_eq (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])
+/-- The compiled `scatterSet` is `Ops.scatterSet`. -/
+theorem Lemmas.scatterSet_eq (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
-    scatterR L P C cmap hc = KernelLang.Ops.scatterR P C cmap hc :=
+    scatterSet L P C cmap hc = KernelLang.Ops.scatterSet P C cmap hc :=
   Lemmas.scatterOp_eq .set L.updSetRow 0 P C cmap hc
 
-/-- The compiled `scatterAddR` is `Ops.scatterAddR`. -/
-theorem Lemmas.scatterAddR_eq (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
+/-- The compiled `scatterXpby` is `Ops.scatterXpby`. -/
+theorem Lemmas.scatterXpby_eq (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
-    scatterAddR L beta P C cmap hc = KernelLang.Ops.scatterAddR beta P C cmap hc :=
+    scatterXpby L beta P C cmap hc = KernelLang.Ops.scatterXpby beta P C cmap hc :=
   Lemmas.scatterOp_eq .xpby L.updXpbyRow beta P C cmap hc
 
 /-- The compiled `scatterOpt` is `Ops.scatterOpt`. -/
@@ -153,8 +153,8 @@ theorem Lemmas.scatterOpt_eq (L : LibCodes R) {cn : Nat} (beta : Option R) (P : 
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     scatterOpt L beta P C cmap hc = KernelLang.Ops.scatterOpt beta P C cmap hc := by
   cases beta with
-  | none => exact Lemmas.scatterR_eq L P C cmap hc
-  | some β => exact Lemmas.scatterAddR_eq L β P C cmap hc
+  | none => exact Lemmas.scatterSet_eq L P C cmap hc
+  | some β => exact Lemmas.scatterXpby_eq L β P C cmap hc
 
 section
 

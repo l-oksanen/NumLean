@@ -15,7 +15,7 @@ public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 /-!
 # Ring: `TensorRingOps` from the kernels
 
-`tensorRingOpsOfKernels wide : TensorRingOps Rs R` (`TensorRingOps`): the tensor algebra interface of NumLean for a
+`tensorRingOpsByLanes wide : TensorRingOps Rs R` (`TensorRingOps`): the tensor algebra interface of NumLean for a
 real scalar `R` with `[KernelOps R]`, every method one of the operations of `Kernel/Ops/`; a definition, not an
 instance. `TensorRingOpsLemmas`: it satisfies `LawfulTensorRingOps` over `ℝ` and
 `LawfulRoundingTensorRingOps` for a scalar with `LawfulRoundingROps` where adding a zero is exact (`AddZeroExact`,

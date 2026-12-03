@@ -87,10 +87,10 @@ open NumLean.KernelLang.Prog.Lemmas
 theorem wgOne_stores (a : R) (x : BufView R .real) (n g : Nat) :
     (wgOne.evalGroup (R := R) (a, ()) (x, ()) [n] g).flatMap (Write.scalarsAt 0)
       = [((g : Int), x.read g * x.read g + a)] := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [wgOne, eval_seq, eval_skip]
   rw [out_eval_step]
-  simp [Stmt.writes, Stmt.eval, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, Expr.loadN, wctx, Var.idx,
+  simp [Stmt.writes, Stmt.eval, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, Expr.loadN, stepCtx, Var.idx,
     List.finRange_succ, axesSize, Bufs.get, Bufs.append, RBin.eval, Env.get, Env.set, Env.append, sqAdd]
 
 end Theorems

@@ -108,9 +108,9 @@ inside its output or shared array (`hs`); the C runs without bounds tests whenev
 @[inline] def runAtIn (c : Code k R) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (o : Nat) {m : Nat} (init : Tensor R (Fin m)) (hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims)
     (hl : ∀ g < axesSize gdims,
-      k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState)
+      k.body.GuardedLoadsInBounds k.groupSize gdims params (Ins.views k.sig.bufs ins) g () k.initState)
     (hs : ∀ g < axesSize gdims,
-      k.body.StoresInBounds k.ssize (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) k.lsize gdims params
+      k.body.StoresInBounds k.sharedSizes (osizes o (m / (k.sig.outs.map Ty.width).getD o 1)) k.groupSize gdims params
         (Ins.views k.sig.bufs ins) g () k.initState) : Tensor R (Fin m) :=
   match k, c, params, ins, hp, hl, hs with
   | _, ⟨c, rfl⟩, params, ins, hp, hl, hs => c.runAtIn params ins gdims o init hp hl hs

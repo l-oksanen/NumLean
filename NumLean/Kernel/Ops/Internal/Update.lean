@@ -14,7 +14,7 @@ public import NumLean.Tensor.BasicLemmas
 
 The proofs behind `Ops/UpdateLemmas.lean`, in the namespace `Ops.Internal`: the entries of `update`, `axpy`,
 `axpySelf`, `scatterOp`, `scal`, `mul`, `scatterOpt` at a destination and elsewhere, the equalities with the
-methods of `TensorRingOps` over `ℝ`, and `toVector_copySliceR`. `Ops.axpySelfRef` is `tensorAxpySelf` by a gather
+methods of `TensorRingOps` over `ℝ`, and `toVector_copySlice`. `Ops.axpySelfRef` is `tensorAxpySelf` by a gather
 and a scatter, the form the equality of `axpySelf` with the method goes through.
 -/
 
@@ -493,7 +493,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem getElem_scatterOpt_dest {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : Fin shape.numel) (j : Fin cn)
     (hj : (cmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar = j.val) :
-    (scatterOpt beta P C cmap hc)[j] = newVal beta P[i] C[j] := by
+    (scatterOpt beta P C cmap hc)[j] = scatterOptValue beta P[i] C[j] := by
   cases beta with
   | none => exact getElem_scatterOp_dest .set 0 P C cmap hc i j hj
   | some β => exact getElem_scatterOp_dest .xpby β P C cmap hc i j hj
@@ -514,7 +514,7 @@ open Classical in
 theorem getElem_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (idx : Nat) (hidx : idx < cn) :
     (scatterOpt beta P C cmap hc)[idx]
-      = if hi : idx ∈ cmap.rangeNat then newVal beta P[IndexType.toFin (cmap.rangeNatInv idx hi)] C[idx]
+      = if hi : idx ∈ cmap.rangeNat then scatterOptValue beta P[IndexType.toFin (cmap.rangeNatInv idx hi)] C[idx]
         else C[idx] := by
   split
   · rename_i hi
@@ -538,14 +538,14 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`copySliceR` is `Vector.copySlice`**, in every model. -/
-theorem toVector_copySliceR {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
+/-- **`copySlice` is `Vector.copySlice`**, in every model. -/
+theorem toVector_copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
     (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) :
-    (copySliceR src srcMap dst dstMap hdst).toVector = Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst := by
+    (copySlice src srcMap dst dstMap hdst).toVector = Vector.copySlice src.toVector srcMap dst.toVector dstMap hdst := by
   apply Vector.ext
   intro idx hidx
   rw [Vector.getElem_copySlice, Tensor.Lemmas.getElem_toVector]
-  unfold copySliceR
+  unfold copySlice
   show (update Update.Op.set 0 src srcMap dst dstMap hdst)[(⟨idx, hidx⟩ : Fin m)] = _
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Internal.getElem_update]
   split

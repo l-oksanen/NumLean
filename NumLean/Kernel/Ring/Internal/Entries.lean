@@ -95,7 +95,7 @@ theorem atLayout_gerGathered {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : L
 row-major position of the index. -/
 theorem atLayout_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : FinHTuple shape) :
-    (scatterOpt beta P C cmap hc).atLayout cmap i = newVal beta P[IndexType.toFin i] (C.atLayout cmap i) := by
+    (scatterOpt beta P C cmap hc).atLayout cmap i = scatterOptValue beta P[IndexType.toFin i] (C.atLayout cmap i) := by
   rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
   exact getElem_scatterOpt_dest beta P C cmap hc (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin])

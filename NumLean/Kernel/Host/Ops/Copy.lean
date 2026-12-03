@@ -11,7 +11,7 @@ public import NumLean.Kernel.Ops.UpdateLemmas
 `TensorType` (`NumLean/Interface/TensorType.lean`) moves data, so its laws are exact and every implementation has
 the same result. Here:
 
-* `Host.Ops.copySliceC F`: `Ops.copySliceR` (`Ops/Copy.lean`, one launch in place of `updN .set`) with the
+* `Host.Ops.copySlice F`: `Ops.copySlice` (`Ops/Update.lean`, one launch in place of `updN .set`) with the
   compiled members `F` (`updN.set.host32`, `updN.set.host64`): `Host.Ops.update .set F 0`, the axes normalised
   once;
 * `Host.copySliceAuto F thr`: **the dispatch of `copySlice`**: NumLean's loop (`ArrayType.copySlice`: one `memcpy`
@@ -20,7 +20,7 @@ the same result. Here:
   faster); the compiled launch otherwise;
 
 The structures `TensorType (Buffer R)` that use it are in `Host/CopyAuto.lean`; the theorems (the launch is
-`Ops.copySliceR`, the dispatch is NumLean's loop) are in `Host/Ops/CopyLemmas.lean`. There are no theorems here.
+`Ops.copySlice`, the dispatch is NumLean's loop) are in `Host/Ops/UpdateLemmas.lean`. There are no theorems here.
 -/
 
 @[expose] public section
@@ -34,9 +34,9 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **`copySliceR` compiled**: `update .set` with the compiled members `F`, the axes of the two layouts normalised
+/-- **`copySlice` compiled**: `update .set` with the compiled members `F`, the axes of the two layouts normalised
 once. -/
-@[specialize] def Ops.copySliceC (F : Family (fun r => (updN .set r).toKernel) R) {n m : Nat} (src : R^[n])
+@[specialize] def Ops.copySlice (F : Family (fun r => (updN .set r).toKernel) R) {n m : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : R^[m] :=
   Ops.update .set F 0 src srcMap dst dstMap hdst
 

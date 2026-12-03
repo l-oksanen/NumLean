@@ -6,14 +6,14 @@ public import NumLean.Kernel.Ops.Update
 /-!
 # `tensorAxpySelf` as one compiled launch in place
 
-`Host.Ops.axpySelf F a data srcMap dstMap hd h` is `Ops.axpySelf` (`Ops/Axpy.lean`) with the compiled
+`Host.Ops.axpySelf F a data srcMap dstMap hd h` is `Ops.axpySelf` (`Ops/Update.lean`) with the compiled
 launch: `data[dst t] := a * data[src t] + data[dst t]` by **one launch in place** of the family `axpySelfN`,
 whose compiled members are `F` (`axpySelfN.host32`, `axpySelfN.host64` of `Host/Lib/AxpySelf.lean`). Nothing is
 gathered, and when nothing else holds `data` nothing is copied.
 
 As in `Host.Ops.axpy`, the numbers of the launch are computed once (`axpySelfWith` takes the grid and the list
 of the integers, `Env.ofList`), and for a shape of one axis of an extent other than `1` they are taken from the
-layouts without normalising (`Layout.leafStride`, `Layout.Lemmas.one_grid2`, `Layout.Lemmas.one_ints2` of `Ops/Axpy.lean`).
+layouts without normalising (`Layout.leafStride`, `Layout.Lemmas.one_grid2`, `Layout.Lemmas.one_ints2` of `Ops/Update.lean`).
 
 The theorems are in `Host/Ops/AxpySelfLemmas.lean`: `Host.Ops.Lemmas.axpySelf_eq`, the compiled form is
 `Ops.axpySelf` through any instance of `KernelOps R`.

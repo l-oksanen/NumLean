@@ -10,7 +10,7 @@ file: the CPU, its vector features, its topology), and as a comment the topology
 process sees (its affinity, its quota).
 
 `lake exe numleanTune [--out DIR] [--print] [BACKEND ...]` runs the tuners of the named backends (all when none is
-named) and writes their tuning files into the cache of this user (`Tuning.main`, `Kernel/Tuning.lean`). After it,
+named) and writes their tuning files into the cache of this user (`Tuning.main`, `Kernel/TuningFiles.lean`). After it,
 a build with `NUMLEAN_TUNING=native` (or `NUMLEAN_TUNING_<BACKEND>=native`) bakes them in. Run it on an idle
 machine, **not pinned**: the host tuner measures the tables of one thread in a child process that it pins to one
 core itself (`NUMLEAN_TUNE_CORE`, default `3`) and the schedules of several threads in the process itself.

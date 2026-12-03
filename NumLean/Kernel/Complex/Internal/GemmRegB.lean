@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Complex.Lib.GemmRegB
-public import NumLean.Kernel.Complex.Internal.LanesGemm
+public import NumLean.Kernel.Complex.Internal.GemmTiled
 public import NumLean.Kernel.Lib.Internal.Gemm.RegB
 
 /-!
@@ -42,8 +42,8 @@ abbrev Priv (tm tn : Nat) : List Ty := [.mat tm tn, .mat tm tn, .int, .int, .int
 
 /-- The context of the work item `lid` of the group `g` of a grid of `gyn x gxn` groups, in the tile `t` of `k`. -/
 abbrev ctx (I J K GY : Nat) (alpha : SmallTensor R h(2)) (gyn gxn g : Nat) (A B : BufView R (.vec 2)) (t : Int)
-    (sh : Bufs R [Ty.vec 2, Ty.vec 2]) (lid : Nat) : Ctx R (wsig sig [Ty.vec 2, Ty.vec 2] 1) :=
-  wctx [gyn, gxn] (params I J K GY alpha) (A, (B, ())) g (t, ()) sh lid
+    (sh : Bufs R [Ty.vec 2, Ty.vec 2]) (lid : Nat) : Ctx R (stepSig sig [Ty.vec 2, Ty.vec 2] 1) :=
+  stepCtx [gyn, gxn] (params I J K GY alpha) (A, (B, ())) g (t, ()) sh lid
 
 /-- The locals of a work item with the sums `accR`, `accI`. -/
 abbrev locals (wy wx tm tn GY gyn gxn g lid : Nat) (accR accI : SmallTensor R h(tm, tn)) : Env R (Priv tm tn) :=
@@ -162,7 +162,7 @@ theorem step1_mem (conjA conjB : Bool) (wy wx tm tn bk : Nat) (I J K GY : Nat) (
     erw [Expr.Lemmas.eval_cmk]
     rw [← stage_val conjA, eval_select]
     erw [Expr.Lemmas.eval_cmk (e₀ := Expr.litSci 0 true 1)]
-    simp only [ctx, locals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt, Expr.loadN, Bufs.get,
+    simp only [ctx, locals, Expr.eval, Env.get, stepCtx, Env.append, IBin.eval, Cmp.evalInt, Expr.loadN, Bufs.get,
       Bufs.append, vcomp_zero, vcomp_one, RUn.eval, pad]
     simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt]
     by_cases hc : Gemm.gyr GY gyn gxn g * (wy * tm) + e / bk < I ∧ t * bk + e % bk < K
@@ -184,7 +184,7 @@ theorem step1_mem (conjA conjB : Bool) (wy wx tm tn bk : Nat) (I J K GY : Nat) (
     erw [Expr.Lemmas.eval_cmk]
     rw [← stage_val conjB, eval_select]
     erw [Expr.Lemmas.eval_cmk (e₀ := Expr.litSci 0 true 1)]
-    simp only [ctx, locals, Expr.eval, Env.get, wctx, Env.append, IBin.eval, Cmp.evalInt, Expr.loadN, Bufs.get,
+    simp only [ctx, locals, Expr.eval, Env.get, stepCtx, Env.append, IBin.eval, Cmp.evalInt, Expr.loadN, Bufs.get,
       Bufs.append, vcomp_zero, vcomp_one, RUn.eval, pad]
     simp only [← Int.ofNat_tdiv, ← Int.ofNat_tmod, ← Nat.cast_mul, ← Nat.cast_add, Nat.cast_lt]
     by_cases hc : t * bk + e / (wx * tn) < K ∧ Gemm.gx gxn g * (wx * tn) + e % (wx * tn) < J
@@ -347,7 +347,7 @@ theorem step2_eval (conjA conjB : Bool) (wy wx tm tn bk : Nat) (I J K GY : Nat) 
   rw [Nat.min_eq_left (Nat.le_of_lt htK)] at hacc
   unfold cgemmRegB.step2
   simp only [Stmt.eval]
-  simp only [ctx, Expr.eval, wctx, Env.get, Env.append, IBin.eval, Cmp.evalInt]
+  simp only [ctx, Expr.eval, stepCtx, Env.get, Env.append, IBin.eval, Cmp.evalInt]
   by_cases hfull : ((bk : Nat) : Int) ≤ (K : Int) - (t : Int) * ((bk : Nat) : Int)
   · simp only [hfull, decide_true, Bool.cond_true]
     have hfullN : (t + 1) * bk ≤ K := by
@@ -417,7 +417,7 @@ theorem step3_writes (conjA conjB : Bool) (wy wx tm tn bk : Nat) (I J K GY : Nat
     (accR accI : SmallTensor R h(tm, tn)) :
     Write.toOuts (S := sig)
         ((cgemmRegB.step3 conjA conjB wy wx tm tn bk).writes
-          (wctx [gyn, gxn] (params I J K GY alpha) (A, (B, ())) g () sh lid)
+          (stepCtx [gyn, gxn] (params I J K GY alpha) (A, (B, ())) g () sh lid)
           (locals wy wx tm tn GY gyn gxn g lid accR accI))
       = (List.finRange tm).flatMap fun (m : Fin tm) =>
           (List.finRange tn).flatMap fun (n : Fin tn) =>
@@ -438,7 +438,7 @@ theorem step3_writes (conjA conjB : Bool) (wy wx tm tn bk : Nat) (I J K GY : Nat
   rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
   simp only [List.filterMap_flatMap]
   refine List.flatMap_congr fun n _ => ?_
-  simp [locals, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, wctx, Env.append,
+  simp [locals, Stmt.writes, Stmt.eval, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, stepCtx, Env.append,
     params]
   have er : ((Gemm.gyr GY gyn gxn g : Nat) : Int) * ((wy : Int) * (tm : Int)) + ((Gemm.wty wy wx lid : Nat) : Int)
         + ((m.val : Nat) : Int) * (wy : Int)
@@ -498,7 +498,7 @@ theorem evalGroup (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (I 
                     idx := ((2 * pos I J (Gemm.gyb GY gyn gxn g) (row wy wx tm GY gyn gxn g lid.val m.val)
                       (col wx tn gxn g lid.val n.val) + 1 : Nat) : Int), val := Cx.im v } : Write R [.real])]
               else [] := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   rw [cgemmRegB.body_eq]
   dsimp only [cgemmRegB]
   simp only [out_eval_letMut, eval_seq, eval_skip]
@@ -520,7 +520,7 @@ theorem evalGroup (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (I 
           rw [Gemm.gyr, Gemm.Internal.gy_eq]; norm_cast
         have eb : ((g : Int) / (gxn : Int)).tdiv (GY : Int) = ((Gemm.gyb GY gyn gxn g : Nat) : Int) := by
           rw [Gemm.gyb, Gemm.Internal.gy_eq]; norm_cast
-        simp [Env.get, eg, eb, locals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, IBin.eval, wctx,
+        simp [Env.get, eg, eb, locals, Stmt.eval, Expr.Lemmas.eval_ofFn2, Expr.eval, Env.set, IBin.eval, stepCtx,
           Env.append, Gemm.wty, Gemm.wtx, Gemm.gx, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize, params]
       · rw [Nat.zero_mul, Nat.zero_min]
         simp only [Cx.Tile.entry, Cx.mulSum, SmallTensor.Lemmas.getElem_fin₂,
@@ -536,7 +536,7 @@ theorem evalGroup (conjA conjB : Bool) (wy wx tm tn bk : Nat) (hbk : 0 < bk) (I 
     intro t st' ht hinv
     have ht' : (t : Int) < ((K : Int) + (bk : Int) - 1).tdiv (bk : Int) := by
       rw [← tiles_eq K bk]
-      simpa [Expr.eval, uctx, Env.get, Env.append, IBin.eval] using ht
+      simpa [Expr.eval, uniformCtx, Env.get, Env.append, IBin.eval] using ht
     have htK : t * bk < K := Gemm.Internal.tile_lt hbk ht'
     simp only [eval_seq, eval_skip, Expr.eval, Int.zero_add]
     obtain ⟨hout, hA, hB, hpv⟩ := hinv
@@ -606,14 +606,14 @@ theorem step1_safe (conjA conjB : Bool) (wy wx tm tn bk : Nat) (gdims : List Nat
   unfold Write.sharedKeysAll
   rw [← List.filterMap_flatMap]
   refine (List.Perm.nodup_iff (List.Perm.filterMap _
-    ((Stmt.Lemmas.perm_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => wctx gdims prm bufs g δ sh l.val)
+    ((Stmt.Lemmas.perm_flatMap_writes_seq _ (fun (l : Fin (wy * wx)) => stepCtx gdims prm bufs g δ sh l.val)
         (fun (l : Fin (wy * wx)) => pv[l]) _ _ (by stmt_noassign)).trans
       (List.Perm.append
         (Stmt.Lemmas.perm_writes_groupFor (wy * wx) _ hL
-          (fun (l : Fin (wy * wx)) => wctx gdims prm bufs g δ sh l.val)
+          (fun (l : Fin (wy * wx)) => stepCtx gdims prm bufs g δ sh l.val)
           (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign))
         (Stmt.Lemmas.perm_writes_groupFor (wy * wx) _ hL
-          (fun (l : Fin (wy * wx)) => wctx gdims prm bufs g δ sh l.val)
+          (fun (l : Fin (wy * wx)) => stepCtx gdims prm bufs g δ sh l.val)
           (fun (l : Fin (wy * wx)) => pv[l]) _ _ (fun l => rfl) (by stmt_noassign)))))).mpr ?_
   rw [List.filterMap_append, List.filterMap_flatMap, List.filterMap_flatMap]
   simp [Stmt.writes, Var.split, Var.idx, Expr.eval, Env.get, IBin.eval]

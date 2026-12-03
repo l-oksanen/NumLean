@@ -55,7 +55,7 @@ variable (k : MapExpr R 1 nparam) (r : Nat) (n P : Int) (f : Nat → Int) (param
 position `g L + v + j P`. -/
 theorem Internal.eval_sumUpd (lg : Nat) (G g : Nat) (x : BufView R .real) (sh : Bufs R [Ty.real]) (lid : Nat)
     (ρ : Env R [.int, .real, .int, .int]) :
-    (k.sumUpd lg r).eval (wctx (R := R) [G] (S := Reduce.sigU (k.sumPs r) [.real]) (k.sumParams r n P f params)
+    (k.sumUpd lg r).eval (stepCtx (R := R) [G] (S := Reduce.sigU (k.sumPs r) [.real]) (k.sumParams r n P f params)
         (x, ()) g () sh lid) ρ
       = ρ.2.1 + k.eval (fun _ => x.read (Axes.posZ f r 0 (2 * r)
           ((g : Int) * 2 ^ lg + ρ.2.2.2.1 + ρ.1 * P))) params := by
@@ -66,7 +66,7 @@ theorem Internal.eval_sumUpd (lg : Nat) (G g : Nat) (x : BufView R .real) (sh : 
     rw [Expr.Lemmas.eval_posAt _ _ r (3 * r + 1) 0 (2 * r) _ _ _ f
       fun j hj => Internal.get_sumInt k r n P f params lid j hj]
     congr 2
-    simp only [sumEntry, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Reduce.Internal.axisIndex_one]
+    simp only [sumEntry, Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Reduce.Internal.axisIndex_one]
     rfl
   · have hi : i.val < nparam + k.nlits := by omega
     rw [Internal.eval_sumPar k r n P f params i.val hi _ rfl ρ]
@@ -82,7 +82,7 @@ theorem Internal.eval_sumUpd (lg : Nat) (G g : Nat) (x : BufView R .real) (sh : 
 stores, at its index, the halving tree over its lanes, every lane the sum of the tree at the entries of the layout
 at its row-major positions. In every model. -/
 theorem Internal.sumLanesN_group (lg : Nat) (x : BufView R .real) (G g : Nat) :
-    (k.sumLanesN lg r).body.RaceFree (R := R) (k.sumLanesN lg r).lsize [G] (k.sumParams r n P f params) (x, ()) g ()
+    (k.sumLanesN lg r).body.RaceFree (R := R) (k.sumLanesN lg r).groupSize [G] (k.sumParams r n P f params) (x, ()) g ()
       (k.sumLanesN lg r).initState ∧
     (k.sumLanesN lg r).evalGroup (R := R) (k.sumParams r n P f params) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -96,7 +96,7 @@ theorem Internal.sumLanesN_group (lg : Nat) (x : BufView R .real) (G g : Nat) :
       params)
     (fun sh lid ρ => ?_) (fun sh lid ρ => Internal.eval_sumUpd k r n P f params lg G g x sh lid ρ) _ rfl
     (fun v h => ?_) rfl
-  · simp only [sumCnt, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Reduce.Internal.axisIndex_one]
+  · simp only [sumCnt, Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Reduce.Internal.axisIndex_one]
     rfl
   · show (Vector.ofFn fun lid : Fin (2 ^ lg) => axisEnvFrom (R := R) [2 ^ lg] lid.val 1 0)[v] = _
     rw [Vector.getElem_ofFn]

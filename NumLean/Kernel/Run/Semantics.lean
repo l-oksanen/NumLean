@@ -18,7 +18,7 @@ names the launch, the reason and the opt-in, unless the opt-in is given:
   and computes `f ()`; without it, prints `semanticsStop what why` on standard error and **exits the process with
   code 1**.
 * `runSemanticsLarge work what why f`: the same for the backend that is the interpreter itself (the default
-  `KernelOps` instance, `instKernelOpsDefault`, `Kernel/Run/Tensor.lean`): a launch of at most `semanticsSmall` work
+  `KernelOps` instance, `instKernelOpsDefault`, `Kernel/Run/Launch.lean`): a launch of at most `semanticsSmall` work
   items runs the semantics silently (tests, `#eval` of small examples, a kernel run on the host without a backend);
   a larger one is a fall-back as above.
 
@@ -31,7 +31,7 @@ returns nothing (the process ends before it returns). An evaluation that does no
 by `native_decide` or a `#guard` whose evaluation stops makes the process that elaborates it exit, and the module
 does not build. The environment variable is not a value of the logic (no definition's value depends on it): it
 only decides whether `f ()` is computed. So no two modules can see two values of anything through it, unlike a
-constant read from the environment when a program starts (`Kernel/Tuning.lean`).
+constant read from the environment when a program starts (`Kernel/TuningFiles.lean`).
 
 **Interpreter contexts.** The elaborator of Lean (`#eval`, `#guard`, `native_decide`) runs the same code: a
 fall-back there ends the process of `lean` with the message (the module fails to build; in an editor the file's

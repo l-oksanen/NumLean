@@ -24,7 +24,9 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas Num
   NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.gemmNewByBlocks_eq_tensorGemmNew' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.gemmNewByBlocks_eq_tensorGemmNew' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemmNewByBlocks_eq_tensorGemmNew
 

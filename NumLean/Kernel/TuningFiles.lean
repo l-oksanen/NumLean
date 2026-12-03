@@ -144,7 +144,7 @@ meta def readBuilt (backend : String) : Lean.CoreM String := do
   let f := dir / ".lake" / "numlean-tuning" / s!"{backend}.txt"
   unless ← f.pathExists do
     throw <| .error .missing m!"NumLean: the tuning of the backend `{backend}` for this build ({f}) is missing. \
-      Lake writes it when it builds this module (`lake build`); see `NumLean/Kernel/Tuning.lean`."
+      Lake writes it when it builds this module (`lake build`); see `NumLean/Kernel/TuningFiles.lean`."
   IO.FS.readFile f
 
 /-! ### Tuners -/

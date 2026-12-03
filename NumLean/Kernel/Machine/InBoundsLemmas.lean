@@ -66,7 +66,7 @@ theorem Kernel.Lemmas.loadsInBounds_of_boundsWhen (k : Kernel) (cs : List InBoun
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.LoadsInBounds k.lsize gdims params bufs g () k.initState :=
+    k.body.LoadsInBounds k.groupSize gdims params bufs g () k.initState :=
   (Kernel.Lemmas.Internal.sound k false cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).1
 
 /-- **Soundness of `Kernel.boundsWhen` for the loads under lazy guards.** Let `cs` be the conditions of the
@@ -80,7 +80,7 @@ theorem Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen (k : Kernel) (cs : List
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.GuardedLoadsInBounds k.lsize gdims params bufs g () k.initState :=
+    k.body.GuardedLoadsInBounds k.groupSize gdims params bufs g () k.initState :=
   (Kernel.Lemmas.Internal.sound k true cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).1
 
 /-- **Soundness of `Kernel.boundsWhen` for the stores of every step.** In a launch in which the conditions hold
@@ -94,7 +94,7 @@ theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) 
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState :=
+    k.body.StoresInBounds k.sharedSizes osizes k.groupSize gdims params bufs g () k.initState :=
   (Kernel.Lemmas.Internal.sound k lz cs h params bufs gdims osizes eranges enonneg hcs he hnn hpre g hg).2
 
 /-- **The stores of a group to the outputs are inside them when the stores of its steps are**
@@ -103,10 +103,10 @@ the output of the size in `osizes`. Item (3) of the assumption of `Host.Compiled
 tests, `runAtIn`) rests on it. -/
 theorem Kernel.Lemmas.outStores_of_storesInBounds (k : Kernel) (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (g : Nat)
-    (hs : k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState) :
+    (hs : k.body.StoresInBounds k.sharedSizes osizes k.groupSize gdims params bufs g () k.initState) :
     ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
   intro w hw
-  rcases Prog.Lemmas.Internal.out_of_storesInBounds k.ssize osizes k.lsize gdims params bufs g k.body () k.initState hs
+  rcases Prog.Lemmas.Internal.out_of_storesInBounds k.sharedSizes osizes k.groupSize gdims params bufs g k.body () k.initState hs
     w hw with h0 | h1
   · exact absurd h0 List.not_mem_nil
   · exact h1
@@ -159,7 +159,7 @@ theorem Kernel.Lemmas.loadsInBounds_of_inBounds (k : Kernel) (params : Env R k.s
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.LoadsInBounds k.lsize gdims params bufs g () k.initState := by
+    k.body.LoadsInBounds k.groupSize gdims params bufs g () k.initState := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg false h
   exact Kernel.Lemmas.loadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn hpre g hg
 
@@ -172,7 +172,7 @@ theorem Kernel.Lemmas.guardedLoadsInBounds_of_inBounds (k : Kernel) (params : En
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.GuardedLoadsInBounds k.lsize gdims params bufs g () k.initState := by
+    k.body.GuardedLoadsInBounds k.groupSize gdims params bufs g () k.initState := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg true h
   exact Kernel.Lemmas.guardedLoadsInBounds_of_boundsWhen k cs h1 params bufs gdims osizes eranges enonneg h2 he hnn hpre g
     hg
@@ -186,7 +186,7 @@ theorem Kernel.Lemmas.storesInBounds_of_inBounds (k : Kernel) (params : Env R k.
     (he : ∀ (b : Var k.sig.bufs .int) (x : Int), ((bufs.get b).read x : Int).natAbs ≤ eranges.getD b.idx 0)
     (hnn : ∀ (b : Var k.sig.bufs .int) (x : Int), enonneg.getD b.idx false = true → 0 ≤ ((bufs.get b).read x : Int))
     (hpre : k.CallsPre params bufs gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.StoresInBounds k.ssize osizes k.lsize gdims params bufs g () k.initState ∧
+    k.body.StoresInBounds k.sharedSizes osizes k.groupSize gdims params bufs g () k.initState ∧
       ∀ w ∈ k.evalGroup params bufs gdims g, 0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) := by
   obtain ⟨cs, h1, h2⟩ := Kernel.Lemmas.condsHold_of_inBounds k params bufs gdims osizes eranges enonneg lz h
   exact ⟨Kernel.Lemmas.progStoresInBounds_of_boundsWhen k lz cs h1 params bufs gdims osizes eranges enonneg h2 he hnn
@@ -224,7 +224,7 @@ every load that the semantics evaluates in it is inside its buffer. -/
 theorem Kernel.Lemmas.loadsInBounds_of_launchInBounds (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (h : k.launchInBounds params ins gdims osizes = true)
     (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.LoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
+    k.body.LoadsInBounds k.groupSize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
   Kernel.Lemmas.loadsInBounds_of_inBounds k params _ gdims osizes _ _ h (Ins.Lemmas.natAbs_read_le_emags ins)
     (Ins.Lemmas.read_nonneg_of_enonneg ins) hpre g hg
 
@@ -232,7 +232,7 @@ theorem Kernel.Lemmas.loadsInBounds_of_launchInBounds (k : Kernel) (params : Env
 theorem Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (h : k.launchInBounds params ins gdims osizes true = true)
     (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
+    k.body.GuardedLoadsInBounds k.groupSize gdims params (Ins.views k.sig.bufs ins) g () k.initState :=
   Kernel.Lemmas.guardedLoadsInBounds_of_inBounds k params _ gdims osizes _ _ h (Ins.Lemmas.natAbs_read_le_emags ins)
     (Ins.Lemmas.read_nonneg_of_enonneg ins) hpre g hg
 
@@ -242,7 +242,7 @@ theorem Kernel.Lemmas.storesInBounds_of_launchInBounds (k : Kernel) (params : En
     (ins : Ins R k.sig.bufs) (gdims osizes : List Nat) (lz : Bool)
     (h : k.launchInBounds params ins gdims osizes lz = true)
     (hpre : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) (g : Nat) (hg : g < axesSize gdims) :
-    k.body.StoresInBounds k.ssize osizes k.lsize gdims params (Ins.views k.sig.bufs ins) g () k.initState ∧
+    k.body.StoresInBounds k.sharedSizes osizes k.groupSize gdims params (Ins.views k.sig.bufs ins) g () k.initState ∧
       ∀ w ∈ k.evalGroup params (Ins.views k.sig.bufs ins) gdims g,
         0 ≤ w.idx ∧ w.idx < (osizes.getD w.target.idx 0 : Nat) :=
   Kernel.Lemmas.storesInBounds_of_inBounds k params _ gdims osizes _ _ lz h (Ins.Lemmas.natAbs_read_le_emags ins)

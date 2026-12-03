@@ -20,7 +20,7 @@ place.
   offset and the `r` strides of `x`, then the offset and the `r` strides of `y`. Buffers: `y`, then `x`.
   With `rowMajor := true` the operand is row-major over the launch, read at the work item (`x[gid]`), and its layout
   is not a parameter (Parameters: `c`, then the layout of `y`). `tensorAxpy`, `tensorMul`, `copySlice` (`Ops.update`,
-  `Ops/Axpy.lean`) and the scatters of a product into its destination (`Ops.scatterOp`, the row-major operand) are
+  `Ops/Update.lean`) and the scatters of a product into its destination (`Ops.scatterOp`, the row-major operand) are
   this one kernel;
 * `scalN r`: `y[ypos] := c * y[ypos]`, **with the one buffer `y`**: an update without an operand binds no buffer
   that would have to exist. Parameters: `c`, then the offset and the `r` strides of `y`;

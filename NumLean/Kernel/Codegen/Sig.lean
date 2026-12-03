@@ -104,7 +104,7 @@ def flagName : String := "all_in"
 variable {S : Sig} {shared : List Ty}
 
 /-- The axis extents a program reads: `(some b, a)` for the axis `a` of the readable buffer `b` as the steps
-number them (the shared arrays first, `wsig`), `(none, a)` for the axis `a` of the grid. -/
+number them (the shared arrays first, `stepSig`), `(none, a)` for the axis `a` of the grid. -/
 def _root_.NumLean.KernelLang.Prog.dimUses : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Nat × Nat)
   | _, _, .skip => []
   | _, _, .seq a b => a.dimUses ++ b.dimUses
@@ -151,7 +151,7 @@ def gridRank (k : Kernel) : Option Nat :=
 
 /-- The kernel has no work-groups: one work item per group and no shared array. Its work items are independent
 of each other, and a device may arrange them in work-groups of any size. -/
-def elementwise (k : Kernel) : Bool := k.laxes.isEmpty && k.shared.isEmpty
+def elementwise (k : Kernel) : Bool := k.groupAxes.isEmpty && k.shared.isEmpty
 
 /-- The device text of the kernel has **two entry points**, one per copy of the code, instead of one kernel with
 both copies under the flag: when the kernel has a shared array, that is, when its code has barriers. -/
@@ -164,7 +164,7 @@ def deviceRank (k : Kernel) : Nat :=
     match gridRank k with
     | some r => if r ≤ 3 then r else 1
     | none => 1
-  else max k.laxes.length 1
+  else max k.groupAxes.length 1
 
 /-- The device hands the kernel its position along the axes of the grid: the device launches the grid itself. -/
 def deviceGrid (k : Kernel) : Bool := gridRank k == some (deviceRank k)
@@ -267,7 +267,7 @@ def Kernel.launchSig (k : Kernel) (istore : List (Nat × Bool) := []) : LaunchSi
   hostGrid := Codegen.gridRank k
   deviceRank := Codegen.deviceRank k
   deviceGrid := Codegen.deviceGrid k
-  wgSize := if Codegen.elementwise k then [] else if k.laxes.isEmpty then [1] else k.laxes
+  wgSize := if Codegen.elementwise k then [] else if k.groupAxes.isEmpty then [1] else k.groupAxes
   deviceNameIn := if Codegen.twoEntries k then some Codegen.fnNameIn else none
 
 end NumLean.KernelLang

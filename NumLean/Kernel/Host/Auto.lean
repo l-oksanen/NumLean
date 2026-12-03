@@ -19,7 +19,7 @@ between NumLean's generic loops and the compiled kernels:
   (`instTensorRingOpsOfArrayType`, the loops of `NumLean/Interface/Host/`) and **the compiled
   kernels** `Host.tensorRingOps K` (`Host/Ring.lean`), the operations on vectors split on the shape
   (`Host.leafSplit`);
-* `Host.tensorRingOpsAutoModel ch`: the same with the model `Host.tensorRingOpsModel` (the launches of
+* `Host.tensorRingOpsAutoSpec ch`: the same with the model `Host.tensorRingOpsSpec` (the launches of
   `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to;
 * **`Host.tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32`** and
   **`Host.tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64`**: **the instances** of the two float
@@ -34,7 +34,7 @@ their last bits. This is within the contract of the class on floats: **only the 
 both branches satisfy them, so the dispatch does (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`). A given
 call (the same shapes and layouts) always takes the same branch, in a compiled program and under `#eval` alike, so
 a result is reproducible. Over `ℝ` nothing depends on the
-branch: the dispatch is every lawful `TensorRingOps` (`Host.Lemmas.tensorRingOpsAutoModel_real_eq`).
+branch: the dispatch is every lawful `TensorRingOps` (`Host.Lemmas.tensorRingOpsAutoSpec_real_eq`).
 
 **A module below this one has no instance of `TensorRingOps` at the floats**: instance search for
 `TensorRingOps (Buffer Float64) Float64` or `TensorRingOps (Buffer Float32) Float32` fails there (an error, not
@@ -54,10 +54,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- **The size-aware tensor algebra over the model**: NumLean's generic instance where `ch` says so, the model
-`Host.tensorRingOpsModel` (the launches of `KernelOps`) from them on. What `Host.tensorRingOpsAuto` is equal to
+`Host.tensorRingOpsSpec` (the launches of `KernelOps`) from them on. What `Host.tensorRingOpsAuto` is equal to
 (`Host.Lemmas.tensorRingOpsAuto_eq`). Not an instance. -/
-@[instance_reducible] def tensorRingOpsAutoModel [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
-  tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsModel
+@[instance_reducible] def tensorRingOpsAutoSpec [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
+  tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsSpec
 
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
 so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vectors split on the shape

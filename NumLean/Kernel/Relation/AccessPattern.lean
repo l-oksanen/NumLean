@@ -6,7 +6,7 @@ public import NumLean.Kernel.IR.Subst
 /-!
 # Access patterns: the index maps of a relation as expressions
 
-A relation `r : Rel I J` (`Scatter/Relation.lean`) is mathematics: `fcount`, `fwd`, `bcount`, `bwd` are Lean
+A relation `r : Rel I J` (`Relation/Rel.lean`) is mathematics: `fcount`, `fwd`, `bcount`, `bwd` are Lean
 functions. A program that reads its input through the relation, and the program that is its transpose, need the
 four **as expressions of the kernel language**. An `AccessPattern S` is these four expressions, in the signature
 `S`, with the item and the slot as argument expressions (not the position of the work item, not a loop variable):
@@ -27,7 +27,7 @@ buffers); the instances prove it for every context whose buffers and parameters 
 `AccessPattern.ReadsOnly p bufs` says, on the syntax, that the expressions load from the buffers `bufs` only
 (and from what their arguments load).
 
-Instances, with their theorems in `Scatter/AccessPatternLemmas.lean`:
+Instances, with their theorems in `Relation/AccessPatternLemmas.lean`:
 
 * `AccessPattern.identity`: the item `i` reads the source `i` (`Rel.identity`);
 * `AccessPattern.shiftN`: the grid shift for any number of axes (`Rel.shiftN`), with the extents of the two

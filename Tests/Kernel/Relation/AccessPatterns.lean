@@ -8,7 +8,7 @@ public meta import Tests.Kernel.Util
 /-!
 # Access patterns: the index maps of a relation as expressions
 
-Two kernels that are **assembled from an access pattern** (`AccessPattern`, `Scatter/AccessPattern.lean`), for
+Two kernels that are **assembled from an access pattern** (`AccessPattern`, `Relation/AccessPattern.lean`), for
 any pattern:
 
 * `gatherN p x`: the work item of the item `i` adds `x[fwd(i, k)]` over its slots;

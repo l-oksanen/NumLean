@@ -174,7 +174,7 @@ loops and the compiled kernels, by the size of the call and the class of its lay
   compute the specification exactly, so there the choice changes no bit.
 * `TensorKernelOps` (the maps and map-reductions) runs NumLean's loops at every scalar.
 
-**Tuning.** The thresholds of the dispatch are a tuning table (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`),
+**Tuning.** The thresholds of the dispatch are a tuning table (`Kernel/TuningFiles.lean`, `Kernel/Host/Tuning.lean`),
 **fixed when NumLean is built**, like a compiler flag: `Host.Tuning.current` (`Kernel/Host/Tuning/Built.lean`) is a
 literal constant that an elaborator makes from the built file `.lake/numlean-tuning/host.txt`, which the
 `lakefile.lean` (target `numleanTuningHost`) writes from the setting: the environment variable
@@ -250,9 +250,9 @@ compiled kernel under `#eval` fails.
 compiled with `-mfma -ffp-contract=off`; the rounding bounds cover the `fma`s that a kernel writes, and nothing
 else may be fused (`README.md` at the root: downstream packages set the same flags).
 
-**Devices.** A backend implements the class `KernelOps R` (the launches of a kernel, `Kernel/Run/Tensor.lean`),
+**Devices.** A backend implements the class `KernelOps R` (the launches of a kernel, `Kernel/Run/Launch.lean`),
 whose laws say that a launch is the reference semantics. NumLeanOpenCL does so on OpenCL devices with the OpenCL
-printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOpsOfKernels` (`Kernel/Ring/`) and
+printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOpsByLanes` (`Kernel/Ring/`) and
 `Cx.tensorRingOpsLanes` (`Kernel/Complex/`), with their rounding theorems. Element-wise kernels written as lambdas
 are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar and compiled to C at
 the float scalars.

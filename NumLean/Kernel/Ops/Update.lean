@@ -13,15 +13,15 @@ shape (`Axes.normOf`: axes of extent 1 dropped, chained axes merged), in place i
   shape: one launch of `updN op`. Its instances:
   * `axpy a xs xmap ys ymap hymap` (`tensorAxpy`): `y := a x + y`;
   * `mul xs xmap ys ymap hy` (`tensorMul`): `y := y * x`;
-  * `copySliceR src srcMap dst dstMap hdst` (`TensorType.copySlice`): `dst := src`.
+  * `copySlice src srcMap dst dstMap hdst` (`TensorType.copySlice`): `dst := src`.
 * `axpySelf a data srcMap dstMap hd h` (`tensorAxpySelf`): `data[dst t] := a * data[src t] + data[dst t]`, fused,
   for two disjoint layouts into the one tensor `data`: one launch of `axpySelfN`, nothing gathered.
 * `scal a xs xmap hx` (`tensorScal`): `xs[xmap t] := a * xs[xmap t]`: one launch of `scalN`; `scalAll a y`: every
   entry of a tensor, one launch of `scalS`.
 * `scatterOp op c P C cmap hc`: `C[cmap t] := op.eval c C[cmap t] P[t]` for a row-major operand `P` over the
   shape: one launch of `updN op r true`. Its instances put the result of a product into its destination:
-  `scatterR` (`C[cmap t] := P[t]`), `scatterAddR` (`C[cmap t] := β * C[cmap t] + P[t]`, fused), and `scatterOpt`
-  (the first for `none`, the second for `some β`); `newVal` is the value a destination gets.
+  `scatterSet` (`C[cmap t] := P[t]`), `scatterXpby` (`C[cmap t] := β * C[cmap t] + P[t]`, fused), and `scatterOpt`
+  (the first for `none`, the second for `some β`); `scatterOptValue` is the value a destination gets.
 
 Each definition is the plain launch: its grid and its integers are functions of the layouts (`Layout.grid2`,
 `Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update` and `scal` are
@@ -29,7 +29,7 @@ replaced by bodies that normalise the axes once (`Internal.updateImpl`, `Interna
 `Ops/Internal/UpdateImpl.lean`).
 
 On the host the compiled operations are `Host.Ops.update`, `axpy`, `scal`, `mul`, `scatterOp`, … (`Host/Ops.lean`),
-`Host.Ops.axpySelf` (`Host/Ops/AxpySelf.lean`) and `Host.Ops.copySliceC` (`Host/Ops/Copy.lean`), each equal to the
+`Host.Ops.axpySelf` (`Host/Ops/AxpySelf.lean`) and `Host.Ops.copySlice` (`Host/Ops/Update.lean`), each equal to the
 operation here (`Host/OpsLemmas.lean`).
 
 The theorems are in `Ops/UpdateLemmas.lean`, proved in `Ops/Internal/Update.lean`: every entry of each result in
@@ -78,7 +78,7 @@ def mul {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap :
 
 /-- **`dst[dstMap t] := src[srcMap t]` through two layouts of any shape**, in place: what NumLean's
 `TensorType.copySlice` takes. One launch of `updN .set` over the normalised axes of the shape. -/
-def copySliceR {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+def copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (hdst : dstMap.Injective) : R^[m] :=
   update .set 0 src srcMap dst dstMap hdst
 
@@ -126,12 +126,12 @@ def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
 
 /-- `C[cmap t] := P[t]`: the destination is not read. -/
-def scatterR {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
+def scatterSet {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     R^[cn] :=
   scatterOp .set 0 P C cmap hc
 
 /-- `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
-def scatterAddR {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
+def scatterXpby {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   scatterOp .xpby beta P C cmap hc
 
@@ -140,11 +140,11 @@ def scatterAddR {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap :
 def scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   match beta with
-  | none => scatterR P C cmap hc
-  | some β => scatterAddR β P C cmap hc
+  | none => scatterSet P C cmap hc
+  | some β => scatterXpby β P C cmap hc
 
 /-- The value a destination gets. -/
-def newVal (beta : Option R) (p c : R) : R :=
+def scatterOptValue (beta : Option R) (p c : R) : R :=
   match beta with
   | none => p
   | some β => ROps.fma β c p

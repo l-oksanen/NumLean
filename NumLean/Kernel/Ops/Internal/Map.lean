@@ -9,7 +9,7 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # Element-wise maps of tensors by the kernel of their tree: the proofs
 
-The proofs of the theorems about `mapK`, `zipK` (`Ops/Map.lean`), in the namespace `Ops.Internal`; they are
+The proofs of the theorems about `mapAll`, `zipAll` (`Ops/Map.lean`), in the namespace `Ops.Internal`; they are
 stated in `Ops/MapLemmas.lean`.
 -/
 
@@ -22,10 +22,10 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **An entry of `mapK`**: the tree at the entry, in every model. -/
-theorem getElem_mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) (i : Fin n) :
-    (mapK k params xs)[i] = k.eval (fun _ => xs[i]) params := by
-  unfold mapK
+/-- **An entry of `mapAll`**: the tree at the entry, in every model. -/
+theorem getElem_mapAll {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) (i : Fin n) :
+    (mapAll k params xs)[i] = k.eval (fun _ => xs[i]) params := by
+  unfold mapAll
   refine (ElemKernel.Lemmas.getElem_runInPlace k.elemKernel (k.kernelParams params) (AnyBuf.ofTensor xs, ()) .here _
     i).trans ?_
   refine (MapExpr.Lemmas.evalAt_elemKernel k params _ _ _).trans ?_
@@ -35,10 +35,10 @@ theorem getElem_mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin npa
   subst hv
   exact AnyBuf.Lemmas.read_ofTensor xs i
 
-/-- **An entry of `zipK`**: the tree at the two entries, in every model. -/
-theorem getElem_zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs ys : R^[n]) (i : Fin n) :
-    (zipK k params xs ys)[i] = k.eval ![xs[i], ys[i]] params := by
-  unfold zipK
+/-- **An entry of `zipAll`**: the tree at the two entries, in every model. -/
+theorem getElem_zipAll {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs ys : R^[n]) (i : Fin n) :
+    (zipAll k params xs ys)[i] = k.eval ![xs[i], ys[i]] params := by
+  unfold zipAll
   refine (ElemKernel.Lemmas.getElem_runInPlace k.elemKernel (k.kernelParams params)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) .here _ i).trans ?_
   refine (MapExpr.Lemmas.evalAt_elemKernel k params _ _ _).trans ?_
@@ -48,22 +48,22 @@ theorem getElem_zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin npa
   | ⟨0, _⟩ => exact AnyBuf.Lemmas.read_ofTensor xs i
   | ⟨1, _⟩ => exact AnyBuf.Lemmas.read_ofTensor ys i
 
-/-- **`mapK` is the map of `f`** when the tree computes `f` (`IsMap₁`), in every model. -/
-theorem toVector_mapK {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (f : R → R)
-    (hk : IsMap₁ k params f) (xs : R^[n]) : (mapK k params xs).toVector = xs.toVector.map f := by
+/-- **`mapAll` is the map of `f`** when the tree computes `f` (`IsMap₁`), in every model. -/
+theorem toVector_mapAll {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (f : R → R)
+    (hk : IsMap₁ k params f) (xs : R^[n]) : (mapAll k params xs).toVector = xs.toVector.map f := by
   apply Vector.ext
   intro i hi
   rw [Vector.getElem_map, Tensor.Lemmas.getElem_toVector, Tensor.Lemmas.getElem_toVector]
-  exact (getElem_mapK k params xs ⟨i, hi⟩).trans (hk _)
+  exact (getElem_mapAll k params xs ⟨i, hi⟩).trans (hk _)
 
-/-- **`zipK` is the zip of `f`** when the tree computes `f` (`IsMap₂`), in every model. -/
-theorem toVector_zipK {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (f : R → R → R)
+/-- **`zipAll` is the zip of `f`** when the tree computes `f` (`IsMap₂`), in every model. -/
+theorem toVector_zipAll {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (f : R → R → R)
     (hk : IsMap₂ k params f) (xs ys : R^[n]) :
-    (zipK k params xs ys).toVector = Vector.zipWith f xs.toVector ys.toVector := by
+    (zipAll k params xs ys).toVector = Vector.zipWith f xs.toVector ys.toVector := by
   apply Vector.ext
   intro i hi
   rw [Vector.getElem_zipWith, Tensor.Lemmas.getElem_toVector, Tensor.Lemmas.getElem_toVector,
     Tensor.Lemmas.getElem_toVector]
-  exact (getElem_zipK k params xs ys ⟨i, hi⟩).trans (hk _)
+  exact (getElem_zipAll k params xs ys ⟨i, hi⟩).trans (hk _)
 
 end NumLean.KernelLang.Ops.Internal

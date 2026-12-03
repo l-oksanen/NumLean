@@ -10,7 +10,7 @@ public import NumLean.Kernel.Host.Codes
 # `TensorType` of the host
 
 * `Host.tensorTypeAuto F thr : TensorType (Buffer R)`: NumLean's generic `TensorType` (`Internal.instTensorTypeKs`)
-  with `copySlice` by the dispatch `Host.copySliceAuto F thr` (`Host/Ops/Copy.lean`), and its laws;
+  with `copySlice` by the dispatch `Host.copySliceAuto F thr` (`Host/Ops/Update.lean`), and its laws;
 * `Host.tensorTypeAuto32`, `tensorTypeAuto64`: at `Float32`, `Float64`, the compiled members `updN.set.host32`,
   `updN.set.host64` and the floor of the key `copySlice` in the tuning tables of this build (`Host.Tuning.current`; by
   default the measured threshold `Host.Tuning.thresholdsOne .copySlice`, `Host/Tuning.lean`; the dispatch is
@@ -19,7 +19,7 @@ public import NumLean.Kernel.Host.Codes
   attached by `@[csimp]` (`Kernel/Host/CsimpSwaps.lean`; the equality: `Host/CopyAutoLemmas.lean`).
 
 The other methods (`copyGather`, `copySliceSelf`, `swapSliceSelf`) are NumLean's loops. The law of `copySlice` is
-`Host.Lemmas.toVector_copySliceAuto` (`Host/Ops/CopyLemmas.lean`); there are no theorems here.
+`Host.Lemmas.toVector_copySliceAuto` (`Host/Ops/UpdateLemmas.lean`); there are no theorems here.
 -/
 
 @[expose] public section

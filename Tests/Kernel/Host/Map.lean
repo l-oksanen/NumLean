@@ -11,7 +11,7 @@ public import Tests.Util
 /-!
 # The compiled kernels of element-wise maps against the Lean functions
 
-`run`, at `Float32` and `Float64`, bit for bit: `Host.mapK` and `Host.zipK` of trees that use every constructor of
+`run`, at `Float32` and `Float64`, bit for bit: `Host.mapAll` and `Host.zipAll` of trees that use every constructor of
 `MapExpr` (inputs, parameters, literals, `+ - * /`, `neg`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`),
 compiled by `@[kernel_extern]` on constants, against `Vector.map` / `Vector.zipWith` of the Lean function the tree
 computes (`IsMap₁`, `IsMap₂`, proved by `compile_map`), on data with negative entries (`sqrt`, `log` of a negative
@@ -72,15 +72,15 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   for n in [0, 1, 7, 1000] do
     let xs : R^[n] := mk ofFloat n 3
     let ys : R^[n] := mk ofFloat n 8
-    check s!"mapK {prec} {n}" <|
-      (Host.mapK u1 ![p] c1 xs).toVector.toList.map bits == (xs.toVector.map (g1 p)).toList.map bits
-    check s!"zipK {prec} {n}" <|
-      (Host.zipK u2 ![p] c2 xs ys).toVector.toList.map bits ==
+    check s!"mapAll {prec} {n}" <|
+      (Host.mapAll u1 ![p] c1 xs).toVector.toList.map bits == (xs.toVector.map (g1 p)).toList.map bits
+    check s!"zipAll {prec} {n}" <|
+      (Host.zipAll u2 ![p] c2 xs ys).toVector.toList.map bits ==
         (Vector.zipWith (g2 p) xs.toVector ys.toVector).toList.map bits
 
 def run : IO Unit := do
   cases "f64" id Float.toBits t1 t2 t1K.host64 t2K.host64 f1 f2
   cases "f32" Float.toFloat32 (fun x => x.toBits.toUInt64) t1f t2f t1fK.host32 t2fK.host32 f1 f2
-  IO.println "mapK: the compiled kernels of the trees equal the Lean functions bit for bit"
+  IO.println "mapAll: the compiled kernels of the trees equal the Lean functions bit for bit"
 
 end NumLean.Tests.KernelLang.Host.MapK

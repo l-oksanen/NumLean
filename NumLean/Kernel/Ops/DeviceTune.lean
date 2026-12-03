@@ -8,8 +8,8 @@ public import Init.Data.Nat.Basic
 
 The choices that the operations of the kernels make on a device, by the size of a call: the number of work-groups
 of a reduction, the lanes of a row of a matrix-vector product, the tile of a matrix product. A backend reads a
-table of these numbers per device and scalar (NumLeanOpenCL: its tuning files, `Kernel/Tuning.lean` there) and hands
-it to the structures of the kernels (`tensorRingOpsOfKernels tune`, `Cx.tensorRingOpsLanes tune`).
+table of these numbers per device and scalar (NumLeanOpenCL: its tuning files, `Kernel/TuningFiles.lean` there) and hands
+it to the structures of the kernels (`tensorRingOpsByLanes tune`, `Cx.tensorRingOpsLanes tune`).
 
 **Every value is lawful.** The operations are proved for every number of groups, of lanes and every tile; a
 table changes which launch runs (and, for the reductions and the matrix-vector products, the order of the sums:
@@ -19,7 +19,7 @@ like a compiler flag, fixed for a run), never what the laws say. Nothing is prov
   of 4 bytes; `DeviceTune.f64`, `DeviceTune.c64` those for 8-byte scalars (`Float64`, `Complex64`);
   `DeviceTune.f32`, `DeviceTune.c32` are `{}`.
 * The rules that read them are with the operations: `reduceGroups` (`Ring/TensorRingOps.lean`), `Ops.gemvLanesD`
-  (`Ops/Gemv.lean`), `Ops.gemmTileD` (`Ops/Gemm.lean`), `Cx.regBPick`, `Cx.fusedTile`, `Cx.gemmD`
+  (`Ops/Gemv.lean`), `Ops.gemmTileD` (`Ops/Gemm.lean`), `Cx.regBPick`, `Cx.fusedTile`, `Cx.gemmDevice`
   (`Complex/Ops/`).
 -/
 

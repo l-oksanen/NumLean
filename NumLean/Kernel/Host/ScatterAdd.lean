@@ -12,7 +12,7 @@ public import NumLean.Kernel.Ops.ScatterAdd
 
 `TensorScatterAddOps` (`NumLean/Interface/TensorScatter.lean`) promises **the exact result**: on the `Vector`s,
 `Vector.tensorScatterAdd`, whose additions into one destination are in the order of the indices. The compiled
-launch `Ops.scatterAddRed` (`Ops/ScatterAdd.lean`: one work item per destination, its contributions in order) has
+launch `Ops.scatterAdd` (`Ops/ScatterAdd.lean`: one work item per destination, its contributions in order) has
 that result bit for bit, so the dispatch below is **equal** to NumLean's generic instance
 (`Host.Lemmas.scatterAddAuto_eq`, `Host/ScatterAddLemmas.lean`): only the code changes.
 
@@ -51,8 +51,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- **The compiled ordered scatter-add** on the normalised axes `A` of the two layouts (the plan applies, `hA`):
-`Ops.scatterAddRed` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
-(`Env.ofList`). It is `Ops.scatterAddRed` when `A` is `Layout.axes2 srcMap dstMap`
+`Ops.scatterAdd` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
+(`Env.ofList`). It is `Ops.scatterAdd` when `A` is `Layout.axes2 srcMap dstMap`
 (`Host.Ops.Lemmas.scatterRedWith_eq`). -/
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))

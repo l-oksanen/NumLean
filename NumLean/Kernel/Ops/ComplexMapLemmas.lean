@@ -5,7 +5,7 @@ public import NumLean.Kernel.Ops.Internal.ComplexMap
 /-!
 # Element-wise maps of complex tensors: what they compute
 
-The theorems about `cmap`, `czip`, `rgmap` (`Ops/ComplexMap.lean`), in the namespace `Ops.Lemmas`, proved in
+The theorems about `cmap`, `czip`, `gatherRealMap` (`Ops/ComplexMap.lean`), in the namespace `Ops.Lemmas`, proved in
 `Ops/Internal/ComplexMap.lean`:
 
 * `getElem_cmap`, `getElem_czip`: every entry, in every model: inside the range of the destination layout the
@@ -13,7 +13,7 @@ The theorems about `cmap`, `czip`, `rgmap` (`Ops/ComplexMap.lean`), in the names
 * `toVector_cmap`, `toVector_czip`: **exactly `Vector.tensorMap f`, `Vector.tensorZip f`** for a complex scalar that
   computes on pairs (`ComplexPairMapArith`: `Complex64`, `Complex32`) when the tree computes `f`: the laws
   `toVector_tensorMap`, `toVector_tensorZip` of `LawfulComplexTensorKernelOps`;
-* `getElem_rgmap`, `getElem_rgmap_eq`: the entry `t` of the gather of a real tree is the tree at the entry of the
+* `getElem_gatherRealMap`, `getElem_gatherRealMap_eq`: the entry `t` of the gather of a real tree is the tree at the entry of the
   layout at `fromFin t` (on pairs in every model; `f` of the entry when the tree computes `f`).
 -/
 
@@ -68,26 +68,26 @@ theorem toVector_czip [ComplexPairMapArith R K] {nrparam ncparam n m : Nat} (k :
     (czip k rparams cparams xs xmap hx ys ymap).toVector = Vector.tensorZip f xs.toVector xmap hx ys.toVector ymap :=
   Internal.toVector_czip k rparams cparams f hk xs xmap hx ys ymap
 
-/-- **The entry `t` of `rgmap`, in every model**: the real tree on the pair of the entry of the layout at
+/-- **The entry `t` of `gatherRealMap`, in every model**: the real tree on the pair of the entry of the layout at
 `fromFin t`. -/
-theorem getElem_rgmap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
+theorem getElem_gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (t : Fin shape.numel) :
-    (rgmap k rparams cparams xs xmap)[t]
+    (gatherRealMap k rparams cparams xs xmap)[t]
       = k.evalP (fun _ => Cx.toPair (xs[(xmap.eval (IndexType.fromFin (I := FinHTuple shape) t).val).toScalar]'(
           FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) t).isLt)))
           rparams (fun i => Cx.toPair (cparams i)) :=
-  Internal.getElem_rgmap k rparams cparams xs xmap t
+  Internal.getElem_gatherRealMap k rparams cparams xs xmap t
 
-/-- **The entry `t` of `rgmap` is `f` of the entry of the layout at `fromFin t`** for a complex scalar that computes
+/-- **The entry `t` of `gatherRealMap` is `f` of the entry of the layout at `fromFin t`** for a complex scalar that computes
 on pairs, when the tree computes `f`. -/
-theorem getElem_rgmap_eq [ComplexPairMapArith R K] {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
+theorem getElem_gatherRealMap_eq [ComplexPairMapArith R K] {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (f : K → R) (hk : IsRealMap₁ k rparams cparams f)
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (t : Fin shape.numel) :
-    (rgmap k rparams cparams xs xmap)[t]
+    (gatherRealMap k rparams cparams xs xmap)[t]
       = f (xs[(xmap.eval (IndexType.fromFin (I := FinHTuple shape) t).val).toScalar]'(
           FinHTupleMap.Lemmas.eval_toScalar_lt xmap _ (IndexType.fromFin (I := FinHTuple shape) t).isLt)) := by
-  rw [getElem_rgmap, RealMapExpr.Lemmas.evalP_toPair]
+  rw [getElem_gatherRealMap, RealMapExpr.Lemmas.evalP_toPair]
   exact hk _
 
 end NumLean.KernelLang.Ops.Lemmas

@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Kernel.Complex.Internal.LanesGemm
+public import NumLean.Kernel.Complex.Internal.GemmTiled
 
 /-!
 # The batched complex matrix product as a work-group program: what it computes
 
-The theorems about `cgemmTiled conjA conjB ts` (`Complex/Lib/LanesGemm.lean`), in the namespace
-`Cx.Tile.Lemmas`, proved in `Complex/Internal/LanesGemm.lean`, each in every model, for
+The theorems about `cgemmTiled conjA conjB ts` (`Complex/Lib/GemmTiled.lean`), in the namespace
+`Cx.Tile.Lemmas`, proved in `Complex/Internal/GemmTiled.lean`, each in every model, for
 the parameters `(I, J, K, alpha)`, the views `A`, `B` and a grid of `nb x gyn x gxn` groups:
 
 * `evalGroup_tiled`: **what a group stores**: every work item whose entry `(row, col)` is inside the product

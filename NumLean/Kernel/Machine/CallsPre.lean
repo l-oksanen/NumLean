@@ -230,25 +230,25 @@ variable {shared : List Ty}
 
 /-- **Every call that the run of a program performs satisfies its precondition**: in every step, for every work
 item of the group; in the initialiser of a private variable; in the bounds of a loop of the group. -/
-def Prog.CallsPre (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+def Prog.CallsPre (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) :
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.CallsPre lsize gdims params bufs g δ st ∧
-      b.CallsPre lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
-  | _, _, .step s, δ, st => ∀ lid : Fin lsize, s.CallsPre (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+    a.CallsPre groupSize gdims params bufs g δ st ∧
+      b.CallsPre groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
+  | _, _, .step s, δ, st => ∀ lid : Fin groupSize, s.CallsPre (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
   | _, _, .letMut e rest, δ, st =>
-    (∀ lid : Fin lsize, e.CallsPre (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
-    rest.CallsPre lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    (∀ lid : Fin groupSize, e.CallsPre (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.CallsPre groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    lo.CallsPre (uctx gdims params bufs g δ) () ∧ hi.CallsPre (uctx gdims params bufs g δ) () ∧
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
+    lo.CallsPre (uniformCtx gdims params bufs g δ) () ∧ hi.CallsPre (uniformCtx gdims params bufs g δ) () ∧
     ∀ k : Nat, k < (h - l).toNat →
-      body.CallsPre lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.CallsPre groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 /-- The calls of the expressions of the position of a substitution satisfy their preconditions (true of a
 substitution that keeps the position). -/
@@ -266,7 +266,7 @@ of `gdims` groups satisfies its precondition. A kernel that calls no primitive w
 for every launch (`Kernel.Lemmas.callsPre_of_hasPre`). -/
 def Kernel.CallsPre (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
     Prop :=
-  ∀ g < axesSize gdims, k.body.CallsPre k.lsize gdims params bufs g () k.initState
+  ∀ g < axesSize gdims, k.body.CallsPre k.groupSize gdims params bufs g () k.initState
 
 end Kernel
 

@@ -27,7 +27,7 @@ In the namespace `Stores.Lemmas`: `run_cons`, `run_congr`, `independent_of_map_f
 In the namespace `Lemmas`: `getFlat_zero`, `getFlat_const` (the components of constant small arrays).
 
 The lemmas about the state of a work-group (`Prog.Lemmas.eval_seq`, `get_sh_step`, …) are in
-`Run/TensorLemmas.lean`, which this file imports.
+`Run/LaunchLemmas.lean`, which this file imports.
 -/
 
 @[expose] public section
@@ -169,13 +169,13 @@ theorem Bufs.Lemmas.dims_freeze : ∀ {Γ : List Ty} {τ : Ty} (v : Var Γ τ) (
   | _, _, .there v, sh => Bufs.Lemmas.dims_freeze v sh.2
 
 /-- A step keeps the extents of the shared arrays. -/
-theorem Prog.Lemmas.dims_sh_step [ROps R] (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
-    {d : Nat} {Γ : List Ty} (s : Stmt (wsig S shared d) Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) {τ : Ty} (v : Var shared τ) :
-    (Bufs.get v ((Prog.step s).eval lsize gdims params bufs g δ st).sh).dims = (Bufs.get v st.sh).dims := by
-  show (Bufs.get v (List.foldl _ st.sh (List.finRange lsize)).freeze).dims = _
-  rw [Bufs.Lemmas.dims_freeze, Prog.Lemmas.foldl_applyShared (fun lid : Fin lsize =>
-    (Vector.ofFn fun lid : Fin lsize => s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid])[lid])]
+theorem Prog.Lemmas.dims_sh_step [ROps R] (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat)
+    {d : Nat} {Γ : List Ty} (s : Stmt (stepSig S shared d) Γ) (δ : Env R (counters d))
+    (st : GroupState R shared S.outs groupSize Γ) {τ : Ty} (v : Var shared τ) :
+    (Bufs.get v ((Prog.step s).eval groupSize gdims params bufs g δ st).sh).dims = (Bufs.get v st.sh).dims := by
+  show (Bufs.get v (List.foldl _ st.sh (List.finRange groupSize)).freeze).dims = _
+  rw [Bufs.Lemmas.dims_freeze, Prog.Lemmas.foldl_applyShared (fun lid : Fin groupSize =>
+    (Vector.ofFn fun lid : Fin groupSize => s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid])[lid])]
   exact Bufs.Lemmas.dims_applyShared v _ st.sh
 
 theorem Lemmas.getFlat_zero [ROps R] {r : Rank} {s : Shape r} (k : Fin s.numel) :

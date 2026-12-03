@@ -17,7 +17,7 @@ arguments of NumLean's `tensorGer`. Three operations, the same tensor in every m
 
 | operation | for a matrix (`rows = .leaf I`, `cols = .leaf J`) | other shapes | who runs it |
 |---|---|---|---|
-| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place over the two axes of the matrix, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsOfKernels`), the host model |
+| `gerByEntry` | `gerByEntryMat`: one launch of `gerS` in place over the two axes of the matrix, a work item per entry, the column fastest | `gerGathered` | a device (`tensorRingOpsByLanes`), the host model |
 | `gerByRows` | `gerByRowsMat`: one launch in place, a work item per row (`gerRowsMat`) or per column (`gerColsMat`) | `gerGathered` | the compiled host (`Host.Ops.gerByRows`) |
 | `gerGathered` | the two vectors gathered (`Layout.gather`), then one launch of `gerN` over the normalised axes of the layout of `A` | the same | the fallback of both |
 
