@@ -1,11 +1,11 @@
 module
 
 public import NumLean
-public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Util
 public meta import NumLean
 public meta import Tests.Kernel.Util
-public meta import Tests.Kernel.Scatter.TableTheorems
+public meta import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Lib.Examples.Gemv
 public meta import Tests.Kernel.Lib.Examples.Gemv
 

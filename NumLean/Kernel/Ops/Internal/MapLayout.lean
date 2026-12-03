@@ -120,20 +120,20 @@ theorem getElem_zip_dest {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : F
       = k.eval ![xs[j], ys[(⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap
           (IndexType.fromFin (I := FinHTuple shape) i).val (IndexType.fromFin (I := FinHTuple shape) i).isLt⟩ :
             Fin m)]] params := by
-  have hpos := Lemmas.axpy_posX xmap ymap i.val i.isLt
+  have hpos := Layout.Lemmas.posN_ints2_x xmap ymap i.val i.isLt
   rw [hj] at hpos
-  have hposY := Lemmas.axpy_posY xmap ymap i.val i.isLt
+  have hposY := Layout.Lemmas.posN_ints2_y xmap ymap i.val i.isLt
   unfold zip
-  refine (StoreKernel.Lemmas.getElem_runInPlace (k.mapN (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here _ _ j).trans ?_
-  have hd := MapExpr.Lemmas.mapN_destAt k (axpyGrid xmap ymap).dims.length (axpyInts xmap ymap) params
-    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
-  have hv := MapExpr.Lemmas.mapN_valAt k (axpyGrid xmap ymap).dims.length (axpyInts xmap ymap) params
-    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
+  refine (StoreKernel.Lemmas.getElem_runInPlace (k.mapN (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here _ _ j).trans ?_
+  have hd := MapExpr.Lemmas.mapN_destAt k (Layout.grid2 xmap ymap).dims.length (Layout.ints2 xmap ymap) params
+    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
+  have hv := MapExpr.Lemmas.mapN_valAt k (Layout.grid2 xmap ymap).dims.length (Layout.ints2 xmap ymap) params
+    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
   rw [hpos] at hd
-  have key := StoreKernel.Lemmas.evalSeq_dest (k.mapN (axpyGrid xmap ymap).dims.length)
-    (k.layoutParams _ (axpyInts xmap ymap) params) ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ()))
-    (axpyGrid xmap ymap) n
+  have key := StoreKernel.Lemmas.evalSeq_dest (k.mapN (Layout.grid2 xmap ymap).dims.length)
+    (k.layoutParams _ (Layout.ints2 xmap ymap) params) ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ()))
+    (Layout.grid2 xmap ymap) n
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx)) (initFn xs)
     (i := i.val) (s := 0) i.isLt (by rw [MapExpr.Lemmas.mapN_countAt]; omega)
     (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
@@ -143,11 +143,11 @@ theorem getElem_zip_dest {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : F
   funext v
   match v with
   | 0 =>
-    show (AnyBuf.ofTensor xs).view.read (Update.posN (axpyInts xmap ymap) _ (0 * _) _ _) = _
+    show (AnyBuf.ofTensor xs).view.read (Update.posN (Layout.ints2 xmap ymap) _ (0 * _) _ _) = _
     rw [Nat.zero_mul, hpos, AnyBuf.Lemmas.read_ofTensor]
     rfl
   | 1 =>
-    show (AnyBuf.ofTensor ys).view.read (Update.posN (axpyInts xmap ymap) _ (1 * _) _ _) = _
+    show (AnyBuf.ofTensor ys).view.read (Update.posN (Layout.ints2 xmap ymap) _ (1 * _) _ _) = _
     rw [Nat.one_mul, hposY]
     exact AnyBuf.Lemmas.read_ofTensor ys ⟨_, _⟩
 
@@ -158,12 +158,12 @@ theorem getElem_zip_other {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : 
       (xmap.eval (IndexType.fromFin (I := FinHTuple shape) i).val).toScalar ≠ j.val) :
     (zip k params xs xmap hx ys ymap)[j] = xs[j] := by
   unfold zip
-  refine (StoreKernel.Lemmas.getElem_runInPlace (k.mapN (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here _ _ j).trans ?_
-  refine (StoreKernel.Lemmas.evalSeq_untouched (k.mapN (axpyGrid xmap ymap).dims.length)
-    (k.layoutParams _ (axpyInts xmap ymap) params) ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ()))
-    (axpyGrid xmap ymap) n (initFn xs) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin xs j)
-  rw [MapExpr.Lemmas.mapN_destAt, Lemmas.axpy_posX xmap ymap i hi]
+  refine (StoreKernel.Lemmas.getElem_runInPlace (k.mapN (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here _ _ j).trans ?_
+  refine (StoreKernel.Lemmas.evalSeq_untouched (k.mapN (Layout.grid2 xmap ymap).dims.length)
+    (k.layoutParams _ (Layout.ints2 xmap ymap) params) ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ()))
+    (Layout.grid2 xmap ymap) n (initFn xs) j.val fun i s hi _ => ?_).trans (KernelLang.Lemmas.initFn_fin xs j)
+  rw [MapExpr.Lemmas.mapN_destAt, Layout.Lemmas.posN_ints2_x xmap ymap i hi]
   intro h
   exact hno ⟨i, hi⟩ (by exact_mod_cast h)
 

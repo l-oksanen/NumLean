@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.DeviceTune
+public import NumLean.Kernel.Ops.DeviceTune
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
@@ -62,13 +62,13 @@ def gemvInts {an xn : Nat} (amap : Layout (.prod rows cols) h(an)) (xmap : Layou
 /-- The list of the integers of the two layouts has the entries `gemvInts`. (Proof obligation of the launch of
 `gemvNewByLanes`.) -/
 theorem Lemmas.gemvList_ints {an xn : Nat} (amap : Layout (.prod rows cols) h(an)) (xmap : Layout cols h(xn)) :
-    (fun j => (layoutList ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap) (Axes.strides (Layout.axes1 amap) 0) ++
-        layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)).getD j 0)
+    (fun j => (Layout.ints1List ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap) (Axes.strides (Layout.axes1 amap) 0) ++
+        Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)).getD j 0)
       = gemvInts amap xmap := by
   funext j
-  have hlen : (layoutList ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap)
+  have hlen : (Layout.ints1List ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap)
       (Axes.strides (Layout.axes1 amap) 0)).length = 3 * (Layout.dims1 amap).length + 1 := by
-    simp [layoutList, Axes.strides, Layout.dims1]
+    simp [Layout.ints1List, Axes.strides, Layout.dims1]
     omega
   unfold gemvInts
   split
@@ -124,7 +124,7 @@ def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
   let axx := Layout.axes1 xmap
   let dx := axx.map (·.1)
   gemvNewByLanesWith (gemvLanesD rows.numel tune) alpha A amap x xmap da rfl dx rfl
-    (layoutList da (Layout.offZ amap) (Axes.strides axa 0) ++ layoutList dx (Layout.offZ xmap) (Axes.strides axx 0))
+    (Layout.ints1List da (Layout.offZ amap) (Axes.strides axa 0) ++ Layout.ints1List dx (Layout.offZ xmap) (Axes.strides axx 0))
     (Lemmas.gemvList_ints amap xmap)
 
 /-- **`y := alpha A x + beta y` through layouts of any rank**: what NumLean's `tensorGemv` takes. The fresh

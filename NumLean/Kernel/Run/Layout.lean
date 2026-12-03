@@ -108,6 +108,20 @@ def Layout.dims2 {q : Rank} {shape : Shape q} {n m : Nat} (xl : Layout shape h(n
     List Nat :=
   (Layout.axes2 xl yl).map (·.1)
 
+/-- The launch over all the indices of the shape, on the normalised axes of two layouts. -/
+def Layout.grid2 {q : Rank} {shape : Shape q} {n m : Nat} (xl : Layout shape h(n)) (yl : Layout shape h(m)) : Grid :=
+  ⟨shape.numel, (Layout.axes2 xl yl).map (·.1), by
+    rw [Lemmas.axesSize_eq_prod, HTuple.Lemmas.numel_eq_prod]
+    exact (Axes.Lemmas.prod_normOf shape.toList [Layout.strsZ xl, Layout.strsZ yl]).symm⟩
+
+/-- The integers of two layouts on their normalised axes: the layout of `x`, then the layout of `y`, each its
+offset and its strides. What a store kernel that reads at the position of its work item in the first layout and
+stores at its position in the second takes (`updN`, `axpySelfN`). -/
+def Layout.ints2 {q : Rank} {shape : Shape q} {n m : Nat} (xl : Layout shape h(n)) (yl : Layout shape h(m)) :
+    Nat → Int :=
+  fun j => ((Layout.offZ xl :: Axes.strides (Layout.axes2 xl yl) 0) ++
+    (Layout.offZ yl :: Axes.strides (Layout.axes2 xl yl) 1)).getD j 0
+
 /-! ### The strides of a vector and of a matrix -/
 
 /-- The stride of the layout of a vector, as an integer of a kernel: the entry `k` is at
@@ -159,5 +173,43 @@ def Layout.plain {q : Rank} {shape : Shape q} {m : Nat} (l : Layout shape h(m)) 
 in the order of the indices. A walk over the strides (`Layout.rowGo`); nothing is built. -/
 @[inline] def Layout.isRowMajor {r : Rank} {shape : Shape r} {n : Nat} (l : Layout shape h(n)) : Bool :=
   Layout.rowGo shape l.stride 2 != 0
+
+/-! ## The numbers of a launch, computed once
+
+`Layout.grid1 l`, `Layout.ints0 l`, `Layout.grid2 x y`, `Layout.ints2 x y` each normalise the axes of the layouts,
+and a function `Nat → Int` of integers is read once per parameter: a launch over `r` axes that takes its numbers
+from them normalises the axes several times. The run-time bodies of the operations (`Ops/Internal/`, and the
+compiled ones of `Host/`) normalise once and pass the numbers as a grid and a list:
+
+* `Env.ofList l N`: the values of `N` integer parameters from a list, in one pass (`Lemmas.ofList_eq`: it is
+  `Env.ints` of the entries of the list);
+* `Grid.ofAxes`: the grid of a launch over axes that are already normalised;
+* `Layout.ints1List`, `Axes.axesIntsList`: `Layout.ints1` and `Axes.axesInts` as lists.
+
+For a shape of one axis of an extent other than `1` nothing is normalised: the grid and the integers are read from
+the layout (`Layout.Lemmas.one_grid1`, `one_ints0`, `one_grid2`, `one_ints2`, `Run/LayoutLemmas.lean`). -/
+
+/-- The values of `N` integer parameters from a list (`0` beyond its end): `Env.ints` of the entries of the list
+(`Lemmas.ofList_eq`), in one pass. -/
+@[specialize] def Env.ofList {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] :
+    List Int → (N : Nat) → Env R (List.replicate N Ty.int)
+  | _, 0 => ()
+  | l, N + 1 => (l.headD 0, Env.ofList l.tail N)
+
+/-- The grid of a launch over the normalised axes `ax` of a shape: `Layout.grid1`, `Layout.grid2`. -/
+@[specialize] def Grid.ofAxes (numel : Nat) (ax : List (Nat × List Int)) (h : numel = axesSize (ax.map (·.1))) :
+    Grid :=
+  ⟨numel, ax.map (·.1), h⟩
+
+/-- The integers of one layout on the axes `d` (`Axes.layoutInts`, `Layout.ints1`), as a list: the row-major
+strides of the axes, their extents, the offset and the strides of the layout. -/
+@[specialize] def Layout.ints1List (d : List Nat) (off : Int) (strs : List Int) : List Int :=
+  ((List.range d.length).map fun k => ((axisStride d d.length k : Nat) : Int)) ++
+    ((d.map fun e => ((e : Nat) : Int)) ++ off :: strs)
+
+/-- The integers of the axes `d` followed by `tail` (`Axes.axesInts`), as a list. -/
+def Axes.axesIntsList (d : List Nat) (tail : List Int) : List Int :=
+  ((List.range d.length).map fun k => ((axisStride d d.length k : Nat) : Int)) ++
+    ((d.map fun e => ((e : Nat) : Int)) ++ tail)
 
 end NumLean.KernelLang

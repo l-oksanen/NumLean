@@ -104,8 +104,8 @@ what they compute (in every model) and that their launches are independent, `Int
 | `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the host | `Ops/Reduce.lean`, `Ops/Gemv.lean` |
 | `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr`: a block of `tr` rows of a matrix stored by columns per work item; the launch `Gemv.colNew` | the host | `Host/Ops/Gemv.lean` |
 | `Gemm/Tiled` | `gemmTiled ts`: a work-group program with tiles in shared memory | a device | tests, examples |
-| `Gemm/RegB` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNew` |
-| `Gemm/Pipe` | `gemmPipe`: `gemmRegB` with the exact loads, pipelined (two pairs of shared tiles, one barrier per tile) | a device | `Ops.gemmNew` |
+| `Gemm/RegB` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNewByBlocks` |
+| `Gemm/Pipe` | `gemmPipe`: `gemmRegB` with the exact loads, pipelined (two pairs of shared tiles, one barrier per tile) | a device | `Ops.gemmNewByBlocks` |
 | `Gemm/TileC` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/Ops/Gemm.lean` |
 | `Gemm/Entry` | `gemmBatch`, `gemmEntryA`: an entry per work item; the launches `Gemm.entries`, `Gemm.tiledC` | both | `Ops.gemmNewR`, `Host/Ops/Gemm.lean` |
 | `Gemm/TileCP`, `Gemm/Packed` | `gemmPackB tn`, `gemmTileCP tm tn`: `B` packed into panels, the tiles reading them; the launches `Gemm.packB`, `Gemm.tiledCP` (the entries of `Gemm.tiledC`) | the host | `Host/Ops/Gemm.lean` |

@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # Stores: general lemmas

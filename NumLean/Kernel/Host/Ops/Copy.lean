@@ -3,7 +3,7 @@ module
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Lib.Update
-public import NumLean.Kernel.Ops.CopyLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 
 /-!
 # `TensorType` of the host: `copySlice` by the compiled launch
@@ -55,7 +55,7 @@ loop (`Host.Lemmas.copySliceAuto_eq`). -/
     let t := team shape.numel
     if ax.length < 2 && t ≤ 1 then ArrayType.copySlice src srcMap dst dstMap hdst
     else
-      Ops.updateWith .set F 0 src srcMap dst dstMap hdst (Ops.gridD shape.numel ax (axpyGrid srcMap dstMap).n_eq) rfl
+      Ops.updateWith .set F 0 src srcMap dst dstMap hdst (Grid.ofAxes shape.numel ax (Layout.grid2 srcMap dstMap).n_eq) rfl
         ((Layout.offZ srcMap :: Axes.strides ax 0) ++ (Layout.offZ dstMap :: Axes.strides ax 1)) rfl t
 
 end NumLean.KernelLang.Host

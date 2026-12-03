@@ -2,9 +2,8 @@ module
 
 public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Ops.AxpyLemmas
-public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.UpdateLemmas
+public import NumLean.Kernel.Ops.GerLemmas
 
 /-!
 # Operations with compiled launches: they are the operations of `Ops/`
@@ -51,23 +50,22 @@ theorem Lemmas.runElemKernel_congr (k : ElemKernel .real) {p p' : Env R k.sig.pa
   subst hp
   rfl
 
-/-- The launch of `update` on a grid and a list of integers is `Ops.updateRef`. -/
+/-- The launch of `update` on a grid and a list of integers is `Ops.update`. -/
 theorem Lemmas.updateWith_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
+    (g : Grid) (hg : g = Layout.grid2 xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints2 xmap ymap)
     {team : Nat} :
-    updateWith op F c xs xmap ys ymap hymap g hg l hl team = KernelLang.Ops.updateRef op c xs xmap ys ymap hymap := by
+    updateWith op F c xs xmap ys ymap hymap g hg l hl team = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
   subst hg
   refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (KernelLang.Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+    (Update.Lemmas.updN_independent op _ c _ _ _ _ m (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
 /-- The compiled `update` is `Ops.update`. -/
 theorem Lemmas.update_eq (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
     {team : Nat} : update op F c xs xmap ys ymap hymap team = KernelLang.Ops.update op c xs xmap ys ymap hymap := by
-  rw [KernelLang.Ops.Internal.update_eq]
   unfold update
   split
   · split <;> exact Lemmas.updateWith_eq op F c xs _ ys _ _ _ _ _ _
@@ -90,17 +88,17 @@ theorem Lemmas.gatherWith_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Lay
 /-- The compiled `gather` is `Layout.gather`. -/
 theorem Lemmas.gather_eq (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
     gather L xs xmap = Layout.gather xs xmap :=
-  Lemmas.gatherWith_eq L xs xmap _ rfl _ (KernelLang.Ops.Lemmas.layoutList_ints1 xmap)
+  Lemmas.gatherWith_eq L xs xmap _ rfl _ (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- The compiled `scalAll` is `Ops.scalAll`. -/
 theorem Lemmas.scalAll_eq (L : LibCodes R) {m : Nat} (a : R) (y : R^[m]) : scalAll L a y = KernelLang.Ops.scalAll a y :=
   StoreKernel.Lemmas.runInPlaceHost_eq _ _ _ _ _ _ _ _
 
-/-- The launch of `scal` on a grid and a list of integers is `Ops.scalRef`. -/
+/-- The launch of `scal` on a grid and a list of integers is `Ops.scal`. -/
 theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) (g : Grid) (hg : g = Layout.grid1 xmap) (l : List Int)
     (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) :
-    scalWith L a xs xmap hx g hg l hl = KernelLang.Ops.scalRef a xs xmap hx := by
+    scalWith L a xs xmap hx g hg l hl = KernelLang.Ops.scal a xs xmap hx := by
   subst hg
   refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
@@ -110,7 +108,6 @@ theorem Lemmas.scalWith_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap
 /-- The compiled `scal` is `Ops.scal`. -/
 theorem Lemmas.scal_eq (L : LibCodes R) {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n))
     (hx : xmap.Injective) : scal L a xs xmap hx = KernelLang.Ops.scal a xs xmap hx := by
-  rw [KernelLang.Ops.Internal.scal_eq]
   unfold scal
   split
   · split <;> exact Lemmas.scalWith_eq L a xs _ _ _ _ _ _

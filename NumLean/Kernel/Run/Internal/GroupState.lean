@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Run.StoresLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Independent
 public import NumLean.Kernel.IR.EvalLemmas
 
 /-!

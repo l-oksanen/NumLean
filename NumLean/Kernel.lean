@@ -15,11 +15,10 @@ public import NumLean.Kernel.OfFn.Internal.Meta
 public import NumLean.Kernel.OfFn.Internal.Rules
 public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Kernel.Ops
+public import NumLean.Kernel.Relation
 public import NumLean.Kernel.Ring
 public import NumLean.Kernel.Run
-public import NumLean.Kernel.Scatter
-public import NumLean.Kernel.Tuning
-public import NumLean.Kernel.DeviceTune
+public import NumLean.Kernel.TuningFiles
 
 /-!
 # Kernel: expressions and programs that a backend runs as one kernel
@@ -40,7 +39,7 @@ take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kerne
 * `Kernel/Lib/`: functions to call from kernels (`Prim`, `LinAlg`, `UInt`, `IVec`) and kernels with their proofs,
   by family (updates, gathers and scatters, the reductions of `Lib/Reduce/`, the matrix products of `Lib/Gemm/`,
   the kernel of an element-wise map): the table is in `Kernel/Lib.lean`;
-* `Kernel/Scatter/`: writes through index maps: relations with their transpose and access patterns (for
+* `Kernel/Relation/`: writes through index maps: relations with their transpose and access patterns (for
   NumLeanAD);
 * `Kernel/Ops/`: the operations of `TensorRingOps` on tensors read through layouts of any rank, each a launch
   (or a few) of a kernel of `Lib/`, with its equality with NumLean's operation over the reals; the ordered

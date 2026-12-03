@@ -1,12 +1,12 @@
 module
 
-public import NumLean.Kernel.DeviceTune
+public import NumLean.Kernel.Ops.DeviceTune
 public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
 public import NumLean.Kernel.Complex.Lib.LanesGemm
 public import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Complex.Repr
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # The batched complex matrix product through NumLean's layouts, by tiles

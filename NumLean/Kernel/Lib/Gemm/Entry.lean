@@ -6,7 +6,7 @@ public import NumLean.Kernel.Lib.Gemm.TileCLemmas
 public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Notation.Kernel
 public import NumLean.Kernel.Run.ElemKernel
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # The matrix product entry by entry, and the launches on flat matrices

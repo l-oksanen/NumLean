@@ -5,7 +5,7 @@ public import NumLean.Kernel.Complex.Internal.Products
 public import NumLean.Kernel.Complex.Ops.Lanes
 public import NumLean.Kernel.Ops.Internal.Gemv
 public import NumLean.Kernel.Ring.Internal.Reduce
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # Complex reductions and the matrix-vector product by lanes: what the operations compute

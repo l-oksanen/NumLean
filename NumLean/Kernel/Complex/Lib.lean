@@ -30,7 +30,7 @@ Each is the arithmetic of `Complex/Pair.lean` on the pairs, with nothing fused: 
 complex scalars in the same order.
 
 Parameters: `a : real[2]`, then the offset and the `r` strides of `x`, then the offset and the `r` strides of `y`
-(the integer parameters of the real `updN`, so `Ops.axpyInts` gives them). Buffers: `y` (flat), then `x`.
+(the integer parameters of the real `updN`, so `Layout.ints2` gives them). Buffers: `y` (flat), then `x`.
 
 `cgerS`: **the rank-one update of a complex matrix**, `A[ao + i ar + j ac] += (alpha * x[xo + i xs]) * y[yo + j ys]`,
 a work item per entry on a launch over the two axes of the matrix (the indices of the work item are its own,

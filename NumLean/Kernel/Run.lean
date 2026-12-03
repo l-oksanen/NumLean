@@ -7,12 +7,16 @@ public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
 public import NumLean.Kernel.Run.InPlace
 public import NumLean.Kernel.Run.InPlaceLemmas
+public import NumLean.Kernel.Run.Independent
+public import NumLean.Kernel.Run.IndependentLemmas
 public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.Layout
 public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.Internal.Stores
+public import NumLean.Kernel.Run.Launch
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.Semantics
@@ -23,8 +27,6 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.Tensor
-public import NumLean.Kernel.Run.TensorLemmas
 
 /-!
 # Run: a kernel on tensors

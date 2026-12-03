@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Tuning
+public import NumLean.Kernel.TuningFiles
 
 /-!
 # Tuning: the table that chooses between the generic loops and the compiled kernels

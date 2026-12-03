@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.Compiled.CodeLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # Launches of compiled code into a fresh output that the launch stores entirely

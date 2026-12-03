@@ -5,7 +5,7 @@ public import NumLean.Kernel.Complex.Lib.Lanes
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Run.Layout
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # Complex reductions and the matrix-vector product through NumLean's layouts, in parallel

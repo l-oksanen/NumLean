@@ -98,11 +98,11 @@ from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) othe
   else
     let ax := Layout.axes2 xmap ymap
     let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-    match F (Ops.axpyGrid xmap ymap).dims.length with
+    match F (Layout.grid2 xmap ymap).dims.length with
     | some c =>
-      (t.mapN (Ops.axpyGrid xmap ymap).dims.length).runInPlaceHost c
+      (t.mapN (Layout.grid2 xmap ymap).dims.length).runInPlaceHost c
         (t.layoutParams _ (fun j => l.getD j 0) params)
-        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Ops.axpyGrid xmap ymap) .here
+        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Ops.Lemmas.zip_posX_inj xmap ymap hx))
         (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n) (team shape.numel)
     | none => TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap

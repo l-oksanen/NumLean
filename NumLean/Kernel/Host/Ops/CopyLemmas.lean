@@ -44,7 +44,6 @@ theorem Lemmas.copySliceAuto_eq (F : Family (fun r => (updN .set r).toKernel) R)
     · let _ : KernelOps R := instKernelOpsDefault
       apply Tensor.Lemmas.toVector_injective
       refine (congrArg Tensor.toVector (Ops.Lemmas.updateWith_eq .set F 0 src srcMap dst dstMap hdst _ _ _ _)).trans ?_
-      rw [← KernelLang.Ops.Internal.update_eq]
       refine (KernelLang.Ops.Lemmas.toVector_copySliceR src srcMap dst dstMap hdst).trans ?_
       exact (Tensor.Lemmas.toVector_ofVector _).symm
 

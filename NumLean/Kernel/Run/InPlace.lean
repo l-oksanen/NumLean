@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Independent
 
 /-!
 # Proving that a launch may store into a buffer it reads, step by step

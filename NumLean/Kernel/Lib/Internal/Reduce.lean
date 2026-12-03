@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Lib.Reduce
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 
 /-!

@@ -8,7 +8,7 @@ public import NumLean.Kernel.Lib.GemmLemmas
 public import NumLean.Kernel.Complex.Ops.LanesGemm
 public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Run.ElemKernelLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The batched complex matrix product by tiles: it is the launch of `cgemmK`

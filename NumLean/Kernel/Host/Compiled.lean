@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Host.TestLemmas
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 public import NumLean.Storage.Uninit
 
 /-!

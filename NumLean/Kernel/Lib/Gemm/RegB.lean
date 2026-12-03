@@ -24,7 +24,7 @@ multiply-add (`fma`, `Lib/Prim.lean`). Besides:
 * **aligned loads** (`al = true`): the vector of `v` consecutive entries of a row of `A` (of `B`) is one vector
   load when it is inside the matrix, and zero otherwise, with no element-by-element path. That is the value of the
   loads of `al = false` when `K` and `J` are multiples of `v` (then a vector starts at a multiple of `v` and is
-  inside the matrix entirely or not at all), and the launch is only made then (`Ops.gemmNew`). The element-by-element
+  inside the matrix entirely or not at all), and the launch is only made then (`Ops.gemmNewByBlocks`). The element-by-element
   path of the loads costs a third of the speed of the product on the RTX 5070 Ti even where it is never taken (it
   is code, registers and branches the device compiler cannot drop: 20.2 against 28.3 TFLOP/s at `4096³` in
   `Float32`). The test of the vector is the one of `al = false` (`k0 + (v - 1) < K`), which NumLean's analysis of

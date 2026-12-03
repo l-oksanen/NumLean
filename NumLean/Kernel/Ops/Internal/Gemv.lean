@@ -8,10 +8,10 @@ public import NumLean.Kernel.Lib.Reduce.RealLemmas
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.Internal.Reduce
-public import NumLean.Kernel.Ops.ScatterLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!

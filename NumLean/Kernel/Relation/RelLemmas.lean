@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Scatter.Internal.Relation
+public import NumLean.Kernel.Relation.Internal.Rel
 public import NumLean.Kernel.IR.EvalLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.IR.MatrixLemmas

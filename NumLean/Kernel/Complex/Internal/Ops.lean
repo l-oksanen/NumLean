@@ -64,31 +64,31 @@ theorem getElem_cupdFlat_dest (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)
             (if op.usesX then (AnyBuf.ofTensorArr P).view.read
                 (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int)
               else 0)) c := by
-  have hd := Cx.Internal.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
-    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) i 0
-  have hv := Cx.Internal.cupdN_valAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
-    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) i 0
-  rw [axpy_posY xmap ymap i hi, hj] at hd
-  rw [axpy_posY xmap ymap i hi, axpy_posX xmap ymap i hi, hj, readPair_ofTensor] at hv
+  have hd := Cx.Internal.cupdN_destAt op (Layout.grid2 xmap ymap).dims.length a (Layout.ints2 xmap ymap)
+    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (Layout.grid2 xmap ymap) i 0
+  have hv := Cx.Internal.cupdN_valAt op (Layout.grid2 xmap ymap).dims.length a (Layout.ints2 xmap ymap)
+    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (Layout.grid2 xmap ymap) i 0
+  rw [Layout.Lemmas.posN_ints2_y xmap ymap i hi, hj] at hd
+  rw [Layout.Lemmas.posN_ints2_y xmap ymap i hi, Layout.Lemmas.posN_ints2_x xmap ymap i hi, hj, readPair_ofTensor] at hv
   unfold cupdFlat
-  refine (StoreKernel.Lemmas.getElem_runInPlace (cupdN op (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap) .here _ _
+  refine (StoreKernel.Lemmas.getElem_runInPlace (cupdN op (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (Layout.grid2 xmap ymap) .here _ _
     ⟨2 * j.val + c.val, show 2 * j.val + c.val < m * 2 by have := j.isLt; have := c.isLt; omega⟩).trans ?_
   have hin : Stores.InB (m * 2) (((Ty.vec 2).outWidth : Int) *
-      (cupdN op (axpyGrid xmap ymap).dims.length).destAt (a, Env.ints (axpyInts xmap ymap) _)
-        ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ())) (axpyGrid xmap ymap) i 0 + (c.val : Int)) := by
+      (cupdN op (Layout.grid2 xmap ymap).dims.length).destAt (a, Env.ints (Layout.ints2 xmap ymap) _)
+        ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ())) (Layout.grid2 xmap ymap) i 0 + (c.val : Int)) := by
     rw [hd]
     have := j.isLt
     have := c.isLt
     constructor <;> simp [Ty.outWidth] <;> omega
-  have key := StoreKernel.Lemmas.evalSeq_destW (cupdN op (axpyGrid xmap ymap).dims.length)
-    (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
-    (axpyGrid xmap ymap) (m * 2)
-    (Cx.Internal.cupdN_independent op _ a _ _ _ (axpyGrid xmap ymap) (m * 2) (axpy_posY_inj xmap ymap hymap))
+  have key := StoreKernel.Lemmas.evalSeq_destW (cupdN op (Layout.grid2 xmap ymap).dims.length)
+    (a, Env.ints (Layout.ints2 xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
+    (Layout.grid2 xmap ymap) (m * 2)
+    (Cx.Internal.cupdN_independent op _ a _ _ _ (Layout.grid2 xmap ymap) (m * 2) (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (initFn ys) (i := i) (s := 0) (c := c.val) hi Nat.one_pos c.isLt hin
   have e : ((((Ty.vec 2).outWidth : Int) *
-      (cupdN op (axpyGrid xmap ymap).dims.length).destAt (a, Env.ints (axpyInts xmap ymap) _)
-        ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ())) (axpyGrid xmap ymap) i 0
+      (cupdN op (Layout.grid2 xmap ymap).dims.length).destAt (a, Env.ints (Layout.ints2 xmap ymap) _)
+        ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ())) (Layout.grid2 xmap ymap) i 0
           + (c.val : Int)).toNat) = 2 * j.val + c.val := by
     rw [hd]
     simp [Ty.outWidth]
@@ -106,16 +106,16 @@ theorem getElem_cupdFlat_other (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2
     (cupdFlat op a P xmap ys ymap hymap)[(⟨2 * j.val + c.val, by have := j.isLt; omega⟩ : Fin (m * 2))]
       = ys[(⟨2 * j.val + c.val, by have := j.isLt; omega⟩ : Fin (m * 2))] := by
   unfold cupdFlat
-  refine (StoreKernel.Lemmas.getElem_runInPlace (cupdN op (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (axpyGrid xmap ymap) .here _ _
+  refine (StoreKernel.Lemmas.getElem_runInPlace (cupdN op (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (Layout.grid2 xmap ymap) .here _ _
     ⟨2 * j.val + c.val, show 2 * j.val + c.val < m * 2 by have := j.isLt; have := c.isLt; omega⟩).trans ?_
-  refine (StoreKernel.Lemmas.evalSeq_untouchedW (cupdN op (axpyGrid xmap ymap).dims.length)
-    (a, Env.ints (axpyInts xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
-    (axpyGrid xmap ymap) (m * 2) (initFn ys) (2 * j.val + c.val) fun g s c' hg _ hc' => ?_).trans
+  refine (StoreKernel.Lemmas.evalSeq_untouchedW (cupdN op (Layout.grid2 xmap ymap).dims.length)
+    (a, Env.ints (Layout.ints2 xmap ymap) _) ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensorArr P).view, ()))
+    (Layout.grid2 xmap ymap) (m * 2) (initFn ys) (2 * j.val + c.val) fun g s c' hg _ hc' => ?_).trans
       (Lemmas.initFn_fin ys ⟨2 * j.val + c.val, by have := j.isLt; have := c.isLt; omega⟩)
-  have hd := Cx.Internal.cupdN_destAt op (axpyGrid xmap ymap).dims.length a (axpyInts xmap ymap)
-    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (axpyGrid xmap ymap) g s
-  rw [axpy_posY xmap ymap g hg] at hd
+  have hd := Cx.Internal.cupdN_destAt op (Layout.grid2 xmap ymap).dims.length a (Layout.ints2 xmap ymap)
+    (AnyBuf.ofTensor ys).view (AnyBuf.ofTensorArr P).view (Layout.grid2 xmap ymap) g s
+  rw [Layout.Lemmas.posN_ints2_y xmap ymap g hg] at hd
   rw [hd]
   intro he
   have hc : c.val < 2 := c.isLt

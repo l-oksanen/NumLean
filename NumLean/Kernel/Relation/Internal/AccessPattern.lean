@@ -1,7 +1,7 @@
 module
 
-public import NumLean.Kernel.Scatter.AccessPattern
-public import NumLean.Kernel.Scatter.RelationLemmas
+public import NumLean.Kernel.Relation.AccessPattern
+public import NumLean.Kernel.Relation.RelLemmas
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.SubstLemmas
 

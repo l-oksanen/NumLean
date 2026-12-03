@@ -14,11 +14,11 @@ public meta import Tests.Kernel.Util
 tables by the kernel object needs the same object at every launch. Every launch takes it as its optional last
 argument `K`: `X.built` for a constant, `X.built r` for a member of a family (from a table).
 
-* `axpyBuilt`: `Ops.axpyRef` with `StoreKernel.runInPlace (K := updN.built .axpy _)`; `axpyBuilt_eq`: it is
-  `Ops.axpyRef` by `rfl`, and `getElem_axpyBuilt_dest`: the theorem about `runInPlace` applies for every object
+* `axpyBuilt`: `Ops.axpy` with `StoreKernel.runInPlace (K := updN.built .axpy _)`; `axpyBuilt_eq`: it is
+  `Ops.axpy` by `rfl`, and `getElem_axpyBuilt_dest`: the theorem about `runInPlace` applies for every object
   `K`, with the same placeholders;
-* `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNewRef`: a constant
-  per-element kernel (`gemmBatch.built`); `Ops.updateWith`: the family `updN` in place (`Ops.scatterR`, …);
+* `scalBuilt`, `gatherBuilt`: a constant store kernel, a family of per-element kernels; `Ops.gemmNew`: a constant
+  per-element kernel (`gemmBatch.built`); `Ops.Internal.updateWith`: the family `updN` in place (`Ops.scatterR`, …);
 * on the IR: the launches build no kernel (no `toKernel`, no constructor of `Kernel`), and neither does the
   launch itself (`StoreKernel.runInPlace`); a launch without the object builds the kernel where it is called, the
   default argument `k.toKernel` (`axpyPlain`);
@@ -39,37 +39,37 @@ section Generic
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R] {q : Rank} {shape : Shape q}
 
-/-- `Ops.axpyRef`, launched with the kernel object of the table. -/
+/-- `Ops.axpy`, launched with the kernel object of the table. -/
 @[noinline] def axpyBuilt {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
-  (updN .axpy (axpyGrid xmap ymap).dims.length).runInPlace (K := updN.built .axpy (axpyGrid xmap ymap).dims.length)
-    (a, Env.ints (axpyInts xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
-    (Update.Lemmas.updN_independent .axpy _ a _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+  (updN .axpy (Layout.grid2 xmap ymap).dims.length).runInPlace (K := updN.built .axpy (Layout.grid2 xmap ymap).dims.length)
+    (a, Env.ints (Layout.ints2 xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (Layout.grid2 xmap ymap) .here
+    (Update.Lemmas.updN_independent .axpy _ a _ _ _ _ m (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace .axpy _ a _ _ _ _ m)
 
 /-- The same launch without the object: the kernel is built by the launch. -/
 @[noinline] def axpyPlain {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
-  (updN .axpy (axpyGrid xmap ymap).dims.length).runInPlace (a, Env.ints (axpyInts xmap ymap) _)
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here
-    (Update.Lemmas.updN_independent .axpy _ a _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+  (updN .axpy (Layout.grid2 xmap ymap).dims.length).runInPlace (a, Env.ints (Layout.ints2 xmap ymap) _)
+    (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (Layout.grid2 xmap ymap) .here
+    (Update.Lemmas.updN_independent .axpy _ a _ _ _ _ m (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (Update.Lemmas.updN_inPlace .axpy _ a _ _ _ _ m)
 
 /-- **The launch with the kernel object is the launch**, by definition. -/
 theorem axpyBuilt_eq {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    axpyBuilt a xs xmap ys ymap hymap = axpyRef a xs xmap ys ymap hymap := rfl
+    axpyBuilt a xs xmap ys ymap hymap = axpy a xs xmap ys ymap hymap := rfl
 
-/-- **The entry at the position of a work item**, proved as for `Ops.axpyRef` (`Ops/Internal/Axpy.lean`): the
+/-- **The entry at the position of a work item**, proved as for `Ops.axpy` (`Ops/Internal/Axpy.lean`): the
 theorem about `StoreKernel.runInPlace` holds for every kernel object, with placeholders for the two proofs. -/
 theorem getElem_axpyBuilt_dest {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (j : Fin m) :
     (axpyBuilt a xs xmap ys ymap hymap)[j]
-      = (updN .axpy (axpyGrid xmap ymap).dims.length).evalSeq (a, Env.ints (axpyInts xmap ymap) _)
-          ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ())) (axpyGrid xmap ymap) m (initFn ys) j.val := by
+      = (updN .axpy (Layout.grid2 xmap ymap).dims.length).evalSeq (a, Env.ints (Layout.ints2 xmap ymap) _)
+          ((AnyBuf.ofTensor ys).view, ((AnyBuf.ofTensor xs).view, ())) (Layout.grid2 xmap ymap) m (initFn ys) j.val := by
   unfold axpyBuilt
-  exact StoreKernel.Lemmas.getElem_runInPlace (updN .axpy (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (axpyGrid xmap ymap) .here _ _ j
+  exact StoreKernel.Lemmas.getElem_runInPlace (updN .axpy (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) (Layout.grid2 xmap ymap) .here _ _ j
 
 /-- A constant store kernel in place, with its kernel object: `y := a y`. -/
 @[noinline] def scalBuilt {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
@@ -109,15 +109,15 @@ run_meta do
   -- a store kernel into a fresh output
   assertIRHas ``scatterBuilt ["updN.built", "runNew"] (family := true)
   assertIRLacks ``scatterBuilt built (family := true)
-  -- per-element kernels: a family (`Layout.gather`) and a constant (`gemmBatch` in `Ops.gemmNewRef`), into fresh
+  -- per-element kernels: a family (`Layout.gather`) and a constant (`gemmBatch` in `Ops.gemmNew`), into fresh
   -- outputs
   assertIRHas (``Layout.gather ++ `_redArg) ["gatherN.built", "runNew"]
   assertIRLacks (``Layout.gather ++ `_redArg) (built ++ ["ofFn", "replicate"])
-  assertIRHas (``Ops.gemmNewRef ++ `_redArg) ["gemmBatch.built", "runNew"]
-  assertIRLacks (``Ops.gemmNewRef ++ `_redArg) (built ++ ["ofFn", "replicate"])
+  assertIRHas (``Ops.gemmNew ++ `_redArg) ["gemmBatch.built", "runNew"]
+  assertIRLacks (``Ops.gemmNew ++ `_redArg) (built ++ ["ofFn", "replicate"])
   -- a family of store kernels in place, the one launch of every update (`Ops.scatterR` is `Ops.update`)
-  assertIRHas (``Ops.updateWith ++ `_redArg) ["updN.built"]
-  assertIRLacks (``Ops.updateWith ++ `_redArg) built
+  assertIRHas (``Ops.Internal.updateWith ++ `_redArg) ["updN.built"]
+  assertIRLacks (``Ops.Internal.updateWith ++ `_redArg) built
   assertIRLacks (``Ops.scatterR ++ `_redArg) built
   -- the kernel of a member of a family is read from a table, a closed constant computed once: the cached form
   -- reads it and builds nothing (`Run/Cached.lean`)

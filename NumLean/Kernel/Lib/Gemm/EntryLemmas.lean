@@ -20,7 +20,7 @@ The theorems about the kernels and the launches of `Lib/Gemm/Entry.lean`, proved
   `ElemKernel.Lemmas.independent_toKernel` is the proof, which the launch takes by itself;
 * **`Gemm.Lemmas.getElem_tiledC`**: in every model, for `0 < tm ≤ I` and `0 < tn ≤ J`, the entry of
   `Gemm.tiledC tm tn I J K alpha A B` at `i * J + j` is `alpha * Update.fmaSum (A[i K + k]) (B[k J + j]) K`: the
-  fold of `gemmBatch` (`Ops.Lemmas.getElem_gemmNew`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`).
+  fold of `gemmBatch` (`Ops.Lemmas.getElem_gemmNewByBlocks`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`).
 -/
 
 @[expose] public section

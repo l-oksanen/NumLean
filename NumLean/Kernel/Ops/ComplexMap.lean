@@ -67,7 +67,7 @@ launch of `ComplexMapExpr.cmapN k` over the normalised axes of the two layouts. 
     Tensor R (Fin (n * 2)) :=
   let ax := Layout.axes2 xmap ymap
   let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-  let g := axpyGrid xmap ymap
+  let g := Layout.grid2 xmap ymap
   (k.cmapN g.dims.length).runInPlace (k.layoutParams _ (fun j => l.getD j 0) rparams cparams)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) g .here
     (ComplexMapExpr.Lemmas.cmapN_independent k _ _ rparams cparams _ _ (n * 2) (Lemmas.zip_posX_inj xmap ymap hx))

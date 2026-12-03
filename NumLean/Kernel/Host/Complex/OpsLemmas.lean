@@ -61,7 +61,7 @@ theorem Cx.Lemmas.gatherWith_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTens
 /-- The compiled `Cx.gather` is `Cx.gather`. -/
 theorem Cx.Lemmas.gather_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
     (xmap : Layout shape h(n)) : Cx.gather L P xmap = KernelLang.Cx.gather P xmap :=
-  Cx.Lemmas.gatherWith_eq L P xmap _ rfl _ (Ops.Lemmas.layoutList_ints1 xmap)
+  Cx.Lemmas.gatherWith_eq L P xmap _ rfl _ (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- **The row-major buffer of an operand is its gathered tensor**: a plain layout that covers its storage selects
 the entry `e` at the position `e`, so the operand is the tensor that the gather computes. -/
@@ -150,12 +150,12 @@ theorem Lemmas.cupdRun_eq (L : CxCodes R) (op : Cx.Op) (r : Nat) (a : SmallTenso
 /-- The launch of `cupdFlat` on a grid and a list of integers is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2)))
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = Layout.grid2 xmap ymap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints2 xmap ymap) :
     cupdWith L op a P xmap ys ymap hymap g hg l hl = KernelLang.Ops.cupdFlat op a P xmap ys ymap hymap := by
   subst hg
-  exact Lemmas.cupdRun_eq L op (axpyGrid xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
-    (axpyGrid xmap ymap) _ _ _ _
+  exact Lemmas.cupdRun_eq L op (Layout.grid2 xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
+    (Layout.grid2 xmap ymap) _ _ _ _
 
 /-- The compiled `cupdFlat` is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdFlat_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))

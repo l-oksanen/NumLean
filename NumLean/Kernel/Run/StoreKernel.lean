@@ -4,7 +4,7 @@ public import NumLean.Kernel.IR.ElemKernel
 public import NumLean.Kernel.IR.Index
 public import NumLean.Kernel.IR.Subst
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # Store kernels: work items that store to computed locations

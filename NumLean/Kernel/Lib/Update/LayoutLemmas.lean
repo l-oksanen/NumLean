@@ -185,4 +185,82 @@ theorem Update.Lemmas.gerN_inPlace (r : Nat) (alpha : R) (f : Nat → Int) (A u 
     (m : Nat) : (gerN r).InPlace (R := R) (alpha, Env.ints f (r + 2)) (A, (u, (v, ()))) n m 0 :=
   Update.Internal.gerN_inPlace r alpha f A u v n m
 
+/-! ### The positions of a work item in two layouts
+
+With the integers of two layouts (`Layout.ints2`, `Layout.grid2`): the entries the layouts send the index
+`fromFin i` to, the independence of a launch that stores through an injective second layout, and that a launch
+through two disjoint layouts into one buffer loads nothing it stores. -/
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- The normalised strides are as many as the normalised axes. (For `Layout.Lemmas.posN_ints2_x`, `Layout.Lemmas.posN_ints2_y`.) -/
+theorem Layout.Lemmas.ints2_length_strides {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (l : Nat) :
+    (Axes.strides (Layout.axes2 xmap ymap) l).length = (Layout.grid2 xmap ymap).dims.length := by
+  simp [Axes.strides, Layout.grid2]
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- The position the kernel computes in the layout of `x`: the entry of the index `fromFin i`. -/
+theorem Layout.Lemmas.posN_ints2_x {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (i : Nat) (hi : i < shape.numel) :
+    Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length 0 (Layout.grid2 xmap ymap) i
+      = (((xmap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int) := by
+  rw [← Axes.Lemmas.layout_pos_fromFin]
+  have h := Update.Lemmas.posN_getD [] (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1) (Layout.offZ xmap)
+    (Axes.strides (Layout.axes2 xmap ymap) 0) (Layout.grid2 xmap ymap) (Layout.Lemmas.ints2_length_strides xmap ymap 0) i
+  have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 0 (by simp)
+    (Axes.Lemmas.length_strsZ xmap) i (by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi)
+  exact h.trans (congrArg (Layout.offZ xmap + ·) hd)
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- The position the kernel computes in the layout of `y`: the entry of the index `fromFin i`. (For
+`Layout.Lemmas.posN_ints2_y_inj`.) -/
+theorem Layout.Lemmas.posN_ints2_y {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (i : Nat) (hi : i < shape.numel) :
+    Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length ((Layout.grid2 xmap ymap).dims.length + 1) (Layout.grid2 xmap ymap) i
+      = (((ymap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val).toScalar : Nat) : Int) := by
+  rw [← Axes.Lemmas.layout_pos_fromFin]
+  have h := Update.Lemmas.posN_getD (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) [] (Layout.offZ ymap)
+    (Axes.strides (Layout.axes2 xmap ymap) 1) (Layout.grid2 xmap ymap) (Layout.Lemmas.ints2_length_strides xmap ymap 1) i
+  rw [List.append_nil] at h
+  have e : (Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0).length = (Layout.grid2 xmap ymap).dims.length + 1 := by
+    rw [List.length_cons, Layout.Lemmas.ints2_length_strides]
+  rw [e] at h
+  have hd := Axes.Lemmas.dot_normOf shape.toList [Layout.strsZ xmap, Layout.strsZ ymap] 1 (by simp)
+    (Axes.Lemmas.length_strsZ ymap) i (by rw [← HTuple.Lemmas.numel_eq_prod]; exact hi)
+  exact h.trans (congrArg (Layout.offZ ymap + ·) hd)
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- An injective layout sends different work items to different positions: the hypothesis of the independence of
+the launch of `update` (and of `axpySelf`). -/
+theorem Layout.Lemmas.posN_ints2_y_inj {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
+    ∀ i i' : Nat, i < (Layout.grid2 xmap ymap).n → i' < (Layout.grid2 xmap ymap).n →
+      Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length ((Layout.grid2 xmap ymap).dims.length + 1) (Layout.grid2 xmap ymap) i
+        = Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length ((Layout.grid2 xmap ymap).dims.length + 1) (Layout.grid2 xmap ymap) i' →
+      i = i' := by
+  intro i i' hi hi' he
+  rw [Layout.Lemmas.posN_ints2_y xmap ymap i hi, Layout.Lemmas.posN_ints2_y xmap ymap i' hi'] at he
+  have key : ymap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩)
+      = ymap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i', hi'⟩) := by
+    unfold FinHTupleMap.evalFin
+    congr 1
+    apply HTuple.Lemmas.toScalar_injective
+    exact_mod_cast he
+  have := congrArg (fun t : FinHTuple shape => (IndexType.toFin t).val) (hymap key)
+  simpa using this
+
+omit [ROps R] [SmallTensorOps R Rt] in
+/-- Disjoint layouts: no position of a work item in the source layout is a position of a work item in the
+destination layout. (The hypothesis of `Update.Lemmas.axpySelfN_inPlace`, for `axpySelf`.) -/
+theorem Layout.Lemmas.posN_ints2_disj {q : Rank} {shape : Shape q} {n : Nat} (srcMap dstMap : Layout shape h(n))
+    (h : Disjoint srcMap.range dstMap.range) :
+    ∀ i i' : Nat, i < (Layout.grid2 srcMap dstMap).n → i' < (Layout.grid2 srcMap dstMap).n →
+      Update.posN (Layout.ints2 srcMap dstMap) (Layout.grid2 srcMap dstMap).dims.length 0 (Layout.grid2 srcMap dstMap) i
+        ≠ Update.posN (Layout.ints2 srcMap dstMap) (Layout.grid2 srcMap dstMap).dims.length
+            ((Layout.grid2 srcMap dstMap).dims.length + 1) (Layout.grid2 srcMap dstMap) i' := by
+  intro i i' hi hi' he
+  rw [Layout.Lemmas.posN_ints2_x srcMap dstMap i hi, Layout.Lemmas.posN_ints2_y srcMap dstMap i' hi'] at he
+  have key : srcMap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩).val
+      = dstMap.eval (IndexType.fromFin (I := FinHTuple shape) ⟨i', hi'⟩).val := by
+    apply HTuple.Lemmas.toScalar_injective
+    exact_mod_cast he
+  exact Set.disjoint_left.mp h ⟨IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩, rfl⟩
+    ⟨IndexType.fromFin (I := FinHTuple shape) ⟨i', hi'⟩, key.symm⟩
+
 end NumLean.KernelLang

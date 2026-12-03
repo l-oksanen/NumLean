@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Lib.RealAction
 public import NumLean.Kernel.Lib.UpdateLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The kernels of the real action on `Complex64` tensors: what a work item stores, independence, in place

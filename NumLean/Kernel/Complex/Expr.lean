@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.Complex.Pair
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 public import NumLean.Kernel.IR.Matrix
 
 /-!

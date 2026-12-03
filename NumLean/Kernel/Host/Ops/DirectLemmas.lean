@@ -137,7 +137,7 @@ theorem sumByChunksDirect_eq [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]
     · rfl
     · next e xmap he =>
       unfold sumByChunks
-      rw [KernelLang.Ops.Lemmas.one_axes1 xmap he, sumByChunksAxes_one, Direct.sumLeaf_eq]
+      rw [Layout.Lemmas.one_axes1 xmap he, sumByChunksAxes_one, Direct.sumLeaf_eq]
       rfl
   · rfl
 
@@ -162,7 +162,7 @@ theorem dotByChunksDirect_eq [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[
     · rfl
     · next e xmap ymap he =>
       unfold dotByChunks
-      rw [show Layout.axes2 xmap ymap = Layout.axes2 xmap ymap from rfl, KernelLang.Ops.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
+      rw [show Layout.axes2 xmap ymap = Layout.axes2 xmap ymap from rfl, Layout.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
         Direct.dotLeaf_eq]
       rfl
   · rfl

@@ -1,7 +1,7 @@
 module
 
 public import Lean
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.Index
 public import NumLean.Kernel.IR.Builtin

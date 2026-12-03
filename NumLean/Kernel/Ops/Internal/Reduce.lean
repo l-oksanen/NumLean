@@ -8,7 +8,7 @@ public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
@@ -255,7 +255,7 @@ theorem sumPartialsByLanes_eq (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout sh
     exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
   rw [h1]
   unfold sumPartialsByLanes sumPartialsByLanesWith
-  exact runNew_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, layoutList_ints1]; rfl) _ _ _ _ _
+  exact runNew_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, Layout.Lemmas.ints1List_ints1]; rfl) _ _ _ _ _
 
 /-- **The partial dot products do not depend on the tensor they are stored into**: `dotPartialsRef` is the launch
 into a fresh output. -/

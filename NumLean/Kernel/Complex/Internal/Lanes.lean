@@ -5,7 +5,7 @@ public import NumLean.Kernel.Complex.PairLemmas
 public import NumLean.Kernel.Complex.Lib.Lanes
 public import NumLean.Kernel.IR.AxesLemmas
 public import NumLean.Kernel.Lib.Internal.Reduce
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # Complex reductions as a fixed tree: what a group stores

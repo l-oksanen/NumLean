@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.Scatter.Internal.AccessPattern
+public import NumLean.Kernel.Relation.Internal.AccessPattern
 public import NumLean.Kernel.Run.BuffersLemmas
 
 /-!

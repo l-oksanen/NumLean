@@ -94,21 +94,4 @@ theorem Lemmas.mapMaxAuto_eq (FV : Family (MapExpr.maxFam (.var 0 : MapExpr R 1 
         exact Lemmas.getD_of_eq _ _ fun v h => Lemmas.mapMaxCompiled_eq _ FN _ (fun _ => rfl) xs xmap v h
       · rfl
 
-attribute [local instance] Internal.tensorKernelOpsF64 Internal.tensorKernelOpsF32
-
-/-- **Lawful at `Float64`**: the maps are those of the `Buffer` instance, the fold of the maximum is the fold of the
-law compiled or not (`Host.Lemmas.mapMaxAuto_eq`). -/
-instance instLawfulTensorKernelOpsF64 : LawfulTensorKernelOps (Buffer Float64) Float64 where
-  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  tensorMapMax_eq_foldl f k params hk _ _ xs xmap := Lemmas.mapMaxAuto_eq _ _ _ f k params hk xs xmap
-  tensorMapSum_eq_vector_tensorSum := by intros; rfl
-
-/-- **Lawful at `Float32`**. -/
-instance instLawfulTensorKernelOpsF32 : LawfulTensorKernelOps (Buffer Float32) Float32 where
-  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  tensorMapMax_eq_foldl f k params hk _ _ xs xmap := Lemmas.mapMaxAuto_eq _ _ _ f k params hk xs xmap
-  tensorMapSum_eq_vector_tensorSum := by intros; rfl
-
 end NumLean.KernelLang.Host

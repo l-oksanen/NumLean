@@ -26,10 +26,13 @@ public import NumLean.Kernel.IR.Loads
 public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.MatrixLemmas
+public import NumLean.Kernel.IR.Prim
 public import NumLean.Kernel.IR.Prog
 public import NumLean.Kernel.IR.Steps
 public import NumLean.Kernel.IR.Subst
 public import NumLean.Kernel.IR.SubstLemmas
+public import NumLean.Kernel.IR.Ty
+public import NumLean.Kernel.IR.Uses
 public import NumLean.Kernel.IR.WP
 public import NumLean.Kernel.IR.WPLemmas
 

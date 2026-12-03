@@ -59,7 +59,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The tensor algebra interface of a real scalar by the kernels of the host**, through the launches of
 `KernelOps`: `tensorRingOpsOfKernels` with `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` by the
-reductions in the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`, `gemvByChunks`, `gemvNewByChunks`). What
+reductions in the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`, `gemvByChunks`, `gemvNewByChunks`)
+and the plain matrix product (`Ops.gemm`, `Ops.gemmNew`). What
 `Host.tensorRingOps` is equal to. Not an instance. -/
 @[instance_reducible] def tensorRingOpsModel [KernelOps R] : TensorRingOps Rs R :=
   { tensorRingOpsOfKernels with
@@ -67,7 +68,10 @@ reductions in the order of the host (`Ops.sumByChunksDense`, `dotByChunksDense`,
     tensorDot := fun xs xmap ys ymap => (KernelLang.Ops.dotByChunksDense xs xmap ys ymap)[(0 : Fin 1)]
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>
       KernelLang.Ops.gemvByChunks alpha beta A amap x xmap y ymap hymap
-    tensorGemvNew := fun _ alpha A amap x xmap => KernelLang.Ops.gemvNewByChunks alpha A amap x xmap }
+    tensorGemvNew := fun _ alpha A amap x xmap => KernelLang.Ops.gemvNewByChunks alpha A amap x xmap
+    tensorGemm := fun _ _ alpha beta A amap B bmap C cmap hcmap =>
+      KernelLang.Ops.gemm alpha beta A amap B bmap C cmap hcmap
+    tensorGemmNew := fun _ _ alpha A amap B bmap => KernelLang.Ops.gemmNew alpha A amap B bmap }
 
 /-- **The tensor algebra interface of a real scalar, by compiled kernels**: every method a compiled operation
 over the codes `K` (the table of the module docstring). Not an instance. -/

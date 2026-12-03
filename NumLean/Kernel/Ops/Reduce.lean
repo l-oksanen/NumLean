@@ -4,9 +4,9 @@ public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.Run
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Run.Layout
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # `tensorSum` and `tensorDot` through NumLean's layouts of any rank
@@ -27,8 +27,8 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 ```
 
 All launch on the normalised axes of the shape (a contiguous layout of any rank is one axis), into fresh outputs
-or tensors of zeros made here, with the numbers of the launch computed once (`Env.ofList`, `layoutList`,
-`axesList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
+or tensors of zeros made here, with the numbers of the launch computed once (`Env.ofList`, `Layout.ints1List`,
+`Axes.axesIntsList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
 the integers of two layouts on their normalised axes (`Layout.axes2`, `Layout.dims2`).
 
 The theorems are in `Ops/ReduceLemmas.lean`, proved in `Ops/Internal/Reduce.lean`: over `ℝ` the four are NumLean's
@@ -69,8 +69,8 @@ every group stores its entry (`Kernel.runNew`). -/
 def sumPartialsByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[G] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
-  sumPartialsByLanesWith G xs xmap d rfl (layoutList d (Layout.offZ xmap) (Axes.strides ax 0))
-    (Lemmas.layoutList_ints1 xmap)
+  sumPartialsByLanesWith G xs xmap d rfl (Layout.ints1List d (Layout.offZ xmap) (Axes.strides ax 0))
+    (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- **The sum of the entries of a layout of any shape**, into fresh outputs: what NumLean's `tensorSum` takes.
 One launch for one group; else the partial sums of `G` groups, then their sum by one group. The result is the
@@ -94,7 +94,7 @@ def dotPartialsByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h
   let ax := Layout.axes2 xmap ymap
   let d := ax.map (·.1)
   dotPartialsByLanesWith G xs xmap ys ymap d rfl
-    (axesList d (Layout.offZ xmap :: Axes.strides ax 0 ++ Layout.offZ ymap :: Axes.strides ax 1)) rfl
+    (Axes.axesIntsList d (Layout.offZ xmap :: Axes.strides ax 0 ++ Layout.offZ ymap :: Axes.strides ax 1)) rfl
 
 /-- **The dot product of the entries of two layouts of any shape**, into fresh outputs: what NumLean's
 `tensorDot` takes. One launch for one group; else the partial products of `G` groups, then their sum by one

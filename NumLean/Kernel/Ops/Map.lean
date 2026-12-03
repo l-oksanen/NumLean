@@ -2,7 +2,7 @@ module
 
 public import NumLean.Kernel.Lib.MapLemmas
 public import NumLean.Kernel.Lib.MapLayoutLemmas
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Run.Cached
@@ -16,7 +16,7 @@ public import NumLean.Kernel.Run.Cached
   `MapExpr.mapN k` (`Lib/MapLayout.lean`) over the normalised axes of the layout (`Layout.grid1`, `Layout.ints0`:
   a contiguous layout of any rank is one axis);
 * `zip k params xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place of
-  `MapExpr.mapN k` over the normalised axes of the two layouts (`axpyGrid`, `axpyInts`, `Ops/Axpy.lean`).
+  `MapExpr.mapN k` over the normalised axes of the two layouts (`Layout.grid2`, `Layout.ints2`, `Ops/Axpy.lean`).
 
 Both hand the backend the kernel object of `MapExpr.mapFamCached k` (a table of the kernels of up to four axes),
 and are inlined: at a call site where the tree is a constant, the table is a closed term, built once, so a backend
@@ -51,15 +51,15 @@ namespace NumLean.KernelLang.Ops
 open NumLean.Tensor
 
 /-- An injective destination layout sends different work items to different positions: the hypothesis of the
-independence of the launch of `zip` (the destination is the first layout of `axpyInts`). -/
+independence of the launch of `zip` (the destination is the first layout of `Layout.ints2`). -/
 theorem Lemmas.zip_posX_inj {q : Rank} {shape : Shape q} {n m : Nat} (xmap : Layout shape h(n))
     (ymap : Layout shape h(m)) (hxmap : xmap.Injective) :
-    ∀ i i' : Nat, i < (axpyGrid xmap ymap).n → i' < (axpyGrid xmap ymap).n →
-      Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length 0 (axpyGrid xmap ymap) i
-        = Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length 0 (axpyGrid xmap ymap) i' →
+    ∀ i i' : Nat, i < (Layout.grid2 xmap ymap).n → i' < (Layout.grid2 xmap ymap).n →
+      Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length 0 (Layout.grid2 xmap ymap) i
+        = Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length 0 (Layout.grid2 xmap ymap) i' →
       i = i' := by
   intro i i' hi hi' he
-  rw [Lemmas.axpy_posX xmap ymap i hi, Lemmas.axpy_posX xmap ymap i' hi'] at he
+  rw [Layout.Lemmas.posN_ints2_x xmap ymap i hi, Layout.Lemmas.posN_ints2_x xmap ymap i' hi'] at he
   have key : xmap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i, hi⟩)
       = xmap.evalFin (IndexType.fromFin (I := FinHTuple shape) ⟨i', hi'⟩) := by
     unfold FinHTupleMap.evalFin
@@ -91,10 +91,10 @@ of `MapExpr.mapN k` over the normalised axes of the layout. -/
 unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
 @[inline] def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
-  -- the integers of the two layouts, computed once (`axpyInts` normalises the axes at every parameter)
+  -- the integers of the two layouts, computed once (`Layout.ints2` normalises the axes at every parameter)
   let ax := Layout.axes2 xmap ymap
   let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-  let g := axpyGrid xmap ymap
+  let g := Layout.grid2 xmap ymap
   (k.mapN g.dims.length).runInPlace (k.layoutParams _ (fun j => l.getD j 0) params)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) g .here
     (MapExpr.Lemmas.mapN_independent k _ _ params _ _ n (Lemmas.zip_posX_inj xmap ymap hx))

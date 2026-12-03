@@ -1,13 +1,13 @@
 module
 
 public import NumLean
-public import Tests.Kernel.Scatter.RelationTheorems
+public import Tests.Kernel.Relation.RelationTheorems
 public meta import NumLean
 public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 public meta import Tests.Kernel.Run.PDE
-public meta import Tests.Kernel.Scatter.Relations
-public meta import Tests.Kernel.Scatter.RelationTheorems
+public meta import Tests.Kernel.Relation.Relations
+public meta import Tests.Kernel.Relation.RelationTheorems
 
 /-!
 # The grid shift in the notation of relations: `for (jy, jx) in grid[my, mx](…) do`

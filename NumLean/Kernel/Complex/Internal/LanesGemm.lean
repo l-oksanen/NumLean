@@ -6,7 +6,7 @@ public import NumLean.Kernel.Complex.Lib.LanesGemm
 public import NumLean.Kernel.Complex.PairLemmas
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The batched complex tiled product computes the fold over `k`, in every model

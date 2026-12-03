@@ -44,11 +44,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (Host.copySliceAuto F 0 src srcMap dst dstMap hdst (fun _ => 0x10000)).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the instance" <|
     (TensorType.copySlice (Ks := Rs) src srcMap dst dstMap hdst).toVector.toList.map bits == want
-  match F (Ops.axpyGrid srcMap dstMap).dims.length with
+  match F (Layout.grid2 srcMap dstMap).dims.length with
   | none => throw <| IO.userError s!"copySlice {label} {prec}: no compiled member"
   | some c =>
-    let v := testOf c ((0 : R), Env.ints (Ops.axpyInts srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
-      (Ops.axpyGrid srcMap dstMap).dims 0 m
+    let v := testOf c ((0 : R), Env.ints (Layout.ints2 srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
+      (Layout.grid2 srcMap dstMap).dims 0 m
     check s!"copySlice {label} {prec}: the launch runs the compiled code (verdict {repr v})" (v != .semantics)
 
 /-- The cases at one precision. -/

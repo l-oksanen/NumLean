@@ -71,7 +71,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 no member for the normalised axes of the layout. -/
 @[inline] def mapMaxCompiled (t : MapExpr R 1 0) (F : Family (MapExpr.maxFam t) R) {n : Nat}
     {q : Rank} {shape : Shape q} (xs : R^[n]) (xmap : Layout shape h(n)) : Option R :=
-  let L := Ops.layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
+  let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
   match F r with
   | some c => some (((t.maxN r).runHost c (t.foldParams r (fun j => L.getD j 0) (shape.numel : Int) ![])
@@ -88,36 +88,5 @@ no member for the normalised axes of the layout. -/
   else if k.isVar0 then (mapMaxCompiled (.var 0) FV xs xmap).getD (ArrayType.tensorMapMax f xs xmap)
   else if k.isNegVar0 then (mapMaxCompiled (.neg (.var 0)) FN xs xmap).getD (ArrayType.tensorMapMax f xs xmap)
   else ArrayType.tensorMapMax f xs xmap
-
-end NumLean.KernelLang.Host
-
-namespace NumLean.KernelLang.Host
-
-/-- The construction of the instance `TensorKernelOps (Buffer Float64) Float64`: the maps of the `Buffer` instance,
-`tensorMapMax` with the compiled folds of the library (`mapMaxAuto`). -/
-@[instance_reducible] def Internal.tensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 where
-  tensorMap f _ _ _ := Buffer.tensorMap f
-  tensorZip f _ _ _ := Buffer.tensorZip f
-  tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar64) (R := Float64))
-    (HasFamilyCode.family (fam := maxNeg64) (R := Float64)) (Tuning.current.f64.floor .mapMax) f k
-  tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-
-/-- The construction of the instance `TensorKernelOps (Buffer Float32) Float32`. -/
-@[instance_reducible] def Internal.tensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 where
-  tensorMap f _ _ _ := Buffer.tensorMap f
-  tensorZip f _ _ _ := Buffer.tensorZip f
-  tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar32) (R := Float32))
-    (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
-  tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-
-/-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**: the
-one instance of `TensorKernelOps (Buffer Float64) Float64`. -/
-instance instTensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 :=
-  Internal.tensorKernelOpsF64
-
-/-- **The element-wise maps of `Float32` on the host, with the compiled folds of the maximum of the library**: the
-one instance of `TensorKernelOps (Buffer Float32) Float32`. -/
-instance instTensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 :=
-  Internal.tensorKernelOpsF32
 
 end NumLean.KernelLang.Host

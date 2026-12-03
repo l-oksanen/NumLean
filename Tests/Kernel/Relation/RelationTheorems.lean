@@ -6,8 +6,8 @@ public import Tests.Kernel.Run.PDETheorems
 public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 public meta import Tests.Kernel.Run.PDE
-public meta import Tests.Kernel.Scatter.Relations
-public import Tests.Kernel.Scatter.Relations
+public meta import Tests.Kernel.Relation.Relations
+public import Tests.Kernel.Relation.Relations
 
 /-!
 # The adjoint identity of a kernel pair, from the transposition law

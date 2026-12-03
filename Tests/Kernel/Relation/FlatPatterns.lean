@@ -4,13 +4,13 @@ public import NumLean
 public meta import NumLean
 public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
-public import Tests.Kernel.Scatter.AccessPatterns
-public meta import Tests.Kernel.Scatter.AccessPatterns
+public import Tests.Kernel.Relation.AccessPatterns
+public meta import Tests.Kernel.Relation.AccessPatterns
 
 /-!
 # Access patterns on flat tensors, on tensors over an index type, and in another signature
 
-The gather of `Tests/Kernel/Scatter/AccessPatterns.lean` (`gatherN p x`), launched on tensors:
+The gather of `Tests/Kernel/Relation/AccessPatterns.lean` (`gatherN p x`), launched on tensors:
 
 * `gather2_getElem`: for the grid shift with two axes, **the launch over `Fin ny × Fin nx` is the gather of
   `Rel.shift2` at every index** (`ElemKernel.Lemmas.getElem_run`, `AccessPattern.Lemmas.shift2_computes_toFin`:

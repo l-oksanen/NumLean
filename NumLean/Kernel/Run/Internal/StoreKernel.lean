@@ -4,7 +4,7 @@ public import NumLean.Kernel.IR.LoadsLemmas
 public import NumLean.Kernel.Run.InPlaceLemmas
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Kernel.IR.SubstLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.SharedLemmas
 public import NumLean.Kernel.IR.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.ElemKernel

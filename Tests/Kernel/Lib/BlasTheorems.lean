@@ -1,8 +1,8 @@
 module
 
 public import NumLean
-public import Tests.Kernel.Scatter.GridTheorems
-public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Relation.GridTheorems
+public import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Lib.Examples.Blas
 
 /-!

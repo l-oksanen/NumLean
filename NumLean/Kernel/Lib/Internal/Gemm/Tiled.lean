@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.Lib.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.Gemm
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The tiled matrix product computes the fold over `k`, in every model

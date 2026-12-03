@@ -131,43 +131,43 @@ theorem getElem_czipFlat_dest {nrparam ncparam n m : Nat} (k : ComplexMapExpr R 
               Cx.mk ys[(⟨2 * j'.val, by have := j'.isLt; omega⟩ : Fin (m * 2))]
                 ys[(⟨2 * j'.val + 1, by have := j'.isLt; omega⟩ : Fin (m * 2))]] rparams
             (fun i => Cx.toPair (cparams i))) c := by
-  have hpos := Lemmas.axpy_posX xmap ymap i.val i.isLt
+  have hpos := Layout.Lemmas.posN_ints2_x xmap ymap i.val i.isLt
   rw [hj] at hpos
-  have hposY := Lemmas.axpy_posY xmap ymap i.val i.isLt
+  have hposY := Layout.Lemmas.posN_ints2_y xmap ymap i.val i.isLt
   rw [hj'] at hposY
-  have hd := ComplexMapExpr.Lemmas.cmapN_destAt k (axpyGrid xmap ymap).dims.length (axpyInts xmap ymap) rparams
-    cparams ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
-  have hv := ComplexMapExpr.Lemmas.cmapN_valAt k (axpyGrid xmap ymap).dims.length (axpyInts xmap ymap) rparams
-    cparams ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
+  have hd := ComplexMapExpr.Lemmas.cmapN_destAt k (Layout.grid2 xmap ymap).dims.length (Layout.ints2 xmap ymap) rparams
+    cparams ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
+  have hv := ComplexMapExpr.Lemmas.cmapN_valAt k (Layout.grid2 xmap ymap).dims.length (Layout.ints2 xmap ymap) rparams
+    cparams ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
   rw [hpos] at hd
   unfold czipFlat
-  refine (StoreKernel.Lemmas.getElem_runInPlace (k.cmapN (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here _ _
+  refine (StoreKernel.Lemmas.getElem_runInPlace (k.cmapN (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here _ _
     ⟨2 * j.val + c.val, show 2 * j.val + c.val < n * 2 by have := j.isLt; have := c.isLt; omega⟩).trans ?_
   have hin : Stores.InB (n * 2) (((Ty.vec 2).outWidth : Int) *
-      (k.cmapN (axpyGrid xmap ymap).dims.length).destAt (k.layoutParams _ (axpyInts xmap ymap) rparams cparams)
-        ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
+      (k.cmapN (Layout.grid2 xmap ymap).dims.length).destAt (k.layoutParams _ (Layout.ints2 xmap ymap) rparams cparams)
+        ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
           + (c.val : Int)) := by
     rw [hd]
     have := j.isLt
     have := c.isLt
     constructor <;> simp [Ty.outWidth] <;> omega
-  have key := StoreKernel.Lemmas.evalSeq_destW (k.cmapN (axpyGrid xmap ymap).dims.length)
-    (k.layoutParams _ (axpyInts xmap ymap) rparams cparams)
-    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) (n * 2)
+  have key := StoreKernel.Lemmas.evalSeq_destW (k.cmapN (Layout.grid2 xmap ymap).dims.length)
+    (k.layoutParams _ (Layout.ints2 xmap ymap) rparams cparams)
+    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) (n * 2)
     (ComplexMapExpr.Lemmas.cmapN_independent k _ _ rparams cparams _ _ (n * 2) (Lemmas.zip_posX_inj xmap ymap hx))
     (initFn xs) (i := i.val) (s := 0) (c := c.val) i.isLt Nat.one_pos c.isLt hin
   have e : ((((Ty.vec 2).outWidth : Int) *
-      (k.cmapN (axpyGrid xmap ymap).dims.length).destAt (k.layoutParams _ (axpyInts xmap ymap) rparams cparams)
-        ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap) i.val 0
+      (k.cmapN (Layout.grid2 xmap ymap).dims.length).destAt (k.layoutParams _ (Layout.ints2 xmap ymap) rparams cparams)
+        ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap) i.val 0
           + (c.val : Int)).toNat) = 2 * j.val + c.val := by
     rw [hd]
     simp [Ty.outWidth]
     omega
   have hargs : (fun v : Fin 2 => Cx.readPair (Bufs.get (rvar (1 + 1) v.val v.isLt)
         ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())))
-      (Update.posN (axpyInts xmap ymap) (axpyGrid xmap ymap).dims.length
-        (v.val * ((axpyGrid xmap ymap).dims.length + 1)) (axpyGrid xmap ymap) i.val))
+      (Update.posN (Layout.ints2 xmap ymap) (Layout.grid2 xmap ymap).dims.length
+        (v.val * ((Layout.grid2 xmap ymap).dims.length + 1)) (Layout.grid2 xmap ymap) i.val))
       = ![Cx.mk xs[(⟨2 * j.val, by have := j.isLt; omega⟩ : Fin (n * 2))]
             xs[(⟨2 * j.val + 1, by have := j.isLt; omega⟩ : Fin (n * 2))],
           Cx.mk ys[(⟨2 * j'.val, by have := j'.isLt; omega⟩ : Fin (m * 2))]
@@ -175,11 +175,11 @@ theorem getElem_czipFlat_dest {nrparam ncparam n m : Nat} (k : ComplexMapExpr R 
     funext v
     match v with
     | 0 =>
-      show Cx.readPair (AnyBuf.ofTensor xs).view (Update.posN (axpyInts xmap ymap) _ (0 * _) _ _) = _
+      show Cx.readPair (AnyBuf.ofTensor xs).view (Update.posN (Layout.ints2 xmap ymap) _ (0 * _) _ _) = _
       rw [Nat.zero_mul, hpos]
       exact readPair_ofTensor xs j
     | 1 =>
-      show Cx.readPair (AnyBuf.ofTensor ys).view (Update.posN (axpyInts xmap ymap) _ (1 * _) _ _) = _
+      show Cx.readPair (AnyBuf.ofTensor ys).view (Update.posN (Layout.ints2 xmap ymap) _ (1 * _) _ _) = _
       rw [Nat.one_mul, hposY]
       exact readPair_ofTensor ys j'
   rw [e, hv] at key
@@ -197,15 +197,15 @@ theorem getElem_czipFlat_other {nrparam ncparam n m : Nat} (k : ComplexMapExpr R
     (czipFlat k rparams cparams xs xmap hx ys ymap)[(⟨2 * j.val + c.val, by have := j.isLt; omega⟩ : Fin (n * 2))]
       = xs[(⟨2 * j.val + c.val, by have := j.isLt; omega⟩ : Fin (n * 2))] := by
   unfold czipFlat
-  refine (StoreKernel.Lemmas.getElem_runInPlace (k.cmapN (axpyGrid xmap ymap).dims.length) _
-    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (axpyGrid xmap ymap) .here _ _
+  refine (StoreKernel.Lemmas.getElem_runInPlace (k.cmapN (Layout.grid2 xmap ymap).dims.length) _
+    (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here _ _
     ⟨2 * j.val + c.val, show 2 * j.val + c.val < n * 2 by have := j.isLt; have := c.isLt; omega⟩).trans ?_
-  refine (StoreKernel.Lemmas.evalSeq_untouchedW (k.cmapN (axpyGrid xmap ymap).dims.length)
-    (k.layoutParams _ (axpyInts xmap ymap) rparams cparams)
-    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (axpyGrid xmap ymap)
+  refine (StoreKernel.Lemmas.evalSeq_untouchedW (k.cmapN (Layout.grid2 xmap ymap).dims.length)
+    (k.layoutParams _ (Layout.ints2 xmap ymap) rparams cparams)
+    ((AnyBuf.ofTensor xs).view, ((AnyBuf.ofTensor ys).view, ())) (Layout.grid2 xmap ymap)
     (n * 2) (initFn xs) (2 * j.val + c.val) fun g s c' hg _ hc' => ?_).trans
       (Lemmas.initFn_fin xs ⟨2 * j.val + c.val, by have := j.isLt; have := c.isLt; omega⟩)
-  rw [ComplexMapExpr.Lemmas.cmapN_destAt, Lemmas.axpy_posX xmap ymap g hg]
+  rw [ComplexMapExpr.Lemmas.cmapN_destAt, Layout.Lemmas.posN_ints2_x xmap ymap g hg]
   intro he
   have hc : c.val < 2 := c.isLt
   have hc'' : c' < 2 := hc'

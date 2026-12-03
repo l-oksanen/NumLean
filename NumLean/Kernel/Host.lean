@@ -1,14 +1,17 @@
 module
 
-public import NumLean.Kernel.Host.Extern.Args
-public import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.AutoLemmas
-public import NumLean.Kernel.Host.Ops.AxpySelf
-public import NumLean.Kernel.Host.Ops.AxpySelfLemmas
-public import NumLean.Kernel.Host.CsimpSwaps
 public import NumLean.Kernel.Host.Codes
 public import NumLean.Kernel.Host.Compiled
+public import NumLean.Kernel.Host.Compiled.Code
+public import NumLean.Kernel.Host.Compiled.CodeLemmas
+public import NumLean.Kernel.Host.Compiled.Fresh
+public import NumLean.Kernel.Host.Compiled.FreshLemmas
+public import NumLean.Kernel.Host.Compiled.Kernels
+public import NumLean.Kernel.Host.Compiled.KernelsLemmas
+public import NumLean.Kernel.Host.Compiled.Registry
+public import NumLean.Kernel.Host.Compiled.RegistryLemmas
 public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Complex.Auto
 public import NumLean.Kernel.Host.Complex.AutoLemmas
@@ -18,28 +21,16 @@ public import NumLean.Kernel.Host.Complex.Ring
 public import NumLean.Kernel.Host.Complex.RingLemmas
 public import NumLean.Kernel.Host.Complex.ScatterAdd
 public import NumLean.Kernel.Host.Complex.ScatterAddLemmas
-public import NumLean.Kernel.Host.Ops.ComplexMap
-public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
-public import NumLean.Kernel.Host.Ops.Copy
 public import NumLean.Kernel.Host.CopyAuto
 public import NumLean.Kernel.Host.CopyAutoLemmas
-public import NumLean.Kernel.Host.Ops.CopyLemmas
-public import NumLean.Kernel.Host.Ops.Direct
-public import NumLean.Kernel.Host.Ops.DirectLemmas
+public import NumLean.Kernel.Host.CsimpSwaps
 public import NumLean.Kernel.Host.Dispatch
 public import NumLean.Kernel.Host.DispatchLemmas
-public import NumLean.Kernel.Host.Compiled.Code
-public import NumLean.Kernel.Host.Compiled.CodeLemmas
-public import NumLean.Kernel.Host.Compiled.Fresh
-public import NumLean.Kernel.Host.Compiled.FreshLemmas
-public import NumLean.Kernel.Host.Compiled.Kernels
-public import NumLean.Kernel.Host.Compiled.KernelsLemmas
-public import NumLean.Kernel.Host.Ops.Gemm
-public import NumLean.Kernel.Host.Ops.GemmLemmas
-public import NumLean.Kernel.Host.Ops.Gemv
-public import NumLean.Kernel.Host.Ops.GemvLemmas
-public import NumLean.Kernel.Host.Ops.Ger
-public import NumLean.Kernel.Host.Ops.GerLemmas
+public import NumLean.Kernel.Host.Extern.Args
+public import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Extern.Par
+public import NumLean.Kernel.Host.Extern.TestText
+public import NumLean.Kernel.Host.Extern.Text
 public import NumLean.Kernel.Host.Internal.ComplexScatterAdd
 public import NumLean.Kernel.Host.Internal.Dispatch
 public import NumLean.Kernel.Host.Internal.GemmFast
@@ -59,29 +50,40 @@ public import NumLean.Kernel.Host.Lib.RealActionLemmas
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
-public import NumLean.Kernel.Host.Ops.Map
+public import NumLean.Kernel.Host.MapAuto
+public import NumLean.Kernel.Host.MapAutoLemmas
 public import NumLean.Kernel.Host.MapCode
+public import NumLean.Kernel.Host.Model
+public import NumLean.Kernel.Host.Ops
+public import NumLean.Kernel.Host.Ops.AxpySelf
+public import NumLean.Kernel.Host.Ops.AxpySelfLemmas
+public import NumLean.Kernel.Host.Ops.ComplexMap
+public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
+public import NumLean.Kernel.Host.Ops.Copy
+public import NumLean.Kernel.Host.Ops.CopyLemmas
+public import NumLean.Kernel.Host.Ops.Direct
+public import NumLean.Kernel.Host.Ops.DirectLemmas
+public import NumLean.Kernel.Host.Ops.Gemm
+public import NumLean.Kernel.Host.Ops.GemmLemmas
+public import NumLean.Kernel.Host.Ops.Gemv
+public import NumLean.Kernel.Host.Ops.GemvLemmas
+public import NumLean.Kernel.Host.Ops.Ger
+public import NumLean.Kernel.Host.Ops.GerLemmas
+public import NumLean.Kernel.Host.Ops.Map
 public import NumLean.Kernel.Host.Ops.MapLemmas
 public import NumLean.Kernel.Host.Ops.MapMax
 public import NumLean.Kernel.Host.Ops.MapMaxLemmas
-public import NumLean.Kernel.Host.Model
-public import NumLean.Kernel.Host.Ops
-public import NumLean.Kernel.Host.OpsLemmas
-public import NumLean.Kernel.Host.Extern.Par
 public import NumLean.Kernel.Host.Ops.RealAction
 public import NumLean.Kernel.Host.Ops.RealActionLemmas
 public import NumLean.Kernel.Host.Ops.Reduce
 public import NumLean.Kernel.Host.Ops.ReduceLemmas
-public import NumLean.Kernel.Host.Compiled.Registry
-public import NumLean.Kernel.Host.Compiled.RegistryLemmas
+public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.RingLemmas
 public import NumLean.Kernel.Host.ScatterAdd
 public import NumLean.Kernel.Host.ScatterAddLemmas
 public import NumLean.Kernel.Host.Test
 public import NumLean.Kernel.Host.TestLemmas
-public import NumLean.Kernel.Host.Extern.TestText
-public import NumLean.Kernel.Host.Extern.Text
 public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Host.Tuning.Built
 
@@ -129,6 +131,6 @@ The map of the folder, from the C upward.
    is one call of the C of the kernel.
 8. The kernel: `gemmTileC` (`Kernel/Lib/Gemm/TileC.lean`), compiled for the tile sizes in `Lib/GemmTile`.
 
-What the product means is `Ops.gemmNew` (`Kernel/Ops/Gemm.lean`); `Host.Lemmas.gemmNewByTiles_eq`
+What the product means is `Ops.gemmNewByBlocks` (`Kernel/Ops/Gemm.lean`); `Host.Lemmas.gemmNewByTiles_eq`
 (`Ops/GemmLemmas`) says the two are the same tensor.
 -/

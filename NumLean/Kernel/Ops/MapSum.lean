@@ -40,7 +40,7 @@ output**: every group stores its entry. -/
     (xs : R^[n]) (xmap : Layout shape h(n)) : R^[G] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
-  let l := layoutList d (Layout.offZ xmap) (Axes.strides ax 0)
+  let l := Layout.ints1List d (Layout.offZ xmap) (Axes.strides ax 0)
   (Kernel.built (k.sumLanesN 8 d.length) (k.sumLanesFamCached d.length) (LazyCached.Lemmas.get_table _ _ _)).runNew
     (k.sumParams d.length (shape.numel : Int) ((G * 2 ^ 8 : Nat) : Int) (fun j => l.getD j 0) params)
     (AnyBuf.ofTensor xs, ()) [G] G (MapExpr.Lemmas.sumLanesN_independent k _ _ _ _ params 8 _ G G)

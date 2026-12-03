@@ -5,7 +5,7 @@ public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Update.LayoutLemmas
 public import NumLean.Kernel.Lib.GerRowsLemmas
 public import NumLean.Kernel.Lib.UpdateLemmas
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernel.Run
 

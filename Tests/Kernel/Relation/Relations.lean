@@ -10,7 +10,7 @@ public meta import Tests.Kernel.Util
 
 Every kernel here is per-element (one writer per output element, a fixed order of additions). An adjoint is
 written as a gather over the **backward** enumeration of the relation its primal reads through
-(`NumLean/Kernel/Scatter/Relation.lean`).
+(`NumLean/Kernel/Relation/Rel.lean`).
 
 **The grid** (no index array). `varLap`: the Laplacian `∇·(κ∇u)` on a grid of `ny x nx` nodes with one coefficient
 per cell (`κ : [ny - 1, nx - 1]`); the coefficient of a face is the mean of its two cells, a cell outside the grid

@@ -149,7 +149,7 @@ target numleanTuningHost pkg : System.FilePath := do
 /-- The types of the tuning (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
 so that the library of the built tables can import them (their imports are Lean's only). -/
 lean_lib NumLeanTuning where
-  roots := #[`NumLean.Kernel.Tuning, `NumLean.Kernel.Host.Tuning]
+  roots := #[`NumLean.Kernel.TuningFiles, `NumLean.Kernel.Host.Tuning]
   precompileModules := true
 
 /-- The tables of the build (`Kernel/Host/Tuning/Built.lean`), whose trace is the built file. Declared after

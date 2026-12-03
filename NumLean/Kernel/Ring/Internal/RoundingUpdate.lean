@@ -9,7 +9,7 @@ public import NumLean.Rounding.Interface
 
 For a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`), the bounds of
 `LawfulRoundingTensorRingOps` for the reference forms of the operations of `NumLean/Kernel/Ops/` whose entries are
-one expression: `scalRef_error_le`, `mulRef_error_le`, `axpyRef_error_le`, `axpySelfRef_error_le`,
+one expression: `scal_error_le`, `mul_error_le`, `axpy_error_le`, `axpySelfRef_error_le`,
 `gerGathered_error_le`. Each is the entry of the operation in every model (`Ring/Internal/Entries.lean`) and a bound
 of `NumLean/Rounding/FusedLemmas.lean`.
 
@@ -31,50 +31,50 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R] [ToReal R] [LawfulRoundingROps R]
 
-/-- `scalRef`: `|fl(a xᵢ) - a xᵢ| ≤ u |a xᵢ| + η` at the scaled entries. -/
-theorem scalRef_error_le {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+/-- `scal`: `|fl(a xᵢ) - a xᵢ| ≤ u |a xᵢ| + η` at the scaled entries. -/
+theorem scal_error_le {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
     (i : FinHTuple shape) :
     let u := unitRoundoff R
     let η := underflowBound R
-    let out := (scalRef a xs xmap hx).atLayout xmap i
+    let out := (scal a xs xmap hx).atLayout xmap i
     let exact := toReal a * toReal (xs.atLayout xmap i)
     ROps.IsFinite out → |toReal out - exact| ≤ u * |exact| + η := by
   intro u η out exact hfin
-  have e : out = _ := atLayout_scalRef a xs xmap hx i
+  have e : out = _ := atLayout_scal a xs xmap hx i
   rw [e] at hfin ⊢
   exact mul_error_le hfin
 
-/-- `mulRef`: `|fl(yᵢ xᵢ) - yᵢ xᵢ| ≤ u |yᵢ xᵢ| + η` at the destination entries. -/
-theorem mulRef_error_le {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+/-- `mul`: `|fl(yᵢ xᵢ) - yᵢ xᵢ| ≤ u |yᵢ xᵢ| + η` at the destination entries. -/
+theorem mul_error_le {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : FinHTuple shape) :
     let u := unitRoundoff R
     let η := underflowBound R
-    let out := (mulRef xs xmap ys ymap hymap).atLayout ymap i
+    let out := (mul xs xmap ys ymap hymap).atLayout ymap i
     let exact := toReal (ys.atLayout ymap i) * toReal (xs.atLayout xmap i)
     ROps.IsFinite out → |toReal out - exact| ≤ u * |exact| + η := by
   intro u η out exact hfin
-  have e : out = _ := atLayout_mulRef xs xmap ys ymap hymap i
+  have e : out = _ := atLayout_mul xs xmap ys ymap hymap i
   rw [e] at hfin ⊢
-  exact mul_error_le hfin
+  exact LawfulRoundingROps.mul_error_le hfin
 
-/-- `axpyRef` (one fused multiply-add per entry):
+/-- `axpy` (one fused multiply-add per entry):
 `|fl(yᵢ + a xᵢ) - (yᵢ + a xᵢ)| ≤ γ₂ (|a xᵢ| + |yᵢ|) + (1 + u) η`. -/
-theorem axpyRef_error_le {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+theorem axpy_error_le {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : FinHTuple shape) :
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (axpyRef a xs xmap ys ymap hymap).atLayout ymap i
+    let out := (axpy a xs xmap ys ymap hymap).atLayout ymap i
     let ax := toReal a * toReal (xs.atLayout xmap i)
     let y := toReal (ys.atLayout ymap i)
     ROps.IsFinite out → Rounding.GammaValid u 2 →
     |toReal out - (y + ax)| ≤ γ 2 * (|ax| + |y|) + (1 + u) * η := by
   intro u η γ out ax y hfin hu
-  have e : out = _ := atLayout_axpyRef a xs xmap ys ymap hymap i
+  have e : out = _ := atLayout_axpy a xs xmap ys ymap hymap i
   rw [e] at hfin ⊢
   exact Rounding.Lemmas.fma_axpy_error_le hfin hu
 
-/-- `axpySelfRef`: the bound of `axpyRef_error_le`, with `x` read at `srcMap i` and `y` at `dstMap i` of the same
+/-- `axpySelfRef`: the bound of `axpy_error_le`, with `x` read at `srcMap i` and `y` at `dstMap i` of the same
 tensor. -/
 theorem axpySelfRef_error_le {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n))
     (hd : dstMap.Injective) (i : FinHTuple shape) :

@@ -50,7 +50,7 @@ over the normalised axes of the layout. -/
 `MapExpr.maxN k` by one work item over the normalised axes of the layout. -/
 @[inline] def mapMaxR {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) : R :=
-  let L := layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
+  let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
   ((k.maxN r).runNew (k.foldParams r (fun j => L.getD j 0) (shape.numel : Int) params) (AnyBuf.ofTensor xs, ())
     (1 : Nat) 1 (MapExpr.Lemmas.maxN_independent k _ _ _ params _ 1)
@@ -62,7 +62,7 @@ fold of their maxima by one work item (`mapMaxR` of the tree `var 0`). The fold 
 associative (`Ops.Lemmas.mapMaxSeg_eq_foldl`): a device runs it. -/
 @[inline] def mapMaxSeg (C : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) : R :=
-  let L := layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
+  let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
   let C' := max C 1
   let G := (shape.numel + C' - 1) / C'
@@ -77,7 +77,7 @@ parallel (`MapExpr.maxSegN`), then the fold of these maxima by segments of `C₂
 C₂)` steps in a row. The fold of the law when `ROps.max` is associative (`Ops.Lemmas.mapMaxSeg2_eq_foldl`). -/
 @[inline] def mapMaxSeg2 (C₁ C₂ : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) : R :=
-  let L := layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
+  let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
   let C' := max C₁ 1
   let G := (shape.numel + C' - 1) / C'

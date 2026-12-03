@@ -4,7 +4,7 @@ public import NumLean.Kernel.Lib.ReduceLemmas
 public import NumLean.Kernel.Lib.Reduce.RealLemmas
 public import NumLean.Kernel.Lib.Reduce.Run
 public import NumLean.Kernel.Run.BuffersLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The sum on tensors: the entries of the launches

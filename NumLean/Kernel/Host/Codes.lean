@@ -8,12 +8,10 @@ public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.Packed
 public import NumLean.Kernel.Lib.Reduce.ColRun
-public import NumLean.Kernel.Ops.Axpy
-public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.Update
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
-public import NumLean.Kernel.Ops.Scatter
-public import NumLean.Kernel.Ops.Update
 
 /-!
 # The tables of compiled code of the host

@@ -4,7 +4,7 @@ public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.IR.WPLemmas
 public import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The matrix product, the specification side: the proofs

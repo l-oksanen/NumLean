@@ -1,11 +1,11 @@
 module
 
-public import NumLean.Kernel.Scatter.AccessPattern
-public import NumLean.Kernel.Scatter.AccessPatternLemmas
-public import NumLean.Kernel.Scatter.Internal.AccessPattern
-public import NumLean.Kernel.Scatter.Internal.Relation
-public import NumLean.Kernel.Scatter.Relation
-public import NumLean.Kernel.Scatter.RelationLemmas
+public import NumLean.Kernel.Relation.AccessPattern
+public import NumLean.Kernel.Relation.AccessPatternLemmas
+public import NumLean.Kernel.Relation.Internal.AccessPattern
+public import NumLean.Kernel.Relation.Internal.Rel
+public import NumLean.Kernel.Relation.Rel
+public import NumLean.Kernel.Relation.RelLemmas
 
 /-!
 # Scatter: writes through index maps, and adjoints
@@ -15,6 +15,6 @@ shift for any number of axes, a table checked once), and the kernel function of 
 `AccessPattern`: the index maps of a relation as expressions, with the item and the slot as arguments
 (`AccessPattern.Computes`), for the identity, the grid shift and the table, and for relations of a user. The
 consumer of `Rel` and `AccessPattern` is the reverse mode of NumLeanAD (its patterns); in NumLean they are used by
-the tests of `Tests/Kernel/Scatter/`. (The ordered scatter-add of `TensorScatterAddOps` is an operation of
+the tests of `Tests/Kernel/Relation/`. (The ordered scatter-add of `TensorScatterAddOps` is an operation of
 `Ops/`: `Ops/ScatterAdd.lean` and its axis plan `Ops/ScatterAdd/Plan.lean`.)
 -/

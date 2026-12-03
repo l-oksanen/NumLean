@@ -238,6 +238,64 @@ theorem pos_plain {n : Nat} (l : Layout shape h(n)) (h : Layout.plain l = true) 
   rw [h0, Int.zero_add] at this
   exact_mod_cast this
 
+/-! ### The numbers of a launch, computed once -/
+
+/-- The list of the integers of a layout on its normalised axes has the entries `Layout.ints1`. -/
+theorem ints1List_ints1 {q : Rank} {shape : Shape q} {n : Nat} (l : Layout shape h(n)) :
+    (fun j => (Layout.ints1List ((Layout.axes1 l).map (·.1)) (Layout.offZ l)
+      (Axes.strides (Layout.axes1 l) 0)).getD j 0) = Layout.ints1 l := rfl
+
+/-- The normalised axes of two layouts of one axis of an extent other than `1`. -/
+theorem one_axes2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
+    Layout.axes2 xmap ymap = [(e, [Layout.leafStride xmap, Layout.leafStride ymap])] := by
+  obtain ⟨⟨ox, sx⟩, hx⟩ := xmap
+  obtain ⟨⟨oy, sy⟩, hy⟩ := ymap
+  cases sx with | leaf sx =>
+  cases sy with | leaf sy =>
+  simp [Layout.axes2, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, Layout.leafStride]
+
+/-- The normalised axes of a layout of one axis of an extent other than `1`. -/
+theorem one_axes1 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
+    Layout.axes1 l = [(e, [Layout.leafStride l])] := by
+  obtain ⟨⟨ox, sx⟩, hx⟩ := l
+  cases sx with | leaf sx =>
+  simp [Layout.axes1, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm, he, HTuple.toScalar, Layout.leafStride]
+
+/-- The grid of two layouts of one axis. -/
+theorem one_grid2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
+    (⟨e, [e], rfl⟩ : Grid) = Layout.grid2 xmap ymap := by
+  simp [Layout.grid2, one_axes2 xmap ymap he, HTuple.numel]
+
+/-- The integers of two layouts of one axis. -/
+theorem one_ints2 {e n m : Nat} (xmap : Layout (.leaf e) h(n)) (ymap : Layout (.leaf e) h(m)) (he : e ≠ 1) :
+    (fun j => [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap].getD j 0)
+      = Layout.ints2 xmap ymap := by
+  unfold Layout.ints2
+  rw [one_axes2 xmap ymap he]
+  rfl
+
+/-- The grid of a layout of one axis. -/
+theorem one_grid1 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
+    (⟨e, [e], rfl⟩ : Grid) = Layout.grid1 l := by
+  simp [Layout.grid1, Layout.dims1, one_axes1 l he, HTuple.numel]
+
+/-- The integers of a layout of one axis, for a kernel that stores at the position of its work item. -/
+theorem one_ints0 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
+    (fun j => [Layout.offZ l, Layout.leafStride l].getD j 0) = Layout.ints0 l := by
+  unfold Layout.ints0
+  rw [one_axes1 l he]
+  rfl
+
 end Layout.Lemmas
+
+/-- The parameters from a list are the parameters from its entries: the theorems about the kernels are stated
+with `Env.ints`. -/
+theorem Lemmas.ofList_eq {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] :
+    ∀ (N : Nat) (l : List Int), (Env.ofList l N : Env R _) = Env.ints (fun j => l.getD j 0) N
+  | 0, _ => rfl
+  | N + 1, l => by
+    show (l.headD 0, Env.ofList l.tail N) = (l.getD 0 0, Env.ints (fun j => l.getD (j + 1) 0) N)
+    rw [Lemmas.ofList_eq N l.tail]
+    cases l <;> simp
 
 end NumLean.KernelLang

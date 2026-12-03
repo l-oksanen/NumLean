@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 
 /-!
 # Vectors and matrices: the terms the kernel notation is made of

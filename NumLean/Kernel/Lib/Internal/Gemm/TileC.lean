@@ -8,7 +8,7 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The tiles stored into the product: the proofs

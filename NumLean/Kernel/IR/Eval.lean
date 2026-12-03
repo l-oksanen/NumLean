@@ -1,6 +1,6 @@
 module
 
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 
 /-!
 # The semantics, polymorphic in the model

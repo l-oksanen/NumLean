@@ -1,12 +1,11 @@
 module
 
 public import NumLean.Interface.TensorAlgebra
-public import NumLean.Kernel.Ops.Axpy
-public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.Update
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
 public import NumLean.Kernel.Ops.Reduce
-public import NumLean.Kernel.Ops.Update
 
 /-!
 # `TensorRingOps` from the kernels
@@ -30,17 +29,17 @@ It is a **definition, not an instance**: the library has the generic instance
 | `tensorMul` | `mul`: one launch, the numbers of the launch computed once |
 | `tensorGemv` | `gemvByLanes`: the fresh product by one launch (`gemvNewByLanes`), then one launch into `y` through its layout |
 | `tensorGer` | `gerByEntry`: for a matrix one launch in place with a work item per entry (`gerS`), the vectors read through their layouts |
-| `tensorGemm` | `gemm`: the fresh product by one launch (`gemmNew`), then one launch into `C` through its layout |
+| `tensorGemm` | `gemmByBlocks`: the fresh product by one launch (`gemmNewByBlocks`), then one launch into `C` through its layout |
 | `tensorGemvNew` | `gemvNewByLanes`: one launch into a fresh output, `A` and `x` read through their layouts, `alpha` in the kernel |
-| `tensorGemmNew` | `gemmNew`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `tune` |
+| `tensorGemmNew` | `gemmNewByBlocks`: one launch of `gemmRegB` into a fresh output for any batch, plain row-major operands read as they are (else gathered), `alpha` in the kernel, the tile by the size and by `tune` |
 
 No method falls back to the generic implementation. The arguments of the class that `Ops/` does not take:
 
 * **`conjA`, `conjB`** are ignored: `R` is a real scalar, where `star` is the identity (over `ℝ` the methods are
   the generic ones at every value of the flags; the rounding laws of a real scalar are stated without `star`);
-* **`beta : Option R`** is the argument of `gemvByLanes` and `gemm`: `none` overwrites the destination without
+* **`beta : Option R`** is the argument of `gemvByLanes` and `gemmByBlocks`: `none` overwrites the destination without
   reading it, `some β` stores the fused `β * c + product`;
-* **the batch axes of `tensorGemm` and `tensorGemmNew`** are those of `gemm` and `gemmNew`: one launch of the
+* **the batch axes of `tensorGemm` and `tensorGemmNew`** are those of `gemmByBlocks` and `gemmNewByBlocks`: one launch of the
   batched register-blocked kernel `gemmRegB` covers every batch element.
 
 The kernels fuse (`a * x + y` is one `fma`) and reorder sums (lanes and a halving tree), so on floats the methods
@@ -102,8 +101,8 @@ instance. -/
   tensorMul xs xmap ys ymap hymap := mul xs xmap ys ymap hymap
   tensorGemv _ alpha beta A amap x xmap y ymap hymap := gemvByLanes alpha beta A amap x xmap y ymap hymap tune
   tensorGer alpha x xmap y ymap A amap hamap := gerByEntry alpha x xmap y ymap A amap hamap
-  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemm alpha beta A amap B bmap C cmap hcmap tune
+  tensorGemm _ _ alpha beta A amap B bmap C cmap hcmap := gemmByBlocks alpha beta A amap B bmap C cmap hcmap tune
   tensorGemvNew _ alpha A amap x xmap := gemvNewByLanes alpha A amap x xmap tune
-  tensorGemmNew _ _ alpha A amap B bmap := gemmNew alpha A amap B bmap tune
+  tensorGemmNew _ _ alpha A amap B bmap := gemmNewByBlocks alpha A amap B bmap tune
 
 end NumLean.KernelLang

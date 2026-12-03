@@ -1,7 +1,7 @@
 module
 
 public import NumLean.Kernel.IR.Internal.ElemKernel
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.SharedLemmas
 
 /-!

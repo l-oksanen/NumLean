@@ -1,11 +1,10 @@
 module
 
-public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
-public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ring.RoundingLemmas
 public import NumLean.Rounding.ScalarInstances
@@ -36,8 +35,8 @@ On floats the kernels fuse and reorder, and `LawfulTensorRingOps` does not hold.
 
 Every field is the bound of the operation the method is (`Ring/RoundingLemmas.lean`, namespace `Ops.Lemmas`):
 `sumByLanes_error_le`, `dotByLanes_error_le` (with `reduceGroups_pos`), `scal_error_le`, `mul_error_le`,
-`axpy_error_le`, `axpySelf_error_le`, `gerByEntry_error_le`, `gemvByLanes_error_le`, `gemm_error_le`,
-`gemvNewByLanes_error_le`, `gemmNew_error_le`.
+`axpy_error_le`, `axpySelf_error_le`, `gerByEntry_error_le`, `gemvByLanes_error_le`, `gemmByBlocks_error_le`,
+`gemvNewByLanes_error_le`, `gemmNewByBlocks_error_le`.
 
 The hypothesis `AddZeroExact R` (a finite sum with an operand of value `0` has the value of the other operand) is
 needed by four fields, `tensorSum`, `tensorDot`, `tensorGemv`, `tensorGemvNew`: their kernels add `2 ^ 8` lane sums
@@ -82,12 +81,12 @@ theorem tensorRingOpsOfKernels_real_eq (tune : DeviceTune := {}) [inst : TensorR
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact gerByEntry_eq_tensorGer alpha x xmap y ymap A amap hamap
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (gemm_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap tune).trans
+    exact (gemmByBlocks_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap tune).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact gemvNewByLanes_eq_tensorGemvNew conjA alpha A amap x xmap tune
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (gemmNew_eq_tensorGemmNew alpha A amap B bmap tune).trans
+    exact (gemmNewByBlocks_eq_tensorGemmNew alpha A amap B bmap tune).trans
       (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm
 
 /-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, for either width of the tiles, on
@@ -118,8 +117,8 @@ theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → 
     tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hy =>
       gemvByLanes_error_le h0 alpha beta A amap x xmap y ymap hy tune
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap =>
-      gemm_error_le alpha beta A amap B bmap C cmap hcmap tune
+      gemmByBlocks_error_le alpha beta A amap B bmap C cmap hcmap tune
     tensorGemvNew_error_le := fun _ alpha A amap x xmap => gemvNewByLanes_error_le h0 alpha A amap x xmap tune
-    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap tune }
+    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNewByBlocks_error_le alpha A amap B bmap tune }
 
 end NumLean.KernelLang.Lemmas

@@ -3,7 +3,7 @@ module
 public import NumLean.Kernel.Host.Ops.RealAction
 public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Complex.ReprLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Storage.Buffer.BuildLemmas
 
 /-!
