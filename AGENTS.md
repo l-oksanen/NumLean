@@ -388,6 +388,7 @@ regenerates it). The groups, and where to read:
   - `Scalar/Float64.lean`: `Float64`: The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact rounding functions…
   - `Scalar/Integers.lean`: Integer scalars
   - `Scalar/Model.lean`: Scalar model bundles
+  - `Scalar/Platform.lean`: The platform of a scalar
   - `Scalar/RCOps.lean`: Operations of a real or complex scalar
   - `Scalar/ROps.lean`: Operations of a real scalar
   - `Scalar/Real.lean`: The scalars `ℝ` and `ℂ`

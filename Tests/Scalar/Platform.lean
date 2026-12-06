@@ -11,7 +11,7 @@ Tests of the platform of a scalar (`NumLean/Scalar/Platform.lean`).
   and `ℝ`, and the one of the model in generic code, at `with_reducible_and_instances`; it is found
   under a low instance-search heartbeat limit.
 * **The forcing.** `platformSum` sums left to right on the `cpu` and right to left on a `gpu`, generic in
-  the model. At `ℝ`, `rfl`, `decide`, `simp` with the unfolding and a proof that uses only the `cpu`
+  the model. At `ℝ`, `rfl`, `decide` (on the platform), `simp` with the unfolding and a proof that uses only the `cpu`
   branch fail; the proof of both branches passes. The same generically under `[LawfulRealModelOps R]`.
 * At `Float64` the selection is the `cpu` branch by `rfl` and by `simp`.
 * A map (`Tensor.map`) inside each branch elaborates as outside. The compiled code is checked in
@@ -70,11 +70,10 @@ end Sum
 /-! ### At `ℝ`: every proof that does not prove both branches fails -/
 
 /--
-error: The rfl tactic failed. Possible reasons:
-- The goal is not a reflexive relation (neither `=` nor a relation with a @[refl] lemma).
-- The arguments of the relation are not equal.
-Try using the reflexivity lemma for your relation explicitly, e.g. `exact Eq.refl _` or
-`exact HEq.rfl` etc.
+error: Tactic `rfl` failed: The left-hand side
+  platformSum x
+is not definitionally equal to the right-hand side
+  x.sum
 
 x : ℝ^[3]
 ⊢ platformSum x = x.sum
@@ -130,13 +129,13 @@ example (x : ℝ^[3]) : platformSum x = x.sum := by
   rw [Platform.Lemmas.select_of_cpu]
 
 /-- Both branches: the sum in either order is the `Finset` sum. -/
-theorem platformSum_eq_sum {n : Nat} (x : ℝ^[n]) : platformSum x = ∑ i, x[i] := by
+theorem platformSum_eq_sum {n : Nat} (x : ℝ^[n]) : platformSum x = ∑ i : Fin n, x[i] := by
   unfold platformSum
   split_platform
   · exact Tensor.Lemmas.sum_eq_sum x
-  · have h : ∀ l : List (Fin n), l.foldr (fun i s => x[i] + s) 0 = (l.map fun i => x[i]).sum := by
-      intro l; induction l <;> simp_all
-    rw [h, Fin.sum_univ_def]
+  · rw [Fin.sum_univ_def]
+    generalize List.finRange n = l
+    induction l <;> simp_all
 
 /-! ### Generic in a lawful model: the same -/
 
@@ -149,11 +148,10 @@ def platformAdd (x y : R) : R :=
   Platform.select R (cpu := x + y) (gpu := y + x)
 
 /--
-error: The rfl tactic failed. Possible reasons:
-- The goal is not a reflexive relation (neither `=` nor a relation with a @[refl] lemma).
-- The arguments of the relation are not equal.
-Try using the reflexivity lemma for your relation explicitly, e.g. `exact Eq.refl _` or
-`exact HEq.rfl` etc.
+error: Tactic `rfl` failed: The left-hand side
+  platformAdd x y
+is not definitionally equal to the right-hand side
+  x + y
 
 R Rs : Type
 inst✝² : RealModelOps R Rs
@@ -165,16 +163,22 @@ x y : R
 #guard_msgs in
 example (x y : R) : platformAdd x y = x + y := by rfl
 
-/--
-error: Tactic `decide` failed to reduce
-  @decide (platform R = Platform.cpu) (instDecidableEqPlatform (platform R) Platform.cpu)
-to `true` or `false`.
+/-! The `cpu` branch alone: the side goal `platform R = .cpu` is left. -/
 
-After unfolding the instances `instDecidableEqNat`, `Nat.decEq`, and `instDecidableEqPlatform`, reduction got stuck at
-  (platform R).ctorIdx.beq Platform.cpu.ctorIdx
+/--
+error: unsolved goals
+case h
+R Rs : Type
+inst✝² : RealModelOps R Rs
+inst✝¹ : ToReal R
+inst✝ : LawfulRealModelOps R
+x y : R
+⊢ platform R = Platform.cpu
 -/
 #guard_msgs in
-example : platform R = .cpu := by decide
+example (x y : R) : platformAdd x y = x + y := by
+  unfold platformAdd
+  rw [Platform.Lemmas.select_of_cpu]
 
 /-- Both branches. -/
 example (x y : R) : platformAdd x y = x + y := by
@@ -182,7 +186,7 @@ example (x y : R) : platformAdd x y = x + y := by
   split_platform with h
   · rfl
   · apply (LawfulROps.toReal_bijective (R := R)).1
-    rw [LawfulRCOps.toReal_add, LawfulRCOps.toReal_add, add_comm]
+    rw [LawfulRCOps.toReal_add (K := R), LawfulRCOps.toReal_add (K := R), add_comm]
 
 end Lawful
 
