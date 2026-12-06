@@ -14,6 +14,8 @@ Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and
 * `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, the JIT at `Float32`);
 * `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the instance of `TensorKernelOps` of the scalar: the kernel of
   the tree by the JIT from the floor of the tuning keys `map`, `zip` on);
+* `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, with `@[jit_precompile Float64 (d := 2, 3)]`: no
+  compilation at `d = 2, 3`, one at `d = 4` (and `5`: the same generic kernel);
 * `runG`: `ElemKernel.run` of a kernel of a user through `KernelOps R` (the host's `KernelOps` of generic code,
   `instKernelOpsHost`).
 
@@ -52,6 +54,20 @@ def zipG {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * b + a
 /-- The kernel of a user, launched through `KernelOps R` from generic code. -/
 def runG {n : Nat} (x : R^[n]) : R^[n] :=
   JitCore.sq64.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
+
+/-- A kernel whose loop has the length `d`, precompiled at `Float64` for `d = 2, 3` (the site translated again with
+the literal), the generic kernel (`d` a parameter of the launch) by the JIT at the other values. -/
+@[jit_precompile Float64 (d := 2, 3)]
+def foldD (d : Nat) {n : Nat} (x : R^[n]) : R^[n] :=
+  Tensor.ofFnK fun i => Fin.foldl d (fun s _ => s * x[i] + x[i]) 0
+
+/-- The same at `Float64`, by Lean's `Fin.foldl` (the reference bits). -/
+def foldRef (d : Nat) {n : Nat} (x : Float^[n]) : Float^[n] :=
+  Tensor.ofFn fun i => Fin.foldl d (fun s _ => s * x[i] + x[i]) 0
+
+/-- The same at `Float32`. -/
+def foldRef32 (d : Nat) {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  Tensor.ofFn fun i => Fin.foldl d (fun s _ => s * x[i] + x[i]) 0
 
 /-! ### Statements, proved once, at `ℝ` -/
 
@@ -130,6 +146,23 @@ def caseGeneric : IO Unit := do
   -- sqG at both scalars (sqA has the text of sqG: the body of the table), the map and the zip at both, the kernel
   -- of the user at Float64
   unless c == 7 do throw <| IO.userError s!"jit generic: compiled {c}, expected 7"
+  -- the dimension: precompiled at `d = 2, 3` (no compilation), the generic kernel by the JIT at `d = 4` (one)
+  let x1 : Float^[64] := vecF 3
+  let base ← counts
+  same "fold d=2" (bits64 (foldD 2 x1)) (bits64 (foldRef 2 x1))
+  same "fold d=3" (bits64 (foldD 3 x1)) (bits64 (foldRef 3 x1))
+  let (c, _) ← since base
+  IO.println s!"jit generic: d = 2, 3 at Float64 compiled {c}"
+  unless c == 0 do throw <| IO.userError s!"jit generic: d = 2, 3 compiled {c}, expected 0"
+  let base ← counts
+  same "fold d=4" (bits64 (foldD 4 x1)) (bits64 (foldRef 4 x1))
+  same "fold d=5" (bits64 (foldD 5 x1)) (bits64 (foldRef 5 x1))
+  let (c, _) ← since base
+  IO.println s!"jit generic: d = 4, 5 at Float64 compiled {c}"
+  unless c == 1 do throw <| IO.userError s!"jit generic: d = 4, 5 compiled {c}, expected 1"
+  let y1 : Float32^[64] := vecF32 3
+  same "fold d=2 32" (bits32 (foldD 2 y1)) (bits32 (foldRef32 2 y1))
+  same "fold d=4 32" (bits32 (foldD 4 y1)) (bits32 (foldRef32 4 y1))
 
 /-- **The group**: `caseGeneric` in a child process with a fresh cache. -/
 def run : IO Unit := do

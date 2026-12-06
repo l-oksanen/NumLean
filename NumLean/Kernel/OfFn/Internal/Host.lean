@@ -123,8 +123,13 @@ the declaration and typed launches into the JIT at the others (`jit`). The resul
 compiled code (`implemented_by`, `Host.Jit.Annotation.addImplementedBy`) the launch on the operands of the
 precision of the scalar, `X.launch64` or `X.launch32` with the operands cast, chosen by the certificate of the
 scalar (`TensorKernelOps.hostScalar`, `HostScalar.select`); `KernelElem.run` without a certificate. What the casts
-assume is the certificate's assumption (`Storage/HostScalar.lean`). `none` otherwise. -/
-meta def Compile.jitLaunch? (r : Compile.Result) : TermElabM (Option Lean.Expr) := do
+assume is the certificate's assumption (`Storage/HostScalar.lean`). **A function that mentions a natural number `d`**
+that the annotation names (`@[jit_precompile Float64 (d := 2, 3)]`): the site translated again at each value, the
+literal in the place of `d` (`compile_ofFn` makes `d` a parameter of the launch; with the literal the kernel has
+loops of known length), a constant per value compiled at the scalars of the annotation; the generic kernel with
+typed launches into the JIT at every scalar. The compiled code compares `d` with the values (`cond (d == v) …`).
+`none` otherwise. -/
+meta def Compile.jitLaunch? (r : Compile.Result) (goalTy : Lean.Expr) : TermElabM (Option Lean.Expr) := do
   let g := r.goal
   let R ← whnfR g.R
   unless R.isFVar do return none
@@ -133,40 +138,63 @@ meta def Compile.jitLaunch? (r : Compile.Result) : TermElabM (Option Lean.Expr) 
   if r.kernel.hasFVar || r.kernel.hasMVar then
     Host.Jit.lint "`Tensor.ofFnK` (a kernel that depends on a variable)"
     return none
-  let some gs ← Compile.extents g.J | return none
+  let some _ ← Compile.extents g.J | return none
   let tkTy ← mkAppOptM ``TensorKernelOps #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat]
   let some instTK ← synthInstance? tkTy | return none
   let tags ← Host.Jit.scalarTags
+  -- the site at the values of a dimension of the annotation (the first natural number of the context that the
+  -- function mentions and that the annotation names): the site translated again with the literal in its place
+  let goalTy ← instantiateMVars goalTy
+  let (dimVar, dimCases) : Option Lean.Expr × List (Nat × Compile.Result) ← do
+    let mut found : Option Lean.Expr × List (Nat × Compile.Result) := (none, [])
+    for ldecl in ← getLCtx do
+      if found.2.isEmpty && !ldecl.isImplementationDetail && g.f.containsFVar ldecl.fvarId then
+        if ← isDefEq ldecl.type (mkConst ``Nat) then
+          let mut cs := []
+          for v in ← Host.Jit.dimValues ldecl.userName do
+            let mv ← mkFreshExprMVar (goalTy.replaceFVar ldecl.toExpr (mkNatLit v))
+            try
+              let rv ← Compile.compileOfFn mv.mvarId!
+              if !rv.kernel.hasFVar && !rv.kernel.hasMVar then cs := cs ++ [(v, rv)]
+            catch _ => pure ()
+          if !cs.isEmpty then found := (some ldecl.toExpr, cs)
+    pure found
   if tags.isEmpty then Host.Jit.lint "`Tensor.ofFnK`"
   let decl := privateToUserName decl
-  let env ← getEnv
-  let mut i := 1
-  while env.contains (decl ++ Name.mkSimple s!"ofFnK_{i}") do i := i + 1
-  let name := decl ++ Name.mkSimple s!"ofFnK_{i}"
-  let type ← inferType r.kernel
-  withExporting do
-    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type r.kernel (.regular 0) .safe [name]))
-    withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
-      Host.Attr.addKernelExtern name { jit := ["32", "64"].filter (!tags.contains ·) }
-  let env ← getEnv
-  unless env.contains (name ++ `launch64) && env.contains (name ++ `launch32) do return none
-  let odims ← mkAppM ``HTuple.toList #[g.sh]
-  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
-  let zeroR ← mkAppOptM ``Host.Compiled.zeroT #[g.R, none, none, none, none, m]
-  let tR ← inferType zeroR
+  -- the kernel `k` declared as a constant `decl.ofFnK_<i>` and compiled: the C at the scalars `pre`, typed launches
+  -- into the JIT at the others
+  let declare (k : Lean.Expr) (pre : List String) : TermElabM (Option Name) := do
+    let env ← getEnv
+    let mut i := 1
+    while env.contains (decl ++ Name.mkSimple s!"ofFnK_{i}") do i := i + 1
+    let name := decl ++ Name.mkSimple s!"ofFnK_{i}"
+    let type ← inferType k
+    withExporting do
+      addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type k (.regular 0) .safe [name]))
+      withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
+        Host.Attr.addKernelExtern name { jit := ["32", "64"].filter (!pre.contains ·) }
+    let env ← getEnv
+    unless env.contains (name ++ `launch64) && env.contains (name ++ `launch32) do return none
+    return some name
   let ofLaunch (L : Lean.Expr) : Lean.Expr :=
     mkAppN (mkConst ``Compile.ofLaunch) (#[g.R, g.Rs, g.instFlat, g.instArr] ++ g.indexArgs ++ #[L])
-  -- the launch on the operands at the precision of `F`, the operands cast
-  let typed (tag : String) (F : Lean.Expr) : TermElabM Lean.Expr := do
-    let pvs ← r.paramVals.mapM fun pv => do
+  let odims ← mkAppM ``HTuple.toList #[g.sh]
+  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
+  let tR ← inferType (← mkAppOptM ``Host.Compiled.zeroT #[g.R, none, none, none, none, m])
+  -- the launch of the constant `name` (translated as `rr`) on the operands at the precision of `F`, the operands cast
+  let typed (rr : Compile.Result) (name : Name) (tag : String) (F : Lean.Expr) : TermElabM Lean.Expr := do
+    let some gsr ← Compile.extents rr.goal.J | throwError "jit: the extents of a specialised site"
+    let odr ← mkAppM ``HTuple.toList #[rr.goal.sh]
+    let mr ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odr], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
+    let pvs ← rr.paramVals.mapM fun pv => do
       if ← isDefEq (← inferType pv) g.R then Host.Jit.castTo F pv else pure pv
-    let xs ← r.bufVals.mapM fun x => do
+    let xs ← rr.bufVals.mapM fun x => do
       let fx ← mkAppM ``flatT #[x]
       let n ← Compile.finSize (← inferType fx)
       Host.Jit.castTo (← inferType (← mkAppOptM ``Host.Compiled.zeroT #[F, none, none, none, none, n])) fx
-    let zeroF ← mkAppOptM ``Host.Compiled.zeroT #[F, none, none, none, none, m]
+    let zeroF ← mkAppOptM ``Host.Compiled.zeroT #[F, none, none, none, none, mr]
     let args : Array (Option Lean.Expr) :=
-      pvs.map some ++ r.bufVals.map (fun _ => none) ++ xs.map some ++ gs.map some ++ #[some m, some zeroF]
+      pvs.map some ++ rr.bufVals.map (fun _ => none) ++ xs.map some ++ gsr.map some ++ #[some mr, some zeroF]
     let L ← mkAppOptM (name ++ Name.mkSimple s!"launch{tag}") args
     return ofLaunch (← Host.Jit.castTo tR L)
   let logicV := mkAppN (mkConst ``KernelElem.run) (#[g.X, g.R, g.Rs, g.Rt, g.instROps, g.instST, g.instFlat,
@@ -174,8 +202,25 @@ meta def Compile.jitLaunch? (r : Compile.Result) : TermElabM (Option Lean.Expr) 
     r.ins] ++ g.indexArgs)
   let thunk (e : Lean.Expr) : Lean.Expr := mkLambda `u .default (mkConst ``Unit) e
   let hs ← mkAppOptM ``TensorKernelOps.hostScalar #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat, instTK]
-  let implV ← mkAppM ``HostScalar.select #[hs, thunk logicV, thunk (← typed "32" (mkConst ``Float32)),
-    thunk (← typed "64" (mkConst ``Float))]
+  -- the launch of the constant `name` at the precision of the certificate, `KernelElem.run` without one
+  let selectOf (rr : Compile.Result) (name : Name) : TermElabM Lean.Expr := do
+    mkAppM ``HostScalar.select #[hs, thunk logicV, thunk (← typed rr name "32" (mkConst ``Float32)),
+      thunk (← typed rr name "64" (mkConst ``Float))]
+  let implV ← match dimVar with
+    | none =>
+      let some name ← declare r.kernel tags | return none
+      selectOf r name
+    | some dv => do
+      -- `cond (d == v₁) (the site at v₁) (… (the generic site))`: at the values of the annotation their kernels,
+      -- precompiled at its scalars; at the other values the generic kernel, by the JIT at every scalar
+      let some gen ← declare r.kernel [] | return none
+      let mut e ← selectOf r gen
+      for (v, rv) in dimCases.reverse do
+        let some name ← declare rv.kernel tags | return none
+        let c ← mkAppM ``BEq.beq #[dv, mkNatLit v]
+        e ← mkAppOptM ``cond #[← inferType logicV, c, ← selectOf rv name, e]
+      pure e
+  let env ← getEnv
   let mut j := 1
   while env.contains (decl ++ Name.mkSimple s!"jitOfFn_{j}") do j := j + 1
   Host.Jit.addImplementedBy (decl ++ Name.mkSimple s!"jitOfFn_{j}") logicV implV
@@ -190,7 +235,7 @@ meta def Compile.evalOfFn : TacticM Unit := do
     goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[X, r.params, r.ins, r.evalAtEq, result,
       resultEq]))
   | none =>
-  match ← Compile.jitLaunch? r with
+  match ← Compile.jitLaunch? r (← goal.getType) with
   | some result =>
     goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[r.kernel, r.params, r.ins, r.evalAtEq, result,
       ← mkEqRefl result]))
