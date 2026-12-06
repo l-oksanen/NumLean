@@ -165,6 +165,8 @@ example : TensorRingOps Ks K := inferInstance
 example : HasFlatRepr K Ks 1 := inferInstance
 example (n : Nat) : HasFlatRepr (K^[n]) Ks n := inferInstance
 example (m n : Nat) : HasFlatRepr (K^[m, n]) Ks (m * n) := inferInstance
+/-- The platform of complex code is the one of its real scalar (`Scalar/Platform.lean`). -/
+example : HasPlatform R := inferInstance
 
 end Generic
 

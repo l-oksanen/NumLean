@@ -224,6 +224,7 @@ public import Tests.Scalar.RealFunctions
 public import Tests.Scalar.RealModel
 public import Tests.Scalar.ComplexModel
 public import Tests.Scalar.ComplexModelDiamonds
+public import Tests.Scalar.Platform
 public import Tests.Tensor.Ragged
 public import Tests.Tensor.RaggedProducts
 public import Tests.Algebra.BridgeRoundTrip
@@ -288,6 +289,7 @@ public import Tests.IR.SparseSubmatrixIR
 public import Tests.IR.SparseAccessIR
 public import Tests.Sparse.Bridge
 public import Tests.IR.BlockProductIR
+public import Tests.IR.PlatformIR
 public import Tests.SmallTensor.BlockLayout
 public import Tests.SmallTensor.RaggedBlock
 public import Tests.Sparse.BlockProduct

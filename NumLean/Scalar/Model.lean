@@ -29,6 +29,7 @@ public import NumLean.Scalar.Complex64.Storage
 public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Scalar.Complex32
+public import NumLean.Scalar.Platform
 
 /-!
 # Scalar model bundles
@@ -80,8 +81,11 @@ namespace NumLean
 
 /-- The real scalar `R` with its tensor storage `Rs`: the unsized `ArrayType` storage, which is also
 the default storage of `R` (`HasDefaultFlatRepr R Rs`, a parent so that `TensorType Rs` and
-`Tensor R I` can be stated), and the data-moving and algebraic tensor operations on it. -/
+`Tensor R I` can be stated), and the data-moving and algebraic tensor operations on it. The platform
+of `R` (`HasPlatform R`, `Scalar/Platform.lean`) is a parent, so that code generic in the model selects
+by platform with `Platform.select R` and no binder of its own. -/
 class RealModelOps (R : Type) (Rs : outParam Type) extends
+  HasPlatform R,
   ROps R,
   -- lawful data structure operations
   ArrayType Rs R,
