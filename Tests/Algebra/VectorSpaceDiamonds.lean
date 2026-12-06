@@ -533,6 +533,13 @@ set_option synthInstance.maxHeartbeats 2000 in
 example {R Rs : Type} [RealModelOps R Rs] : TensorKernelOps Rs R := inferInstance
 set_option synthInstance.maxHeartbeats 2000 in
 example {R Rs : Type} [RealModelOps R Rs] : SmallTensorOps R (RealModelOps.SmallRep R) := inferInstance
+-- and the platform (the first parent), under the same limit; at a concrete scalar the scalar's own instance
+set_option synthInstance.maxHeartbeats 2000 in
+example {R Rs : Type} [RealModelOps R Rs] : HasPlatform R := inferInstance
+example : (RealModelOps.toHasPlatform : HasPlatform Float64) = instHasPlatformFloat64 := by
+  with_reducible_and_instances rfl
+example : (RealModelOps.toHasPlatform : HasPlatform Float32) = instHasPlatformFloat32 := by
+  with_reducible_and_instances rfl
 -- and one path to `ROps R`
 set_option synthInstance.maxHeartbeats 2000 in
 example {R Rs : Type} [RealModelOps R Rs] : (inferInstance : ROps R) = RealModelOps.toROps := by

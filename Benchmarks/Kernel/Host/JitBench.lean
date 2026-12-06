@@ -6,7 +6,8 @@ public import Benchmarks.Kernel.Host.Common
 /-!
 # Code generic in the scalar against concrete code at the host scalars
 
-Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce] [REPS]` (`run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`). One thread. The
+Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce | model] [REPS]` (`run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`;
+`model`: calls through the model's dictionary, not specialised). One thread. The
 generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; each row runs them at `Float64`
 (`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
 scalar. Columns:
@@ -114,6 +115,26 @@ def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
 @[noinline] def runG64 {n : Nat} (x : Float^[n]) : Float^[n] := runG x
 @[noinline] def ofG32 {n : Nat} (x : Float32^[n]) : Float32^[n] := ofG x
 @[noinline] def ofA32 {n : Nat} (x : Float32^[n]) : Float32^[n] := ofA x
+
+/-! ### Calls through the model's dictionary, not specialised (`hostJitBench model`)
+
+The generic function is compiled once, `@[noinline, nospecialize]`, and called with the dictionary: the cost of a call
+through `[RealModelOps R Rs]` (whose parents and fields grew: `HasPlatform`, `TensorKernelOps`, `SmallRep`) against
+the same call through the tier classes it needs only, and against the concrete call. -/
+
+/-- `Tensor.dot` through the model's dictionary. -/
+@[noinline, nospecialize] def dotM {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x y : R^[n]) : R := x.dot y
+
+/-- `Tensor.dot` through the classes it needs only. -/
+@[noinline, nospecialize] def dotT {R Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [RingOps R] [Star R]
+    [TensorRingOps Rs R] {n : Nat} (x y : R^[n]) : R := x.dot y
+
+/-- `Tensor.dot` at `Float64`. -/
+@[noinline] def dotC {n : Nat} (x y : Float^[n]) : Float := x.dot y
+
+/-- The update in place through the model's dictionary. -/
+@[noinline, nospecialize] def updM {R Rs : Type} [RealModelOps R Rs] {n : Nat} (a : R) (x y : R^[n]) : R^[n] :=
+  Axpy.axpy a x y
 
 /-! ### Timing -/
 
@@ -225,6 +246,21 @@ def reduceRows (reps n : Nat) : IO Unit := do
   let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + maxG64 x)
   line "mapMax" (n + 1) c g g (compare #[(maxC x).toBits] #[(maxG64 x).toBits])
 
+/-- The rows of calls through the dictionary (`hostJitBench model`): concrete, through the classes `dot` needs, through
+the model. For the update: concrete, the generic function specialised, through the model. -/
+def modelRows (reps n : Nat) : IO Unit := do
+  let x : Float^[n] := mk id n 1
+  let y : Float^[n] := mk id n 2
+  let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + dotC x y)
+  let (t, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + dotT x y)
+  let (m, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + dotM x y)
+  line "dot: concrete, classes, model" n c t m
+    (compare #[(dotC x y).toBits] #[(dotM x y).toBits] ++ ", classes " ++ compare #[(dotC x y).toBits] #[(dotT x y).toBits])
+  let c ← timeMap reps y (updC 0.5 x)
+  let g ← timeMap reps y (updG64 0.5 x)
+  let m ← timeMap reps y (updM 0.5 x)
+  line "update: concrete, specialised, model" n c g m (compare (bits (updC 0.5 x y)) (bits (updM 0.5 x y)))
+
 /-- The row at `Float32`. -/
 def rows32 (reps n : Nat) : IO Unit := do
   let x : Float32^[n] := mk Float.toFloat32 n 1
@@ -283,7 +319,7 @@ def main (args : List String) : IO Unit := do
     child
     return
   let mode := args.head?.getD ""
-  let reps := ((if mode == "run" || mode == "reduce" || mode == "parts" then args.tail.head? else args.head?).bind
+  let reps := ((if mode == "run" || mode == "reduce" || mode == "parts" || mode == "model" then args.tail.head? else args.head?).bind
     String.toNat?).getD 5
   if mode == "run" then
     IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
@@ -293,6 +329,11 @@ def main (args : List String) : IO Unit := do
   if mode == "parts" then
     partsRows 1
     partsRows reps
+    return
+  if mode == "model" then
+    IO.println "| row | n | concrete | classes / specialised | model | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
+    modelRows 1 1
+    for n in [1, 16, 1000] do modelRows reps n
     return
   if mode == "reduce" then
     IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
