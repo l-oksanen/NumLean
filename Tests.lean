@@ -181,6 +181,7 @@ public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitGeneric
+public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
