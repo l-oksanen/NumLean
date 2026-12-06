@@ -15,10 +15,13 @@ dictionary and a branch to the code of both. Checked on the final IR (`NumLean.C
 * `sumKnown` (at `Float64`) does not call `gpuOnlySum`, the `gpu` branch, and its family mentions no
   `HasPlatform` and no `Platform`;
 * `sumGeneric` (generic in the model) calls both branches, `cpuOnlySum` and `gpuOnlySum`;
-* `mapKnown` (a `Tensor.map` in each branch, at `Float64`) compiles the map of the `cpu` branch as the same map
-  outside a selection (`mapOutside`, a different constant so that the compiler does not share the two families):
-  the same needles (the loop, the scalar function, the launch of a compiled member, the tree) are present in both
-  or absent in both; and the function of the `gpu` branch (`Float.cos`) is not in the code.
+* `mapKnown` (a `Tensor.map` in each branch, at `Float64`) runs the map of the `cpu` branch as `mapOutside` runs
+  the same map outside a selection: `map_code` compiles a member for each map (`mapKnown.map_1`,
+  `mapKnown.map_2`), and the code calls the member of the `cpu` branch (`mapKnown.map_1.host64`), as `mapOutside`
+  calls its own (`mapOutside.map_1.host64`), with the loop below the floor of the tuning table. The member of the
+  `gpu` branch (`mapKnown.map_2`) and its function (`Float.cos`) are not in the code. (The two families are not
+  compared needle by needle: the compiler shares the specialisations of equal terms and names them after the first
+  declaration.)
 -/
 
 namespace NumLean.Tests.PlatformIR
@@ -56,11 +59,8 @@ run_meta do
   assertIRLacks ``sumKnown ["gpuOnlySum", "HasPlatform", "NumLean.Platform."] (family := true)
   assertIRHas ``sumGeneric ["cpuOnlySum", "gpuOnlySum", "NumLean.Platform.gpu"] (family := true)
   assertIRHas ``mapKnown ["Buffer.mapUIdx.loop", "Float.sin", "Float.exp"] (family := true)
-  for needle in ["Buffer.mapUIdx.loop", "Buffer.ofUFn.loop", "Float.sin", "Compiled", "MapExpr", "app ", "pap "] do
-    let outside ← countIn ``mapOutside needle
-    let known ← countIn ``mapKnown needle
-    unless (outside == 0) == (known == 0) do
-      throwError "`{needle}`: {outside} times in the map outside a selection, {known} times in the branch"
-  assertIRLacks ``mapKnown ["Float.cos", "NumLean.Platform."] (family := true)
+  assertIRHas ``mapOutside ["mapOutside.map_1.host64", "Buffer.mapUIdx.loop"] (family := true)
+  assertIRHas ``mapKnown ["mapKnown.map_1.host64"]
+  assertIRLacks ``mapKnown ["mapKnown.map_2", "Float.cos", "NumLean.Platform."] (family := true)
 
 end NumLean.Tests.PlatformIR
