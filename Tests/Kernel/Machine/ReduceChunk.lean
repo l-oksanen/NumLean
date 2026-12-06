@@ -30,6 +30,9 @@ For the kernels of `NumLean/Kernel/Lib/Reduce/Chunk.lean` (`sumChunkN`, `dotChun
 The kernels are not run here.
 -/
 
+-- the checks below are functions of `Unit`, not constants: a constant is computed when the test program starts
+set_option compiler.extract_closed false
+
 @[expose] public section
 
 namespace NumLean.Tests.KernelLang.MachineReduceChunk
@@ -86,11 +89,11 @@ def sumL (lg G n : Nat) (off str : Int) (sx so : Nat) : Bool × Bool :=
 
 /-- Launches of `sumChunkN 2 1` (4 lanes) with small numbers: every `n` below 11, offsets `0`, `1`, strides `1`,
 `2`, `3`, buffers shorter and longer than the entries need. -/
-def sumAll : List (Bool × Bool) :=
+def sumAll (_ : Unit) : List (Bool × Bool) :=
   [1, 2].flatMap fun G => (List.range 11).flatMap fun n => [0, 1].flatMap fun off => [1, 2, 3].flatMap fun str =>
     [0, 5, 9, 12, 40].map fun sx => sumL 2 G n off str sx G
 
-#guard sumAll.length = 660 && sound sumAll
+#guard let l := sumAll (); l.length = 660 && sound l
 
 /-- **A launch as `Ops.sumByChunks` makes it** for a vector: `n` entries at `off + e * str`, one group, an output of one
 element, on a buffer of `sx` elements. -/
@@ -98,12 +101,12 @@ def sumReal (lg n : Nat) (off str : Int) (sx : Nat) : Bool × Bool := sumL lg 1 
 
 /-- The launches of a sum of `n < 40` entries by `4` lanes, contiguous from `0` and from `2` and with the stride
 `3`, on a buffer that holds exactly the entries and on one that is an element short. -/
-def sumRealAll : List (Bool × Bool) :=
+def sumRealAll (_ : Unit) : List (Bool × Bool) :=
   (List.range 40).flatMap fun n => [((0 : Int), (1 : Int)), (2, 1), (0, 3), (1, 3)].flatMap fun (off, str) =>
     [0, 1].map fun d => sumReal 2 n off str ((off.toNat + (n - 1) * str.toNat + 1) - d)
 
 -- the test accepts only launches in bounds
-#guard sumRealAll.length = 320 && sound sumRealAll
+#guard let l := sumRealAll (); l.length = 320 && sound l
 -- with the buffer the entries need, every launch of at least one entry is accepted
 #guard (List.range 40).all fun n => [((0 : Int), (1 : Int)), (2, 1), (0, 3), (1, 3)].all fun (off, str) =>
   n = 0 || (sumReal 2 n off str (off.toNat + (n - 1) * str.toNat + 1)).1
@@ -123,11 +126,11 @@ def dotL (lg n : Nat) (offx strx offy stry : Int) (sx sy : Nat) : Bool × Bool :
     brute (dotChunkN lg 1) (R := Float32) ((n : Int), Env.ints f 6) (rbuf sx, rbuf sy, ()) [1] [1] true)
 
 /-- Launches of `dotChunkN 2 1` with small numbers. -/
-def dotAll : List (Bool × Bool) :=
+def dotAll (_ : Unit) : List (Bool × Bool) :=
   (List.range 10).flatMap fun n => [1, 2].flatMap fun strx => [1, 3].flatMap fun stry =>
     [0, 6, 9, 30].flatMap fun sx => [0, 9, 30].map fun sy => dotL 2 n 0 strx 1 stry sx sy
 
-#guard dotAll.length = 480 && sound dotAll
+#guard let l := dotAll (); l.length = 480 && sound l
 #guard [1, 15, 16, 17, 33, 1000].all fun n => dotL 4 n 0 1 0 1 n n = (true, true)
 #guard [1, 15, 16, 17, 33, 1000].all fun n => dotL 4 n 0 1 2 5 n (5 * (n - 1) + 3) = (true, true)
 #guard [1, 15, 16, 17, 33].all fun n => dotL 4 n 0 1 0 1 n (n - 1) = (false, false)
@@ -141,11 +144,11 @@ def gemvL (lg m K : Nat) (off str : Int) (sa sx so : Nat) : Bool × Bool :=
     brute (gemvChunkN lg 1) (R := Float32) ((K : Int), Env.ints f 4) (rbuf sa, rbuf sx, ()) [m] [so] true)
 
 /-- Launches of `gemvChunkN 2 1` with small numbers. -/
-def gemvAll : List (Bool × Bool) :=
+def gemvAll (_ : Unit) : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun m => (List.range 10).flatMap fun K => [1, 2].flatMap fun str =>
     [0, 8, 18, 60].flatMap fun sa => [0, 5, 9].map fun sx => gemvL 2 m K 0 str sa sx m
 
-#guard gemvAll.length = 720 && sound gemvAll
+#guard let l := gemvAll (); l.length = 720 && sound l
 #guard [(3, 1), (3, 15), (3, 16), (3, 17), (5, 33), (40, 30)].all fun (m, K) =>
   gemvL 4 m K 0 1 (m * K) K m = (true, true)
 #guard [(3, 15), (3, 16), (3, 17), (5, 33)].all fun (m, K) => gemvL 4 m K 0 1 (m * K - 1) K m = (false, false)
