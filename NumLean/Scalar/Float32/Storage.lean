@@ -18,6 +18,7 @@ public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Host.TensorScatter
+public import NumLean.Storage.HostScalar
 
 /-!
 # `Float32` on host storage
@@ -37,5 +38,21 @@ namespace NumLean
 /-- Tensors of `Float32` are stored in packed `Buffer Float32`; their tensor algebra comes from the
 generic `ArrayType` instances. -/
 instance : HasDefaultFlatRepr Float32 (Buffer Float32) where
+
+/-- The value of `hostCert32` at run time: the unit, which nothing reads (the certificate is erased in every
+use but its presence). -/
+unsafe def hostCert32Impl : HostScalar.Cert Float32 (Buffer Float32) .f32 := unsafeCast ()
+
+/-- **The certificate that `Float32` with the storage `Buffer Float32` is a host float of binary32**
+(`HostScalar`, `Storage/HostScalar.lean`). Trusted: a value of the certificate type, which safe Lean has none of.
+What is believed of it: a value of `Float32` is at run time a C `float` (boxed in generic code, as Lean boxes
+`Float32`), and a `Buffer Float32` is a scalar array whose bytes are the `float`s of its entries in order
+(`Storage/Buffer.lean`), which is what the C of a kernel at this precision reads and stores. Logically an
+unspecified value; nothing proved depends on it. -/
+@[implemented_by hostCert32Impl]
+opaque hostCert32 : HostScalar.Cert Float32 (Buffer Float32) .f32
+
+/-- The host scalar `Float32` with the storage `Buffer Float32`: binary32, with its certificate `hostCert32`. -/
+def hostScalar32 : HostScalar Float32 (Buffer Float32) := ⟨.f32, hostCert32⟩
 
 end NumLean

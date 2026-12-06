@@ -17,6 +17,7 @@ public import NumLean.Storage.HasFlatReprLemmas
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Host.TensorScatter
+public import NumLean.Storage.HostScalar
 
 /-!
 # `Float64` on host storage
@@ -36,5 +37,21 @@ namespace NumLean
 /-- Tensors of `Float64` are stored in packed `Buffer Float64`. Their `TensorType`, `TensorRingOps` and
 `TensorScatterAddOps` are the generic `ArrayType` instances, specialised at this storage. -/
 instance : HasDefaultFlatRepr Float64 (Buffer Float64) where
+
+/-- The value of `hostCert64` at run time: the unit, which nothing reads (the certificate is erased in every
+use but its presence). -/
+unsafe def hostCert64Impl : HostScalar.Cert Float64 (Buffer Float64) .f64 := unsafeCast ()
+
+/-- **The certificate that `Float64` with the storage `Buffer Float64` is a host float of binary64**
+(`HostScalar`, `Storage/HostScalar.lean`). Trusted: a value of the certificate type, which safe Lean has none of.
+What is believed of it: a value of `Float64` is at run time a C `double` (boxed in generic code, as Lean boxes
+`Float64`), and a `Buffer Float64` is a scalar array whose bytes are the `double`s of its entries in order
+(`Storage/Buffer.lean`), which is what the C of a kernel at this precision reads and stores. Logically an
+unspecified value; nothing proved depends on it. -/
+@[implemented_by hostCert64Impl]
+opaque hostCert64 : HostScalar.Cert Float64 (Buffer Float64) .f64
+
+/-- The host scalar `Float64` with the storage `Buffer Float64`: binary64, with its certificate `hostCert64`. -/
+def hostScalar64 : HostScalar Float64 (Buffer Float64) := ⟨.f64, hostCert64⟩
 
 end NumLean
