@@ -6,7 +6,7 @@ public import Benchmarks.Kernel.Host.Common
 /-!
 # Code generic in the scalar against concrete code at the host scalars
 
-Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [REPS]`. One thread. The
+Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce] [REPS]` (`run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`). One thread. The
 generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; each row runs them at `Float64`
 (`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
 scalar. Columns:
@@ -66,6 +66,9 @@ def sumG {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
 @[jit_precompile Float64, Float32]
 def sumA {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
 
+/-- A max-reduction of a map. -/
+def maxG {n : Nat} (x : R^[n + 1]) : R := x.mapMax fun v => v * v
+
 /-- A per-element kernel. -/
 def ofG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
 
@@ -85,6 +88,8 @@ end Generic
 @[noinline] def zipC {n : Nat} (x y : Float^[n]) : Float^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
 /-- The map-reduction at `Float64`. -/
 @[noinline] def sumC {n : Nat} (x : Float^[n]) : Float := x.mapSum fun v => v * v
+/-- The max-reduction at `Float64`. -/
+@[noinline] def maxC {n : Nat} (x : Float^[n + 1]) : Float := x.mapMax fun v => v * v
 /-- The per-element kernel at `Float64`. -/
 @[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
 /-- The per-element kernel at `Float32`. -/
@@ -103,6 +108,7 @@ def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
 @[noinline] def zipA64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipA x y
 @[noinline] def sumG64 {n : Nat} (x : Float^[n]) : Float := sumG x
 @[noinline] def sumA64 {n : Nat} (x : Float^[n]) : Float := sumA x
+@[noinline] def maxG64 {n : Nat} (x : Float^[n + 1]) : Float := maxG x
 @[noinline] def ofG64 {n : Nat} (x : Float^[n]) : Float^[n] := ofG x
 @[noinline] def ofA64 {n : Nat} (x : Float^[n]) : Float^[n] := ofA x
 @[noinline] def runG64 {n : Nat} (x : Float^[n]) : Float^[n] := runG x
@@ -179,6 +185,46 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
     let g ← timeMap reps x runG64
     line "run" n c g g (compare (bits (ofC x)) (bits (runG64 x))) shown
 
+/-- The kernel of `ofC`, a constant. -/
+def kOfC : Kernel := ofC.ofFnK_1.toKernel
+
+/-- The prepared kernel of `kOfC` (the memo). -/
+@[noinline] def memoCost (u : Nat) : Nat := (Host.Jit.Prepared.ofKernelMemo kOfC).name.length + u
+
+/-- `ElemKernel.run` with the kernel object given (`K := kOfC`). -/
+@[noinline] def runK64 {n : Nat} (x : Float^[n]) : Float^[n] :=
+  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n) kOfC rfl
+
+/-- Parts of the launch of `ElemKernel.run` (`hostJitBench parts`). -/
+def partsRows (reps : Nat) : IO Unit := do
+  let (t, _, _) ← timeCall reps 0 memoCost
+  IO.println s!"memo of a constant kernel object: {showNs t}"
+  for n in [1, 1000] do
+    let x : Float^[n] := mk id n 1
+    let c ← timeMap reps x ofC
+    let g ← timeMap reps x runG64
+    let k ← timeMap reps x runK64
+    IO.println s!"n = {n}: concrete {showNs c}, run (default K) {showNs g}, run (K := constant) {showNs k}"
+
+/-- Only the rows of `ElemKernel.run` (`hostJitBench run`): concrete and generic in turn. -/
+def runRows (reps n : Nat) : IO Unit := do
+  let x : Float^[n] := mk id n 1
+  let c ← timeMap reps x ofC
+  let g ← timeMap reps x runG64
+  let c2 ← timeMap reps x ofC
+  let g2 ← timeMap reps x runG64
+  line "run" n (min c c2) (min g g2) (min g g2) (compare (bits (ofC x)) (bits (runG64 x)))
+
+/-- Only the rows of the reductions at a generic scalar (`hostJitBench reduce`): `mapSum` and `mapMax`. -/
+def reduceRows (reps n : Nat) : IO Unit := do
+  let x : Float^[n + 1] := mk id (n + 1) 1
+  let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumC x)
+  let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumG64 x)
+  line "mapSum" (n + 1) c g g (compare #[(sumC x).toBits] #[(sumG64 x).toBits])
+  let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + maxC x)
+  let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + maxG64 x)
+  line "mapMax" (n + 1) c g g (compare #[(maxC x).toBits] #[(maxG64 x).toBits])
+
 /-- The row at `Float32`. -/
 def rows32 (reps n : Nat) : IO Unit := do
   let x : Float32^[n] := mk Float.toFloat32 n 1
@@ -236,7 +282,22 @@ def main (args : List String) : IO Unit := do
   if (← IO.getEnv "NUMLEAN_JIT_BENCH_CHILD").isSome then
     child
     return
-  let reps := (args.head?.bind String.toNat?).getD 5
+  let mode := args.head?.getD ""
+  let reps := ((if mode == "run" || mode == "reduce" || mode == "parts" then args.tail.head? else args.head?).bind
+    String.toNat?).getD 5
+  if mode == "run" then
+    IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
+    runRows 1 1
+    for n in [1, 16, 1000, 1000000] do runRows reps n
+    return
+  if mode == "parts" then
+    partsRows 1
+    partsRows reps
+    return
+  if mode == "reduce" then
+    IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
+    for n in [999, 999999] do reduceRows reps n
+    return
   IO.println "Budget: generic within 10 ns of concrete at n = 1, within 1.1x at n >= 1000 (OUT otherwise).\n"
   IO.println "| row | n | concrete | generic, annotated | generic | ratio | budget | bits |"
   IO.println "|---|---|---|---|---|---|---|---|"

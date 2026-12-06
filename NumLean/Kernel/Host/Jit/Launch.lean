@@ -237,9 +237,18 @@ def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize
       -- a kernel that calls a primitive of a user (not of the library) has no C: the interpreter runs it
       if (txt.splitOn "numlean_not_a_library_primitive").length > 1 then pure 0 else
       let r ← (resolve c.name p (c.key p) t (fun _ => txt)).toBaseIO
-      pure (match r with
+      let b := match r with
         | .ok b => b
-        | .error _ => 0)
+        | .error _ => 0
+      -- a body of the table without a C test (the precompiled body of a call site with the same text): every
+      -- launch would run `Plan.test` interpreted (microseconds); the JIT text has the C test, so it is loaded
+      -- under a key of its own (the same text, the same bits; compiled once, then from the disk)
+      if b != 0 && (← testOf b) == 0 then
+        let r ← (resolve c.name p (c.key p ++ "+test") t (fun _ => txt)).toBaseIO
+        pure (match r with
+          | .ok b' => if b' != 0 then b' else b
+          | .error _ => b)
+      else pure b
   if b != 0 then
     let t ← testOf b
     if t != 0 then c.cell.set (precSlot p + 2) t
