@@ -34,8 +34,12 @@ Where generic code meets it:
 | `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
 
 `@[jit_precompile Float32, Float64]` on a generic declaration compiles its `Tensor.ofFnK` sites with the module (the
-bodies registered at initialisation: no compiler at run time). `(d := 2, 3)` is parsed and recorded; the sites are
-not yet specialised by it (open). On a declaration that exists already the attribute is an error (it is read while
+bodies registered at initialisation: no compiler at run time). With `(d := 2, 3)` (a natural number of the
+context that the function mentions) the site is translated again at each value with the literal in place of `d`
+(`compile_ofFn` otherwise makes `d` a parameter of the launch; with the literal the loops have a known length) and
+compiled at the annotated scalars; the generic kernel gets typed launches into the JIT at every scalar, and the
+compiled code compares `d` with the values (`foldD` in `Tests/Kernel/Host/JitGeneric.lean`: no compilation at
+`d = 2, 3`, one at `d = 4, 5`). On a declaration that exists already the attribute is an error (it is read while
 the body is elaborated). The linter `linter.numlean.jitSites` warns at a generic `ofFnK` without the attribute: on
 inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
 
@@ -86,9 +90,15 @@ every row.
 
 * Within it at `n = 1`: update in place, map, zipWith, mapSum, ofFnK (annotated or not), at most 2 ns above
   concrete. The maps of a generic scalar below the floor run the instance's loop, not the run-time kernel.
-* **Outside it: `ElemKernel.run` from generic code**, 3.0 µs against 206 ns at `n = 1`, 2.9× at 1000, 1.19× at 10^6.
-  `ElemKernel.run` builds `k.toKernel` at every call, a new object, so the memo finds it by its structure every
-  time. Open: memoise the kernel of an `ElemKernel` at its definition.
+* **Outside it: `ElemKernel.run` from generic code**: 1.6 to 2 µs against 116 to 150 ns at `n = 1`, 2.7× at 1000,
+  1.04 to 1.16× at 10^6 (round 2, load 9 to 10; 3.0 µs in round 1). The memo is not the cause (5 ns for a constant
+  kernel object; the same time with the object given, `hostJitBench parts`); the round-1 cost of the interpreted
+  `Plan.test` is gone (a body of the table without a C test is replaced by the JIT text with its test). What is left
+  is the fixed cost of the uniform launch (`Prepared.launchCore`: the slots and the inputs of the test written into
+  a fresh buffer by walking the tuples, the C test, the call). Within the budget it needs a typed launch, as the
+  sites of `compile_ofFn` have: open.
+* `mapSum`, `mapMax` at a generic scalar (`hostJitBench reduce`, two runs, load 9): mapSum 1.00 / 0.99 at 1000, 1.00 /
+  1.07 at 10^6; mapMax 0.88 / 0.97 at 1000, 0.81 / 1.00 at 10^6: within 1.1×.
 * At `n = 1000` and `10^6` some rows of one of the two runs exceed 1.1× (map 1.24, zipWith 1.51, ofFnK Float32 1.36)
   while the other run has them at 0.96 to 1.09: the load, not separable here.
 * The first launch: compiled 290 to 560 ms, from the disk 6 to 28 ms (284 ms for the first kernel of a process, which
@@ -157,9 +167,16 @@ without a second elaborator), `Prepared.body`, `hostBits`, `memoFor` (the memo o
 target asked once), `keyLock`/`keyUnlock` (a lock per key, not a global one), `fileLock`/`fileUnlock` (the lock
 between processes), `loadChecked` (the library checked at load).
 
+What `addImplementedBy` makes trusted at a site with `(d := …)`: that the site translated with the literal `v` (its
+kernel, its parameters, its buffers) computes what the generic site computes when `d = v` (the compiled code takes it
+only then). The translation is the same `compile_ofFn` with its proofs, on the goal with `v` in place of `d`, so this
+is the assumption of every site (the compiled code is the launch of the kernel the tactic proved), not a new one.
+
 ## Open
 
-* `mapSum` and `mapMax` at a generic scalar do not run the JIT.
-* `ElemKernel.run` from generic code: 3 µs of fixed cost (above).
-* `(d := …)` of `@[jit_precompile]` is not used by the sites.
+* `mapSum` and `mapMax` at a generic scalar do not run the JIT (they are within 1.1× of the concrete code anyway).
+* `ElemKernel.run` from generic code: about 2 µs of fixed cost, the uniform launch (above); a typed launch for a
+  constant kernel at a generic scalar would need an elaboration hook at the call of `ElemKernel.run`.
+* `(d := …)` specialises the `Tensor.ofFnK` sites only (not `Tensor.map`/`zipWith`, which have no `d` to
+  specialise), and only the first natural number of the context that the annotation names and the function uses.
 * Complex scalars: no certificate and no JIT text for the `real[2]` launches of `ComplexTensorKernelOps`.
