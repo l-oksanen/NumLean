@@ -1,0 +1,348 @@
+module
+
+public import NumLean
+public meta import NumLean
+public import NumLean.Kernel.Host.Jit
+public meta import NumLean.Kernel.Host.Jit
+
+/-!
+# The core of the host JIT: every `extern` once, and the same bits as the precompiled launches
+
+`run` (the group `KernelLang.Host.JitCore`) runs the cases below in child processes of the test program
+(`NUMLEAN_TEST_JIT_CHILD`), with the cache of the JIT in fresh directories (`XDG_CACHE_HOME`), so that what a
+process finds on the disk is known. Each case counts the kernels compiled and loaded from its own start
+(`Host.Jit.count`):
+
+* `externs`: every `extern` of `Kernel/Host/Jit/` called once, outside a launch, with the value it must give;
+* `concurrent`: eight tasks launch `dotChunkN4 1` at `Float32` for the first time at once: one compilation (the
+  lock of the key);
+* `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`, `Prepared.runAt`, `Prepared.runInPlace`)
+  against the precompiled launches of the same kernels, bit for bit, at `Float32` and `Float64`: an update
+  (`updN .axpy 1`, into a fresh output and in place), a reduction (`dotChunkN4 1`), the per-element kernel of a
+  `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the C test of the text against `Plan.test`
+  on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
+  `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
+* `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell;
+* `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
+  bits, nothing compiled.
+-/
+
+@[expose] public section
+
+namespace NumLean.Tests.KernelLang.Host.JitCore
+
+open NumLean.KernelLang NumLean NumLean.Tensor
+
+/-! ### The kernels, compiled at a concrete scalar (the references), and prepared at run time -/
+
+/-- A per-element kernel, compiled at `Float64` by `compile_ofFn`. -/
+def sq64 {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i] / 3.0
+
+/-- A per-element kernel, compiled at `Float32` by `compile_ofFn`. -/
+def sq32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i] / 3.0
+
+/-- A map, compiled at `Float64` by `map_code`. -/
+def mapE64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => ROps.exp v * v - 1.0
+
+/-- The map at `Float32`. -/
+def mapE32 {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map fun v => ROps.exp v * v - 1.0
+
+/-- `updN .axpy 1`, prepared at run time. -/
+def axpyP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "updN.axpy.m1"
+
+/-- `dotChunkN4 1`, prepared at run time. -/
+def dotP : Host.Jit.Prepared dotChunkN4.m1.kernel := Host.Jit.Prepared.ofKernel _ "dotChunkN4.m1"
+
+/-- The kernel of `sq64`, prepared at run time (the kernel does not depend on the scalar). -/
+def sqP : Host.Jit.Prepared sq64.ofFnK_1.toKernel := Host.Jit.Prepared.ofKernel _ "sq64.ofFnK_1"
+
+/-- The tree of `mapE64` and `mapE32`. -/
+def treeE (K : Type) [ROps K] : MapExpr K 1 0 := ((MapExpr.var 0).exp.mul (MapExpr.var 0)).sub (MapExpr.lit 1)
+
+/-- The kernel of the tree at `Float64` over one axis, prepared at run time. -/
+def mapP64 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float) 1) := Host.Jit.Prepared.ofKernel _ "mapFam treeE 1 (64)"
+
+/-- The kernel of the tree at `Float32` over one axis, prepared at run time. -/
+def mapP32 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float32) 1) :=
+  Host.Jit.Prepared.ofKernel _ "mapFam treeE 1 (32)"
+
+/-- The map by the JIT at `Float64`, through a contiguous layout. -/
+def mapJit64 {n : Nat} (x : Float^[n]) : Float^[n] :=
+  mapP64.runAt hostScalar64 ((treeE Float).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
+    (AnyBuf.ofTensor x, ()) [n] 0 x
+
+/-- The map by the JIT at `Float32`. -/
+def mapJit32 {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  mapP32.runAt hostScalar32 ((treeE Float32).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
+    (AnyBuf.ofTensor x, ()) [n] 0 x
+
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R]
+
+/-- `y := a x + y` by the JIT, into a fresh output. -/
+def axpyJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
+  axpyP.runAt hs (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] 0 y
+
+/-- The partial sums of `x · y` by the JIT. -/
+def dotJit (hs : HostScalar R Rs) {n : Nat} (x y : R^[n]) : R^[1] :=
+  dotP.runAt hs ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
+    (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] 0 (Tensor.replicate 0)
+
+/-- The kernel of `sq64` by the JIT on `x`. -/
+def sqJit (hs : HostScalar R Rs) {n : Nat} (x : R^[n]) : R^[n] :=
+  sqP.runAt hs () (AnyBuf.ofTensor x, ()) [n] 0 (Tensor.replicate 0)
+
+/-! ### The cases -/
+
+/-- The bits of the entries of a tensor of `Float64`. -/
+def bits64 {n : Nat} (x : Float^[n]) : Array UInt64 := (Array.finRange n).map fun i => x[i].toBits
+
+/-- The bits of the entries of a tensor of `Float32`. -/
+def bits32 {n : Nat} (x : Float32^[n]) : Array UInt64 := (Array.finRange n).map fun i => x[i].toBits.toUInt64
+
+/-- A test vector: entries in `[-2, 2)`. -/
+def vecF {n : Nat} (seed : Nat) : Float^[n] :=
+  Tensor.ofFn fun i => (Float.ofNat (((i.val + seed) * 7919 + 13) % 4001) - 2000.0) * 0.001
+
+/-- The test vector at `Float32`. -/
+def vecF32 {n : Nat} (seed : Nat) : Float32^[n] := Tensor.ofFn fun i => (vecF (n := n) seed)[i].toFloat32
+
+/-- Fails with `what` unless the bits agree. -/
+def same (what : String) (x y : Array UInt64) : IO Unit := do
+  unless x == y do throw <| IO.userError s!"jit: {what}: the bits differ"
+
+/-- The kernels compiled (`0`) and loaded from the disk (`1`) so far in this process. -/
+def counts : IO (Nat × Nat) := do
+  pure ((← Host.Jit.count 0).toNat, (← Host.Jit.count 1).toNat)
+
+/-- The kernels compiled and loaded since `base` (an earlier `counts`). -/
+def since (base : Nat × Nat) : IO (Nat × Nat) := do
+  let (c, l) ← counts
+  pure (c - base.1, l - base.2)
+
+/-- Times `f ()` in microseconds. -/
+@[noinline] def timed {α : Type} (f : Unit → α) : IO (α × Float) := do
+  let t0 ← IO.monoNanosNow
+  let a ← IO.lazyPure f
+  let t1 ← IO.monoNanosNow
+  pure (a, (t1 - t0).toFloat / 1000.0)
+
+/-- The verdict of the compiled test of a launch (`Host.Jit.Prepared.test`, the C test of the text once the body
+is loaded) and that of `Host.Plan.test`, interpreted. -/
+@[noinline] def verdicts {k : Kernel} (c : Host.Jit.Prepared k) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) (proved : Bool) : Host.Verdict × Host.Verdict :=
+  (c.test params ins gdims 0 m proved, (c.plan.get.test k params ins gdims 0 m proved).to64)
+
+/-- Fails unless the compiled test and `Plan.test` give the same verdict on each launch of `vs`; the verdicts. -/
+def agree (what : String) (vs : List (Host.Verdict × Host.Verdict)) : IO (List Host.Verdict) := do
+  for (a, b) in vs do
+    unless a == b do
+      throw <| IO.userError s!"jit test {what}: the C test gives {repr a}, Plan.test {repr b} (all: {repr vs})"
+  pure (vs.map (·.1))
+
+/-- **The C test against `Plan.test`** on launches of the kernels whose bodies are loaded: small and large
+operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updN .axpy 1` and the grid), an
+output larger than the operands. -/
+def caseTest : IO Unit := do
+  let x : Float^[3] := vecF 1
+  let y : Float^[3] := vecF 2
+  let big : List Int := [0, 1, 2, 3, 2 ^ 20, 2 ^ 31 - 1, 2 ^ 31, 2 ^ 40, 2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 64,
+    2 ^ 70, -1, -(2 ^ 31), -(2 ^ 63)]
+  let mut seen : Array Host.Verdict := #[]
+  for o in big do
+    for st in big do
+      for e in [0, 3, 4, 2 ^ 31, 2 ^ 40, 2 ^ 63, 2 ^ 64] do
+        let vs ← agree "axpy" [verdicts axpyP ((0.5 : Float), (o, (st, (o, (st, ())))))
+          (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] 3 false]
+        seen := seen ++ vs.toArray
+  for n in ([0, 1, 3, 1000, 2 ^ 31, 2 ^ 40] : List Nat) do
+    for g in [[1], [3], [2 ^ 32], [2, 3]] do
+      let vs ← agree "dot" [verdicts dotP (((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int),
+          ((1 : Int), ()))))))) : Env Float _) (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) g 1 false,
+        verdicts sqP () (AnyBuf.ofTensor x, ()) g n false,
+        verdicts sqP () (AnyBuf.ofTensor x, ()) g n true]
+      seen := seen ++ vs.toArray
+  let kinds := [Host.Verdict.semantics, .i64, .i64In].filter seen.contains
+  IO.println s!"jit test: {seen.size} launches, the C test is Plan.test; verdicts seen: {repr kinds}"
+  unless kinds.length == 3 do throw <| IO.userError "jit test: not every verdict was seen"
+
+/-- The first launch of each kernel (timed: it compiles or loads it), then the bits against the precompiled
+launches. `n` above the size from which `Tensor.map` runs its compiled kernel. -/
+def caseBits : IO Unit := do
+  let base ← counts
+  let n := 3000
+  let x : Float^[n] := vecF 1
+  let y : Float^[n] := vecF 2
+  let x32 : Float32^[n] := vecF32 1
+  let y32 : Float32^[n] := vecF32 2
+  let mut firsts : Array Float := #[]
+  -- the first launches, one per kernel and precision
+  let (a64, t) ← timed (fun _ => axpyJit hostScalar64 (0.75 : Float) 0 1 x y); firsts := firsts.push t
+  let (a32, t) ← timed (fun _ => axpyJit hostScalar32 (0.75 : Float32) 0 1 x32 y32); firsts := firsts.push t
+  let (d64, t) ← timed (fun _ => dotJit hostScalar64 x y); firsts := firsts.push t
+  let (d32, t) ← timed (fun _ => dotJit hostScalar32 x32 y32); firsts := firsts.push t
+  let (s64, t) ← timed (fun _ => sqJit hostScalar64 x); firsts := firsts.push t
+  let (s32, t) ← timed (fun _ => sqJit hostScalar32 x32); firsts := firsts.push t
+  let (m64, t) ← timed (fun _ => mapJit64 x); firsts := firsts.push t
+  let (m32, t) ← timed (fun _ => mapJit32 x32); firsts := firsts.push t
+  same "axpy 64" (bits64 a64) (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
+  same "axpy 32" (bits32 a32) (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
+  same "dot 64" (bits64 d64)
+    (bits64 (dotChunkN4.m1.launch64 (n : Int) 1 (n : Int) 0 1 0 1 x y 1 (Tensor.replicate 0 : Float^[1])))
+  same "dot 32" (bits32 d32)
+    (bits32 (dotChunkN4.m1.launch32 (n : Int) 1 (n : Int) 0 1 0 1 x32 y32 1 (Tensor.replicate 0 : Float32^[1])))
+  same "ofFnK 64" (bits64 s64) (bits64 (sq64 x))
+  same "ofFnK 32" (bits32 s32) (bits32 (sq32 x32))
+  same "map 64" (bits64 m64) (bits64 (mapE64 x))
+  same "map 32" (bits32 m32) (bits32 (mapE32 x32))
+  -- a later launch: from the cell of the kernel
+  let (_, later) ← timed (fun _ => axpyJit hostScalar64 (0.5 : Float) 0 1 x y)
+  let (c, l) ← since base
+  IO.println s!"jit bits: compiled {c}, loaded {l}; first launches (us): {firsts.toList.map (·.round)}; a later one: {later} us"
+  caseTest
+
+/-- Eight tasks launch one kernel for the first time at once. -/
+def caseConcurrent : IO Unit := do
+  let base ← counts
+  let x : Float32^[1000] := vecF32 3
+  let tasks ← (List.range 8).mapM fun i => IO.asTask (prio := .dedicated) do
+    pure (bits32 (dotJit hostScalar32 x (vecF32 (n := 1000) i)))
+  let mut i := 0
+  for t in tasks do
+    let r ← IO.ofExcept t.get
+    unless r == bits32 (dotChunkN4.m1.launch32 1000 1 1000 0 1 0 1 x (vecF32 (n := 1000) i) 1
+        (Tensor.replicate 0 : Float32^[1])) do
+      throw <| IO.userError s!"jit concurrent: task {i}: the bits differ"
+    i := i + 1
+  let (c, l) ← since base
+  IO.println s!"jit concurrent: compiled {c}, loaded {l}"
+  unless c + l == 1 do throw <| IO.userError s!"jit concurrent: {c + l} compilations or loads, expected 1"
+
+/-- The kernel of `updN .axpy r`, made at run time from `r` (a new object at each call). -/
+@[noinline] def axpyKernel (r : Nat) : Kernel := (updN .axpy r).toKernel
+
+universe u in
+/-- The run-time body of `sameObject`. -/
+unsafe def sameObjectImpl {α β : Type u} (a : α) (b : β) : Bool := ptrAddrUnsafe a == ptrAddrUnsafe b
+
+universe u in
+/-- Whether two values are one object at run time (a test of the memo only; logically unspecified). -/
+@[implemented_by sameObjectImpl] opaque sameObject {α β : Type u} (a : α) (b : β) : Bool
+
+/-- `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a structural copy: one cell (the same
+object), and the copy's launch needs no compilation of its own. -/
+def caseMemo : IO Unit := do
+  let base ← counts
+  let k1 := axpyKernel 1
+  let k2 := axpyKernel 1
+  let p1 := Host.Jit.Prepared.ofKernelMemo k1
+  let p1' := Host.Jit.Prepared.ofKernelMemo k1
+  let p2 := Host.Jit.Prepared.ofKernelMemo k2
+  unless sameObject p1 p1' && sameObject p1 p2 do
+    throw <| IO.userError "jit memo: the prepared kernels of one kernel are not one object"
+  let (c, l) ← since base
+  IO.println s!"jit memo: one prepared kernel; compiled {c}, loaded {l}"
+
+/-- **Every `extern` of `Kernel/Host/Jit/` once**, outside a launch, with the value it must give. The ones that a
+launch calls (`numlean_jit_call`, `numlean_jit_run_test_at`, `numlean_jit_push64`, `numlean_jit_load_checked`) are
+called by `bits`. -/
+def caseExterns : IO Unit := do
+  -- the table: a key never added has no body
+  unless (← Host.Jit.find "no such key") == 0 do throw <| IO.userError "jit externs: find of an unknown key"
+  -- the counts
+  let c0 ← Host.Jit.count 3
+  Host.Jit.countAdd 3
+  unless (← Host.Jit.count 3) == c0 + 1 do throw <| IO.userError "jit externs: countAdd"
+  -- the CPU: the default target is always supported
+  unless Host.Jit.cpuSupports "sse2" do throw <| IO.userError "jit externs: cpuSupports sse2"
+  -- the lock of a key, twice in a row (released between)
+  let h ← Host.Jit.keyLock "a key"
+  Host.Jit.keyUnlock h
+  let h ← Host.Jit.keyLock "a key"
+  Host.Jit.keyUnlock h
+  -- the lock of a file
+  let dir ← IO.FS.createTempDir
+  try
+    let fd ← Host.Jit.fileLock (dir / "x.lock").toString
+    Host.Jit.fileUnlock fd
+    -- a library that is not there
+    match ← (Host.Jit.loadChecked (dir / "none.so").toString (dir / "none.c").toString "").toBaseIO with
+    | .ok _ => throw <| IO.userError "jit externs: loadChecked of a missing library"
+    | .error _ => pure ()
+  finally
+    IO.FS.removeDirAll dir
+  -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes
+  -- nothing, so the cases after this one still compile)
+  let cc ← Host.Jit.findCompiler
+  Host.Jit.ccSet "cc-b"
+  unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
+  -- a cell: set, then peek
+  let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
+  cell.set 2 7
+  unless (unsafe cell.peek 2) == 7 do throw <| IO.userError "jit externs: Cell.set, Cell.peek"
+  -- the memo of a call site and of a key
+  let a : Nat := Host.Jit.siteMemo cell 1 fun _ => 41
+  let b : Nat := Host.Jit.siteMemo cell 1 fun _ => 42
+  unless a == 41 && b == 41 do throw <| IO.userError "jit externs: siteMemo"
+  let key : String := "memo " ++ toString (← IO.monoNanosNow)
+  let a : Nat := Host.Jit.memoFor key 5 fun _ => 1
+  let b : Nat := Host.Jit.memoFor key 5 fun _ => 2
+  unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoFor"
+  -- `testOf` of a body not in the table
+  unless (← Host.Jit.testOf 0) == 0 do throw <| IO.userError "jit externs: testOf"
+  IO.println "jit externs: every extern answered"
+
+/-- `NUMLEAN_JIT=off`: the semantics, the same bits, nothing compiled. -/
+def caseOff : IO Unit := do
+  let base ← counts
+  let x : Float^[100] := vecF 1
+  let y : Float^[100] := vecF 2
+  same "off dot 64" (bits64 (dotJit hostScalar64 x y))
+    (bits64 (dotChunkN4.m1.launch64 100 1 100 0 1 0 1 x y 1 (Tensor.replicate 0 : Float^[1])))
+  let (c, l) ← since base
+  IO.println s!"jit off: compiled {c}, loaded {l}"
+  unless c + l == 0 do throw <| IO.userError "jit off: something was compiled"
+
+/-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
+def child (c : String) : IO Unit :=
+  match c with
+  | "first" => do caseExterns; caseConcurrent; caseBits; caseMemo
+  | "second" => caseBits
+  | "off" => caseOff
+  | _ => throw <| IO.userError s!"jit: no case {c}"
+
+/-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its output. -/
+def runCase (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[]) : IO String := do
+  let app ← IO.appPath
+  let env := #[("NUMLEAN_TEST_JIT_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString)] ++ env
+  let out ← IO.Process.output { cmd := app.toString, env := env }
+  IO.eprint out.stderr
+  unless out.exitCode == 0 do throw <| IO.userError s!"jit: the case {c} exited with {out.exitCode}:\n{out.stdout}"
+  IO.print out.stdout
+  pure out.stdout
+
+/-- The numbers `compiled c, loaded l` in the output of a case. -/
+def countsIn (out : String) : Nat × Nat :=
+  let num (after : String) : Nat :=
+    match out.splitOn after with
+    | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat!
+    | _ => 0
+  (num "compiled ", num "loaded ")
+
+/-- **The group**: the cases in three child processes, the counts of each case taken from its start. -/
+def run : IO Unit := do
+  let base ← IO.FS.createTempDir
+  try
+    let first ← runCase "first" (base / "a")
+    let (c1, l1) := countsIn ((first.splitOn "jit bits:").getD 1 "")
+    unless c1 == 7 && l1 == 0 do
+      throw <| IO.userError s!"jit: the first process compiled {c1} and loaded {l1} for `bits`, expected 7 and 0"
+    let (c2, l2) := countsIn (← runCase "second" (base / "a"))
+    unless c2 == 0 && l2 == 8 do
+      throw <| IO.userError s!"jit: the second process compiled {c2} and loaded {l2}, expected 0 and 8"
+    discard <| runCase "off" (base / "c") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_ALLOW_SEMANTICS", some "1")]
+    IO.println "jit: done"
+  finally
+    IO.FS.removeDirAll base
+
+end NumLean.Tests.KernelLang.Host.JitCore

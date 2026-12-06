@@ -13,8 +13,8 @@ loop** (the code argument `MapCode₁.none`: the instance `TensorKernelOps (Buff
 `Tensor.mapSum` of `ROps.exp (v - m)`, checked on the final IR of the module that defines the kernel
 (`NumLean.CodegenCheck`):
 
-* no `MapExpr` value is built anywhere in the family (the function and its `_spec`/`_redArg`
-  copies): the host runs `f` and ignores the tree;
+* no `MapExpr` is evaluated anywhere in the family (the function and its `_spec`/`_redArg` copies): the loop
+  runs `f`; the tree is a closed constant, made once, that only the branch of the JIT receives;
 * there is no closure application (`app`) and no partial application (`pap`), and no float is boxed
   or unboxed: `f` is specialized into the loops, which call `Float.sin`/`Float.exp` directly;
 * the layout test of `Buffer.tensorMap` (`layoutCount`, `layoutContiguous`, offset) is a few `USize`
@@ -24,7 +24,10 @@ loop** (the code argument `MapCode₁.none`: the instance `TensorKernelOps (Buff
 
 The only instructions allowed by the hot-path preset are the two `Nat` operations that size the
 fresh buffer of the shared case, `Nat.shiftRight` (byte size to element count) and `Nat.mul`
-(element count to byte size): one each per call, in the function body, never in a loop.
+(element count to byte size), and the comparison with the floor of the tuning key `map` (`Nat.decLt`): one each per
+call, in the function body, never in a loop. From the floor on, the instance runs the kernel of the tree by the JIT
+(`Host.Jit.mapJit`, `Kernel/Host/Jit/Map.lean`): one call of a function that is neither inlined nor specialized, so
+nothing of the launch is in the family here.
 
 `mapUser` is the map as a user writes it, with the code that `map_code` compiled at the call site: its family has
 both branches, the loop above (below the floor of the tuning key `map`) and the launch of the compiled member
@@ -52,9 +55,10 @@ declaration is found by name). -/
 run_meta do
   for decl in [``mapSinExp, ``mapBorrowed] do
     -- Cold calls: sizing the fresh buffer of the shared case, once per call outside the loops.
-    assertHotPath decl (allow := ["Nat.shiftRight", "Nat.mul"])
-    -- No tree, in the function or its `_spec`/`_redArg` copies.
-    assertIRLacks decl ["MapExpr"] (family := true)
+    assertHotPath decl (allow := ["Nat.shiftRight", "Nat.mul", "Nat.decLt"])
+    -- The tree is not evaluated, in the function or its `_spec`/`_redArg` copies (it is a closed constant, made
+    -- once, which the branch of the JIT receives).
+    assertIRLacks decl ["MapExpr.eval"] (family := true)
     -- The loops call the scalar `sin` and `exp` directly.
     assertIRHas decl ["Float.sin", "Float.exp"] (family := true)
     -- Both paths of `Buffer.mapInPlace` are specialized loops: in place and fresh memory.
@@ -67,7 +71,7 @@ run_meta do
 run_meta do
   -- The reduction has nothing cold at all.
   assertHotPath ``mapSumExp
-  assertIRLacks ``mapSumExp ["MapExpr"] (family := true)
+  assertIRLacks ``mapSumExp ["MapExpr.eval"] (family := true)
   assertIRHas ``mapSumExp ["Float.exp", "Float.sub", "Float.add"] (family := true)
 
 /-- The map as a user writes it: the code of `map_code`. Declared after the checks above: the compiler shares closed

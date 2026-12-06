@@ -6,13 +6,18 @@ public meta import NumLean.Kernel.OfFn.Internal.Meta
 public import NumLean.Kernel.Host.Extern.Attr
 public import NumLean.Kernel.Host.Compiled.KernelsLemmas
 public meta import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Jit.Annotation
+public meta import NumLean.Kernel.Host.Jit.Annotation
 
 /-!
 # `compile_ofFn`: the launch of the compiled code, and the tactic
 
 `Compile.evalOfFn` runs the translator (`Compile.compileOfFn`, `Internal/Meta.lean`) on the goal `OfFnKernel R f`
 and fills its field `result`: at `Float32` and `Float64`, in a declaration, the launch of the C that
-`@[kernel_extern]` compiles from the kernel (`Compile.hostLaunch?`); elsewhere `KernelElem.run`.
+`@[kernel_extern]` compiles from the kernel (`Compile.hostLaunch?`); at a scalar that is a variable with a model
+(`TensorKernelOps`), in a declaration, the typed launches of the host scalars, precompiled at the scalars of
+`@[jit_precompile …]` and into the JIT at the others, chosen at run time by the certificate of the scalar
+(`Compile.jitLaunch?`); elsewhere `KernelElem.run`.
 -/
 
 public section
@@ -103,6 +108,78 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
       (g.scalarArgs ++ #[g.instKernelOps, X, params, ins] ++ g.indexArgs ++ #[L, hL])
     return some (X, result, resultEq)
 
+/-- The `n` of a type `Tensor _ (Fin n)`. -/
+meta def Compile.finSize (ty : Lean.Expr) : MetaM Lean.Expr := do
+  let ty ← whnfR ty
+  let I ← whnfR ty.getAppArgs[1]!
+  unless I.isAppOfArity ``Fin 1 do throwError "compile_ofFn: not a tensor over `Fin n`:{indentExpr ty}"
+  return I.appArg!
+
+/-- **At a scalar that is a variable**, in a declaration, for a closed kernel of real outputs, with an instance of
+`TensorKernelOps` of the scalar (every model has one): the kernel declared as a constant `X` and compiled by
+`@[kernel_extern]` at `Float32` and `Float64`, with the C at the scalars of the annotation `@[jit_precompile …]` of
+the declaration and typed launches into the JIT at the others (`jit`). The result is a definition of its own,
+`decl.jitOfFn_<i>`: logically `KernelElem.run` of the kernel through the goal's `KernelOps` (as without this), its
+compiled code (`implemented_by`, `Host.Jit.Annotation.addImplementedBy`) the launch on the operands of the
+precision of the scalar, `X.launch64` or `X.launch32` with the operands cast, chosen by the certificate of the
+scalar (`TensorKernelOps.hostScalar`, `HostScalar.select`); `KernelElem.run` without a certificate. What the casts
+assume is the certificate's assumption (`Storage/HostScalar.lean`). `none` otherwise. -/
+meta def Compile.jitLaunch? (r : Compile.Result) : TermElabM (Option Lean.Expr) := do
+  let g := r.goal
+  let R ← whnfR g.R
+  unless R.isFVar do return none
+  if g.X.isAppOf ``SmallTensor then return none
+  let some decl ← Term.getDeclName? | return none
+  if r.kernel.hasFVar || r.kernel.hasMVar then
+    Host.Jit.lint "`Tensor.ofFnK` (a kernel that depends on a variable)"
+    return none
+  let some gs ← Compile.extents g.J | return none
+  let tkTy ← mkAppOptM ``TensorKernelOps #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat]
+  let some instTK ← synthInstance? tkTy | return none
+  let tags ← Host.Jit.scalarTags
+  if tags.isEmpty then Host.Jit.lint "`Tensor.ofFnK`"
+  let decl := privateToUserName decl
+  let env ← getEnv
+  let mut i := 1
+  while env.contains (decl ++ Name.mkSimple s!"ofFnK_{i}") do i := i + 1
+  let name := decl ++ Name.mkSimple s!"ofFnK_{i}"
+  let type ← inferType r.kernel
+  withExporting do
+    addAndCompile (Declaration.defnDecl (mkDefinitionValEx name [] type r.kernel (.regular 0) .safe [name]))
+    withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do
+      Host.Attr.addKernelExtern name { jit := ["32", "64"].filter (!tags.contains ·) }
+  let env ← getEnv
+  unless env.contains (name ++ `launch64) && env.contains (name ++ `launch32) do return none
+  let odims ← mkAppM ``HTuple.toList #[g.sh]
+  let m ← mkAppM ``HMul.hMul #[← mkAppM ``axesSize #[odims], ← mkAppM ``Ty.outWidth #[mkConst ``Ty.real]]
+  let zeroR ← mkAppOptM ``Host.Compiled.zeroT #[g.R, none, none, none, none, m]
+  let tR ← inferType zeroR
+  let ofLaunch (L : Lean.Expr) : Lean.Expr :=
+    mkAppN (mkConst ``Compile.ofLaunch) (#[g.R, g.Rs, g.instFlat, g.instArr] ++ g.indexArgs ++ #[L])
+  -- the launch on the operands at the precision of `F`, the operands cast
+  let typed (tag : String) (F : Lean.Expr) : TermElabM Lean.Expr := do
+    let pvs ← r.paramVals.mapM fun pv => do
+      if ← isDefEq (← inferType pv) g.R then Host.Jit.castTo F pv else pure pv
+    let xs ← r.bufVals.mapM fun x => do
+      let fx ← mkAppM ``flatT #[x]
+      let n ← Compile.finSize (← inferType fx)
+      Host.Jit.castTo (← inferType (← mkAppOptM ``Host.Compiled.zeroT #[F, none, none, none, none, n])) fx
+    let zeroF ← mkAppOptM ``Host.Compiled.zeroT #[F, none, none, none, none, m]
+    let args : Array (Option Lean.Expr) :=
+      pvs.map some ++ r.bufVals.map (fun _ => none) ++ xs.map some ++ gs.map some ++ #[some m, some zeroF]
+    let L ← mkAppOptM (name ++ Name.mkSimple s!"launch{tag}") args
+    return ofLaunch (← Host.Jit.castTo tR L)
+  let logicV := mkAppN (mkConst ``KernelElem.run) (#[g.X, g.R, g.Rs, g.Rt, g.instROps, g.instST, g.instFlat,
+    g.instArr, g.Ks, g.K, g.nX, g.instFlatX, g.instArrX, g.instReprX, g.ke, g.instKernelOps, r.kernel, r.params,
+    r.ins] ++ g.indexArgs)
+  let thunk (e : Lean.Expr) : Lean.Expr := mkLambda `u .default (mkConst ``Unit) e
+  let hs ← mkAppOptM ``TensorKernelOps.hostScalar #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat, instTK]
+  let implV ← mkAppM ``HostScalar.select #[hs, thunk logicV, thunk (← typed "32" (mkConst ``Float32)),
+    thunk (← typed "64" (mkConst ``Float))]
+  let mut j := 1
+  while env.contains (decl ++ Name.mkSimple s!"jitOfFn_{j}") do j := j + 1
+  Host.Jit.addImplementedBy (decl ++ Name.mkSimple s!"jitOfFn_{j}") logicV implV
+
 /-- **`compile_ofFn`** on the main goal `OfFnKernel R f`: the translation (`Compile.compileOfFn`), and the field
 `result` with the launch of the compiled C (`hostLaunch?`) or the launch of the kernel (`KernelElem.run`). -/
 meta def Compile.evalOfFn : TacticM Unit := do
@@ -112,6 +189,11 @@ meta def Compile.evalOfFn : TacticM Unit := do
   | some (X, result, resultEq) =>
     goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[X, r.params, r.ins, r.evalAtEq, result,
       resultEq]))
+  | none =>
+  match ← Compile.jitLaunch? r with
+  | some result =>
+    goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[r.kernel, r.params, r.ins, r.evalAtEq, result,
+      ← mkEqRefl result]))
   | none =>
     let g := r.goal
     -- `KernelElem.run` of the goal's instance
