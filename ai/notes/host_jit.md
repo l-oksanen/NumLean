@@ -22,7 +22,11 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **The launch** is uniform (`Prepared.launch`): the arguments into one context, the C test of the launch (printed
   with the kernel, `Jit/Test.lean`; the same test as `Plan.test`, which `JitCore` checks on 1864 launches), the body.
   A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
-  of a user: the reference semantics, as before the JIT.
+  of a user: the launch without the body, which is the reference semantics for a launch through `KernelOps` and
+  the loop of `f` for the maps of the host scalars (§ Without the JIT). A map whose body exists but whose launch the
+  C test refuses still falls to the interpreter: the test refuses a launch whose kernel calls primitives with
+  preconditions or whose integers it cannot bound below 2^63 (`Plan.whySemantics`), which the map of a tree through
+  a layout of a tensor in memory does not reach (never seen in a run).
 
 Where generic code meets it:
 
@@ -42,6 +46,32 @@ compiled code compares `d` with the values (`foldD` in `Tests/Kernel/Host/JitGen
 `d = 2, 3`, one at `d = 4, 5`). On a declaration that exists already the attribute is an error (it is read while
 the body is elaborated). The linter `linter.numlean.jitSites` warns at a generic `ofFnK` without the attribute: on
 inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
+
+## Without the JIT
+
+| launch | with the JIT unavailable (this branch) | on `main` |
+|---|---|---|
+| `Tensor.map`, `Tensor.zipWith` through the instance of `Float32`/`Float64` (code generic in the scalar; NumLean's generic functions such as `Tensor.softmax`) | the loop of `f` at every size (`Host.Jit.mapB`/`zipB`: below the floor the loop; from it on the JIT launch when `kernelServed` says the JIT has its body, the loop otherwise) | the loop |
+| `Tensor.map`, `Tensor.zipWith` at a concrete float (`map_code`) | its compiled member, as on `main` (the JIT is not involved) | the same |
+| `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
+| `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
+| `Tensor.ofFnK` in generic code with `@[jit_precompile …]`, at an annotated scalar | its precompiled body | (no generic sites) |
+| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the launch of the semantics: the interpreter up to `semanticsSmall` (65536) entries, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` | the interpreter likewise (the default `KernelOps`) |
+| `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
+| the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
+
+"Unavailable": `NUMLEAN_JIT=off`, no C compiler (`NUMLEAN_CC` missing, no `clang` in the toolchain, no `cc`), a
+compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
+`noBody`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
+kernel without code. Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
+`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, time of the
+loop's order, nothing compiled).
+
+**A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
+What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
+where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated generic
+`Tensor.ofFnK`, `ElemKernel.run`), which stops above 65536 entries. Such a program puts
+`@[jit_precompile Float32, Float64]` on its generic `ofFnK` declarations.
 
 ## The certificate, and the logical definitions
 
@@ -162,7 +192,8 @@ New trusted declarations (`NumLean/TRUSTED.md`, "The host JIT"; `scripts/trusted
 `cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
 `runTestAt`, `siteMemo`), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
 `castTo` (`Jit/Annotation.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
-`hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `Prepared.launchOr` (the typed sites
+`hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `kernelServed` (round 2 of the merge: whether
+the JIT serves a map, without a closure on the caller's path), `Prepared.launchOr` (the typed sites
 without a second elaborator), `Prepared.body`, `hostBits`, `memoFor` (the memo of a kernel object), `theTarget` (the
 target asked once), `keyLock`/`keyUnlock` (a lock per key, not a global one), `fileLock`/`fileUnlock` (the lock
 between processes), `loadChecked` (the library checked at load).

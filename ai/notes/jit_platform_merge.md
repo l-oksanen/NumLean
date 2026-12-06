@@ -79,6 +79,42 @@ certificate is read only by `implemented_by`/`@[csimp]` code, never by a logical
 * (`mapKnown`, platform-select's case: a map in a branch at a *known* scalar runs its `map_code` member as outside a
   selection; unchanged.)
 
+## Without the JIT (round 2)
+
+NumLeanOpenCL's validation found a regression against `main`: with `NUMLEAN_JIT=off` the host `Tensor.softmax` on
+`Float32^[10^6]` stopped ("no compiled code … more than 65536 (semanticsSmall)"). On `lane/host-jit` the instances'
+`tensorMap`/`tensorZip` above the floor launched the kernel of the tree through `kernelOpsAt`, whose launch without
+a body is the interpreter. Fixed in `Kernel/Host/Jit/Map.lean`: the JIT launch is taken only when `Host.Jit.kernelServed`
+(an `opaque` `Bool`, `implemented_by` the question to the prepared kernel of the launch) says that the JIT has its
+body; otherwise the loop of `f`. The two branches are proved equal (`Lemmas.mapJit_eq`, `zipJit_eq`), so the
+answer changes no value. One new trusted site (`kernelServed`: only that its compiled code is a total function into
+`Bool`). `withBody` was tried first: it puts the construction of the prepared kernel (closures) on the caller's path,
+which `Tests/IR/TensorKernelIR.lean` refuses. Per kind of launch:
+
+| launch | with the JIT unavailable (this branch) | on `main` |
+|---|---|---|
+| `Tensor.map`, `Tensor.zipWith` through the instance of `Float32`/`Float64` (code generic in the scalar; NumLean's generic functions such as `Tensor.softmax`) | the loop of `f` at every size (`Host.Jit.mapB`/`zipB`: below the floor the loop; from it on the JIT launch when `kernelServed` says the JIT has its body, the loop otherwise) | the loop |
+| `Tensor.map`, `Tensor.zipWith` at a concrete float (`map_code`) | its compiled member, as on `main` (the JIT is not involved) | the same |
+| `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
+| `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
+| `Tensor.ofFnK` in generic code with `@[jit_precompile …]`, at an annotated scalar | its precompiled body | (no generic sites) |
+| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the launch of the semantics: the interpreter up to `semanticsSmall` (65536) entries, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` | the interpreter likewise (the default `KernelOps`) |
+| `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
+| the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
+
+"Unavailable": `NUMLEAN_JIT=off`, no C compiler (`NUMLEAN_CC` missing, no `clang` in the toolchain, no `cc`), a
+compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
+`noBody`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
+kernel without code. Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
+`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, time of the
+loop's order, nothing compiled).
+
+**A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
+What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
+where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated generic
+`Tensor.ofFnK`, `ElemKernel.run`), which stops above 65536 entries. Such a program puts
+`@[jit_precompile Float32, Float64]` on its generic `ofFnK` declarations.
+
 ## What each downstream changes
 
 Common to all: move the pin of NumLean to the final commit of `lane/jit-platform` (stated in

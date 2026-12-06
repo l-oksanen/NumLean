@@ -181,6 +181,7 @@ public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitGeneric
+public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
@@ -335,6 +336,7 @@ def groups : List (String × IO Unit) := [
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
+  ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
   ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
   ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),
@@ -444,6 +446,10 @@ def main : IO UInt32 := do
   if let some c ← IO.getEnv "NUMLEAN_TEST_JIT_CHILD" then
     if c == "generic" then NumLean.Tests.KernelLang.Host.JitGeneric.caseGeneric
     else NumLean.Tests.KernelLang.Host.JitCore.child c
+    return 0
+  -- a child of the group without the JIT (`Tests/Kernel/Host/JitOff.lean`)
+  if let some c ← IO.getEnv "NUMLEAN_TEST_JITOFF_CHILD" then
+    NumLean.Tests.KernelLang.Host.JitOff.child c
     return 0
   if let some g ← IO.getEnv "NUMLEAN_TEST_GROUP" then
     match groups.lookup g with

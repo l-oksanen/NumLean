@@ -8,11 +8,12 @@ public meta import NumLean.Kernel.Host.Jit.Launch
 /-!
 # `@[jit_precompile …]`: the scalars at which the call sites of generic code are compiled with the package
 
-`@[jit_precompile Float32, Float64 (d := 2, 3)]` on a declaration that is generic in the scalar: the call sites of
-its body that launch the kernel language (`Tensor.ofFnK`, `Tensor.map`, `Tensor.zipWith`, …) are compiled with the
-package at the scalars listed (`@[kernel_extern]`), and at the values listed of the natural numbers named (a kernel
-that depends on `d`); at the others their typed launches go to the JIT (`@[kernel_extern (jit := …)]`,
-`Kernel/Host/Jit/`). The attribute is applied before the body is elaborated (`applicationTime :=
+`@[jit_precompile Float32, Float64 (d := 2, 3)]` on a declaration that is generic in the scalar: the `Tensor.ofFnK`
+call sites of its body (and only those: a `Tensor.map` or `Tensor.zipWith` of generic code is the method of the
+scalar's `TensorKernelOps`, which this attribute does not touch; at the host scalars its kernel is compiled by the
+JIT at its first launch above the floor of the tuning keys `map`/`zip`) are compiled with the package at the
+scalars listed (`@[kernel_extern]`), and at the values listed of the natural numbers named (a kernel that depends
+on `d`); at the others their typed launches go to the JIT (`@[kernel_extern (jit := …)]`, `Kernel/Host/Jit/`). The attribute is applied before the body is elaborated (`applicationTime :=
 .beforeElaboration`) and records the annotation under the name of the declaration (`annotations`); on a
 declaration that exists already it is an error (it could have no effect). The call sites read the annotation of
 the declaration being elaborated, or of a declaration whose name is a prefix of its name (`where` functions,

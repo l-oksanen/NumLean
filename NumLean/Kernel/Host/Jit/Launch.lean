@@ -223,9 +223,14 @@ unsafe def theTargetImpl : Unit → String := fun _ => unsafeBaseIO cpuTarget
 or the portable one), whose values are the same bits either way. -/
 @[implemented_by theTargetImpl] opaque theTarget : Unit → String
 
+/-- The word kept in the place of the C test of a precision of a cell whose resolution found no body: the cell is
+not resolved again (a failing compiler is not run at every launch). Read only where the body is `0`. -/
+def noBody : USize := (0 : USize) - 1
+
 /-- **Resolve the body of the precision `p` of a prepared kernel** and keep it, with its C test, in its cell: its
 precompiled body (`pre`) when it has one, else `Host.Jit.resolve` at the target of the CPU. `0` when there is none
-(`NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user). -/
+(`NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user); that is kept too
+(`noBody` in the place of the test), and reported once under `NUMLEAN_JIT=warn`. -/
 def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
   let b ← do
     if c.pre p != 0 then
@@ -253,13 +258,19 @@ def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize
     let t ← testOf b
     if t != 0 then c.cell.set (precSlot p + 2) t
     c.cell.set (precSlot p) b
+  else
+    c.cell.set (precSlot p + 2) noBody
+    if (← mode) == .warn then
+      discard <| (IO.eprintln
+        s!"NumLean JIT: no compiled code for `{c.name}` at {precName p}: its launches run without the JIT").toBaseIO
   return b
 
 /-- **The body of the precision `p` of a prepared kernel**: one load once resolved (`Prepared.resolveCell` at the
-first call). `0` when there is none. -/
+first call). `0` when there is none: two loads once the resolution found none (`noBody`). -/
 @[inline] unsafe def Prepared.body {k : Kernel} (c : Prepared k) (p : Prec) : USize :=
   let b := c.cell.peek (precSlot p)
-  if b != 0 then b else unsafeBaseIO (c.resolveCell p)
+  if b != 0 then b else
+  if c.cell.peek (precSlot p + 2) == noBody then 0 else unsafeBaseIO (c.resolveCell p)
 
 /-- The run-time body of `Host.Jit.withBody`: `fast ()` when the cell of `c` has a body at `p` (resolved here at the
 first call), `slow ()` otherwise. -/
@@ -277,6 +288,22 @@ implementation returns one of them. -/
 def withBody {α : Type u} {k : Kernel} (_c : Prepared k) (_p : Prec) (fast slow : Unit → α)
     (_h : fast () = slow ()) : α :=
   fast ()
+
+/-- The run-time body of `Host.Jit.kernelServed`: whether the prepared kernel of the object `k`
+(`Prepared.ofKernelMemo`, the one its launches use) has a body at the precision of `hs` (resolved here at the first
+call: the JIT compiles or loads it). Not inlined: a caller keeps no closure of the resolution on its path. -/
+@[noinline] unsafe def kernelServedImpl {R Rs : Type} (hs : HostScalar R Rs) (k : Kernel) : Bool :=
+  (Prepared.ofKernelMemo k).body (match hs.prec with | .f32 => .f32 | .f64 => .f64) != 0
+
+/-- **Whether the JIT has compiled code for the kernel object `k` at the host scalar `hs`**: no logical value (an
+`opaque` `Bool`); its compiled code is `kernelServedImpl`. For a caller that has two launches of equal values and
+takes the one of the JIT only when the JIT can serve it (`Host.Jit.mapBImpl`: else the loop of `f`), as `withBody`,
+but without a closure on the caller's path. **Trusted:** nothing about the values of a program, which a caller
+makes independent of the answer (both of its branches are proved equal); only that `kernelServedImpl` is a total
+function of its arguments into `Bool`. The answer is the same at every call for a kernel object (the resolution and
+its failure are kept in the cell). -/
+@[implemented_by kernelServedImpl]
+opaque kernelServed {R Rs : Type} (hs : HostScalar R Rs) (k : Kernel) : Bool
 
 /-- The cell of a prepared kernel, as the typed launch passes it to its C (`Host.Jit.trampText`, borrowed). -/
 @[inline] def Prepared.cellOf {k : Kernel} (c : Prepared k) : Cell := c.cell

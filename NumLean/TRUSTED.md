@@ -43,7 +43,7 @@ of what is trusted shows as a change of that file.
   the C of that precision reads (the certificates `hostCert32`, `hostCert64`, the only values of
   `HostScalar.Seal`); the C of `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the check of
   a library and its text at load, the uniform call with the C test of the launch).
-* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `memoFor`, `siteMemo`
+* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `kernelServed`, `memoFor`, `siteMemo`
   (`NumLean/Kernel/Host/Jit/Launch.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `ai/notes/host_jit.md`. Logically

@@ -107,6 +107,8 @@ NumLean/Kernel/Host/Jit/Launch.lean Prepared.slowCore unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean callBody extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean hostBits unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean inputs unsafe=1 unsafeCast=5
+NumLean/Kernel/Host/Jit/Launch.lean kernelServed implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelServedImpl unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean memoFor implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean memoForImpl extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean push64 extern=1
