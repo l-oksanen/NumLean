@@ -56,10 +56,18 @@ imports all of its own (`NumLean/Kernel/Host/Extern/Attr.lean`).
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
-NumLean has one C file of its own, the pool of threads of the compiled kernels (`c/numlean_par.c`, Linux): Lake
-compiles it with the system C compiler (`cc`, with the headers of the C library) and links it into the shared
+NumLean has two C files of its own, the pool of threads of the compiled kernels (`c/numlean_par.c`, Linux) and the
+JIT of the host (`c/numlean_jit.c`: the table of compiled kernels, `dlopen`, the locks of the cache on disk): Lake
+compiles them with the system C compiler (`cc`, with the headers of the C library) and links them into the shared
 library of NumLean and into every program that imports NumLean, also in a package that requires NumLean; nothing is
 needed in that package's lakefile.
+
+Code generic in the scalar (`{R Rs : Type} [RealModelOps R Rs]`) that launches kernels (`Tensor.ofFnK`,
+`ElemKernel.run`, `Tensor.map` above the floor of the tuning) runs, at `Float32` and `Float64`, kernels compiled at
+run time: at the first launch with a C compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`),
+kept in `$XDG_CACHE_HOME/numlean/jit` (else `~/.cache/numlean/jit`). `@[jit_precompile Float32, Float64]` on such a
+declaration compiles its `Tensor.ofFnK` with the module instead. `NUMLEAN_JIT=off` compiles nothing at run time: generic code
+runs the reference semantics as it did without the JIT. `NUMLEAN_JIT=warn` says so at every compilation. See `ai/notes/host_jit.md`.
 
 The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads
 it for every module that imports NumLean, so that `#eval` runs the same compiled kernels as a program. The first

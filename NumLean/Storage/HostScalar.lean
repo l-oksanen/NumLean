@@ -13,7 +13,7 @@ numbers of one precision. What the run-time code must know about `R` for that is
 storage is the array the C reads**, and it is what a value of `HostScalar R Rs` says:
 
 * `prec : HostPrec`: binary32 (`f32`) or binary64 (`f64`);
-* `cert : HostScalar.Cert R Rs prec`: the certificate, of an opaque type without a constructor that is indexed by
+* `cert : HostScalar.Seal R Rs prec`: the certificate, of an opaque type without a constructor that is indexed by
   `R`, `Rs` and the precision. **Safe Lean has no value of it**: a value exists only where trusted code makes one
   (an `@[extern]`, `@[implemented_by]` or `unsafe` declaration). NumLean makes two, at `Float32` with
   `Buffer Float32` (`f32`) and at `Float64` with `Buffer Float64` (`f64`): `Scalar/Float32/Storage.lean`,
@@ -51,13 +51,13 @@ inductive HostPrec where
 
 /-- The type of the certificate that the scalar `R` with the storage `Rs` is a host float of the precision `p`
 (see the module documentation). An opaque type without a constructor. -/
-opaque HostScalar.CertPointed (R Rs : Type) (p : HostPrec) : NonemptyType
+opaque HostScalar.SealPointed (R Rs : Type) (p : HostPrec) : NonemptyType
 
 /-- **The certificate that the scalar `R` with the storage `Rs` is a host float of the precision `p`**: safe Lean
 has no value of it (see the module documentation). -/
-def HostScalar.Cert (R Rs : Type) (p : HostPrec) : Type := (HostScalar.CertPointed R Rs p).type
+def HostScalar.Seal (R Rs : Type) (p : HostPrec) : Type := (HostScalar.SealPointed R Rs p).type
 
-instance (R Rs : Type) (p : HostPrec) : Nonempty (HostScalar.Cert R Rs p) := (HostScalar.CertPointed R Rs p).property
+instance (R Rs : Type) (p : HostPrec) : Nonempty (HostScalar.Seal R Rs p) := (HostScalar.SealPointed R Rs p).property
 
 /-- **A host scalar**: the precision of `R` and the certificate that its storage `Rs` is the array of numbers of
 that precision that the C of a kernel reads (see the module documentation). -/
@@ -65,7 +65,7 @@ structure HostScalar (R Rs : Type) where
   /-- The precision. -/
   prec : HostPrec
   /-- The certificate, which only NumLean's instances at `Float32` and `Float64` make. -/
-  cert : HostScalar.Cert R Rs prec
+  cert : HostScalar.Seal R Rs prec
 
 /-- **The value at the precision of a host scalar**: `f32 ()` or `f64 ()` when `o` is a host scalar of that
 precision, `dflt ()` when it is `none`. The compiled code of the call sites of generic code chooses with it

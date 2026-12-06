@@ -35,6 +35,30 @@ of what is trusted shows as a change of that file.
   sanitizers). The counterexamples that the design closes are in NumLeanNativeFalse (`config/*`, `forged/*`,
   `printed/user-primitive`, `hazards/bypass/*`).
 
+## The host JIT
+
+* **Trusted:** the assumption of the compiled kernels above, read by the C text: code compiled from the text of a
+  kernel (`Kernel/Host/Jit/Text.lean`) at run time, found by the hash of that text in the table of the process or in
+  the cache on disk, computes every kernel with that text; a value of `Float32`/`Float64` and its `Buffer` are what
+  the C of that precision reads (the certificates `hostCert32`, `hostCert64`, the only values of
+  `HostScalar.Seal`); the C of `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the check of
+  a library and its text at load, the uniform call with the C test of the launch).
+* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `memoFor`, `siteMemo`
+  (`NumLean/Kernel/Host/Jit/Launch.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`
+  (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
+  `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `ai/notes/host_jit.md`. Logically
+  every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
+  and no logical definition mentions the certificate.
+* **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`. A library in the
+  cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler is.
+* **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
+  lock); a cell is set once, read without a lock after.
+* **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; tasks on one key; the bits against the precompiled
+  launches; the C test against `Plan.test`; a second process loads from the disk; `NUMLEAN_JIT=off`),
+  `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
+  of the certificate), `JitAttacks.lean` (the certificate cannot be made or reused at another scalar, storage or
+  precision; one from `Classical.choice` is noncomputable; the attribute's errors; the linter; `#check_jit_keys`).
+
 ## The pool of threads of the compiled kernels
 
 * **Trusted:** for a team word above `1`, every group of a launch runs exactly once, by one thread, its steps in

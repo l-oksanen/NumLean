@@ -1,0 +1,249 @@
+module
+
+public import NumLean
+public import Benchmarks.Kernel.Host.Common
+
+/-!
+# Code generic in the scalar against concrete code at the host scalars
+
+Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [REPS]`. One thread. The
+generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; each row runs them at `Float64`
+(`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
+scalar. Columns:
+
+* `concrete`: the function at `Float64` (`Float32`): `map_code`, `compile_ofFn` compiled at the call site;
+* `generic, annotated`: the generic function with `@[jit_precompile Float64, Float32]`: for `Tensor.ofFnK` the
+  typed site with the precompiled body; for the others the attribute changes nothing (they are not `ofFnK` sites);
+* `generic`: the generic function without the attribute: `Tensor.ofFnK` by the typed site, its body compiled by
+  the JIT at the first launch; `map`/`zipWith` by the instance of `TensorKernelOps` of the scalar (the loop below
+  the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on); `mapSum` by the instance
+  (the loop); `ElemKernel.run` of a kernel of a user through the host's `KernelOps` (the JIT);
+* `ratio`: `generic / concrete`.
+
+The rows: `update` (`y := a x + y` in place, `Axpy R R` of the model), `map`, `zipWith`, `mapSum`, `ofFnK`, `run`
+(`ElemKernel.run` of the kernel of `ofC`). Every row compares the bits of its columns (`bits` says `equal` or names
+the first difference). **The budget** (stated before the run): `generic` within `10` ns of `concrete` at `n = 1`,
+within `1.1×` at `n ≥ 1000`; a row outside it is marked `OUT`.
+
+**The first launch** (the cold and the disk columns): a child process with a fresh cache directory launches each
+generic kernel once and times it (the JIT compiles: `cold`); a second child with the same directory times it again
+(the JIT loads the library: `disk`).
+-/
+
+@[expose] public section
+
+namespace NumLean.Benchmarks.Host.JitBench
+
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
+
+/-! ### The generic functions -/
+
+section Generic
+
+variable {R Rs : Type} [RealModelOps R Rs]
+
+/-- The update in place `y := a x + y` (the model's `Axpy R R`). -/
+def updG {n : Nat} (a : R) (x y : R^[n]) : R^[n] := Axpy.axpy a x y
+
+/-- A map. -/
+def mapG {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
+
+/-- A map, annotated (no effect: not an `ofFnK` site). -/
+@[jit_precompile Float64, Float32]
+def mapA {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
+
+/-- A zip. -/
+def zipG {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
+
+/-- A zip, annotated (no effect). -/
+@[jit_precompile Float64, Float32]
+def zipA {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
+
+/-- A map-reduction. -/
+def sumG {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
+
+/-- A map-reduction, annotated (no effect). -/
+@[jit_precompile Float64, Float32]
+def sumA {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
+
+/-- A per-element kernel. -/
+def ofG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+
+/-- A per-element kernel, precompiled at both host scalars. -/
+@[jit_precompile Float64, Float32]
+def ofA {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+
+end Generic
+
+/-! ### The concrete functions -/
+
+/-- The update at `Float64`. -/
+@[noinline] def updC {n : Nat} (a : Float) (x y : Float^[n]) : Float^[n] := Axpy.axpy a x y
+/-- The map at `Float64`. -/
+@[noinline] def mapC {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => v * 0.5 + 0.25
+/-- The zip at `Float64`. -/
+@[noinline] def zipC {n : Nat} (x y : Float^[n]) : Float^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
+/-- The map-reduction at `Float64`. -/
+@[noinline] def sumC {n : Nat} (x : Float^[n]) : Float := x.mapSum fun v => v * v
+/-- The per-element kernel at `Float64`. -/
+@[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+/-- The per-element kernel at `Float32`. -/
+@[noinline] def ofC32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+
+/-- `ElemKernel.run` of the kernel of `ofC` (a kernel of a user) from generic code: the host's `KernelOps`. -/
+def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
+  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
+
+/-! ### The generic functions at the host scalars (each a function of its own, the generic code specialized) -/
+
+@[noinline] def updG64 {n : Nat} (a : Float) (x y : Float^[n]) : Float^[n] := updG a x y
+@[noinline] def mapG64 {n : Nat} (x : Float^[n]) : Float^[n] := mapG x
+@[noinline] def mapA64 {n : Nat} (x : Float^[n]) : Float^[n] := mapA x
+@[noinline] def zipG64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipG x y
+@[noinline] def zipA64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipA x y
+@[noinline] def sumG64 {n : Nat} (x : Float^[n]) : Float := sumG x
+@[noinline] def sumA64 {n : Nat} (x : Float^[n]) : Float := sumA x
+@[noinline] def ofG64 {n : Nat} (x : Float^[n]) : Float^[n] := ofG x
+@[noinline] def ofA64 {n : Nat} (x : Float^[n]) : Float^[n] := ofA x
+@[noinline] def runG64 {n : Nat} (x : Float^[n]) : Float^[n] := runG x
+@[noinline] def ofG32 {n : Nat} (x : Float32^[n]) : Float32^[n] := ofG x
+@[noinline] def ofA32 {n : Nat} (x : Float32^[n]) : Float32^[n] := ofA x
+
+/-! ### Timing -/
+
+/-- The bits of a tensor of `Float64`. -/
+def bits {n : Nat} (x : Float^[n]) : Array UInt64 := (Array.finRange n).map fun i => x[i].toBits
+
+/-- The bits of a tensor of `Float32`. -/
+def bits32 {n : Nat} (x : Float32^[n]) : Array UInt64 := (Array.finRange n).map fun i => x[i].toBits.toUInt64
+
+/-- `equal`, or the first position where the bits differ. -/
+def compare (a b : Array UInt64) : String :=
+  match (List.range a.size).find? (fun i => a[i]! != b[i]!) with
+  | none => if a.size == b.size then "equal" else "sizes differ"
+  | some i => s!"differ at {i}"
+
+/-- The verdict of the budget: within `10` ns at `n = 1`, within `1.1×` from `n = 1000` on. -/
+def budget (n : Nat) (c g : Float) : String :=
+  if n == 1 then (if g - c ≤ 10 then "ok" else "OUT")
+  else if n ≥ 1000 then (if g ≤ 1.1 * c then "ok" else "OUT")
+  else "-"
+
+/-- A line of the table. -/
+def line (row : String) (n : Nat) (c a g : Float) (b : String) (shown : Bool := true) : IO Unit :=
+  if shown then IO.println s!"| {row} | {n} | {showNs c} | {showNs a} | {showNs g} | {fmt2 (g / c)} | {budget n c g} | {b} |"
+  else pure ()
+
+/-- The time of one call of a map of tensors (the result fed back: a stable affine map). -/
+@[specialize] def timeMap {n : Nat} (reps : Nat) (x : Float^[n]) (f : Float^[n] → Float^[n]) : IO Float := do
+  let (t, _, _) ← timeCall reps x f
+  pure t
+
+/-- The rows at `Float64` for `n`. -/
+def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
+  let x : Float^[n] := mk id n 1
+  let y : Float^[n] := mk id n 2
+  -- update in place
+  do
+    let c ← timeMap reps y (updC 0.5 x)
+    let g ← timeMap reps y (updG64 0.5 x)
+    line "update" n c g g (compare (bits (updC 0.5 x y)) (bits (updG64 0.5 x y))) shown
+  -- map
+  do
+    let c ← timeMap reps x mapC
+    let a ← timeMap reps x mapA64
+    let g ← timeMap reps x mapG64
+    line "map" n c a g (compare (bits (mapC x)) (bits (mapG64 x))) shown
+  -- zipWith
+  do
+    let c ← timeMap reps x (zipC · y)
+    let a ← timeMap reps x (zipA64 · y)
+    let g ← timeMap reps x (zipG64 · y)
+    line "zipWith" n c a g (compare (bits (zipC x y)) (bits (zipG64 x y))) shown
+  -- mapSum
+  do
+    let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumC x)
+    let (a, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumA64 x)
+    let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumG64 x)
+    line "mapSum" n c a g (compare #[(sumC x).toBits] #[(sumG64 x).toBits]) shown
+  -- ofFnK
+  do
+    let c ← timeMap reps x ofC
+    let a ← timeMap reps x ofA64
+    let g ← timeMap reps x ofG64
+    line "ofFnK" n c a g (compare (bits (ofC x)) (bits (ofG64 x)) ++ ", annotated " ++
+      compare (bits (ofC x)) (bits (ofA64 x))) shown
+  -- ElemKernel.run of a kernel of a user
+  do
+    let c ← timeMap reps x ofC
+    let g ← timeMap reps x runG64
+    line "run" n c g g (compare (bits (ofC x)) (bits (runG64 x))) shown
+
+/-- The row at `Float32`. -/
+def rows32 (reps n : Nat) : IO Unit := do
+  let x : Float32^[n] := mk Float.toFloat32 n 1
+  let (c, _, _) ← timeCall reps x ofC32
+  let (a, _, _) ← timeCall reps x ofA32
+  let (g, _, _) ← timeCall reps x ofG32
+  line "ofFnK Float32" n c a g (compare (bits32 (ofC32 x)) (bits32 (ofG32 x)) ++ ", annotated " ++
+    compare (bits32 (ofC32 x)) (bits32 (ofA32 x)))
+
+/-- The time of one call, once, in nanoseconds. -/
+def once (f : Unit → Float) : IO Float := do
+  let t0 ← IO.monoNanosNow
+  let v := f ()
+  let t1 ← IO.monoNanosNow
+  if v.isNaN then IO.println "(a NaN)"
+  pure (t1 - t0).toFloat
+
+/-- **The child**: the first launch of each generic kernel, once. -/
+def child : IO Unit := do
+  let x : Float^[1000] := mk id 1000 1
+  let big : Float^[1000000] := mk id 1000000 1
+  let x32 : Float32^[1000] := mk Float.toFloat32 1000 1
+  let a ← once fun _ => (ofG64 x)[(0 : Fin 1000)]
+  let b ← once fun _ => (ofG32 x32)[(0 : Fin 1000)].toFloat
+  let c ← once fun _ => (runG64 x)[(0 : Fin 1000)]
+  let d ← once fun _ => (mapG64 big)[(0 : Fin 1000000)]
+  let e ← once fun _ => (zipG64 big big)[(0 : Fin 1000000)]
+  IO.println s!"{a.toUInt64} {b.toUInt64} {c.toUInt64} {d.toUInt64} {e.toUInt64}"
+
+/-- The first launches: a child with a fresh cache (compiled), then a child with the same cache (loaded). -/
+def firstLaunches : IO Unit := do
+  let dir ← IO.FS.createTempDir
+  try
+    let app ← IO.appPath
+    let run1 : IO (List Float) := do
+      let env : Array (String × Option String) :=
+        #[("NUMLEAN_JIT_BENCH_CHILD", some "1"), ("XDG_CACHE_HOME", some dir.toString)]
+      let out ← IO.Process.output { cmd := app.toString, args := #[], env := env }
+      if out.exitCode != 0 then throw <| IO.userError s!"hostJitBench: the child failed:\n{out.stderr}"
+      pure ((out.stdout.trimAscii.toString.splitOn " ").map fun s => (s.toNat?.getD 0).toFloat)
+    let cold ← run1
+    let disk ← run1
+    IO.println "\n| first launch (one child each) | cold (compiled) | disk (loaded) |\n|---|---|---|"
+    let names := ["ofFnK Float64 n = 1000", "ofFnK Float32 n = 1000", "run Float64 n = 1000",
+      "map Float64 n = 10^6", "zipWith Float64 n = 10^6"]
+    for (nm, c, d) in names.zip (cold.zip disk) do
+      IO.println s!"| {nm} | {showNs c} | {showNs d} |"
+  finally
+    IO.FS.removeDirAll dir
+
+end NumLean.Benchmarks.Host.JitBench
+
+open NumLean.Benchmarks.Host.JitBench in
+def main (args : List String) : IO Unit := do
+  if (← IO.getEnv "NUMLEAN_JIT_BENCH_CHILD").isSome then
+    child
+    return
+  let reps := (args.head?.bind String.toNat?).getD 5
+  IO.println "Budget: generic within 10 ns of concrete at n = 1, within 1.1x at n >= 1000 (OUT otherwise).\n"
+  IO.println "| row | n | concrete | generic, annotated | generic | ratio | budget | bits |"
+  IO.println "|---|---|---|---|---|---|---|---|"
+  -- warm the JIT (the first launch of each kernel compiles or loads it; timed apart, below)
+  rows64 1 1 false
+  rows64 1 5000 false
+  for n in [1, 16, 1000, 1000000] do
+    rows64 reps n
+  rows32 reps 1000
+  firstLaunches

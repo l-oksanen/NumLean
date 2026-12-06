@@ -398,6 +398,7 @@ regenerates it). The groups, and where to read:
 
 - The compiled kernels of the host: `Host.Compiled.trustedCall` (`NumLean/Kernel/Host/Compiled.lean`), the one trusted declaration of the backend; its inputs are certified by `\@[kernel_extern]` (`Host.Cert`, `NumLean/Kernel/Host/Extern/Attr.lean`).
 - The pool of threads: `c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean` (clause (7) of `trustedCall`).
+- The host JIT (kernels compiled at run time, found by their C text; the certificates `hostCert32`, `hostCert64` of `HostScalar`): `c/numlean_jit.c`, `NumLean/Kernel/Host/Jit/`, `ai/notes/host_jit.md`.
 - Fall-backs to the semantics: `runSemantics` (`NumLean/Kernel/Run/Semantics.lean`).
 - The tuning table is a build-time literal: `NumLean/Kernel/Host/Tuning/Built.lean`.
 - The loops of the generic instances: `NumLean/Interface/Host/Internal/`.

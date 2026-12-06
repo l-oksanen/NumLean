@@ -27,6 +27,7 @@ regenerates it). The groups, and where to read:
 
 - The compiled kernels of the host: `Host.Compiled.trustedCall` (`NumLean/Kernel/Host/Compiled.lean`), the one trusted declaration of the backend; its inputs are certified by `@[kernel_extern]` (`Host.Cert`, `NumLean/Kernel/Host/Extern/Attr.lean`).
 - The pool of threads: `c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean` (clause (7) of `trustedCall`).
+- The host JIT (kernels compiled at run time, found by their C text; the certificates `hostCert32`, `hostCert64` of `HostScalar`): `c/numlean_jit.c`, `NumLean/Kernel/Host/Jit/`, `ai/notes/host_jit.md`.
 - Fall-backs to the semantics: `runSemantics` (`NumLean/Kernel/Run/Semantics.lean`).
 - The tuning table is a build-time literal: `NumLean/Kernel/Host/Tuning/Built.lean`.
 - The loops of the generic instances: `NumLean/Interface/Host/Internal/`.
@@ -150,6 +151,7 @@ regenerates it). The groups, and where to read:
     - `Kernel/Host/CopyAuto.lean`: `TensorType` of the host
     - `Kernel/Host/CsimpSwaps.lean`: The code that runs for the float scalars: every `@[csimp]` swap of the host
     - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
+    - `Kernel/Host/Jit.lean`: Jit: kernels compiled on the host at run time
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/MapCode.lean`: The compiled code of `Tensor.map` and `Tensor.zipWith` at `Float32` and `Float64`
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
@@ -175,6 +177,14 @@ regenerates it). The groups, and where to read:
       - `Kernel/Host/Extern/TestText.lean`: The test of a launch as straight-line code: its text
       - `Kernel/Host/Extern/Text.lean`: The text of the inline `extern` of a kernel on the host
     - `Kernel/Host/Internal/`: tier 3, 4 files
+    - `Kernel/Host/Jit/`: Jit: kernels compiled on the host at run time
+      - `Kernel/Host/Jit/Annotation.lean`: `@[jit_precompile …]`: the scalars at which the call sites of generic code are compiled with the package
+      - `Kernel/Host/Jit/KernelOps.lean`: The host as a backend of code generic in the scalar: `KernelOps` through the JIT
+      - `Kernel/Host/Jit/Launch.lean`: The launch of a kernel compiled at run time
+      - `Kernel/Host/Jit/Map.lean`: The element-wise maps of the host scalars by the JIT
+      - `Kernel/Host/Jit/System.lean`: The system side of the host JIT: the compiler, the cache, the locks, the loading
+      - `Kernel/Host/Jit/Test.lean`: The test of a launch, compiled with the JIT text
+      - `Kernel/Host/Jit/Text.lean`: The text of a JIT kernel, and its key
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host, and the tables of their code
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host
       - `Kernel/Host/Lib/Complex.lean`: The complex kernels of the library, compiled on the host
@@ -449,6 +459,7 @@ regenerates it). The groups, and where to read:
   - `Storage/ByteRepr.lean`: `ByteRepr`: fixed-size byte encodings of values
   - `Storage/CopyInto.lean`: `CopyInto`: in-place copy
   - `Storage/HasFlatRepr.lean`: `HasFlatRepr`: flat scalar storage of a type
+  - `Storage/HostScalar.lean`: `HostScalar R Rs`: the certificate of a host scalar
   - `Storage/IndexArray.lean`: `IndexArray n`: an array of `n` natural numbers
   - `Storage/IndexInteger.lean`: `IndexInteger`: the entry type of a storage, for kernels written once
   - `Storage/Scatter.lean`: `ArrayType.scatterBlocks` and `ArrayType.scatterAddBlocks`: scatter of blocks through an index table
