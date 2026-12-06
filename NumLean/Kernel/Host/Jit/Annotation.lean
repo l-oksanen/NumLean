@@ -98,7 +98,7 @@ initialize registerBuiltinAttribute {
   applicationTime := .beforeElaboration
   add := fun decl stx _ => do
     if (← getEnv).contains decl then
-      throwError "`@[jit_precompile]` on `{decl}`, which is elaborated already: the attribute is read while the \
+      throwError "`@[jit_precompile]` on `{privateToUserName decl}`, which is elaborated already: the attribute is read while the \
         body is elaborated, so it must be written on the declaration itself"
     match stx with
     | `(attr| jit_precompile $ss,* $[($xs := $vss,*)]*) =>
