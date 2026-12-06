@@ -12,6 +12,8 @@ public import NumLean.Kernel.Host.Extern.TestText
 public meta import NumLean.Kernel.Host.Extern.TestText
 public import NumLean.Kernel.Host.Extern.Text
 public meta import NumLean.Kernel.Host.Extern.Text
+public import NumLean.Kernel.Host.Jit.Launch
+public meta import NumLean.Kernel.Host.Jit.Launch
 public import NumLean.Kernel.IR.ElemKernel
 public import NumLean.Kernel.Run.StoreKernel
 public import NumLean.Scalar.Float32.Storage
@@ -167,6 +169,21 @@ structure Opts where
   is a driver that hands ranges of groups to the pool of threads (`Host/Extern/Par.lean`) and a function of its own per
   text that runs a range. -/
   parallel : Bool := false
+  /-- The scalars (`"32"`, `"64"`) whose texts are **typed launches into the JIT** (`Host.Jit.trampText`): the C of
+  the kernel is not compiled with the package at these scalars; its launches on the operands (`B.launch<p>`,
+  `B.launchIn<p>`, a kernel with a plain signature only) run the body of the call site `B.jitSite`
+  (`Host.Jit.Prepared`, with literal keys), which the JIT compiles at the first launch, through the same typed test
+  and the same unboxed arguments as a precompiled launch; without a body (`NUMLEAN_JIT=off`, no compiler) they run
+  the semantics (`Host.Jit.withBody`). Not an option of the attribute's syntax: for the call sites of code generic
+  in the scalar (`compile_ofFn`, `map_code`). -/
+  jit : List String := []
+
+/-- **The call sites with literal keys that `@[kernel_extern (jit := …)]` declared** (`B.jitSite`), with their
+kernel and their keys at `Float32` and `Float64`: what `#check_jit_keys` recomputes. -/
+initialize jitSites : SimplePersistentEnvExtension (Name × Name × String × String) (Array (Name × Name × String × String)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
 /-- Lean's own error for an environment update that failed. -/
 def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
@@ -300,7 +317,7 @@ equation; the two launches that do not run the C (`base.testCold<p>`, `base.slow
 `base.launch<p>`, `base.launchIn<p>` and their equations. -/
 def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs : Lean.Expr)
     (args : List Host.Arg) (nbufs rank : Nat) (isInt : List Bool) (planE : Lean.Expr)
-    (cNames wNames : Array Name) (par : Bool) : TermElabM Unit := do
+    (cNames wNames : Array Name) (par : Bool) (jitSite : Option Name := none) : TermElabM Unit := do
   let K := mkConst kernelName
   let nat := mkConst ``Nat
   let np := isInt.length
@@ -605,11 +622,20 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
       (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE, noProof]))
     let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, run, hrun, slow, hslow]
     let body ← mkAppM ``Host.Compiled.runOnOperands lArgs
+    -- a typed launch into the JIT: the launch when the call site has a body, the semantics otherwise
+    let body ← match jitSite with
+      | some site => do
+        let fast ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] body
+        let hEq ← mkAppM ``Host.Jit.Lemmas.runOnOperands_eq_slow lArgs
+        mkAppM ``Host.Jit.withBody #[mkConst site, mkConst pi.prec, fast, slow, hEq]
+      | none => pure body
     addDef name (← mkForallFVars binders tT) (← mkLambdaFVars binders body) doc (inline := true)
     -- its equation: the reference
     let lhs := mkAppN (mkConst name) binders
     let rhs ← mkAppM ``Kernel.evalTensorAt #[K, paramsK, insK, gdimsE, zero, initE]
     let prf ← mkAppM ``Host.Compiled.Lemmas.runOnOperands_eq lArgs
+    -- `Host.Jit.withBody` is its first value by definition: the same proof, for the kernel of Lean
+    let prf ← if jitSite.isSome then mkExpectedTypeHint prf (← mkEq lhs rhs) else pure prf
     addThm (name.appendAfter "_eq") (← mkForallFVars binders (← mkEq lhs rhs))
       (← mkLambdaFVars binders prf)
       s!"The launch `{name}` on the operands is the reference semantics of `{kernelName}` (`Host.Compiled.Lemmas.runOnOperands_eq`)."
@@ -774,6 +800,22 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       s!"The CPU that runs has the target `{t}` (`{rawName}`, in a function of its own, which the interpreter of Lean calls in the compiled code of the module). Logically an unspecified constant."
       (noinline := true)
   let usize := mkConst ``USize
+  -- the call site of the typed launches into the JIT, with literal keys (`Host.Jit.Prepared.withKeys`)
+  let siteName := base ++ `jitSite
+  let jitPrecs := (precsOf opts).filter fun pi => opts.jit.contains pi.tag
+  unless jitPrecs.isEmpty do
+    if plain.isEmpty then
+      throwError "kernel_extern: `{base}`: a typed launch into the JIT (`jit`) needs a kernel with a plain signature (`Host.plainSig`)"
+    let key32 ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f32))
+    let key64 ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f64))
+    let siteTy := mkApp (mkConst ``Host.Jit.Prepared) K
+    let siteVal := mkAppN (mkConst ``Host.Jit.Prepared.withKeys)
+      #[K, toExpr key32, toExpr key64, toExpr (toString base), mkApp (mkConst ``USize.ofNat) (mkNatLit 0),
+        mkApp (mkConst ``USize.ofNat) (mkNatLit 0)]
+    addDef siteName siteTy siteVal
+      (s!"The call site of the typed launches into the JIT of `{kernelName}`: the kernel with the keys of its texts " ++
+        "as literals (`Host.Jit.Prepared.withKeys`, checked by `#check_jit_keys`) and the cell of its bodies.")
+    modifyEnv (jitSites.addEntry · (siteName, kernelName, key32, key64))
   let mut out : List Name := []
   for pi in precsOf opts do
     let R := mkConst pi.real
@@ -787,6 +829,9 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     let mut wcalls : Array Name := #[]
     let mut cNames : Array Name := #[]
     let mut wNames : Array Name := #[]
+    let jitHere := opts.jit.contains pi.tag
+    -- a typed launch into the JIT: the team word as for a parallel kernel, and the cell of the call site
+    let par := opts.parallel || jitHere
     for (wn, wtag) in widths do
       let cName := base ++ Name.mkSimple s!"c{pi.tag}i{wtag}"
       -- a parallel kernel: the function of a range of groups (`Host.bodyText`), exported under a C name of its own,
@@ -794,7 +839,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       let bodyTy := mkForall `ctx .default usize (mkForall `lo .default usize (mkForall `hi .default usize
         (mkConst ``UInt8)))
       let bodyRaw := cName ++ `body ++ `raw
-      if opts.parallel then
+      if opts.parallel && !jitHere then
         let btext ← evalAs String (mkApp4 (mkConst ``Host.bodyText) K (mkConst pi.prec) (mkConst wn)
           (toExpr ([] : List (Nat × Bool))))
         unless Host.holes btext == 3 do
@@ -809,12 +854,14 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
           (s!"The compiled function of the groups of a range of a launch of `{kernelName}` (`{bodyRaw}`), " ++
             s!"exported as the C function `{sym}`, whose address the driver `{wrapper}` hands to the pool of threads.")
         pure sym
-      let parArgs := if opts.parallel then 1 else 0
+      let parArgs := if jitHere then 2 else if opts.parallel then 1 else 0
       let textOf (sym : String) : MetaM String :=
-        if opts.parallel then
+        if jitHere then
+          evalAs String (mkApp3 (mkConst ``Host.Jit.trampText) K (mkConst pi.prec) (toExpr (toString base)))
+        else if opts.parallel then
           evalAs String (mkApp4 (mkConst ``Host.driverText) K (mkConst pi.prec) (mkConst wn) (toExpr sym))
         else evalAs String (mkApp3 (mkConst ``Host.externText) K (mkConst pi.prec) (mkConst wn))
-      let sym ← if opts.parallel then bodyFor cName else pure ""
+      let sym ← if opts.parallel && !jitHere then bodyFor cName else pure ""
       let text ← textOf sym
       unless Host.holes text == Host.headArgs + args.length + parArgs do
         throwError "kernel_extern: internal error: the text of `{base}` has not one placeholder per argument"
@@ -832,18 +879,29 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
         | .bool _ => pure (mkConst ``UInt8)
       -- a parallel kernel: the team word, after every argument
       let allTys := #[Rs, usize, usize, usize, mkConst ``UInt8, mkConst ``Host.Release] ++ argTys ++
-        (if opts.parallel then #[usize] else #[])
+        (if par then #[usize] else #[])
       let cty := allTys.foldr (fun t acc => mkForall `a .default t acc) Rs
+      let cval := allTys.foldr (fun t acc => mkLambda `a .default t acc) (.bvar (allTys.size - 1))
+      -- a typed launch into the JIT: the raw `extern` also takes the cell of the call site (borrowed)
+      let rawTys := allTys ++ (if jitHere then #[markBorrowed (mkConst ``Host.Jit.Cell)] else #[])
+      let rty := rawTys.foldr (fun t acc => mkForall `a .default t acc) Rs
       -- logically: the output as it was given
-      let n := allTys.size
-      let cval := allTys.foldr (fun t acc => mkLambda `a .default t acc) (.bvar (n - 1))
+      let n := rawTys.size
+      let rval := rawTys.foldr (fun t acc => mkLambda `a .default t acc) (.bvar (n - 1))
       let rawName := cName ++ `raw
-      addExtern rawName cty cval text
+      addExtern rawName rty rval text
         (s!"The C of the kernel `{kernelName}` at `{pi.real}` with {wtag}-bit integers (" ++
-          (if opts.parallel then "`Host.driverText`: the driver of a parallel launch" else "`Host.externText`") ++
+          (if jitHere then "`Host.Jit.trampText`: a typed launch into the body that the JIT compiled from its text"
+           else if opts.parallel then "`Host.driverText`: the driver of a parallel launch" else "`Host.externText`") ++
           "), as an inline `extern`. Logically an unspecified function; what is assumed of it is stated at " ++
           "`Host.Compiled.trustedCall`.")
-      addWrapper cName rawName cty s!"The compiled function that contains the C of `{rawName}`."
+      if jitHere then
+        let value ← forallTelescope cty fun xs _ => do
+          mkLambdaFVars xs (mkAppN (mkConst rawName) (xs.push (← mkAppM ``Host.Jit.Prepared.cellOf #[mkConst siteName])))
+        addDef cName cty value
+          s!"The compiled function that contains the C of `{rawName}`, with the cell of `{siteName}`." (noinline := true)
+      else
+        addWrapper cName rawName cty s!"The compiled function that contains the C of `{rawName}`."
       -- the call: the arguments of the `extern` read from a launch
       let mkCall (callName fn : Name) : TermElabM Unit := do
         let value ← forallTelescopeReducing callTy fun xs _ => do
@@ -889,7 +947,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
                 mkLetFVars #[x] (← bind (i + 1) (acc.push x)) (generalizeNondepLet := false)
             else
               pure (mkAppN (mkConst fn) (#[xs[0]!, toU osize, toU which, toU inp, xs[4]!, ← mkAppM ``Host.Release.of #[ins]] ++ acc ++
-                (if opts.parallel then #[toU team] else #[])))
+                (if par then #[toU team] else #[])))
           mkLambdaFVars xs (← bind 0 #[])
         addDef callName callTy value
           s!"The call of `{fn}` on the arguments of a launch of `{kernelName}` (`Host.Call`)."
@@ -898,7 +956,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       calls := calls.push callName
       cNames := cNames.push cName
       -- the second build: the same text in a function compiled for the target
-      if let some t := opts.wide then
+      if let some t := (if jitHere then none else opts.wide) then
         let wName := base ++ Name.mkSimple s!"c{pi.tag}i{wtag}w"
         let hty := mkForall `u .default (mkConst ``Unit) (mkConst ``UInt8)
         let hval := mkLambda `u .default (mkConst ``Unit) (mkConst ``UInt8.ofNat |> (mkApp · (mkNatLit 1)))
@@ -951,7 +1009,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     -- the compiled kernel
     let compiledName := base ++ Name.mkSimple s!"compiled{pi.tag}"
     let compiledTy ← instantiateMVars (← mkAppOptM ``Host.Compiled #[R, none, none, none, none, none])
-    let wideStx ← match opts.wide with
+    let wideStx ← match (if jitHere then none else opts.wide) with
       | some _ =>
         `(some { supported := $(mkCIdent cpuName) (), call32 := $(mkCIdent wcalls[0]!), call64 := $(mkCIdent wcalls[1]!) })
       | none => `(none)
@@ -981,7 +1039,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     match plain with
     | nb :: rk :: tys =>
       addPlain base kernelName okName compiledName pi R Rs args nb.toNat! rk.toNat!
-        (tys.map (· == "int")) planE cNames wNames opts.parallel
+        (tys.map (· == "int")) planE cNames wNames par (if jitHere then some siteName else none)
     | _ => pure ()
   return out
 
@@ -1247,5 +1305,23 @@ elab "#check_host_certificates" : command => do
   unless foreign.isEmpty do
     throwError "#check_host_certificates: trusted code makes a `Host.Cert` that `@[kernel_extern]` did not issue: {foreign.toList.map (m!"`{·}`")}. A `Host.Compiled` with it would run that code as the C of a kernel."
   logInfo m!"#check_host_certificates: every certificate is one of the {issued} that `@[kernel_extern]` issued"
+
+/-- `#check_jit_keys`: recompute the key of every call site with literal keys that `@[kernel_extern (jit := …)]`
+declared (`B.jitSite`, `jitSites`), in this module and in every module it imports, from its kernel
+(`Host.Jit.key`), and an error naming every site whose literal is not the key; a message with the number of sites
+otherwise. That the literals are the keys is clause (1) of `Host.Jit.Prepared.trustedRun`. -/
+elab "#check_jit_keys" : command => do
+  let (bad, n) ← Command.liftTermElabM do
+    let sites := jitSites.getState (← getEnv)
+    let mut bad : Array Name := #[]
+    for (site, kernel, k32, k64) in sites do
+      let K := mkConst kernel
+      let a ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f32))
+      let b ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f64))
+      unless a == k32 && b == k64 do bad := bad.push site
+    pure (bad, sites.size)
+  unless bad.isEmpty do
+    throwError "#check_jit_keys: the literal keys of {bad.toList.map (m!"`{·}`")} are not the keys of their kernels"
+  logInfo m!"#check_jit_keys: the literal keys of the {n} call sites are the keys of their kernels"
 
 end NumLean.KernelLang.Host.Attr
