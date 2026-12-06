@@ -21,15 +21,63 @@ Branch `lane/jit-platform`: `main` 8ce137ad, then `git merge --no-ff lane/platfo
 
 ### (a) Instance search
 
-STEP2A
+Both parents are found from `[RealModelOps R Rs]` alone under the limits of the diamond tests of both lanes, and each
+is the model's own projection at the transparency of instance unification:
+
+* `Tests/Scalar/Platform.lean` (platform-select's limit, `synthInstance.maxHeartbeats 50`): `HasPlatform R`,
+  `TensorKernelOps Rs R`, and both in one term; `(inferInstance : TensorKernelOps Rs R) =
+  RealModelOps.toTensorKernelOps` by `with_reducible_and_instances rfl`.
+* `Tests/Algebra/VectorSpaceDiamonds.lean` (host-jit's limit, 2000): `HasPlatform R` generic beside host-jit's
+  `TensorKernelOps Rs R` and `SmallTensorOps R (RealModelOps.SmallRep R)`; at `Float64`/`Float32` the parent
+  `RealModelOps.toHasPlatform` is the scalar's own instance (`instHasPlatformFloat64/32`).
+* `Tests/Scalar/ComplexModelDiamonds.lean` (250, in the generic complex section): `HasPlatform R`, as on
+  platform-select, unchanged.
+
+The dictionary: every parent of `RealModelOps` is stored as a subobject (`HasPlatform`, `ROps`, `ArrayType`,
+`TensorType`, `TensorRingOps`, `TensorKernelOps`, `Axpy`; `HasDefaultFlatRepr` has no data), then the fields
+`SmallRep`, `toSmallTensorOps`. A parent projection is one field load whatever its position, so the new first parent
+moves no field behind an extra indirection.
+
+One redundant binder came out of the merge: platform-select's test `platformMapGeneric` took
+`[RealModelOps R Rs] [TensorKernelOps Rs R]` (needed on `main`, where the model had no element-wise kernels); with
+host-jit the second binder is a second route (the overlapping-instances linter warned). Removed.
 
 ### (b) The host certificate and the platform are independent data
 
-STEP2B
+**Not provable, and not added.** `hostScalar` is a field of `TensorKernelOps Rs R` and `platform` a field of
+`HasPlatform R`; nothing relates them in an arbitrary instance. A certificate is a value of
+`HostScalar.Seal R Rs p`, which is `Nonempty` for every `R`, `Rs`, `p` (`Storage/HostScalar.lean`: the type is
+opaque without a constructor, but the instance `Nonempty (HostScalar.Seal R Rs p)` is how host-jit keeps it
+inhabited for the logic), so a noncomputable model with `platform := .gpu` and `hostScalar := some ⟨p,
+Classical.choice _⟩` is consistent: the implication fails in it. (Such a model cannot run: no running instance holds
+a certificate that is not `hostCert32`/`hostCert64`, `Tests/Kernel/Host/JitAttacks.lean`; but the logic does not know
+that.) Making it provable needs a link: a law `hostScalar.isSome → platform R = .cpu` in `LawfulRealModelOps` (or in
+`TensorKernelOps`), which the brief rules out ("do not make either depend on the other otherwise"); left as a
+question in the report.
+
+Not needed for the use case either: where the certificate is `some` in code that runs, the scalar is `Float32` or
+`Float64`, where `platform` is `.cpu` by `rfl` (`Platform.Lemmas.platform_float64/32`, `select_float64/32`), so a
+`cpu` branch of `Platform.select` is reached and proved about without the certificate. In generic code the
+certificate is read only by `implemented_by`/`@[csimp]` code, never by a logical definition (host-jit's `#guard` in
+`Tests/Kernel/Host/JitGeneric.lean`), so no proof can use it.
 
 ### (c) A launch inside a branch of `Platform.select`
 
-STEP2C
+`Tests/IR/PlatformIR.lean`, one case each (the IR of the specialisation at `Float64` of code generic in the model):
+
+* `ofSelG` (`@[jit_precompile Float64]`, a `Tensor.ofFnK` in each branch of `Platform.select R`) at `Float64`
+  (`ofSel64`): the code calls the precompiled body of the `cpu` site, `ofSelG.ofFnK_1.callV64` (the C compiled with
+  the module); `ofSelG.ofFnK_2`, `ofSelG.jitOfFn_2` (the `gpu` site) and `NumLean.Platform.*` are absent. The
+  specialised code still reads `hostScalar64` and cases on its precision (the `f32` arm is the JIT's typed site):
+  the certificate is a constant, not folded by the compiler; one load and a branch per launch.
+* `mapSelG` (a `Tensor.map` in each branch, generic in the model) at `Float64` (`mapSel64`): the instance's loop
+  (`Buffer.mapUIdx.loop`) below the floor of the tuning key `map`, `Host.Jit.mapJit` above it; no platform test.
+  **A `Tensor.map` is not a site of `@[jit_precompile]`**: only `Tensor.ofFnK` reads the annotation
+  (`Kernel/OfFn/Internal/Host.lean`), so a generic map above the floor compiles its kernel at its first launch even
+  under the attribute. The docstring of `Kernel/Host/Jit/Annotation.lean` says the attribute covers "`Tensor.ofFnK`,
+  `Tensor.map`, `Tensor.zipWith`, …": that is wrong (host-jit's own note says `ofFnK` only). Listed below, not fixed.
+* (`mapKnown`, platform-select's case: a map in a branch at a *known* scalar runs its `map_code` member as outside a
+  selection; unchanged.)
 
 ## What each downstream changes
 
@@ -145,8 +193,61 @@ there) is the change to redo on this pin; nothing in platform-select adds to it.
 
 ## Benchmark
 
-STEPBENCH
+`hostJitBench` (host-jit's table: update, map, zipWith, mapSum, ofFnK, run at `n = 1, 16, 1000, 10^6`, ofFnK
+`Float32`, the first launches), and the new mode `hostJitBench model`. One thread, `taskset`. **Indicative only:**
+load 10 to 31 on 20 cores (other lanes building). Bits equal in every row of every run.
+
+**Merged against host-jit's own build.** host-jit's binary at its head (adb0eb68, built in its worktree) and the
+merged binary were run on the same core one right after the other. The first pair (core 7) could not be compared: the
+*concrete* column of the second run was 2 to 3× slower too, and the concrete code is the same in both builds. The
+second pair (core 15, load 17 to 28) agrees within noise in every row. For example, host-jit first, merged second:
+
+| row | n | concrete | generic |
+|---|---|---|---|
+| update | 1 | 38.7 / 37.9 ns | 37.6 / 37.3 ns |
+| map | 1 | 36.6 / 37.9 ns | 40.9 / 32.0 ns |
+| ofFnK | 1 | 290 / 245 ns | 252 / 306 ns |
+| run | 1 | 214 / 308 ns | 2.55 / 3.22 µs |
+| mapSum | 1000 | 3.80 / 4.36 µs | 3.79 / 4.34 µs |
+| ofFnK | 10^6 | 6.21 / 7.60 ms | 6.76 / 6.67 ms |
+| ofFnK `Float32` | 1000 | 1.42 / 1.38 µs | 1.38 / 1.37 µs |
+
+The platform parent adds one subobject to the model's dictionary. A launch from specialised generic code reads no
+field of it: `Platform.select` is gone at a known scalar (`Tests/IR/PlatformIR.lean`). Rows outside host-jit's
+budget are outside it the same way in both builds: `run` (the `ElemKernel.run` fixed cost, host-jit's open item),
+and single 1.1× misses at `n ≥ 1000` that change between runs.
+
+**Calls through the model's dictionary, not specialised** (`hostJitBench model`, core 15, load 31). The generic
+function is compiled once, `@[noinline, nospecialize]`, and called with the dictionary. `dot` goes through the whole
+model (`[RealModelOps R Rs]`) or through only the classes it needs (`[ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+[RingOps R] [Star R] [TensorRingOps Rs R]`). The update goes through the model:
+
+| row | n | concrete | classes (dot) / specialised (update) | model |
+|---|---|---|---|---|
+| dot | 1 | 113 ns | 1.53 µs | 1.47 µs |
+| dot | 16 | 148 ns | 11.22 µs | 11.27 µs |
+| dot | 1000 | 1.64 µs | 3.20 µs | 3.12 µs |
+| update | 1 | 61 ns | 62 ns | 1.88 µs |
+| update | 16 | 107 ns | 106 ns | 11.40 µs |
+| update | 1000 | 1.63 µs | 1.82 µs | 2.29 µs |
+
+* **The model's dictionary costs nothing at a call.** Through the whole model and through the five classes `dot`
+  needs, the time is the same. Each parent is a subobject, so a projection is one load.
+* **A call that is not specialised is slow at small sizes, whatever the dictionary.** It takes about 1.5 µs at
+  n = 1 and about 11 µs at n = 16 (about 0.7 µs an entry), against 0.1 µs concrete; above the dispatch's floor
+  (n = 1000) it is within 2×. The same code specialised (`update`, column 4) costs what the concrete code costs. So
+  the cost is in running the operation's code unspecialised, not in the model. Probably it is the generic loops of
+  the dispatch below its floor (`tensorRingOpsAuto64` → `instTensorRingOpsOfArrayType` on `Buffer`) run through the
+  dictionaries, but this was not profiled.
+  This build cannot show whether `main` has the same cost: `main`'s hostJitBench has no such row, and no build of
+  `main` was available to run one. It applies to NumLeanAD only where its code is not specialised: GradBench primals
+  are specialised at `Float64`, and `det`'s 0.3 → 0.5 µs is not explained by this row. **Open, for a bench node:**
+  this row on `main`'s build, and NumLeanAD's `det` smallest primal on `main` against this branch under the same load.
 
 ## Defects found, not fixed (they do not block the merge)
 
-STEPDEFECTS
+* `Kernel/Host/Jit/Annotation.lean`: the module docstring says `@[jit_precompile]` precompiles `Tensor.map` and
+  `Tensor.zipWith` sites; it precompiles `Tensor.ofFnK` sites only ((c) above).
+* Umbrellas `NumLean/Kernel/Host/Jit.lean` and `NumLean/Storage.lean` were out of date on `lane/host-jit`
+  (regenerated here).
+* Downstream, pre-existing: the `-lNumLeanNative` link flags of SciLeanAMR and SciLeanFEM.
