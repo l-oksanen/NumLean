@@ -179,6 +179,8 @@ public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
 public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
+public import Tests.Kernel.Host.JitCore
+public import Tests.Kernel.Host.JitGeneric
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
@@ -328,6 +330,8 @@ def groups : List (String × IO Unit) := [
   ("MapCompile.run", NumLean.Tests.MapCompile.run),
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
+  ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
+  ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
   ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
   ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),
@@ -432,6 +436,11 @@ def main : IO UInt32 := do
   -- a child process of the parallel matrix product (`Tests/Kernel/Host/Par.lean`)
   if let some m ← IO.getEnv "NUMLEAN_TEST_PAR_CHILD" then
     NumLean.Tests.KernelLang.Host.Par.child m
+    return 0
+  -- a case of the host JIT in a child process (`Tests/Kernel/Host/JitCore.lean`)
+  if let some c ← IO.getEnv "NUMLEAN_TEST_JIT_CHILD" then
+    if c == "generic" then NumLean.Tests.KernelLang.Host.JitGeneric.caseGeneric
+    else NumLean.Tests.KernelLang.Host.JitCore.child c
     return 0
   if let some g ← IO.getEnv "NUMLEAN_TEST_GROUP" then
     match groups.lookup g with

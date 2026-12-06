@@ -12,7 +12,7 @@ import NumLean
 open NumLean
 
 /-- The squared 2-norm, written once for every scalar `R`. -/
-def sumSq {R Rs : Type} [RealModelOps R Rs] [TensorKernelOps Rs R] {n : Nat} (x : R^[n]) : R :=
+def sumSq {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R :=
   x.mapSum fun v => v * v
 
 -- Run at `Float64`: `#guard` prints nothing when it holds.

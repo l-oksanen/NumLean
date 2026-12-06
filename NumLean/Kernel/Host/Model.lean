@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.CsimpSwaps
+public import NumLean.Kernel.Host.Ops.MapMax
 public import NumLean.Scalar.Model
 
 /-!
@@ -36,10 +37,14 @@ namespace NumLean
 /-- `Float64` stored in `Buffer Float64`. The tensor algebra is the instance of `Kernel/Host/Auto.lean`. -/
 instance : RealModelOps Float64 (Buffer Float64) where
   toAxpy := inferInstance
+  SmallRep := @SmallTensor.Float64.Rep
+  toSmallTensorOps := SmallTensor.instSmallTensorOpsFloat64
 
 /-- `Float32` stored in `Buffer Float32`. The tensor algebra is the instance of `Kernel/Host/Auto.lean`. -/
 instance : RealModelOps Float32 (Buffer Float32) where
   toAxpy := inferInstance
+  SmallRep := @SmallTensor.Float32.Rep
+  toSmallTensorOps := SmallTensor.instSmallTensorOpsFloat32
 
 /-- `Complex64` over `Float64`, stored in `Buffer Complex64`. All fields are the standalone instances. -/
 instance : ComplexModelOps Float64 Complex64 (Buffer Complex64) where
