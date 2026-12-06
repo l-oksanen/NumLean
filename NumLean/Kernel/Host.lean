@@ -2,6 +2,7 @@ module
 
 public import NumLean.Kernel.Host.Extern.Args
 public import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Jit
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.AutoLemmas
 public import NumLean.Kernel.Host.Ops.AxpySelf

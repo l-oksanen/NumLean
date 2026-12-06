@@ -75,12 +75,13 @@ theorem sumLoopT_real {n : Nat} (m : Nat) (x : ℝ^[n]) (i : Fin n) :
   rw [BufView.Lemmas.read_natCast (AnyBuf.ofTensor x).view i.val i.isLt]
   simp
 
-/-! The host and `ℝ` use the interpreter. -/
+/-! The host and `ℝ` launch through the host's `KernelOps` (`Host.Jit.instKernelOpsHost`): logically the
+interpreter; at `Float32` its compiled code runs the kernel compiled by the JIT, at `ℝ` the interpreter. -/
 
-/-- info: instKernelOpsDefault -/
+/-- info: Host.Jit.instKernelOpsHost -/
 #guard_msgs in #synth KernelOps Float32
 
-/-- info: instKernelOpsDefault -/
+/-- info: Host.Jit.instKernelOpsHost -/
 #guard_msgs in #synth KernelOps ℝ
 
 end NumLean.Tests.KernelLang

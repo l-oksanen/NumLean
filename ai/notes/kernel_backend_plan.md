@@ -77,6 +77,10 @@ What is missing on the host is **a launch of an arbitrary kernel that runs compi
    `prepare k` step whose result a caller keeps (a closed term for a constant kernel).
 3. Pointer equality on kernels: rejected (not a function of the logical value).
 
+**Built later (branch `lane/host-jit`, 2026-12): way 2**, on top of way 1: the table by the C text, the JIT on a
+miss, a disk cache, and generic code at `Float32`/`Float64` reaching compiled code (`ai/notes/host_jit.md`). The
+known gap below is closed for `Tensor.ofFnK`, `ElemKernel.run` and the maps above their floor.
+
 **Decided (user, 2026-11-22): way 1; way 2 is not to be done.** The compilation tactic (`compile_ofFn`,
 `Kernel/OfFn/Compile.lean`, which already declares the kernel with `addAndCompile`) can also
 run `addKernelExtern` on that constant and declare its `HasCode` instance. **No sharing between call sites**

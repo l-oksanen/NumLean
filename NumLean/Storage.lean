@@ -15,6 +15,7 @@ public import NumLean.Storage.HasFlatRepr.Equiv
 public import NumLean.Storage.HasFlatRepr.Instances
 public import NumLean.Storage.HasFlatRepr.Lawful
 public import NumLean.Storage.HasFlatReprLemmas
+public import NumLean.Storage.HostScalar
 public import NumLean.Storage.IndexArray
 public import NumLean.Storage.IndexArrayLemmas
 public import NumLean.Storage.IndexInteger

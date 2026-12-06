@@ -7,6 +7,7 @@ public import NumLean.Kernel.Host.Compiled.Kernels
 public import NumLean.Kernel.Ops.MapReduce
 public meta import NumLean.Kernel.Lib.MapReduce
 public import NumLean.Interface.Host.BufferTensorKernel
+public import NumLean.Kernel.Host.Jit.Map
 
 /-!
 # The compiled fold of the maximum of `maxEntry` and `minEntry` at `Float32` and `Float64`
@@ -22,7 +23,10 @@ scalar is concrete, so a generic `maxEntry`, `softmax`, `logSumExp` called at `F
 
 The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMaxR_eq_foldl`), operation by operation,
 so the instances are lawful with the laws of the generic loops (`instLawfulTensorKernelOpsF64`): no bit changes.
-The maps and the zips are those of `instTensorKernelOpsBuffer`.
+The maps and the zips are logically those of `instTensorKernelOpsBuffer`; their compiled code runs the kernel of
+the tree by the JIT from the floor of the tuning keys `map` and `zip` on (`Host.Jit.mapB`, `zipB`,
+`Kernel/Host/Jit/Map.lean`): generic code that maps at these scalars reaches compiled code. The instances carry the
+certificate of their host scalar (`hostScalar64`, `hostScalar32`, `TensorKernelOps.hostScalar`).
 
 Measured (`Benchmarks/Kernel/Host/MapBench.lean`, `ai/notes/kernel_host_benchmarks.md`): the compiled fold costs
 `0.3` ns an entry against `2` ns for NumLean's loop of `ROps.max`.
@@ -94,21 +98,24 @@ end NumLean.KernelLang.Host
 namespace NumLean.KernelLang.Host
 
 /-- The construction of the instance `TensorKernelOps (Buffer Float64) Float64`: the maps of the `Buffer` instance,
-`tensorMapMax` with the compiled folds of the library (`mapMaxAuto`). -/
+`tensorMapMax` with the compiled folds of the library (`mapMaxAuto`), and the certificate of the host scalar
+(`hostScalar64`). -/
 @[instance_reducible] def Internal.tensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 where
-  tensorMap f _ _ _ := Buffer.tensorMap f
-  tensorZip f _ _ _ := Buffer.tensorZip f
+  tensorMap f k params hk := Jit.mapB hostScalar64 (Tuning.current.f64.floor .map) f k params hk
+  tensorZip f k params hk := Jit.zipB hostScalar64 (Tuning.current.f64.floor .zip) f k params hk
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar64) (R := Float64))
     (HasFamilyCode.family (fam := maxNeg64) (R := Float64)) (Tuning.current.f64.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
+  hostScalar := some hostScalar64
 
 /-- The construction of the instance `TensorKernelOps (Buffer Float32) Float32`. -/
 @[instance_reducible] def Internal.tensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 where
-  tensorMap f _ _ _ := Buffer.tensorMap f
-  tensorZip f _ _ _ := Buffer.tensorZip f
+  tensorMap f k params hk := Jit.mapB hostScalar32 (Tuning.current.f32.floor .map) f k params hk
+  tensorZip f k params hk := Jit.zipB hostScalar32 (Tuning.current.f32.floor .zip) f k params hk
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar32) (R := Float32))
     (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
+  hostScalar := some hostScalar32
 
 /-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**: the
 one instance of `TensorKernelOps (Buffer Float64) Float64`. -/

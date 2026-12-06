@@ -65,6 +65,9 @@ Checks of `Kernel.boundsWhen` and `Kernel.inBounds` (`NumLean/Kernel/Machine/InB
 The launches are described by their numbers only (`BufView`s with a size and no data, except the index buffer).
 -/
 
+-- the checks below are functions of `Unit`, not constants: a constant is computed when the test program starts
+set_option compiler.extract_closed false
+
 @[expose] public section
 
 namespace NumLean.Tests.KernelLang.MachineInBounds
@@ -273,12 +276,12 @@ def axpyL (n sx sy so : Nat) : Bool × Bool :=
     brute axpyK.toKernel (R := Float32) ((1.0 : Float32), ()) (rbuf sx, rbuf sy, ()) [n] [so])
 
 /-- All launches of `axpyK` with numbers below 4. -/
-def axpyAll : List (Bool × Bool) :=
+def axpyAll (_ : Unit) : List (Bool × Bool) :=
   (List.range 4).flatMap fun n => (List.range 4).flatMap fun sx => (List.range 4).flatMap fun sy =>
     (List.range 4).map fun so => axpyL n sx sy so
 
 -- 256 launches: the test accepts exactly the launches in which nothing is out of bounds, 100 of them
-#guard axpyAll.length = 256 && agree axpyAll && accepted axpyAll = 100
+#guard let l := axpyAll (); l.length = 256 && agree l && accepted l = 100
 #guard axpyL 3 3 3 3 = (true, true)
 #guard axpyL 3 2 3 3 = (false, false)
 #guard axpyL 3 3 3 2 = (false, false)
@@ -354,13 +357,13 @@ def updAxpy2L (a b : Nat) (xo x0 x1 yo y0 y1 : Int) (sx sy so : Nat) : Bool × B
       [a, b] [so])
 
 /-- Launches of `updN .axpy 2` over small grids, with small strides and buffers. -/
-def updAxpy2All : List (Bool × Bool) :=
+def updAxpy2All (_ : Unit) : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun a => [1, 2].flatMap fun b => (ints 0 2).flatMap fun xo => (ints 0 3).flatMap fun x0 =>
     (ints 0 2).flatMap fun x1 => (ints 0 3).flatMap fun y0 => (ints 0 2).flatMap fun y1 =>
       [3, 6, 8].flatMap fun sx => [4, 6].map fun sy => updAxpy2L a b xo x0 x1 0 y0 y1 sx sy sy
 
 -- 2592 launches over grids of two axes: exactly the launches in bounds
-#guard updAxpy2All.length = 2592 && agree updAxpy2All && accepted updAxpy2All = 2236
+#guard let l := updAxpy2All (); l.length = 2592 && agree l && accepted l = 2236
 -- a `3 x 2` grid, `x` row-major with rows of 2, `y` transposed (strides `1` and `3`): 6 elements each
 #guard updAxpy2L 3 2 0 2 1 0 1 3 6 6 6 = (true, true)
 #guard updAxpy2L 3 2 0 2 1 0 1 3 5 6 6 = (false, false)
@@ -375,12 +378,12 @@ def sumL (lg G : Nat) (n P : Int) (sx so : Nat) : Bool × Bool :=
     brute (sumLanes lg) (R := Float32) (n, P, ()) (rbuf sx, ()) [G] [so])
 
 /-- Launches of `sumLanes 2` with small numbers. -/
-def sumAll : List (Bool × Bool) :=
+def sumAll (_ : Unit) : List (Bool × Bool) :=
   [0, 1, 2].flatMap fun G => (ints 0 7).flatMap fun n => (ints 0 10).flatMap fun P =>
     [0, 3, 6, 9, 40].flatMap fun sx => [1, 2].map fun so => sumL 2 G n P sx so
 
 -- 2100 launches with any `P`: the test accepts only launches in bounds, 985 of the 1507
-#guard sumAll.length = 2100 && sound sumAll && accepted sumAll = 985 && (sumAll.filter (·.2)).length = 1507
+#guard let l := sumAll (); l.length = 2100 && sound l && accepted l = 985 && (l.filter (·.2)).length = 1507
 
 /-- **A launch as `sumPartials` makes it** (`Lib/Reduce/Run.lean`), with `2 ^ lg` lanes per group: `n` entries,
 `P = G * 2 ^ lg` lanes over `G` groups, an output of `G` partial sums; the buffer has `sx` elements. -/
@@ -388,12 +391,12 @@ def sumReal (lg G n sx : Nat) : Bool × Bool := sumL lg G n ((G * 2 ^ lg : Nat) 
 
 /-- The launches of a sum of `n < 30` entries over `1`, `2`, `3` groups of `4` lanes, on a buffer of `n` elements
 and on one that is an element short. -/
-def sumRealAll : List (Bool × Bool) :=
+def sumRealAll (_ : Unit) : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun G => (List.range 30).flatMap fun n => [0, 1].map fun d => sumReal 2 G n (n - d)
 
 -- 180 launches, every `n` (the multiples of the number of lanes and the others): the test accepts exactly the
 -- launches in bounds, the 93 with a whole buffer
-#guard sumRealAll.length = 180 && agree sumRealAll && accepted sumRealAll = 93
+#guard let l := sumRealAll (); l.length = 180 && agree l && accepted l = 93
 -- the launch that was refused before the analysis followed the lane
 #guard sumL 2 2 30 8 30 2 = (true, true)
 #guard sumL 2 2 30 8 29 2 = (false, false)
@@ -421,12 +424,12 @@ def dotL (lg G : Nat) (n P : Int) (sx sy so : Nat) : Bool × Bool :=
 
 /-- The launches of `dotLanes 2` as `sumPartials` makes them (`n` entries, `P = 4 G` lanes) for `n < 20` over `1`, `2`, `3` groups, on buffers
 of `n` elements or an element short. -/
-def dotRealAll : List (Bool × Bool) :=
+def dotRealAll (_ : Unit) : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun G => (List.range 20).flatMap fun n => [0, 1].flatMap fun dx => [0, 1].map fun dy =>
     dotL 2 G (n : Nat) ((G * 4 : Nat) : Int) (n - dx) (n - dy) G
 
 -- 240 launches: exactly the launches in bounds
-#guard dotRealAll.length = 240 && agree dotRealAll && accepted dotRealAll = 69
+#guard let l := dotRealAll (); l.length = 240 && agree l && accepted l = 69
 -- `dotLanes 8`, over `G` groups of `256` lanes
 #guard dotL 8 3 1000 (3 * 256) 1000 1000 3 = (true, true)
 #guard dotL 8 3 1000 (3 * 256) 1000 999 3 = (false, false)
@@ -505,15 +508,15 @@ def layouts : List (List Nat × Int × List Int) :=
 
 /-- The launches of `Ops.sumPartialsRef` for the layouts `layouts` over `1`, `2`, `3` groups of `4` lanes, on a
 buffer that holds the layout exactly, with a spare element, and an element short. -/
-def sumNAll : List (Nat × Bool × Bool) :=
+def sumNAll (_ : Unit) : List (Nat × Bool × Bool) :=
   layouts.flatMap fun (dims, off, strs) => [1, 2, 3].flatMap fun G => [0, 1, 2].map fun d =>
     sumNL 2 G dims off strs (reach dims off strs + 1 - d)
 
 -- 117 launches, on one, two and three normalised axes (45, 36 and 36 of them), with numbers of entries that are
 -- not multiples of the number of lanes: the test accepts exactly the launches in bounds, the 78 on a buffer that
 -- holds the layout
-#guard sumNAll.length = 117 && agree (sumNAll.map (·.2)) && accepted (sumNAll.map (·.2)) = 78
-#guard [1, 2, 3].map (fun r => (sumNAll.filter (·.1 == r)).length) = [45, 36, 36]
+#guard let l := sumNAll (); l.length = 117 && agree (l.map (·.2)) && accepted (l.map (·.2)) = 78
+#guard let l := sumNAll (); [1, 2, 3].map (fun r => (l.filter (·.1 == r)).length) = [45, 36, 36]
 -- `sumLanesN8`, as `Ops.sumPartialsRef` launches it: a `30 x 40` matrix transposed, 1200 entries over 2 groups of 256
 -- lanes
 #guard sumNL 8 2 [30, 40] 0 [1, 30] 1200 = (2, true, true)
@@ -529,13 +532,13 @@ def sumN2L (G : Nat) (n P D0 E1 off s0 s1 : Int) (sx : Nat) : Bool × Bool :=
 
 /-- Launches of `sumLanesN 2 2` with small integers that are not those of a layout: any number of entries, any
 divisor and any extent (zero and negative ones among them). -/
-def sumN2All : List (Bool × Bool) :=
+def sumN2All (_ : Unit) : List (Bool × Bool) :=
   [1, 2].flatMap fun G => (ints 0 7).flatMap fun n => (ints (-1) 5).flatMap fun D0 => (ints (-1) 4).flatMap fun E1 =>
     (ints 0 3).flatMap fun s0 => (ints 0 2).flatMap fun s1 => [0, 4, 9].map fun sx =>
       sumN2L G n ((4 * G : Nat) : Int) D0 E1 0 s0 s1 sx
 
 -- 5040 launches: the test accepts only launches in bounds, 1316 of the 3096
-#guard sumN2All.length = 5040 && sound sumN2All && accepted sumN2All = 1316 && (sumN2All.filter (·.2)).length = 3096
+#guard let l := sumN2All (); l.length = 5040 && sound l && accepted l = 1316 && (l.filter (·.2)).length = 3096
 
 /-- **A launch as `Ops.dotPartialsRef` makes it** (`Ops/Gemv.lean`): `dotLanesN lg r` on the normalised axes of
 the shape `dims` for the two layouts (`Axes.normOf`, as in `Layout.axes2`), the parameters `n`, `P = G * 2 ^ lg`
@@ -553,14 +556,14 @@ def dotNL (lg G : Nat) (dims : List Nat) (xoff : Int) (xstrs : List Int) (yoff :
 
 /-- The launches of `Ops.dotPartialsRef` for every two layouts of `layouts` of the same shape, over `1` and `3` groups
 of `4` lanes, on buffers that hold the layouts exactly or are an element short. -/
-def dotNAll : List (Nat × Bool × Bool) :=
+def dotNAll (_ : Unit) : List (Nat × Bool × Bool) :=
   layouts.flatMap fun (dims, xo, xs) => (layouts.filter (·.1 == dims)).flatMap fun (_, yo, ys) =>
     [1, 3].flatMap fun G => [0, 1].flatMap fun dx => [0, 1].map fun dy =>
       dotNL 2 G dims xo xs yo ys (reach dims xo xs - dx) (reach dims yo ys - dy)
 
 -- 264 launches on one, two and three normalised axes: exactly the launches in bounds, the 66 on whole buffers
-#guard dotNAll.length = 264 && agree (dotNAll.map (·.2)) && accepted (dotNAll.map (·.2)) = 66
-#guard [1, 2, 3].all fun r => dotNAll.any (·.1 == r)
+#guard let l := dotNAll (); l.length = 264 && agree (l.map (·.2)) && accepted (l.map (·.2)) = 66
+#guard let l := dotNAll (); [1, 2, 3].all fun r => l.any (·.1 == r)
 -- `dotLanesN8`: a contiguous `30 x 40` matrix with its transpose
 #guard dotNL 8 2 [30, 40] 0 [40, 1] 0 [1, 30] 1200 1200 = (2, true, true)
 #guard dotNL 8 2 [30, 40] 0 [40, 1] 0 [1, 30] 1200 1199 = (2, false, false)
@@ -587,14 +590,14 @@ def matrices : List (List Nat × List Nat × Int × List Int) :=
 
 /-- The launches of `Ops.gemvRowsRef` for `matrices` with `4` lanes over the columns, on buffers that hold the matrix
 and the vector exactly or are an element short. -/
-def gemvNAll : List (Nat × Bool × Bool) :=
+def gemvNAll (_ : Unit) : List (Nat × Bool × Bool) :=
   matrices.flatMap fun (rows, cols, off, strs) => [0, 1].flatMap fun da => [0, 1].map fun dx =>
     gemvNL 2 rows cols off strs (reach (rows ++ cols) off strs - da) (cols.prod - dx)
 
 -- 48 launches, with numbers of columns that are not multiples of the number of lanes, on one, two and three
 -- normalised axes (20, 20 and 8 of them): exactly the launches in bounds, the 12 on whole buffers
-#guard gemvNAll.length = 48 && agree (gemvNAll.map (·.2)) && accepted (gemvNAll.map (·.2)) = 12
-#guard [1, 2, 3].map (fun r => (gemvNAll.filter (·.1 == r)).length) = [20, 20, 8]
+#guard let l := gemvNAll (); l.length = 48 && agree (l.map (·.2)) && accepted (l.map (·.2)) = 12
+#guard let l := gemvNAll (); [1, 2, 3].map (fun r => (l.filter (·.1 == r)).length) = [20, 20, 8]
 -- `gemvLanesN8`, as `Ops.gemvRowsRef` launches it: 300 columns (not a multiple of 256), contiguous and transposed
 #guard gemvNL 8 [3] [300] 0 [300, 1] 900 300 = (1, true, true)
 #guard gemvNL 8 [3] [300] 0 [1, 3] 900 300 = (2, true, true)
@@ -620,12 +623,12 @@ def batchL (nb I J K sa sb : Nat) : Bool × Bool :=
       (rbuf sa, rbuf sb, ()) [nb * I * J] [nb * I * J])
 
 /-- Batches of small products, on buffers of the sizes of the operands or an element short. -/
-def batchAll : List (Bool × Bool) :=
+def batchAll (_ : Unit) : List (Bool × Bool) :=
   [1, 2, 3].flatMap fun nb => [1, 2, 3].flatMap fun I => [1, 2].flatMap fun J => [1, 2, 3].flatMap fun K =>
     [0, 1].flatMap fun da => [0, 1].map fun db => batchL nb I J K (nb * I * K - da) (nb * K * J - db)
 
 -- 216 launches: exactly the launches in bounds, the 54 on whole buffers
-#guard batchAll.length = 216 && agree batchAll && accepted batchAll = 54
+#guard let l := batchAll (); l.length = 216 && agree l && accepted l = 54
 
 /-! ### `gemmTiled` -/
 

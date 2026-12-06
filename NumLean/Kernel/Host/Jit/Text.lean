@@ -1,0 +1,160 @@
+module
+
+public import NumLean.Kernel.Host.Extern.Text
+public import NumLean.Kernel.Host.Jit.Test
+
+/-!
+# The text of a JIT kernel, and its key
+
+`Host.Jit.text k p t` is **the stand-alone C text of the kernel `k` at the precision `p`**, for the CPU target `t`
+(the default when empty): one translation unit,
+without `#include` (the C compiler of the Lean toolchain finds no header of the C library), that defines
+
+* `uint8_t numlean_jit_body(size_t ctx, size_t lo, size_t hi)`: the groups `lo, …, hi - 1` of a launch, the text
+  `Host.bodyText k p .i64` of a parallel kernel (`Host/Extern/Text.lean`) with its three placeholders bound to the
+  three arguments: the arguments of the launch are read from the context array `ctx`, one `uint64_t` per argument
+  of `Kernel.launchSig k` (`c/numlean_jit.c`, `numlean_jit_call`, fills it);
+* `uint8_t numlean_jit_test(const uint64_t* in, uint64_t m, uint64_t o)`: the arithmetic of the test of a
+  launch (`Host.Jit.testText` of `Host.Plan.of k`, `Host/Jit/Test.lean`);
+* `void numlean_jit_init(void* const* fns, size_t n)`: the functions of the process it calls (`Host.Jit.fnNames`).
+
+**Nothing outside the text.** The C of a kernel calls the panic of the Lean runtime (`lean_internal_panic`, in the
+check of the floating-point environment, `Dialect.hostGuards`) and, through the built-ins of the dialect, the
+elementary functions of the C library (`exp`, `log`, `sin`, `cos`, `tanh` and their `float` versions;
+`Dialect.hostBuiltins`). Here every one of them is a pointer that `numlean_jit_init` sets from a table of the
+process (`g_fns`, `c/numlean_jit.c`), and `__builtin_exp` … are macros that call through it, so the shared library
+has no undefined symbol (a DLL of Windows may have none) and calls the very functions of the C library that the
+precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` are instructions with `-mfma`.)
+The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
+integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
+
+**The key** (`Host.Jit.key`) is a hash of the text (two FNV-1a of 64 bits, 32 hexadecimal digits): the identity of
+a kernel at run time (`Kernel` has no decidable equality). The table of the process maps keys to loaded bodies;
+the cache on disk is keyed by the hash of the key, the target, the flags and the compiler (`Host.Jit.diskKey`,
+`Host/Jit/System.lean`). The text itself is kept next to the shared library and compared at the load, so a
+collision of the hash on disk loads nothing wrong; in the table of the process, two texts of one key are believed
+not to meet (`Host.Jit.Prepared.trustedRun`).
+
+There are no theorems.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang.Host.Jit
+
+/-- **The functions of the process that a JIT kernel calls**, in the order of the table `g_fns` of
+`c/numlean_jit.c`: the name in the text, the name of the pointer, its C type. -/
+def fnNames : List (String × String × String) :=
+  [("lean_internal_panic", "hk_fn_panic", "void (*)(const char*)"),
+   ("__builtin_exp", "hk_fn_exp", "double (*)(double)"), ("__builtin_expf", "hk_fn_expf", "float (*)(float)"),
+   ("__builtin_log", "hk_fn_log", "double (*)(double)"), ("__builtin_logf", "hk_fn_logf", "float (*)(float)"),
+   ("__builtin_sin", "hk_fn_sin", "double (*)(double)"), ("__builtin_sinf", "hk_fn_sinf", "float (*)(float)"),
+   ("__builtin_cos", "hk_fn_cos", "double (*)(double)"), ("__builtin_cosf", "hk_fn_cosf", "float (*)(float)"),
+   ("__builtin_tanh", "hk_fn_tanh", "double (*)(double)"), ("__builtin_tanhf", "hk_fn_tanhf", "float (*)(float)")]
+
+/-- The declaration of a pointer of type `ty` (a type of pointer to function, `r (*)(a)`) named `v`. -/
+def ptrDecl (ty v : String) : String :=
+  match ty.splitOn "(*)" with
+  | [r, a] => s!"{r}(*{v}){a}"
+  | _ => s!"{ty} {v}"
+
+/-- **The prelude of the text**: the fixed-width types, the pointers of the functions of the process, the panic
+and the elementary functions through them, and `numlean_jit_init`. -/
+def prelude : String :=
+  let decls := fnNames.map fun (_, v, ty) => s!"static {ptrDecl ty v};\n"
+  let sets := fnNames.zipIdx.map fun ((_, v, ty), i) => s!"  {v} = ({ty})hk_fns[{i}];\n"
+  let macros := (fnNames.drop 1).map fun (b, v, _) => s!"#define {b}(x) {v}(x)\n"
+  "/* NumLean: a kernel compiled at run time (NumLean/Kernel/Host/Jit/Text.lean) */\n" ++
+  "typedef __UINT8_TYPE__ uint8_t;\ntypedef __UINT32_TYPE__ uint32_t;\ntypedef __UINT64_TYPE__ uint64_t;\n" ++
+  "typedef __INT32_TYPE__ int32_t;\ntypedef __INT64_TYPE__ int64_t;\ntypedef __SIZE_TYPE__ size_t;\n" ++
+  "typedef __PTRDIFF_TYPE__ ptrdiff_t;\n" ++
+  String.join decls ++
+  "__attribute__((noreturn)) static void lean_internal_panic(const char* m) { hk_fn_panic(m); __builtin_trap(); }\n" ++
+  String.join macros ++
+  s!"__attribute__((visibility(\"default\"))) void numlean_jit_init(void* const* hk_fns, size_t hk_n) \{\n" ++
+  s!"  if (hk_n < {fnNames.length}) __builtin_trap();\n" ++
+  String.join sets ++ "}\n"
+
+/-- The target `t` with only the characters of a list of features (`avx512f`, `avx2,fma`): what the text of a
+build for wider vectors may contain. -/
+def targetChars (t : String) : String :=
+  String.ofList (t.toList.filter fun c => c.isAlphanum || c == ',' || c == '.' || c == '_')
+
+/-- **The stand-alone C text of the kernel `k` at the precision `p`**, compiled for the target `t` of the C compiler
+(empty: the default target of the package's build; otherwise a list of features, `avx512f` or `avx2,fma`, the
+attribute `target` of GNU C by `#pragma clang attribute push`, as `@[kernel_extern (wide := t)]` compiles its second
+build, `Host.pushTarget`). The body is the text of a group, so a target changes the instructions, not the
+arithmetic or its order: every target has the bits of the default one (nothing is contracted,
+`Dialect.hostGuards`). The C test is compiled for the default target. See the module documentation. -/
+def text (k : Kernel) (p : Prec) (t : String := "") : String :=
+  let body := (((bodyText k p .i64).replace "#1" "hk_a1").replace "#2" "hk_a2").replace "#3" "hk_a3"
+  let t := targetChars t
+  prelude ++
+  (if t.isEmpty then "" else
+    s!"#pragma clang attribute push(__attribute__((target(\"{t}\"))), apply_to=function)\n") ++
+  "__attribute__((visibility(\"default\"))) uint8_t numlean_jit_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
+  "  return " ++ body ++ ";\n}\n" ++
+  (if t.isEmpty then "" else "#pragma clang attribute pop\n") ++
+  testText (Plan.of k)
+
+/-- **The text of a typed launch into the JIT** (`@[kernel_extern (jit := …)]`, `Host/Extern/Attr.lean`): the inline
+`extern` of a launch of the kernel `k` at the precision `p` on its arguments, as `Host.driverText` reads them (the
+same head arguments, the same binding of one C variable per argument of the launch, with 64-bit integers), then
+the team word and the cell of the call site (borrowed, `Host.Jit.Cell`): the values of the arguments copied into a
+context array, and the body of the cell at the precision `p` (`numlean_jit_cell_peek`; the JIT text of `k`,
+`Host.Jit.text`, resolved before the launch by `Host.Jit.withBody`) run on the groups of the launch, on the
+calling thread or on the pool, as the driver of a parallel kernel runs its exported body. The value is the output
+buffer. A cell without a body (a launch that `Host.Jit.withBody` did not guard) stops the program with a message
+(`lean_internal_panic`) naming `name`. -/
+def trampText (k : Kernel) (p : Prec) (name : String) : String :=
+  let x : PrintCfg := { d := .hostC, prec := p, w := .i64 }
+  let na := (args k).length
+  let sig := k.launchSig.args
+  let slot := match p with
+    | .f32 => 0
+    | .f64 => 1
+  let msg := s!"NumLean JIT: a launch of `{name}` has no compiled code (NUMLEAN_JIT=off, no C compiler, or a failed compilation)"
+  let msg := String.ofList (msg.toList.filter fun c => c != '"' && c != '\\' && c != '#')
+  "({\n" ++
+  s!"lean_dec({hole 6}); " ++
+  s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
+  s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
+  String.join ((bindings x sig (headArgs + 1)).map (· ++ "\n")) ++
+  s!"uint64_t hk_ctx[{sig.length}];\n" ++
+  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
+  s!"\{ {parForDecl} extern size_t numlean_jit_cell_peek(lean_object*, size_t);\n" ++
+  s!"  uint8_t (*hk_body)(size_t, size_t, size_t) = (uint8_t (*)(size_t, size_t, size_t))" ++
+    s!"numlean_jit_cell_peek({hole (headArgs + na + 2)}, {slot});\n" ++
+  s!"  size_t hk_team = (size_t){hole (headArgs + na + 1)};\n" ++
+  s!"  if (!hk_body) lean_internal_panic(\"{msg}\");\n" ++
+  s!"  if (hk_team <= 1) hk_body((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
+  s!"  else numlean_par_for((size_t){Codegen.groupsName}, hk_body, (size_t)hk_ctx, hk_team); }\n" ++
+  "hk_o;\n})"
+
+/-- FNV-1a of 64 bits of the bytes `b`, from the offset `h`. -/
+def fnv (h : UInt64) (b : ByteArray) : UInt64 := Id.run do
+  let mut h := h
+  for i in [0:b.size] do
+    h := (h ^^^ (b.get! i).toUInt64) * 1099511628211
+  return h
+
+/-- The 16 hexadecimal digits of `x`. -/
+def hex64 (x : UInt64) : String :=
+  String.ofList ((List.range 16).reverse.map fun i => Nat.digitChar ((x >>> (4 * i).toUInt64) &&& 15).toNat)
+
+/-- **The hash of a text**: two FNV-1a of 64 bits from two offsets, 32 hexadecimal digits. -/
+def hashText (s : String) : String :=
+  let b := s.toUTF8
+  hex64 (fnv 14695981039346656037 b) ++ hex64 (fnv 0x84222325cbf29ce4 b)
+
+/-- **The key of the kernel `k` at the precision `p`**: the hash of its text for the default target. The key names
+the kernel and the precision; the build for a target is found in the table of the process and on the disk under
+the key and the target (`Host.Jit.resolve`). -/
+def key (k : Kernel) (p : Prec) : String := hashText (text k p)
+
+/-- The number of the cell of a precision (`Host.Jit.Cell`). -/
+def precSlot : Prec → USize
+  | .f32 => 0
+  | .f64 => 1
+
+end NumLean.KernelLang.Host.Jit

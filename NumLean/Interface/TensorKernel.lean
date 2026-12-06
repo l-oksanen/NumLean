@@ -6,6 +6,7 @@ public import NumLean.Interface.MapExpr.Basic
 public import NumLean.Interface.MapExpr.BasicLemmas
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
 public import NumLean.Interface.Spec.TensorKernelLemmas
+public import NumLean.Storage.HostScalar
 
 /-!
 Interfaces for element-wise maps and map-reductions over tensors of real scalars
@@ -82,6 +83,13 @@ class TensorKernelOps (Ks : Type) (K : Type)
   tensorMapSum {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam) (params : Fin nparam → K)
     (hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K
+
+  /-- **The certificate of a host scalar** (`HostScalar`, `Storage/HostScalar.lean`): `some` at `Float32` and
+  `Float64` with their `Buffer` storage, whose instances carry the certificate NumLean makes; `none` (the default)
+  at every other scalar. No logical definition reads it: the compiled code of the host's launches of generic code
+  does (`Kernel/Host/Jit/KernelOps.lean`), to run the compiled kernels at a host scalar and the class methods as
+  they are otherwise. -/
+  hostScalar : Option (HostScalar K Ks) := none
 
 
 /--

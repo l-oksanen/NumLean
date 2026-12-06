@@ -92,6 +92,44 @@ NumLean/Kernel/Host/Extern/Par.lean l3Bytes extern=1
 NumLean/Kernel/Host/Extern/Par.lean pinCaller extern=1
 NumLean/Kernel/Host/Extern/Par.lean threads extern=1
 NumLean/Kernel/Host/Extern/Par.lean workers extern=1
+NumLean/Kernel/Host/Jit/Annotation.lean addImplementedBy unsafe=1
+NumLean/Kernel/Host/Jit/Annotation.lean castTo unsafeCast=1
+NumLean/Kernel/Host/Jit/Launch.lean Cell.new extern=1
+NumLean/Kernel/Host/Jit/Launch.lean Cell.peek extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Cell.set extern=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.body unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launch implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchCore unsafe=1 unsafeCast=4
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchImpl unsafe=1 unsafeCast=6
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOr implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOrImpl unsafe=1 unsafeCast=4
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.slowCore unsafe=1 unsafeCast=2
+NumLean/Kernel/Host/Jit/Launch.lean callBody extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean hostBits unsafe=1 unsafeCast=2
+NumLean/Kernel/Host/Jit/Launch.lean inputs unsafe=1 unsafeCast=5
+NumLean/Kernel/Host/Jit/Launch.lean memoFor implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean memoForImpl extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean push64 extern=1
+NumLean/Kernel/Host/Jit/Launch.lean runTestAt extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean siteMemo implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean siteMemoImpl extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean theTarget implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean theTargetImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean withBody implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean withBodyImpl unsafe=1
+NumLean/Kernel/Host/Jit/System.lean add extern=1
+NumLean/Kernel/Host/Jit/System.lean ccGet extern=1
+NumLean/Kernel/Host/Jit/System.lean ccSet extern=1
+NumLean/Kernel/Host/Jit/System.lean count extern=1
+NumLean/Kernel/Host/Jit/System.lean countAdd extern=1
+NumLean/Kernel/Host/Jit/System.lean cpuSupports extern=1
+NumLean/Kernel/Host/Jit/System.lean fileLock extern=1
+NumLean/Kernel/Host/Jit/System.lean fileUnlock extern=1
+NumLean/Kernel/Host/Jit/System.lean find extern=1
+NumLean/Kernel/Host/Jit/System.lean keyLock extern=1
+NumLean/Kernel/Host/Jit/System.lean keyUnlock extern=1
+NumLean/Kernel/Host/Jit/System.lean loadChecked extern=1
+NumLean/Kernel/Host/Jit/System.lean testOf extern=1
 NumLean/Kernel/Run/Semantics.lean runSemantics implemented_by=1
 NumLean/Kernel/Run/Semantics.lean runSemanticsImpl unsafe=1
 NumLean/Meta/Visualize/Command.lean <top> unsafe=2
@@ -102,9 +140,13 @@ NumLean/Scalar/AdaptiveFloat.lean growImpl lcProof=1 unsafe=1
 NumLean/Scalar/Float32.lean exactCeil implemented_by=1
 NumLean/Scalar/Float32.lean exactFloor implemented_by=1
 NumLean/Scalar/Float32.lean exactRound implemented_by=1
+NumLean/Scalar/Float32/Storage.lean hostCert32 implemented_by=1
+NumLean/Scalar/Float32/Storage.lean hostCert32Impl unsafe=1 unsafeCast=1
 NumLean/Scalar/Float64.lean exactCeil implemented_by=1
 NumLean/Scalar/Float64.lean exactFloor implemented_by=1
 NumLean/Scalar/Float64.lean exactRound implemented_by=1
+NumLean/Scalar/Float64/Storage.lean hostCert64 implemented_by=1
+NumLean/Scalar/Float64/Storage.lean hostCert64Impl unsafe=1 unsafeCast=1
 NumLean/Scalar/Internal/FastLiterals.lean float32OfNatFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean float32OfScientificFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean floatOfNatFast extern=1
@@ -195,4 +237,5 @@ NumLean/Tensor/Internal/RealAction.lean realInnerImpl unsafe=1
 NumLean/Tensor/Internal/RealAction.lean realInnerLoop lcProof=6 unsafe=1
 NumLean/Tensor/View.lean extract implemented_by=1
 NumLean/Tensor/View.lean extractImpl unsafe=1
+c/numlean_jit.c <C> c-file=1
 c/numlean_par.c <C> c-file=1

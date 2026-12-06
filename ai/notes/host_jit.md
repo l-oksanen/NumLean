@@ -1,0 +1,182 @@
+# The host JIT: generic code reaches compiled kernels
+
+Built on the branch `lane/host-jit` (2026-12): "way 2" of `ai/notes/kernel_backend_plan.md`, a registry of compiled
+code keyed by the C text of a kernel, with a compilation at run time on a miss. Code written once,
+`{R Rs : Type} [RealModelOps R Rs]` and no other binder, launches `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`,
+`Tensor.mapMax`, `Tensor.ofFnK` and `ElemKernel.run`; at `Float32` and `Float64` its launches run compiled code. The
+same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
+
+## What runs
+
+* **The key of a kernel** is a hash of its C text (`Kernel/Host/Jit/Text.lean`: the body of a group that
+  `@[kernel_extern (parallel := true)]` prints, with a prelude, no header, no undefined symbol), of the target
+  (`avx512f`, `avx2,fma` or the default, chosen by the CPU, same bits) and of the compiler. The trusted assumption
+  is the one of `@[kernel_extern]` read by the text: "the C compiled from `Kernel.toHostC k` computes `k`", so code
+  compiled from a text serves every kernel with that text.
+* **A launch resolves its key** (`Jit/System.lean`, `c/numlean_jit.c`): the table of the process (filled at
+  initialisation by `@[kernel_extern]` and `@[jit_precompile …]`, a lock per key), then the cache on disk
+  (`$XDG_CACHE_HOME/numlean/jit`, else `~/.cache/numlean/jit`; a file lock per key between processes; the library
+  and its text checked at load), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
+  `-O2 -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is prepared once
+  (`Host.Jit.memoFor`: by address, then by structure), its cell (the loaded body) a function of the kernel.
+* **The launch** is uniform (`Prepared.launch`): the arguments into one context, the C test of the launch (printed
+  with the kernel, `Jit/Test.lean`; the same test as `Plan.test`, which `JitCore` checks on 1864 launches), the body.
+  A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
+  of a user: the reference semantics, as before the JIT.
+
+Where generic code meets it:
+
+| launch | at a generic scalar | at `Float32`/`Float64` |
+|---|---|---|
+| `Tensor.ofFnK` | the typed site of `compile_ofFn` (`@[kernel_extern (jit := …)]`, literal keys, `#check_jit_keys`) under `implemented_by` | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
+| `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `TensorKernelOps.hostScalar` is `some` |
+| `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
+| `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
+
+`@[jit_precompile Float32, Float64]` on a generic declaration compiles its `Tensor.ofFnK` sites with the module (the
+bodies registered at initialisation: no compiler at run time). With `(d := 2, 3)` (a natural number of the
+context that the function mentions) the site is translated again at each value with the literal in place of `d`
+(`compile_ofFn` otherwise makes `d` a parameter of the launch; with the literal the loops have a known length) and
+compiled at the annotated scalars; the generic kernel gets typed launches into the JIT at every scalar, and the
+compiled code compares `d` with the values (`foldD` in `Tests/Kernel/Host/JitGeneric.lean`: no compilation at
+`d = 2, 3`, one at `d = 4, 5`). On a declaration that exists already the attribute is an error (it is read while
+the body is elaborated). The linter `linter.numlean.jitSites` warns at a generic `ofFnK` without the attribute: on
+inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
+
+## The certificate, and the logical definitions
+
+The compiled code must know that the scalar is a C `float`/`double` and its storage the array the C reads. That
+fact travels in a dictionary generic code already has: the field `hostScalar : Option (HostScalar K Ks) := none` of
+`TensorKernelOps`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p`, an opaque type with no
+constructor, indexed by the scalar, its storage and the precision; NumLean makes two values, `hostCert64` and
+`hostCert32` (trusted, `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`.
+A certificate from `Classical.choice` is noncomputable, so no running instance holds one
+(`Tests/Kernel/Host/JitAttacks.lean`).
+
+**One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `mapB` is the
+loop (`@[csimp]` to `mapBImpl`), the call site of `ofFnK` is `ofFn` of its function (`implemented_by`). The choice of
+machine code is in `implemented_by`/`@[csimp]` only; no logical definition mentions the certificate
+(`Tests/Kernel/Host/JitGeneric.lean`, a `#guard` over the constants that the values reach).
+
+## Tomáš's question
+
+> "host or device implementations might require different kernels as they might have different performance
+> characteristics. So we actually need different implementations based on the platform. The question is how can we
+> make sure that when we state the theorem in reals we have to prove it for all platforms."
+
+Two things answer two parts of it, and they are not the same thing.
+
+* **The certificate** says what the compiled code of the host may assume of a scalar: that it is a host float and
+  its storage the C array. It decides whether *this* code (the C that the host compiles) can run, not which kernel a
+  platform should use. `Float32` and `Float64` give both a certificate and (through the platform node, in parallel)
+  a platform; a device scalar (`CL Float32` of NumLeanOpenCL) gives a platform and **no host certificate**: its
+  launches go through its own `KernelOps (CL K)` and `TensorKernelOps (CLBuffer K) (CL K)`, never through the host
+  JIT, and `hostScalar` stays `none`.
+* **Different kernels per platform, one theorem.** A statement about generic code is about the logical value of the
+  model's operations: `TensorKernelOps.tensorMap` and the rest, whose laws (`LawfulTensorKernelOps`, carried now by
+  `LawfulRealModelOps`) every model proves. A platform that wants another kernel puts it in its instance; the theorem
+  stated at `[LawfulRealModelOps R]` must then be proved from the laws, which that instance must satisfy, so a
+  theorem at `ℝ` that goes through the generic statement holds at every platform that has a lawful model. What it
+  does not give: a theorem stated directly at `ℝ` about `ℝ`'s instance says nothing of the floats. The theorem has to
+  be stated generically (as `mapG_getElem` in `JitGeneric` is) to cover the platforms; the generic statement is what
+  makes "all platforms" a proof obligation of each instance, through the laws, not through a shared definition.
+* The rounding side is the same shape: floats promise the rounding laws (`Rounding/`), not the exact ones, so a
+  generic exact statement applies at `ℝ` and a generic rounding statement at the floats.
+
+## Costs (`lake exe hostJitBench`, indicative: load 21 to 23 on 20 cores)
+
+Budget stated before the run: generic within 10 ns of concrete at `n = 1`, within 1.1× at `n ≥ 1000`. Bits equal in
+every row.
+
+* Within it at `n = 1`: update in place, map, zipWith, mapSum, ofFnK (annotated or not), at most 2 ns above
+  concrete. The maps of a generic scalar below the floor run the instance's loop, not the run-time kernel.
+* **Outside it: `ElemKernel.run` from generic code**: 1.6 to 2 µs against 116 to 150 ns at `n = 1`, 2.7× at 1000,
+  1.04 to 1.16× at 10^6 (round 2, load 9 to 10; 3.0 µs in round 1). The memo is not the cause (5 ns for a constant
+  kernel object; the same time with the object given, `hostJitBench parts`); the round-1 cost of the interpreted
+  `Plan.test` is gone (a body of the table without a C test is replaced by the JIT text with its test). What is left
+  is the fixed cost of the uniform launch (`Prepared.launchCore`: the slots and the inputs of the test written into
+  a fresh buffer by walking the tuples, the C test, the call). Within the budget it needs a typed launch, as the
+  sites of `compile_ofFn` have: open.
+* `mapSum`, `mapMax` at a generic scalar (`hostJitBench reduce`, two runs, load 9): mapSum 1.00 / 0.99 at 1000, 1.00 /
+  1.07 at 10^6; mapMax 0.88 / 0.97 at 1000, 0.81 / 1.00 at 10^6: within 1.1×.
+* At `n = 1000` and `10^6` some rows of one of the two runs exceed 1.1× (map 1.24, zipWith 1.51, ofFnK Float32 1.36)
+  while the other run has them at 0.96 to 1.09: the load, not separable here.
+* The first launch: compiled 290 to 560 ms, from the disk 6 to 28 ms (284 ms for the first kernel of a process, which
+  also asks the toolchain for its compiler).
+
+## What downstream must change
+
+Every repository pins NumLean; on moving the pin to the merge of `lane/host-jit` (with `lane/platform-select`):
+
+**NumLeanAD** (`~/Documents/NumLeanAD`, at `6f83f85`, "explicit TensorKernelOps binders (TEMPORARY)"):
+
+* Delete the binders `[TensorKernelOps Rs R]` and `[LawfulTensorKernelOps Rs R]` next to `[RealModelOps R Rs]` /
+  `[LawfulRealModelOps R]`: 64 occurrences in 22 files (`Benchmarks/NumLeanADGradBench/{Ba,Common,Det,Gmm,Hello,
+  KMeans,Llsq,Lse,Lstm,Ode,Particle,Saddle}.lean`, `NumLeanADKernel/Fwd/CommandExample.lean`,
+  `NumLeanAD/Meta/Notation/Deriv.lean`, `NumLeanAD/Rules/NumLean/LogSumExp.lean`,
+  `Tests/NumLeanADNumLeanTests/{AutodiffTest,LogSumExpRuleTest,LogSumExpTest,TapeGmm,TapeKMeans,TapeLstm,
+  VecFwdTest}.lean`). Kept, they make a second instance beside `RealModelOps.toTensorKernelOps` (still correct, but
+  two routes). Revert the TEMPORARY parts of `6f83f85`: `@[autodiff]` (`Meta/Autodiff.lean`) and `assuming lawful`
+  (`Meta/Notation/Deriv.lean`, `kernelStorage?`) find the kernels through `RealModelOps` again; `#guard_msgs` pins of
+  binder lists change back.
+* Binders made redundant by the model (not tested downstream): `{Rt} [SmallTensorOps R Rt]` (or `{Rs'} [SmallTensorOps
+  R Rs']`) and `[KernelOps R]` next to `[RealModelOps R Rs]`. Not an ambiguity: a local instance wins over
+  `RealModelOps.toSmallTensorOps` (low priority) and over `Host.Jit.instKernelOpsHost`. But it is a second route: the
+  family `Rt` of the binder is not `RealModelOps.SmallRep R`, so a lemma stated with one does not apply to code
+  elaborated with the other, and the caller must supply both. Deleting them makes the model's the only route; a
+  caller at `Float32`/`Float64` then reaches the JIT through `instKernelOpsHost` with nothing to pass.
+* `RealModelOps R Rs` is now a class in `Type 1` (the field `SmallRep`): an `abbrev … : Type` that bundles it is
+  unaffected, a structure that stores an instance of it as a field moves to `Type 1`.
+* Lakefile: nothing (the flags `-mfma -ffp-contract=off` are there already; `c/numlean_jit.c` comes with NumLean's
+  `moreLinkObjs`).
+
+**NumLeanOpenCL** (at `c288f58`, pins NumLean `de9a522b`):
+
+* No binder to delete in the library; `NumLeanOpenCL/Spec/MaxFloat32.lean:286` takes `[TensorKernelOps Rs R]
+  [LawfulTensorKernelOps Rs R]` with storage binders, not `RealModelOps`: it stays.
+* It has no `RealModelOps (CL K)` instance. A future one must give, besides the fields it had: `toTensorKernelOps`
+  (its `tensorKernelOps32`/`tensorKernelOps64`, `NumLeanOpenCL/HandWritten/Map.lean`), `SmallRep` and
+  `toSmallTensorOps` (the small tensors of `CL K`, those `Tests/OpenCLTests/KernelRelations.lean` takes as
+  `SmallTensorOps`), and its lawful one `LawfulTensorKernelOps (CLBuffer K) (CL K)`. `hostScalar` is left at its
+  default `none` (a device scalar has no host certificate); the field is new in `TensorKernelOps` with that default,
+  so `tensorKernelOps32/64` compile unchanged.
+* `KernelOps (CL K)` has the default priority and wins over `Host.Jit.instKernelOpsHost` (priority 100): no change.
+  The tests that `#synth KernelOps` at a host float (if any) now see `Host.Jit.instKernelOpsHost`.
+* Lakefile: nothing (flags there already).
+
+**NumLeanPerf** (at `9f91b8a`, requires NumLeanOpenCL): no use of the binders; nothing but the pin. A benchmark that
+runs generic code at a host float now compiles at its first launch (hundreds of ms): warm up, or annotate with
+`@[jit_precompile Float32, Float64]`.
+
+**Every package**, the environment: `NUMLEAN_JIT=on|off|warn` (default `on`), `NUMLEAN_CC` (the compiler),
+`NUMLEAN_JIT_TARGET=default` (no wide build), `XDG_CACHE_HOME` (the cache: `numlean/jit` under it). Where to put
+`@[jit_precompile Float32, Float64]`: on the generic declarations whose `Tensor.ofFnK` runs in a program where a
+compiler at run time is unwelcome (benchmarks, programs shipped without a toolchain); with it the module compiles
+the kernels at both scalars. Turn the linter on in a package with
+`leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]`.
+
+## Trusted
+
+New trusted declarations (`NumLean/TRUSTED.md`, "The host JIT"; `scripts/trusted_sites.txt`). As in the prototype
+`lane/jit-proto`: `c/numlean_jit.c`, the externs of `Jit/System.lean` (`add`, `ccGet`, `ccSet`, `count`, `countAdd`,
+`cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
+`runTestAt`, `siteMemo`), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
+`castTo` (`Jit/Annotation.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
+`hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `Prepared.launchOr` (the typed sites
+without a second elaborator), `Prepared.body`, `hostBits`, `memoFor` (the memo of a kernel object), `theTarget` (the
+target asked once), `keyLock`/`keyUnlock` (a lock per key, not a global one), `fileLock`/`fileUnlock` (the lock
+between processes), `loadChecked` (the library checked at load).
+
+What `addImplementedBy` makes trusted at a site with `(d := …)`: that the site translated with the literal `v` (its
+kernel, its parameters, its buffers) computes what the generic site computes when `d = v` (the compiled code takes it
+only then). The translation is the same `compile_ofFn` with its proofs, on the goal with `v` in place of `d`, so this
+is the assumption of every site (the compiled code is the launch of the kernel the tactic proved), not a new one.
+
+## Open
+
+* `mapSum` and `mapMax` at a generic scalar do not run the JIT (they are within 1.1× of the concrete code anyway).
+* `ElemKernel.run` from generic code: about 2 µs of fixed cost, the uniform launch (above); a typed launch for a
+  constant kernel at a generic scalar would need an elaboration hook at the call of `ElemKernel.run`.
+* `(d := …)` specialises the `Tensor.ofFnK` sites only (not `Tensor.map`/`zipWith`, which have no `d` to
+  specialise), and only the first natural number of the context that the annotation names and the function uses.
+* Complex scalars: no certificate and no JIT text for the `real[2]` launches of `ComplexTensorKernelOps`.

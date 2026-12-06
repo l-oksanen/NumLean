@@ -29,6 +29,17 @@ target numleanPar pkg : System.FilePath := do
   buildO (pkg.buildDir / "c" / "numlean_par.o") src #["-I", (← getLeanIncludeDir).toString]
     #["-std=gnu11", "-fPIC", "-O2", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
 
+/-- **The host JIT** (`c/numlean_jit.c`, `NumLean/Kernel/Host/Jit.lean`): the table of the process from keys to the
+compiled code of kernels, the loading of code compiled at run time (`dlopen`, after comparing the C text on disk with
+the text of the kernel), the locks of a key and of a file of the disk cache, the memo of kernels made at run time.
+Built like `numleanPar`. -/
+target numleanJit pkg : System.FilePath := do
+  let src ← inputTextFile (pkg.dir / "c" / "numlean_jit.c")
+  let header := TextFilePath.mk (pkg.dir / "c" / "numlean_par.h")
+  let withHeader := do return (← getLeanTrace).mix (← computeTrace header)
+  buildO (pkg.buildDir / "c" / "numlean_jit.o") src #["-I", (← getLeanIncludeDir).toString]
+    #["-std=gnu11", "-fPIC", "-O2", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
+
 -- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
 -- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The
 -- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels compiled by
@@ -37,13 +48,16 @@ target numleanPar pkg : System.FilePath := do
 -- ...), which Lake builds from their C on the first build. The modules of the library itself are elaborated without
 -- it.
 --
--- `moreLinkObjs`: the pool of the compiled host kernels (`numleanPar`) is in that shared library, and Lake links it
+-- `moreLinkObjs`: the pool of the compiled host kernels (`numleanPar`) and the JIT (`numleanJit`) are in that shared library, and Lake links it
 -- into every executable that imports a module of the library, in NumLean and in every package that requires NumLean
 -- (Lake adds the `moreLinkObjs` of the library of every imported module): nothing is needed in the lakefile of such
--- a package.
+-- a package. The JIT needs `dlopen`, which the C library has (glibc 2.34 and later).
 lean_lib NumLean where
   precompileLibrary := true
-  moreLinkObjs := #[numleanPar]
+  -- the linter of the JIT's call sites (`Kernel/Host/Jit/Annotation.lean`) is on inside NumLean only (`weak.`: the
+  -- modules that do not import it ignore it); a package that imports NumLean has it off unless it sets it
+  leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]
+  moreLinkObjs := #[numleanPar, numleanJit]
 
 @[default_target]
 lean_lib NumLeanAll where
@@ -335,3 +349,6 @@ lean_exe sparseIndexBench where
 lean_exe ofFnKBench where
   root := `Benchmarks.OfFnKBench
   supportInterpreter := true
+
+lean_exe hostJitBench where
+  root := `Benchmarks.Kernel.Host.JitBench

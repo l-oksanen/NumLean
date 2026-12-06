@@ -26,6 +26,9 @@ row-major numbering the kernel works in), a batch, extents below, at and above t
 a buffer one entry short, and the axioms of the theorems.
 -/
 
+-- the checks below are functions of `Unit`, not constants: a constant is computed when the test program starts
+set_option compiler.extract_closed false
+
 @[expose] public section
 
 namespace NumLean.Tests.KernelLang.Cx.LanesGemm
@@ -112,7 +115,7 @@ def allFlags : List (Bool × Bool) := [(false, false), (true, false), (false, tr
 /-- With 64 batch elements the product has `64` blocks of `64 x 64` and `cgemmNewL` launches the register-blocked
 kernel (`Cx.regBPick`): the same bits as `cgemmNewR`. (One launch of `64` groups of `256` work items takes the
 interpreter about ten seconds.) -/
-def regBPathOK : Bool :=
+def regBPathOK (_ : Unit) : Bool :=
   let A := t32 (64 * 2 * 9) (c32 5)
   let B := t32 (64 * 9 * 3) (c32 61)
   let alpha : Complex32 := ⟨1.1, 0.7⟩
@@ -121,10 +124,10 @@ def regBPathOK : Bool :=
   Cx.regBPick {} 64 2 3 &&
     same32 (cgemmNewL true false alpha A amap B bmap) (cgemmNewR true false alpha A amap B bmap)
 
-#guard regBPathOK
+#guard regBPathOK ()
 
 /-- `Cx.gemmD` with `DeviceTune.c64` takes the tiles: the same bits as without (both are `cgemmK`). -/
-def wideSame : Bool :=
+def wideSame (_ : Unit) : Bool :=
   let A := t32 (64 * 3 * 10) (c32 5)
   let B := t32 (64 * 10 * 5) (c32 61)
   let pa := AnyBuf.ofTensorArr (Cx.toPairs (R := Float32) A)
@@ -134,7 +137,7 @@ def wideSame : Bool :=
   let Q := Cx.gemmD false true 64 3 5 10 al pa pb (64 * (3 * 5))
   same32 (Cx.ofPairs (K := Complex32) P) (Cx.ofPairs Q)
 
-#guard wideSame
+#guard wideSame ()
 
 /-! ### The register-blocked kernel with small blocks
 
