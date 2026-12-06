@@ -109,6 +109,12 @@ Every repository pins NumLean; on moving the pin to the merge of `lane/host-jit`
   two routes). Revert the TEMPORARY parts of `6f83f85`: `@[autodiff]` (`Meta/Autodiff.lean`) and `assuming lawful`
   (`Meta/Notation/Deriv.lean`, `kernelStorage?`) find the kernels through `RealModelOps` again; `#guard_msgs` pins of
   binder lists change back.
+* Binders made redundant by the model (not tested downstream): `{Rt} [SmallTensorOps R Rt]` (or `{Rs'} [SmallTensorOps
+  R Rs']`) and `[KernelOps R]` next to `[RealModelOps R Rs]`. Not an ambiguity: a local instance wins over
+  `RealModelOps.toSmallTensorOps` (low priority) and over `Host.Jit.instKernelOpsHost`. But it is a second route: the
+  family `Rt` of the binder is not `RealModelOps.SmallRep R`, so a lemma stated with one does not apply to code
+  elaborated with the other, and the caller must supply both. Deleting them makes the model's the only route; a
+  caller at `Float32`/`Float64` then reaches the JIT through `instKernelOpsHost` with nothing to pass.
 * `RealModelOps R Rs` is now a class in `Type 1` (the field `SmallRep`): an `abbrev … : Type` that bundles it is
   unaffected, a structure that stores an instance of it as a field moves to `Type 1`.
 * Lakefile: nothing (the flags `-mfma -ffp-contract=off` are there already; `c/numlean_jit.c` comes with NumLean's
