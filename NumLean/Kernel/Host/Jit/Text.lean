@@ -31,9 +31,11 @@ integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.
 **The key** (`hashText` of the text: two FNV-1a of 64 bits, 32 hexadecimal digits) indexes the text: the table of
 the process maps keys to loaded bodies, the cache on disk is keyed by the hash of the key, the target, the flags and
 the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (FNV
-collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and the
-text is kept next to the shared library on disk and compared at the load. A colliding text finds no body in the table
-(the first entry stays) and is resolved from the disk or the compiler: slower, never the wrong code.
+collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and a
+library holds its own text (`textSymbol`), which the load compares on the open library (`Host.Jit.loadChecked`). A
+colliding text finds no body in the table (the first entry stays), finds on disk the library of the other text
+(refused), and is compiled into a library of its own, opened at its own path: slower, never the wrong code
+(`Tests/Kernel/Host/JitCore.lean`, `caseCollision`, two texts forced onto one key).
 
 There are no theorems.
 -/
@@ -130,6 +132,25 @@ def trampText (k : Kernel) (p : Prec) (name : String) : String :=
   s!"  if (hk_team <= 1) hk_body((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
   s!"  else numlean_par_for((size_t){Codegen.groupsName}, hk_body, (size_t)hk_ctx, hk_team); }\n" ++
   "hk_o;\n})"
+
+/-- A byte of a text as it is written in a C string literal: printable ASCII as itself, except `"`, `\\` and `?`
+(which could begin a trigraph); every other byte as three octal digits. -/
+def cByte (b : UInt8) : String :=
+  if b ≥ 0x20 && b < 0x7f && b != 0x22 && b != 0x5c && b != 0x3f then String.singleton (Char.ofNat b.toNat)
+  else
+    let n := b.toNat
+    "\\" ++ String.ofList [Char.ofNat (48 + n / 64), Char.ofNat (48 + n / 8 % 8), Char.ofNat (48 + n % 8)]
+
+/-- **The text of the library itself** (`numlean_jit_text`, `numlean_jit_text_len`): the bytes of `txt` and their
+number, as two exported constants appended to the source that is compiled. `Host.Jit.loadChecked` compares them
+with the text of the kernel: the library that is open is the library of that text (not the file next to it, which
+another process may replace, and not the library that a `dlopen` of the same path gives back, which the process
+may have loaded for another text). -/
+def textSymbol (txt : String) : String :=
+  let b := txt.toUTF8
+  let body := String.join ((List.range b.size).map fun i => cByte (b.get! i))
+  s!"__attribute__((visibility(\"default\"))) const char numlean_jit_text[] = \"{body}\";\n" ++
+  s!"__attribute__((visibility(\"default\"))) const size_t numlean_jit_text_len = {b.size};\n"
 
 /-- FNV-1a of 64 bits of the bytes `b`, from the offset `h`. -/
 def fnv (h : UInt64) (b : ByteArray) : UInt64 := Id.run do

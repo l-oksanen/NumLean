@@ -273,16 +273,17 @@ def caseExterns : IO Unit := do
     let fd ← Host.Jit.fileLock (dir / "x.lock").toString
     Host.Jit.fileUnlock fd
     -- a library that is not there
-    match ← (Host.Jit.loadChecked (dir / "none.so").toString (dir / "none.c").toString "").toBaseIO with
+    match ← (Host.Jit.loadChecked (dir / "none.so").toString "").toBaseIO with
     | .ok _ => throw <| IO.userError "jit externs: loadChecked of a missing library"
     | .error _ => pure ()
-    -- a private directory (`createTempDir`: the user's, mode 0700, under the sticky `/tmp`), and not once the others
-    -- can write in it; `/tmp` itself is not private (a group that is the user's private group may write: umask 0002)
+    -- a private directory (`createTempDir`: the user's, mode 0700, under the sticky `/tmp`), and not once the group
+    -- or the others can write in it; `/tmp` itself is not private
     unless ← Host.Jit.dirPrivate dir.toString do throw <| IO.userError s!"jit externs: dirPrivate of {dir}"
     if ← Host.Jit.dirPrivate "/tmp" then throw <| IO.userError "jit externs: dirPrivate of /tmp"
     let rwx : IO.AccessRight := { read := true, write := true, execution := true }
-    let mode : IO.FileRight := { user := rwx, other := rwx }
-    IO.setAccessRights dir mode
+    IO.setAccessRights dir { user := rwx, group := rwx }
+    if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir the group writes"
+    IO.setAccessRights dir { user := rwx, other := rwx }
     if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir others write"
   finally
     IO.FS.removeDirAll dir
@@ -307,6 +308,30 @@ def caseExterns : IO Unit := do
   unless (← Host.Jit.testOf 0) == 0 do throw <| IO.userError "jit externs: testOf"
   IO.println "jit externs: every extern answered"
 
+/-- **Two texts of one key** (a collision of the hash, forced: `resolveKeyed` with one key for both): each gets the
+body of its own library. The text `A` is resolved (compiled into `D.so` and loaded), then the text `B` under the
+same key: the table finds no body for `B` (the texts differ), the library `D.so` on disk is `A`'s (refused), `B`
+is compiled. Before the fix of review 2 the second `dlopen` of `D.so` gave the library already loaded, `A`'s, and
+`B`'s launches ran `A`'s body. Then each is resolved again (the table), and the bodies stay apart. -/
+def caseCollision : IO Unit := do
+  let key := "collision " ++ toString (← IO.monoNanosNow)
+  let ta := Host.Jit.text (axpyKernel 1) .f64
+  let tb := Host.Jit.text (axpyKernel 2) .f64
+  unless ta != tb do throw <| IO.userError "jit collision: the two texts are equal"
+  let ba ← unsafe Host.Jit.resolveKeyed "A" .f64 "" ta key
+  let bb ← unsafe Host.Jit.resolveKeyed "B" .f64 "" tb key
+  let ba' ← unsafe Host.Jit.resolveKeyed "A" .f64 "" ta key
+  let bb' ← unsafe Host.Jit.resolveKeyed "B" .f64 "" tb key
+  IO.println s!"jit collision: A {ba}, B {bb}, A again {ba'}, B again {bb'}"
+  unless ba != 0 && bb != 0 do throw <| IO.userError "jit collision: no body"
+  unless ba != bb do throw <| IO.userError "jit collision: the text B runs the body of the text A"
+  unless ba' == ba do throw <| IO.userError "jit collision: A resolved again is another body"
+  unless bb' != ba do throw <| IO.userError "jit collision: B resolved again runs the body of A"
+  -- the cache directory that the JIT made is private (`0700`), whatever the umask (`0002` here makes the group
+  -- writable): `runCase` made the directory above it private
+  let some d ← Host.Jit.sharedCacheDir | throw <| IO.userError "jit collision: no cache directory"
+  unless ← Host.Jit.dirPrivate d.toString do throw <| IO.userError s!"jit collision: the cache {d} is not private"
+
 /-- `NUMLEAN_JIT=off`: the semantics, the same bits, nothing compiled. -/
 def caseOff : IO Unit := do
   let base ← counts
@@ -321,7 +346,7 @@ def caseOff : IO Unit := do
 /-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
 def child (c : String) : IO Unit :=
   match c with
-  | "first" => do caseExterns; caseConcurrent; caseBits; caseMemo
+  | "first" => do caseExterns; caseCollision; caseConcurrent; caseBits; caseMemo
   | "second" => caseBits
   | "off" => caseOff
   | _ => throw <| IO.userError s!"jit: no case {c}"
@@ -329,6 +354,10 @@ def child (c : String) : IO Unit :=
 /-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its output. -/
 def runCase (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[]) : IO String := do
   let app ← IO.appPath
+  -- the directory of the cache, private (`0700`, whatever the umask), as `~/.cache` is: else the JIT would not share
+  -- it between processes (`Host.Jit.cacheDir`)
+  IO.FS.createDirAll dir
+  IO.setAccessRights dir Host.Jit.ownerOnly
   let env := #[("NUMLEAN_TEST_JIT_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString)] ++ env
   let out ← IO.Process.output { cmd := app.toString, env := env }
   IO.eprint out.stderr

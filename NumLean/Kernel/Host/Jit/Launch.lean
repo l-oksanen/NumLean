@@ -352,11 +352,16 @@ for the precompiled kernels, about the same code of a group. What this declarati
 
 1. **The body is the text of the kernel.** The body that the cell of `c` holds (the cell `Cell.new c.name k`,
    `Prepared.cell_eq`, which only `Prepared.resolveCell` sets) was compiled from `Host.Jit.text k p t`: the
-   resolution computes that text from the kernel itself, and the table of the process keeps the text of each body
-   and returns a body only for the same text (`Host.Jit.find`, compared byte for byte), and a body loaded from the
-   disk was opened before the text stored next to it was compared with the text of the kernel
-   (`Host.Jit.loadChecked`). What is believed: nobody replaces a library of the cache while it is open; the memo of
-   `Prepared.ofKernelMemo` returns a prepared kernel of an equal kernel.
+   resolution computes that text from the kernel itself; the table of the process keeps the text of each body and
+   returns a body only for the same text (`Host.Jit.find`, compared byte for byte); and a body is taken only from a
+   library whose own copy of its text (`numlean_jit_text`, compiled into it with the text, `Host.Jit.textSymbol`)
+   is the text of the kernel, compared on the library that is open (`Host.Jit.loadChecked`), whether it was just
+   compiled (opened at a path of its own, then renamed into the cache) or found in the cache (a file replaced after
+   the open, or a library that `dlopen` gives back for a path the process loaded before, is compared as it is).
+   So two texts with one key (a collision of the hash) each get the body of their own text
+   (`Tests/Kernel/Host/JitCore.lean`, `caseCollision`). What is believed: a library of the private cache whose
+   `numlean_jit_text` is a text was compiled from that text (the cache is the user's, written only by the
+   compiler of clause (3)); the memo of `Prepared.ofKernelMemo` returns a prepared kernel of an equal kernel.
 2. **The storage of `R` is what the text reads**: the certificate `hs` (`HostScalar`, `Storage/HostScalar.lean`),
    which safe Lean cannot make.
 3. **The C compiler** found at run time (`Host.Jit.findCompiler`) compiles the text as the compiler of the package
@@ -589,6 +594,29 @@ theorem Lemmas.launchOr_eq (hs : HostScalar R Rs) {k : Kernel} (c : Prepared k) 
     rcases c with ⟨_, _, _, _, _, _, kern, kern_eq, _⟩
     subst kern_eq
     exact .rfl, hs'⟩) false nofun team fun _ => h
+
+/-- **The launch of a typed call site into the JIT that does not run compiled code**: the interpreter as a backend
+(`runSemanticsLarge`): silent up to `semanticsSmall` work items, as the default `KernelOps` is (a generic
+`Tensor.ofFnK` at a host float without the JIT runs as it does on `main`), the stop of `runSemantics` above, with
+the reason of a JIT site (the JIT has no code: `NUMLEAN_JIT=off`, no C compiler, a failed compilation; or the test
+of the launch refused it). Not the stop of `Compiled.slowAt`, whose reason is the plan of the precompiled members,
+of which a JIT site has none. A function of its own, not inlined (no closure on the path of the launch). -/
+@[noinline, nospecialize] def slowLarge (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  runSemanticsLarge (axesSize gdims * c.k.lsize) (fun _ => s!"the kernel `{c.name}` (output {o}, host JIT)")
+    (fun _ => s!"the JIT has no compiled code for it (NUMLEAN_JIT=off, no C compiler, or a failed compilation), " ++
+      s!"or the test of the launch refused the compiled code (integers not bounded below 2^63, or a primitive with a " ++
+      s!"precondition), and the launch has {axesSize gdims * c.k.lsize} work items, more than {semanticsSmall} " ++
+      "(`semanticsSmall`), which the interpreter runs silently")
+    fun _ => c.k.evalTensorAt params ins gdims o init
+
+/-- `slowLarge` is the launch of `Compiled.slowAt` (both are the reference): the hypothesis of
+`Compiled.runOnOperands` for the typed call sites into the JIT. -/
+theorem Lemmas.slowLarge_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
+    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
+    slowLarge c params ins gdims o init = c.slowAt params ins gdims o init := by
+  unfold slowLarge Compiled.slowAt
+  simp only [runSemanticsLarge, Host.semantics, runSemantics, ite_self]
 
 /-- **The launch on the operands is its launch that runs the semantics** (both are the reference): the hypothesis of
 `Host.Jit.withBody` in the typed launches of `@[kernel_extern (jit := …)]`. -/

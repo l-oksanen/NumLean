@@ -4,20 +4,23 @@
    `dlopen`, `flock`, `pthread`).
 
    **What a JIT kernel is.** A shared library compiled at run time from one C text (`Host.Jit.text`, in Lean) that
-   defines two functions and refers to no symbol outside itself:
+   defines two functions and its own text, and refers to no symbol outside itself:
 
      uint8_t numlean_jit_body(size_t ctx, size_t lo, size_t hi);   the groups lo .. hi-1 of a launch (`Host.bodyText`)
      void    numlean_jit_init(void* const* fns, size_t n);          the functions of the process it may call
+     const char numlean_jit_text[]; const size_t numlean_jit_text_len;   the text it was compiled from (the source
+                                                                    without these two, `Host.Jit.textSymbol`)
 
    `fns` is `g_fns` below: the panic of the Lean runtime and the functions of the C library that the dialect of the
    host calls (`Dialect.hostBuiltins`), in the order of `Host.Jit.fnNames`. The text calls them through that table, so
    the library has no undefined symbol (a DLL on Windows may have none) and calls the very functions the
    precompiled kernels of this process call (the C library linked into it): the same bits.
 
-   **What this file does.** `numlean_jit_load_checked` loads such a library, compares the text next to it with the
+   **What this file does.** `numlean_jit_load_checked` loads such a library, compares the text it holds with the
    text of the kernel, and returns the address of its body; `numlean_jit_find`, `numlean_jit_add` are the table of
-   the process from keys (strings) to bodies and their texts (a body is found only for its own text); `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in
-   the process, `numlean_jit_file_lock`, `numlean_jit_file_unlock` the lock of a file between processes (`flock`),
+   the process from keys (strings) to bodies and their texts (a body is found only for its own text);
+   `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in the process, `numlean_jit_file_lock`,
+   `numlean_jit_file_unlock` the lock of a file between processes (`flock`),
    under which a key is resolved (compiled or loaded) once; a cell (`numlean_jit_cell_*`) is what a call site keeps:
    the body of each precision, resolved at its first launch; `numlean_jit_memo` keeps what is computed once per
    kernel object; `numlean_jit_call` binds the arguments of a launch into the context array and runs the body, on the
@@ -32,8 +35,6 @@
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/stat.h>
-#include <grp.h>
-#include <pwd.h>
 #include <unistd.h>
 #include <math.h>
 #include <pthread.h>
@@ -89,38 +90,26 @@ static void tests_add(size_t body, size_t test) {
   pthread_mutex_unlock(&g_tests_mu);
 }
 
-/* `Host.Jit.loadChecked (so cpath text : @& String) : IO USize`: open the library `so`, then read the file `cpath`
-   and compare it with `text` byte for byte; when they are equal, give the library the functions of the process and
-   return the address of its body; otherwise close it and return an error. The library is opened before the text is
-   read: a library replaced after the comparison is not the one that was opened. The library stays loaded for the
+/* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, then compare the text that the
+   library holds itself (`numlean_jit_text`, `numlean_jit_text_len`, `Host.Jit.textSymbol`) with `text` byte for
+   byte; when they are equal, give the library the functions of the process and return the address of its body;
+   otherwise close it and return an error. The comparison is on the library that is open: a file replaced after the
+   open is not the one compared, and a `dlopen` that gives back a library that the process loaded before from the
+   same path (glibc does, whatever the file at the path is now) is compared too. The library stays loaded for the
    life of the process. */
-LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_arg cpath, b_lean_obj_arg text) {
+LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_arg text) {
   void* h = dlopen(lean_string_cstr(so), RTLD_NOW | RTLD_LOCAL);
   if (!h) {
     const char* e = dlerror();
     return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string(e ? e : "dlopen failed")));
   }
   size_t tn = lean_string_size(text) - 1;
-  int same = 0;
-  int fd = open(lean_string_cstr(cpath), O_RDONLY | O_CLOEXEC);
-  if (fd >= 0) {
-    char* buf = malloc(tn + 1);
-    if (!buf) lean_internal_panic_out_of_memory();
-    size_t got = 0;
-    for (;;) {
-      ssize_t r = read(fd, buf + got, tn + 1 - got);
-      if (r <= 0) break;
-      got += (size_t)r;
-      if (got == tn + 1) break;
-    }
-    close(fd);
-    same = got == tn && memcmp(buf, lean_string_cstr(text), tn) == 0;
-    free(buf);
-  }
-  if (!same) {
+  const char* lt = (const char*)dlsym(h, "numlean_jit_text");
+  const size_t* ln = (const size_t*)dlsym(h, "numlean_jit_text_len");
+  if (!lt || !ln || *ln != tn || memcmp(lt, lean_string_cstr(text), tn) != 0) {
     dlclose(h);
     return lean_io_result_mk_error(lean_mk_io_user_error(
-        lean_mk_string("NumLean JIT: the text next to the library is not the text of the kernel")));
+        lean_mk_string("NumLean JIT: the library is not the library of the text of the kernel")));
   }
   jit_init init = (jit_init)dlsym(h, "numlean_jit_init");
   jit_body body = (jit_body)dlsym(h, "numlean_jit_body");
@@ -387,25 +376,9 @@ LEAN_EXPORT lean_obj_res numlean_jit_cc_set(b_lean_obj_arg cc) {
 }
 
 /* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` (a directory, not a symbolic link) and every
-   directory above it are owned by the user of the process or by root and are not writable by the others, nor by the
-   group unless it is the user's private group (`user_private_group`), except a sticky directory (`/tmp`) above a
-   directory that the user owns. A library of the cache is opened before
-   its text is compared, so the cache is used only in such a directory (`Host.Jit.cacheDir`). */
-/* Whether `gid` is the private group of the user `me` (the default of Debian and Ubuntu, whose umask `0002` makes
-   every directory group-writable): the user's primary group, named as the user, with no listed member. A write by
-   that group is a write by the user. */
-static int user_private_group(gid_t gid, uid_t me) {
-  if (gid != getegid()) return 0;
-  struct group gr, *g = NULL;
-  struct passwd pw, *u = NULL;
-  char gbuf[16384], pbuf[16384];
-  if (getgrgid_r(gid, &gr, gbuf, sizeof gbuf, &g) != 0 || g == NULL) return 0;
-  if (getpwuid_r(me, &pw, pbuf, sizeof pbuf, &u) != 0 || u == NULL) return 0;
-  if (u->pw_gid != gid) return 0;
-  if (g->gr_mem != NULL && g->gr_mem[0] != NULL) return 0;
-  return strcmp(g->gr_name, u->pw_name) == 0;
-}
-
+   directory above it are owned by the user of the process or by root and are not writable by the group or the
+   others, except a sticky directory (`/tmp`) above a directory that the user owns. A library of the cache is opened
+   before its text is compared, so the cache is used only in such a directory (`Host.Jit.cacheDir`). */
 LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
   const char* p0 = lean_string_cstr(path);
   size_t n = strlen(p0);
@@ -419,8 +392,7 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
   for (;;) {
     if (stat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
     int ownerOK = st.st_uid == me || st.st_uid == 0;
-    int othersWrite = (st.st_mode & S_IWOTH) != 0 ||
-                      ((st.st_mode & S_IWGRP) != 0 && !user_private_group(st.st_gid, me));
+    int othersWrite = (st.st_mode & (S_IWGRP | S_IWOTH)) != 0;
     if (!ownerOK) return 0;
     if (othersWrite && !((st.st_mode & S_ISVTX) && childMine)) return 0;
     childMine = st.st_uid == me;

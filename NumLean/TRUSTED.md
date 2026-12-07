@@ -41,14 +41,17 @@ of what is trusted shows as a change of that file.
 
 * **Trusted:** the assumption of the compiled kernels above, read by the C text: code compiled from the text of a
   kernel (`Kernel/Host/Jit/Text.lean`) at run time, found by that text (the table of the process and the cache on
-  disk are keyed by its hash, and both compare the text itself) computes every kernel with that text; a value of
+  disk are keyed by its hash; the table compares the text itself, and a library holds its own text,
+  `numlean_jit_text`, which the load compares on the open library, `loadChecked`; a library just compiled is opened
+  at a path of its own before it is renamed into the cache) computes every kernel with that text; a library of the
+  private cache whose own text is a text was compiled from it (the cache is the user's); a value of
   `Float32`/`Float64` and its `Buffer` are what the C of that precision reads, **and the operations and the storage
   the logic computes with are NumLean's** (`ROps`, `ArrayType (Buffer R) R`, `HasDefaultFlatRepr`: the C computes
   IEEE arithmetic on the bytes). The certificates `hostCert32`, `hostCert64` are the only values of
   `HostScalar.Seal R Rs p ops arr flat`, and that type is indexed by these instances: a model whose instances are
   not definitionally NumLean's cannot carry them (`Tests/Kernel/Host/JitAttacks.lean`). The C of
-  `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the check of a library and its text at
-  load, the uniform call with the C test of the launch). A prepared kernel holds the cell of its own kernel
+  `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the comparison of the text a library
+  holds at its load, the uniform call with the C test of the launch). A prepared kernel holds the cell of its own kernel
   (`Prepared.cell_eq`); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `kernelServed`,
@@ -58,17 +61,18 @@ of what is trusted shows as a change of that file.
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `ai/notes/host_jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
   and no logical definition mentions the certificate.
-* **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A
-  library in the cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler
-  is. The shared cache is used only when it and every directory above it are the user's or root's and not writable
-  by others (the user's private group and a sticky directory excepted, `dirPrivate`); else (no `HOME`, a directory
-  of another user) a private directory of the process (`cacheDir`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of
-  the environment, as the C compiler of the package is. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as
-  the code of the package itself (`moreLeancArgs`).
+* **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A library in
+  the cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler is. The shared
+  cache is made `0700` and used only when it and every directory above it are the user's or root's and not writable by
+  the group or the others (a sticky directory excepted, `dirPrivate`); else (no `HOME`, a directory of another user, a
+  parent the group can write) each text is compiled in a temporary directory of the process, removed once the library is
+  loaded (`cacheDir`, `resolveKeyed`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of the environment, as the C
+  compiler of the package is. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as the
+  code of the package itself (`moreLeancArgs`).
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
-* **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; tasks on one key; the bits against the precompiled
-  launches; the C test against `Plan.test`; a second process loads from the disk; `NUMLEAN_JIT=off`),
+* **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
+  body; tasks on one key; the bits against the precompiled launches; the C test against `Plan.test`; a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
   scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses

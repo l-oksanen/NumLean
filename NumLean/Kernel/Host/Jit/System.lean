@@ -18,16 +18,18 @@ call sites) calls `resolve` and the `extern`s below.
 2. under the lock of the key in the process (`keyLock`: two threads that miss on the same key wait for each other,
    two keys do not), the table again; then, under a lock of the file `D.lock` (`flock`: two processes do not both
    compile one key), the cache on disk, `$XDG_CACHE_HOME/numlean/jit/` (else `~/.cache/numlean/jit/`): the shared
-   library `D.so` and its text `D.c`, `D` the hash of the key, the target, the compiler and the flags (`diskKey`),
-   loaded when the text there is the text of the kernel (compared byte for byte, `loadChecked`). **The directory is
-   used only when it is private** (`dirPrivate`: it and its parents are the user's or root's and nobody else can
-   write in them, but for a sticky directory such as `/tmp` above one of the user's): a library is opened
-   (`dlopen`, which runs its constructors) before its text is compared, so a directory that another user can write
-   would let that user run code in the process. Otherwise (and with neither `XDG_CACHE_HOME` nor `HOME`) the
-   process compiles into a private temporary directory of its own (`IO.FS.createTempDir`) and nothing is shared
-   between processes;
-3. else the text is compiled into a file of its own and renamed to `D.so` (so a reader never sees half a library),
-   its text written to `D.c` likewise, then loaded.
+   library `D.so` (and its source `D.c`, for the reader; not compared), `D` the hash of the key, the target, the
+   compiler and the flags (`diskKey`), loaded when the text that the library holds itself (`numlean_jit_text`,
+   `textSymbol`) is the text of the kernel (compared byte for byte on the open library, `loadChecked`). **The
+   directory is used only when it is private** (`cacheDir`: made `0700`; `dirPrivate`: it and its parents are the
+   user's or root's and nobody else can write in them, but for a sticky directory such as `/tmp` above one of the
+   user's): a library is opened (`dlopen`, which runs its constructors) before its text is compared, so a
+   directory that another user can write would let that user run code in the process. Otherwise (and with neither
+   `XDG_CACHE_HOME` nor `HOME`) the process compiles each text in a temporary directory of its own, removed once the
+   library is loaded, and nothing is shared between processes;
+3. else the text is compiled (with `textSymbol`) into a file of a name of its own, **opened there** (`loadChecked`:
+   a path no library had, so the library open is the one just compiled, whatever `dlopen` keeps of other paths),
+   then renamed to `D.so` (so a reader never sees half a library), its source to `D.c`.
 
 The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolchain (`lean --print-prefix`), else
 `cc`; asked once per process. The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
@@ -61,10 +63,10 @@ of the key does nothing). `unsafe`: the body must be the body of the text (only 
 @[extern "numlean_jit_add"] unsafe opaque add (key : @& String) (text : @& String) (body : USize) : BaseIO Unit
 
 /-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
-the user or by root and not writable by the others, nor by the group unless it is the user's private group (its
-primary group, of its name, with no listed member: the default of Debian and Ubuntu, whose umask `0002` makes every
-directory group-writable), except a sticky directory (as `/tmp`) above a directory of the user's (`stat`; no
-symbolic link is followed at the last component). `false` when it does not exist. -/
+the user or by root and writable by their owner only, except a sticky directory (as `/tmp`) above a directory of
+the user's (`stat`; no symbolic link is followed at the last component). `false` when it does not exist. A
+directory that is private when it is checked is assumed to stay private while it is used: only its owner (the user,
+or root) could change that, and neither is an adversary of the process. -/
 @[extern "numlean_jit_dir_private"] opaque dirPrivate (path : @& String) : BaseIO Bool
 
 /-- The C test of the library whose body is `body` (`Host.Jit.testText`); `0` for a body of no library. -/
@@ -88,11 +90,13 @@ by `fileUnlock`; an error when the file cannot be opened. -/
 /-- Release the lock of a file (the descriptor of `fileLock`). -/
 @[extern "numlean_jit_file_unlock"] opaque fileUnlock (fd : USize) : BaseIO Unit
 
-/-- **Load a shared library of a JIT kernel** whose text is `text`: the library is opened (`dlopen`), given the
-functions of the process, and its body returned, **only if** the file `cpath` holds exactly `text` when it is read,
-which is after the library is open (a library changed after the comparison is not the one loaded: it was opened
-first; a text changed after the open is caught by the comparison). An error otherwise. -/
-@[extern "numlean_jit_load_checked"] opaque loadChecked (so cpath : @& String) (text : @& String) : IO USize
+/-- **Load a shared library of a JIT kernel** whose text is `text`: the library is opened (`dlopen`), and its body
+returned, given the functions of the process, **only if** the text the library holds itself (`numlean_jit_text`,
+`numlean_jit_text_len`: `textSymbol`, appended to the source that is compiled) is exactly `text`. The comparison is
+on the library that is open, so it holds whatever the files are: a library replaced on disk after the open is not
+the one compared, and a `dlopen` that gives back a library the process loaded before (glibc does, for a path it
+has loaded) is compared too. An error otherwise (the library closed). -/
+@[extern "numlean_jit_load_checked"] opaque loadChecked (so : @& String) (text : @& String) : IO USize
 
 /-- The number of kernels this process compiled (`0`), loaded from the cache on disk (`1`), refused at the load
 because the text on disk was another (`2`). -/
@@ -178,22 +182,24 @@ where
   home : IO (Option System.FilePath) := do
     return (← IO.getEnv "HOME").bind fun h => if h.isEmpty then none else some ((h : System.FilePath) / ".cache")
 
-/-- The private directory of this process, made at the first resolution that needs it (`IO.FS.createTempDir`,
-mode `0700`). -/
-initialize privateDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
+/-- `rwx------`: the mode of the directories of the cache. -/
+def ownerOnly : IO.FileRight := { user := { read := true, write := true, execution := true } }
 
-/-- **The directory the JIT compiles into and loads from**: the shared cache (`sharedCacheDir`), created if needed,
-when it is private to the user (`dirPrivate`); else a private temporary directory of this process. -/
-def cacheDir : IO System.FilePath := do
-  if let some d ← sharedCacheDir then
-    try
-      IO.FS.createDirAll d
-      if ← dirPrivate d.toString then return d
-    catch _ => pure ()
-  if let some d ← privateDir.get then return d
-  let d ← IO.FS.createTempDir
-  privateDir.set (some d)
-  return d
+/-- **The shared directory the JIT compiles into and loads from**: the cache (`sharedCacheDir`), created if needed,
+with the mode `0700` given to it and to `numlean` above it when they are the user's (`IO.setAccessRights`; the
+umask `0002` of Debian and Ubuntu would leave them writable by the group), when it is private to the user
+(`dirPrivate`); `none` otherwise (a directory of another user, one that the group can write above it, neither
+`XDG_CACHE_HOME` nor `HOME`): the process then compiles each text in a temporary directory of its own, removed once
+its library is loaded (`resolveKeyed`), and keeps nothing between processes. -/
+def cacheDir : IO (Option System.FilePath) := do
+  let some d ← sharedCacheDir | return none
+  try
+    IO.FS.createDirAll d
+    for p in [d.parent.getD d, d] do
+      try IO.setAccessRights p ownerOnly catch _ => pure ()
+    if ← dirPrivate d.toString then return some d
+  catch _ => pure ()
+  return none
 
 /-- The key of the cache on disk: the hash of the key of the text, the target, the compiler and the flags. -/
 def diskKey (key t cc : String) : String :=
@@ -221,29 +227,35 @@ def runtimeLib (cc : String) : IO (Array String) := do
     return #[]
   catch _ => return #[]
 
-/-- Compile `txt` into `D.so` with its text in `D.c` in the directory `dir` (a temporary file of each, renamed);
-`false` with the reason on standard error when the compiler fails. Under the lock of the file `D.lock`. -/
-def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) : IO Bool := do
+/-- **Compile `txt` in the directory `dir` and load it**: the source (`txt` and its own text, `textSymbol`) into
+a temporary file of a name of its own, compiled into a library of a name of its own, **opened there**
+(`loadChecked`: a path that no library had, so the library opened is the one just compiled), then renamed to `D.so`
+and `D.c` (so a reader never sees half a library). Its body; `0` with the reason on standard error when the
+compiler fails. Under the lock of the file `D.lock` when `dir` is shared. -/
+def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) : IO USize := do
   let tag := s!"{dk}.{← IO.Process.getPID}.{← IO.rand 0 1000000000}"
   let tc := dir / (tag ++ ".c")
   let ts := dir / (tag ++ ".so")
-  IO.FS.writeFile tc txt
+  let drop : IO Unit := do
+    try IO.FS.removeFile tc catch _ => pure ()
+    try IO.FS.removeFile ts catch _ => pure ()
+  IO.FS.writeFile tc (txt ++ textSymbol txt)
   let out ← IO.Process.output { cmd := cc, args := flags ++ #["-o", ts.toString, tc.toString] ++ (← runtimeLib cc) }
   if out.exitCode != 0 then
     IO.eprintln s!"NumLean JIT: the compilation of `{name}` failed ({cc}):\n{out.stderr}"
-    try IO.FS.removeFile tc catch _ => pure ()
-    try IO.FS.removeFile ts catch _ => pure ()
-    return false
-  -- the library first, then its text: a reader that finds the text finds the library of that text
-  IO.FS.rename ts (dir / (dk ++ ".so"))
-  IO.FS.rename tc (dir / (dk ++ ".c"))
-  return true
+    drop
+    return 0
+  let b ← try loadChecked ts.toString txt catch e => do drop; throw e
+  -- published under the key: the library first, then its source
+  try
+    IO.FS.rename ts (dir / (dk ++ ".so"))
+    IO.FS.rename tc (dir / (dk ++ ".c"))
+  catch _ => drop
+  return b
 
-/-- **The body of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
-else compiled (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation or the load
-fails (the reason on standard error). `unsafe`: it adds the body to the table under the text (`add`). -/
-unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO USize := do
-  let key := hashText txt
+/-- `resolve` under a given key in place of the hash of the text: the test of two texts of one key (a collision of
+the hash, `Tests/Kernel/Host/JitCore.lean`). `unsafe` as `resolve`. -/
+unsafe def resolveKeyed (name : String) (p : Prec) (t : String) (txt : String) (key : String) : IO USize := do
   let tk := tableKey key t
   let b ← find tk txt
   if b != 0 then return b
@@ -255,47 +267,60 @@ unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO U
     if b != 0 then return b
     let ccId ← findCompiler
     let cc := (ccId.splitOn "\n").headD "cc"
-    let dir ← cacheDir
-    let dk := diskKey key t ccId
-    let so := dir / (dk ++ ".so")
-    let cf := dir / (dk ++ ".c")
-    let fd ← fileLock (dir / (dk ++ ".lock")).toString
-    try
-      let t0 ← IO.monoNanosNow
-      -- the cache on disk, when its text is the text of the kernel
-      let fromDisk ← do
-        if (← so.pathExists) && (← cf.pathExists) then
-          try
-            let b ← loadChecked so.toString cf.toString txt
-            countAdd 1
-            pure (some b)
-          catch e =>
-            countAdd 2
-            IO.eprintln s!"NumLean JIT: the cache of `{name}` ({so}) is not the text of the kernel: compiled again ({e})"
-            pure none
-        else pure none
-      let b ← match fromDisk with
-        | some b => pure b
-        | none => do
-          if ← compileInto name cc dir dk txt then
-            countAdd 0
-            loadChecked so.toString cf.toString txt
-          else pure 0
-      if b == 0 then return 0
-      if md == .warn then
-        let t1 ← IO.monoNanosNow
-        IO.eprintln s!"NumLean JIT: {if fromDisk.isSome then "loaded" else "compiled"} `{name}` at {precName p}\
-          {if t.isEmpty then "" else s!" [{t}]"} in {(t1 - t0) / 1000000} ms"
-      add tk txt b
-      -- the first body of the key stays; another text under the key (a collision) keeps its own
-      let b' ← find tk txt
-      return (if b' != 0 then b' else b)
-    finally
-      fileUnlock fd
+    let t0 ← IO.monoNanosNow
+    -- the body and whether it was loaded from the disk
+    let (b, loaded) ← match ← cacheDir with
+      | none => do
+        -- no private cache: a directory of this process, removed once the library is loaded (the library stays
+        -- mapped; nothing is left on the disk)
+        let d ← IO.FS.createTempDir
+        let b ← try compileInto name cc d "k" txt finally (try IO.FS.removeDirAll d catch _ => pure ())
+        if b != 0 then countAdd 0
+        pure (b, false)
+      | some dir => do
+        let dk := diskKey key t ccId
+        let so := dir / (dk ++ ".so")
+        let fd ← fileLock (dir / (dk ++ ".lock")).toString
+        try
+          -- the cache on disk, when the library is the library of the text of the kernel
+          let fromDisk ← do
+            if ← so.pathExists then
+              try
+                let b ← loadChecked so.toString txt
+                countAdd 1
+                pure (some b)
+              catch e =>
+                countAdd 2
+                IO.eprintln s!"NumLean JIT: the cache of `{name}` ({so}) is not the text of the kernel: compiled again ({e})"
+                pure none
+            else pure none
+          match fromDisk with
+          | some b => pure (b, true)
+          | none => do
+            let b ← compileInto name cc dir dk txt
+            if b != 0 then countAdd 0
+            pure (b, false)
+        finally
+          fileUnlock fd
+    if b == 0 then return 0
+    if md == .warn then
+      let t1 ← IO.monoNanosNow
+      IO.eprintln s!"NumLean JIT: {if loaded then "loaded" else "compiled"} `{name}` at {precName p}\
+        {if t.isEmpty then "" else s!" [{t}]"} in {(t1 - t0) / 1000000} ms"
+    add tk txt b
+    -- the first body of the key stays; another text under the key (a collision) keeps its own
+    let b' ← find tk txt
+    return (if b' != 0 then b' else b)
   catch e =>
     IO.eprintln s!"NumLean JIT: `{name}`: {e}"
     return 0
   finally
     keyUnlock h
+
+/-- **The body of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
+else compiled (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation or the load
+fails (the reason on standard error). `unsafe`: it adds the body to the table under the text (`add`). -/
+unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO USize :=
+  resolveKeyed name p t txt (hashText txt)
 
 end NumLean.KernelLang.Host.Jit

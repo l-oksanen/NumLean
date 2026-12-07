@@ -134,6 +134,7 @@ NumLean/Kernel/Host/Jit/System.lean keyLock extern=1
 NumLean/Kernel/Host/Jit/System.lean keyUnlock extern=1
 NumLean/Kernel/Host/Jit/System.lean loadChecked extern=1
 NumLean/Kernel/Host/Jit/System.lean resolve unsafe=1
+NumLean/Kernel/Host/Jit/System.lean resolveKeyed unsafe=1
 NumLean/Kernel/Host/Jit/System.lean testOf extern=1
 NumLean/Kernel/Run/Semantics.lean runSemantics implemented_by=1
 NumLean/Kernel/Run/Semantics.lean runSemanticsImpl unsafe=1
