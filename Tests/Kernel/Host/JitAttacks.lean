@@ -130,6 +130,8 @@ the default one (no member), so a launch through the registry runs the semantics
 example : (inferInstance : KernelLang.Host.HasFamilyCode KernelLang.Host.maxVar64 Float) =
     KernelLang.Host.HasFamilyCode.none KernelLang.Host.maxVar64 Float := rfl
 
+#guard ((inferInstance : KernelLang.Host.HasFamilyCode KernelLang.Host.maxVar64 Float).family 0).isNone
+
 /-- A store kernel of the library, under another name. -/
 def axpyAgain : KernelLang.StoreKernel := KernelLang.updN .mul 1
 
@@ -141,11 +143,9 @@ attribute [kernel_extern] axpyAgain
 
 end Weird
 
--- With NumLean's instances the registry has the code of the family (so the example above is not vacuous).
-/-- info: refused -/
-#guard_msgs in
-#refuse_term "" (rfl : (inferInstance : KernelLang.Host.HasFamilyCode KernelLang.Host.maxVar64 Float) =
-    KernelLang.Host.HasFamilyCode.none KernelLang.Host.maxVar64 Float)
+-- With NumLean's instances the registry has the code of the family: its member `0` is compiled (so the example
+-- above, where the instance is the default one with no member, is not vacuous).
+#guard ((inferInstance : KernelLang.Host.HasFamilyCode KernelLang.Host.maxVar64 Float).family 0).isSome
 
 /-! ### The cell of a prepared kernel, and the `unsafe` externs -/
 

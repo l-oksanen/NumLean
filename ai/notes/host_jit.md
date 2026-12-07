@@ -16,9 +16,11 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
   holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
-  else `~/.cache/numlean/jit`, used only when it and the directories above it are private to the user, `dirPrivate`;
-  else a directory of the process; a file lock per key between processes; the library and its text checked at
-  load), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
+  else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the
+  user, `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load; a
+  file lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library
+  at its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so
+  two texts of one key never share a body), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
   `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
   prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of
   the kernel.
@@ -63,7 +65,7 @@ inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users
 | `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
 | `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
 | `Tensor.ofFnK` in generic code with `@[jit_precompile …]`, at an annotated scalar | its precompiled body | (no generic sites) |
-| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | **a stop at every size** unless `NUMLEAN_ALLOW_SEMANTICS=1` (the typed site's launch without a body is the stop of the precompiled launches, `Host.semantics`, with the reason of a plan that has no member; found after the review, not fixed: see `jit_platform_merge.md`) | the interpreter up to `semanticsSmall` work items (the default `KernelOps`) |
+| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the interpreter, silently up to `semanticsSmall` (65536) work items, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` (the typed site's launch without a body, `Host.Jit.slowLarge`, as the default `KernelOps`) | the same (the default `KernelOps`) |
 | `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
 | the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
 
@@ -73,12 +75,13 @@ compilation that fails. A kernel whose resolution found no body is not resolved 
 kernel without code. Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
 `10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, after a call
 not timed the least of three timings below half the interpreter's, measured in the same process, nothing
-compiled).
+compiled; an unannotated generic `ofFnK` at both floats on `1000` entries: the bits of the loop, and on `70000`
+entries a stop that names `semanticsSmall`, as on `main`).
 
 **A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
 What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
 where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated generic
-`Tensor.ofFnK`, `ElemKernel.run`), which stops above 65536 entries. Such a program puts
+`Tensor.ofFnK`, `ElemKernel.run`), silent up to 65536 work items, which stops above. Such a program puts
 `@[jit_precompile Float32, Float64]` on its generic `ofFnK` declarations.
 
 ## The certificate, and the logical definitions
