@@ -54,10 +54,13 @@ declaration is found by name). -/
 
 run_meta do
   for decl in [``mapSinExp, ``mapBorrowed] do
-    -- Cold calls: sizing the fresh buffer of the shared case, once per call outside the loops. The loop out of line
-    -- (`Host.Jit.mapLoopFar`: from the floor on, when the JIT has no body) reads the layout once per call: not here.
-    let vs := (← hotPathViolations decl (allow := ["Nat.shiftRight", "Nat.mul", "Nat.decLt"])).filter
-      (!containsStr · "LoopFar")
+    -- Cold calls: sizing the fresh buffer of the shared case, once per call outside the loops. The family includes
+    -- the loop out of line (`Host.Jit.mapLoopFar`: from the floor on, when the JIT has no body), checked too, with
+    -- one exemption: its element count `ByteArray.size / elemSize` is a `Nat.div` (the element size reaches the copy
+    -- as an argument, where the inline loop has the constant shift), once per call, before the loops.
+    let all ← hotPathViolations decl (allow := ["Nat.shiftRight", "Nat.mul", "Nat.decLt"])
+    let far := all.filter fun v => containsStr v "LoopFar" && containsStr v ":= Nat.div "
+    let vs := if far.size ≤ 1 then all.filter (!far.contains ·) else all
     unless vs.isEmpty do throwError "hot path of {decl} violated:\n{"\n".intercalate vs.toList}"
     -- The tree is not evaluated, in the function or its `_spec`/`_redArg` copies (it is a closed constant, made
     -- once, which the branch of the JIT receives).
@@ -94,7 +97,8 @@ run_meta do
 A map or a zip of the host floats below the floor of its tuning key costs what it costs without the JIT, plus one
 comparison (`Host.Jit.mapBImpl`, `zipBImpl`). Checked on the structured IR of each call site: the first `case` on a
 `Nat.decLt` (the comparison with the floor; at a site of a constant size, the floor being a constant too, the
-compiler computes it once: a constant `_closed_` of the site), the instructions before it and its branch `true` (below the floor,
+compiler computes it once: a closed constant of type `u8` of the site, whose IR mentions `mapFloor`, `zipFloor` or
+`Nat.decLt`), the instructions before it and its branch `true` (below the floor,
 with the join points it jumps to) have no call of the JIT's decision or launch (`mapServed`, `zipServed`,
 `kernelServed`, `mapKernelOf`, `zipKernelOf`, `mapJit`, `zipJit`) and no closure built or applied (`pap`, `app`):
 the tree and the parameters of the JIT are built in the other branch only. The sites: a map and a zip through
@@ -153,10 +157,14 @@ meta def assertBelowFloorPlain (decl : Name) : CoreM Unit := do
   let mut b := body
   repeat
     match b with
-    | .vdecl x _ e k =>
-      -- the comparison, or its value when the size is a constant too (the compiler computes it once: a constant)
+    | .vdecl x ty e k =>
+      -- the comparison, or its value when the size is a constant too (the compiler computes it once: a closed
+      -- constant of type `u8` whose IR is the comparison with the floor)
       if let .fap c _ := e then
-        if c == ``Nat.decLt || containsStr c.toString "_closed_" then lts := lts.insert x.idx
+        if c == ``Nat.decLt then lts := lts.insert x.idx
+        else if containsStr c.toString "_closed_" && ty == .uint8 then
+          let ir ← irOf c
+          if ["mapFloor", "zipFloor", "Nat.decLt"].any (containsStr ir ·) then lts := lts.insert x.idx
       before := before.push b; b := k
     | .jdecl j _ v k => jps := jps.insert j.idx v; b := k
     | .case _ x _ alts =>

@@ -163,6 +163,9 @@ there) is the change to redo on this pin; nothing in platform-select adds to it.
 * Attributes: none needed (NumLeanAD has no `Tensor.ofFnK` site). Lakefile: the pin only.
 * No regression expected at run time: no GradBench row reaches the JIT (maps below the 4096 floor; outputs identical
   with `NUMLEAN_JIT=off`). The cost of a call through the model's dictionary at tiny sizes: § Benchmark below.
+* **Run CI once with `NUMLEAN_JIT=warn`** and check that it prints no `not private` line and no
+  `compilation … failed` line. The JIT is silent by default, so a refused cache (every process compiles again) or a
+  failing compiler (maps run the loop) is otherwise invisible.
 
 ### NumLeanOpenCL (`~/scilean/NumLeanOpenCL`, `main` at c288f58, pins NumLean de9a522b)
 
@@ -183,6 +186,9 @@ there) is the change to redo on this pin; nothing in platform-select adds to it.
 * `KernelOps (CL K)` (default priority) wins over `Host.Jit.instKernelOpsHost` (priority 100): no change. A test
   that `#synth KernelOps` at a host float now sees `Host.Jit.instKernelOpsHost`.
 * Lakefile: the pin only (`-mfma -ffp-contract=off` are there already).
+* **Run CI once with `NUMLEAN_JIT=warn`** and check that it prints no `not private` line and no
+  `compilation … failed` line. The JIT is silent by default, so a refused cache (every process compiles again) or a
+  failing compiler (maps run the loop) is otherwise invisible.
 
 ### NumLeanPerf (`~/scilean/NumLeanPerf`, branch `opencl-blas` at 9f91b8a; pins NumLeanOpenCL `kernel-port` and NumLean 247b9bed)
 
@@ -195,6 +201,9 @@ there) is the change to redo on this pin; nothing in platform-select adds to it.
   `NUMLEAN_JIT=off` once to see the JIT's share.
 * Lakefile: the pin only. `depLinkArgs` names NumLeanOpenCL's native library; the JIT's object comes with NumLean's
   `moreLinkObjs`.
+* **Run CI once with `NUMLEAN_JIT=warn`** and check that it prints no `not private` line and no
+  `compilation … failed` line. The JIT is silent by default, so a refused cache (every process compiles again) or a
+  failing compiler (maps run the loop) is otherwise invisible.
 
 ### SciLean (`~/scilean/SciLean`, `main` at e6c2fb0, pins NumLean 8ce137ad)
 
@@ -204,6 +213,9 @@ there) is the change to redo on this pin; nothing in platform-select adds to it.
 * No `RealModelOps` instance of its own (`SciLeanTests/Generalization/Probe.lean:593` only checks NumLean's at ℝ):
   nothing to add. No `Tensor.ofFnK` site: no attribute.
 * Lakefile (`lakefile.toml`): the pin only.
+* **Run CI once with `NUMLEAN_JIT=warn`** and check that it prints no `not private` line and no
+  `compilation … failed` line. The JIT is silent by default, so a refused cache (every process compiles again) or a
+  failing compiler (maps run the loop) is otherwise invisible.
 
 ### SciLeanAMR (`~/scilean/SciLeanAMR`, branch `kernel-port` at 7ed4166, pins NumLean a07dbac4)
 
@@ -354,12 +366,15 @@ Checked by grep of each downstream (read-only, at the commits below) for every n
   `numel < floor` inline first; the decision of the JIT (`mapServed`, `zipServed`, renamed from `mapTakesJit`,
   `zipTakesJit`, which also took the floor) and the launch are in the other branch only, and so are the tree and the
   closures of the parameters; from the floor on without a body the loop runs out of line (`mapLoopFar`,
-  `zipLoopFar`, specialized on `f`). Nothing to change downstream; NumLeanAD's small maps (the `lse gradient n4`
-  row) get back the time of `main`.
+  `zipLoopFar`, specialized on `f`). Nothing to change downstream. NumLeanAD's small maps (the `lse gradient n4`
+  row) are **expected** to get back the time of `main`: measured here only, against the loop in the same binary
+  (`hostJitBench small`; the report, "After the downstream pass"), **not measured in NumLeanAD**. The row is to be
+  measured in NumLeanAD's own report (stage 9); the manager has asked that lane for it.
 * **The JIT prints nothing in the default mode.** Every message goes through `Host.Jit.note` and shows under
   `NUMLEAN_JIT=warn` only: a build-time `#eval` that launches a JIT kernel no longer adds messages to a
   `#guard_msgs` (the six NumLeanADKernel example modules). A downstream that wants the lines sets
-  `NUMLEAN_JIT=warn`.
+  `NUMLEAN_JIT=warn`. Each downstream section above now says: run CI once with `NUMLEAN_JIT=warn` and check that it
+  prints no `not private` and no `compilation … failed` line (review 4).
 * **The cache has a format** (`Host.Jit.cacheFormat`, `2`, in `diskKey`): the entries written by earlier commits of
   this branch are never found again (each kernel is compiled once more, silently); they can be deleted
   (`rm -rf ~/.cache/numlean/jit`). Nothing reads the old entries.

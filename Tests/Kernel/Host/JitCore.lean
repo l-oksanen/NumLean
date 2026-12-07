@@ -447,20 +447,23 @@ def quietSource (axpy : Bool) : String :=
     "bits64 (Tensor.ofFn fun i => x[i] * 0.5 + 0.25 : Float^[20000]))\n")
 
 /-- The shared libraries that Lake loads into `lean` for a module that imports NumLean (`precompileLibrary`), in
-the order of the dependencies: those of the packages, then NumLean's precompiled libraries, NumLean's last. -/
-def quietDynlibs (root : System.FilePath) : Array System.FilePath :=
-  let pk := root / ".lake" / "packages"
+the order of the dependencies: those of the packages, then NumLean's precompiled libraries, NumLean's last. The
+packages are those of `lake-manifest.json`, which lists dependents before their dependencies: read backwards, each
+package's `lib*.so` (a package without one, such as `Cli`, is skipped), so a change of the manifest needs no change
+here. -/
+def quietDynlibs (root : System.FilePath) : IO (Array System.FilePath) := do
+  let j ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile (root / "lake-manifest.json")))
+  let pkgs ← IO.ofExcept (j.getObjValAs? (Array Lean.Json) "packages")
+  let mut out := #[]
+  for p in pkgs.reverse do
+    let dir := root / ".lake" / "packages" / (← IO.ofExcept (p.getObjValAs? String "name")) / ".lake" / "build" / "lib"
+    if ← dir.isDir then
+      let sos := (← dir.readDir).filter (·.fileName.endsWith ".so") |>.map (·.path)
+      out := out ++ sos.qsort (·.toString < ·.toString)
   let lib := root / ".lake" / "build" / "lib"
-  #[pk / "batteries" / ".lake" / "build" / "lib" / "libbatteries_Batteries.so",
-    pk / "Qq" / ".lake" / "build" / "lib" / "libQq_Qq.so",
-    pk / "aesop" / ".lake" / "build" / "lib" / "libaesop_Aesop.so",
-    pk / "proofwidgets" / ".lake" / "build" / "lib" / "libproofwidgets_ProofWidgets.so",
-    pk / "importGraph" / ".lake" / "build" / "lib" / "libimportGraph_ImportGraph.so",
-    pk / "LeanSearchClient" / ".lake" / "build" / "lib" / "libLeanSearchClient_LeanSearchClient.so",
-    pk / "plausible" / ".lake" / "build" / "lib" / "libplausible_Plausible.so",
-    pk / "mathlib" / ".lake" / "build" / "lib" / "libmathlib_Mathlib.so",
-    lib / "libNumLean_NumLean_Storage_Internal_Native.so", lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so",
-    lib / "libNumLean_NumLeanTuning.so", lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
+  return out ++ #[lib / "libNumLean_NumLean_Storage_Internal_Native.so",
+    lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so", lib / "libNumLean_NumLeanTuning.so",
+    lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
 
 /-- `lean` on the file of `quietSource axpy`, as Lake elaborates a module of a package that imports NumLean (the
 shared libraries of `quietDynlibs` loaded, the `.olean` files of the build; `lake lean` itself is not used: it checks
@@ -480,7 +483,7 @@ def runQuiet (tag : String) (axpy : Bool) (base dir : System.FilePath) (env : Ar
     leanPath := leanPath.push (e.path / ".lake" / "build" / "lib" / "lean").toString
   let env := #[("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_TEST_JIT_CHILD", none),
     ("LEAN_PATH", some (":".intercalate leanPath.toList)), ("LD_LIBRARY_PATH", some s!"{pfx}/lib/lean")] ++ env
-  let args := (quietDynlibs root).map (s!"--load-dynlib={·}") |>.push file.toString
+  let args := (← quietDynlibs root).map (s!"--load-dynlib={·}") |>.push file.toString
   let sa : IO.Process.SpawnArgs := { cmd := "lean", args := args, cwd := some root, env := env }
   let out ← IO.Process.output sa
   pure (out.exitCode, out.stdout ++ out.stderr)
