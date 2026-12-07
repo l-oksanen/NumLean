@@ -60,3 +60,7 @@ The repository NumLeanNativeFalse collects adversarial attacks on the soundness 
 
 This README is short on purpose: nobody reads them anyway. The rest is in `docs/`, starting with `docs/README.md`;
 your AI already knows, because `AGENTS.md` points there.
+
+## License
+
+Copyright 2026 NumLean contributors. Licensed under the Apache License, Version 2.0; see `LICENSE`.

@@ -3,6 +3,7 @@ open Lake DSL
 
 package «NumLean» where
   version := v!"0.1.0"
+  license := "Apache-2.0"
   keywords := #["math"]
   leanOptions := #[
     ⟨`backward.do.legacy, false⟩
