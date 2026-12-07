@@ -112,14 +112,14 @@ theorem Cx.Lemmas.vstrippedH_eq (S : CxVStrip R) (conjA : Bool) (I K : Nat) (alp
   rw [Cx.Lemmas.vstripsH_eq]
   exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
 
-omit [ROps R] [KernelOps R] in
+omit [KernelOps R] in
 /-- The strips of rows that are picked are not higher than the product. -/
 theorem Lemmas.pickVStrip_le (l : List (CxVStrip R)) (I : Nat) (S : CxVStrip R) (h : pickVStrip l I = some S) :
     S.tm ≤ I := by
   have := List.find?_some h
   simpa using this
 
-omit [ROps R] [KernelOps R] in
+omit [KernelOps R] in
 /-- The strips that are picked are not wider than the product. -/
 theorem Lemmas.pickStrip_le (l : List (CxStrip R)) (J : Nat) (S : CxStrip R) (h : pickStrip l J = some S) :
     S.tn ≤ J := by

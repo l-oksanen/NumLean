@@ -109,7 +109,6 @@ theorem Lemmas.runAtIn_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins 
   · exact Host.Lemmas.semantics_eq _
   · rfl
 
-omit [ROps R] in
 /-- The call of the C for a verdict is the call of the text that `which` chooses. -/
 theorem Lemmas.callOf_eq_callAt (c : Compiled R) (v : Verdict) : c.callOf v = c.callAt (c.which v) := by
   unfold callOf which callAt
@@ -119,7 +118,6 @@ theorem Lemmas.callOf_eq_callAt (c : Compiled R) (v : Verdict) : c.callOf v = c.
     obtain ⟨sup, w32, w64⟩ := wd
     cases sup <;> cases v <;> rfl
 
-omit [ROps R] in
 /-- **The four calls written on the operands of a launch are the call of the C for a verdict**, when each is the
 call of its text on the launch. -/
 theorem Lemmas.plain_eq (c : Compiled R) (v : Verdict) (m o inp : Nat) (params : Env R c.k.sig.params)
@@ -138,7 +136,6 @@ theorem Lemmas.plain_eq (c : Compiled R) (v : Verdict) (m o inp : Nat) (params :
   · exact hw32 _ _
   · exact hw64 _ _
 
-omit [ROps R] in
 /-- **The test of a launch from the straight-line test on its operands**: `tp` is the test of the literal on the
 launch (the test `X.testP<p>` of `@[kernel_extern]`), `cold` the test of the launch; the first runs when the
 literal is the plan. -/

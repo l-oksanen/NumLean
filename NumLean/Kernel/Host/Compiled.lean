@@ -91,7 +91,8 @@ code has no value of it: a value exists only where trusted code makes one, an `@
 scalar), for the calls it generates from `k`. Because the type is indexed by the calls and the kernel, a
 certificate for one kernel's C is no certificate for other functions or another kernel. -/
 opaque CertPointed (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) : NonemptyType
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] (call32 call64 : Call k R) (wide : Option (Wide k R)) :
+    NonemptyType
 
 /-- The certificate that `call32`, `call64` and `wide` are the compiled code of the kernel `k` (see
 `Host.CertPointed`).
@@ -114,11 +115,11 @@ the attribute certifies is the kernel the C was printed from: the attribute comp
 interpreter, so it refuses a kernel whose definition reaches run-time code whose compiled value is not its
 logical value (`Host.Attr.runtimeHazards`). -/
 def Cert (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) : Type :=
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] (call32 call64 : Call k R) (wide : Option (Wide k R)) : Type :=
   (CertPointed k R call32 call64 wide).type
 
 instance (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (call32 call64 : Call k R) (wide : Option (Wide k R)) :
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] (call32 call64 : Call k R) (wide : Option (Wide k R)) :
     Nonempty (Cert k R call32 call64 wide) :=
   (CertPointed k R call32 call64 wide).property
 
@@ -126,7 +127,7 @@ instance (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Ty
 Made by `@[kernel_extern]`: `Host.Compiled.trustedCall` trusts the calls to be the ones the attribute generates for
 `k`, and the field `cert` (a `Host.Cert`, which safe Lean cannot make) is what keeps any other value out. -/
 structure Compiled (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] where
   /-- The kernel. -/
   k : Kernel
   /-- What the kernel contributes to the test of its launches. A function, so that the plan is computed at the
@@ -257,7 +258,6 @@ was written from is the plan (one comparison, at the first launch); otherwise it
   | 0 => if c.litOK () then c.test0 params ins gdims m proved else (c.plan ()).test c.k params ins gdims 0 m proved
   | o + 1 => (c.plan ()).test c.k params ins gdims (o + 1) m proved
 
-omit [ROps R] in
 /-- **The test of a launch of a compiled kernel is `Host.Plan.test` of the plan of its kernel**: the
 straight-line code of the output `0` is the test of the literal (`test0_eq`, checked by the kernel of Lean), and
 it runs only when the literal is the plan (`litOK_eq`). -/

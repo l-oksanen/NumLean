@@ -16,7 +16,7 @@
 
    **What this file does.** `numlean_jit_load_checked` loads such a library, compares the text next to it with the
    text of the kernel, and returns the address of its body; `numlean_jit_find`, `numlean_jit_add` are the table of
-   the process from keys (strings) to bodies; `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in
+   the process from keys (strings) to bodies and their texts (a body is found only for its own text); `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in
    the process, `numlean_jit_file_lock`, `numlean_jit_file_unlock` the lock of a file between processes (`flock`),
    under which a key is resolved (compiled or loaded) once; a cell (`numlean_jit_cell_*`) is what a call site keeps:
    the body of each precision, resolved at its first launch; `numlean_jit_memo` keeps what is computed once per
@@ -31,6 +31,9 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
+#include <grp.h>
+#include <pwd.h>
 #include <unistd.h>
 #include <math.h>
 #include <pthread.h>
@@ -208,6 +211,8 @@ LEAN_EXPORT lean_obj_res numlean_jit_push64(lean_obj_arg b, uint64_t x) {
 typedef struct {
   char* key;
   size_t len;
+  char* text; /* the text of the body: `find` returns the body only for this text */
+  size_t tlen;
   size_t body;
 } jit_entry;
 
@@ -221,41 +226,51 @@ static uint64_t jit_hash(const char* s, size_t n) {
   return h;
 }
 
-static size_t tab_find_locked(const char* k, size_t n) {
+static size_t tab_find_locked(const char* k, size_t n, const char* t, size_t tn) {
   if (g_cap == 0) return 0;
   size_t i = jit_hash(k, n) & (g_cap - 1);
   while (g_tab[i].key) {
-    if (g_tab[i].len == n && memcmp(g_tab[i].key, k, n) == 0) return g_tab[i].body;
+    if (g_tab[i].len == n && memcmp(g_tab[i].key, k, n) == 0)
+      return (g_tab[i].tlen == tn && memcmp(g_tab[i].text, t, tn) == 0) ? g_tab[i].body : 0;
     i = (i + 1) & (g_cap - 1);
   }
   return 0;
 }
 
-static void tab_put_locked(char* k, size_t n, size_t body) {
+static void tab_put_locked(char* k, size_t n, char* t, size_t tn, size_t body) {
   size_t i = jit_hash(k, n) & (g_cap - 1);
   while (g_tab[i].key) {
-    if (g_tab[i].len == n && memcmp(g_tab[i].key, k, n) == 0) { free(k); return; }  /* the first body stays */
+    if (g_tab[i].len == n && memcmp(g_tab[i].key, k, n) == 0) { free(k); free(t); return; }  /* the first body stays */
     i = (i + 1) & (g_cap - 1);
   }
-  g_tab[i] = (jit_entry){k, n, body};
+  g_tab[i] = (jit_entry){k, n, t, tn, body};
   g_n++;
 }
 
-/* `Host.Jit.find (key : @& String) : BaseIO USize`: the body of the key, `0` when the table has none. */
-LEAN_EXPORT size_t numlean_jit_find(b_lean_obj_arg key) {
+/* `Host.Jit.find (key text : @& String) : BaseIO USize`: the body of the key when its text is `text` (compared byte for
+   byte), `0` when the table has no body of the key or one of another text. */
+LEAN_EXPORT size_t numlean_jit_find(b_lean_obj_arg key, b_lean_obj_arg text) {
   pthread_mutex_lock(&g_tab_mu);
-  size_t b = tab_find_locked(lean_string_cstr(key), lean_string_size(key) - 1);
+  size_t b = tab_find_locked(lean_string_cstr(key), lean_string_size(key) - 1, lean_string_cstr(text),
+                             lean_string_size(text) - 1);
   pthread_mutex_unlock(&g_tab_mu);
   return b;
 }
 
-/* `Host.Jit.add (key : @& String) (body : USize) : BaseIO Unit`: the body of the key is `body` from now on; a key that
-   has a body keeps it. */
-LEAN_EXPORT lean_obj_res numlean_jit_add(b_lean_obj_arg key, size_t body) {
-  size_t n = lean_string_size(key) - 1;
-  char* k = malloc(n + 1);
+static char* dup_string(b_lean_obj_arg s, size_t* n) {
+  *n = lean_string_size(s) - 1;
+  char* k = malloc(*n + 1);
   if (!k) lean_internal_panic_out_of_memory();
-  memcpy(k, lean_string_cstr(key), n + 1);
+  memcpy(k, lean_string_cstr(s), *n + 1);
+  return k;
+}
+
+/* `Host.Jit.add (key text : @& String) (body : USize) : BaseIO Unit` (unsafe in Lean): the body of the key, whose
+   text is `text`, is `body` from now on; a key that has a body keeps it (and its text). */
+LEAN_EXPORT lean_obj_res numlean_jit_add(b_lean_obj_arg key, b_lean_obj_arg text, size_t body) {
+  size_t n, tn;
+  char* k = dup_string(key, &n);
+  char* t = dup_string(text, &tn);
   pthread_mutex_lock(&g_tab_mu);
   if (2 * (g_n + 1) > g_cap) {
     size_t nc = g_cap ? 2 * g_cap : 64;
@@ -266,10 +281,10 @@ LEAN_EXPORT lean_obj_res numlean_jit_add(b_lean_obj_arg key, size_t body) {
     g_cap = nc;
     g_n = 0;
     for (size_t i = 0; i < oc; i++)
-      if (old[i].key) tab_put_locked(old[i].key, old[i].len, old[i].body);
+      if (old[i].key) tab_put_locked(old[i].key, old[i].len, old[i].text, old[i].tlen, old[i].body);
     free(old);
   }
-  tab_put_locked(k, n, body);
+  tab_put_locked(k, n, t, tn, body);
   pthread_mutex_unlock(&g_tab_mu);
   return lean_box(0);
 }
@@ -371,28 +386,63 @@ LEAN_EXPORT lean_obj_res numlean_jit_cc_set(b_lean_obj_arg cc) {
   return lean_box(0);
 }
 
+/* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` (a directory, not a symbolic link) and every
+   directory above it are owned by the user of the process or by root and are not writable by the others, nor by the
+   group unless it is the user's private group (`user_private_group`), except a sticky directory (`/tmp`) above a
+   directory that the user owns. A library of the cache is opened before
+   its text is compared, so the cache is used only in such a directory (`Host.Jit.cacheDir`). */
+/* Whether `gid` is the private group of the user `me` (the default of Debian and Ubuntu, whose umask `0002` makes
+   every directory group-writable): the user's primary group, named as the user, with no listed member. A write by
+   that group is a write by the user. */
+static int user_private_group(gid_t gid, uid_t me) {
+  if (gid != getegid()) return 0;
+  struct group gr, *g = NULL;
+  struct passwd pw, *u = NULL;
+  char gbuf[16384], pbuf[16384];
+  if (getgrgid_r(gid, &gr, gbuf, sizeof gbuf, &g) != 0 || g == NULL) return 0;
+  if (getpwuid_r(me, &pw, pbuf, sizeof pbuf, &u) != 0 || u == NULL) return 0;
+  if (u->pw_gid != gid) return 0;
+  if (g->gr_mem != NULL && g->gr_mem[0] != NULL) return 0;
+  return strcmp(g->gr_name, u->pw_name) == 0;
+}
+
+LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
+  const char* p0 = lean_string_cstr(path);
+  size_t n = strlen(p0);
+  if (n == 0 || n >= 4096) return 0;
+  char buf[4096];
+  memcpy(buf, p0, n + 1);
+  uid_t me = geteuid();
+  struct stat st;
+  if (lstat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
+  int childMine = 0;
+  for (;;) {
+    if (stat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
+    int ownerOK = st.st_uid == me || st.st_uid == 0;
+    int othersWrite = (st.st_mode & S_IWOTH) != 0 ||
+                      ((st.st_mode & S_IWGRP) != 0 && !user_private_group(st.st_gid, me));
+    if (!ownerOK) return 0;
+    if (othersWrite && !((st.st_mode & S_ISVTX) && childMine)) return 0;
+    childMine = st.st_uid == me;
+    if (strcmp(buf, "/") == 0) return 1;
+    char* slash = strrchr(buf, '/');
+    if (!slash) return 1; /* a relative path: its first component checked */
+    if (slash == buf) slash[1] = 0; else *slash = 0;
+  }
+}
+
 /* ---------------------------------------------------------------------------------------------------------- */
 /* Cells: the bodies of a call site, by precision                                                               */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-typedef struct {
-  uint64_t tag;
-  lean_object* val;
-} jit_memo_entry;
+#define JIT_CELL_SLOTS 6
 
 typedef struct {
-  _Atomic size_t body[4]; /* the bodies (0, 1), the C tests (2, 3), by precision */
-  pthread_mutex_t mu;    /* the memo below */
-  jit_memo_entry* memo;  /* the values a call site keeps by tag (`Host.Jit.siteMemo`); held for the life of the cell */
-  size_t nmemo, capmemo;
+  /* the bodies (0, 1), the C tests (2, 3), the mark of a resolution that found no body (4, 5), by precision */
+  _Atomic size_t body[JIT_CELL_SLOTS];
 } jit_cell;
 
-static void cell_finalize(void* p) {
-  jit_cell* c = (jit_cell*)p;
-  for (size_t i = 0; i < c->nmemo; i++) lean_dec(c->memo[i].val);
-  free(c->memo);
-  free(p);
-}
+static void cell_finalize(void* p) { free(p); }
 static void cell_foreach(void* p, b_lean_obj_arg f) { (void)p; (void)f; }
 static lean_external_class* g_cell_class = NULL;
 static pthread_once_t g_cell_once = PTHREAD_ONCE_INIT;
@@ -405,54 +455,13 @@ LEAN_EXPORT lean_obj_res numlean_jit_cell_new(b_lean_obj_arg tag, b_lean_obj_arg
   pthread_once(&g_cell_once, cell_class_init);
   jit_cell* c = calloc(1, sizeof(jit_cell));
   if (!c) lean_internal_panic_out_of_memory();
-  pthread_mutex_init(&c->mu, NULL);
   return lean_alloc_external(g_cell_class, c);
 }
 
-/* `Host.Jit.siteMemo (c : Cell) (tag : UInt64) (make : Unit → α) : α`: the value kept in the cell under `tag`,
-   or `make ()`, kept. Two threads that miss at once may both run `make`; the first value kept is returned to
-   both afterwards. */
-LEAN_EXPORT lean_obj_res numlean_jit_site_memo(lean_obj_arg cell, uint64_t tag, lean_obj_arg make) {
-  /* the cell is a constant of the call site: persistent, so not freed here */
-  jit_cell* c = (jit_cell*)lean_get_external_data(cell);
-  pthread_mutex_lock(&c->mu);
-  for (size_t i = 0; i < c->nmemo; i++)
-    if (c->memo[i].tag == tag) {
-      lean_object* v = c->memo[i].val;
-      lean_inc(v);
-      pthread_mutex_unlock(&c->mu);
-      lean_dec(make);
-      return v;
-    }
-  pthread_mutex_unlock(&c->mu);
-  lean_object* v = lean_apply_1(make, lean_box(0));
-  pthread_mutex_lock(&c->mu);
-  for (size_t i = 0; i < c->nmemo; i++)
-    if (c->memo[i].tag == tag) {
-      lean_object* w = c->memo[i].val;
-      lean_inc(w);
-      pthread_mutex_unlock(&c->mu);
-      lean_dec(v);
-      return w;
-    }
-  if (c->nmemo == c->capmemo) {
-    size_t nc = c->capmemo ? 2 * c->capmemo : 4;
-    jit_memo_entry* m = realloc(c->memo, nc * sizeof(jit_memo_entry));
-    if (!m) lean_internal_panic_out_of_memory();
-    c->memo = m;
-    c->capmemo = nc;
-  }
-  lean_mark_mt(v);
-  lean_inc(v);
-  c->memo[c->nmemo++] = (jit_memo_entry){tag, v};
-  pthread_mutex_unlock(&c->mu);
-  return v;
-}
-
-/* `Host.Jit.Cell.set (c : @& Cell) (i body : USize) : BaseIO Unit`. */
+/* `Host.Jit.Cell.set (c : @& Cell) (i body : USize) : BaseIO Unit` (unsafe in Lean). */
 LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t body) {
   jit_cell* p = (jit_cell*)lean_get_external_data(c);
-  if (i < 4) atomic_store_explicit(&p->body[i], body, memory_order_release);
+  if (i < JIT_CELL_SLOTS) atomic_store_explicit(&p->body[i], body, memory_order_release);
   return lean_box(0);
 }
 
@@ -460,7 +469,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t
    otherwise (the fast path of a launch: one load). */
 LEAN_EXPORT size_t numlean_jit_cell_peek(b_lean_obj_arg c, size_t i) {
   jit_cell* p = (jit_cell*)lean_get_external_data(c);
-  return i < 4 ? atomic_load_explicit(&p->body[i], memory_order_acquire) : 0;
+  return i < JIT_CELL_SLOTS ? atomic_load_explicit(&p->body[i], memory_order_acquire) : 0;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */

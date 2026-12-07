@@ -45,6 +45,11 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
   let R' ← whnfR R
   let some tag := (if R'.isConstOf ``Float then some "64" else if R'.isConstOf ``Float32 then some "32" else none)
     | return none
+  -- the instances of the goal are NumLean's: the compiled C computes IEEE arithmetic on the bytes of `Buffer`, so a
+  -- goal at other instances of `ROps`, `ArrayType`, `HasDefaultFlatRepr` (an `ROps Float` whose `mul` adds) is
+  -- refused here, with no compiled code
+  unless ← Host.Attr.hostInstancesOKAt R g.instROps g.instArr g.instFlat do
+    throwError "compile_ofFn: the instances `ROps`, `ArrayType`, `HasDefaultFlatRepr` of this `Tensor.ofFnK` at `{R}` are not NumLean's: the compiled code computes IEEE arithmetic on the bytes of the buffers, so it is not certified for them (`Host.Attr.hostInstancesOK`). Use `Tensor.ofFn`."
   let some decl ← Term.getDeclName? | return none
   let some gs ← Compile.extents J | return none
   -- the text that `@[kernel_extern]` generates names the constant: never a private name

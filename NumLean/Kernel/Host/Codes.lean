@@ -45,7 +45,7 @@ namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor NumLean.KernelLang.Ops
 
-variable {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
 /-! ### The schedule of a launch on the pool of threads -/
@@ -88,7 +88,7 @@ structure TeamSched where
 
 /-- **The compiled code of the kernels of the library** at the scalar `R`: every kernel that an operation of
 `Ops/` launches. -/
-structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure LibCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- `y := a x + y` through two layouts of `r` axes, `updN .axpy` (`Ops.axpy`). -/
   updAxpy : Family (fun r => (updN .axpy r).toKernel) R
@@ -117,7 +117,7 @@ structure LibCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
 
 /-- **The compiled code of the reductions for the host** at the scalar `R`: the kernels that the operations of
 `Ops/Reduce.lean` launch. -/
-structure ChunkCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure ChunkCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The sum through a layout of `r` axes (`Ops.sumByChunks`). -/
   sumChunkN4 : Family sumChunkN4 R
@@ -130,7 +130,7 @@ structure ChunkCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Typ
 
 /-- **The compiled code of the rows of a matrix through any layout** at the scalar `R`: the kernel that
 `Ops.gemvRowsMat` launches. -/
-structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure MatCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The rows of `A x` from the offsets and strides of a matrix and a vector (`Ops.gemvRowsMat`). -/
   gemvMatChunk4 : Code gemvMatChunk4 R
@@ -149,7 +149,7 @@ structure MatCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
   sched : TeamSched := {}
 
 /-- **The compiled code of the kernels of the rank-one update of a matrix** at the scalar `R`. -/
-structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure GerCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The update by rows (`Ops.gerRowsMat`). -/
   rows : Code gerRows.toKernel R
@@ -158,7 +158,7 @@ structure GerCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
 
 /-- **One size of tile with its compiled kernels** at the scalar `R`: `gemmTileC tm tn`, and the same tiles on
 packed panels of `B` (`gemmTileCP tm tn`) with the kernel of the panels (`gemmPackB tn`). -/
-structure Tile (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure Tile (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The rows of a tile. -/
   tm : Nat
@@ -179,7 +179,7 @@ structure Tile (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [Sm
 def Tile.fits (T : Tile R) (I J : Nat) : Bool := decide (T.tm ≤ I) && decide (T.tn ≤ J)
 
 /-- **The compiled code of the fast matrix product** at the scalar `R`. -/
-structure GemmCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure GemmCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The CPU that runs has 512-bit vectors. Any value gives the same product. -/
   wide : Bool
@@ -263,7 +263,7 @@ def GemmCodes.pick (L : GemmCodes R) (I J : Nat) : Option (Tile R) :=
 
 /-- **The compiled code of a real scalar** `R`: every table that the tensor algebra of the host takes
 (`Host.tensorRingOps`, `Host/Ring.lean`). -/
-structure RealCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure RealCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The matrix product by tiles, with the kernels of the library (`gemm.lib`). -/
   gemm : GemmCodes R
@@ -280,7 +280,7 @@ structure RealCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type
 
 /-- **One width of strip with its compiled kernels** at the real scalar `R`: `cgemmStrip conjA conjB tn` for the
 four values of the flags, and `cuntile tn`. -/
-structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure CxStrip (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The entries of a strip. -/
   tn : Nat
@@ -299,13 +299,13 @@ structure CxStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
 
 /-- **The strips of a product with `J` columns**: the first of the list whose strip is not wider than the
 product; none when no strip fits. -/
-def pickStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+def pickStrip {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] (l : List (CxStrip R)) (J : Nat) : Option (CxStrip R) :=
   l.find? fun S => decide (S.tn ≤ J)
 
 /-- **One height of strip of the matrix-vector product with its compiled kernels** at the real scalar `R`:
 `cgemvStrip conjA tm` for the two values of the flag, and `cuntileV tm`. -/
-structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure CxVStrip (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The rows of a strip. -/
   tm : Nat
@@ -322,13 +322,13 @@ structure CxVStrip (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
 
 /-- **The strips of a matrix-vector product with `I` rows**: the first of the list whose strip is not higher than
 the product; none when no strip fits. -/
-def pickVStrip {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+def pickVStrip {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] (l : List (CxVStrip R)) (I : Nat) : Option (CxVStrip R) :=
   l.find? fun S => decide (S.tm ≤ I)
 
 /-- **The compiled code of the complex kernels of the library** at the real scalar `R`: every kernel that an
 operation of `Complex/Ops.lean` and `Complex/Ops/Products.lean` launches. -/
-structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure CxCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The update `op` of complex entries through two layouts of `r` axes (`Ops.cupdFlat`). -/
   cupdN : (op : Cx.Op) → Family (fun r => (cupdN op r).toKernel) R
@@ -357,7 +357,7 @@ structure CxCodes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} 
   sched : TeamSched := {}
 
 /-- **The team word of an element-wise complex launch of `work` entries** (`teamPer` with the schedule of `L`). -/
-@[inline] def CxCodes.team {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+@[inline] def CxCodes.team {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (L : CxCodes R) (work : Nat) : Nat :=
   L.sched.team work
 

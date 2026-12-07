@@ -172,18 +172,11 @@ structure Opts where
   /-- The scalars (`"32"`, `"64"`) whose texts are **typed launches into the JIT** (`Host.Jit.trampText`): the C of
   the kernel is not compiled with the package at these scalars; its launches on the operands (`B.launch<p>`,
   `B.launchIn<p>`, a kernel with a plain signature only) run the body of the call site `B.jitSite`
-  (`Host.Jit.Prepared`, with literal keys), which the JIT compiles at the first launch, through the same typed test
+  (`Host.Jit.Prepared.ofKernel`), which the JIT compiles at the first launch, through the same typed test
   and the same unboxed arguments as a precompiled launch; without a body (`NUMLEAN_JIT=off`, no compiler) they run
   the semantics (`Host.Jit.withBody`). Not an option of the attribute's syntax: for the call sites of code generic
   in the scalar (`compile_ofFn`, `map_code`). -/
   jit : List String := []
-
-/-- **The call sites with literal keys that `@[kernel_extern (jit := …)]` declared** (`B.jitSite`), with their
-kernel and their keys at `Float32` and `Float64`: what `#check_jit_keys` recomputes. -/
-initialize jitSites : SimplePersistentEnvExtension (Name × Name × String × String) (Array (Name × Name × String × String)) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := Array.push
-    addImportedFn := fun as => as.foldl (· ++ ·) #[] }
 
 /-- Lean's own error for an environment update that failed. -/
 def ofExceptEnv (r : Except String Environment) : CoreM Unit :=
@@ -800,22 +793,18 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       s!"The CPU that runs has the target `{t}` (`{rawName}`, in a function of its own, which the interpreter of Lean calls in the compiled code of the module). Logically an unspecified constant."
       (noinline := true)
   let usize := mkConst ``USize
-  -- the call site of the typed launches into the JIT, with literal keys (`Host.Jit.Prepared.withKeys`)
+  -- the call site of the typed launches into the JIT (`Host.Jit.Prepared.ofKernel`: the text, its key and the body
+  -- computed from the kernel at the first launch)
   let siteName := base ++ `jitSite
   let jitPrecs := (precsOf opts).filter fun pi => opts.jit.contains pi.tag
   unless jitPrecs.isEmpty do
     if plain.isEmpty then
       throwError "kernel_extern: `{base}`: a typed launch into the JIT (`jit`) needs a kernel with a plain signature (`Host.plainSig`)"
-    let key32 ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f32))
-    let key64 ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f64))
     let siteTy := mkApp (mkConst ``Host.Jit.Prepared) K
-    let siteVal := mkAppN (mkConst ``Host.Jit.Prepared.withKeys)
-      #[K, toExpr key32, toExpr key64, toExpr (toString base), mkApp (mkConst ``USize.ofNat) (mkNatLit 0),
-        mkApp (mkConst ``USize.ofNat) (mkNatLit 0)]
+    let siteVal := mkAppN (mkConst ``Host.Jit.Prepared.ofKernel) #[K, toExpr (toString base)]
     addDef siteName siteTy siteVal
-      (s!"The call site of the typed launches into the JIT of `{kernelName}`: the kernel with the keys of its texts " ++
-        "as literals (`Host.Jit.Prepared.withKeys`, checked by `#check_jit_keys`) and the cell of its bodies.")
-    modifyEnv (jitSites.addEntry · (siteName, kernelName, key32, key64))
+      (s!"The call site of the typed launches into the JIT of `{kernelName}`: the kernel prepared " ++
+        "(`Host.Jit.Prepared.ofKernel`), with the cell of its bodies.")
   let mut out : List Name := []
   for pi in precsOf opts do
     let R := mkConst pi.real
@@ -1008,7 +997,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
       s!"The straight-line test `{testName}` is `Host.Plan.test` of the literal `{litName}`: by reflexivity."
     -- the compiled kernel
     let compiledName := base ++ Name.mkSimple s!"compiled{pi.tag}"
-    let compiledTy ← instantiateMVars (← mkAppOptM ``Host.Compiled #[R, none, none, none, none, none])
+    let compiledTy ← instantiateMVars (← mkAppOptM ``Host.Compiled #[R, none, none, none, none, none, none])
     let wideStx ← match (if jitHere then none else opts.wide) with
       | some _ =>
         `(some { supported := $(mkCIdent cpuName) (), call32 := $(mkCIdent wcalls[0]!), call64 := $(mkCIdent wcalls[1]!) })
@@ -1016,7 +1005,7 @@ def addMember (base : Name) (kTerm : Lean.Expr) (opts : Opts) : TermElabM (List 
     -- the certificate of the calls: an `extern` whose C is a scalar, of the type that no safe code inhabits
     let wideE ← elabAt wideStx (← mkAppOptM ``Option #[← mkAppOptM ``Host.Wide #[K, R, none, none, none, none, none]])
     let certTy ← instantiateMVars (← mkAppOptM ``Host.Cert
-      #[K, R, none, none, none, none, none, mkConst calls[0]!, mkConst calls[1]!, wideE])
+      #[K, R, none, none, none, none, none, none, mkConst calls[0]!, mkConst calls[1]!, wideE])
     let certFnTy := mkForall `u .default (mkConst ``Unit) certTy
     let certVal := mkLambda `u .default (mkConst ``Unit)
       (← mkAppOptM ``Classical.choice #[certTy, ← synthInstance (← mkAppM ``Nonempty #[certTy])])
@@ -1054,8 +1043,8 @@ def toKernel (e ty : Lean.Expr) : MetaM Lean.Expr := do
 /-- **The entry of the registry** (`Host/Compiled/Registry.lean`): the instance `name : cls K R := ⟨val⟩` (`Host.HasCode` of a
 kernel, `Host.HasFamilyCode` of a family), reducible, at the default priority. -/
 def addRegistryInstance (name cls : Name) (K R val : Lean.Expr) (doc : String) : TermElabM Unit := do
-  let ty ← instantiateMVars (← mkAppOptM cls #[K, R, none, none, none, none, none])
-  let v ← instantiateMVars (← mkAppOptM (cls ++ `mk) #[K, R, none, none, none, none, none, val])
+  let ty ← instantiateMVars (← mkAppOptM cls #[K, R, none, none, none, none, none, none])
+  let v ← instantiateMVars (← mkAppOptM (cls ++ `mk) #[K, R, none, none, none, none, none, none, val])
   addDef name ty v doc
   setReducibleAttribute name
   addInstance name .global (eval_prio default)
@@ -1186,9 +1175,36 @@ where
       | some (.defnInfo v) => v.safety != .safe && v.safety != .partial
       | _ => false
 
+/-- `hostInstancesOK` with the instances given (`some`) where a goal has them, found by instance search otherwise. -/
+def hostInstancesOKAt (R : Lean.Expr) (ops arr flat : Option Lean.Expr) : TermElabM Bool := do
+  let R' ← whnfR R
+  let hs := if R'.isConstOf ``Float then `NumLean.hostScalar64
+    else if R'.isConstOf ``Float32 then `NumLean.hostScalar32 else Name.anonymous
+  unless (← getEnv).contains hs do return false
+  let expected ← whnfR (← inferType (mkConst hs))
+  unless expected.getAppNumArgs == 5 do return false
+  try
+    let actual ← mkAppOptM ``HostScalar #[R, expected.getArg! 1, ops, arr, flat]
+    isDefEq actual expected
+  catch _ => return false
+
+/-- **The instances at the host scalar `R` in the context are NumLean's**: `R` is `Float64` or `Float32`, and the
+instances `ROps R`, `ArrayType (Buffer R) R`, `HasDefaultFlatRepr R (Buffer R)` that instance search finds here
+(with the local instances of the context) are definitionally those that the certificate of the scalar is indexed by
+(the type of `hostScalar64`, `hostScalar32`, `Storage/HostScalar.lean`). The compiled C computes IEEE arithmetic on
+the bytes of the buffers; the logical value of a launch computes with these instances. So `@[kernel_extern]`
+certifies a kernel's C only where this holds (a context with `attribute [local instance] myROps`, an `ROps Float`
+whose `mul` adds, is refused), and `compile_ofFn`, `map_code` fall back to the launch of the kernel language and to
+NumLean's loop otherwise. -/
+def hostInstancesOK (R : Lean.Expr) : TermElabM Bool :=
+  hostInstancesOKAt R none none none
+
 /-- The handler of `@[kernel_extern]` on `declName`. -/
 def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
   let info ← getConstInfo declName
+  for pi in precsOf opts do
+    unless ← hostInstancesOK (mkConst pi.real) do
+      throwError "kernel_extern: the instances `ROps {pi.real}`, `ArrayType (Buffer {pi.real}) {pi.real}`, `HasDefaultFlatRepr {pi.real} (Buffer {pi.real})` found here are not NumLean's: the compiled C computes IEEE arithmetic, and a launch is logically the kernel computed with these instances, so the C is not certified for them (`Host.Attr.hostInstancesOK`)."
   unless info.levelParams.isEmpty do
     throwError "kernel_extern: `{declName}` has universe parameters"
   match ← runtimeHazards #[declName] with
@@ -1215,7 +1231,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       tables := (tables.zip cs.toArray).map fun (t, c) => Unhygienic.run
         `(Host.Family.cons $(quote i) ⟨$(mkCIdent c), rfl⟩ $t)
     for (pi, t) in (precsOf opts).zip tables.toList do
-      let hostTy ← instantiateMVars (← mkAppOptM ``Host.Family #[fam, mkConst pi.real, none, none, none, none, none])
+      let hostTy ← instantiateMVars (← mkAppOptM ``Host.Family #[fam, mkConst pi.real, none, none, none, none, none, none])
       let value ← elabAt t hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
         s!"The family of kernels `{declName}` with the compiled code of its members {opts.first} to {n} at `{pi.real}` (`Host.Family`), made by `@[kernel_extern]`."
@@ -1228,7 +1244,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
     let kTerm ← toKernel X ty
     let cs ← addMember declName kTerm opts
     for (pi, c) in (precsOf opts).zip cs do
-      let hostTy ← instantiateMVars (← mkAppOptM ``Host.Code #[kTerm, mkConst pi.real, none, none, none, none, none])
+      let hostTy ← instantiateMVars (← mkAppOptM ``Host.Code #[kTerm, mkConst pi.real, none, none, none, none, none, none])
       let value ← elabAt (← `(⟨$(mkCIdent c), rfl⟩)) hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
         s!"The compiled code of the kernel `{declName}` at `{pi.real}` (`Host.Code`), made by `@[kernel_extern]`."
@@ -1305,23 +1321,5 @@ elab "#check_host_certificates" : command => do
   unless foreign.isEmpty do
     throwError "#check_host_certificates: trusted code makes a `Host.Cert` that `@[kernel_extern]` did not issue: {foreign.toList.map (m!"`{·}`")}. A `Host.Compiled` with it would run that code as the C of a kernel."
   logInfo m!"#check_host_certificates: every certificate is one of the {issued} that `@[kernel_extern]` issued"
-
-/-- `#check_jit_keys`: recompute the key of every call site with literal keys that `@[kernel_extern (jit := …)]`
-declared (`B.jitSite`, `jitSites`), in this module and in every module it imports, from its kernel
-(`Host.Jit.key`), and an error naming every site whose literal is not the key; a message with the number of sites
-otherwise. That the literals are the keys is clause (1) of `Host.Jit.Prepared.trustedRun`. -/
-elab "#check_jit_keys" : command => do
-  let (bad, n) ← Command.liftTermElabM do
-    let sites := jitSites.getState (← getEnv)
-    let mut bad : Array Name := #[]
-    for (site, kernel, k32, k64) in sites do
-      let K := mkConst kernel
-      let a ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f32))
-      let b ← evalAs String (mkApp2 (mkConst ``Host.Jit.key) K (mkConst ``Prec.f64))
-      unless a == k32 && b == k64 do bad := bad.push site
-    pure (bad, sites.size)
-  unless bad.isEmpty do
-    throwError "#check_jit_keys: the literal keys of {bad.toList.map (m!"`{·}`")} are not the keys of their kernels"
-  logInfo m!"#check_jit_keys: the literal keys of the {n} call sites are the keys of their kernels"
 
 end NumLean.KernelLang.Host.Attr

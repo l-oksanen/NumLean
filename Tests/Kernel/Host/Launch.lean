@@ -38,7 +38,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
 
 /-- The compiled kernels of the tests at one precision. -/
-structure Codes (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+structure Codes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   zooReal : Host.Code zooReal.toKernel R
   zooVec : Host.Code zooVec.toKernel R

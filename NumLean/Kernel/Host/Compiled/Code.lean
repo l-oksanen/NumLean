@@ -41,7 +41,7 @@ namespace Host
 
 /-- **The compiled code of the kernel `k`** for the host tensors of the scalar `R`. -/
 abbrev Code (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Type 2 :=
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] : Type 2 :=
   { c : Compiled R // c.k = k }
 
 namespace Code
@@ -120,7 +120,7 @@ end Code
 /-- **A family of kernels with a table of compiled members**: the compiled code of `fam r`, for the numbers `r`
 that have one. -/
 abbrev Family (fam : Nat → Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
-    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Type 2 :=
+    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] : Type 2 :=
   (r : Nat) → Option (Code (fam r) R)
 
 namespace Family

@@ -247,8 +247,15 @@ def caseMemo : IO Unit := do
 launch calls (`numlean_jit_call`, `numlean_jit_run_test_at`, `numlean_jit_push64`, `numlean_jit_load_checked`) are
 called by `bits`. -/
 def caseExterns : IO Unit := do
-  -- the table: a key never added has no body
-  unless (← Host.Jit.find "no such key") == 0 do throw <| IO.userError "jit externs: find of an unknown key"
+  -- the table: a key never added has no body; a body is found only for its own text, and the first body stays
+  unless (← Host.Jit.find "no such key" "") == 0 do throw <| IO.userError "jit externs: find of an unknown key"
+  let tk : String := "a key " ++ toString (← IO.monoNanosNow)
+  unsafe Host.Jit.add tk "text A" 5
+  unless (← Host.Jit.find tk "text A") == 5 do throw <| IO.userError "jit externs: add, find"
+  unless (← Host.Jit.find tk "text B") == 0 do throw <| IO.userError "jit externs: find of another text"
+  unsafe Host.Jit.add tk "text B" 6
+  unless (← Host.Jit.find tk "text A") == 5 && (← Host.Jit.find tk "text B") == 0 do
+    throw <| IO.userError "jit externs: the first body of a key stays"
   -- the counts
   let c0 ← Host.Jit.count 3
   Host.Jit.countAdd 3
@@ -269,6 +276,14 @@ def caseExterns : IO Unit := do
     match ← (Host.Jit.loadChecked (dir / "none.so").toString (dir / "none.c").toString "").toBaseIO with
     | .ok _ => throw <| IO.userError "jit externs: loadChecked of a missing library"
     | .error _ => pure ()
+    -- a private directory (`createTempDir`: the user's, mode 0700, under the sticky `/tmp`), and not once the others
+    -- can write in it; `/tmp` itself is not private (a group that is the user's private group may write: umask 0002)
+    unless ← Host.Jit.dirPrivate dir.toString do throw <| IO.userError s!"jit externs: dirPrivate of {dir}"
+    if ← Host.Jit.dirPrivate "/tmp" then throw <| IO.userError "jit externs: dirPrivate of /tmp"
+    let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+    let mode : IO.FileRight := { user := rwx, other := rwx }
+    IO.setAccessRights dir mode
+    if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir others write"
   finally
     IO.FS.removeDirAll dir
   -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes
@@ -276,18 +291,18 @@ def caseExterns : IO Unit := do
   let cc ← Host.Jit.findCompiler
   Host.Jit.ccSet "cc-b"
   unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
-  -- a cell: set, then peek
+  -- a cell: set, then peek, the six slots (the bodies, the C tests, the marks); a slot past them is `0`
   let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
-  cell.set 2 7
-  unless (unsafe cell.peek 2) == 7 do throw <| IO.userError "jit externs: Cell.set, Cell.peek"
-  -- the memo of a call site and of a key
-  let a : Nat := Host.Jit.siteMemo cell 1 fun _ => 41
-  let b : Nat := Host.Jit.siteMemo cell 1 fun _ => 42
-  unless a == 41 && b == 41 do throw <| IO.userError "jit externs: siteMemo"
+  unsafe cell.set 2 7
+  unsafe cell.set 5 9
+  unsafe cell.set 6 11
+  unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 5) == 9 && (unsafe cell.peek 6) == 0 do
+    throw <| IO.userError "jit externs: Cell.set, Cell.peek"
+  -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)
-  let a : Nat := Host.Jit.memoFor key 5 fun _ => 1
-  let b : Nat := Host.Jit.memoFor key 5 fun _ => 2
-  unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoFor"
+  let a : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 1
+  let b : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 2
+  unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoForImpl"
   -- `testOf` of a body not in the table
   unless (← Host.Jit.testOf 0) == 0 do throw <| IO.userError "jit externs: testOf"
   IO.println "jit externs: every extern answered"

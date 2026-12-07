@@ -61,7 +61,6 @@ namespace Ops
 
 variable {q : Rank} {shape : Shape q}
 
-omit [ROps R] in
 /-- A matrix with room for a tile has a row of tiles. (Proof obligation of `tiledCP`.) -/
 theorem Lemmas.rowTiles_pos (T : Tile R) {I : Nat} (h : T.tm ≤ I) : 0 < (I + T.tm - 1) / T.tm :=
   Nat.div_pos (by have := T.tm_pos; omega) T.tm_pos

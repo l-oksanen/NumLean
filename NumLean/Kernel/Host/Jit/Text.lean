@@ -28,12 +28,12 @@ precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` a
 The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
 integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
 
-**The key** (`Host.Jit.key`) is a hash of the text (two FNV-1a of 64 bits, 32 hexadecimal digits): the identity of
-a kernel at run time (`Kernel` has no decidable equality). The table of the process maps keys to loaded bodies;
-the cache on disk is keyed by the hash of the key, the target, the flags and the compiler (`Host.Jit.diskKey`,
-`Host/Jit/System.lean`). The text itself is kept next to the shared library and compared at the load, so a
-collision of the hash on disk loads nothing wrong; in the table of the process, two texts of one key are believed
-not to meet (`Host.Jit.Prepared.trustedRun`).
+**The key** (`hashText` of the text: two FNV-1a of 64 bits, 32 hexadecimal digits) indexes the text: the table of
+the process maps keys to loaded bodies, the cache on disk is keyed by the hash of the key, the target, the flags and
+the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (FNV
+collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and the
+text is kept next to the shared library on disk and compared at the load. A colliding text finds no body in the table
+(the first entry stays) and is resolved from the disk or the compiler: slower, never the wrong code.
 
 There are no theorems.
 -/
@@ -146,11 +146,6 @@ def hex64 (x : UInt64) : String :=
 def hashText (s : String) : String :=
   let b := s.toUTF8
   hex64 (fnv 14695981039346656037 b) ++ hex64 (fnv 0x84222325cbf29ce4 b)
-
-/-- **The key of the kernel `k` at the precision `p`**: the hash of its text for the default target. The key names
-the kernel and the precision; the build for a target is found in the table of the process and on the disk under
-the key and the target (`Host.Jit.resolve`). -/
-def key (k : Kernel) (p : Prec) : String := hashText (text k p)
 
 /-- The number of the cell of a precision (`Host.Jit.Cell`). -/
 def precSlot : Prec → USize

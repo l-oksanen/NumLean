@@ -9,13 +9,13 @@ public import NumLean.Kernel.Host.Extern.Args
 # The launch of a kernel compiled at run time
 
 **A prepared kernel** `Host.Jit.Prepared k`: the kernel with its plan (`Host.Plan`, the test of a launch, computed
-at the first launch), the plan of the slots of its context array, the leaves of its C test, its key per precision
-(`Host/Jit/Text.lean`), the address of a precompiled body of its text when a call site has one (`pre`), a name for
-the messages, and a cell (`Host.Jit.Cell`): the body of each precision, resolved at the first launch of that
-precision (`Host.Jit.resolve`, `Jit/System.lean`) and read with one load afterwards. `Prepared.ofKernel k` computes
-the keys when they are asked; a call site that the elaborator prepares has them as literals (`Prepared.withKeys`).
-`Prepared.ofKernelMemo k` is the prepared kernel of the kernel object `k`, made once per object
-(`Host.Jit.memoFor`): what a launch of a kernel made at run time uses (`Kernel/Host/Jit/KernelOps.lean`).
+at the first launch), the plan of the slots of its context array, the leaves of its C test, a name for the
+messages, and a cell (`Host.Jit.Cell`): the body of each precision, resolved at the first launch of that precision
+from the text of the kernel (`Host.Jit.resolve`, `Jit/System.lean`) and read with one load afterwards. Every field
+is computed from the kernel or proved to be: the cell is `Cell.new name k` (`Prepared.cell_eq`), so a prepared
+kernel of `k` cannot hold the cell of another kernel, and its body is the body of the text of `k`.
+`Prepared.ofKernelMemo k` is the prepared kernel of the kernel object `k`, made once per object (by the memo of the
+runtime, `memoForImpl`): what a launch of a kernel made at run time uses (`Kernel/Host/Jit/KernelOps.lean`).
 
 **The scalar.** A launch takes the certificate of its host scalar, `hs : HostScalar R Rs` (`Storage/HostScalar.lean`):
 its precision chooses the text, and its certificate is what clause (2) of `trustedRun` rests on. Safe Lean has no
@@ -30,7 +30,10 @@ microsecond (`ai/notes/host_jit.md`); a call site known at elaboration takes the
 (`@[kernel_extern (jit := …)]`, `Host/Extern/Attr.lean`), which costs what a precompiled launch costs.
 
 **What is trusted**: `Host.Jit.Prepared.trustedRun`, `Prepared.test` and `Prepared.launch` (their docstrings), and
-the `extern`s of this file and of `Jit/System.lean`, which only their implementations call.
+the `extern`s of this file and of `Jit/System.lean`. **Safe code reaches none of them but through the launches**:
+the `extern`s that store a code address or a value of any type (`Cell.set`, `Host.Jit.add`, `Host.Jit.resolve`,
+`memoForImpl`) are `unsafe`, so a program cannot put a body that is not the body of a kernel's text into a cell or
+into the table of the process (`Tests/Kernel/Host/JitAttacks.lean`).
 -/
 
 @[expose] public section
@@ -50,7 +53,9 @@ that `Prepared.launchImpl` writes after the slots), `m` and `o` saturated (`sat6
 /-- The type of the cells. -/
 opaque CellPointed : NonemptyType
 
-/-- **A cell**: the bodies of a kernel by precision, `0` until resolved (an external object of `c/numlean_jit.c`). -/
+/-- **A cell**: the bodies of a kernel by precision, `0` until resolved (an external object of `c/numlean_jit.c`):
+slots `0`, `1` the bodies of `f32`, `f64`; `2`, `3` their C tests; `4`, `5` the mark `noBody` of a precision whose
+resolution found no body. A prepared kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
 def Cell : Type := CellPointed.type
 
 instance : Nonempty Cell := CellPointed.property
@@ -64,35 +69,20 @@ cell, which holds the body of their (one) text. -/
 /-- The body of the precision slot `i`, `0` when not resolved: one load. -/
 @[extern "numlean_jit_cell_peek"] unsafe opaque Cell.peek (c : @& Cell) (i : USize) : USize
 
-/-- Set the body of the precision slot `i`. -/
-@[extern "numlean_jit_cell_set"] opaque Cell.set (c : @& Cell) (i body : USize) : BaseIO Unit
+/-- Set the slot `i` of a cell. `unsafe`: a body that is not the body of the text of the kernel of the cell would be
+run by its launches; only `Prepared.resolveCell` sets a slot. -/
+@[extern "numlean_jit_cell_set"] unsafe opaque Cell.set (c : @& Cell) (i body : USize) : BaseIO Unit
 
 universe u v
 
-/-- The run-time body of `Host.Jit.siteMemo`: the value kept in the cell under `tag`, else `make ()`, kept. -/
-@[extern "numlean_jit_site_memo"] unsafe def siteMemoImpl {α : Type u} (_c : Cell) (_tag : UInt64)
-    (make : Unit → α) : α :=
-  make ()
-
-/-- **What a call site keeps by tag**: logically `make ()`; at run time the value made at the first call with this
-tag in this cell (`c/numlean_jit.c`). Trusted: `make ()` is the same value for every call with the same cell and
-tag. The call sites that depend on a natural number `d` of their declaration use it with the tag `d` itself
-(`Host/Jit/Site.lean`), so that it is. -/
-@[implemented_by siteMemoImpl]
-def siteMemo {α : Type u} (_c : Cell) (_tag : UInt64) (make : Unit → α) : α := make ()
-
-/-- The run-time body of `Host.Jit.memoFor`: `make ()`, computed once per object `key` and tag (`numlean_jit_memo`). -/
+/-- **What is computed once per object**: `make ()`, computed once per object `key` and tag, while the entry stays in
+a table of the runtime (`numlean_jit_memo`, `c/numlean_jit.c`, the memo of NumLeanOpenCL: by the address of the
+object, or else by its structure, a hash and a comparison of the object graphs). `unsafe`: the value kept is
+returned at the type of the caller, so two callers with one key and tag and two types would confuse them. Its only
+caller is `Prepared.ofKernelMemoImpl`, at one type and one tag. -/
 @[extern "numlean_jit_memo"] unsafe def memoForImpl {α : Type u} {β : Type v} (_key : @& α) (_tag : UInt64)
     (make : Unit → β) : β :=
   make ()
-
-/-- **What is computed once per object**: logically `make ()`; at run time `make ()` is computed once per object
-`key` and tag, while the entry stays in a table of the runtime (`numlean_jit_memo`, `c/numlean_jit.c`, the memo of
-NumLeanOpenCL: by the address of the object, or else by its structure, a hash and a comparison of the object
-graphs). Trusted: `make` depends on the value of `key` and on the tag only. The prepared kernel of a kernel object
-(`Prepared.ofKernelMemo`) uses it. -/
-@[implemented_by memoForImpl]
-def memoFor {α : Type u} {β : Type v} (_key : @& α) (_tag : UInt64) (make : Unit → β) : β := make ()
 
 /-- **The call of a body**: the output `out` (owned) of `osize` scalars, the number `which` of the output it is, the
 number `alias` of the input whose storage it is, the flag `all_in`, the storages of the inputs, the slots of the
@@ -153,21 +143,17 @@ structure Prepared (k : Kernel) where
   kinds : Thunk ByteArray
   /-- They are those of the plan of the slots. -/
   kinds_eq : kinds.get = kindsOf (Host.Jit.slotPlan k)
-  /-- The key of the text of each precision (`Host.Jit.key k p`). -/
-  key : Prec → String
-  /-- The address of a precompiled body of the text of each precision (the exported body of
-  `@[kernel_extern (parallel := true)]`, `Host.bodyText k p .i64`: the text the JIT compiles, compiled with the
-  package), `0` when there is none. A call site with precompiled code gives it (`Host/Jit/Site.lean`); the resolution
-  of the cell takes it and adds it to the table of the process, so that a kernel made at run time whose text is
-  this one runs it too. -/
-  pre : Prec → USize := fun _ => 0
-  /-- The bodies by precision. -/
-  cell : Cell
   /-- The name of the kernel, for the messages. -/
   name : String
+  /-- The bodies by precision. -/
+  cell : Cell
+  /-- **It is the cell of the kernel**: the only cell a prepared kernel of `k` can hold is `Cell.new name k` (`Cell.new`
+  is opaque, so no other cell is provably equal to it), and its bodies are resolved from the text of `kern`, which
+  is `k`. -/
+  cell_eq : cell = Cell.new name k
 
-/-- **The kernel prepared at run time**: the keys computed when they are asked (at the first launch of each
-precision). -/
+/-- **The kernel prepared at run time**: the plans computed at its first launch, the bodies at the first launch of
+each precision. -/
 @[inline] def Prepared.ofKernel (k : Kernel) (name : String) : Prepared k where
   plan := Thunk.mk fun _ => Plan.of k
   plan_eq := rfl
@@ -179,37 +165,22 @@ precision). -/
   kern_eq := rfl
   kinds := Thunk.mk fun _ => kindsOf (Host.Jit.slotPlan k)
   kinds_eq := rfl
-  key p := Jit.key k p
-  cell := Cell.new name k
   name := name
-
-/-- **A kernel prepared with literal keys** (a call site that the elaborator prepares, `Host/Jit/Site.lean`, which
-also gives the addresses of its precompiled bodies). That the literals are the keys of `k` is believed (clause (1)
-of `trustedRun`) and checked by `#check_jit_keys`. -/
-@[inline] def Prepared.withKeys (k : Kernel) (key32 key64 name : String) (pre32 pre64 : USize := 0) : Prepared k where
-  plan := Thunk.mk fun _ => Plan.of k
-  plan_eq := rfl
-  slotPlan := Thunk.mk fun _ => Host.Jit.slotPlan k
-  slotPlan_eq := rfl
-  testLeaves := Thunk.mk fun _ => (leaves (Plan.of k), flagConds (Plan.of k))
-  testLeaves_eq := rfl
-  kern := k
-  kern_eq := rfl
-  kinds := Thunk.mk fun _ => kindsOf (Host.Jit.slotPlan k)
-  kinds_eq := rfl
-  key p := match p with
-    | .f32 => key32
-    | .f64 => key64
-  pre p := match p with
-    | .f32 => pre32
-    | .f64 => pre64
   cell := Cell.new name k
-  name := name
+  cell_eq := rfl
 
-/-- **The prepared kernel of the kernel object `k`**, made once per object (`memoFor`): the plans, the keys and the
-cell are computed at the first launch of the object, or of an object of the same structure, and kept. -/
-@[inline] def Prepared.ofKernelMemo (k : Kernel) : Prepared k :=
-  memoFor k 0 fun _ => Prepared.ofKernel k "(a kernel made at run time)"
+/-- The run-time body of `Host.Jit.Prepared.ofKernelMemo`: `Prepared.ofKernel` kept in the memo of the runtime under
+the object `k` and the tag `0` (no other caller of `memoForImpl`). -/
+@[inline] unsafe def Prepared.ofKernelMemoImpl (k : Kernel) : Prepared k :=
+  memoForImpl k 0 fun _ => Prepared.ofKernel k "(a kernel made at run time)"
+
+/-- **The prepared kernel of the kernel object `k`**: logically `Prepared.ofKernel k`; at run time made once per
+object (`ofKernelMemoImpl`): the plans and the cell are computed at the first launch of the object, or of an object
+of the same structure, and kept. Trusted: an object of the same structure as `k` is a kernel equal to `k` (the memo
+compares the object graphs), so the value kept is `Prepared.ofKernel` of an equal kernel. -/
+@[implemented_by Prepared.ofKernelMemoImpl]
+def Prepared.ofKernelMemo (k : Kernel) : Prepared k :=
+  Prepared.ofKernel k "(a kernel made at run time)"
 
 /-- The precision of the text of a host scalar. -/
 def precOf : HostPrec → Prec
@@ -223,43 +194,32 @@ unsafe def theTargetImpl : Unit → String := fun _ => unsafeBaseIO cpuTarget
 or the portable one), whose values are the same bits either way. -/
 @[implemented_by theTargetImpl] opaque theTarget : Unit → String
 
-/-- The word kept in the place of the C test of a precision of a cell whose resolution found no body: the cell is
-not resolved again (a failing compiler is not run at every launch). Read only where the body is `0`. -/
-def noBody : USize := (0 : USize) - 1
+/-- The word kept in the slot of the mark of a precision of a cell (`precSlot p + 4`) whose resolution found no body:
+the cell is not resolved again (a failing compiler is not run at every launch). A slot of its own, apart from the
+body and the C test: a resolution that fails beside one that succeeds (two threads) leaves a body with its own C
+test, and the mark is read only where the body is `0`. -/
+def noBody : USize := 1
 
-/-- **Resolve the body of the precision `p` of a prepared kernel** and keep it, with its C test, in its cell: its
-precompiled body (`pre`) when it has one, else `Host.Jit.resolve` at the target of the CPU. `0` when there is none
-(`NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user); that is kept too
-(`noBody` in the place of the test), and reported once under `NUMLEAN_JIT=warn`. -/
-def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
-  let b ← do
-    if c.pre p != 0 then
-      add (c.key p) (c.pre p)
-      find (c.key p)
-    else
-      let t := theTarget ()
-      let txt := text c.kern p t
-      -- a kernel that calls a primitive of a user (not of the library) has no C: the interpreter runs it
-      if (txt.splitOn "numlean_not_a_library_primitive").length > 1 then pure 0 else
-      let r ← (resolve c.name p (c.key p) t (fun _ => txt)).toBaseIO
-      let b := match r with
-        | .ok b => b
-        | .error _ => 0
-      -- a body of the table without a C test (the precompiled body of a call site with the same text): every
-      -- launch would run `Plan.test` interpreted (microseconds); the JIT text has the C test, so it is loaded
-      -- under a key of its own (the same text, the same bits; compiled once, then from the disk)
-      if b != 0 && (← testOf b) == 0 then
-        let r ← (resolve c.name p (c.key p ++ "+test") t (fun _ => txt)).toBaseIO
-        pure (match r with
-          | .ok b' => if b' != 0 then b' else b
-          | .error _ => b)
-      else pure b
+/-- **Resolve the body of the precision `p` of a prepared kernel** and keep it, with its C test, in its cell:
+`Host.Jit.resolve` of the text of the kernel at the target of the CPU, under the key of that text. `0` when there is
+none (`NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user); that is kept
+too (`noBody` in the slot of the mark), and reported once under `NUMLEAN_JIT=warn`. `unsafe`: it sets the slots of
+the cell (`Cell.set`). -/
+unsafe def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
+  let t := theTarget ()
+  let txt := text c.kern p t
+  -- a kernel that calls a primitive of a user (not of the library) has no C: the interpreter runs it
+  let b ← if (txt.splitOn "numlean_not_a_library_primitive").length > 1 then pure 0 else do
+    let r ← (resolve c.name p t txt).toBaseIO
+    pure (match r with
+      | .ok b => b
+      | .error _ => 0)
   if b != 0 then
     let t ← testOf b
     if t != 0 then c.cell.set (precSlot p + 2) t
     c.cell.set (precSlot p) b
   else
-    c.cell.set (precSlot p + 2) noBody
+    c.cell.set (precSlot p + 4) noBody
     if (← mode) == .warn then
       discard <| (IO.eprintln
         s!"NumLean JIT: no compiled code for `{c.name}` at {precName p}: its launches run without the JIT").toBaseIO
@@ -270,7 +230,7 @@ first call). `0` when there is none: two loads once the resolution found none (`
 @[inline] unsafe def Prepared.body {k : Kernel} (c : Prepared k) (p : Prec) : USize :=
   let b := c.cell.peek (precSlot p)
   if b != 0 then b else
-  if c.cell.peek (precSlot p + 2) == noBody then 0 else unsafeBaseIO (c.resolveCell p)
+  if c.cell.peek (precSlot p + 4) == noBody then 0 else unsafeBaseIO (c.resolveCell p)
 
 /-- The run-time body of `Host.Jit.withBody`: `fast ()` when the cell of `c` has a body at `p` (resolved here at the
 first call), `slow ()` otherwise. -/
@@ -289,21 +249,30 @@ def withBody {α : Type u} {k : Kernel} (_c : Prepared k) (_p : Prec) (fast slow
     (_h : fast () = slow ()) : α :=
   fast ()
 
+/-- The work of `kernelServedImpl`: whether the prepared kernel of the object `k` has a body at the precision `p`.
+Not inlined, and without instance arguments (not specialized). -/
+@[noinline] unsafe def kernelServedCore (p : Prec) (k : Kernel) : Bool :=
+  (Prepared.ofKernelMemo k).body p != 0
+
 /-- The run-time body of `Host.Jit.kernelServed`: whether the prepared kernel of the object `k`
 (`Prepared.ofKernelMemo`, the one its launches use) has a body at the precision of `hs` (resolved here at the first
-call: the JIT compiles or loads it). Not inlined: a caller keeps no closure of the resolution on its path. -/
-@[noinline] unsafe def kernelServedImpl {R Rs : Type} (hs : HostScalar R Rs) (k : Kernel) : Bool :=
-  (Prepared.ofKernelMemo k).body (match hs.prec with | .f32 => .f32 | .f64 => .f64) != 0
+call: the JIT compiles or loads it). The work is in `kernelServedCore`, which has no instance argument, so the
+compiler does not specialize it into a caller: a caller keeps no closure of the resolution on its path. -/
+@[inline] unsafe def kernelServedImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+    (hs : HostScalar R Rs) (k : Kernel) : Bool :=
+  kernelServedCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k
 
 /-- **Whether the JIT has compiled code for the kernel object `k` at the host scalar `hs`**: no logical value (an
 `opaque` `Bool`); its compiled code is `kernelServedImpl`. For a caller that has two launches of equal values and
 takes the one of the JIT only when the JIT can serve it (`Host.Jit.mapBImpl`: else the loop of `f`), as `withBody`,
 but without a closure on the caller's path. **Trusted:** nothing about the values of a program, which a caller
 makes independent of the answer (both of its branches are proved equal); only that `kernelServedImpl` is a total
-function of its arguments into `Bool`. The answer is the same at every call for a kernel object (the resolution and
-its failure are kept in the cell). -/
+function of its arguments into `Bool`. The answer may change between calls (a memo entry of the runtime that is
+evicted gives a new prepared kernel, resolved again; a compiler that fails once and then succeeds), which changes
+no value, since both branches of a caller are proved equal. -/
 @[implemented_by kernelServedImpl]
-opaque kernelServed {R Rs : Type} (hs : HostScalar R Rs) (k : Kernel) : Bool
+opaque kernelServed {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
+  (k : Kernel) : Bool
 
 /-- The cell of a prepared kernel, as the typed launch passes it to its C (`Host.Jit.trampText`, borrowed). -/
 @[inline] def Prepared.cellOf {k : Kernel} (c : Prepared k) : Cell := c.cell
@@ -381,14 +350,13 @@ calls the body of `c` at the precision of `hs` on the arguments of the launch bo
 pool when `team` is more than `1`, as the driver of a parallel kernel does), so it is the statement already trusted
 for the precompiled kernels, about the same code of a group. What this declaration adds:
 
-1. **The body is the text of the kernel.** The body that the cell of `c` holds was compiled from `Host.Jit.text k p
-   t`, or is the precompiled body of `Host.bodyText k p .i64` that a call site gives (`c.pre p`, the exported body
-   of `@[kernel_extern (parallel := true)]` of the same kernel). The table of the process maps a key (and a target)
-   to the first body resolved for it, and a body loaded from the disk was opened before the text stored next to it
-   was compared with the text of the kernel (`Host.Jit.loadChecked`). What is believed: `c.key p` is the key of
-   `k` (made by `Prepared.ofKernel`, or a literal of the elaborator, `Prepared.withKeys`, which `#check_jit_keys`
-   recomputes); no two texts resolved in one process have one key (a hash of 128 bits, not a cryptographic one);
-   `c.pre p` is the body of the text of `k`; nobody replaces a library of the cache while it is open.
+1. **The body is the text of the kernel.** The body that the cell of `c` holds (the cell `Cell.new c.name k`,
+   `Prepared.cell_eq`, which only `Prepared.resolveCell` sets) was compiled from `Host.Jit.text k p t`: the
+   resolution computes that text from the kernel itself, and the table of the process keeps the text of each body
+   and returns a body only for the same text (`Host.Jit.find`, compared byte for byte), and a body loaded from the
+   disk was opened before the text stored next to it was compared with the text of the kernel
+   (`Host.Jit.loadChecked`). What is believed: nobody replaces a library of the cache while it is open; the memo of
+   `Prepared.ofKernelMemo` returns a prepared kernel of an equal kernel.
 2. **The storage of `R` is what the text reads**: the certificate `hs` (`HostScalar`, `Storage/HostScalar.lean`),
    which safe Lean cannot make.
 3. **The C compiler** found at run time (`Host.Jit.findCompiler`) compiles the text as the compiler of the package
@@ -407,7 +375,7 @@ def Prepared.trustedRun (_hs : HostScalar R Rs) {k : Kernel} (_c : Prepared k) (
 /-- **The test of a launch of a prepared kernel**: `Plan.test` of its plan (as 64-bit verdicts). `Prepared.launch`
 runs it as C (`Prepared.launchImpl`): the arithmetic of the test (the bound, the conditions that are polynomials)
 by the C test printed with the text of the kernel (`Host.Jit.testText`, `Host/Jit/Test.lean`), the rest as
-`Plan.test`; `Plan.test` itself, interpreted, for a body without a C test (a precompiled body, `Prepared.pre`).
+`Plan.test`; `Plan.test` itself, interpreted, for a body without a C test (a library without `numlean_jit_test`).
 
 **The assumption** (trusted): for a body loaded with its text, the C test `numlean_jit_test` of the text of `k`
 returns `0`, `1`, `2` where `Plan.test` of `Plan.of k`, after `Verdict.to64`, is `semantics`, `i64`, `i64In`, or
@@ -468,7 +436,7 @@ the launch without the compiled code (the storage of its result), `why` the reas
   let t := c.cell.peek (precSlot pr + 2)
   let plan := c.slotPlan.get
   if t == 0 then
-    -- a body without a C test (a precompiled body): the test of the plan
+    -- a body without a C test (a library without `numlean_jit_test`): the test of the plan
     let v := (p.test kk params ins gdims o msz proved).to64
     if v == .semantics then slow why else
     let vals := fillSlots (hostBits hs) kk plan params ins gdims (ByteArray.emptyWithCapacity 256)
@@ -491,7 +459,7 @@ the launch without the compiled code (the storage of its result), `why` the reas
 (`Plan.pre`, the grid, the stores) it writes the slots of the launch (`fillSlots`) and after them the inputs of
 the C test (`fillLeaves`) into one buffer, runs the C test on the words after the slots (`runTestAt`), and calls
 the body on the slots (`callBody`, which reads as many slots as there are kinds) with the flag of the verdict;
-the semantics when the verdict is `0`. A body without a C test (a precompiled body): `Plan.test`, then the call. -/
+the semantics when the verdict is `0`. A body without a C test: `Plan.test`, then the call. -/
 @[inline] unsafe def Prepared.launchImpl (hs : HostScalar R Rs) {k : Kernel} (c : Prepared k)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (o inp : Nat) {m : Nat}
     (init : Tensor R (Fin m))

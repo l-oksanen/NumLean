@@ -337,6 +337,7 @@ def groups : List (String × IO Unit) := [
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
+  ("KernelLang.Host.JitAttacks.run", NumLean.Tests.KernelLang.Host.JitAttacks.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
   ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
   ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),

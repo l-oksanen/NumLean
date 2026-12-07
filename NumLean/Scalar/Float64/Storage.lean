@@ -40,16 +40,22 @@ instance : HasDefaultFlatRepr Float64 (Buffer Float64) where
 
 /-- The value of `hostCert64` at run time: the unit, which nothing reads (the certificate is erased in every
 use but its presence). -/
-unsafe def hostCert64Impl : HostScalar.Seal Float64 (Buffer Float64) .f64 := unsafeCast ()
+unsafe def hostCert64Impl :
+    HostScalar.Seal Float64 (Buffer Float64) .f64 inferInstance inferInstance inferInstance :=
+  unsafeCast ()
 
 /-- **The certificate that `Float64` with the storage `Buffer Float64` is a host float of binary64**
 (`HostScalar`, `Storage/HostScalar.lean`). Trusted: a value of the certificate type, which safe Lean has none of.
 What is believed of it: a value of `Float64` is at run time a C `double` (boxed in generic code, as Lean boxes
 `Float64`), and a `Buffer Float64` is a scalar array whose bytes are the `double`s of its entries in order
 (`Storage/Buffer.lean`), which is what the C of a kernel at this precision reads and stores. Logically an
-unspecified value; nothing proved depends on it. -/
+unspecified value; nothing proved depends on it. **It is the certificate of NumLean's instances only**: its type is
+indexed by NumLean's `ROps Float64` (IEEE arithmetic, the operations of core), `ArrayType (Buffer Float64) Float64` (the bytes
+of the entries in order) and `HasDefaultFlatRepr Float64 (Buffer Float64)`, so a model whose instances are not
+definitionally these (an `ROps Float64` whose `mul` adds) cannot carry it, and the C, which computes IEEE arithmetic
+on the bytes, computes what the logic computes with these instances. -/
 @[implemented_by hostCert64Impl]
-opaque hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64
+opaque hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64 inferInstance inferInstance inferInstance
 
 /-- The host scalar `Float64` with the storage `Buffer Float64`: binary64, with its certificate `hostCert64`. -/
 def hostScalar64 : HostScalar Float64 (Buffer Float64) := ⟨.f64, hostCert64⟩

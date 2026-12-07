@@ -9,16 +9,23 @@ public import NumLean.Kernel.Host.Jit.Text
 port to macOS or Windows changes these two files). The rest of the JIT (`Jit/Text.lean`, `Jit/Launch.lean`, the
 call sites) calls `resolve` and the `extern`s below.
 
-**Resolving a key** (`resolve key t name text`, at the first launch of a cell): the body of the text of a kernel
-(`numlean_jit_body`, `Host.Jit.text`) at the CPU target `t`, as an address:
+**Resolving a text** (`resolve name p t text`, at the first launch of a cell): the body of the text of a kernel
+(`numlean_jit_body`, `Host.Jit.text`) at the CPU target `t`, as an address, under the key of the text (its hash,
+`hashText`):
 
-1. the table of the process (`find`): keys (with the target) to loaded bodies; a call site with precompiled code
-   adds its body there when it is resolved (`Host.Jit.Prepared.pre`);
+1. the table of the process (`find`): keys (with the target) to loaded bodies **and their texts**; a body is found
+   only for the same text (compared byte for byte), so two texts of one key (a collision of the hash) do not meet;
 2. under the lock of the key in the process (`keyLock`: two threads that miss on the same key wait for each other,
    two keys do not), the table again; then, under a lock of the file `D.lock` (`flock`: two processes do not both
    compile one key), the cache on disk, `$XDG_CACHE_HOME/numlean/jit/` (else `~/.cache/numlean/jit/`): the shared
    library `D.so` and its text `D.c`, `D` the hash of the key, the target, the compiler and the flags (`diskKey`),
-   loaded when the text there is the text of the kernel (compared byte for byte, `loadChecked`);
+   loaded when the text there is the text of the kernel (compared byte for byte, `loadChecked`). **The directory is
+   used only when it is private** (`dirPrivate`: it and its parents are the user's or root's and nobody else can
+   write in them, but for a sticky directory such as `/tmp` above one of the user's): a library is opened
+   (`dlopen`, which runs its constructors) before its text is compared, so a directory that another user can write
+   would let that user run code in the process. Otherwise (and with neither `XDG_CACHE_HOME` nor `HOME`) the
+   process compiles into a private temporary directory of its own (`IO.FS.createTempDir`) and nothing is shared
+   between processes;
 3. else the text is compiled into a file of its own and renamed to `D.so` (so a reader never sees half a library),
    its text written to `D.c` likewise, then loaded.
 
@@ -30,9 +37,11 @@ kernel compiled or loaded at run time). The target of the CPU (`cpuTarget`): `av
 default target.
 
 **What is trusted here** is part of the assumption of `Host.Jit.Prepared.trustedRun` (`Jit/Launch.lean`): clause (1)
-(the body found for a key is the body of the key's text) and clause (3) (the compiler). The `extern`s are
+(the body found for a text is the body of that text) and clause (3) (the compiler). The `extern`s are
 `c/numlean_jit.c`; `Tests/Kernel/Host/JitCore.lean` calls each of them once (the C signature of an `extern` is not
-checked by Lean).
+checked by Lean). **`add` and `resolve` are `unsafe`**: a program could otherwise put any address into the table
+under the text of a kernel. The compiler of the process (`ccSet`, `NUMLEAN_CC`) is the environment of the process,
+as the compiler itself is (clause (3)).
 
 There are no theorems.
 -/
@@ -43,12 +52,20 @@ namespace NumLean.KernelLang.Host.Jit
 
 /-! ### The C side (`c/numlean_jit.c`) -/
 
-/-- The body of the key in the table of the process; `0` when it has none. -/
-@[extern "numlean_jit_find"] opaque find (key : @& String) : BaseIO USize
+/-- The body of the key in the table of the process when its text is `text` (compared byte for byte); `0` when the
+table has no body of the key, or one of another text. -/
+@[extern "numlean_jit_find"] opaque find (key : @& String) (text : @& String) : BaseIO USize
 
-/-- The body of the key is `body` from now on (the first body of a key stays: a second `add` of the key does
-nothing). -/
-@[extern "numlean_jit_add"] opaque add (key : @& String) (body : USize) : BaseIO Unit
+/-- The body of the key, whose text is `text`, is `body` from now on (the first body of a key stays: a second `add`
+of the key does nothing). `unsafe`: the body must be the body of the text (only `resolve` adds). -/
+@[extern "numlean_jit_add"] unsafe opaque add (key : @& String) (text : @& String) (body : USize) : BaseIO Unit
+
+/-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
+the user or by root and not writable by the others, nor by the group unless it is the user's private group (its
+primary group, of its name, with no listed member: the default of Debian and Ubuntu, whose umask `0002` makes every
+directory group-writable), except a sticky directory (as `/tmp`) above a directory of the user's (`stat`; no
+symbolic link is followed at the last component). `false` when it does not exist. -/
+@[extern "numlean_jit_dir_private"] opaque dirPrivate (path : @& String) : BaseIO Bool
 
 /-- The C test of the library whose body is `body` (`Host.Jit.testText`); `0` for a body of no library. -/
 @[extern "numlean_jit_test_of"] opaque testOf (body : USize) : BaseIO USize
@@ -150,16 +167,33 @@ where
       return "cc"
     catch _ => return "cc"
 
-/-- The directory of the cache: `$XDG_CACHE_HOME/numlean/jit`, else `~/.cache/numlean/jit`. -/
-def cacheDir : IO System.FilePath := do
+/-- The shared cache directory: `$XDG_CACHE_HOME/numlean/jit`, else `$HOME/.cache/numlean/jit`, else none. -/
+def sharedCacheDir : IO (Option System.FilePath) := do
   let base ← do
     match ← IO.getEnv "XDG_CACHE_HOME" with
-    | some d => if d != "" then pure (d : System.FilePath) else home
+    | some d => if d != "" then pure (some (d : System.FilePath)) else home
     | none => home
-  return base / "numlean" / "jit"
+  return base.map (· / "numlean" / "jit")
 where
-  home : IO System.FilePath := do
-    return ((← IO.getEnv "HOME").getD "/tmp" : System.FilePath) / ".cache"
+  home : IO (Option System.FilePath) := do
+    return (← IO.getEnv "HOME").bind fun h => if h.isEmpty then none else some ((h : System.FilePath) / ".cache")
+
+/-- The private directory of this process, made at the first resolution that needs it (`IO.FS.createTempDir`,
+mode `0700`). -/
+initialize privateDir : IO.Ref (Option System.FilePath) ← IO.mkRef none
+
+/-- **The directory the JIT compiles into and loads from**: the shared cache (`sharedCacheDir`), created if needed,
+when it is private to the user (`dirPrivate`); else a private temporary directory of this process. -/
+def cacheDir : IO System.FilePath := do
+  if let some d ← sharedCacheDir then
+    try
+      IO.FS.createDirAll d
+      if ← dirPrivate d.toString then return d
+    catch _ => pure ()
+  if let some d ← privateDir.get then return d
+  let d ← IO.FS.createTempDir
+  privateDir.set (some d)
+  return d
 
 /-- The key of the cache on disk: the hash of the key of the text, the target, the compiler and the flags. -/
 def diskKey (key t cc : String) : String :=
@@ -205,28 +239,23 @@ def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : 
   IO.FS.rename tc (dir / (dk ++ ".c"))
   return true
 
-/-- **The body of the key `key` at the target `t`**: from the table of the process, else from the cache on disk,
-else compiled from `text ()` (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation
-or the load fails (the reason on standard error). -/
-def resolve (name : String) (p : Prec) (key t : String) (text : Unit → String) : IO USize := do
+/-- **The body of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
+else compiled (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation or the load
+fails (the reason on standard error). `unsafe`: it adds the body to the table under the text (`add`). -/
+unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO USize := do
+  let key := hashText txt
   let tk := tableKey key t
-  let b ← find tk
+  let b ← find tk txt
   if b != 0 then return b
-  -- a body of the default target (a precompiled body of a call site): the same bits
-  if !t.isEmpty then
-    let b ← find key
-    if b != 0 then return b
   let md ← mode
   if md == .off then return 0
   let h ← keyLock tk
   try
-    let b ← find tk
+    let b ← find tk txt
     if b != 0 then return b
     let ccId ← findCompiler
     let cc := (ccId.splitOn "\n").headD "cc"
-    let txt := text ()
     let dir ← cacheDir
-    IO.FS.createDirAll dir
     let dk := diskKey key t ccId
     let so := dir / (dk ++ ".so")
     let cf := dir / (dk ++ ".c")
@@ -257,8 +286,10 @@ def resolve (name : String) (p : Prec) (key t : String) (text : Unit → String)
         let t1 ← IO.monoNanosNow
         IO.eprintln s!"NumLean JIT: {if fromDisk.isSome then "loaded" else "compiled"} `{name}` at {precName p}\
           {if t.isEmpty then "" else s!" [{t}]"} in {(t1 - t0) / 1000000} ms"
-      add tk b
-      find tk
+      add tk txt b
+      -- the first body of the key stays; another text under the key (a collision) keeps its own
+      let b' ← find tk txt
+      return (if b' != 0 then b' else b)
     finally
       fileUnlock fd
   catch e =>

@@ -41,25 +41,25 @@ namespace Host
 /-- **The compiled code of the kernel `k` at the scalar `R`**, or none: the registry of compiled code, filled by
 `@[kernel_extern]`. -/
 class HasCode (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Type 2 where
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] : Type 2 where
   /-- The compiled code, if any. -/
   code : Option (Code k R)
 
 /-- **No compiled code**: the default of the registry. -/
 instance (priority := low) HasCode.none (k : Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
-    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : HasCode k R :=
+    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] : HasCode k R :=
   ⟨Option.none⟩
 
 /-- **The compiled members of the family of kernels `fam` at the scalar `R`**: the registry of compiled families,
 filled by `@[kernel_extern (members := n)]`. -/
 class HasFamilyCode (fam : Nat → Kernel) (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type}
-    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Type 2 where
+    [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] : Type 2 where
   /-- The compiled members. -/
   family : Family fam R
 
 /-- **No compiled member**: the default of the registry. -/
 instance (priority := low) HasFamilyCode.none (fam : Nat → Kernel) (R : Type) {Rs : Type}
-    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] :
+    {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ROps R] :
     HasFamilyCode fam R :=
   ⟨Family.nil⟩
 

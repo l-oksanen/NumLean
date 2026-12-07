@@ -146,6 +146,11 @@ meta def compileAt (goal : MVarId) : TacticM Unit := do
   let R ← whnfR Rarg
   let some tag := (if R.isConstOf ``Float then some "64" else if R.isConstOf ``Float32 then some "32" else none)
     | throwUnsupportedSyntax
+  -- the instances at the scalar are NumLean's (else the default rule: NumLean's loop of `f`)
+  if ty.isAppOfArity ``MapCode₁ 7 || ty.isAppOfArity ``MapCode₂ 7 then
+    unless ← Host.Attr.hostInstancesOKAt R ty.getAppArgs[2]! ty.getAppArgs[3]! ty.getAppArgs[4]! do
+      throwUnsupportedSyntax
+  else unless ← Host.Attr.hostInstancesOK R do throwUnsupportedSyntax
   if k.hasMVar || k.hasFVar then throwUnsupportedSyntax
   let some decl ← Term.getDeclName? | throwUnsupportedSyntax
   let decl := privateToUserName decl

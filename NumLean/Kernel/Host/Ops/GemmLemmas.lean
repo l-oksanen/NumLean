@@ -139,7 +139,7 @@ end Ops.Lemmas
 
 variable [KernelOps R] {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-omit [ROps R] [KernelOps R] in
+omit [KernelOps R] in
 /-- The tiles that are picked fit the matrix. -/
 theorem GemmCodes.Lemmas.pick_fits (L : GemmCodes R) (I J : Nat) (T : Tile R) (h : L.pick I J = some T) :
     T.tm ≤ I ∧ T.tn ≤ J := by

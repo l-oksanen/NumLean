@@ -354,7 +354,7 @@ end
 
 /-- The codes `L` with the strips of every product of two or more multiply-adds and every element-wise update of two
 or more entries on several threads (the team of all the cores; capped at run time by `NUMLEAN_THREADS`). -/
-def parCx {R Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+def parCx {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] (L : Host.CxCodes R) : Host.CxCodes R :=
   { L with
     sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 }
