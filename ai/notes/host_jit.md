@@ -16,14 +16,16 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
   holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
-  else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the
-  user, `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load; a
-  file lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library
-  at its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so
-  two texts of one key never share a body), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
-  `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
-  prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of
-  the kernel.
+  else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the user,
+  `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and one
+  line on standard error per process names the directory that is not private and says that compiled kernels are not
+  kept between processes (not with `NUMLEAN_JIT=off`, nor when the cache is used; no other directory is tried); a file
+  lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library at
+  its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so two
+  texts of one key never share a body), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
+  `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
+  prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of the
+  kernel.
 * **`-mfma` at every target**, the default one included: the code needs a CPU with FMA (x86-64 since Haswell);
   without it a JIT kernel stops with SIGILL rather than falling back. This is the policy of the package itself (its
   `moreLeancArgs` have `-mfma`, so NumLean's own compiled code needs FMA too); a fallback would need a target

@@ -182,6 +182,9 @@ where
   home : IO (Option System.FilePath) := do
     return (← IO.getEnv "HOME").bind fun h => if h.isEmpty then none else some ((h : System.FilePath) / ".cache")
 
+/-- Whether the refusal of the cache was reported in this process (`cacheDir`): one line per process. -/
+initialize cacheNotice : IO.Ref Bool ← IO.mkRef false
+
 /-- `rwx------`: the mode of the directories of the cache. -/
 def ownerOnly : IO.FileRight := { user := { read := true, write := true, execution := true } }
 
@@ -190,7 +193,10 @@ with the mode `0700` given to it and to `numlean` above it when they are the use
 umask `0002` of Debian and Ubuntu would leave them writable by the group), when it is private to the user
 (`dirPrivate`); `none` otherwise (a directory of another user, one that the group can write above it, neither
 `XDG_CACHE_HOME` nor `HOME`): the process then compiles each text in a temporary directory of its own, removed once
-its library is loaded (`resolveKeyed`), and keeps nothing between processes. -/
+its library is loaded (`resolveKeyed`), and keeps nothing between processes. A cache refused because it is not
+private is reported once per process on standard error (`cacheNotice`), naming the directory: else every process
+would compile every kernel again, and nothing would say why. Called by a resolution that missed the table of the
+process only (never with `NUMLEAN_JIT=off`), so never on the path of a launch. -/
 def cacheDir : IO (Option System.FilePath) := do
   let some d ← sharedCacheDir | return none
   try
@@ -198,6 +204,9 @@ def cacheDir : IO (Option System.FilePath) := do
     for p in [d.parent.getD d, d] do
       try IO.setAccessRights p ownerOnly catch _ => pure ()
     if ← dirPrivate d.toString then return some d
+    if ← cacheNotice.modifyGet fun shown => (!shown, true) then
+      IO.eprintln s!"NumLean JIT: the cache directory {d} is not private (it or a directory above it is another \
+        user's, or the group or the others can write in it): compiled kernels are not kept between processes"
   catch _ => pure ()
   return none
 
