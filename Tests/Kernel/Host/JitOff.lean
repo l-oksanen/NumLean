@@ -19,9 +19,13 @@ In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the tu
 `semanticsSmall`, where the interpreter stops a launch) and on `50000` (between them, where the interpreter would
 run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (the instances' `tensorMap`/`tensorZip`,
 `Host.Jit.mapB`/`zipB`), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
-scalar (its precompiled member). Each runs (no stop), its bits are those of the loop of its function, and its time is
-of the order of the loop's (at most `10×` and `2` ms above it; the interpreter is two orders slower). Nothing is
-compiled (`Host.Jit.count`).
+scalar (its precompiled member). Each runs (no stop), its bits are those of the loop of its function, and it is not
+the interpreter: after one call that is not timed (the first call resolves the kernel once: with a failing compiler
+that is a process started and failed: must-fix 2 of `review-jit-platform.md`), the least of three timings is below
+half the time the interpreter takes for as many entries (the interpreter is two orders slower than the loop),
+measured in the same process (a generic `Tensor.ofFnK` at a
+model without the certificate, `noCertModel`: the interpreter), so the bound moves with the load of the
+machine. Nothing is compiled (`Host.Jit.count`). The time of the loop is printed beside it.
 
 Run: `NUMLEAN_TEST_GROUP=KernelLang.Host.JitOff.run .lake/build/bin/tests`. The group starts the three children
 itself (`NUMLEAN_TEST_JITOFF_CHILD`), with the cache in fresh directories; nothing is needed in the environment of
@@ -56,14 +60,47 @@ entry, which is quadratic at the sizes here). -/
 /-- A `Tensor.ofFnK` at `Float64`: the precompiled member of its call site. -/
 @[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
 
-/-- Fails unless `t` (the time of the operation, µs) is of the order of `ref` (the time of the loop, µs). -/
-def orderOf (what : String) (t ref : Float) : IO Unit := do
-  IO.println s!"jit off: {what}: {t} us, the loop {ref} us"
-  unless t ≤ 10 * ref + 2000 do
-    throw <| IO.userError s!"jit off: {what} took {t} us, the loop {ref} us: not the loop"
+set_option linter.numlean.jitSites false in
+/-- `x * x`, a generic `Tensor.ofFnK` without the attribute: at `noCertModel` its launch is the interpreter (the
+default `KernelOps`, silent up to `semanticsSmall` work items), which is what the bound of the times is measured
+with. -/
+def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
 
-/-- The cases at `n` entries. -/
-def casesAt (n : Nat) : IO Unit := do
+/-- NumLean's model of `Float` without the certificate of the host scalar (`hostScalar := none`): its launches
+through `KernelOps` are the interpreter's. -/
+@[instance_reducible] def noCertModel : RealModelOps Float (Buffer Float) :=
+  { (inferInstance : RealModelOps Float (Buffer Float)) with toTensorKernelOps := instTensorKernelOpsBuffer }
+
+/-- The time of the interpreter for one entry (µs): the least of five calls on `4000` entries (after one call not
+timed; below the work at which the semantics stop, `semanticsSmall`). -/
+def interpPerEntry : IO Float := do
+  let x : Float^[4000] := vecF 4
+  let _ ← timed fun _ => @sqPlain Float (Buffer Float) noCertModel 4000 x
+  let mut best : Float := 1e30
+  for _ in [0:5] do
+    let (_, t) ← timed fun _ => @sqPlain Float (Buffer Float) noCertModel 4000 x
+    if t < best then best := t
+  pure (best / 4000)
+
+/-- The value of `f ()` and the least of three timings of it (µs): a sample that the load of the machine stalled
+does not decide. -/
+def bestOf3 {α : Type} (f : Unit → α) : IO (α × Float) := do
+  let (v, t1) ← timed f
+  let (_, t2) ← timed f
+  let (_, t3) ← timed f
+  pure (v, min t1 (min t2 t3))
+
+/-- Fails unless `t` (the time of the operation on `n` entries, µs) is below half of the interpreter's time for
+`n` entries (`per` µs an entry); `ref` the time of the loop, printed. -/
+def notInterp (what : String) (per : Float) (n : Nat) (t ref : Float) : IO Unit := do
+  let bound := per * n.toFloat / 2
+  IO.println s!"jit off: {what}: {t} us, the loop {ref} us, bound {bound} us"
+  unless t ≤ bound do
+    throw <| IO.userError s!"jit off: {what} took {t} us, the interpreter would take {per * n.toFloat} us: not the loop"
+
+/-- The cases at `n` entries (`per`: the time of the interpreter for one entry). Each operation is called once before
+it is timed. -/
+def casesAt (per : Float) (n : Nat) : IO Unit := do
   let x : Float^[n] := vecF 1
   let y : Float^[n] := vecF 2
   let x32 : Float32^[n] := vec32 1
@@ -73,38 +110,46 @@ def casesAt (n : Nat) : IO Unit := do
   let (rz64, tz64) ← timed fun _ => (Tensor.ofFn fun i => x[i] * y[i] + x[i] : Float^[n])
   let (rm32, tm32) ← timed fun _ => (Tensor.ofFn fun i => x32[i] * x32[i] + x32[i] : Float32^[n])
   let (rz32, tz32) ← timed fun _ => (Tensor.ofFn fun i => x32[i] * y32[i] + x32[i] : Float32^[n])
-  let (m64, t) ← timed fun _ => mapG x
+  let _ ← timed fun _ => mapG x
+  let (m64, t) ← bestOf3 fun _ => mapG x
   same s!"map 64 n={n}" (bits64 m64) (bits64 rm64)
-  orderOf s!"map 64 n={n}" t tm64
-  let (z64, t) ← timed fun _ => zipG x y
+  notInterp s!"map 64 n={n}" per n t tm64
+  let _ ← timed fun _ => zipG x y
+  let (z64, t) ← bestOf3 fun _ => zipG x y
   same s!"zip 64 n={n}" (bits64 z64) (bits64 rz64)
-  orderOf s!"zip 64 n={n}" t tz64
-  let (m32, t) ← timed fun _ => mapG x32
+  notInterp s!"zip 64 n={n}" per n t tz64
+  let _ ← timed fun _ => mapG x32
+  let (m32, t) ← bestOf3 fun _ => mapG x32
   same s!"map 32 n={n}" (bits32 m32) (bits32 rm32)
-  orderOf s!"map 32 n={n}" t tm32
-  let (z32, t) ← timed fun _ => zipG x32 y32
+  notInterp s!"map 32 n={n}" per n t tm32
+  let _ ← timed fun _ => zipG x32 y32
+  let (z32, t) ← bestOf3 fun _ => zipG x32 y32
   same s!"zip 32 n={n}" (bits32 z32) (bits32 rz32)
-  orderOf s!"zip 32 n={n}" t tz32
-  let (o64, t) ← timed fun _ => ofC x
+  notInterp s!"zip 32 n={n}" per n t tz32
+  let _ ← timed fun _ => ofC x
+  let (o64, t) ← bestOf3 fun _ => ofC x
   same s!"ofFnK 64 n={n}" (bits64 o64) (bits64 rm64)
-  orderOf s!"ofFnK 64 n={n}" t tm64
+  notInterp s!"ofFnK 64 n={n}" per n t tm64
 
-/-- The host `Tensor.softmax` on `Float32^[10^6]`, against its loop. -/
-def caseSoftmax : IO Unit := do
+/-- The host `Tensor.softmax` on `Float32^[10^6]`, against its loop (`per`: the interpreter, one entry). -/
+def caseSoftmax (per : Float) : IO Unit := do
   let x : Float32^[999999 + 1] := vec32 3
   let m := x.maxEntry
   let s := x.sumExpSub m
   let (r, tr) ← timed fun _ => (Tensor.ofFn fun i => ROps.exp (x[i] - m) / s : Float32^[999999 + 1])
-  let (v, t) ← timed fun _ => x.softmax
+  let _ ← timed fun _ => x.softmax
+  let (v, t) ← bestOf3 fun _ => x.softmax
   same "softmax 32" (bits32 v) (bits32 r)
-  orderOf "softmax 32" t tr
+  notInterp "softmax 32" per 1000000 t tr
 
 /-- **A child** (`NUMLEAN_TEST_JITOFF_CHILD`): the cases, nothing compiled. -/
 def child (c : String) : IO Unit := do
   let base ← counts
-  casesAt 1000000
-  casesAt 50000
-  caseSoftmax
+  let per ← interpPerEntry
+  IO.println s!"jit off ({c}): the interpreter, {per} us an entry"
+  casesAt per 1000000
+  casesAt per 50000
+  caseSoftmax per
   let (k, l) ← since base
   IO.println s!"jit off ({c}): compiled {k}, loaded {l}"
   unless k + l == 0 do throw <| IO.userError s!"jit off ({c}): compiled {k}, loaded {l}, expected nothing"

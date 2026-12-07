@@ -19,6 +19,9 @@ Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and
 * `runG`: `ElemKernel.run` of a kernel of a user through `KernelOps R` (the host's `KernelOps` of generic code,
   `instKernelOpsHost`).
 
+The values are ordinary finite numbers, and then **the special values** (`specials64`, `specials32`): NaNs with
+payloads and either sign, the infinities, both zeros, subnormals, the extremes of the finite numbers.
+
 **Statements** about them are proved once, from `[LawfulRealModelOps R]`, and apply at `ℝ` (`mapG_getElem`,
 `sqG_eq`, and their instances at `ℝ` below); **the logical definitions do not mention the certificate**: the
 constants that the values of `sqG`, `sqA`, `mapG` and their call sites mention, transitively through the
@@ -121,6 +124,50 @@ open Lean Elab Command in
 
 /-! ### The run -/
 
+/-- The special values of binary64 (bits): a quiet NaN with a payload and either sign, a signalling NaN's payload,
+the infinities, both zeros, the least and the greatest subnormal, the least normal, the greatest finite, one, and a
+negative subnormal. -/
+def specialBits64 : Array UInt64 :=
+  #[0x7FF8000000000123, 0xFFF8000000000456, 0x7FF4000000000789, 0x7FF0000000000000, 0xFFF0000000000000,
+    0x0000000000000000, 0x8000000000000000, 0x0000000000000001, 0x000FFFFFFFFFFFFF, 0x0010000000000000,
+    0x7FEFFFFFFFFFFFFF, 0x3FF0000000000000, 0x800FFFFFFFFFFFF0, 0xC000000000000000]
+
+/-- The special values of binary32 (bits), as `specialBits64`. -/
+def specialBits32 : Array UInt32 :=
+  #[0x7FC00123, 0xFFC00456, 0x7FA00789, 0x7F800000, 0xFF800000, 0x00000000, 0x80000000, 0x00000001, 0x007FFFFF,
+    0x00800000, 0x7F7FFFFF, 0x3F800000, 0x807FFFF0, 0xC0000000]
+
+/-- `n` entries cycling through the special values of binary64, shifted by `s`. -/
+def specials64 {n : Nat} (s : Nat) : Float^[n] :=
+  Tensor.ofFn fun i => Float.ofBits specialBits64[(i.val + s) % specialBits64.size]!
+
+/-- `n` entries cycling through the special values of binary32, shifted by `s`. -/
+def specials32 {n : Nat} (s : Nat) : Float32^[n] :=
+  Tensor.ofFn fun i => Float32.ofBits specialBits32[(i.val + s) % specialBits32.size]!
+
+/-- The special values (every pair of them, by the shift `s` of the second operand) through the generic
+`Tensor.ofFnK`, `Tensor.map`, `Tensor.zipWith` of `x * y + x` (two roundings: the JIT compiles with `-mfma` and
+`-ffp-contract=off`, so no fused multiply-add may appear; `compile_ofFn` and `MapExpr` have no `fma` to test the
+fused one with), bit for bit against Lean's loops (`n` above the floor
+of the maps, so that the JIT runs them). -/
+def caseSpecials : IO Unit := do
+  let n := 5000
+  for s in [0:specialBits64.size] do
+    let x : Float^[n] := specials64 0
+    let y : Float^[n] := specials64 s
+    let x32 : Float32^[n] := specials32 0
+    let y32 : Float32^[n] := specials32 s
+    let sq64 : Float^[n] := Tensor.ofFn fun i => x[i] * x[i] + x[i]
+    let sq32 : Float32^[n] := Tensor.ofFn fun i => x32[i] * x32[i] + x32[i]
+    same s!"specials ofFnK 64 ({s})" (bits64 (sqG x)) (bits64 sq64)
+    same s!"specials ofFnK 32 ({s})" (bits32 (sqG x32)) (bits32 sq32)
+    same s!"specials map 64 ({s})" (bits64 (mapG x)) (bits64 sq64)
+    same s!"specials map 32 ({s})" (bits32 (mapG x32)) (bits32 sq32)
+    same s!"specials zip 64 ({s})" (bits64 (zipG x y)) (bits64 (Tensor.ofFn fun i => x[i] * y[i] + x[i] : Float^[n]))
+    same s!"specials zip 32 ({s})" (bits32 (zipG x32 y32))
+      (bits32 (Tensor.ofFn fun i => x32[i] * y32[i] + x32[i] : Float32^[n]))
+  IO.println s!"jit generic: the special values, {specialBits64.size} shifts: the bits of the loops"
+
 /-- At `Float64` and `Float32`, bit for bit against the concrete launches; the kernels compiled. -/
 def caseGeneric : IO Unit := do
   let base ← counts
@@ -163,6 +210,7 @@ def caseGeneric : IO Unit := do
   let y1 : Float32^[64] := vecF32 3
   same "fold d=2 32" (bits32 (foldD 2 y1)) (bits32 (foldRef32 2 y1))
   same "fold d=4 32" (bits32 (foldD 4 y1)) (bits32 (foldRef32 4 y1))
+  caseSpecials
 
 /-- **The group**: `caseGeneric` in a child process with a fresh cache. -/
 def run : IO Unit := do
