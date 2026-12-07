@@ -380,3 +380,45 @@ Checked by grep of each downstream (read-only, at the commits below) for every n
   (`rm -rf ~/.cache/numlean/jit`). Nothing reads the old entries.
 * Grepped NumLeanAD, NumLeanOpenCL and NumLeanPerf for `mapTakesJit`, `zipTakesJit`, `diskKey`, `Jit.mode`,
   `NUMLEAN_JIT` and `NumLean JIT`: only the agents' briefs, reports and journals name them. **Nothing to change.**
+
+## On main f08ef48e (the integration of 2026-12-07): what the downstreams change to move to it
+
+`lane/jit-platform` now contains `main` f08ef48e (kernel-readability-2: Kernel renames and file moves, one `docs/`
+folder, licence headers), by a merge commit; 667fe340, on which the downstream lanes are validated, is an ancestor.
+**The JIT and the platform are unchanged** (no name, API, behaviour or trusted site of this branch changed in the
+merge; the generated C of the typed JIT site and of the maps below the floor is identical to 667fe340's). What a
+downstream changes is **main's renames**, which `docs/migrations/2026-12-kernel-renames.md` lists, with a `sed`
+script (run it twice). Grepped read-only at the commits of their `lane/jit-platform` worktrees (`.lean` files, not
+`.lake`):
+
+* **NumLeanAD** (`8c846bc`). `NumLeanAD/` itself: **nothing** (its hits are its own names: `LawfulAxpy.axpy_eq`,
+  Mathlib's `mul_eq_…`). `NumLeanADKernel/` uses the IR's short names and two moved modules:
+  * `lsize` → `groupSize` (173 occurrences, `k.lsize` and its own variables of that name, which the `sed` renames
+    too, harmlessly), `wctx` → `stepCtx` (82), `uctx` → `uniformCtx` (55), `ssize` → `sharedSizes` (34),
+    `wsig` → `stepSig` (6), `laxes` → `groupAxes` (6), `usig` → `uniformSig` (2), in `Rev/`, `Fwd/` (the fields of
+    `Kernel` in its pattern matches: `⟨sig, shared, ssize, laxes, body⟩`);
+  * imports: `NumLean.Kernel.Run.Tensor` (`Basic.lean`) → `NumLean.Kernel.Run.Launch` and/or
+    `NumLean.Kernel.Run.Independent`; `NumLean.Kernel.Scatter.AccessPatternLemmas` (`Rev/Pattern.lean`) →
+    `NumLean.Kernel.Relation.AccessPatternLemmas`; `NumLean.Kernel.Scatter.RelationLemmas` (`Rev/PatternRev.lean`) →
+    `NumLean.Kernel.Relation.RelLemmas`;
+  * one docstring (`Fwd/Examples.lean:272`) names `Ops.gemmNew` as the launch of `gemmRegB`: on main that is
+    `Ops.gemmNewByBlocks`; `Ops.gemmNew` is the plain product.
+* **NumLeanOpenCL** (`a00cb86`): the migration guide was written for it; it uses most of its tables.
+  * Identifiers (occurrences): `tensorRingOpsOfKernels` → `tensorRingOpsByLanes` (43), `axpyGrid` → `Layout.grid2`
+    (43), `axpyInts` → `Layout.ints2` (19), `lsize` (21), `rgmap` → `gatherRealMap` (13), `scatterR` →
+    `scatterSet` (10), `scatterAddR` → `scatterXpby` (8), `scatterAddRed` → `scatterAdd` (5), `laxes`, `wctx`,
+    `ssize`, `gmap` → `gatherMap`, `copySliceR` → `copySlice`, `cupdK` → `cupd`, `cscalR` → `cscal`,
+    `axpy_posX`/`axpy_posY`/`axpy_posY_inj`/`axpySelf_disj` → `Layout.Lemmas.posN_ints2_…`, `LazyCached`
+    (now in `Run/Cached.lean`).
+  * **Not a rename**: `Tests/OpenCLTests/KernelGemm.lean` calls the device driver `gemmNew … (tune := …)` and the
+    reference `gemmNewRef`: on main the driver is `Ops.gemmNewByBlocks` and the reference is `Ops.gemmNew` (rename
+    the driver first). `axpyRef`, `mulRef` lose `Ref` (`Ops.axpy`, `Ops.mul`).
+  * Imports: `NumLean.Kernel.Tuning` → `NumLean.Kernel.TuningFiles`, `NumLean.Kernel.DeviceTune` →
+    `NumLean.Kernel.Ops.DeviceTune`, `NumLean.Kernel.Run.Tensor` → `Run.Launch` / `Run.Independent`.
+* **NumLeanPerf** (`e6c2967`): **nothing of its own** (it imports `NumLean.Kernel.Ring.TensorRingOps`, unchanged;
+  its `gemm` hits are its own benchmark names). It moves with NumLeanOpenCL's pin.
+* For every downstream, of this branch: **nothing new.** The notes moved: `ai/notes/host_jit.md` →
+  `docs/design/host-jit.md`, `ai/notes/platform.md` → `docs/design/platform.md`, this note →
+  `docs/migrations/2026-12-jit-platform.md` (a downstream document that cites them updates the path). The instances
+  `TensorKernelOps` of `Float32`/`Float64` moved, with main, from `NumLean.Kernel.Host.Ops.MapMax` to
+  `NumLean.Kernel.Host.MapAuto` (no downstream imports either; `import NumLean` has both).
