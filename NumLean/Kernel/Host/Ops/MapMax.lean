@@ -97,12 +97,27 @@ end NumLean.KernelLang.Host
 
 namespace NumLean.KernelLang.Host
 
+/-- **The floor of the tuning key `map` at `Float64`**, a constant: the table is a literal of the build
+(`Tuning.current`), so the floor is read once, at initialization, and a map compares its size with a value it
+loads (`Host.Jit.mapBImpl`, and `map_code`'s `mapRunFn₁`, which compare with the same constant: the compiler shares
+the comparison). Not inlined: a constant, not a lookup at every call. -/
+@[noinline] def mapFloor64 : Nat := Tuning.current.f64.floor .map
+
+/-- The floor of the tuning key `zip` at `Float64`, a constant (see `mapFloor64`). -/
+@[noinline] def zipFloor64 : Nat := Tuning.current.f64.floor .zip
+
+/-- The floor of the tuning key `map` at `Float32`, a constant (see `mapFloor64`). -/
+@[noinline] def mapFloor32 : Nat := Tuning.current.f32.floor .map
+
+/-- The floor of the tuning key `zip` at `Float32`, a constant (see `mapFloor64`). -/
+@[noinline] def zipFloor32 : Nat := Tuning.current.f32.floor .zip
+
 /-- The construction of the instance `TensorKernelOps (Buffer Float64) Float64`: the maps of the `Buffer` instance,
 `tensorMapMax` with the compiled folds of the library (`mapMaxAuto`), and the certificate of the host scalar
 (`hostScalar64`). -/
 @[instance_reducible] def Internal.tensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 where
-  tensorMap f k params hk := Jit.mapB hostScalar64 (Tuning.current.f64.floor .map) f k params hk
-  tensorZip f k params hk := Jit.zipB hostScalar64 (Tuning.current.f64.floor .zip) f k params hk
+  tensorMap f k params hk := Jit.mapB hostScalar64 mapFloor64 f k params hk
+  tensorZip f k params hk := Jit.zipB hostScalar64 zipFloor64 f k params hk
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar64) (R := Float64))
     (HasFamilyCode.family (fam := maxNeg64) (R := Float64)) (Tuning.current.f64.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
@@ -110,8 +125,8 @@ namespace NumLean.KernelLang.Host
 
 /-- The construction of the instance `TensorKernelOps (Buffer Float32) Float32`. -/
 @[instance_reducible] def Internal.tensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 where
-  tensorMap f k params hk := Jit.mapB hostScalar32 (Tuning.current.f32.floor .map) f k params hk
-  tensorZip f k params hk := Jit.zipB hostScalar32 (Tuning.current.f32.floor .zip) f k params hk
+  tensorMap f k params hk := Jit.mapB hostScalar32 mapFloor32 f k params hk
+  tensorZip f k params hk := Jit.zipB hostScalar32 zipFloor32 f k params hk
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar32) (R := Float32))
     (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f

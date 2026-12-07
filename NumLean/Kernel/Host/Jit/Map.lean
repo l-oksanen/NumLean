@@ -22,7 +22,9 @@ launch is taken only when `kernelServed` says that the prepared kernel it launch
 before the JIT, never the interpreter (which stops a launch above `semanticsSmall` entries). The two branches are
 equal (`Lemmas.mapJit_eq`, `zipJit_eq`), so the answer of `kernelServed` changes no value. It is asked once per
 kernel object (the resolution, and its failure, are kept in the cell of the prepared kernel); the caller's path
-has only calls and one copy of the loop (`mapTakesJit`, `mapJit` are not inlined: `Tests/IR/TensorKernelIR.lean`).
+has the comparison with the floor inline (the floor a constant, `mapFloor64` …), then, from the floor on, calls
+(`mapServed`, `mapJit`, and the loop out of line `mapLoopFar` when the JIT has no body: not inlined): below the
+floor the loop and one comparison, nothing of the JIT built or called (`Tests/IR/TensorKernelIR.lean`).
 -/
 
 @[expose] public section
@@ -65,19 +67,28 @@ theorem Lemmas.mapJit_eq {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps 
   rw [Ops.Lemmas.toVector_map k params f hk xs xmap hx]
   exact Tensor.Lemmas.toVector_ofVector _
 
-/-- Whether `mapBImpl` launches the JIT: from `floor` entries on, when the JIT has the body of the kernel. One call
-that is not inlined, so that the caller has one copy of the loop of `f` (a condition `a && b` in the caller makes
-the compiler copy the branch of the loop). -/
-@[noinline] def mapTakesJit (hs : HostScalar K (Buffer K)) (floor : Nat) {nparam : Nat} (k : MapExpr K 1 nparam)
+/-- NumLean's loop of `f` out of line (specialized on `f` at the call site, not inlined): the map from the floor on
+when the JIT has no body, so that the call site has one copy of the loop, the one below the floor. -/
+@[noinline, specialize] def mapLoopFar (f : K → K) {r : Rank} {n : Nat} {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective) : Tensor K (Fin n) :=
+  Buffer.tensorMap f xs xmap hx
+
+/-- Whether the JIT has the body of the kernel that `mapJit` launches (`kernelServed` of `mapKernelOf`). Not
+inlined: asked by `mapBImpl` from `floor` entries on only, so that nothing of the JIT is on the path of a small map. -/
+@[noinline] def mapServed (hs : HostScalar K (Buffer K)) {nparam : Nat} (k : MapExpr K 1 nparam)
     {r : Rank} {n : Nat} {shape : Shape r} (xmap : Layout shape h(n)) : Bool :=
-  !(shape.numel < floor) && kernelServed hs (mapKernelOf k xmap)
+  kernelServed hs (mapKernelOf k xmap)
 
 /-- The compiled code of `mapB`: the loop below `floor` entries; from `floor` on the kernel of the tree by the JIT
-when the JIT has its body, else the loop. -/
+when the JIT has its body, else the loop. **Below the floor a map costs the loop and one comparison**: the test
+`shape.numel < floor` is inline and first, and the tree, the parameters and every call of the JIT (`mapServed`,
+`mapJit`) are in the other branch only (`Tests/IR/TensorKernelIR.lean`). After `map_code`'s own test of the same
+floor (`mapRunFn₁`), the compiler shares the lookup and knows the answer, so that branch is the loop alone. -/
 @[inline] def mapBImpl {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (hs : HostScalar K (Buffer K)) (floor : Nat) {nparam : Nat} (f : K → K) (k : MapExpr K 1 nparam)
     (params : Fin nparam → K) (_hk : IsMap₁ k params f) {r : Rank} {n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective) : Tensor K (Fin n) :=
-  if mapTakesJit hs floor k xmap then mapJit hs k params xs xmap hx else Buffer.tensorMap f xs xmap hx
+  if shape.numel < floor then Buffer.tensorMap f xs xmap hx
+  else if mapServed hs k xmap then mapJit hs k params xs xmap hx
+  else mapLoopFar f xs xmap hx
 
 /-- **The zip of a host scalar**: logically NumLean's loop `Buffer.tensorZip f`; its compiled code is `zipBImpl`. -/
 def zipB {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (_hs : HostScalar K (Buffer K)) (_floor : Nat) {nparam : Nat} (f : K → K → K) (_k : MapExpr K 2 nparam)
@@ -111,24 +122,32 @@ theorem Lemmas.zipJit_eq {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps 
   rw [Ops.Lemmas.toVector_zip k params f hk xs xmap hx ys ymap]
   exact Tensor.Lemmas.toVector_ofVector _
 
-/-- Whether `zipBImpl` launches the JIT, as `mapTakesJit`. -/
-@[noinline] def zipTakesJit (hs : HostScalar K (Buffer K)) (floor : Nat) {nparam : Nat} (k : MapExpr K 2 nparam)
+/-- NumLean's loop of `f` out of line, as `mapLoopFar`. -/
+@[noinline, specialize] def zipLoopFar (f : K → K → K) {r : Rank} {m n : Nat} {shape : Shape r} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+    (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
+  Buffer.tensorZip f xs xmap hx ys ymap
+
+/-- Whether the JIT has the body of the kernel that `zipJit` launches, as `mapServed`. -/
+@[noinline] def zipServed (hs : HostScalar K (Buffer K)) {nparam : Nat} (k : MapExpr K 2 nparam)
     {r : Rank} {m n : Nat} {shape : Shape r} (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Bool :=
-  !(shape.numel < floor) && kernelServed hs (zipKernelOf k xmap ymap)
+  kernelServed hs (zipKernelOf k xmap ymap)
 
 /-- The compiled code of `zipB`: the loop below `floor` entries; from `floor` on the kernel of the tree by the JIT
-when the JIT has its body, else the loop. -/
+when the JIT has its body, else the loop. Below the floor the loop and one comparison, as `mapBImpl`. -/
 @[inline] def zipBImpl {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (hs : HostScalar K (Buffer K)) (floor : Nat) {nparam : Nat} (f : K → K → K) (k : MapExpr K 2 nparam)
     (params : Fin nparam → K) (_hk : IsMap₂ k params f) {r : Rank} {m n : Nat} {shape : Shape r}
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
-  if zipTakesJit hs floor k xmap ymap then zipJit hs k params xs xmap hx ys ymap
-  else Buffer.tensorZip f xs xmap hx ys ymap
+  if shape.numel < floor then Buffer.tensorZip f xs xmap hx ys ymap
+  else if zipServed hs k xmap ymap then zipJit hs k params xs xmap hx ys ymap
+  else zipLoopFar f xs xmap hx ys ymap
 
 /-- **The compiled map of a host scalar is its map** (`@[csimp]`): both are `Vector.tensorMap f`. -/
 @[csimp] theorem Lemmas.mapB_eq_impl : @mapB = @mapBImpl := by
   funext K nb _ _ _ _ Rt _ hs floor nparam f k params hk r n shape xs xmap hx
   unfold mapB mapBImpl
+  split
+  · rfl
   split
   · exact Lemmas.mapJit_eq hs f k params hk xs xmap hx
   · rfl
@@ -137,6 +156,8 @@ when the JIT has its body, else the loop. -/
 @[csimp] theorem Lemmas.zipB_eq_impl : @zipB = @zipBImpl := by
   funext K nb _ _ _ _ Rt _ hs floor nparam f k params hk r m n shape xs xmap hx ys ymap
   unfold zipB zipBImpl
+  split
+  · rfl
   split
   · exact Lemmas.zipJit_eq hs f k params hk xs xmap hx ys ymap
   · rfl

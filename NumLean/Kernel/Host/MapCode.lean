@@ -65,14 +65,14 @@ memory-bound end point of the schedule `axpy fast` of the build and the threads 
 otherwise. -/
 @[inline] instance instMapCode₁Float64 {nparam : Nat} (t : MapExpr Float64 1 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₁ (Buffer Float64) t :=
-  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f64.floor .map) f params hk xs xmap hx
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family mapFloor64 f params hk xs xmap hx
       elemTeam64,
     fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
 
 /-- **The run of the map of a tree at `Float32`**. -/
 @[inline] instance instMapCode₁Float32 {nparam : Nat} (t : MapExpr Float32 1 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₁ (Buffer Float32) t :=
-  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family (Tuning.current.f32.floor .map) f params hk xs xmap hx
+  ⟨some ⟨fun f params hk _ _ _ xs xmap hx => mapRunFn₁ t h.family mapFloor32 f params hk xs xmap hx
       elemTeam32,
     fun f params hk _ _ _ xs xmap hx => Lemmas.toVector_mapRunFn₁ t _ _ f params hk xs xmap hx⟩⟩
 
@@ -80,14 +80,14 @@ otherwise. -/
 @[inline] instance instMapCode₂Float64 {nparam : Nat} (t : MapExpr Float64 2 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float64] : MapCode₂ (Buffer Float64) t :=
   ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
-      mapRunFn₂ t h.family (Tuning.current.f64.floor .zip) f params hk xs xmap hx ys ymap elemTeam64,
+      mapRunFn₂ t h.family zipFloor64 f params hk xs xmap hx ys ymap elemTeam64,
     fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
 
 /-- **The run of the zip of a tree at `Float32`**. -/
 @[inline] instance instMapCode₂Float32 {nparam : Nat} (t : MapExpr Float32 2 nparam)
     [h : HasFamilyCode (MapExpr.mapFam t) Float32] : MapCode₂ (Buffer Float32) t :=
   ⟨some ⟨fun f params hk _ _ _ _ xs xmap hx ys ymap =>
-      mapRunFn₂ t h.family (Tuning.current.f32.floor .zip) f params hk xs xmap hx ys ymap elemTeam32,
+      mapRunFn₂ t h.family zipFloor32 f params hk xs xmap hx ys ymap elemTeam32,
     fun f params hk _ _ _ _ xs xmap hx ys ymap => Lemmas.toVector_mapRunFn₂ t _ _ f params hk xs xmap hx ys ymap⟩⟩
 
 

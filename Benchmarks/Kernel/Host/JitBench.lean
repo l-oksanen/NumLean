@@ -311,6 +311,56 @@ def firstLaunches : IO Unit := do
   finally
     IO.FS.removeDirAll dir
 
+/-! ### Small maps: the fixed cost of a call (`small`)
+
+`Float64` at `n = 4` and `16`, below the floor of the tuning keys `map` and `zip`: a map whose tree has a parameter
+of the call (`v * 0.5 + m`, its parameters a closure, the shape of the map of `Tensor.softmax`) through the instance
+(`MapCode.none`: generic code, `Tensor.softmax`) and with the code of `map_code`; the same for a zip; `Tensor.softmax`
+itself; and `Buffer.tensorMap`, `Buffer.tensorZip` called directly: the code of `main` below the floor, where the
+instance was the loop. One thread; the best of many loops of calls. -/
+
+/-- A map with a parameter through the instance. -/
+@[noinline] def smallMapNone (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
+  x.map (fun v => v * 0.5 + m) (c := MapCode₁.none _)
+
+/-- The map with the code of `map_code`. -/
+@[noinline] def smallMapCode (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
+  x.map fun v => v * 0.5 + m
+
+/-- The map by the loop alone (`main` below the floor). -/
+@[noinline] def smallMapLoop (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
+  Buffer.tensorMap (fun v => v * 0.5 + m) x (Layout.id h(n)) (Layout.Lemmas.injective_id h(n))
+
+/-- A zip with a parameter through the instance. -/
+@[noinline] def smallZipNone (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
+  x.zipWith (fun a b => a * 0.5 + b * m) y (c := MapCode₂.none _)
+
+/-- The zip with the code of `map_code`. -/
+@[noinline] def smallZipCode (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
+  x.zipWith (fun a b => a * 0.5 + b * m) y
+
+/-- The zip by the loop alone (`main` below the floor). -/
+@[noinline] def smallZipLoop (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
+  Buffer.tensorZip (fun a b => a * 0.5 + b * m) x (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)) y
+    (Layout.id h(n))
+
+/-- `Tensor.softmax` at `Float64`. -/
+@[noinline] def smallSoftmax {n : Nat} (x : Float^[n + 1]) : Float^[n + 1] := x.softmax
+
+/-- The rows of `small` at `n + 1` entries: one line per row, `small <row> <n> <ns>`. -/
+def smallRows (reps n : Nat) : IO Unit := do
+  let m ← pure (0.25 : Float)
+  let x : Float^[n + 1] := mk id (n + 1) 1
+  let y : Float^[n + 1] := mk id (n + 1) 2
+  let row (nm : String) (t : Float) : IO Unit := IO.println s!"small {nm} {n + 1} {t}"
+  row "map-instance" (← timeMap reps x (smallMapNone m))
+  row "map-code" (← timeMap reps x (smallMapCode m))
+  row "map-loop" (← timeMap reps x (smallMapLoop m))
+  row "zip-instance" (← timeMap reps x (smallZipNone m y))
+  row "zip-code" (← timeMap reps x (smallZipCode m y))
+  row "zip-loop" (← timeMap reps x (smallZipLoop m y))
+  row "softmax" (← timeMap reps x smallSoftmax)
+
 end NumLean.Benchmarks.Host.JitBench
 
 open NumLean.Benchmarks.Host.JitBench in
@@ -321,6 +371,10 @@ def main (args : List String) : IO Unit := do
   let mode := args.head?.getD ""
   let reps := ((if mode == "run" || mode == "reduce" || mode == "parts" || mode == "model" then args.tail.head? else args.head?).bind
     String.toNat?).getD 5
+  if mode == "small" then
+    let reps := (args.tail.head?.bind String.toNat?).getD 15
+    for n in [3, 15] do smallRows reps n
+    return
   if mode == "run" then
     IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
     runRows 1 1
