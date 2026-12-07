@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 import NumLean
 
 /-! `Complex64` GEMV/GEMM on `Tensor Complex64 (Fin _)` (storage `Buffer Complex64`): the generic

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Benchmark of the kernels that read or write through a table of indices against plain C loops, with the table or
 # the keys in 32-bit and in 64-bit words (`indirectBenchmark`, Benchmarks/IndirectBenchmark.lean), `n = 2^20`:
 #   gather_u32, gather_u64            `Tensor.gather` through a `LookupMap` of 32-bit words and of 64-bit
@@ -34,7 +36,7 @@ cd "$(dirname "$0")/.."
 
 case "${1:-}" in
   -h|--help)
-    sed -n '2,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
+    sed -n '4,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
     exit 0 ;;
 esac
 

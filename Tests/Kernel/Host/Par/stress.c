@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* The pool of `c/numlean_par.c` under load, for ThreadSanitizer and for the bits: 8 caller threads (as Lean tasks
    call) launch, concurrently and repeatedly, with teams 2, 7, 32, 4 and the symbolic words (`cores`, `l3`, `all`,
    `2 x l3`):

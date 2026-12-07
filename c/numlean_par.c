@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* NumLean's fork-join pool for the compiled host kernels: see `c/numlean_par.h` for the interface and
    `NumLean/Kernel/Host/Extern/Par.lean` for what is trusted of it.
 

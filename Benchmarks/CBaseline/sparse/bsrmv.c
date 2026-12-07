@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `sparseBenchmark --lines --blocks` (Benchmarks/SparseBenchmark.lean): the products of a block
    sparse row (BSR) matrix with 3 x 3 blocks with a dense vector, plain loops.
 

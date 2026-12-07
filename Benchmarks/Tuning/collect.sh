@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The tuning data of one machine: runs the host tuner and the performance table of the host tensor algebra with
 # the default tables, with the tuned tables and against OpenBLAS, and writes everything into
 # `Benchmarks/Tuning/machines/<cpu>/` (`Benchmarks/Tuning/README.md` says what the files are and how to send them).

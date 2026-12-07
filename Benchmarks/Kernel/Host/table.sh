@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The performance table of the host tensor algebra: builds the Lean program (`TableBench.lean`) and the OpenBLAS
 # program (`TableOpenBLAS.c`), runs both pinned to one core, and writes the markdown tables into the generated
 # section of `docs/performance/host.md` (`table.py`).

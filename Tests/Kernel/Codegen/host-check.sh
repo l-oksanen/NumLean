@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The compiled check of the host dialect of the kernel code generator: prints the kernels of
 # Tests/Kernel/Codegen/HostCheck.lean as GNU C, compiles them with `cc` and `clang` (those that exist; also with
 # the address and undefined-behaviour sanitizers when they work), runs them and compares the output bit for bit

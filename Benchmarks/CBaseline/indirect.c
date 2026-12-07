@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `indirectBenchmark --lines` (Benchmarks/IndirectBenchmark.lean): the kernels that read or write
    through a table of indices, plain loops.
 

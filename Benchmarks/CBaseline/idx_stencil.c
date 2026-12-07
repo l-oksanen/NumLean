@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `idxStencilBenchmark --lines` (Benchmarks/IdxStencilBenchmark.lean).
 
    usage: idx_stencil [--lines] [trials [seed]]   (defaults 7, 1, as on the Lean side)

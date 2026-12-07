@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Self-test of scripts/codegen_check.py on the hand-written fixture loops.c (not compiled, not part of
 # `lake build`). Exits 0 only if: the good spec passes; the bad spec exits 1 and names `bad_loop` with
 # the line of its `lean_alloc_ctor`, `bad_call` and `cold_alloc2`; a group matching nothing exits 1;

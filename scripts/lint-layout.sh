@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Report on the layout of NumLean (tiers, file sizes, long proofs), and generator of `docs/STRUCTURE.md`.
 # It always exits 0 (except on a usage error, exit 2); it is not part of the build.
 #

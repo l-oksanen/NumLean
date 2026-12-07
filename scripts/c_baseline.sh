@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Pinned, load-gated comparison of a Lean executable with a C baseline, kernel by kernel.
 # Generalized from Benchmarks/fmaBenchmark.sh.
 #
@@ -53,7 +55,7 @@ tmp=""
 trap '[ -n "$tmp" ] && rm -rf "$tmp"' EXIT
 
 die() { echo "c_baseline: $*" >&2; exit 2; }
-usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0" >&2; exit 2; }
+usage() { sed -n '4,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
   case $1 in

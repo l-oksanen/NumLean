@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* OpenBLAS on the sizes and layouts of `Benchmarks/Kernel/Host/TableBench.lean`, one thread: the column `openblas` of
    the performance table of the host tensor algebra (`docs/performance/host.md`).
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 """The summaries of the tuning data of `Benchmarks/Tuning/machines/` (`Benchmarks/Tuning/README.md`).
 
   python3 -I Benchmarks/Tuning/compare.py summary DIR     # one machine: markdown on stdout (collect.sh writes summary.md)

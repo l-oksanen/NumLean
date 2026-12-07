@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `smallTensorP2PBenchmark --lines` (Benchmarks/SmallTensor/P2P.lean).
 
    usage: small_tensor_p2p [--lines] [trials [n [reps [seed]]]]

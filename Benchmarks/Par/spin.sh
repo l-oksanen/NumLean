@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The spin time of the pool's idle workers: `Benchmarks/Par/spin.c` built once per setting, fixed spins
 # (`NUMLEAN_PAR_SPIN_FIXED`) and the adaptive rule of the pool with three caps (200 us is the default).
 # Usage: Benchmarks/Par/spin.sh [out-file]   (run from the root of the repository, on an idle machine)

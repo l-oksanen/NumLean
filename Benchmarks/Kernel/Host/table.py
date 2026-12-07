@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 """The markdown tables of the performance table of the host tensor algebra.
 
 Reads the lines `op layout prec n impl ns` of `Benchmarks/Kernel/Host/TableBench.lean` and `TableOpenBLAS.c` (the last

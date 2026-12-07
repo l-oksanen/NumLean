@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Benchmarks of the sparse kernels against C loops, one per argument:
 #   spmv    the products of a CSR matrix with a dense vector against a C CSR loop: `A *ᵥ x` (row kernel)
 #           and `x *ᵥ A` (scatter kernel) of a `CsrMatrix Float64`, on the 5-point Laplacian of a
@@ -44,7 +46,7 @@ cd "$(dirname "$0")/.."
 
 case "${1:-}" in
   -h|--help)
-    sed -n '2,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
+    sed -n '4,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
     exit 0 ;;
   spmv)   flags='--lines' ;;
   bsrmv)  flags='--lines --blocks' ;;

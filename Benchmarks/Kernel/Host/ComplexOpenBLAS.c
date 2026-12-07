@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* OpenBLAS on the complex operations and sizes of `Benchmarks/Kernel/Host/ComplexBench.lean`: vectors of
    `n = 4, 64, 1000, 10^5, 10^7` entries (`caxpy`/`zaxpy`, `cdotc`/`zdotc`, `cscal`/`zscal`; BLAS has no complex
    sum and no entry-wise product), `n x n` row-major matrices for `n = 16, 64, 288, 1000` (`cgemv`/`zgemv`,

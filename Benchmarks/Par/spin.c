@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* The spin time of the pool's idle workers (`NUMLEAN_PAR_SPIN_NS`, `NUMLEAN_PAR_SPIN_FIXED` of
    `c/numlean_par.c`): what a launch costs after a gap of serial work of the caller, and the CPU time the workers
    burn meanwhile.
