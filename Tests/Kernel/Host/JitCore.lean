@@ -308,25 +308,54 @@ def caseExterns : IO Unit := do
   unless (← Host.Jit.testOf 0) == 0 do throw <| IO.userError "jit externs: testOf"
   IO.println "jit externs: every extern answered"
 
+/-- A cell of `updN .axpy 1` whose bodies `caseCollision` sets by hand. -/
+def collisionP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "collision"
+
+/-- Puts the body `b` (and its C test) into the slot of the precision `p` of `collisionP`. -/
+unsafe def setCollisionBody (p : Prec) (b : USize) : IO Unit := do
+  let t ← Host.Jit.testOf b
+  if t != 0 then collisionP.cellOf.set (Host.Jit.precSlot p + 2) t
+  collisionP.cellOf.set (Host.Jit.precSlot p) b
+
 /-- **Two texts of one key** (a collision of the hash, forced: `resolveKeyed` with one key for both): each gets the
-body of its own library. The text `A` is resolved (compiled into `D.so` and loaded), then the text `B` under the
-same key: the table finds no body for `B` (the texts differ), the library `D.so` on disk is `A`'s (refused), `B`
-is compiled. Before the fix of review 2 the second `dlopen` of `D.so` gave the library already loaded, `A`'s, and
-`B`'s launches ran `A`'s body. Then each is resolved again (the table), and the bodies stay apart. -/
+body of its own library, and that body computes its own kernel. The texts are those of `updN .axpy 1` at `Float64`
+(`A`) and at `Float32` (`B`). `A` is resolved (compiled into `D.so` and loaded), then `B` under the same key: the
+table finds no body for `B` (the texts differ), the library `D.so` on disk is `A`'s (refused), `B` is compiled.
+Before the fix of review 2 the second `dlopen` of `D.so` gave the library already loaded, `A`'s, and `B`'s launches
+ran `A`'s body. Then each is resolved again (the table), and the bodies stay apart. Then each body runs a launch
+(put into a cell by hand): `A`'s gives the bits of the precompiled launch at `Float64`, `B`'s those at `Float32`
+(`A`'s body on `Float32` data would read them as doubles). -/
 def caseCollision : IO Unit := do
   let key := "collision " ++ toString (← IO.monoNanosNow)
-  let ta := Host.Jit.text (axpyKernel 1) .f64
-  let tb := Host.Jit.text (axpyKernel 2) .f64
+  let ta := Host.Jit.text updN.axpy.m1.kernel .f64
+  let tb := Host.Jit.text updN.axpy.m1.kernel .f32
   unless ta != tb do throw <| IO.userError "jit collision: the two texts are equal"
   let ba ← unsafe Host.Jit.resolveKeyed "A" .f64 "" ta key
-  let bb ← unsafe Host.Jit.resolveKeyed "B" .f64 "" tb key
+  let bb ← unsafe Host.Jit.resolveKeyed "B" .f32 "" tb key
   let ba' ← unsafe Host.Jit.resolveKeyed "A" .f64 "" ta key
-  let bb' ← unsafe Host.Jit.resolveKeyed "B" .f64 "" tb key
+  let bb' ← unsafe Host.Jit.resolveKeyed "B" .f32 "" tb key
   IO.println s!"jit collision: A {ba}, B {bb}, A again {ba'}, B again {bb'}"
   unless ba != 0 && bb != 0 do throw <| IO.userError "jit collision: no body"
   unless ba != bb do throw <| IO.userError "jit collision: the text B runs the body of the text A"
   unless ba' == ba do throw <| IO.userError "jit collision: A resolved again is another body"
   unless bb' != ba do throw <| IO.userError "jit collision: B resolved again runs the body of A"
+  -- each body runs its own kernel
+  (unsafe setCollisionBody .f64 ba : IO Unit)
+  (unsafe setCollisionBody .f32 bb : IO Unit)
+  let n := 1000
+  let x : Float^[n] := vecF 3
+  let y : Float^[n] := vecF 4
+  let x32 : Float32^[n] := vecF32 3
+  let y32 : Float32^[n] := vecF32 4
+  let pa : Float × Int × Int × Int × Int × Unit := (0.75, 0, 1, 0, 1, ())
+  let pb : Float32 × Int × Int × Int × Int × Unit := (0.75, 0, 1, 0, 1, ())
+  same "collision: the body of A" (bits64 (collisionP.runAt hostScalar64 pa
+      (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] 0 y))
+    (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
+  same "collision: the body of B" (bits32 (collisionP.runAt hostScalar32 pb
+      (AnyBuf.ofTensor y32, (AnyBuf.ofTensor x32, ())) [n] 0 y32))
+    (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
+  IO.println "jit collision: each body computes its own kernel"
   -- the cache directory that the JIT made is private (`0700`), whatever the umask (`0002` here makes the group
   -- writable): `runCase` made the directory above it private
   let some d ← Host.Jit.sharedCacheDir | throw <| IO.userError "jit collision: no cache directory"
@@ -343,27 +372,48 @@ def caseOff : IO Unit := do
   IO.println s!"jit off: compiled {c}, loaded {l}"
   unless c + l == 0 do throw <| IO.userError "jit off: something was compiled"
 
+/-- **The notice of a cache refused**: several texts resolved (each a miss of the table, so each asks `cacheDir`);
+the parent counts the lines on standard error. -/
+def caseNotice : IO Unit := do
+  for (k, p) in [(axpyKernel 1, Prec.f64), (axpyKernel 1, .f32), (axpyKernel 2, .f64)] do
+    let txt := Host.Jit.text k p
+    let b ← unsafe Host.Jit.resolve "notice" p "" txt
+    unless b != 0 || (← Host.Jit.mode) == .off do throw <| IO.userError "jit notice: no body"
+  IO.println "jit notice: three texts resolved"
+
 /-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
 def child (c : String) : IO Unit :=
   match c with
   | "first" => do caseExterns; caseCollision; caseConcurrent; caseBits; caseMemo
   | "second" => caseBits
   | "off" => caseOff
+  | "notice" => caseNotice
   | _ => throw <| IO.userError s!"jit: no case {c}"
 
-/-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its output. -/
-def runCase (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[]) : IO String := do
+/-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its standard output
+and its standard error. `dir` is made private (`0700`, whatever the umask), as `~/.cache` is (else the JIT would not
+share it between processes, `Host.Jit.cacheDir`), or writable by the group when `groupWrites`. -/
+def runCaseErr (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[])
+    (groupWrites : Bool := false) : IO (String × String) := do
   let app ← IO.appPath
-  -- the directory of the cache, private (`0700`, whatever the umask), as `~/.cache` is: else the JIT would not share
-  -- it between processes (`Host.Jit.cacheDir`)
   IO.FS.createDirAll dir
-  IO.setAccessRights dir Host.Jit.ownerOnly
+  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+  IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
   let env := #[("NUMLEAN_TEST_JIT_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString)] ++ env
   let out ← IO.Process.output { cmd := app.toString, env := env }
   IO.eprint out.stderr
   unless out.exitCode == 0 do throw <| IO.userError s!"jit: the case {c} exited with {out.exitCode}:\n{out.stdout}"
   IO.print out.stdout
-  pure out.stdout
+  pure (out.stdout, out.stderr)
+
+/-- `runCaseErr` with a private `dir`; the standard output. -/
+def runCase (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[]) : IO String :=
+  return (← runCaseErr c dir env).1
+
+/-- The number of lines of `err` that report a cache refused (`Host.Jit.cacheDir`). -/
+def noticesIn (err : String) : Nat :=
+  (err.splitOn "\n").filter (fun l => (l.splitOn "compiled kernels are not kept between processes").length > 1)
+    |>.length
 
 /-- The numbers `compiled c, loaded l` in the output of a case. -/
 def countsIn (out : String) : Nat × Nat :=
@@ -385,6 +435,15 @@ def run : IO Unit := do
     unless c2 == 0 && l2 == 8 do
       throw <| IO.userError s!"jit: the second process compiled {c2} and loaded {l2}, expected 0 and 8"
     discard <| runCase "off" (base / "c") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_ALLOW_SEMANTICS", some "1")]
+    -- the cache refused (a group-writable `XDG_CACHE_HOME`): one line, for three resolutions; a private one: none
+    let (_, e1) ← runCaseErr "notice" (base / "g") (groupWrites := true)
+    unless noticesIn e1 == 1 && (e1.splitOn (toString (base / "g" / "numlean" / "jit"))).length > 1 do
+      throw <| IO.userError s!"jit notice: {noticesIn e1} notices of the cache refused, expected 1 naming it"
+    let (_, e2) ← runCaseErr "notice" (base / "p")
+    unless noticesIn e2 == 0 do throw <| IO.userError "jit notice: a notice with a private cache"
+    let (_, e3) ← runCaseErr "notice" (base / "o") #[("NUMLEAN_JIT", some "off")] (groupWrites := true)
+    unless noticesIn e3 == 0 do throw <| IO.userError "jit notice: a notice with NUMLEAN_JIT=off"
+    IO.println "jit notice: once with a refused cache, never with a private one or NUMLEAN_JIT=off"
     IO.println "jit: done"
   finally
     IO.FS.removeDirAll base
