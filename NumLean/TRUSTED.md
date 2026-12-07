@@ -19,7 +19,9 @@ of what is trusted shows as a change of that file.
   `Host.Compiled.trustedCall`.
 * **Read:** the docstring of `Host.Compiled.trustedCall` (`NumLean/Kernel/Host/Compiled.lean`): the seven clauses
   of the assumption and who gives each. `Host.Cert` (same file): why a `Host.Compiled` cannot be made in safe Lean,
-  and what is believed of the certificates (`#check_host_certificates`, `Host.Attr.foreignCertificates`).
+  and what is believed of the certificates (`#check_host_certificates`, `Host.Attr.foreignCertificates`); it is
+  indexed by the `ROps` of the scalar, and `@[kernel_extern]` issues it only where the instances at the scalar are
+  NumLean's (`Host.Attr.hostInstancesOK`).
   `@[kernel_extern]` (`NumLean/Kernel/Host/Extern/Attr.lean`): the kernels it refuses (`Host.Attr.runtimeHazards`),
   and its helper `evalAs`, which runs in the elaborator only. `Dialect.hostGuards`
   (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses. `IntStore`, `DevInts`
@@ -38,26 +40,40 @@ of what is trusted shows as a change of that file.
 ## The host JIT
 
 * **Trusted:** the assumption of the compiled kernels above, read by the C text: code compiled from the text of a
-  kernel (`Kernel/Host/Jit/Text.lean`) at run time, found by the hash of that text in the table of the process or in
-  the cache on disk, computes every kernel with that text; a value of `Float32`/`Float64` and its `Buffer` are what
-  the C of that precision reads (the certificates `hostCert32`, `hostCert64`, the only values of
-  `HostScalar.Seal`); the C of `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the check of
-  a library and its text at load, the uniform call with the C test of the launch).
-* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `kernelServed`, `memoFor`, `siteMemo`
-  (`NumLean/Kernel/Host/Jit/Launch.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`
+  kernel (`Kernel/Host/Jit/Text.lean`) at run time, found by that text (the table of the process and the cache on
+  disk are keyed by its hash, and both compare the text itself) computes every kernel with that text; a value of
+  `Float32`/`Float64` and its `Buffer` are what the C of that precision reads, **and the operations and the storage
+  the logic computes with are NumLean's** (`ROps`, `ArrayType (Buffer R) R`, `HasDefaultFlatRepr`: the C computes
+  IEEE arithmetic on the bytes). The certificates `hostCert32`, `hostCert64` are the only values of
+  `HostScalar.Seal R Rs p ops arr flat`, and that type is indexed by these instances: a model whose instances are
+  not definitionally NumLean's cannot carry them (`Tests/Kernel/Host/JitAttacks.lean`). The C of
+  `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the check of a library and its text at
+  load, the uniform call with the C test of the launch). A prepared kernel holds the cell of its own kernel
+  (`Prepared.cell_eq`); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
+  `Jit.resolve`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
+* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `kernelServed`,
+  `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
+  `dirPrivate`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `ai/notes/host_jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
   and no logical definition mentions the certificate.
-* **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`. A library in the
-  cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler is.
+* **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A
+  library in the cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler
+  is. The shared cache is used only when it and every directory above it are the user's or root's and not writable
+  by others (the user's private group and a sticky directory excepted, `dirPrivate`); else (no `HOME`, a directory
+  of another user) a private directory of the process (`cacheDir`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of
+  the environment, as the C compiler of the package is. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as
+  the code of the package itself (`moreLeancArgs`).
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; tasks on one key; the bits against the precompiled
   launches; the C test against `Plan.test`; a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
-  of the certificate), `JitAttacks.lean` (the certificate cannot be made or reused at another scalar, storage or
-  precision; one from `Classical.choice` is noncomputable; the attribute's errors; the linter; `#check_jit_keys`).
+  of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
+  scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses
+  such instances; the unsafe externs; at run time such a model gets the logical value on every path; the
+  attribute's errors; the linter), `JitOff.lean` (no compiler: the loop, not the interpreter).
 
 ## The pool of threads of the compiled kernels
 

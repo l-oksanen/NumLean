@@ -13,12 +13,19 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   (`avx512f`, `avx2,fma` or the default, chosen by the CPU, same bits) and of the compiler. The trusted assumption
   is the one of `@[kernel_extern]` read by the text: "the C compiled from `Kernel.toHostC k` computes `k`", so code
   compiled from a text serves every kernel with that text.
-* **A launch resolves its key** (`Jit/System.lean`, `c/numlean_jit.c`): the table of the process (filled at
-  initialisation by `@[kernel_extern]` and `@[jit_precompile …]`, a lock per key), then the cache on disk
-  (`$XDG_CACHE_HOME/numlean/jit`, else `~/.cache/numlean/jit`; a file lock per key between processes; the library
-  and its text checked at load), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
-  `-O2 -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is prepared once
-  (`Host.Jit.memoFor`: by address, then by structure), its cell (the loaded body) a function of the kernel.
+* **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
+  (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
+  holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
+  else `~/.cache/numlean/jit`, used only when it and the directories above it are private to the user, `dirPrivate`;
+  else a directory of the process; a file lock per key between processes; the library and its text checked at
+  load), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`;
+  `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
+  prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of
+  the kernel.
+* **`-mfma` at every target**, the default one included: the code needs a CPU with FMA (x86-64 since Haswell);
+  without it a JIT kernel stops with SIGILL rather than falling back. This is the policy of the package itself (its
+  `moreLeancArgs` have `-mfma`, so NumLean's own compiled code needs FMA too); a fallback would need a target
+  without `-mfma` and a check of the CPU (`cpuSupports "fma"`) before it, and `fma` then the C library's.
 * **The launch** is uniform (`Prepared.launch`): the arguments into one context, the C test of the launch (printed
   with the kernel, `Jit/Test.lean`; the same test as `Plan.test`, which `JitCore` checks on 1864 launches), the body.
   A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
@@ -32,7 +39,7 @@ Where generic code meets it:
 
 | launch | at a generic scalar | at `Float32`/`Float64` |
 |---|---|---|
-| `Tensor.ofFnK` | the typed site of `compile_ofFn` (`@[kernel_extern (jit := …)]`, literal keys, `#check_jit_keys`) under `implemented_by` | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
+| `Tensor.ofFnK` | the typed site of `compile_ofFn` (`@[kernel_extern (jit := …)]`, a `Prepared` of its kernel) under `implemented_by` | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
 | `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `TensorKernelOps.hostScalar` is `some` |
 | `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
 | `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
@@ -56,7 +63,7 @@ inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users
 | `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
 | `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
 | `Tensor.ofFnK` in generic code with `@[jit_precompile …]`, at an annotated scalar | its precompiled body | (no generic sites) |
-| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the launch of the semantics: the interpreter up to `semanticsSmall` (65536) entries, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` | the interpreter likewise (the default `KernelOps`) |
+| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | **a stop at every size** unless `NUMLEAN_ALLOW_SEMANTICS=1` (the typed site's launch without a body is the stop of the precompiled launches, `Host.semantics`, with the reason of a plan that has no member; found after the review, not fixed: see `jit_platform_merge.md`) | the interpreter up to `semanticsSmall` work items (the default `KernelOps`) |
 | `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
 | the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
 
@@ -64,8 +71,9 @@ inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users
 compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
 `noBody`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
 kernel without code. Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
-`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, time of the
-loop's order, nothing compiled).
+`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, after a call
+not timed the least of three timings below half the interpreter's, measured in the same process, nothing
+compiled).
 
 **A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
 What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
@@ -77,11 +85,17 @@ where it meets the interpreter is the one `main` had too: a launch through `Kern
 
 The compiled code must know that the scalar is a C `float`/`double` and its storage the array the C reads. That
 fact travels in a dictionary generic code already has: the field `hostScalar : Option (HostScalar K Ks) := none` of
-`TensorKernelOps`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p`, an opaque type with no
-constructor, indexed by the scalar, its storage and the precision; NumLean makes two values, `hostCert64` and
-`hostCert32` (trusted, `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`.
-A certificate from `Classical.choice` is noncomputable, so no running instance holds one
-(`Tests/Kernel/Host/JitAttacks.lean`).
+`TensorKernelOps`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p ops arr flat`, an opaque type with
+no constructor, indexed by the scalar, its storage, the precision **and the instances `ROps R`, `ArrayType Rs R`,
+`HasDefaultFlatRepr R Rs` of the context**; NumLean makes two values, `hostCert64` and `hostCert32` (trusted,
+`implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`, at its own
+instances. A certificate from `Classical.choice` is noncomputable, so no running instance holds one, and a model whose
+instances are not definitionally NumLean's (an `ROps Float` whose `mul` adds: the probe of
+`review-jit-platform.md`) cannot hold NumLean's: every reader (`TensorKernelOps.hostScalar`, `kernelOpsAt`,
+`Prepared.runAt`, `mapB`/`zipB`, `kernelServed`, `HostScalar.select`) takes the instances of its context
+(`Tests/Kernel/Host/JitAttacks.lean`). The precompiled code is bound the same way: `Host.Cert` is indexed by
+`ROps`, and `@[kernel_extern]` issues one only where the instances at the scalar are NumLean's
+(`Host.Attr.hostInstancesOK`; `compile_ofFn`, `map_code` fall back otherwise).
 
 **One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `mapB` is the
 loop (`@[csimp]` to `mapBImpl`), the call site of `ofFnK` is `ofFn` of its function (`implemented_by`). The choice of
@@ -190,11 +204,13 @@ the kernels at both scalars. Turn the linter on in a package with
 New trusted declarations (`NumLean/TRUSTED.md`, "The host JIT"; `scripts/trusted_sites.txt`). As in the prototype
 `lane/jit-proto`: `c/numlean_jit.c`, the externs of `Jit/System.lean` (`add`, `ccGet`, `ccSet`, `count`, `countAdd`,
 `cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
-`runTestAt`, `siteMemo`), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
+`runTestAt`; after the review `add`, `Cell.set`, `resolve`, `memoForImpl` are `unsafe`, and the site memo and
+the literal keys of the typed sites are gone: a site holds `Prepared.ofKernel` of its kernel), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
 `castTo` (`Jit/Annotation.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
 `hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `kernelServed` (round 2 of the merge: whether
 the JIT serves a map, without a closure on the caller's path), `Prepared.launchOr` (the typed sites
-without a second elaborator), `Prepared.body`, `hostBits`, `memoFor` (the memo of a kernel object), `theTarget` (the
+without a second elaborator), `Prepared.body`, `hostBits`, `ofKernelMemo` (the memo of a kernel object), `dirPrivate` (the cache directory is
+private), `theTarget` (the
 target asked once), `keyLock`/`keyUnlock` (a lock per key, not a global one), `fileLock`/`fileUnlock` (the lock
 between processes), `loadChecked` (the library checked at load).
 
