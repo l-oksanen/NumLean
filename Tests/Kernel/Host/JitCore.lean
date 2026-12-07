@@ -423,6 +423,102 @@ def countsIn (out : String) : Nat × Nat :=
     | _ => 0
   (num "compiled ", num "loaded ")
 
+/-! ### Nothing on standard error by default, under a build-time `#eval`
+
+A build-time `#eval` turns standard error into a message of the module, so a line of the JIT in the default mode
+breaks a `#guard_msgs` of a package that launches a JIT kernel at build time (it did downstream, on the line of a
+library of the cache compiled again). `caseQuiet` writes a small file whose `#guard_msgs` over an `#eval` that
+launches a JIT kernel expects its value only, and elaborates it with `lake lean` (the shared library of NumLean
+loaded, as in a build) in a child with the environment of the case. -/
+
+/-- The source of the file of `caseQuiet`: a `#guard_msgs` over an `#eval` that launches `updN .axpy 1` by the JIT
+(`axpy`) or a map above the floor through the instance (`map`), and expects `true` only. -/
+def quietSource (axpy : Bool) : String :=
+  "import Tests.Kernel.Host.JitCore\n" ++
+  "open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.JitCore\n" ++
+  "/-- info: true -/\n#guard_msgs in\n#eval show IO Bool from do\n" ++
+  (if axpy then
+    "  let x : Float^[3000] := vecF 1\n  let y : Float^[3000] := vecF 2\n" ++
+    "  pure (bits64 (axpyJit hostScalar64 0.75 0 1 x y) == " ++
+    "bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x 3000 y))\n"
+  else
+    "  let x : Float^[20000] := vecF 1\n" ++
+    "  pure (bits64 (x.map (fun v => v * 0.5 + 0.25) (c := MapCode₁.none _)) == " ++
+    "bits64 (Tensor.ofFn fun i => x[i] * 0.5 + 0.25 : Float^[20000]))\n")
+
+/-- The shared libraries that Lake loads into `lean` for a module that imports NumLean (`precompileLibrary`), in
+the order of the dependencies: those of the packages, then NumLean's precompiled libraries, NumLean's last. -/
+def quietDynlibs (root : System.FilePath) : Array System.FilePath :=
+  let pk := root / ".lake" / "packages"
+  let lib := root / ".lake" / "build" / "lib"
+  #[pk / "batteries" / ".lake" / "build" / "lib" / "libbatteries_Batteries.so",
+    pk / "Qq" / ".lake" / "build" / "lib" / "libQq_Qq.so",
+    pk / "aesop" / ".lake" / "build" / "lib" / "libaesop_Aesop.so",
+    pk / "proofwidgets" / ".lake" / "build" / "lib" / "libproofwidgets_ProofWidgets.so",
+    pk / "importGraph" / ".lake" / "build" / "lib" / "libimportGraph_ImportGraph.so",
+    pk / "LeanSearchClient" / ".lake" / "build" / "lib" / "libLeanSearchClient_LeanSearchClient.so",
+    pk / "plausible" / ".lake" / "build" / "lib" / "libplausible_Plausible.so",
+    pk / "mathlib" / ".lake" / "build" / "lib" / "libmathlib_Mathlib.so",
+    lib / "libNumLean_NumLean_Storage_Internal_Native.so", lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so",
+    lib / "libNumLean_NumLeanTuning.so", lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
+
+/-- `lean` on the file of `quietSource axpy`, as Lake elaborates a module of a package that imports NumLean (the
+shared libraries of `quietDynlibs` loaded, the `.olean` files of the build; `lake lean` itself is not used: it checks
+the traces of the whole build first, minutes here), with the cache in `dir` (writable by the group when
+`groupWrites`) and the extra environment `env`: its exit code and its output. -/
+def runQuiet (tag : String) (axpy : Bool) (base dir : System.FilePath) (env : Array (String × Option String) := #[])
+    (groupWrites : Bool := false) : IO (UInt32 × String) := do
+  let root := ((← IO.appPath).parent.bind (·.parent) |>.bind (·.parent) |>.bind (·.parent)).getD "."
+  IO.FS.createDirAll dir
+  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+  IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
+  let file := base / s!"Quiet{tag}.lean"
+  IO.FS.writeFile file (quietSource axpy)
+  let pfx := (← IO.Process.output { cmd := "lean", args := #["--print-prefix"], cwd := some root }).stdout.trimAscii.toString
+  let mut leanPath := #[(root / ".lake" / "build" / "lib" / "lean").toString]
+  for e in ← (root / ".lake" / "packages").readDir do
+    leanPath := leanPath.push (e.path / ".lake" / "build" / "lib" / "lean").toString
+  let env := #[("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_TEST_JIT_CHILD", none),
+    ("LEAN_PATH", some (":".intercalate leanPath.toList)), ("LD_LIBRARY_PATH", some s!"{pfx}/lib/lean")] ++ env
+  let args := (quietDynlibs root).map (s!"--load-dynlib={·}") |>.push file.toString
+  let sa : IO.Process.SpawnArgs := { cmd := "lean", args := args, cwd := some root, env := env }
+  let out ← IO.Process.output sa
+  pure (out.exitCode, out.stdout ++ out.stderr)
+
+/-- **The JIT is quiet by default under a build-time `#eval`**: a refused (group-writable) cache with a compiler that
+fails (the map above the floor: the loop), and a foreign library in the cache under the key of the kernel (`axpy`):
+`#guard_msgs` passes. The same files under `NUMLEAN_JIT=warn`, whose lines are what the default mode printed before
+`Host.Jit.note`, fail on them (so the test sees the lines). -/
+def caseQuiet (base : System.FilePath) : IO Unit := do
+  -- a foreign library under the key of the text of `updN .axpy 1` at the target of the CPU
+  let t := Host.Jit.theTarget ()
+  let txt := Host.Jit.text updN.axpy.m1.kernel .f64 t
+  let dk := Host.Jit.diskKey (Host.Jit.hashText txt) t (← Host.Jit.findCompiler)
+  let foreign := base / "qf"
+  -- planted before each run (a run that compiles the kernel replaces it)
+  let plant : IO Unit := do
+    IO.FS.createDirAll (foreign / "numlean" / "jit")
+    IO.FS.writeFile (foreign / "numlean" / "jit" / (dk ++ ".so")) "not a library"
+  let expectQuiet (what : String) (r : UInt32 × String) : IO Unit := do
+    unless r.1 == 0 && (r.2.splitOn "NumLean JIT").length == 1 do
+      throw <| IO.userError s!"jit quiet: {what}: exit {r.1}:\n{r.2}"
+    IO.println s!"jit quiet: {what}: #guard_msgs passes"
+  let expectLoud (what : String) (needles : List String) (r : UInt32 × String) : IO Unit := do
+    unless r.1 != 0 && needles.all (fun n => (r.2.splitOn n).length > 1) do
+      throw <| IO.userError s!"jit quiet: {what} under warn: expected a failure naming {needles}, exit {r.1}:\n{r.2}"
+    IO.println s!"jit quiet: {what} under warn: #guard_msgs fails on {needles}"
+  let noCc := #[("NUMLEAN_CC", some "false")]
+  let warn := #[("NUMLEAN_JIT", some "warn")]
+  expectQuiet "a refused cache, a compiler that fails" (← runQuiet "Refused" false base (base / "qg") noCc
+    (groupWrites := true))
+  plant
+  expectQuiet "a foreign library in the cache" (← runQuiet "Foreign" true base foreign)
+  expectLoud "a refused cache, a compiler that fails" ["is not private", "NumLean JIT: the compilation"]
+    (← runQuiet "RefusedW" false base (base / "qgw") (noCc ++ warn) (groupWrites := true))
+  plant
+  expectLoud "a foreign library in the cache" ["is not the text of the kernel"]
+    (← runQuiet "ForeignW" true base foreign warn)
+
 /-- **The group**: the cases in three child processes, the counts of each case taken from its start. -/
 def run : IO Unit := do
   let base ← IO.FS.createTempDir
@@ -435,15 +531,20 @@ def run : IO Unit := do
     unless c2 == 0 && l2 == 8 do
       throw <| IO.userError s!"jit: the second process compiled {c2} and loaded {l2}, expected 0 and 8"
     discard <| runCase "off" (base / "c") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_ALLOW_SEMANTICS", some "1")]
-    -- the cache refused (a group-writable `XDG_CACHE_HOME`): one line, for three resolutions; a private one: none
-    let (_, e1) ← runCaseErr "notice" (base / "g") (groupWrites := true)
+    -- the cache refused (a group-writable `XDG_CACHE_HOME`): under `NUMLEAN_JIT=warn` one line for three
+    -- resolutions; in the default mode, with a private cache and with `NUMLEAN_JIT=off`: none (`Host.Jit.note`)
+    let warn := #[("NUMLEAN_JIT", some "warn")]
+    let (_, e1) ← runCaseErr "notice" (base / "g") warn (groupWrites := true)
     unless noticesIn e1 == 1 && (e1.splitOn (toString (base / "g" / "numlean" / "jit"))).length > 1 do
-      throw <| IO.userError s!"jit notice: {noticesIn e1} notices of the cache refused, expected 1 naming it"
-    let (_, e2) ← runCaseErr "notice" (base / "p")
+      throw <| IO.userError s!"jit notice: {noticesIn e1} notices of the cache refused under warn, expected 1"
+    let (_, e0) ← runCaseErr "notice" (base / "g0") (groupWrites := true)
+    unless e0.isEmpty do throw <| IO.userError s!"jit notice: the default mode printed:\n{e0}"
+    let (_, e2) ← runCaseErr "notice" (base / "p") warn
     unless noticesIn e2 == 0 do throw <| IO.userError "jit notice: a notice with a private cache"
     let (_, e3) ← runCaseErr "notice" (base / "o") #[("NUMLEAN_JIT", some "off")] (groupWrites := true)
     unless noticesIn e3 == 0 do throw <| IO.userError "jit notice: a notice with NUMLEAN_JIT=off"
-    IO.println "jit notice: once with a refused cache, never with a private one or NUMLEAN_JIT=off"
+    IO.println "jit notice: once under warn with a refused cache; never by default, with a private cache, or off"
+    caseQuiet base
     IO.println "jit: done"
   finally
     IO.FS.removeDirAll base

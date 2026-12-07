@@ -17,8 +17,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
   holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
   else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the user,
-  `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and one
-  line on standard error per process names the directory that is not private and says that compiled kernels are not
+  `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and, under
+  `NUMLEAN_JIT=warn`, one line per process names the directory that is not private and says that compiled kernels are not
   kept between processes (not with `NUMLEAN_JIT=off`, nor when the cache is used; no other directory is tried); a file
   lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library at
   its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so two
@@ -26,6 +26,17 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
   prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of the
   kernel.
+* **Messages: none by default.** Every message of the JIT (a kernel compiled or loaded, a compilation that failed, a
+  library of the cache compiled again, a cache refused, a resolution that failed, a kernel without code) goes through
+  `Host.Jit.note`, which prints on standard error under `NUMLEAN_JIT=warn` only: in the default mode `on` the JIT
+  prints nothing, ever. A build-time `#eval` turns standard error into a message of the module, so a line printed
+  by default breaks a downstream `#guard_msgs` (it did: six NumLeanAD example modules, on stale cache entries).
+  Checked by `JitCore` (the case `quiet`: `lake lean` on a file whose `#guard_msgs` over a JIT launch passes with a
+  refused cache, a foreign library in the cache and a failing compiler, and fails under `warn`).
+* **The format of the cache** (`Host.Jit.cacheFormat`, part of `diskKey`): **bump it whenever the layout of the
+  library or the symbols the load checks change** (`textSymbol`, `loadChecked`, the entry points of
+  `c/numlean_jit.c`). An entry of an older format is then never found: nothing is refused, reported or rewritten.
+  `2` since review 2 (the library holds its text).
 * **`-mfma` at every target**, the default one included: the code needs a CPU with FMA (x86-64 since Haswell);
   without it a JIT kernel stops with SIGILL rather than falling back. This is the policy of the package itself (its
   `moreLeancArgs` have `-mfma`, so NumLean's own compiled code needs FMA too); a fallback would need a target
@@ -74,7 +85,7 @@ inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users
 "Unavailable": `NUMLEAN_JIT=off`, no C compiler (`NUMLEAN_CC` missing, no `clang` in the toolchain, no `cc`), a
 compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
 `noBody`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
-kernel without code. Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
+kernel without code (the default mode prints nothing). Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
 `10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, after a call
 not timed the least of three timings below half the interpreter's, measured in the same process, nothing
 compiled; an unannotated generic `ofFnK` at both floats on `1000` entries: the bits of the loop, and on `70000`

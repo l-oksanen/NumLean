@@ -220,9 +220,7 @@ unsafe def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseI
     c.cell.set (precSlot p) b
   else
     c.cell.set (precSlot p + 4) noBody
-    if (← mode) == .warn then
-      discard <| (IO.eprintln
-        s!"NumLean JIT: no compiled code for `{c.name}` at {precName p}: its launches run without the JIT").toBaseIO
+    note s!"NumLean JIT: no compiled code for `{c.name}` at {precName p}: its launches run without the JIT"
   return b
 
 /-- **The body of the precision `p` of a prepared kernel**: one load once resolved (`Prepared.resolveCell` at the

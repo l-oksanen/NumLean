@@ -33,8 +33,9 @@ call sites) calls `resolve` and the `extern`s below.
 
 The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolchain (`lean --print-prefix`), else
 `cc`; asked once per process. The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
-loaded at run time: a launch without a body runs as it does without the JIT), `warn` (a line on standard error per
-kernel compiled or loaded at run time). The target of the CPU (`cpuTarget`): `avx512f` when the CPU has it, else
+loaded at run time: a launch without a body runs as it does without the JIT), `warn` (the messages of the JIT on
+standard error: a line per kernel compiled or loaded, a compilation that failed, a cache refused or compiled again;
+in the default mode the JIT prints nothing, `note`). The target of the CPU (`cpuTarget`): `avx512f` when the CPU has it, else
 `avx2,fma` when it has both, else the default; asked once per process. `NUMLEAN_JIT_TARGET=default` forces the
 default target.
 
@@ -119,7 +120,7 @@ inductive Mode where
   | on
   /-- Nothing at run time: a launch without a body runs as without the JIT. -/
   | off
-  /-- As `on`, and a line on standard error per kernel compiled or loaded. -/
+  /-- As `on`, and the messages of the JIT on standard error (`note`). -/
   | warn
   deriving DecidableEq, Repr
 
@@ -129,6 +130,14 @@ def mode : BaseIO Mode := do
   | some "off" => return .off
   | some "warn" => return .warn
   | _ => return .on
+
+/-- **Every message of the JIT** goes through here, the one place that decides whether it is shown: on standard
+error under `NUMLEAN_JIT=warn`, **nowhere otherwise** (the default `on` prints nothing, ever). A build-time `#eval`
+turns standard error into a message of the module, so a line printed by default would break a `#guard_msgs` of a
+package that launches a JIT kernel at build time. To show a line in the default mode again, or to write it to the
+file descriptor `2` from C (which `#eval` does not capture; a new trusted site), change this function only. -/
+def note (msg : String) : BaseIO Unit := do
+  if (← mode) == .warn then discard <| (IO.eprintln msg).toBaseIO
 
 /-- **The flags of the compilation**: those Lake compiles the C of NumLean with (`-O3 -DNDEBUG -mfma
 -ffp-contract=off`, `lakefile.lean`), a shared library without the C library (`-nostdlib`: the text needs nothing
@@ -194,8 +203,8 @@ umask `0002` of Debian and Ubuntu would leave them writable by the group), when 
 (`dirPrivate`); `none` otherwise (a directory of another user, one that the group can write above it, neither
 `XDG_CACHE_HOME` nor `HOME`): the process then compiles each text in a temporary directory of its own, removed once
 its library is loaded (`resolveKeyed`), and keeps nothing between processes. A cache refused because it is not
-private is reported once per process on standard error (`cacheNotice`), naming the directory: else every process
-would compile every kernel again, and nothing would say why. Called by a resolution that missed the table of the
+private is reported once per process (`cacheNotice`, a `note`: under `NUMLEAN_JIT=warn`), naming the directory:
+else every process would compile every kernel again, and nothing would say why. Called by a resolution that missed the table of the
 process only (never with `NUMLEAN_JIT=off`), so never on the path of a launch. -/
 def cacheDir : IO (Option System.FilePath) := do
   let some d ← sharedCacheDir | return none
@@ -205,14 +214,21 @@ def cacheDir : IO (Option System.FilePath) := do
       try IO.setAccessRights p ownerOnly catch _ => pure ()
     if ← dirPrivate d.toString then return some d
     if ← cacheNotice.modifyGet fun shown => (!shown, true) then
-      IO.eprintln s!"NumLean JIT: the cache directory {d} is not private (it or a directory above it is another \
+      note s!"NumLean JIT: the cache directory {d} is not private (it or a directory above it is another \
         user's, or the group or the others can write in it): compiled kernels are not kept between processes"
   catch _ => pure ()
   return none
 
-/-- The key of the cache on disk: the hash of the key of the text, the target, the compiler and the flags. -/
+/-- **The format of a library of the cache**, part of its key (`diskKey`): **bump it whenever the layout of the
+library or the symbols that the load checks change** (`textSymbol`, `loadChecked`, the entry points of
+`c/numlean_jit.c`), so that an entry of an older format is never found (it would be refused at every load and
+compiled again). `2`: the library holds its text (`numlean_jit_text`, `numlean_jit_text_len`). -/
+def cacheFormat : String := "2"
+
+/-- The key of the cache on disk: the hash of the format (`cacheFormat`), the key of the text, the target, the
+compiler and the flags. -/
 def diskKey (key t cc : String) : String :=
-  hashText (key ++ "\n" ++ t ++ "\n" ++ cc ++ "\n" ++ " ".intercalate flags.toList)
+  hashText ("format " ++ cacheFormat ++ "\n" ++ key ++ "\n" ++ t ++ "\n" ++ cc ++ "\n" ++ " ".intercalate flags.toList)
 
 /-- The key of the table of the process for a key and a target. -/
 def tableKey (key t : String) : String := if t.isEmpty then key else key ++ "@" ++ t
@@ -239,8 +255,7 @@ def runtimeLib (cc : String) : IO (Array String) := do
 /-- **Compile `txt` in the directory `dir` and load it**: the source (`txt` and its own text, `textSymbol`) into
 a temporary file of a name of its own, compiled into a library of a name of its own, **opened there**
 (`loadChecked`: a path that no library had, so the library opened is the one just compiled), then renamed to `D.so`
-and `D.c` (so a reader never sees half a library). Its body; `0` with the reason on standard error when the
-compiler fails. Under the lock of the file `D.lock` when `dir` is shared. -/
+and `D.c` (so a reader never sees half a library). Its body; `0` when the compiler fails (the reason a `note`). Under the lock of the file `D.lock` when `dir` is shared. -/
 def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) : IO USize := do
   let tag := s!"{dk}.{← IO.Process.getPID}.{← IO.rand 0 1000000000}"
   let tc := dir / (tag ++ ".c")
@@ -251,7 +266,7 @@ def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : 
   IO.FS.writeFile tc (txt ++ textSymbol txt)
   let out ← IO.Process.output { cmd := cc, args := flags ++ #["-o", ts.toString, tc.toString] ++ (← runtimeLib cc) }
   if out.exitCode != 0 then
-    IO.eprintln s!"NumLean JIT: the compilation of `{name}` failed ({cc}):\n{out.stderr}"
+    note s!"NumLean JIT: the compilation of `{name}` failed ({cc}):\n{out.stderr}"
     drop
     return 0
   let b ← try loadChecked ts.toString txt catch e => do drop; throw e
@@ -300,7 +315,7 @@ unsafe def resolveKeyed (name : String) (p : Prec) (t : String) (txt : String) (
                 pure (some b)
               catch e =>
                 countAdd 2
-                IO.eprintln s!"NumLean JIT: the cache of `{name}` ({so}) is not the text of the kernel: compiled again ({e})"
+                note s!"NumLean JIT: the cache of `{name}` ({so}) is not the text of the kernel: compiled again ({e})"
                 pure none
             else pure none
           match fromDisk with
@@ -314,21 +329,21 @@ unsafe def resolveKeyed (name : String) (p : Prec) (t : String) (txt : String) (
     if b == 0 then return 0
     if md == .warn then
       let t1 ← IO.monoNanosNow
-      IO.eprintln s!"NumLean JIT: {if loaded then "loaded" else "compiled"} `{name}` at {precName p}\
+      note s!"NumLean JIT: {if loaded then "loaded" else "compiled"} `{name}` at {precName p}\
         {if t.isEmpty then "" else s!" [{t}]"} in {(t1 - t0) / 1000000} ms"
     add tk txt b
     -- the first body of the key stays; another text under the key (a collision) keeps its own
     let b' ← find tk txt
     return (if b' != 0 then b' else b)
   catch e =>
-    IO.eprintln s!"NumLean JIT: `{name}`: {e}"
+    note s!"NumLean JIT: `{name}`: {e}"
     return 0
   finally
     keyUnlock h
 
 /-- **The body of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
 else compiled (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation or the load
-fails (the reason on standard error). `unsafe`: it adds the body to the table under the text (`add`). -/
+fails (the reason a `note`, under `NUMLEAN_JIT=warn`). `unsafe`: it adds the body to the table under the text (`add`). -/
 unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO USize :=
   resolveKeyed name p t txt (hashText txt)
 
