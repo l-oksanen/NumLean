@@ -17,8 +17,8 @@ kernel language (`NumLean/Kernel/`) generates and compiles.
 - `docs/README.md`: building, using NumLean from another Lake project, threads, tuning.
 - `docs/performance/`: measurements of the host and of a device; `docs/migrations/`: renames for downstream packages.
 - `docs/skills/`: how-tos for agents: `code-structure` (where code goes, with a rubric to check a folder against),
-  `lean-performance` (slow elaboration; `codegen-checks.md`: checking that a kernel compiles as intended),
-  `isomorphic-types` (APIs between isomorphic and injective types).
+  `numlean-performance` (fast run-time code; checking that a kernel compiles as intended), `lean-performance`
+  (slow elaboration), `isomorphic-types` (APIs between isomorphic and injective types).
 
 ## Conventions
 

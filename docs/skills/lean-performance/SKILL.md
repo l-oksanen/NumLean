@@ -5,6 +5,8 @@ description: Use when Lean files elaborate slowly, profiler output shows expensi
 
 # Lean Performance, Profiling, And Automation Tuning
 
+The speed of the compiled code (run time, kernels, codegen checks) is the skill `numlean-performance`.
+
 Use this skill when Lean code has bad elaboration performance, slow tactic proofs, expensive `simp`/`grind`, repeated typeclass search, or readability-preserving performance work is needed.
 
 The goal is not to replace readable source code with explicit proof plumbing. The goal is to identify why Lean takes expensive paths, then improve the library’s automation, annotations, instances, or elaborators so concise code elaborates quickly.
