@@ -347,3 +347,21 @@ Checked by grep of each downstream (read-only, at the commits below) for every n
   generic `Tensor.ofFnK` without `@[jit_precompile]` at a host float without the JIT runs the interpreter up to
   `semanticsSmall` work items, as on `main` (it stopped at `9fd64a8f`): a downstream CI without a compiler that
   aborted there no longer does.
+
+## After the downstream pass (2026-12-07): what changes for the downstreams
+
+* **Small maps cost what they cost on `main` plus one comparison.** `Host.Jit.mapBImpl`/`zipBImpl` test
+  `numel < floor` inline first; the decision of the JIT (`mapServed`, `zipServed`, renamed from `mapTakesJit`,
+  `zipTakesJit`, which also took the floor) and the launch are in the other branch only, and so are the tree and the
+  closures of the parameters; from the floor on without a body the loop runs out of line (`mapLoopFar`,
+  `zipLoopFar`, specialized on `f`). Nothing to change downstream; NumLeanAD's small maps (the `lse gradient n4`
+  row) get back the time of `main`.
+* **The JIT prints nothing in the default mode.** Every message goes through `Host.Jit.note` and shows under
+  `NUMLEAN_JIT=warn` only: a build-time `#eval` that launches a JIT kernel no longer adds messages to a
+  `#guard_msgs` (the six NumLeanADKernel example modules). A downstream that wants the lines sets
+  `NUMLEAN_JIT=warn`.
+* **The cache has a format** (`Host.Jit.cacheFormat`, `2`, in `diskKey`): the entries written by earlier commits of
+  this branch are never found again (each kernel is compiled once more, silently); they can be deleted
+  (`rm -rf ~/.cache/numlean/jit`). Nothing reads the old entries.
+* Grepped NumLeanAD, NumLeanOpenCL and NumLeanPerf for `mapTakesJit`, `zipTakesJit`, `diskKey`, `Jit.mode`,
+  `NUMLEAN_JIT` and `NumLean JIT`: only the agents' briefs, reports and journals name them. **Nothing to change.**
