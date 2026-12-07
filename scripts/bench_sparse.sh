@@ -26,7 +26,7 @@
 # then calls the load-gated harness scripts/c_baseline.sh with
 #   --bench <benchmark> --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/<exe> FLAGS'
 #   --c-src Benchmarks/CBaseline/sparse/<benchmark>.c --budget Benchmarks/CBaseline/sparse/<benchmark>.budget
-#   --out perf/kernels/<benchmark>.jsonl
+#   --out .lake/benchmarks/<benchmark>.jsonl
 # where FLAGS is `--lines` for spmv and access, `--lines --blocks` for bsrmv and `--lines --select` for select, and
 # the options given here, which come last and so override those. The C source is compiled by the
 # harness with `leanc -O3 -DNDEBUG -mfma -ffp-contract=off` into a temporary directory.
@@ -35,7 +35,7 @@
 # skews timings. The harness waits for the gate (the pinned core idle, load average below 6) and records
 # `gated: false` when it never opens: a line with `gated: false` is ungated and must be flagged as such
 # wherever its numbers are quoted; it does not settle a budget. The record is appended to
-# perf/kernels/<benchmark>.jsonl with the load of the machine.
+# .lake/benchmarks/<benchmark>.jsonl with the load of the machine.
 #
 # Exit code: that of c_baseline.sh (0 within budget, 1 a budget failed, 2 bad usage or output); 2 also
 # for a missing or unknown benchmark.
@@ -66,5 +66,5 @@ exec bash "$harness" --bench "$bench" \
   --lean "env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/$exe $flags" \
   --c-src "Benchmarks/CBaseline/sparse/$bench.c" \
   --budget "Benchmarks/CBaseline/sparse/$bench.budget" \
-  --out "perf/kernels/$bench.jsonl" \
+  --out ".lake/benchmarks/$bench.jsonl" \
   "$@"

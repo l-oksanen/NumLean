@@ -19,14 +19,14 @@
 # load-gated harness scripts/c_baseline.sh with
 #   --bench indirect --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/indirectBenchmark --lines'
 #   --c-src Benchmarks/CBaseline/indirect.c --budget Benchmarks/CBaseline/indirect.budget
-#   --out perf/kernels/indirect.jsonl
+#   --out .lake/benchmarks/indirect.jsonl
 # and the options given here, which come last and so override those. The C source is compiled by the harness with
 # `leanc -O3 -DNDEBUG -mfma -ffp-contract=off` into a temporary directory.
 #
 # RUN ONLY ON AN IDLE MACHINE, never from checks, workflow steps, `lake build` or tests: parallel work skews timings.
 # The harness waits for the gate (the pinned core idle, load average below 6) and records `gated: false` when it never
 # opens: a line with `gated: false` is ungated and must be flagged as such wherever its numbers are quoted; it does
-# not settle a budget. The record is appended to perf/kernels/indirect.jsonl with the load of the machine.
+# not settle a budget. The record is appended to .lake/benchmarks/indirect.jsonl with the load of the machine.
 #
 # Exit code: that of c_baseline.sh (0 within budget, 1 a budget failed, 2 bad usage or output).
 set -eu
@@ -47,5 +47,5 @@ exec bash "$harness" --bench indirect \
   --lean "env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/indirectBenchmark --lines" \
   --c-src Benchmarks/CBaseline/indirect.c \
   --budget Benchmarks/CBaseline/indirect.budget \
-  --out perf/kernels/indirect.jsonl \
+  --out .lake/benchmarks/indirect.jsonl \
   "$@"

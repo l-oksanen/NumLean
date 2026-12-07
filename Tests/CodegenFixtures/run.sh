@@ -10,8 +10,8 @@
 # budget exits 0 and appends a valid JSON line; `GATE_TRIES=0` gives `gated: false`; an always-open gate
 # (`GATE_BUSY=101 GATE_LOAD=100000 GATE_TRIES=1`) gives `gated: true`; over budget exits 1 and still
 # appends; a malformed line, a changed set of kernels, a missing or incomplete budget and odd rounds
-# exit 2 and append nothing. Nothing under `perf/kernels` is written. `dirty` flag: in a throwaway git repo
-# under the temporary directory (default `--out`, so the record lands in its untracked perf/kernels/), two
+# exit 2 and append nothing. Nothing under `.lake/benchmarks` is written. `dirty` flag: in a throwaway git repo
+# under the temporary directory (default `--out`, so the record lands in its untracked .lake/benchmarks/), two
 # runs both report `dirty: false` (a record appended by an earlier run does not count), and after another
 # untracked file is created the third run reports `dirty: true`.
 set -u
@@ -120,7 +120,7 @@ printf 'axpy 3.0 a\ndot 3.0 b\nextra 3.0 c\n' >"$tmp/extra.budget"
 bad "budget without measurement" "${base[@]}" --budget "$tmp/extra.budget"
 bad "odd rounds" "${base[@]}" --rounds 3
 
-# `dirty` ignores perf/kernels/ (the records of earlier runs) but not other changes. A throwaway repo,
+# `dirty` ignores .lake/ (the records of earlier runs) but not other changes. A throwaway repo,
 # default --out; --c (not --c-src) because the temporary repo has no lean-toolchain for leanc.
 abs=$(pwd)
 repo="$tmp/dirtyrepo"; mkdir -p "$repo"
@@ -130,15 +130,15 @@ dirty_run() { (cd "$repo" && GATE_TRIES=0 "$abs/scripts/c_baseline.sh" --bench f
   --c "bash $abs/$fix/fake_lean.sh" --budget "$abs/$fix/fake.budget" --rounds 2 --cpu 0 >/dev/null 2>&1); }
 dirty_run; expect "dirty repo: first run" 0 $?
 dirty_run; expect "dirty repo: second run" 0 $?
-rec="$repo/perf/kernels/fake.jsonl"
+rec="$repo/.lake/benchmarks/fake.jsonl"
 [ "$(wc -l <"$rec")" -eq 2 ] && echo "ok: dirty repo: two records" || { echo "FAIL: dirty repo: records"; fail=1; }
 [ "$(python3 -I -c 'import json,sys; print([json.loads(l)["dirty"] for l in open(sys.argv[1])])' "$rec")" = "[False, False]" ] \
-  && echo "ok: untracked records do not make the tree dirty" || { echo "FAIL: dirty flag with only perf/kernels untracked"; fail=1; }
+  && echo "ok: untracked records do not make the tree dirty" || { echo "FAIL: dirty flag with only .lake/benchmarks untracked"; fail=1; }
 touch "$repo/other.txt"
 dirty_run; expect "dirty repo: third run" 0 $?
 [ "$(jfield "$rec" dirty)" = True ] && echo "ok: another untracked file makes the tree dirty" || { echo "FAIL: dirty flag with another file"; fail=1; }
 
-[ -z "$(find perf/kernels -newer "$tmp/stamp" 2>/dev/null)" ] && echo "ok: nothing written under perf/kernels" \
-  || { echo "FAIL: perf/kernels was written"; fail=1; }
+[ -z "$(find .lake/benchmarks -newer "$tmp/stamp" 2>/dev/null)" ] && echo "ok: nothing written under .lake/benchmarks" \
+  || { echo "FAIL: .lake/benchmarks was written"; fail=1; }
 
 exit $fail

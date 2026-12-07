@@ -4,7 +4,7 @@
 # at most 1.5 times a plain C loop. No gated run since the first one (2026-11-16) has had all six kernels
 # within 1.5, and most of them have never been, so each is a regression check: the limit is the largest ratio of the gated 8-round runs of 2026-11-20
 # (an earlier commit, then three runs of the current one) plus 5%, rounded up to one decimal; the ratios of earlier
-# runs are in perf/kernels/select.jsonl (1.48 to 2.16). The ratios of one kernel vary by about 15% from run to run. A record
+# runs were 1.48 to 2.16. The ratios of one kernel vary by about 15% from run to run. A record
 # with `gated: false` does not settle the budget.
 csr_diagonal_laplace5_i32 2.4 regression check: measured ratio 1.92, 2.08, 2.07 and 2.24 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met (one bisection per row)
 csr_diagonal_laplace5_i64 2.0 regression check: measured ratio 1.64, 1.73, 1.64 and 1.82 (gated, 8 rounds, 2026-11-20), the 1.5x limit is not met (one bisection per row)

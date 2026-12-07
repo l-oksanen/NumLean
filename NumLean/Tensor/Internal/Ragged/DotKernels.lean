@@ -34,7 +34,7 @@ At `Float64` the kernel gives the bits of the fold.
 This kernel does not run the segment walk (`Tensor.Offsets.Internal.segmentWalk`). The walk's state is the
 output, so its step would read and write `out[o]` at every value (with the exclusivity test of the in-place write,
 and the sum carried through memory from one value to the next); here the sum stays in a register and `out[o]` is
-written once per segment. Measured in two gated runs (`perf/kernels/spmv.jsonl`), the walk took 23 to 25 % more
+written once per segment. Measured in two gated runs of `scripts/bench_sparse.sh spmv`, the walk took 23 to 25 % more
 time than these loops on the 5-point Laplacian (5 entries per row: 1.38 times the C loop against 1.29 to 1.30) and
 10 to 12 % more on 10 random entries per row.
 

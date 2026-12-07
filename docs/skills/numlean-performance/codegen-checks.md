@@ -26,7 +26,7 @@ The commands in sections 2 and 3 are written for this repository's root, where t
 (`--spec`, `--c`, `--object`, `--budget`, `--c-src`, `--out`, and the spec's `c`) is relative to the
 working directory, that is, to the downstream package: the generated C is the package's own
 `.lake/build/ir/<Module path>.c`, and the harness appends its record to the package's own
-`perf/kernels/`.
+`.lake/benchmarks/`.
 
 ## 0. Required flags
 
@@ -159,7 +159,7 @@ the fixtures that must fail are in `Tests/CodegenFixtures/` (`bash Tests/Codegen
 scripts/c_baseline.sh --bench small_tensor_p2p \
   --lean '.lake/build/bin/smallTensorP2PBenchmark --lines' \
   --c-src Benchmarks/CBaseline/small_tensor_p2p.c \
-  --budget Benchmarks/CBaseline/small_tensor_p2p.budget [--rounds 8] [--cpu 11] [--out perf/kernels/small_tensor_p2p.jsonl]
+  --budget Benchmarks/CBaseline/small_tensor_p2p.budget [--rounds 8] [--cpu 11] [--out .lake/benchmarks/small_tensor_p2p.jsonl]
 ```
 
 From a downstream package's root the same run is (the C source, the budget and the record are the
@@ -186,10 +186,10 @@ package's own files):
   both are pinned with `taskset -c CPU`. Before each round a gate waits for an idle machine:
   `GATE_BUSY` (default 3, percent busy of both threads of the core), `GATE_LOAD` (default 6),
   `GATE_TRIES` (default 40, 10 s apart); `GATE_TRIES=0` skips the gate.
-* **Record.** One JSON line is appended to `--out` (default `perf/kernels/NAME.jsonl`): `time, bench,
+* **Record.** One JSON line is appended to `--out` (default `.lake/benchmarks/NAME.jsonl`): `time, bench,
   commit, dirty, gated, rounds, rounds_gated, cpu, load_max, c_flags, lean_cmd, c_cmd, ok,
   kernels: [{kernel, n, lean_ns, c_ns, ratio, max_ratio, ok}]`. `dirty` is true when the working tree
-  differs from HEAD outside `perf/kernels/` (the records appended by earlier runs do not count).
+  differs from HEAD outside `.lake/` (the records appended by earlier runs do not count).
 * **Exit code.** 0 within budget; 1 a budget failed (the line is still appended with `ok: false`);
   2 bad usage or bad output (nothing appended).
 

@@ -34,25 +34,6 @@ Profile one file:
 lake env lean --profile -Dprofiler.threshold=0 --root=. path/to/File.lean
 ```
 
-Collect project-wide data with the local profiler:
-
-```bash
-scripts/profile_lean_project.py
-```
-
-Use this as a sweep tool, not as the inner iteration loop. Run it once to find the
-hot files and commands, then consume `perf/profile-data/latest.json`,
-`perf/profile-data/logs/**`, and `perf/history.jsonl` while deciding what to
-minimize. For targeted work, profile the specific file or repro directly with
-`lake env lean --profile`; avoid repeatedly rerunning the project profiler unless
-you need a fresh repo-wide sweep.
-
-If the first sweep is too expensive, use a small slice only to get initial signal:
-
-```bash
-scripts/profile_lean_project.py --skip-build --limit 5 --skip-trace-profiler
-```
-
 Use trace profiling when command-level information is not enough:
 
 ```bash
@@ -62,7 +43,7 @@ lake env lean -Dtrace.profiler=true -Dtrace.profiler.output=/tmp/lean.trace --ro
 Use lower-noise single-file comparisons for candidate fixes:
 
 ```bash
-lake env lean --profile -Dprofiler.threshold=0 --root=. perf/repros/MyRepro.lean
+lake env lean --profile -Dprofiler.threshold=0 --root=. /tmp/MyRepro.lean
 ```
 
 ## Reading Profiler Output
@@ -82,7 +63,7 @@ Do not focus only on the single slowest line. Repeated medium-cost entries are o
 
 ## Minimize Correctly
 
-Create repro files under `perf/repros/` or another non-imported location.
+Create repro files outside the library (a scratch directory), so that nothing imports them.
 
 A good repro keeps:
 
@@ -319,7 +300,7 @@ Do not enable broad traces globally in large files unless necessary. They can pr
 5. Keep only changes that improve the concise form, not just explicit proof variants.
 6. Verify the original file and a representative downstream file.
 7. If changing annotations, run focused proof/tactic tests and inspect instantiation behavior.
-8. Record findings in `perf/repros/` or notes if the fix is non-obvious.
+8. If the fix is non-obvious, say why in the docstring or comment next to it.
 
 ## Common Recommendations
 
