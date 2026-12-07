@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Gemm.Entry
@@ -10,7 +14,11 @@ public import NumLean.Kernel.Lib.Gemm.TileCPLemmas
 * `Gemm.tiledCP tm tn I J K alpha A B`: the panels, then one launch of `gemmTileCP`. Its entries are those of
   `Gemm.tiledC` (`Lib/Gemm/Entry.lean`), bit for bit: `Gemm.Lemmas.getElem_tiledCP` (`Lib/Gemm/PackedLemmas.lean`).
 
-There are no theorems here.
+Both are the host's, for large products (`Host.Ops.tiledCP`, `Kernel/Host/Ops/Gemm.lean`).
+
+* `Gemm.rowBlocks GY mb`: the blocks of the rows of tiles of a launch of `gemmTileCP`.
+
+Proof obligation kept here: `Gemm.Lemmas.rowBlocks_cover` (the blocks cover the rows of tiles).
 -/
 
 @[expose] public section

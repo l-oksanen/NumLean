@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Run.Internal.ElemKernel
@@ -46,15 +50,15 @@ theorem ElemKernel.Internal.inPlace_of_item (k : ElemKernel .real) (params : Env
   rw [hlid]
   have ha := ElemKernel.Internal.stepMap_agree k params bufs gdims g 0
   refine Stmt.Lemmas.loads_mono (fun _ {_} _ _ h => Lemmas.inPlaceLoadAt_one_iff.mpr h) _ _ [] ?_
-  show Stmt.Loads (S := wsig k.ksig [] 0) (fun (ws : List (Write R (wsig k.ksig [] 0).outs)) {σ₁ : Ty}
-        (b : Var (wsig k.ksig [] 0).bufs σ₁) (i : Int) =>
+  show Stmt.Loads (S := stepSig k.ksig [] 0) (fun (ws : List (Write R (stepSig k.ksig [] 0).outs)) {σ₁ : Ty}
+        (b : Var (stepSig k.ksig [] 0).bufs σ₁) (i : Int) =>
       (b.idx = ([] : List Ty).length + j → Stores.InB m i → i ∈ ((k.toKernel.outStores params bufs gdims 0).map Prod.fst) →
         i ∈ (Write.outDests (Write.toOuts (S := k.ksig) (shared := [])
           ((k.body.toStore k.stepMap .here).writes
-            (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) ()))) ∧
+            (stepCtx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) ()))) ∧
           i ∉ Write.outDests (Write.toOuts (S := k.ksig) (shared := []) ws)))
-    (wctx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) (k.body.toStore k.stepMap .here) () []
-  rw [Body.Lemmas.writes_toStore_nil ha (Var.here : Var (wsig k.ksig [] 0).outs .real) k.body, Write.Internal.toOuts_nil_shared]
+    (stepCtx (S := k.ksig) (shared := []) (d := 0) gdims params bufs g () () 0) (k.body.toStore k.stepMap .here) () []
+  rw [Body.Lemmas.writes_toStore_nil ha (Var.here : Var (stepSig k.ksig [] 0).outs .real) k.body, Write.Internal.toOuts_nil_shared]
   refine Body.Lemmas.loads_toStore_nil ha [] (fun ws {σ₁} b i hp => ?_) (fun _ _ _ => trivial)
     (fun _ => ⟨trivial, fun _ _ => trivial, fun _ => trivial⟩) .here k.body (h g hg)
   intro hb _ _

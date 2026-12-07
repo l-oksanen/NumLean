@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Tests.Kernel.Host.Launch
@@ -25,7 +29,7 @@ The cases, one per reason of `Host.Plan.whySemantics` and per site:
   `Family.run` calls for a member without code);
 * `pre`: `tileK16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `runAt`, which takes no
   proof of `Kernel.CallsPre` (the reason names the launches that do);
-* `defaultLarge`: `tensorScal` of `tensorRingOpsOfKernels` at `Float64` with the default `KernelOps` named (the
+* `defaultLarge`: `tensorScal` of `tensorRingOpsByLanes` at `Float64` with the default `KernelOps` named (the
   interpreter, `instKernelOpsDefault`; the instance found at `Float64` is the host's, which runs the kernel compiled
   by the JIT), over `2 ^ 17` entries: more than `semanticsSmall` work items (only
   the stop: with the opt-in the interpreter takes minutes here);
@@ -86,7 +90,7 @@ def defaultScal (n : Nat) : UInt64 :=
   -- the interpreter by name: the instance that `Float64` finds is the host's (`Host.Jit.instKernelOpsHost`), whose
   -- compiled code runs the kernel compiled by the JIT and does not stop
   letI : KernelOps Float64 := instKernelOpsDefault
-  let ops : TensorRingOps (Buffer Float64) Float64 := tensorRingOpsOfKernels
+  let ops : TensorRingOps (Buffer Float64) Float64 := tensorRingOpsByLanes
   let row : Layout h(n) h(n) := Layout.id h(n)
   digest (ops.tensorScal 0.5 (vec n (g p64 3)) row (Layout.Lemmas.injective_id h(n)))
 

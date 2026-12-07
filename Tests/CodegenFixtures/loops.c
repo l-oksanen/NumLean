@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 // Hand-written fixture in the shape of the C that Lean generates: not compiled, only read by
 // scripts/codegen_check.py (see run.sh). Each loop is a tail-recursive function: the exit branch
 // returns, the `else` block is the loop body and ends in `goto _start`.

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -6,7 +10,7 @@ public meta import NumLean
 /-!
 # The host JIT: what a user cannot do
 
-Elaboration-time checks (no group to run) of the attack list of the host JIT (`ai/notes/host_jit.md`):
+Elaboration-time checks (no group to run) of the attack list of the host JIT (`docs/design/host-jit.md`):
 
 * **the certificate of a host scalar cannot be made**: `HostScalar.Seal R Rs p ops arr flat` has no constructor;
   the certificates of NumLean (`hostCert64`, `hostCert32`) are of one scalar, one storage, one precision and

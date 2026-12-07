@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Reduce.Chunk
@@ -6,17 +10,20 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 /-!
 # The matrix-vector product of a matrix stored by columns, in the order of the host
 
-`gemvMatChunk` (`Lib/Reduce/Chunk.lean`) computes a row per group: `16` lanes over the columns, the lane `v` adding the
-products of the columns `v, v + 16, …` by fused multiply-adds from `0`, then the halving tree of the lanes
-(`Reduce.tree 4`). For a matrix whose **rows** have the stride `1` (stored by columns) a row reads one entry of
-every column: a new line of the cache at every term (on an i7-9750H at `2000 x 2000`, `Float32`: 14 ms, against
-0.7 ms for the same matrix stored by rows).
+`gemvCol tr`: the rows of `alpha A x` for a matrix whose **rows** have the stride `1` (stored by columns), a block
+of `tr` rows per group. The host launches it (`Gemv.colNew`, `Lib/Reduce/ColRun.lean`); the other kernels of the
+reductions are in `Lib/Reduce.lean`.
+
+`gemvMatChunk` (`Lib/Reduce/Chunk.lean`) computes a row per group: `16` lanes over the columns, the lane `v` adding
+the products of the columns `v, v + 16, …` by fused multiply-adds from `0`, then the halving tree of the lanes
+(`Reduce.tree 4`). On a matrix stored by columns a row reads one entry of every column, a new line of the cache at
+every term, which is slow (`docs/performance/host.md`).
 
 `gemvCol tr` computes the same sums for a block of `tr` rows per group: the lane `v` of the row `r` is the
 accumulator `acc[v, r]`, and for every column the `tr` entries of the block, consecutive in memory, are read
 together. The terms of every lane and their order are those of `gemvMatChunk`, and so is the tree: the same bits
-(`Gemv.Lemmas.getElem_colNew`, `Lib/Reduce/ColLemmas.lean`). The last block of rows is moved inward, as the tiles of
-`gemmTileC`, and stores only the rows that no block before it has.
+(`Gemv.Lemmas.getElem_colNew`, `Lib/Reduce/ColRunLemmas.lean`). The last block of rows is moved inward, as the
+tiles of `gemmTileC`, and stores only the rows that no block before it has.
 
 * the columns are taken in whole blocks of `16` (`for j`), then one step for the `K mod 16` columns left: the
   lanes below `K mod 16` take one more term (`select`). Its column `min (K / 16 * 16 + v) (K - 1)` is the column
@@ -27,6 +34,8 @@ together. The terms of every lane and their order are those of `gemvMatChunk`, a
 Parameters: `I`, `K`, `ao`, `ac` (the offset of the matrix and the stride of its columns; its rows have the stride
 `1`), `xo`, `xs` (the offset and the stride of `x`), `alpha`. Buffers: `A`, `x`. Output: `alpha A x`, row-major.
 For `tr ≤ I` and `1 ≤ K`.
+
+`Gemv.colSig` and `Gemv.colStores` are the specification side. The theorems are in `Lib/Reduce/ColLemmas.lean`.
 -/
 
 @[expose] public section

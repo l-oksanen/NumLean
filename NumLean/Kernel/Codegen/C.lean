@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.Int
@@ -127,8 +131,8 @@ inductive Helper where
   /-- The number of groups along a device dimension: `numGroups(d)`. -/
   | numGroups
   /-- **A real that the compiler cannot fold**, `opaque(x) = x`: the argument of an elementary function that does
-  not read memory. A device compiler that folds such a call at build time computes it with other bits than the
-  device does at run time (NVIDIA's OpenCL compiler: `exp(0.7f)` 1 ulp off); the host prints `(x)`. -/
+  not read memory. A device compiler that folds such a call at build time may compute it with other bits than
+  the device does at run time; the host prints `(x)`. -/
   | opaque
   deriving DecidableEq, Repr, Hashable
 

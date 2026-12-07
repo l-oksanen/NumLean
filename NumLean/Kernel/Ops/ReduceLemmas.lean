@@ -1,9 +1,13 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ops.Internal.Reduce
 
 /-!
-# `tensorSum` and `tensorDot` through NumLean's layouts of any rank: what they compute
+# The sum and the dot product: what they compute
 
 The theorems about the reductions of `Ops/Reduce.lean`, in the namespace `Ops.Lemmas`, proved in
 `Ops/Internal/Reduce.lean`:
@@ -18,8 +22,10 @@ The theorems about the reductions of `Ops/Reduce.lean`, in the namespace `Ops.Le
   `tensorDot`**.
 
 The entries of the launches by lanes in every model, and the relation of `sumByLanes` with the two launches of
-the reference form, are in `Ops/Internal/Reduce.lean` (`Ops.Internal.sumByLanes_one`, `sumByLanes_eq_sumRef`,
-`getElem_sumPartialsRef`). The rounding bounds are in `Ring/RoundingLemmas.lean`.
+`Ops.sumRef` (the form with the tensors of zeros as arguments, for the proofs), are in `Ops/Internal/Reduce.lean`
+(`Ops.Internal.sumByLanes_one`, `sumByLanes_eq_sumRef`, `getElem_sumPartialsRef`). The theorems about
+`sumByChunksDense`, `dotByChunksDense` are in `Ops/ReduceDenseLemmas.lean`. The rounding bounds are in
+`Ring/RoundingLemmas.lean`.
 -/
 
 @[expose] public section

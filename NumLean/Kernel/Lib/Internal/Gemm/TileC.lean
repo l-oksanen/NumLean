@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.EvalLemmas
@@ -8,7 +12,7 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The tiles stored into the product: the proofs
@@ -110,7 +114,7 @@ namespace Gemm
 abbrev TileCPriv (tm tn : Nat) : List Ty := Ty.mat tm tn :: Ty.int :: Ty.int :: counters 2
 
 /-- The signature of the step of `gemmTileC`. -/
-abbrev TileCStep : Sig := wsig tileCSig [] 0
+abbrev TileCStep : Sig := stepSig tileCSig [] 0
 
 /-- The loop over `k` of `gemmTileC`: every sum takes its term. -/
 def tileCLoop (tm tn : Nat) : Stmt TileCStep (TileCPriv tm tn) :=
@@ -188,7 +192,7 @@ the tile are not changed. -/
 theorem Internal.tileCLoop_eval (tm tn I J K GX GY g : Nat) (alpha : R) (A B : BufView R .real) (sh : Bufs R [])
     (lid : Nat) (acc0 : SmallTensor R h(tm, tn)) (c0 r0 : Int) (tl : Env R (counters 2)) :
     (tileCLoop tm tn).eval
-        (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
+        (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
         (acc0, (c0, (r0, tl)))
       = (forLoop 0 K (fun i (acc : SmallTensor R h(tm, tn)) =>
             SmallTensor.ofFn2 fun (a : Fin tm) (b : Fin tn) =>
@@ -196,7 +200,7 @@ theorem Internal.tileCLoop_eval (tm tn I J K GX GY g : Nat) (alpha : R) (A B : B
                 acc[(a, b)]) acc0, (c0, (r0, tl))) := by
   simp only [tileCLoop, Stmt.eval, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, Expr.loadN,
     Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
-    NumLean.KernelLang.Expr.Lemmas.eval_matGet, wctx, Env.append, Bufs.append]
+    NumLean.KernelLang.Expr.Lemmas.eval_matGet, stepCtx, Env.append, Bufs.append]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((K : Int) - 0).toNat
     (fun (ρ : Int × Int × Env R (counters 2)) i (acc : SmallTensor R h(tm, tn)) =>
       SmallTensor.ofFn2 fun (a : Fin tm) (b : Fin tn) =>
@@ -213,7 +217,7 @@ theorem Internal.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
     (lid : Nat) (acc : SmallTensor R h(tm, tn)) (tl : Env R (counters 2)) :
     Write.toOuts (S := tileCSig)
         ((tileCPut tm tn).writes
-          (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
+          (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
           (acc, (Gemm.tileStart J tn (axisIndex [GX, GY] g 2 0), (Gemm.tileStart I tm (axisIndex [GX, GY] g 2 1), tl))))
       = (List.finRange tm).flatMap fun (m : Fin tm) => (List.finRange tn).flatMap fun (n : Fin tn) =>
           if ((axisIndex [GX, GY] g 2 1 : Nat) : Int) * (tm : Int)
@@ -230,7 +234,7 @@ theorem Internal.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
   unfold tileCPut
   simp only [Stmt.writes]
   cases hfull : (tileCFull tm tn).eval
-      (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
+      (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
       (acc, (c0, (r0, tl)))
   · simp only [Bool.cond_false]
     rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
@@ -239,7 +243,7 @@ theorem Internal.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
     rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
     simp only [List.filterMap_flatMap]
     refine List.flatMap_congr fun n _ => ?_
-    simp [tileCOwn, tileCDest, tileCVal, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, wctx,
+    simp [tileCOwn, tileCDest, tileCVal, Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, stepCtx,
       Env.append]
     split
     · rename_i h
@@ -249,7 +253,7 @@ theorem Internal.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
       simp [Var.split]
       intro h1
       exact Int.not_le.mp fun h2 => h ⟨decide_eq_true h1, decide_eq_true h2⟩
-  · simp [tileCFull, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, wctx, Env.append] at hfull
+  · simp [tileCFull, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, stepCtx, Env.append] at hfull
     have hf : ((axisIndex [GX, GY] g 2 1 : Nat) : Int) * (tm : Int) ≤ (I : Int) - (tm : Int)
         ∧ ((axisIndex [GX, GY] g 2 0 : Nat) : Int) * (tn : Int) ≤ (J : Int) - (tn : Int) :=
       ⟨of_decide_eq_true hfull.1, of_decide_eq_true hfull.2⟩
@@ -270,7 +274,7 @@ theorem Internal.tileCPut_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B : 
     simp only [List.filterMap_flatMap]
     refine List.flatMap_congr fun n _ => ?_
     split
-    · simp [tileCDest, tileCVal, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, wctx, Env.append, Var.split,
+    · simp [tileCDest, tileCVal, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, stepCtx, Env.append, Var.split,
         Expr.Lemmas.eval_matGet]
     · rename_i h
       exact absurd ⟨by omega, by omega⟩ h
@@ -295,18 +299,18 @@ theorem Internal.tileC_step_writes (tm tn I J K GX GY g : Nat) (alpha : R) (A B 
     (sh : Bufs R []) (lid : Nat) (ρ : Env R (TileCPriv tm tn)) :
     Write.toOuts (S := tileCSig)
         ((gemmTileC.step0 tm tn).writes
-          (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid) ρ)
+          (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid) ρ)
       = (tileCStores tm tn I J K alpha A B (axisIndex [GX, GY] g 2 1) (axisIndex [GX, GY] g 2 0)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
   rw [Internal.tileC_step0_eq]
   have hw : ∀ ρ' : Env R (TileCPriv tm tn), (tileCLoop tm tn).writes
-      (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid) ρ' = [] :=
+      (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid) ρ' = [] :=
     fun ρ' => Internal.writes_forRange_assign _ _ _ _ _ ρ'
   simp only [Stmt.writes, Stmt.eval, hw, List.nil_append, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2]
   show Write.toOuts (S := tileCSig) ((tileCPut tm tn).writes
-    (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
+    (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
     ((tileCLoop tm tn).eval
-      (wctx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
+      (stepCtx [GX, GY] ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) g () sh lid)
       (SmallTensor.ofFn2 (fun _ _ => (litNatVal 0 : R)),
         ((if ((axisIndex [GX, GY] g 2 0 : Nat) : Int) * (tn : Int) < (J : Int) - (tn : Int)
             then ((axisIndex [GX, GY] g 2 0 : Nat) : Int) * (tn : Int) else (J : Int) - (tn : Int)),
@@ -332,7 +336,7 @@ theorem Internal.evalGroup_tileC (tm tn I J K GX GY : Nat) (alpha : R) (A B : Bu
     (gemmTileC tm tn).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ())) [GX, GY] g
       = (tileCStores tm tn I J K alpha A B (axisIndex [GX, GY] g 2 1) (axisIndex [GX, GY] g 2 0)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemmTileC, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   refine (List.nil_append _).trans ?_

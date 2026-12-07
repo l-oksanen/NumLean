@@ -1,14 +1,16 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Codes
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Ger
-public import NumLean.Kernel.Ops.Scatter
-public import NumLean.Kernel.Ops.Update
 
 /-!
-# Operations of `Ops/` with compiled launches
+# The updates, scatters and gathers of `Ops/` with compiled launches
 
 `Host.LibCodes R` is the compiled code of the kernels of the library at the scalar `R` that the instance path of
 the host launches through a layout (`Host.codes32`, `Host.codes64` in `Host/Lib.lean` are the two values).
@@ -26,19 +28,23 @@ products by tiles (`Host/Ops/Gemm.lean`):
 | `Layout.gather`, `Ops.scalAll` | `Host.Ops.gather L`, `scalAll L` |
 | `Ops.scal` | `Host.Ops.scal L` (`scalN`, one buffer) |
 | `Ops.scatterOp` | `Host.Ops.scatterOp op F` |
-| `Ops.scatterR`, `Ops.scatterAddR`, `Ops.scatterOpt` | `Host.Ops.scatterR L`, `scatterAddR L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
+| `Ops.scatterSet`, `Ops.scatterXpby`, `Ops.scatterOpt` | `Host.Ops.scatterSet L`, `scatterXpby L`, `scatterOpt L` (`scatterOp` with `L.updSetRow`, `L.updXpbyRow`) |
 | `Ops.gerGathered` | `Host.Ops.gerGathered L` |
 
-**The numbers of a launch are computed once**, with the helpers of `Ops/Axpy.lean`: a launch through a layout
+**The numbers of a launch are computed once**, with the helpers of `Run/Layout.lean`: a launch through a layout
 takes its grid and its integer parameters from one normalisation of the axes (the forms `…With`: `updateWith`,
-`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Ops.gridD` and the parameters built from a list, `Env.ofList`,
-`Ops.layoutList`), and `update`, `scal` over a shape of one axis take them from the layouts without normalising
-(`Layout.leafStride`, `Ops.Lemmas.one_grid2`, …).
+`scalWith`, `scatterOpWith`, `gatherWith`, `gerWith`, with the grid `Grid.ofAxes` and the parameters built from
+a list, `Env.ofList`, `Layout.ints1List`), and `update`, `scal` over a shape of one axis take them from the
+layouts without normalising (`Layout.leafStride`, `Layout.Lemmas.one_grid2`, …). On the specification side the
+same is done by the run-time bodies `Ops.Internal.updateImpl`, `Ops.Internal.scalImpl`
+(`Ops/Internal/UpdateImpl.lean`).
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
 
-There are no theorems here: the proof obligations of the launches are those of `Ops/Axpy.lean`.
+The other compiled operations: `Host/Ops/AxpySelf.lean`, `Host/Ops/Copy.lean`, `Host/Ops/Reduce.lean`,
+`Host/Ops/Gemv.lean`, `Host/Ops/Ger.lean`, `Host/Ops/Gemm.lean`, `Host/Ops/Map.lean`, `Host/Ops/MapMax.lean`,
+`Host/ScatterAdd.lean`. There are no theorems here.
 -/
 
 @[expose] public section
@@ -55,7 +61,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-! ### The numbers of a launch, computed once
 
 An operation of `Ops/` names the grid of its launch and its integer parameters by functions of the layouts
-(`axpyGrid xmap ymap`, `axpyInts xmap ymap : Nat → Int`), each of which normalises the axes of the layouts
+(`Layout.grid2 xmap ymap`, `Layout.ints2 xmap ymap : Nat → Int`), each of which normalises the axes of the layouts
 (`Axes.normOf`); read that way, a launch over `r` axes normalises them `4 r + 6` times. The compiled forms
 normalise **once**: the form `…With` of a launch takes the grid `g` and the list `l` of its integers with the
 proofs that they are those of the operation, and the operation computes both from one normalisation. -/
@@ -64,13 +70,13 @@ proofs that they are those of the operation, and the operation computes both fro
 layouts. -/
 @[specialize] def updateWith (op : Update.Op) (F : Family (fun r => (updN op r).toKernel) R) {n m : Nat} (c : R)
     (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective)
-    (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = axpyInts xmap ymap)
+    (g : Grid) (hg : g = Layout.grid2 xmap ymap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints2 xmap ymap)
     (team : Nat := 1) : R^[m] :=
   F.runInPlaceStoreKernel g.dims.length (c, Env.ofList l _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensor xs, ())) g .here
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
-      exact Update.Lemmas.updN_independent op _ c _ _ _ _ m (Ops.Lemmas.axpy_posY_inj xmap ymap hymap))
+      exact Update.Lemmas.updN_independent op _ c _ _ _ _ m (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (by
       subst hg
       rw [KernelLang.Lemmas.ofList_eq, hl]
@@ -86,16 +92,16 @@ of one axis. -/
   match q, shape, xmap, ymap, hymap with
   | _, .leaf e, xmap, ymap, hymap =>
     if he : e = 1 then
-      updateWith op F c xs xmap ys ymap hymap (axpyGrid xmap ymap) rfl
+      updateWith op F c xs xmap ys ymap hymap (Layout.grid2 xmap ymap) rfl
         ((Layout.offZ xmap :: Axes.strides (Layout.axes2 xmap ymap) 0) ++
           (Layout.offZ ymap :: Axes.strides (Layout.axes2 xmap ymap) 1)) rfl team
     else
-      updateWith op F c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid2 xmap ymap he)
+      updateWith op F c xs xmap ys ymap hymap ⟨e, [e], rfl⟩ (Layout.Lemmas.one_grid2 xmap ymap he)
         [Layout.offZ xmap, Layout.leafStride xmap, Layout.offZ ymap, Layout.leafStride ymap]
-        (KernelLang.Ops.Lemmas.one_ints2 xmap ymap he) team
+        (Layout.Lemmas.one_ints2 xmap ymap he) team
   | _, shape, xmap, ymap, hymap =>
     let ax := Layout.axes2 xmap ymap
-    updateWith op F c xs xmap ys ymap hymap (gridD shape.numel ax (axpyGrid xmap ymap).n_eq) rfl
+    updateWith op F c xs xmap ys ymap hymap (Grid.ofAxes shape.numel ax (Layout.grid2 xmap ymap).n_eq) rfl
       ((Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)) rfl team
 
 /-- `Ops.axpy` with the compiled launch: **`y := a x + y` through two layouts of any shape**, in place. -/
@@ -113,7 +119,7 @@ of one axis. -/
 @[specialize] def gather (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[shape.numel] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
-  gatherWith L xs xmap d rfl (layoutList d (Layout.offZ xmap) (Axes.strides ax 0)) (KernelLang.Ops.Lemmas.layoutList_ints1 xmap)
+  gatherWith L xs xmap d rfl (Layout.ints1List d (Layout.offZ xmap) (Axes.strides ax 0)) (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- `Ops.scalAll` with the compiled launch: `y := a * y`, every entry, in place. -/
 @[specialize] def scalAll (L : LibCodes R) {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
@@ -148,11 +154,11 @@ once, and not at all for a shape of one axis. -/
       scalWith L a xs xmap hx (Layout.grid1 xmap) rfl
         (Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0) rfl
     else
-      scalWith L a xs xmap hx ⟨e, [e], rfl⟩ (KernelLang.Ops.Lemmas.one_grid1 xmap he)
-        [Layout.offZ xmap, Layout.leafStride xmap] (KernelLang.Ops.Lemmas.one_ints0 xmap he)
+      scalWith L a xs xmap hx ⟨e, [e], rfl⟩ (Layout.Lemmas.one_grid1 xmap he)
+        [Layout.offZ xmap, Layout.leafStride xmap] (Layout.Lemmas.one_ints0 xmap he)
   | _, shape, xmap, hx =>
     let ax := Layout.axes1 xmap
-    scalWith L a xs xmap hx (gridD shape.numel ax (Layout.grid1 xmap).n_eq) rfl
+    scalWith L a xs xmap hx (Grid.ofAxes shape.numel ax (Layout.grid1 xmap).n_eq) rfl
       (Layout.offZ xmap :: Axes.strides ax 0) rfl
 
 /-- `Ops.mul` with the compiled launch: **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**. -/
@@ -182,16 +188,16 @@ the layout `cmap`, the axes normalised once. -/
     (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) (team : Nat := 1) :
     R^[cn] :=
   let ax := Layout.axes1 cmap
-  scatterOpWith op F c P C cmap hc (gridD shape.numel ax (Layout.grid1 cmap).n_eq) rfl
+  scatterOpWith op F c P C cmap hc (Grid.ofAxes shape.numel ax (Layout.grid1 cmap).n_eq) rfl
     (Layout.offZ cmap :: Axes.strides ax 0) rfl team
 
-/-- `Ops.scatterR` with the compiled launch: `C[cmap t] := P[t]`. -/
-@[specialize] def scatterR (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
+/-- `Ops.scatterSet` with the compiled launch: `C[cmap t] := P[t]`. -/
+@[specialize] def scatterSet (L : LibCodes R) {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   scatterOp .set L.updSetRow 0 P C cmap hc (L.team shape.numel)
 
-/-- `Ops.scatterAddR` with the compiled launch: `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
-@[specialize] def scatterAddR (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
+/-- `Ops.scatterXpby` with the compiled launch: `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
+@[specialize] def scatterXpby (L : LibCodes R) {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
   scatterOp .xpby L.updXpbyRow beta P C cmap hc (L.team shape.numel)
 
@@ -200,8 +206,8 @@ the layout `cmap`, the axes normalised once. -/
 @[specialize] def scatterOpt (L : LibCodes R) {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) : R^[cn] :=
   match beta with
-  | none => scatterR L P C cmap hc
-  | some β => scatterAddR L β P C cmap hc
+  | none => scatterSet L P C cmap hc
+  | some β => scatterXpby L β P C cmap hc
 
 /-! ### The matrix-vector product and the rank-one update -/
 
@@ -229,7 +235,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 @[specialize] def gerG (L : LibCodes R) {an : Nat} (alpha : R) (gx : R^[rows.numel]) (gy : R^[cols.numel]) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   let ax := Layout.axes1 amap
-  gerWith L alpha gx gy A amap ha (gridD (rows.prod cols).numel ax (Layout.grid1 amap).n_eq) rfl
+  gerWith L alpha gx gy A amap ha (Grid.ofAxes (rows.prod cols).numel ax (Layout.grid1 amap).n_eq) rfl
     ((cols.numel : Int) :: Layout.offZ amap :: Axes.strides ax 0) rfl
 
 /-- `Ops.gerGathered` with the compiled launches: **`A := alpha x yᵀ + A` through layouts of any rank**, in place. -/

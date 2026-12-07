@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Extern.Attr
@@ -7,29 +11,30 @@ public import NumLean.Kernel.Host.Compiled.Kernels
 public import NumLean.Kernel.Ops.MapReduce
 public meta import NumLean.Kernel.Lib.MapReduce
 public import NumLean.Interface.Host.BufferTensorKernel
-public import NumLean.Kernel.Host.Jit.Map
 
 /-!
 # The compiled fold of the maximum of `maxEntry` and `minEntry` at `Float32` and `Float64`
 
-`Tensor.maxEntry` is `x.mapMax fun v => v` and `Tensor.minEntry` is `-(x.mapMax fun v => -v)`: they are written once,
-generic in the scalar, so `map_code` at their call site finds no code (`Host/Compiled/Registry.lean`, the known gap). Their
-trees are fixed: `var 0` and `neg (var 0)`. Here the library compiles the folds of these two trees once
-(`Host.maxVar64`, `maxNeg64`, `maxVar32`, `maxNeg32`: `MapExpr.maxN`, members `0` and `1`), and the instances
-`TensorKernelOps (Buffer Float64) Float64`, `… Float32` (`instTensorKernelOpsF64`, `…F32`) recognise the tree of a call
-of `tensorMapMax` at run time (`MapExpr.isVar0`, `isNegVar0`, one test of a constructor): from the floor of the
-tuning key `mapMax` on, the compiled fold of the library; otherwise NumLean's loop. The instance is resolved where the
-scalar is concrete, so a generic `maxEntry`, `softmax`, `logSumExp` called at `Float64` runs the compiled fold.
+`Tensor.maxEntry` is `x.mapMax fun v => v` and `Tensor.minEntry` is `-(x.mapMax fun v => -v)`: they are written
+once, generic in the scalar, so `map_code` at their call site finds no code (`Host/Compiled/Registry.lean`, the
+known gap). Their trees are fixed: `var 0` and `neg (var 0)`. Here the library compiles the folds of these two
+trees once, and offers the fold of `tensorMapMax` that uses them:
 
-The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMaxR_eq_foldl`), operation by operation,
-so the instances are lawful with the laws of the generic loops (`instLawfulTensorKernelOpsF64`): no bit changes.
-The maps and the zips are logically those of `instTensorKernelOpsBuffer`; their compiled code runs the kernel of
-the tree by the JIT from the floor of the tuning keys `map` and `zip` on (`Host.Jit.mapB`, `zipB`,
-`Kernel/Host/Jit/Map.lean`): generic code that maps at these scalars reaches compiled code. The instances carry the
-certificate of their host scalar (`hostScalar64`, `hostScalar32`, `TensorKernelOps.hostScalar`).
+* `Host.maxVar64`, `maxNeg64`, `maxVar32`, `maxNeg32`: the kernels `MapExpr.maxN` of the two trees, compiled
+  (members `0` and `1`);
+* `Host.mapMaxCompiled t F xs xmap`: the compiled counterpart of `Ops.mapMax` (`Kernel/Ops/MapReduce.lean`) for a
+  tree without parameters: one launch of the compiled member of `MapExpr.maxFam t`, `none` when the family has no
+  member for the axes of the layout;
+* `Host.mapMaxAuto FV FN floor f k xs xmap`: the dispatch: it recognises the tree of a call at run time
+  (`MapExpr.isVar0`, `isNegVar0`, one test of a constructor) and runs the compiled fold from `floor` entries on,
+  NumLean's loop (`ArrayType.tensorMapMax f`) otherwise.
 
-Measured (`Benchmarks/Kernel/Host/MapBench.lean`, `ai/notes/kernel_host_benchmarks.md`): the compiled fold costs
-`0.3` ns an entry against `2` ns for NumLean's loop of `ROps.max`.
+The instances `TensorKernelOps (Buffer Float64) Float64`, `… Float32` whose `tensorMapMax` is `mapMaxAuto` are in
+`Host/MapAuto.lean`.
+
+The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMax_eq_foldl`), operation by
+operation, so `mapMaxAuto` is NumLean's loop (`Host.Lemmas.mapMaxAuto_eq`, `Host/Ops/MapMaxLemmas.lean`): no bit
+changes, only the time (`docs/performance/host.md`). There are no theorems here.
 -/
 
 @[expose] public section
@@ -75,7 +80,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 no member for the normalised axes of the layout. -/
 @[inline] def mapMaxCompiled (t : MapExpr R 1 0) (F : Family (MapExpr.maxFam t) R) {n : Nat}
     {q : Rank} {shape : Shape q} (xs : R^[n]) (xmap : Layout shape h(n)) : Option R :=
-  let L := Ops.layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
+  let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
   match F r with
   | some c => some (((t.maxN r).runHost c (t.foldParams r (fun j => L.getD j 0) (shape.numel : Int) ![])
@@ -83,8 +88,8 @@ no member for the normalised axes of the layout. -/
       (MapExpr.Lemmas.maxN_independent t _ _ _ ![] _ 1))[(0 : Fin 1)])
   | none => none
 
-/-- **`tensorMapMax` with the compiled folds of the library**: from `floor` entries on, the compiled fold of
-`maxVarFam` (`maxNegFam`) when the tree is `var 0` (`neg (var 0)`); NumLean's loop otherwise. -/
+/-- **`tensorMapMax` with the compiled folds of the library**: from `floor` entries on, the compiled fold of the
+family `FV` (`FN`) when the tree is `var 0` (`neg (var 0)`); NumLean's loop otherwise. -/
 @[inline] def mapMaxAuto (FV : Family (MapExpr.maxFam (.var 0 : MapExpr R 1 0)) R)
     (FN : Family (MapExpr.maxFam (.neg (.var 0) : MapExpr R 1 0)) R) (floor : Nat) (f : R → R)
     {nparam : Nat} (k : MapExpr R 1 nparam) {m n : Nat} (xs : R^[n]) (xmap : Layout h(m + 1) h(n)) : R :=
@@ -92,54 +97,5 @@ no member for the normalised axes of the layout. -/
   else if k.isVar0 then (mapMaxCompiled (.var 0) FV xs xmap).getD (ArrayType.tensorMapMax f xs xmap)
   else if k.isNegVar0 then (mapMaxCompiled (.neg (.var 0)) FN xs xmap).getD (ArrayType.tensorMapMax f xs xmap)
   else ArrayType.tensorMapMax f xs xmap
-
-end NumLean.KernelLang.Host
-
-namespace NumLean.KernelLang.Host
-
-/-- **The floor of the tuning key `map` at `Float64`**, a constant: the table is a literal of the build
-(`Tuning.current`), so the floor is read once, at initialization, and a map compares its size with a value it
-loads (`Host.Jit.mapBImpl`, and `map_code`'s `mapRunFn₁`, which compare with the same constant: the compiler shares
-the comparison). Not inlined: a constant, not a lookup at every call. -/
-@[noinline] def mapFloor64 : Nat := Tuning.current.f64.floor .map
-
-/-- The floor of the tuning key `zip` at `Float64`, a constant (see `mapFloor64`). -/
-@[noinline] def zipFloor64 : Nat := Tuning.current.f64.floor .zip
-
-/-- The floor of the tuning key `map` at `Float32`, a constant (see `mapFloor64`). -/
-@[noinline] def mapFloor32 : Nat := Tuning.current.f32.floor .map
-
-/-- The floor of the tuning key `zip` at `Float32`, a constant (see `mapFloor64`). -/
-@[noinline] def zipFloor32 : Nat := Tuning.current.f32.floor .zip
-
-/-- The construction of the instance `TensorKernelOps (Buffer Float64) Float64`: the maps of the `Buffer` instance,
-`tensorMapMax` with the compiled folds of the library (`mapMaxAuto`), and the certificate of the host scalar
-(`hostScalar64`). -/
-@[instance_reducible] def Internal.tensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 where
-  tensorMap f k params hk := Jit.mapB hostScalar64 mapFloor64 f k params hk
-  tensorZip f k params hk := Jit.zipB hostScalar64 zipFloor64 f k params hk
-  tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar64) (R := Float64))
-    (HasFamilyCode.family (fam := maxNeg64) (R := Float64)) (Tuning.current.f64.floor .mapMax) f k
-  tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-  hostScalar := some hostScalar64
-
-/-- The construction of the instance `TensorKernelOps (Buffer Float32) Float32`. -/
-@[instance_reducible] def Internal.tensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 where
-  tensorMap f k params hk := Jit.mapB hostScalar32 mapFloor32 f k params hk
-  tensorZip f k params hk := Jit.zipB hostScalar32 zipFloor32 f k params hk
-  tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar32) (R := Float32))
-    (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
-  tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-  hostScalar := some hostScalar32
-
-/-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**: the
-one instance of `TensorKernelOps (Buffer Float64) Float64`. -/
-instance instTensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 :=
-  Internal.tensorKernelOpsF64
-
-/-- **The element-wise maps of `Float32` on the host, with the compiled folds of the maximum of the library**: the
-one instance of `TensorKernelOps (Buffer Float32) Float32`. -/
-instance instTensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 :=
-  Internal.tensorKernelOpsF32
 
 end NumLean.KernelLang.Host

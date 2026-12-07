@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.Direct
@@ -9,9 +13,11 @@ public import NumLean.Kernel.Host.Ops.ReduceLemmas
 /-!
 # Launches on the operands themselves: the operations are the operations
 
-`Host.Ops.Lemmas.axpyDirect_eq`, `scalDirect_eq`, `mulDirect_eq`, `axpySelfDirect_eq`, `sumByChunksDirect_eq`, `dotByChunksDirect_eq`,
-`gerByRowsDirect_eq`: the operation by the launch on the operands is the compiled operation of `Host/Ops.lean`
-(`Host/Ops/Reduce.lean`, …), for any codes, so it is the operation of `Ops/` it is named after.
+`Host.Ops.Lemmas.axpyDirect_eq`, `scalDirect_eq`, `mulDirect_eq`, `axpySelfDirect_eq`, `sumByChunksDirect_eq`,
+`dotByChunksDirect_eq`, `gerByRowsDirect_eq`: the operation by the launch on the operands is the compiled
+operation of `Host/Ops.lean` (`Host/Ops/Reduce.lean`, …), for any codes, so it is the operation of `Ops/`:
+`Ops.axpy`, `Ops.scal`, `Ops.mul`, `Ops.axpySelf`, `Ops.sumByChunksDense`, `Ops.dotByChunksDense`,
+`Ops.gerByRows`. These are the equalities `Host.Lemmas.tensorRingOps_eq` is proved with.
 -/
 
 @[expose] public section
@@ -137,7 +143,7 @@ theorem sumByChunksDirect_eq [Direct R] (C : ChunkCodes R) {n : Nat} (xs : R^[n]
     · rfl
     · next e xmap he =>
       unfold sumByChunks
-      rw [KernelLang.Ops.Lemmas.one_axes1 xmap he, sumByChunksAxes_one, Direct.sumLeaf_eq]
+      rw [Layout.Lemmas.one_axes1 xmap he, sumByChunksAxes_one, Direct.sumLeaf_eq]
       rfl
   · rfl
 
@@ -162,7 +168,7 @@ theorem dotByChunksDirect_eq [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[
     · rfl
     · next e xmap ymap he =>
       unfold dotByChunks
-      rw [show Layout.axes2 xmap ymap = Layout.axes2 xmap ymap from rfl, KernelLang.Ops.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
+      rw [show Layout.axes2 xmap ymap = Layout.axes2 xmap ymap from rfl, Layout.Lemmas.one_axes2 xmap ymap he, dotByChunksAxes_one,
         Direct.dotLeaf_eq]
       rfl
   · rfl

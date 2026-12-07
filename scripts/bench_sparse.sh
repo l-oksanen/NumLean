@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Benchmarks of the sparse kernels against C loops, one per argument:
 #   spmv    the products of a CSR matrix with a dense vector against a C CSR loop: `A *ᵥ x` (row kernel)
 #           and `x *ᵥ A` (scatter kernel) of a `CsrMatrix Float64`, on the 5-point Laplacian of a
@@ -26,7 +28,7 @@
 # then calls the load-gated harness scripts/c_baseline.sh with
 #   --bench <benchmark> --lean 'env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/<exe> FLAGS'
 #   --c-src Benchmarks/CBaseline/sparse/<benchmark>.c --budget Benchmarks/CBaseline/sparse/<benchmark>.budget
-#   --out perf/kernels/<benchmark>.jsonl
+#   --out .lake/benchmarks/<benchmark>.jsonl
 # where FLAGS is `--lines` for spmv and access, `--lines --blocks` for bsrmv and `--lines --select` for select, and
 # the options given here, which come last and so override those. The C source is compiled by the
 # harness with `leanc -O3 -DNDEBUG -mfma -ffp-contract=off` into a temporary directory.
@@ -35,7 +37,7 @@
 # skews timings. The harness waits for the gate (the pinned core idle, load average below 6) and records
 # `gated: false` when it never opens: a line with `gated: false` is ungated and must be flagged as such
 # wherever its numbers are quoted; it does not settle a budget. The record is appended to
-# perf/kernels/<benchmark>.jsonl with the load of the machine.
+# .lake/benchmarks/<benchmark>.jsonl with the load of the machine.
 #
 # Exit code: that of c_baseline.sh (0 within budget, 1 a budget failed, 2 bad usage or output); 2 also
 # for a missing or unknown benchmark.
@@ -44,7 +46,7 @@ cd "$(dirname "$0")/.."
 
 case "${1:-}" in
   -h|--help)
-    sed -n '2,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
+    sed -n '4,/^set -eu/{/^set -eu/d;s/^# \{0,1\}//;p}' "$0"
     exit 0 ;;
   spmv)   flags='--lines' ;;
   bsrmv)  flags='--lines --blocks' ;;
@@ -66,5 +68,5 @@ exec bash "$harness" --bench "$bench" \
   --lean "env LD_LIBRARY_PATH=.lake/build/lib .lake/build/bin/$exe $flags" \
   --c-src "Benchmarks/CBaseline/sparse/$bench.c" \
   --budget "Benchmarks/CBaseline/sparse/$bench.budget" \
-  --out "perf/kernels/$bench.jsonl" \
+  --out ".lake/benchmarks/$bench.jsonl" \
   "$@"

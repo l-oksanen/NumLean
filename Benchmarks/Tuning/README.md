@@ -4,7 +4,7 @@ The host backend chooses, per call, between NumLean's generic loops and a compil
 (`NumLean/Kernel/Host/Tuning.lean`): for every scalar, method and class of layouts, the work from which the compiled
 kernel runs. `lake exe numleanTune host` measures a machine and writes its table (`Tools/Tune/Host.lean`);
 a build with `NUMLEAN_TUNING=native` bakes it into NumLean (the table is fixed when NumLean is built, not read by a
-program: `NumLean/Kernel/Tuning.lean`). This folder collects, per machine, the table, the measurements of
+program: `NumLean/Kernel/TuningFiles.lean`). This folder collects, per machine, the table, the measurements of
 the tuner and the performance table of the host tensor algebra with the default table, with the tuned table and
 against OpenBLAS, so that
 

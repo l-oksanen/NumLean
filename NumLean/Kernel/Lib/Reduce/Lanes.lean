@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -16,11 +20,18 @@ halving tree and the store of the group's value are those of `sumLanes` (`Reduce
   of the axes in the row-major numbering, the extents of the axes, the offset of the layout, the strides of the
   layout;
 * `dotLanesN lg r`: the dot product of the entries of two layouts, every product added by one fused multiply-add;
-* `gemvLanesN lg r`: the group is a row of a matrix given by a layout, its lanes run over the columns;
+* `gemvLanesN lg r`: the group is a row of a matrix given by a layout, its lanes run over the columns, `x` is
+  row-major. No operation launches it: it is the reference form of the proofs about the next one
+  (`Kernel/Ops/Internal/Gemv.lean`);
 * `gemvLanesAN lg ra rx`: the same with the vector through its layout and `alpha` in the kernel (below);
-* `sumLanesN8`, `dotLanesN8`, `gemvLanesN8`, `gemvLanesAN8`: the kernels with `2 ^ 8` lanes per group, from tables
-  built once (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`); `gemvLanesAN6`, `gemvLanesAN5` with `2 ^ 6` and `2 ^ 5` lanes, and
-  `gemvLanesANc lg`: `gemvLanesAN lg` from the table of its number of lanes (the kernel of `Ops.gemvNewByLanes`).
+* `sumLanesN8`, `dotLanesN8`, `gemvLanesAN8`: the kernels with `2 ^ 8` lanes per group, from tables built once
+  (`r ≤ 8`; `ra ≤ 4`, `rx ≤ 2`, `Kernel/Run/Cached.lean`); `gemvLanesAN6`, `gemvLanesAN5` with `2 ^ 6` and `2 ^ 5`
+  lanes, and `gemvLanesANc lg`: `gemvLanesAN lg` from the table of its number of lanes;
+* `gemvLanesN8` and its table: used by tests only.
+
+A device launches them: `Ops.sumByLanes` and `Ops.dotByLanes` (`Kernel/Ops/Reduce.lean`) launch `sumLanesN8` and
+`dotLanesN8`, `Ops.gemvNewByLanes` (`Kernel/Ops/Gemv.lean`) launches `gemvLanesANc`. The other kernels of the
+reductions are in `Lib/Reduce.lean`.
 
 `dotLanesN`, `gemvLanesN` and `gemvLanesAN` are general lane programs (`Reduce.lanesBody`, `Reduce.lanesBodyF`:
 any number of iterations and any update per lane).
@@ -46,11 +57,11 @@ namespace Reduce
 @[reducible] def sigN (N : Nat) : Sig := sigU (psDot N) [.real]
 
 /-- An integer parameter of a lane program, as its steps see it: behind the local index, `n` and `P`. -/
-def liftN {N : Nat} (v : Var (List.replicate N Ty.int) .int) : Var (wsig (sigN N) [Ty.real] 0).params .int :=
+def liftN {N : Nat} (v : Var (List.replicate N Ty.int) .int) : Var (stepSig (sigN N) [Ty.real] 0).params .int :=
   .there (.there (.there v))
 
 /-- The row-major position of the entry number `j` of the lane: `p + j * P`. The locals are `(j, acc, p, v)`. -/
-def laneEntry (N : Nat) : Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int :=
+def laneEntry (N : Nat) : Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int :=
   .ibin .add (.var (.there (.there .here))) (.ibin .mul (.var .here) (.param (.there (.there .here))))
 
 /-- **The first step of a lane program over a layout**: the lane `p = g L + v` (`g` is the index of the group,
@@ -58,9 +69,9 @@ def laneEntry (N : Nat) : Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .
 `x[ix (p + j P)]` for `j` below the number of entries of the lane, from `0`, and stores the sum at `buf[v]`.
 `ix` is the position in the buffer of the entry at a row-major position. -/
 def lanesStep0 (lg N : Nat)
-    (ix : Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
-      Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) :
-    Stmt (wsig (sigN N) [Ty.real] 0) [.real, .int, .int] :=
+    (ix : Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
+      Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) :
+    Stmt (stepSig (sigN N) [Ty.real] 0) [.real, .int, .int] :=
   (Stmt.assign (.there .here)
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there .here))))).seq
     ((Stmt.assign .here (.litNat 0)).seq
@@ -77,7 +88,7 @@ def lanesStep0 (lg N : Nat)
         (Stmt.store .here (.var (.there (.there .here))) (.var .here))))
 
 /-- The last step of a lane program: the lane `0` stores the sum of the group at `part[g]` (`lanesStepV`). -/
-def lanesStep1 (N : Nat) : Stmt (wsig (sigN N) [Ty.real] 0) [.real, .int, .int] := lanesStepV (psDot N) [.real]
+def lanesStep1 (N : Nat) : Stmt (stepSig (sigN N) [Ty.real] 0) [.real, .int, .int] := lanesStepV (psDot N) [.real]
 
 end Reduce
 
@@ -87,8 +98,8 @@ row-major strides of the `r` axes, their extents, the offset and the `r` strides
 def sumLanesN (lg r : Nat) : Kernel where
   sig := { params := .int :: .int :: List.replicate (3 * r + 1) Ty.int, bufs := [.real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body :=
     Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
       ((Prog.step (Reduce.lanesStep0 lg (3 * r + 1)
@@ -99,23 +110,23 @@ namespace Reduce
 
 /-- An integer parameter of `dotLanesN` as its steps see it: behind the local index, `n` and `P`. -/
 def liftDot {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
-    Var (wsig (sigU (psDot N) [.real, .real]) [Ty.real] 0).params .int :=
+    Var (stepSig (sigU (psDot N) [.real, .real]) [Ty.real] 0).params .int :=
   .there (.there (.there v))
 
 /-- The row-major position of the entry number `j` of the lane `v` of `P` lanes: `g L + v + j P` (`g` is the index
 of the group). The locals are `(j, acc, p, v)`. -/
-def dotEntry (lg N : Nat) : Expr (wsig (sigU (psDot N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
+def dotEntry (lg N : Nat) : Expr (stepSig (sigU (psDot N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
   .ibin .add
     (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there (.there .here)))))
     (.ibin .mul (.var .here) (.param (.there (.there .here))))
 
 /-- An integer parameter of `gemvLanesN` as its steps see it: behind the local index and `K`. -/
 def liftGemv {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
-    Var (wsig (sigU (psC N) [.real, .real]) [Ty.real] 0).params .int :=
+    Var (stepSig (sigU (psC N) [.real, .real]) [Ty.real] 0).params .int :=
   .there (.there v)
 
 /-- The column of the entry number `j` of the lane `v`: `v + j L`. The locals are `(j, acc, p, v)`. -/
-def gemvCol (lg N : Nat) : Expr (wsig (sigU (psC N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
+def gemvCol (lg N : Nat) : Expr (stepSig (sigU (psC N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
   .ibin .add (.var (.there (.there (.there .here)))) (.ibin .mul (.var .here) (.litInt (2 ^ lg)))
 
 end Reduce
@@ -128,8 +139,8 @@ axes, their extents, the offset and the strides of the layout of `x`, the offset
 def dotLanesN (lg r : Nat) : Kernel where
   sig := { params := Reduce.psDot (4 * r + 2), bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.lanesBody lg (Reduce.psDot (4 * r + 2)) [.real, .real]
     -- the number of entries of the lane: `(n - (g L + v) + P - 1) / P`
     (.ibin .div
@@ -155,8 +166,8 @@ their extents, the offset and the strides of the layout of `A`. Buffers: `A`, `x
 def gemvLanesN (lg r : Nat) : Kernel where
   sig := { params := Reduce.psC (3 * r + 1), bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.lanesBody lg (Reduce.psC (3 * r + 1)) [.real, .real]
     -- the number of columns of the lane: `(K - v + L - 1) / L`
     (.ibin .div
@@ -199,12 +210,12 @@ namespace Reduce
 
 /-- An integer parameter of `gemvLanesAN` as its steps see it: behind the local index, `K` and `alpha`. -/
 def liftGemvA {N : Nat} (v : Var (List.replicate N Ty.int) .int) :
-    Var (wsig (sigU (psGemvA N) [.real, .real]) [Ty.real] 0).params .int :=
+    Var (stepSig (sigU (psGemvA N) [.real, .real]) [Ty.real] 0).params .int :=
   .there (.there (.there v))
 
 /-- The column of the entry number `j` of the lane `v`: `v + j L`. The locals are `(j, acc, p, v)`. -/
 def gemvColA (lg N : Nat) :
-    Expr (wsig (sigU (psGemvA N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
+    Expr (stepSig (sigU (psGemvA N) [.real, .real]) [Ty.real] 0) [.int, .real, .int, .int] .int :=
   .ibin .add (.var (.there (.there (.there .here)))) (.ibin .mul (.var .here) (.litInt (2 ^ lg)))
 
 end Reduce
@@ -218,8 +229,8 @@ times the row at `part[g]`. Parameters: `K`, `alpha`, then the `3 ra + 1` intege
 def gemvLanesAN (lg ra rx : Nat) : Kernel where
   sig := { params := Reduce.psGemvA (3 * ra + 1 + (3 * rx + 1)), bufs := [.real, .real], outs := [.real] }
   shared := [.real]
-  ssize := [2 ^ lg]
-  laxes := [2 ^ lg]
+  sharedSizes := [2 ^ lg]
+  groupAxes := [2 ^ lg]
   body := Reduce.lanesBodyF lg (Reduce.psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real]
     -- the number of columns of the lane: `(K - v + L - 1) / L`
     (.ibin .div
@@ -325,7 +336,8 @@ def dotLanesN8.cached (r : Nat) : Kernel := Cached.get dotLanesN8.table dotLanes
 /-- The compiled function takes the kernel from the table. -/
 @[csimp] theorem dotLanesN8.Lemmas.eq_cached : @dotLanesN8 = @dotLanesN8.cached := Cached.Lemmas.eq_get 9 _
 
-/-- The rows of a matrix-vector product through a layout over `r` axes, with `2 ^ 8` lanes per group. -/
+/-- The rows of a matrix-vector product through a layout over `r` axes, with `2 ^ 8` lanes per group. Used by
+tests only. -/
 def gemvLanesN8 (r : Nat) : Kernel := gemvLanesN 8 r
 
 /-- The kernels `gemvLanesN8 0, …, gemvLanesN8 8`, built once. -/

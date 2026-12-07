@@ -1,4 +1,8 @@
-/* The host JIT of NumLean's kernel language: `NumLean/Kernel/Host/Jit.lean` for the design, `NumLean/TRUSTED.md` and
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
+/* The host JIT of NumLean's kernel language: `NumLean/Kernel/Host/Jit.lean` for the design, `docs/TRUSTED.md` and
    the docstring of `Host.Jit.Prepared.trustedRun` for what is trusted of this file. With
    `NumLean/Kernel/Host/Jit/System.lean`, the only code of the JIT that depends on the operating system (Linux:
    `dlopen`, `flock`, `pthread`).

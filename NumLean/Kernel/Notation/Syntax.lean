@@ -1,7 +1,11 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Lean
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 public import NumLean.Kernel.IR.Matrix
 public import NumLean.Kernel.IR.Index
 public import NumLean.Kernel.IR.Builtin
@@ -12,8 +16,12 @@ public import NumLean.Kernel.Lib.IVec
 /-!
 # The `kernel%` syntax
 
+The grammar of `kernel%` and `kernel_fn`, and what each form means. The syntax declarations are here; the front
+end that produces the IR is in `Notation/Internal/`. The sections below cover the per-element form, kernel
+functions, relations as inputs, and work-group programs.
+
 ```lean
-def horner : ElemKernel := kernel% (a : real) (m : int) [x, y] =>
+def horner : ElemKernel .real := kernel% (a : real) (m : int) [x, y] =>
   let mut acc := 0.0
   for k in [0:m] do
     acc := acc * a + x[gid + k]
@@ -22,30 +30,78 @@ def horner : ElemKernel := kernel% (a : real) (m : int) [x, y] =>
   return acc + y[gid]
 ```
 
-* `(a : real) (m : int)` are the parameters (types `real`, `int`, `bool`, `real[n]`), `[x, y]` the input buffers
-  (elements `real`, or `[p : real[3], q]` for a buffer of vectors), and `: real[n]` before `=>` the element type
-  of the output (`real` when omitted).
-* Statements: `let x := e`, `let mut x := e` (optionally with a type, `let mut x : ty := e`), `x := e`,
-  `v[k] := e` for a component of a vector, `for i in [lo:hi] do …`, `if c then … else …`, and a final `return e`:
-  the output element of the work item.
-* Expressions: variables, `gid`, `len(x)`, `x[i]`, literals, `+ - * /`, `%` on ints, unary `-`, comparisons,
-  `&& || !`, `sqrt exp log sin cos abs`, `min max`, `real(i)` (an integer as a real), `select(c, a, b)`, and
-  `↑(t)` for a Lean term `t : Int` computed when the kernel is built (a staging constant), and
-  `floorIn[lo, hi](x)`: the floor `⌊x⌋` of a real whose floor is in `[lo, hi)` (Lean terms `lo hi : Int`; the
-  primitive `Lib.floorIn lo hi`, one conversion in the compiled code, its range `[lo, hi - 1]` for the bound
-  analyses; a launch needs a proof that every call satisfies the precondition, `Kernel.CallsPre`).
-* Vectors: `vec(a, b, c)`, `v[k]`, `dot(u, v)`; arithmetic and the real functions act on every component, and a
-  real next to a vector is broadcast (`2.0 * v`, `let mut s : real[d] := 0`). The dimension in `real[d]` is any
-  Lean term of type `Nat`, also a variable of the definition around the kernel: `def k (d : Nat) := kernel% …`.
-* Staged loops: `for% a in [0:d] do …` is unrolled when the kernel is built: `d` is any Lean term of type `Nat`
-  (also a variable of the definition around the kernel), and `a` is an integer known at build time in the body.
-  The body is repeated `d` times, so a variable updated in it (`stride := stride * w`) is a sequence of
-  assignments, not a loop, for the range analysis.
-* Matrices: the type `real[m, n]` (stored row-major as `m * n` reals), `[[a, b], [c, d]]`, `A[i, j]`, a row `A[i]`,
-  `A[i, j] := e`, `matmul(A, B)`, `matvec(A, v)`, `transpose(A)`, `outer(u, v)`, `eye()`, and `det(A)`, `inv(A)` for
-  `real[2, 2]` and `real[3, 3]`. Arithmetic on matrices is componentwise. Pass variables to the matrix functions:
-  an operand is repeated once per use of an entry.
-* A numeral is an `int`, or a `real` where a real is expected (`acc + 1`, `let mut s : real := 0`).
+* **The head.** `(a : real) (m : int)` are the parameters and `[x, y]` the input buffers. A buffer has elements
+  `real` unless a type is given (`[p : real[3], q]`), and may name its axes (`u[my, mx]`: then `u[i, j]` is a load
+  at two indices, zero outside an axis, and `my`, `mx` are the extents). `: real[n]` before `=>` is the element
+  type of the output (`real` when omitted; `real[n]` and `real[m, n]` are the others). `@[iy < ny, ix < nx]`
+  after it names the indices of the work item along the axes of the launch and the extents of these axes
+  (`Expr.gaxis`, `Expr.odim`; a name of an extent that starts with `_` is not bound).
+* **Types**: `real`, `int`, `bool`, `u32` and `u64` (unsigned integers with arithmetic modulo `2^32` and
+  `2^64`), `real[n]` (a vector), `int[n]` (a vector of integers), `real[m, n]` (a matrix, stored row-major). A
+  size is any Lean term of type `Nat`, also a variable of the definition around the kernel:
+  `def k (d : Nat) := kernel% …`.
+* **Statements**: `let x := e`, `let mut x := e` (optionally with a type, `let mut x : ty := e`), `x := e`,
+  `v[k] := e` for a component of a vector, `A[i, j] := e` for an entry of a matrix, `for i in [lo:hi] do …`,
+  `if c then … else …`, and a final `return e`: the output element of the work item.
+* **Expressions**: variables, literals, `x[i]` (a load, zero out of bounds), the operators and the functions of
+  the tables below, and `↑(t)` for a Lean term `t : Int` computed when the kernel is built (a staging constant).
+* **Numerals**: a numeral is an `int`, or a `real` where a real is expected (`acc + 1`,
+  `let mut s : real := 0`), an unsigned integer where one is expected, and `0` is the zero vector where a vector
+  of integers is expected.
+* **Vectors**: `vec(a, b, c)`, `v[k]`, `dot(u, v)`; arithmetic and the real functions act on every component, and
+  a real next to a vector is broadcast (`2.0 * v`, `let mut s : real[d] := 0`). Vectors of integers:
+  `ivec(a, b, c)`, `v[k]`, `v[k] := e`, and `+ - *` by component.
+* **Matrices**: `[[a, b], [c, d]]`, `A[i, j]`, a row `A[i]`, and the functions of the library `matmul(A, B)`,
+  `matvec(A, v)`, `transpose(A)`, `outer(u, v)`, `eye()`, and `det(A)`, `inv(A)` for a square matrix
+  `real[n, n]` of any size `n` (`Lib/LinAlg.lean`; the expansion is written out for the size). Arithmetic on
+  matrices is componentwise. Pass variables to the matrix functions: an operand is repeated once per use of an
+  entry.
+* **Staged loops**: `for% a in [0:d] do …` is unrolled when the kernel is built: `d` is any Lean term of type
+  `Nat`, and `a` is an integer known at build time in the body. The body is repeated `d` times, so a variable
+  updated in it (`stride := stride * w`) is a sequence of assignments, not a loop, for the range analysis.
+* **Staged expressions**: `sum% i in [0:d], e` is the sum of `e` over `i < d`, `vec% i in [0:n] => e` the vector
+  with the components `e`, and `mat% i in [0:m], j in [0:n] => e` the matrix with the entries `e`. They are
+  written out for the sizes (`Expr.sumFin`, `Expr.ofFn1`, `Expr.ofFn2`, `IR/Matrix.lean`), and a component at
+  such an index (`A[i, l]`) has no bounds test. A kernel function cannot be called inside them.
+
+**Operators.**
+
+| operators | on |
+|---|---|
+| `+ - * /` | reals, ints, unsigned integers; vectors and matrices by component |
+| `%` | ints, unsigned integers |
+| unary `-` | reals, ints, vectors, matrices |
+| `< <= > >= == !=` (also `≤ ≥ ≠`) | reals, ints, unsigned integers |
+| `&& \|\| !` | bools |
+| `<<< >>> &&& \|\|\| ^^^` | unsigned integers of one width (shifts and bitwise and, or, xor) |
+
+Integer `/` and `%` round toward zero, with `a / 0 = 0` and `a % 0 = a` (`IBin`).
+
+**Built-in functions.**
+
+| form | value |
+|---|---|
+| `gid` | the row-major position of the work item in the launch |
+| `len(x)` | the number of elements of the buffer `x` |
+| `extent(x, a)` | the extent of the axis `a` of the buffer `x` (`Expr.dim`); `a` is a numeral or the variable of a staged loop |
+| `oextent(a)` | the extent of the axis `a` of the launch (`Expr.odim`) |
+| `sqrt exp log sin cos abs` | the real function; by component on a vector or a matrix |
+| `min(a, b)`, `max(a, b)` | on reals (`ROps.min`, `ROps.max`), on ints, or by component |
+| `real(i)` | the integer `i` as a real |
+| `select(c, a, b)` | `a` if `c`, else `b`; both are evaluated |
+| `dot(u, v)` | the dot product of two vectors |
+| `vec(a, b, …)`, `ivec(a, b, …)` | the vector of reals, of integers, with these components |
+| `vload(x, n, i)` | the vector of the `n` elements `x[n i], …, x[n i + n - 1]` of a buffer of reals |
+| `floorIn[lo, hi](x)` | the floor `⌊x⌋` of a real whose floor is in `[lo, hi)` |
+
+`floorIn[lo, hi](x)` takes Lean terms `lo hi : Int`. It is the primitive `Lib.floorIn lo hi`: one conversion in
+the compiled code, with the range `[lo, hi - 1]` for the bound analyses, and a launch needs a proof that every
+call satisfies the precondition (`Kernel.CallsPre`).
+
+Every other function name is a primitive (`Prim`) or a kernel function (`KFun`): the name as written, if it is
+one in scope, else the name in the namespace `KernelLang.KFun` (the functions of `Lib/LinAlg.lean`), else in
+`KernelLang.Lib` (`fma`, `tanh`; for unsigned integers `u32(i)`, `u64(i)`, `int(u)`, `ureal(u)`, `widen(u)`,
+`narrow(u)`).
 
 The front end resolves names and checks types itself, and produces a term of the typed IR (`ElemKernel out`); a type
 error is reported at the offending subterm. The dimensions of vectors are checked by Lean (they are Lean terms).
@@ -239,7 +295,7 @@ grid, when that node exists, and the transpose reads `j - off k`. Its loop has z
 runs `body` with the point `(jy, jx) = (iy + dy, ix + dx)` when it is a point of the grid `my x mx`, and not at
 all otherwise (`Rel.shift2`, and `Rel.shiftAxes` for any number of axes). The adjoint of a kernel that gathers
 through it is the same loop with the offsets negated and the two grids exchanged (`Rel.Lemmas.shift2_transposed`).
-It is notation for `let`s and one `if` on the bounds. `Scatter/Relation.lean` has the
+It is notation for `let`s and one `if` on the bounds. `Relation/Rel.lean` has the
 specification side (`Rel.table`), the check that a table is the transpose of a connectivity (`Table.check`) and
 the law that makes a gather over the rows the adjoint of a gather over the connectivity. -/
 

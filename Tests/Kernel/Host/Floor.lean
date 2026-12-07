@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Tests.Kernel.Codegen.Floor
@@ -328,9 +332,9 @@ def checkTileIdx : IO Unit := do
       ((Bufs.get .here (Ins.views _ ins)).read ((Bufs.get (.there .here) (Ins.views _ ins)).read (g : Int)) *
         params.1) then
     if hl : ∀ g < axesSize gdims,
-        k.body.GuardedLoadsInBounds k.lsize gdims params (Ins.views _ ins) g () k.initState then
+        k.body.GuardedLoadsInBounds k.groupSize gdims params (Ins.views _ ins) g () k.initState then
       if hs : ∀ g < axesSize gdims,
-          k.body.StoresInBounds k.ssize (Host.osizes 0 (n / (k.sig.outs.map Ty.width).getD 0 1)) k.lsize gdims
+          k.body.StoresInBounds k.sharedSizes (Host.osizes 0 (n / (k.sig.outs.map Ty.width).getD 0 1)) k.groupSize gdims
             params (Ins.views _ ins) g () k.initState then
         let got := tileIdx.host64.runAtIn params ins gdims 0 init
           (tileIdx_callsPre params (Ins.views _ ins) gdims h) hl hs
@@ -362,9 +366,9 @@ def checkCsr : IO Unit := do
   unless vIn == .i64In do fail s!"csrBad: the verdict of runAtIn is {repr vIn}, not i64In"
   let k := csrBad
   if hl : ∀ g < axesSize gdims,
-      k.body.GuardedLoadsInBounds k.lsize gdims () (Ins.views _ csrIns) g () k.initState then
+      k.body.GuardedLoadsInBounds k.groupSize gdims () (Ins.views _ csrIns) g () k.initState then
     if hs : ∀ g < axesSize gdims,
-        k.body.StoresInBounds k.ssize (Host.osizes 0 (m / (k.sig.outs.map Ty.width).getD 0 1)) k.lsize gdims ()
+        k.body.StoresInBounds k.sharedSizes (Host.osizes 0 (m / (k.sig.outs.map Ty.width).getD 0 1)) k.groupSize gdims ()
           (Ins.views _ csrIns) g () k.initState then
       let got := c.runAtIn () csrIns gdims 0 init (Kernel.Lemmas.callsPre_of_hasPre _ csrBad.hasPre_eq) hl hs
       let plain := c.runAt () csrIns gdims 0 init

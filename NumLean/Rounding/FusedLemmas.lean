@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Rounding.Fused
@@ -60,7 +64,7 @@ The float kernels of `NumLean/Kernel/` add every term of a product by one `fma`,
 * the updates `a x + y` (`updN .axpy`, `axpySelfN`) store `fma a x y`: `fma_axpy_error_le`;
 * `gerS` stores `fma (alpha * x) y A`: `fma_ger_error_le`;
 * a matrix-vector product in place stores `fma alpha acc (beta * y)`: `fma_fmaSum_mul_error_le`;
-* the products through layouts (`Kernel/Ops/`: `gemvRef`, `gemmRef`) scale the fold by `alpha` and store
+* the products through layouts (`Kernel/Ops/`: `gemvRef`, `gemm`) scale the fold by `alpha` and store
   `alpha * acc` (`beta = none`: `mul_fmaSum_error_le`) or `fma β c (alpha * acc)`
   (`beta = some β`: `fma_mul_fmaSum_error_le`).
 

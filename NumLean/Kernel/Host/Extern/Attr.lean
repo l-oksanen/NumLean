@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Lean
@@ -29,12 +33,12 @@ public import NumLean.Scalar.Float64.Storage
 ```
 
 **The attribute generates everything from the kernel constant**; the user writes no signature. The tagged
-constant `X` is a kernel (`Kernel`, `StoreKernel` or `ElemKernel τ`; a front type is compiled through its
+constant `X` is a kernel (`Kernel`, `StoreKernel` or `ElemKernel τ`; the last two are compiled through their
 `toKernel`), or a function from `Nat` to one (a family, with `members := n`). The handler evaluates the kernel
 when the constant is compiled, prints its C (`Host.externText`, around `Kernel.toHostC`) and declares:
 
 * `X.host32 : Host.Code K Float32` and `X.host64 : Host.Code K Float64`, `K` being `X` or `X.toKernel`: **what a
-  user calls** (`Host.Code.run`, `runInPlace`, `runAt`, `Host/Compiled/Code.lean`; the front types in
+  user calls** (`Host.Code.run`, `runInPlace`, `runAt`, `Host/Compiled/Code.lean`; store kernels and per-element kernels in
   `Host/Compiled/Kernels.lean`). For a family: `X.host32 : Host.Family (fun r => K r) Float32`, likewise `X.host64`
   (`Host.Family.run`, …): a table of the members `0, …, n`; another member runs the semantics.
 * **the entries of the registry** (`Host/Compiled/Registry.lean`): `instance X.hasCode32 : Host.HasCode K Float32 :=

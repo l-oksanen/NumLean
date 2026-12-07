@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Tests.Mathlib.AdjointSpace
@@ -127,13 +131,13 @@ public import Tests.Kernel.Run.StoreArr
 public import Tests.Kernel.Run.OutWidth
 public import Tests.Kernel.Run.IntBuffers
 public import Tests.Kernel.Run.Solver
-public import Tests.Kernel.Scatter.AccessPatterns
-public import Tests.Kernel.Scatter.FlatPatterns
-public import Tests.Kernel.Scatter.Relations
-public import Tests.Kernel.Scatter.RelationTheorems
+public import Tests.Kernel.Relation.AccessPatterns
+public import Tests.Kernel.Relation.FlatPatterns
+public import Tests.Kernel.Relation.Relations
+public import Tests.Kernel.Relation.RelationTheorems
 public import Tests.Kernel.Lib.GemmTheorems
-public import Tests.Kernel.Scatter.GridTheorems
-public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Relation.GridTheorems
+public import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Lib.GemvTheorems
 public import Tests.Kernel.Lib.BlasTheorems
 public import Tests.Kernel.Lib.ReduceTheorems
@@ -165,7 +169,7 @@ public import Tests.Kernel.Complex.Update
 public import Tests.Kernel.Complex.Products
 public import Tests.Kernel.Complex.TensorRingOps
 public import Tests.Kernel.Complex.Lanes
-public import Tests.Kernel.Complex.LanesGemm
+public import Tests.Kernel.Complex.GemmTiled
 public import Tests.Kernel.Complex.GemmFused
 public import Tests.Kernel.Host.Par
 public import Tests.Kernel.Host.Util

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Mathlib.Analysis.Normed.Group.Defs
@@ -56,7 +60,7 @@ def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
 /-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
 homogeneity and continuity.
 
-It is a `Lawful*` class because rounded norms (`Float64`) violate these laws (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `NumLean/README.md`), as
+It is a `Lawful*` class because rounded norms (`Float64`) violate these laws (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`), as
 `LawfulAxpy` does for `Axpy`. The topology is a class parameter only for the continuity law.
 The laws are stated on `rnorm` and not through Mathlib's `‖·‖` because the Mathlib norm on a
 product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
@@ -73,7 +77,7 @@ class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X 
   continuous_rnorm : Continuous (RNorm.rnorm : X → ℝ)
 
 /-- The computable norm is the Hilbert norm of the inner product: `rnorm v = norm₂ 𝕜 v`
-(`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `NumLean/README.md`). It is
+(`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`). It is
 the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
 
 Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Tensor/Algebra/NormedRCLike.lean`, is

@@ -1,8 +1,12 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.Internal.BoundStmt
 public import NumLean.Kernel.Machine.IntLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # Soundness of the bound of a kernel: programs and the launch
@@ -137,25 +141,25 @@ theorem Lemmas.shape_freeze : {Γ : List Ty} → (sh : Bufs R Γ) → (j : Nat) 
   | _ :: _, sh, j + 1 => Lemmas.shape_freeze sh.2 j
 
 /-- **The shared arrays have the sizes of the kernel**, and one axis each. -/
-def ShOK {shared : List Ty} (ssize : List Nat) (sh : Bufs R shared) : Prop :=
-  ∀ j, j < shared.length → sh.sizeAt j = ssize.getD j 0 ∧ ∀ a, sh.dimAt j a = if a = 0 then ssize.getD j 0 else 1
+def ShOK {shared : List Ty} (sharedSizes : List Nat) (sh : Bufs R shared) : Prop :=
+  ∀ j, j < shared.length → sh.sizeAt j = sharedSizes.getD j 0 ∧ ∀ a, sh.dimAt j a = if a = 0 then sharedSizes.getD j 0 else 1
 
 /-- The shared arrays before the first step have the sizes of the kernel. -/
-theorem Lemmas.ShOK.zerosN [ROps R] : (shared : List Ty) → (ssize : List Nat) →
-    ShOK (R := R) ssize (Bufs.zerosN shared ssize)
+theorem Lemmas.ShOK.zerosN [ROps R] : (shared : List Ty) → (sharedSizes : List Nat) →
+    ShOK (R := R) sharedSizes (Bufs.zerosN shared sharedSizes)
   | [], _ => fun j hj => absurd hj (by simp)
-  | τ :: Γ, ssize => by
+  | τ :: Γ, sharedSizes => by
     intro j hj
     cases j with
     | zero =>
-      refine ⟨by cases ssize <;> rfl, fun a => ?_⟩
-      show ([ssize.headD 0] : List Nat).getD a 1 = _
+      refine ⟨by cases sharedSizes <;> rfl, fun a => ?_⟩
+      show ([sharedSizes.headD 0] : List Nat).getD a 1 = _
       cases a with
-      | zero => cases ssize <;> rfl
+      | zero => cases sharedSizes <;> rfl
       | succ a => simp
     | succ j =>
-      have := Lemmas.ShOK.zerosN Γ ssize.tail j (by simpa using hj)
-      cases ssize with
+      have := Lemmas.ShOK.zerosN Γ sharedSizes.tail j (by simpa using hj)
+      cases sharedSizes with
       | nil => simpa [Bufs.zerosN, Bufs.sizeAt, Bufs.dimAt] using this
       | cons s ss => simpa [Bufs.zerosN, Bufs.sizeAt, Bufs.dimAt] using this
 
@@ -236,17 +240,17 @@ structure LaunchOK (c : Launch) (gdims : List Nat) (params : Env R S.params) (bu
     ∀ k : Int, BV.Mem ν ((bufs.get b).read k : Int) v
   param : ParamsOK ν c.iparams params
 
-variable {ssize : List Nat} {lsize : Nat} {c : Launch} {gdims : List Nat} {params : Env R S.params}
+variable {sharedSizes : List Nat} {groupSize : Nat} {c : Launch} {gdims : List Nat} {params : Env R S.params}
   {bufs : Bufs R S.bufs} {g : Nat}
 
 /-- **What a work item sees is described by the analysis of its code.** -/
 theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
     (ctr : List (Option BV)) (δ : Env R (counters d)) (hlen : ctr.length = d) (hctr : ParamsOK ν ctr δ)
-    (sh : Bufs R shared) (hsh : ShOK ssize sh) (lid : Nat) (hlid : lid < lsize) :
-    CtxOK ν (wlaunch shared ssize lsize c ctr) (wctx gdims params bufs g δ sh lid) := by
+    (sh : Bufs R shared) (hsh : ShOK sharedSizes sh) (lid : Nat) (hlid : lid < groupSize) :
+    CtxOK ν (wlaunch shared sharedSizes groupSize c ctr) (stepCtx gdims params bufs g δ sh lid) := by
   refine ⟨hL.gid, hL.gaxis, fun b => ?_, fun b a => ?_, hL.odim, fun b p hp k => ?_, ?_⟩
   · show BV.Mem ν (((Bufs.get b (Bufs.append sh bufs)).size : Nat) : Int)
-      (if b.idx < shared.length then .ofPoly (.const (ssize.getD b.idx 0)) else c.size (b.idx - shared.length))
+      (if b.idx < shared.length then .ofPoly (.const (sharedSizes.getD b.idx 0)) else c.size (b.idx - shared.length))
     rw [← Bufs.Lemmas.sizeAt_idx, Lemmas.sizeAt_append]
     by_cases h : b.idx < shared.length
     · rw [ite_eq_left h, ite_eq_left h, (hsh _ h).1]
@@ -254,7 +258,7 @@ theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
     · rw [ite_eq_right h, ite_eq_right h]
       exact hL.size _
   · show BV.Mem ν (((Bufs.get b (Bufs.append sh bufs)).dims.getD a 1 : Nat) : Int)
-      (if b.idx < shared.length then .ofPoly (if a = 0 then .const (ssize.getD b.idx 0) else .const 1)
+      (if b.idx < shared.length then .ofPoly (if a = 0 then .const (sharedSizes.getD b.idx 0) else .const 1)
         else c.dim (b.idx - shared.length) a)
     rw [← Bufs.Lemmas.dimAt_idx, Lemmas.dimAt_append]
     by_cases h : b.idx < shared.length
@@ -280,23 +284,23 @@ theorem Lemmas.ctxOK_w (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
       rw [ite_eq_right (by omega), show b.idx - shared.length = u.idx by omega] at hp'
       exact hL.eload u p hp' k
   · show ParamsOK ν (R := R) (Γ := .int :: (counters d ++ S.params))
-      (some { p := .const lsize, lit := some ⟨0, (lsize : Int) - 1⟩ } :: (ctr ++ c.iparams))
+      (some { p := .const groupSize, lit := some ⟨0, (groupSize : Int) - 1⟩ } :: (ctr ++ c.iparams))
       ((lid : Int), Env.append δ params)
     refine AbsEnv.Lemmas.ParamsOK.cons (fun v hv => ?_)
       (AbsEnv.Lemmas.ParamsOK.append ctr c.iparams δ params (by rw [hlen, Lemmas.counters_length]) hctr hL.param)
     simp only [Option.some.injEq] at hv
     subst hv
     refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i hi => ?_⟩
-    · show Int.natAbs (lid : Int) ≤ (Poly.const lsize).eval ν
+    · show Int.natAbs (lid : Int) ≤ (Poly.const groupSize).eval ν
       rw [Lemmas.Poly.eval_const, Int.natAbs_natCast]; omega
     · simp only [Option.some.injEq] at hi
       subst hi
-      exact ⟨by show (0 : Int) ≤ (lid : Int); omega, by show (lid : Int) ≤ (lsize : Int) - 1; omega⟩
+      exact ⟨by show (0 : Int) ≤ (lid : Int); omega, by show (lid : Int) ≤ (groupSize : Int) - 1; omega⟩
 
 /-- **What a uniform expression sees is described by the analysis.** -/
 theorem Lemmas.ctxOK_u (hL : LaunchOK ν c gdims params bufs g) {d : Nat}
     (ctr : List (Option BV)) (δ : Env R (counters d)) (hlen : ctr.length = d) (hctr : ParamsOK ν ctr δ) :
-    CtxOK ν (ulaunch c ctr) (uctx gdims params bufs g δ) := by
+    CtxOK ν (ulaunch c ctr) (uniformCtx gdims params bufs g δ) := by
   refine ⟨hL.gid, hL.gaxis, fun b => ?_, fun b a => ?_, hL.odim, fun b p hp k => hL.eload b p hp k, ?_⟩
   · show BV.Mem ν (((Bufs.get b bufs).size : Nat) : Int) (c.size b.idx)
     rw [← Bufs.Lemmas.sizeAt_idx]; exact hL.size _
@@ -312,11 +316,11 @@ end Ctx
 section Prog
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] {S : Sig} {shared : List Ty}
-  {ssize : List Nat} {lsize : Nat} {c : Launch}
+  {sharedSizes : List Nat} {groupSize : Nat} {c : Launch}
 
 /-- The accumulator only grows along a program. -/
 theorem Lemmas.prog_le {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
-    ∀ (ctr : List (Option BV)) (ρa : AEnv) (acc : Acc), acc.le ν (w.bound ssize lsize c ctr ρa acc).2 := by
+    ∀ (ctr : List (Option BV)) (ρa : AEnv) (acc : Acc), acc.le ν (w.bound sharedSizes groupSize c ctr ρa acc).2 := by
   induction w with
   | skip => intro ctr ρa acc; exact Lemmas.Acc.le_refl ν _
   | seq a b iha ihb => intro ctr ρa acc; exact Lemmas.Acc.le_trans ν (iha ctr ρa acc) (ihb _ _ _)
@@ -345,14 +349,14 @@ variables of every work item are described, the shared arrays have their sizes a
 satisfies its precondition, the machine run of the group is the exact run, and the same holds after it. -/
 theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
     ∀ (ctr : List (Option BV)) (δ : Env R (counters d)) (ρa : AEnv) (acc : Acc)
-      (st : GroupState R shared S.outs lsize Γ),
-      Good ν M (w.bound ssize lsize c ctr ρa acc).2 →
-      ctr.length = d → ParamsOK ν ctr δ → ShOK ssize st.sh → (∀ lid : Fin lsize, EnvOK ν Γ ρa st.pv[lid]) →
-      w.CallsPre lsize gdims params bufs g δ st →
-      w.evalW nrm lsize gdims params bufs g δ st = w.eval lsize gdims params bufs g δ st ∧
-      ShOK ssize (w.eval lsize gdims params bufs g δ st).sh ∧
-      ∀ lid : Fin lsize, EnvOK ν Γ (w.bound ssize lsize c ctr ρa acc).1
-        (w.eval lsize gdims params bufs g δ st).pv[lid] := by
+      (st : GroupState R shared S.outs groupSize Γ),
+      Good ν M (w.bound sharedSizes groupSize c ctr ρa acc).2 →
+      ctr.length = d → ParamsOK ν ctr δ → ShOK sharedSizes st.sh → (∀ lid : Fin groupSize, EnvOK ν Γ ρa st.pv[lid]) →
+      w.CallsPre groupSize gdims params bufs g δ st →
+      w.evalW nrm groupSize gdims params bufs g δ st = w.eval groupSize gdims params bufs g δ st ∧
+      ShOK sharedSizes (w.eval groupSize gdims params bufs g δ st).sh ∧
+      ∀ lid : Fin groupSize, EnvOK ν Γ (w.bound sharedSizes groupSize c ctr ρa acc).1
+        (w.eval groupSize gdims params bufs g δ st).pv[lid] := by
   induction w with
   | skip => intro ctr δ ρa acc st _ _ _ hsh hρ _; exact ⟨rfl, hsh, hρ⟩
   | seq a b iha ihb =>
@@ -366,22 +370,22 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
   | step s =>
     intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
     simp only [Prog.bound] at gd ⊢
-    have hc := fun lid : Fin lsize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
-    have hev : ∀ lid : Fin lsize, s.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-        = s.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
+    have hc := fun lid : Fin groupSize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
+    have hev : ∀ lid : Fin groupSize, s.evalW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+        = s.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
       (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)).1
-    have hwr : ∀ lid : Fin lsize, s.writesW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-        = s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
+    have hwr : ∀ lid : Fin groupSize, s.writesW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+        = s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
       Lemmas.writes_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)
     refine ⟨?_, ?_, fun lid => ?_⟩
     · simp only [Prog.evalW, Prog.eval, hev, hwr]
     · intro j hj
       have h0 := hsh j hj
       refine ⟨?_, fun a => ?_⟩
-      · show (Bufs.freeze (List.foldl _ st.sh (List.finRange lsize))).sizeAt j = _
+      · show (Bufs.freeze (List.foldl _ st.sh (List.finRange groupSize))).sizeAt j = _
         rw [(Lemmas.shape_freeze _ j).1, Prog.Lemmas.foldl_applyShared, (Lemmas.shape_applyShared _ st.sh j).1]
         exact h0.1
-      · show (Bufs.freeze (List.foldl _ st.sh (List.finRange lsize))).dimAt j a = _
+      · show (Bufs.freeze (List.foldl _ st.sh (List.finRange groupSize))).dimAt j a = _
         rw [(Lemmas.shape_freeze _ j).2 a, Prog.Lemmas.foldl_applyShared, (Lemmas.shape_applyShared _ st.sh j).2 a]
         exact h0.2 a
     · have := (Lemmas.stmt_sound ν _ _ (hc lid) nrm M hn s ρa st.pv[lid] acc gd (hρ lid) (hp lid)).2
@@ -389,14 +393,14 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
   | letMut e rest ih =>
     intro ctr δ ρa acc st gd hlen hctr hsh hρ hp
     simp only [Prog.bound] at gd ⊢
-    have hc := fun lid : Fin lsize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
+    have hc := fun lid : Fin groupSize => Lemmas.ctxOK_w ν hL ctr δ hlen hctr st.sh hsh lid.val lid.isLt
     have ge := Lemmas.Good.of_le ν gd (Lemmas.prog_le ν rest _ _ _)
-    have hee : ∀ lid : Fin lsize, e.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-        = e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
+    have hee : ∀ lid : Fin groupSize, e.evalW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+        = e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] := fun lid =>
       ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge (hp.1 lid)).1
     obtain ⟨er, hshr, hρr⟩ := ih ctr δ _ _
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
       gd hlen hctr hsh (fun lid => by
         have hv := ((Lemmas.expr_sound ν _ _ (hc lid) nrm M hn ρa st.pv[lid] (hρ lid) e acc).2 ge (hp.1 lid)).2
         simpa using AbsEnv.Lemmas.EnvOK.cons hv (hρ lid)) hp.2
@@ -432,20 +436,20 @@ theorem Lemmas.prog_sound {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
       -- the loop: step by step the same states, with the invariant of the analysis, and the states are those
       -- of the exact run (whose calls satisfy their preconditions)
       have key := Lemmas.forLoop_inv_idx
-        (fun k (st' : GroupState R shared S.outs lsize _) =>
-          (ShOK ssize st'.sh ∧ ∀ lid : Fin lsize, EnvOK ν _ _ st'.pv[lid]) ∧
-          st' = forLoop (Expr.eval (uctx gdims params bufs g δ) () lo) k
-            (fun i st' => body.eval lsize gdims params bufs g (i, δ) st') st)
-        (Expr.eval (uctx gdims params bufs g δ) () lo)
-        (fun i st' => body.evalW nrm lsize gdims params bufs g (nrm i, δ) st')
-        (fun i st' => body.eval lsize gdims params bufs g (i, δ) st')
-        ((Expr.eval (uctx gdims params bufs g δ) () hi - Expr.eval (uctx gdims params bufs g δ) () lo).toNat)
+        (fun k (st' : GroupState R shared S.outs groupSize _) =>
+          (ShOK sharedSizes st'.sh ∧ ∀ lid : Fin groupSize, EnvOK ν _ _ st'.pv[lid]) ∧
+          st' = forLoop (Expr.eval (uniformCtx gdims params bufs g δ) () lo) k
+            (fun i st' => body.eval groupSize gdims params bufs g (i, δ) st') st)
+        (Expr.eval (uniformCtx gdims params bufs g δ) () lo)
+        (fun i st' => body.evalW nrm groupSize gdims params bufs g (nrm i, δ) st')
+        (fun i st' => body.eval groupSize gdims params bufs g (i, δ) st')
+        ((Expr.eval (uniformCtx gdims params bufs g δ) () hi - Expr.eval (uniformCtx gdims params bufs g δ) () lo).toNat)
         (fun k hk st' hst' => ?_) st ⟨⟨hsh, fun lid => Lemmas.EnvOK.of_entails ν _ _ _ hent.1 (hρ lid)⟩, rfl⟩
       · exact ⟨key.1, key.2.1.1, key.2.1.2⟩
-      · have hm : BV.Mem ν (Expr.eval (uctx gdims params bufs g δ) () lo + (k : Int)) wv :=
+      · have hm : BV.Mem ν (Expr.eval (uniformCtx gdims params bufs g δ) () lo + (k : Int)) wv :=
           Lemmas.mem_loopVar ν (hvl L hrl) (hvh H hrh) (by omega) (by omega) wv hw2
         have hk' := Lemmas.nrm_eq_of_mem ν nrm M hn hm hM
-        obtain ⟨eb, hshb, hρb⟩ := ih (_ :: ctr) ((Expr.eval (uctx gdims params bufs g δ) () lo + (k : Int) : Int), δ)
+        obtain ⟨eb, hshb, hρb⟩ := ih (_ :: ctr) ((Expr.eval (uniformCtx gdims params bufs g δ) () lo + (k : Int) : Int), δ)
           _ _ st' gd (by simp [hlen])
           (AbsEnv.Lemmas.ParamsOK.cons (fun v hv => by rw [hw] at hv; simp only [Option.some.injEq] at hv; exact hv ▸ hm) hctr)
           hst'.1.1 hst'.1.2 (by rw [hst'.2]; exact hpbody k hk)
@@ -518,7 +522,7 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
     (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
     (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
-    (hpre : k.body.CallsPre k.lsize gdims params bufs g () k.initState) :
+    (hpre : k.body.CallsPre k.groupSize gdims params bufs g () k.initState) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g := by
   simp only [Kernel.boundIn, Bound.Acc.poly] at hp
   split at hp
@@ -528,21 +532,21 @@ theorem Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (
     refine congrArg GroupState.out (Bound.Lemmas.prog_sound ν hL nrm M hn
       k.body [] () _ _ k.initState ⟨hok, hp ▸ hM⟩ rfl (fun x => nomatch x) (Bound.Lemmas.ShOK.zerosN _ _)
       (fun lid => ?_) hpre).1
-    have hlpos : ∀ j, 0 < k.laxes.getD j 1 :=
-      Bound.Lemmas.pos_of_axesSize_pos k.laxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
+    have hlpos : ∀ j, 0 < k.groupAxes.getD j 1 :=
+      Bound.Lemmas.pos_of_axesSize_pos k.groupAxes (Nat.lt_of_le_of_lt (Nat.zero_le _) lid.isLt)
     have := AbsEnv.Lemmas.EnvOK.axisEnvFrom (R := R) (ok := Bound.ValOK ν)
-      (fun j => some ({ p := .const (k.laxes.getD j 1), lit := some ⟨0, (k.laxes.getD j 1 : Int) - 1⟩ } : Bound.BV))
-      k.laxes lid.val hlpos (fun j m hm v hv => by
+      (fun j => some ({ p := .const (k.groupAxes.getD j 1), lit := some ⟨0, (k.groupAxes.getD j 1 : Int) - 1⟩ } : Bound.BV))
+      k.groupAxes lid.val hlpos (fun j m hm v hv => by
         simp only [Option.some.injEq] at hv
         subst hv
         refine ⟨?_, fun _ h => by simp at h, fun _ _ h => by simp at h, fun i' hi' => ?_⟩
-        · show Int.natAbs (m : Int) ≤ (Bound.Poly.const (k.laxes.getD j 1)).eval ν
+        · show Int.natAbs (m : Int) ≤ (Bound.Poly.const (k.groupAxes.getD j 1)).eval ν
           rw [Int.natAbs_natCast, Bound.Lemmas.Poly.eval_const]
           omega
         · simp only [Option.some.injEq] at hi'
           subst hi'
-          exact ⟨by show (0 : Int) ≤ (m : Int); omega, by show (m : Int) ≤ (k.laxes.getD j 1 : Int) - 1; omega⟩)
-      k.laxes.length 0
+          exact ⟨by show (0 : Int) ≤ (m : Int); omega, by show (m : Int) ≤ (k.groupAxes.getD j 1 : Int) - 1; omega⟩)
+      k.groupAxes.length 0
     rw [← List.range_eq_range'] at this
     simpa [Kernel.initState, axisEnv] using this
 

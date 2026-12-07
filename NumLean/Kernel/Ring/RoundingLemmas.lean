@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ring.Internal.RoundingGemm
@@ -9,8 +13,9 @@ public import NumLean.Kernel.Ring.Internal.RoundingReduce
 The bounds of `LawfulRoundingTensorRingOps` (`NumLean/Rounding/Interface.lean`) for the operations of
 `NumLean/Kernel/Ops/`, each with the statement of the field of the class, about the operation, in the namespace
 `Ops.Lemmas`, for a real scalar with `LawfulRoundingROps` (the floats, and the exact models with `u = η = 0`). The
-structures of the kernels (`tensorRingOpsOfKernels`, `Ring/TensorRingOpsLemmas.lean`; the host model,
-`Host/RingLemmas.lean`) take their rounding laws field by field from here.
+structures take their rounding laws field by field from here: the device structure `tensorRingOpsByLanes`
+(`Ring/TensorRingOpsLemmas.lean`) and the specification structure of the host `Host.tensorRingOpsSpec`
+(`Host/RingLemmas.lean`).
 
 | field | theorems | the entry the kernel stores |
 |---|---|---|
@@ -18,25 +23,30 @@ structures of the kernels (`tensorRingOpsOfKernels`, `Ring/TensorRingOpsLemmas.l
 | `tensorMul_error_le` | `mul_error_le` | `y * x` |
 | `tensorAxpy_error_le` | `axpy_error_le` | `fma a x y` |
 | `tensorAxpySelf_error_le` | `axpySelf_error_le` | `fma a x y` |
-| `tensorGer_error_le` | `gerByEntry_error_le`, `gerByRows_error_le`, `gerGathered_error_le` | `fma (α * x) y A` |
-| `tensorGemm_error_le` | `gemm_error_le` | `α * fmaSum` or `fma β c (α * fmaSum)` |
-| `tensorGemmNew_error_le` | `gemmNew_error_le` | `α * fmaSum` |
+| `tensorGer_error_le` | `gerGathered_error_le`, `gerByEntry_error_le`, `gerByRows_error_le` | `fma (α * x) y A` |
+| `tensorGemm_error_le` | `gemm_error_le` (the plain product), `gemmByBlocks_error_le` (by blocks) | `α * fmaSum` or `fma β c (α * fmaSum)` |
+| `tensorGemmNew_error_le` | `gemmNew_error_le` (the plain product), `gemmNewByBlocks_error_le` (by blocks) | `α * fmaSum` |
 | `tensorSum_error_le` | `sumByLanes_error_le` (every number of groups), `sumByChunks_error_le` | lanes `acc + x`, the halving tree |
 | `tensorDot_error_le` | `dotByLanes_error_le` (every number of groups), `dotByChunks_error_le` | lanes `fma x y acc`, the halving tree |
 | `tensorGemv_error_le` | `gemvByLanes_error_le`, `gemvByChunks_error_le` | `α * row` or `fma β y (α * row)`, `row` the tree of fused lanes |
 | `tensorGemvNew_error_le` | `gemvNewByLanes_error_le`, `gemvNewByChunks_error_le` | `α * row` |
 
-The reductions (the last eight) also need that **adding a zero is exact** (`AddZeroExact`,
-`NumLean/Rounding/Scalar.lean`: IEEE floats, `AddZeroExact.of_ieeeBinary`, and the exact models,
-`AddZeroExact.of_unitRoundoff_eq_zero`): they add `2 ^ 8` lanes (by lanes) or `2 ^ 4` lanes (by chunks) by a halving
-tree whatever the number of entries, so with few entries a value goes through more additions than the `N - 1`
-that the bounds count; the additions beyond are additions of a zero.
+The bounds of `sumByChunksDense`, `dotByChunksDense` (the sum and the dot product of the host) are in
+`Ring/ReduceDenseLemmas.lean`.
 
-The proofs are in `Ring/Internal/`: the bounds of the reference forms of the updates and of the matrix product
-(`RoundingUpdate.lean`, `RoundingGemm.lean`), carried to the operations by their equalities
-(`Ops/Internal/*.lean`); the bounds of a halving tree over `2 ^ lg` lanes, for every `lg`, and of the matrix-vector
-product from any rows with the invariant of a fused sum (`RoundingReduce.lean`), instantiated at `lg = 8` and
-`lg = 4`.
+**Adding a zero is exact.** The reductions (the last eight theorems) also need the hypothesis `AddZeroExact`
+(`NumLean/Rounding/Scalar.lean`): a finite sum with an operand of value `0` has the value of the other operand.
+It holds for IEEE floats (`AddZeroExact.of_ieeeBinary`) and for the exact models
+(`AddZeroExact.of_unitRoundoff_eq_zero`). The reductions add `2 ^ 8` lanes (by lanes) or `2 ^ 4` lanes (by chunks)
+by a halving tree whatever the number of entries, so with few entries a value goes through more additions than
+the `N - 1` that the bounds of the class count; the additions beyond are additions of a zero. In
+`LawfulRoundingROps` only `0 + a` with the literal `0` is exact.
+
+The proofs are in `Ring/Internal/`: the bounds of the updates and of the plain matrix product
+(`Ring/Internal/RoundingUpdate.lean`, `Ring/Internal/RoundingGemm.lean`), carried to the strategies by their
+equalities (`Ops/Internal/*.lean`); the bounds of a halving tree over `2 ^ lg` lanes, for every `lg`, and of the
+matrix-vector product from any rows with the invariant of a fused sum (`Ring/Internal/RoundingReduce.lean`),
+instantiated at `lg = 8` and `lg = 4`.
 -/
 
 @[expose] public section
@@ -60,8 +70,7 @@ theorem scal_error_le {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) 
     let out := (scal a xs xmap hx).atLayout xmap i
     let exact := toReal a * toReal (xs.atLayout xmap i)
     ROps.IsFinite out → |toReal out - exact| ≤ u * |exact| + η := by
-  rw [Internal.scal_eq]
-  exact Internal.scalRef_error_le a xs xmap hx i
+  exact Internal.scal_error_le a xs xmap hx i
 
 /-- **`mul`**: `|fl(yᵢ xᵢ) - yᵢ xᵢ| ≤ u |yᵢ xᵢ| + η` at the destination entries. -/
 theorem mul_error_le {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
@@ -71,8 +80,7 @@ theorem mul_error_le {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R
     let out := (mul xs xmap ys ymap hymap).atLayout ymap i
     let exact := toReal (ys.atLayout ymap i) * toReal (xs.atLayout xmap i)
     ROps.IsFinite out → |toReal out - exact| ≤ u * |exact| + η := by
-  rw [Internal.mul_eq]
-  exact Internal.mulRef_error_le xs xmap ys ymap hymap i
+  exact Internal.mul_error_le xs xmap ys ymap hymap i
 
 /-- **`axpy`** (one fused multiply-add per entry):
 `|fl(yᵢ + a xᵢ) - (yᵢ + a xᵢ)| ≤ γ₂ (|a xᵢ| + |yᵢ|) + (1 + u) η`. -/
@@ -86,8 +94,7 @@ theorem axpy_error_le {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)
     let y := toReal (ys.atLayout ymap i)
     ROps.IsFinite out → Rounding.GammaValid u 2 →
     |toReal out - (y + ax)| ≤ γ 2 * (|ax| + |y|) + (1 + u) * η := by
-  rw [Internal.axpy_eq]
-  exact Internal.axpyRef_error_le a xs xmap ys ymap hymap i
+  exact Internal.axpy_error_le a xs xmap ys ymap hymap i
 
 /-- **`axpySelf`**: the bound of `axpy_error_le`, with `x` read at `srcMap i` and `y` at `dstMap i` of the same
 tensor. -/
@@ -158,15 +165,55 @@ theorem gerByRows_error_le {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Lay
 
 end Ger
 
-/-! ### The matrix product -/
+/-! ### The matrix product: plain (`gemm`, `gemmNew`) and by blocks (`gemmByBlocks`, `gemmNewByBlocks`) -/
 
 section Gemm
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
 /-- **`gemm`**: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
-destination layout, with `N = ks.numel`, for either width of the tiles; `beta = none` is the value `β = 0`. -/
+destination layout, with `N = ks.numel`; `beta = none` is the value `β = 0`. -/
 theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+    (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective)
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    let N := ks.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (gemm alpha beta A amap B bmap C cmap hc).atLayout cmap (b.prod (i.prod j))
+    let p := fun k : FinHTuple ks =>
+      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
+    let β := (beta.map toReal).getD 0
+    let βc := β * toReal (C.atLayout cmap (b.prod (i.prod j)))
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
+        Rounding.gemvUnderflow u η N |toReal alpha| :=
+  Internal.gemm_error_le alpha beta A amap B bmap C cmap hc b i j
+
+/-- **`gemmNew`**: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of
+the index `(b, i, j)`, with `N = ks.numel`. -/
+theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
+    (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
+    let N := ks.numel
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u
+    let out := (gemmNew alpha A amap B bmap)[IndexType.toFin (b.prod (i.prod j))]
+    let p := fun k : FinHTuple ks =>
+      toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
+    ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
+    |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
+      γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
+        Rounding.gemvUnderflow u η N |toReal alpha| :=
+  Internal.gemmNew_error_le alpha A amap B bmap b i j
+
+/-- **`gemmByBlocks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemm_error_le` at the entry `(b, i, j)` of the
+destination layout, with `N = ks.numel`, for every device tuning; `beta = none` is the value `β = 0`. It is the
+bound of `gemm_error_le` (`Ops.Lemmas.gemmByBlocks_eq_gemm`). -/
+theorem gemmByBlocks_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune)
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
@@ -174,7 +221,7 @@ theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemm alpha beta A amap B bmap C cmap hc tune).atLayout cmap (b.prod (i.prod j))
+    let out := (gemmByBlocks alpha beta A amap B bmap C cmap hc tune).atLayout cmap (b.prod (i.prod j))
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     let β := (beta.map toReal).getD 0
@@ -183,27 +230,28 @@ theorem gemm_error_le {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]
     |toReal out - (toReal alpha * ∑ k : FinHTuple ks, p k + βc)| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k| + |βc|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemm_eq alpha beta A amap B bmap C cmap hc tune]
-  exact Internal.gemmRef_error_le alpha beta A amap B bmap C cmap hc b i j
+  rw [Internal.gemmByBlocks_eq_gemm alpha beta A amap B bmap C cmap hc tune]
+  exact Internal.gemm_error_le alpha beta A amap B bmap C cmap hc b i j
 
-/-- **`gemmNew`**: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of
-the index `(b, i, j)`, with `N = ks.numel`, for either width of the tiles. -/
-theorem gemmNew_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+/-- **`gemmNewByBlocks`**: the bound of `LawfulRoundingTensorRingOps.tensorGemmNew_error_le` at the row-major position of
+the index `(b, i, j)`, with `N = ks.numel`, for every device tuning. It is the bound of `gemmNew_error_le`
+(`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`). -/
+theorem gemmNewByBlocks_error_le {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune)
     (b : FinHTuple bs) (i : FinHTuple is) (j : FinHTuple js) :
     let N := ks.numel
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u
-    let out := (gemmNew alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
+    let out := (gemmNewByBlocks alpha A amap B bmap tune)[IndexType.toFin (b.prod (i.prod j))]
     let p := fun k : FinHTuple ks =>
       toReal (A.atLayout amap (b.prod (i.prod k))) * toReal (B.atLayout bmap (b.prod (k.prod j)))
     ROps.IsFinite out → Rounding.GammaValid u (N + 2) →
     |toReal out - toReal alpha * ∑ k : FinHTuple ks, p k| ≤
       γ (N + 2) * (|toReal alpha| * ∑ k : FinHTuple ks, |p k|) +
         Rounding.gemvUnderflow u η N |toReal alpha| := by
-  rw [Internal.gemmNew_eq alpha A amap B bmap tune]
-  exact Internal.gemmNewRef_error_le alpha A amap B bmap b i j
+  rw [Internal.gemmNewByBlocks_eq_gemmNew alpha A amap B bmap tune]
+  exact Internal.gemmNew_error_le alpha A amap B bmap b i j
 
 end Gemm
 

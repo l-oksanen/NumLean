@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Jit.KernelOps
@@ -8,7 +12,7 @@ public import NumLean.Interface.Host.BufferTensorKernel
 # The element-wise maps of the host scalars by the JIT
 
 The methods `tensorMap` and `tensorZip` of NumLean's instances of `TensorKernelOps` at `Float32` and `Float64`
-(`Kernel/Host/Ops/MapMax.lean`) receive the tree `k` of the map as a value: generic code calls them
+(`Kernel/Host/MapAuto.lean`) receive the tree `k` of the map as a value: generic code calls them
 (`Tensor.map` at a scalar that is a variable, whose `map_code` finds no compiled code). Logically they are
 NumLean's loops (`Buffer.tensorMap f`, `Buffer.tensorZip f`), here `mapB`, `zipB`. Their compiled code (`@[csimp]`,
 `Lemmas.mapB_eq_impl`, `zipB_eq_impl`) is the loop below `floor` entries and, from `floor` on, the kernel of the
@@ -108,7 +112,7 @@ def zipB {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (_hs : Hos
 /-- **The kernel object that `zipJit` launches** (`Ops.zip`), as `mapKernelOf`. -/
 @[noinline] def zipKernelOf {nparam : Nat} (k : MapExpr K 2 nparam) {r : Rank} {m n : Nat} {shape : Shape r}
     (xmap : Layout shape h(n)) (ymap : Layout shape h(m)) : Kernel :=
-  MapExpr.mapFamCached k (Ops.axpyGrid xmap ymap).dims.length
+  MapExpr.mapFamCached k (Layout.grid2 xmap ymap).dims.length
 
 /-- **The loop is the zip by the JIT** (both are `Vector.tensorZip f`). -/
 theorem Lemmas.zipJit_eq {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (hs : HostScalar K (Buffer K))

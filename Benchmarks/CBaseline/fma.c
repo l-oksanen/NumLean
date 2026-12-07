@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `fmaBenchmark --lines` (Benchmarks/FmaBenchmark.lean).
 
    usage: fma [--lines] [n [runs]]        (defaults 1000000 and 16, as on the Lean side)

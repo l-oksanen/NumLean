@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -19,9 +23,9 @@ place.
   `axpy` (`c * x + y`, fused), `mul` (`y * x`), `set` (`x`), `xpby` (`c * y + x`, fused). Parameters: `c`, then the
   offset and the `r` strides of `x`, then the offset and the `r` strides of `y`. Buffers: `y`, then `x`.
   With `rowMajor := true` the operand is row-major over the launch, read at the work item (`x[gid]`), and its layout
-  is not a parameter (Parameters: `c`, then the layout of `y`). `tensorAxpy`, `tensorMul`, `copySlice` (`Ops.update`,
-  `Ops/Axpy.lean`) and the scatters of a product into its destination (`Ops.scatterOp`, the row-major operand) are
-  this one kernel;
+  is not a parameter (parameters: `c`, then the layout of `y`). `tensorAxpy`, `tensorMul` and `copySlice`
+  (`Ops.update`, `Kernel/Ops/Update.lean`) and the scatters of a product into its destination (`Ops.scatterOp`, the
+  row-major operand) are this one kernel;
 * `scalN r`: `y[ypos] := c * y[ypos]`, **with the one buffer `y`**: an update without an operand binds no buffer
   that would have to exist. Parameters: `c`, then the offset and the `r` strides of `y`;
 * `axpySelfN r`: `d[dpos] := a * d[spos] + d[dpos]`, fused, source and destination two layouts of **the one
@@ -35,11 +39,12 @@ place.
 `Update.posN f r B n i` is the position of the work item `i` in the layout whose integers start at `B`: what the
 theorems state.
 
-**The kernels, built once.** A backend keeps what it knows about a kernel by the kernel object, and
-`StoreKernel.toKernel` builds a new one at every call. `X.built r` is the kernel of `X r` as one object: a launch is
-`(X r).runInPlace … (K := X.built r)`, logically `(X r).runInPlace …`. The kernels of the ranks
-`0, …, 8` are in a table (`Run/Cached.lean`), and the compiled `X.built` takes them from it: `updN.built op r`,
-`scalN.built r`, `axpySelfN.built r`, `gerN.built r`.
+**The kernels, built once.** `X.built r` is the kernel of `X r` (`StoreKernel.toKernel`), the same object at every
+launch for `r ≤ 8` (a table, `Kernel/Run/Cached.lean`): `updN.built op r`, `scalN.built r`, `axpySelfN.built r`,
+`gerN.built r`. A launch is `(X r).runInPlace … (K := X.built r)`, logically `(X r).runInPlace …`.
+
+The operations that launch them are in `Kernel/Ops/Update.lean` (`Ops.update`, `Ops.scal`, `Ops.axpySelf`,
+`Ops.scatterOp`) and `Kernel/Ops/Ger.lean` (`Ops.gerGathered`); the compiled ones in `Kernel/Host/Ops.lean`.
 
 The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are in `Lib/Update/LayoutLemmas.lean`,
 proved in `Lib/Internal/Update/Layout.lean`.

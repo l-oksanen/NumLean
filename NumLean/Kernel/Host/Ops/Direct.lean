@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.AxpySelf
@@ -18,10 +22,13 @@ It is a class so that an operation written over it is compiled per scalar: at `F
 that kernel, inlined, and the operation is the straight-line test of the launch and one call of the C.
 
 The operations with these launches (the compiled operation by the launch on the operands for a shape of one axis,
-for a matrix in `gerByRowsDirect`): `Host.Ops.axpyDirect`, `scalDirect`, `mulDirect`, `axpySelfDirect`, `sumByChunksDirect`, `dotByChunksDirect`,
-`gerByRowsDirect`. A call large enough for several threads (`Host.LibCodes.team`) takes the launch through the layout
-instead, whose groups run on the team (the launches on the operands run on the calling thread). Each is the operation of `Host/Ops.lean` (`Host/Ops/Reduce.lean`, `Host/Ops/Ger.lean`, …) it is
-named after (`Host.Ops.Lemmas.axpyDirect_eq`, …, `Host/Ops/DirectLemmas.lean`), so it is the operation of `Ops/`.
+for a matrix in `gerByRowsDirect`): `Host.Ops.axpyDirect`, `scalDirect`, `mulDirect`, `axpySelfDirect`,
+`sumByChunksDirect`, `dotByChunksDirect`, `gerByRowsDirect`. They are the methods of the compiled structure
+`Host.tensorRingOps` (`Host/Ring.lean`). A call large enough for several threads (`Host.LibCodes.team`) takes the
+launch through the layout instead, whose groups run on the team (the launches on the operands run on the calling
+thread). Each is the compiled operation of `Host/Ops.lean`, `Host/Ops/AxpySelf.lean`, `Host/Ops/Reduce.lean`
+(`sumByChunksDense`, `dotByChunksDense`) or `Host/Ops/Ger.lean` it is named after, so it is the operation of
+`Ops/` (`Host.Ops.Lemmas.axpyDirect_eq`, …, `Host/Ops/DirectLemmas.lean`).
 -/
 
 @[expose] public section

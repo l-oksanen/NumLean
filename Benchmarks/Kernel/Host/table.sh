@@ -1,7 +1,9 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The performance table of the host tensor algebra: builds the Lean program (`TableBench.lean`) and the OpenBLAS
 # program (`TableOpenBLAS.c`), runs both pinned to one core, and writes the markdown tables into the generated
-# section of `ai/notes/kernel_host_benchmarks.md` (`table.py`).
+# section of `docs/performance/host.md` (`table.py`).
 #
 # Usage: Benchmarks/Kernel/Host/table.sh [--fresh] [--no-run] [REPS] [op=...] [prec=...] [layout=...] [impl=...] [maxn=N] [minn=N]
 #   REPS      the measurements per row, the best is kept (default 5)
@@ -14,7 +16,7 @@
 #             wins: the table can be made or redone in pieces)
 #   --no-run  only write the tables again from the lines
 # Environment: CORE (the core the programs are pinned to, default 3), NOTE (the note, default
-# ai/notes/kernel_host_benchmarks.md; it must have the two marker lines of table.py).
+# docs/performance/host.md; it must have the two marker lines of table.py).
 #
 # The lines are kept in .lake/build/host-tests/table-raw.txt, what the programs print on stderr (checksums, the
 # configuration of OpenBLAS) in table-log.txt. A full run takes about 7 minutes.
@@ -24,7 +26,7 @@ OUT=".lake/build/host-tests"
 RAW="$OUT/table-raw.txt"
 LOG="$OUT/table-log.txt"
 INFO="$OUT/table-info.md"
-NOTE="${NOTE:-ai/notes/kernel_host_benchmarks.md}"
+NOTE="${NOTE:-docs/performance/host.md}"
 CORE="${CORE:-3}"
 FRESH=0
 RUN=1

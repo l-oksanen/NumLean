@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Notation.Internal.Elab
@@ -637,7 +641,7 @@ def expandWorkgroupCore (l : Syntax) (ps : Array (TSyntax ``kparam)) (bs : Array
   let stys ← shared.mapM fun (_, τ) => tyTerm τ
   let bodyT ← Elab.elabW sc usc (seqItems body).toList
   `(({ sig := { params := [$ptys,*], bufs := [$btys,*], outs := [$otys,*] }
-       shared := [$stys,*], ssize := [$sizes,*], laxes := [$lterms,*], body := $bodyT } : $(wname `Kernel)))
+       shared := [$stys,*], sharedSizes := [$sizes,*], groupAxes := [$lterms,*], body := $bodyT } : $(wname `Kernel)))
 
 open Elab in
 /-- The IR term of a work-group program, with what the editor needs. -/

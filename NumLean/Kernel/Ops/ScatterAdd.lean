@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.ScatterRedLemmas
@@ -6,9 +10,9 @@ public import NumLean.Kernel.Run.StoreKernel.Run
 public import NumLean.Kernel.Ops.ScatterAdd.PlanLemmas
 
 /-!
-# The ordered scatter-add through NumLean's layouts as one launch
+# The ordered scatter-add as one launch: `scatterAdd`
 
-`scatterAddRed src srcMap dst dstMap h`: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]` for the indices `i` of
+`scatterAdd src srcMap dst dstMap h`: `dst[dstMap i] := dst[dstMap i] + src[srcMap i]` for the indices `i` of
 the shape in their row-major order (repeated destinations allowed): **NumLean's `tensorScatterAdd`, bit for bit**,
 as one launch in place of the store kernel `scatterRedN` (`Lib/ScatterRed.lean`), when the plan applies
 (`h : ScatterAdd.ok (Layout.axes2 srcMap dstMap)`, `Ops/ScatterAdd/Plan.lean`; the normalised axes of the two
@@ -26,10 +30,13 @@ others (`ScatterAdd.injCheck`). Each work item adds the contributions to its des
 indices; no sort, no colouring, no atomic operation.
 
 The theorems are in `Ops/ScatterAddLemmas.lean`, proved in `Ops/Internal/ScatterAdd.lean`:
-**`Ops.Lemmas.toVector_scatterAddRed`, the result is `Vector.tensorScatterAdd`**, in every model.
+**`Ops.Lemmas.toVector_scatterAdd`, the result is `Vector.tensorScatterAdd`**, in every model.
 
-No theorem is kept here: the proofs the launch takes are `ScatterAdd.Lemmas.posN_inj`
-(`Ops/ScatterAdd/PlanLemmas.lean`) and `Update.Lemmas.scatterRedN_inPlace` (`Lib/ScatterRedLemmas.lean`).
+There are no theorems here.
+
+Compiled counterpart: `Host.Ops.scatterRedWith` (`Host/ScatterAdd.lean`), joined by
+`Host.Ops.Lemmas.scatterRedWith_eq`. The dispatch `Host.scatterAddAuto` runs it, or NumLean's loop when the plan
+does not apply.
 -/
 
 @[expose] public section
@@ -56,8 +63,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The ordered scatter-add through two layouts as one launch in place**: `dst[dstMap i] += src[srcMap i]` for
 the indices `i` in their row-major order, when the plan applies (`h`). It is `Vector.tensorScatterAdd` on the
-`Vector`s (`Ops.Lemmas.toVector_scatterAddRed`). -/
-def scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+`Vector`s (`Ops.Lemmas.toVector_scatterAdd`). -/
+def scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) : R^[m] :=
   (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)
     (Env.ints (fun j => (scatterInts (Layout.axes2 srcMap dstMap) (Layout.offZ srcMap) (Layout.offZ dstMap)).getD j 0)

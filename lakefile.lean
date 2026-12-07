@@ -1,8 +1,13 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 import Lake
 open Lake DSL
 
 package «NumLean» where
   version := v!"0.1.0"
+  license := "Apache-2.0"
   keywords := #["math"]
   leanOptions := #[
     ⟨`backward.do.legacy, false⟩
@@ -12,7 +17,7 @@ package «NumLean» where
   -- `-ffp-contract=off` is required together with it, so that clang never fuses an `a * b + c` of
   -- Lean code into an FMA: that would change the rounding the proofs assume.
   -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
-  -- same flags (section 'Using NumLean from another Lake project' of `README.md`).
+  -- same flags (section 'Using NumLean from another Lake project' of `docs/README.md`).
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
@@ -70,7 +75,7 @@ lean_lib NumLean.Scalar.Internal.FastLiterals where
 
 /-! ## The tuning tables of the build
 
-The tuning table of the host (`NumLean/Kernel/Tuning.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
+The tuning table of the host (`NumLean/Kernel/TuningFiles.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
 NumLean is built: the target `numleanTuningHost` reads the setting (`NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING`:
 unset or `default`, `native`, or a path) and the file it selects, and writes the built file
 `.lake/numlean-tuning/host.txt`, which `Host.Tuning.Built` reads when it is elaborated. The target runs in every
@@ -160,10 +165,10 @@ target numleanTuningHost pkg : System.FilePath := do
     IO.FS.writeFile f text
   inputTextFile f
 
-/-- The types of the tuning (`Kernel/Tuning.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
+/-- The types of the tuning (`Kernel/TuningFiles.lean`, `Kernel/Host/Tuning.lean`): a library of their own, precompiled,
 so that the library of the built tables can import them (their imports are Lean's only). -/
 lean_lib NumLeanTuning where
-  roots := #[`NumLean.Kernel.Tuning, `NumLean.Kernel.Host.Tuning]
+  roots := #[`NumLean.Kernel.TuningFiles, `NumLean.Kernel.Host.Tuning]
   precompileModules := true
 
 /-- The tables of the build (`Kernel/Host/Tuning/Built.lean`), whose trace is the built file. Declared after

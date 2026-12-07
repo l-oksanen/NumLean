@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Pinned, gated runs of `floorBenchmark`.
 # usage: Benchmarks/floorBenchmark.sh OUTDIR [ROUNDS=8] [N=10000000] [RUNS=16] [CPU=11] [ROWS=all]
 # (ROWS=cand runs only the candidate bit-manipulation rows.)

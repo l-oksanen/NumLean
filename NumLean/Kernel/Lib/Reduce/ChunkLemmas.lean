@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Internal.Reduce.Chunk
@@ -47,36 +51,36 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 those of `Reduce.Lemmas.chunkBody_group`; in the last step `s1` the lane `0`, holding the sum `a`, stores `φ a`
 at `gi`. The group stores one value, at `gi`: `φ` of the halving tree over the folds of `U v` over `C v`
 counters, from `0`; its stores to the shared array go to different locations in every step. In every model. -/
-theorem Lemmas.chunkBodyS_group (lg : Nat) {ps bs : List Ty} (fullF : Expr (usig (sigU ps bs) 0) [] .int)
-    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
-    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
-    (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
-    (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
-    (s1 : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
+theorem Lemmas.chunkBodyS_group (lg : Nat) {ps bs : List Ty} (fullF : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (tc : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
+    (sT : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
+    (s1 : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (QF QG Q : Int) (T : Nat → Prop)
     [DecidablePred T] (U : Int → Int → R → R) (C : Nat → Nat) (gi : Int) (φ : R → R)
-    (hQF : fullF.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
-    (hQG : fullG.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
+    (hQF : fullF.eval (uniformCtx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
+    (hQG : fullG.eval (uniformCtx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
     (hGe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      sG.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+      sG.eval (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
         = (U (v : Int) j a, p, (v : Int), ()))
     (hGw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      sG.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+      sG.writes (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
     (hcase : (QF ≤ 0 ∧ QG = Q) ∨ (QF = Q ∧ QG ≤ 0 ∧
       (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-        sF.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+        sF.eval (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
           = (U (v : Int) j a, p, (v : Int), ())) ∧
       (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-        sF.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
+        sF.writes (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
     (htc : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      tc.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
+      tc.eval (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
     (hTe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      sT.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
+      sT.eval (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
         = (U (v : Int) Q a, p, (v : Int), ()))
     (hTw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      sT.writes (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = [])
+      sT.writes (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = [])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
+      s1.writes (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
         = if v < 1 then [outWrite gi (φ a)] else [])
     (hC : ∀ v, v < 2 ^ lg → C v = Q.toNat + (if T v then 1 else 0)) (hQ0 : ∀ v, v < 2 ^ lg → T v → 0 ≤ Q)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
@@ -96,33 +100,33 @@ run the update for the counter `Q`. When `C v` is `Q`, and one more for the work
 stores one value at its index: the halving tree over the folds of `U v` over `C v` counters, from `0`: what a
 group of `Reduce.lanesBody` stores when a lane runs `C v` iterations of `U v`. Its stores to the shared array go
 to different locations in every step. In every model. -/
-theorem Lemmas.chunkBody_group (lg : Nat) {ps bs : List Ty} (fullF : Expr (usig (sigU ps bs) 0) [] .int)
-    (sF : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (usig (sigU ps bs) 0) [] .int)
-    (sG : Stmt (wsig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
-    (tc : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
-    (sT : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
+theorem Lemmas.chunkBody_group (lg : Nat) {ps bs : List Ty} (fullF : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sF : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int]) (fullG : Expr (uniformSig (sigU ps bs) 0) [] .int)
+    (sG : Stmt (stepSig (sigU ps bs) [Ty.real] 1) [.real, .int, .int])
+    (tc : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .bool)
+    (sT : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int])
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (QF QG Q : Int) (T : Nat → Prop)
     [DecidablePred T] (U : Int → Int → R → R) (C : Nat → Nat)
-    (hQF : fullF.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
-    (hQG : fullG.eval (uctx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
+    (hQF : fullF.eval (uniformCtx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QF)
+    (hQG : fullG.eval (uniformCtx (R := R) (S := sigU ps bs) gdims params bufs g ()) () = QG)
     (hGe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      sG.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+      sG.eval (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
         = (U (v : Int) j a, p, (v : Int), ()))
     (hGw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-      sG.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
+      sG.writes (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])
     (hcase : (QF ≤ 0 ∧ QG = Q) ∨ (QF = Q ∧ QG ≤ 0 ∧
       (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-        sF.eval (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
+        sF.eval (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ())
           = (U (v : Int) j a, p, (v : Int), ())) ∧
       (∀ (sh : Bufs R [Ty.real]) (v : Nat) (j : Int) (a : R) (p : Int), v < 2 ^ lg →
-        sF.writes (wctx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
+        sF.writes (stepCtx (S := sigU ps bs) (d := 1) gdims params bufs g (j, ()) sh v) (a, p, (v : Int), ()) = [])))
     (htc : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      tc.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
+      tc.eval (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = decide (T v))
     (hTe : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      sT.eval (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
+      sT.eval (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ())
         = (U (v : Int) Q a, p, (v : Int), ()))
     (hTw : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      sT.writes (wctx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = [])
+      sT.writes (stepCtx (S := sigU ps bs) gdims params bufs g () sh v) (a, p, (v : Int), ()) = [])
     (hC : ∀ v, v < 2 ^ lg → C v = Q.toNat + (if T v then 1 else 0)) (hQ0 : ∀ v, v < 2 ^ lg → T v → 0 ≤ Q)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
@@ -138,7 +142,7 @@ stores one value to the output, at its index: the halving tree over the lane sum
 `v` being the sum of the entries of the layout at the row-major positions `v, v + 2 ^ lg, …` below `n`
 (`Reduce.laneSumF` with the stride `2 ^ lg`). In every model. -/
 theorem Lemmas.sumChunkN_group (lg r : Nat) (n : Int) (f : Nat → Int) (x : BufView R .real) (G g : Nat) :
-    (sumChunkN lg r).body.RaceFree (R := R) (sumChunkN lg r).lsize [G]
+    (sumChunkN lg r).body.RaceFree (R := R) (sumChunkN lg r).groupSize [G]
       (n, Env.ints f (3 * r + 1)) (x, ()) g () (sumChunkN lg r).initState ∧
     (sumChunkN lg r).evalGroup (R := R) (n, Env.ints f (3 * r + 1)) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -162,7 +166,7 @@ theorem Lemmas.sumChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x
 row-major positions `v, v + 2 ^ lg, …` below `n` (`Reduce.laneDotF` with the stride `2 ^ lg`); its stores to the
 shared array go to different locations in every step. In every model. -/
 theorem Lemmas.dotChunkN_group (lg r : Nat) (n : Int) (f : Nat → Int) (x y : BufView R .real) (G g : Nat) :
-    (dotChunkN lg r).body.RaceFree (R := R) (dotChunkN lg r).lsize [G]
+    (dotChunkN lg r).body.RaceFree (R := R) (dotChunkN lg r).groupSize [G]
       (n, Env.ints f (4 * r + 2)) (x, (y, ())) g () (dotChunkN lg r).initState ∧
     (dotChunkN lg r).evalGroup (R := R) (n, Env.ints f (4 * r + 2)) (x, (y, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -186,7 +190,7 @@ theorem Lemmas.dotChunkN_independent (lg r : Nat) (n : Int) (f : Nat → Int) (x
 /-- **A group of `gemvChunkN`**: the row of its index: it stores, there, the halving tree over the lanes of the
 row (`Reduce.rowLane`): what a group of `gemvLanesN` stores. In every model. -/
 theorem Lemmas.gemvChunkN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G g : Nat) :
-    (gemvChunkN lg r).body.RaceFree (R := R) (gemvChunkN lg r).lsize [G]
+    (gemvChunkN lg r).body.RaceFree (R := R) (gemvChunkN lg r).groupSize [G]
       (K, Env.ints f (3 * r + 1)) (A, (x, ())) g () (gemvChunkN lg r).initState ∧
     (gemvChunkN lg r).evalGroup (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -231,7 +235,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 row (`Reduce.matLane`), with the integers `f 0, …, f 4` as `ao`, `ar`, `ac`, `xo`, `xs`; its stores to the shared
 array go to different locations in every step. In every model. -/
 theorem Lemmas.gemvMatChunk_group (lg : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G g : Nat) :
-    (gemvMatChunk lg).body.RaceFree (R := R) (gemvMatChunk lg).lsize [G]
+    (gemvMatChunk lg).body.RaceFree (R := R) (gemvMatChunk lg).groupSize [G]
       (K, Env.ints f 5) (A, (x, ())) g () (gemvMatChunk lg).initState ∧
     (gemvMatChunk lg).evalGroup (R := R) (K, Env.ints f 5) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -288,7 +292,7 @@ halving tree over the lanes of the row (`Reduce.matLane`), with the integers `f 
 `xo`, `xs`; its stores to the shared array go to different locations in every step. In every model. -/
 theorem Lemmas.gemvMatSet_group (lg : Nat) (K : Int) (f : Nat → Int) (yo ys : Int) (alpha : R)
     (A x : BufView R .real) (G g : Nat) :
-    (gemvMatSet lg).body.RaceFree (R := R) (gemvMatSet lg).lsize [G]
+    (gemvMatSet lg).body.RaceFree (R := R) (gemvMatSet lg).groupSize [G]
       (paramsS K f yo ys alpha) (A, (x, ())) g () (gemvMatSet lg).initState ∧
     (gemvMatSet lg).evalGroup (R := R) (paramsS K f yo ys alpha) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := yo + (g : Int) * ys,

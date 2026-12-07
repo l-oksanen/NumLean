@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Jit.Annotation
@@ -14,7 +18,7 @@ public import NumLean.Kernel.Host.Jit.Text
 A kernel whose launch has no precompiled code at a host scalar (`Float32`, `Float64`) is compiled at its first
 launch: its C text (the code of a group that `@[kernel_extern (parallel := true)]` compiles), a C compiler, a shared
 library kept in a cache on disk, `dlopen`. What a launch must know about its scalar comes with the certificate
-`HostScalar R Rs` (`Storage/HostScalar.lean`). The design, the costs and what is trusted: `ai/notes/host_jit.md`.
+`HostScalar R Rs` (`Storage/HostScalar.lean`). The design, the costs and what is trusted: `docs/design/host-jit.md`.
 
 * `Jit/Test`: the test of a launch as C, printed with the text of the kernel (`Host.Jit.testText`).
 * `Jit/Text`: the stand-alone C text of a kernel (`Host.bodyText` and a prelude: no header, no undefined symbol),

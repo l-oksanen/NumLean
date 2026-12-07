@@ -1,6 +1,10 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.Tuning
+public import NumLean.Kernel.TuningFiles
 
 /-!
 # Tuning: the table that chooses between the generic loops and the compiled kernels
@@ -26,7 +30,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 * `Host.Tuning.Tables`: a table for `Float32`, `Float64`, `Complex32` and `Complex64` (`f32`, `f64`, `c32`,
   `c64`); `Host.Tuning.Tables.default`: **the default tables**, from the measured thresholds
   (`Host.Tuning.thresholdsOne`, …, `Host.Tuning.complexCutoffs32`; the crossover table is in
-  `ai/notes/kernel_host_benchmarks.md`). The complex scalars choose by the size of a call only
+  `docs/performance/host.md`). The complex scalars choose by the size of a call only
   (`Host.Choice.ofFloors`, `Host/Dispatch.lean`): their tables give the floor of every method, and the choice
   changes no bit;
 * `Host.Tuning.Sched`: **the schedule of a method and a class**, how many threads its launches may use: two end
@@ -42,11 +46,11 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
   method and class, such as `f64 axpy strided 512:1`, and the schedules, such as
   `f64 gemm fast par compute=2097152:cores memory=0:1`. Lines that a file does not have keep their value in the
   tables the file is read over (the default tables); a file of version 1 is read as well (it has no schedule);
-* `Host.Tuning.spec`: the tables as the tuning of the backend `host` (`Kernel/Tuning.lean`), and
+* `Host.Tuning.spec`: the tables as the tuning of the backend `host` (`Kernel/TuningFiles.lean`), and
   `Host.Tuning.device`: the device of the host, the model of its CPU;
 * **`Host.Tuning.current`: the tables of this build** (`Kernel/Host/Tuning/Built.lean`), a literal constant made when
   NumLean is built from the setting `NUMLEAN_TUNING_HOST`, else `NUMLEAN_TUNING` (`default`, `native` or a path; see
-  `Kernel/Tuning.lean`), which Lake reads. The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`)
+  `Kernel/TuningFiles.lean`), which Lake reads. The tuner of the host (`Tools/Tune/Host.lean`, run by `numleanTune host`)
   measures the generic loops and the compiled kernels of this machine and writes its file; a build with the setting
   `native` (or the path of the file) bakes it in.
 
@@ -385,7 +389,7 @@ def Table.ofThresholds (one strided many : Op → Nat) : Table :=
 
 /-- **The thresholds of the real scalars for the calls that the launches on the operands serve** (a shape of one
 axis, a matrix of consecutive memory), and of `scatterAdd` and `copySlice`: the measured work below which the
-generic loop is faster than the compiled kernel, with a margin (`ai/notes/kernel_host_benchmarks.md` has the
+generic loop is faster than the compiled kernel, with a margin (`docs/performance/host.md` has the
 crossover table and how it was read). Measured at `Float32` and at `Float64`, with the same result. -/
 def thresholdsOne : Op → Nat
   | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
@@ -431,7 +435,7 @@ def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
     #[match cs.lookup op with | some n => .from n | none => #[], #[], #[], #[]])
 
 /-- **The cutoffs of `Complex32` on the host**, measured against NumLean's generic loops
-(`Tests/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
+(`Benchmarks/Kernel/Host/ComplexBench.lean`, on a CPU with AVX-512; times of the compiled kernel and of the loops):
 
 * `dot`: 0.49 us against 0.60 to 0.76 us at `n = 1000`, 0.12 us against 0.05 us at `n = 64`;
 * `axpy`, `scal`, `mul`: 0.58 to 0.77 us against 0.73 to 0.83 us at `n = 1000`, 0.23 us against 0.05 us at
@@ -447,7 +451,7 @@ def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
   `0.35` µs; at `10^6` entries the compiled kernel is `1.1`–`1.3` times NumLean's loop for products and quotients,
   `2.8` times for `cabs`, `Benchmarks/Kernel/Host/ComplexMapBench.lean`).
 
-`Complex64` has the same (`ai/notes/kernel_host_benchmarks.md`, the section on the complex scalars). -/
+`Complex64` has the same (`docs/performance/host.md`, the section on the complex scalars). -/
 def complexCutoffs32 : List (Op × Nat) :=
   [(.dot, 512), (.axpy, 512), (.scal, 512), (.mul, 512), (.gemv, 2048), (.gemm, 2048), (.gemvNew, 2048),
     (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0), (.map, 4096), (.zip, 4096)]
@@ -483,7 +487,7 @@ thread. Which numbers were measured, and where:
   copies, scatters and gathers through layouts, the rank-one update, the ordered scatter-add, the maps and zips, the
   complex updates at half of it, the real action): `Float64` 32768 entries per thread, `Float32` 65536 (the same
   bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s over the
-  pool, `ai/notes/kernel_host_benchmarks.md`, stage 2): the best team had 32 to 64 thousand entries per thread at
+  pool, `docs/performance/host.md`, stage 2): the best team had 32 to 64 thousand entries per thread at
   every size; at `Float32` 32768 made contiguous `axpy` and `scal` of `10^5` entries 18 to 33 percent slower than one
   thread, 65536 keeps them on one thread.
 * The other end points: serial.
@@ -493,7 +497,7 @@ thread. Which numbers were measured, and where:
 footprint is at least `gemmPackPar` percent of the L3 cache of a domain (default `100`: the cache of one domain),
 in blocks of `gemmRowBlockPar` rows of tiles (default `64`); a serial product packs from the work `gemmPack`
 (default `4194304`, `161^3`, as before) in blocks of `gemmRowBlock` (default `32`). Measured on the AMD Ryzen 9
-9950X3D (16 threads, L3 domains of 96 and 32 MB, `ai/notes/kernel_host_benchmarks.md`): packed panels lose in
+9950X3D (16 threads, L3 domains of 96 and 32 MB, `docs/performance/host.md`): packed panels lose in
 parallel while `B` fits the caches (`f32` `n = 1000`: 2150 against 3090 GFLOP/s, `f64` `2000`, 32 MB: 1580 against
 1600) and win once it does not (`f32` `4000`, 64 MB: 3390 against 3060; `f64` `4000`, 128 MB: 1440 against 850),
 the crossover between one and two times the smaller domain (32 MB). The default `100` packs from one time on: on

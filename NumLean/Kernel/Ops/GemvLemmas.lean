@@ -1,9 +1,13 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ops.Internal.Gemv
 
 /-!
-# `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank: what they compute
+# The matrix-vector product: what it computes
 
 The theorems about the operations of `Ops/Gemv.lean`, in the namespace `Ops.Lemmas`, proved
 in `Ops/Internal/Gemv.lean`:

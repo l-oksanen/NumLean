@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.CallsPre
@@ -77,10 +81,10 @@ theorem Body.Lemmas.callsPre_of_prePrims (c : Ctx R S) {Γ : List Ty} {τ : Ty} 
     exact ⟨Stmt.Lemmas.callsPre_of_prePrims c s h.1 ρ, ih h.2 _⟩
 
 /-- A program that calls no primitive with a precondition satisfies its obligation in every run of a group. -/
-theorem Prog.Lemmas.callsPre_of_prePrims {shared : List Ty} (lsize : Nat) (gdims : List Nat)
+theorem Prog.Lemmas.callsPre_of_prePrims {shared : List Ty} (groupSize : Nat) (gdims : List Nat)
     (params : Env R S.params) (bufs : Bufs R S.bufs) (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) :
-    w.prePrims = [] → ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs lsize Γ),
-      w.CallsPre lsize gdims params bufs g δ st := by
+    w.prePrims = [] → ∀ (δ : Env R (counters d)) (st : GroupState R shared S.outs groupSize Γ),
+      w.CallsPre groupSize gdims params bufs g δ st := by
   induction w with
   | skip => intro _ _ _; trivial
   | seq a b iha ihb =>

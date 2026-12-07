@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Internal.Reduce
@@ -52,16 +56,16 @@ value: the sum of the tree of the lane values, `tree lg lane lg 0`; and in every
 array go to different locations (`lanes_outF` for the identity). -/
 theorem Lemmas.lanes_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
     (params : Env R ps) (bufs : Bufs R bs) (g : Nat)
-    (s0 s1 : Stmt (wsig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
+    (s0 s1 : Stmt (stepSig { params := ps, bufs := bs, outs := [.real] } [Ty.real] 0) [.real, .int, .int])
     (lane : Nat → R) (pval : Nat → Int) (gi : Int)
     (h0e : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.eval (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.eval (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = (lane v, pval v, (v : Int), ()))
     (h0w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s0.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s0.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = [bufWrite (v : Int) (lane v)])
     (h1w : ∀ (sh : Bufs R [Ty.real]) (v : Nat) (a : R) (p : Int), v < 2 ^ lg →
-      s1.writes (wctx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
+      s1.writes (stepCtx (S := { params := ps, bufs := bs, outs := [.real] }) gdims params bufs g () sh v)
         (a, p, (v : Int), ()) = if v < 1 then [outWrite gi a] else [])
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
@@ -78,17 +82,17 @@ theorem Lemmas.lanes_out (lg : Nat) {ps bs : List Ty} (gdims : List Nat)
 index of the group: `Fv` of the halving tree over the values of its `2 ^ lg` lanes, each the fold of the update
 from `0`; its stores to the shared array go to different locations in every step. In every model. -/
 theorem Lemmas.lanesBodyF_group (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
-    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (Fv : R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (hf : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      fin.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
+      fin.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = Fv ρ.1)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
     (lanesBodyF lg ps bs cnt upd fin).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
@@ -101,13 +105,13 @@ theorem Lemmas.lanesBodyF_group (lg : Nat) {ps bs : List Ty}
 step, and it stores one value to the output, at the index of the group: the halving tree over the values of its
 `2 ^ lg` lanes, each the fold of the update from `0`. In every model. -/
 theorem Lemmas.lanesBody_group (lg : Nat) {ps bs : List Ty}
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
     (gdims : List Nat) (params : Env R ps) (bufs : Bufs R bs) (g : Nat) (C : Int → Int) (U : Int → Int → R → R)
     (hc : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.real, .int, .int]),
-      cnt.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
+      cnt.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = C ρ.2.2.1)
     (hu : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      upd.eval (wctx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
+      upd.eval (stepCtx (R := R) gdims (S := sigU ps bs) params bufs g () sh lid) ρ = U ρ.2.2.2.1 ρ.1 ρ.2.1)
     (st : GroupState R [Ty.real] [Ty.real] (2 ^ lg) [.int]) (hsz : st.sh.1.size = 2 ^ lg)
     (hpv : ∀ (v : Nat) (h : v < 2 ^ lg), st.pv[v] = ((v : Int), ())) (hout : st.out = []) :
     (lanesBody lg ps bs cnt upd).RaceFree (S := sigU ps bs) (2 ^ lg) gdims params bufs g () st ∧
@@ -120,7 +124,7 @@ theorem Lemmas.lanesBody_group (lg : Nat) {ps bs : List Ty}
 one value to the output, at the index of the group: the sum of the halving tree over the lane values of its
 `2 ^ lg` lanes. In every model. -/
 theorem Lemmas.sum_group (lg : Nat) (n P : Int) (x : BufView R .real) (G g : Nat) :
-    (sumLanes lg).body.RaceFree (R := R) (sumLanes lg).lsize [G] (n, (P, ()))
+    (sumLanes lg).body.RaceFree (R := R) (sumLanes lg).groupSize [G] (n, (P, ()))
       (x, ()) g () (sumLanes lg).initState ∧
     (sumLanes lg).evalGroup (R := R) (n, (P, ())) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),

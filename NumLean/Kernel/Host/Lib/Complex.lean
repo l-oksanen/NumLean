@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.Lib
@@ -16,12 +20,12 @@ and at `Float64` (for `Complex64`). Each gets `X.host32` and `X.host64` (`Host/E
 
 | kernel | launched by | compiled |
 |---|---|---|
-| `cupdN op r` | `Ops.cupdFlat` (`caxpyR`, `cmulR`, `cscalR`, and the last launch of every product) | `cupdN.axpy`, `cupdN.mul`, `cupdN.scal`, `cupdN.set`, `cupdN.add`, `cupdN.xpby`, each the members `r = 0, …, 6`; `cupdN.host32 op`, `cupdN.host64 op` choose the family of `op` |
+| `cupdN op r` | `Ops.cupdFlat` (`caxpy`, `cmul`, `cscal`, and the last launch of every product) | `cupdN.axpy`, `cupdN.mul`, `cupdN.scal`, `cupdN.set`, `cupdN.add`, `cupdN.xpby`, each the members `r = 0, …, 6`; `cupdN.host32 op`, `cupdN.host64 op` choose the family of `op` |
 | `cgatherN r` | `Cx.gather` (the operands of the products and of the reductions) | `r = 0, …, 6` |
-| `couterK` | `Cx.outer` (`cgerR`) | |
-| `cgemvK conjA` | `Ops.cgemvNewP` | `cgemvK.kN`, `cgemvK.kC`; `cgemvK.host32 conjA`, `cgemvK.host64 conjA` choose |
-| `cgemmK conjA conjB` | `Ops.cgemmNewP` | `cgemmK.kNN`, `cgemmK.kCN`, `cgemmK.kNC`, `cgemmK.kCC`; `cgemmK.host32 conjA conjB`, `cgemmK.host64 conjA conjB` choose |
-| `cdotK`, `csumK` | `Ops.cdotR`, `Ops.csumR` | |
+| `couterK` | `Cx.outer` (`cger`) | |
+| `cgemvK conjA` | `Ops.cgemvNewPairs` | `cgemvK.kN`, `cgemvK.kC`; `cgemvK.host32 conjA`, `cgemvK.host64 conjA` choose |
+| `cgemmK conjA conjB` | `Ops.cgemmNewPairs` | `cgemmK.kNN`, `cgemmK.kCN`, `cgemmK.kNC`, `cgemmK.kCC`; `cgemmK.host32 conjA conjB`, `cgemmK.host64 conjA conjB` choose |
+| `cdotK`, `csumK` | `Ops.cdot`, `Ops.csum` | |
 
 **Nothing had to change in the kernels**: the integer analysis (`Kernel.bound`), the code generator
 (`Kernel.codegenIssues`) and the analysis of the loads and stores (`Kernel.boundsWhen`) accept each of them as it

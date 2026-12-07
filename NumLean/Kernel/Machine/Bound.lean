@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.Int
@@ -9,10 +13,42 @@ public import NumLean.Kernel.IR.Interval
 /-!
 # The integers of a kernel bounded once: a polynomial in the numbers of a launch
 
-The integers of the kernel language have no bound; a backend runs a kernel with machine integers. Here the
-integers a kernel can form are bounded **once per kernel**, with the numbers of a launch as symbols: the abstract
-value of an integer expression is a polynomial with natural coefficients (`Bound.Poly`, `Machine/Poly.lean`) in
-the numbers of a launch (`Bound.Atom`) that bounds its **magnitude**:
+The integers of the kernel language have no bound; a backend runs a kernel with machine integers. This file
+bounds the magnitude of every integer a kernel can form, **once per kernel**, by a polynomial with natural
+coefficients (`Bound.Poly`, `Machine/Poly.lean`) in the numbers of a launch (`Bound.Atom`: the number of groups,
+the extents of the grid, the sizes and extents of the buffers, the magnitudes of the `int` parameters, …). A
+launch evaluates the polynomial at its numbers and compares the value with `2 ^ 31` and `2 ^ 63`.
+
+The entry points, after the steps of the analysis:
+
+* `Kernel.bound : Kernel → Option Bound.Poly`: the polynomial (`none`: some integer has no bound, and the kernel
+  cannot be run with machine integers);
+* `Kernel.atoms`: the numbers of a launch, from its parameters, buffers and grid;
+* `Kernel.width`: the test of a launch, one inequality (`Bound.width`): `some .i32` when the value is below
+  `2 ^ 31`, `some .i64` below `2 ^ 63`, else `none`;
+* `Kernel.launchWidth`: the test with the numbers read from the inputs of a launch on tensors (`Ins`), whose
+  buffers of integers carry the proved range of their elements (`Ins.emags`); `AnyBuf.ofInt32Ranged`
+  (`Machine/IntRange.lean`) makes a buffer with the exact range of its elements;
+* `Kernel.boundAt`, `Kernel.widthAt`, `Kernel.launchWidthAt`: a second analysis, of one launch, with the numbers
+  of that launch (`Kernel.launchAt`) in the place of the symbols. The test of a launch on the host
+  (`Host.Plan.test`) does not use it; in NumLean only tests call it.
+
+What they guarantee (`Machine/BoundLemmas.lean`; the proofs are in `Machine/Internal/`): when `Kernel.width`
+gives a width for a launch whose calls satisfy their preconditions, every group of the launch issues on machine
+integers of that width (`Machine/Int.lean`) exactly the stores of the semantics
+(`Kernel.Lemmas.evalGroupW_eq_evalGroup`, `Kernel.Lemmas.storesW_eq_stores`; on tensors
+`Kernel.Lemmas.storesW_eq_stores_of_launchWidth`; for the analysis of one launch
+`Kernel.Lemmas.storesW_eq_stores_of_widthAt`). A per-element kernel and a store kernel are kernels
+(`ElemKernel.toKernel`, `StoreKernel.toKernel`), so this covers them.
+
+What the analysis refuses (`Kernel.bound = none`; the list is under "Limits"): a bound that is too large a
+polynomial, an `int` variable that a loop changes otherwise than by adding or subtracting, the result of an
+integer primitive whose range depends on a number of the launch, a small array of integers that is a parameter
+or is loaded from a buffer, an element loaded from a shared array of integers.
+
+## How the analysis works
+
+The abstract value of an integer expression (`Bound.BV`) is a polynomial that bounds its magnitude:
 
 * `|a + b|`, `|a - b|` by the sum of the bounds, `|a * b|` by the product, a quotient or a remainder (rounding
   toward zero) by the bound of the dividend, `min`, `max` and a choice by the coefficient-wise maximum;
@@ -24,84 +60,63 @@ the numbers of a launch (`Bound.Atom`) that bounds its **magnitude**:
   elements of that buffer (`AnyBuf.ints` carries the proof);
 * a loop variable, and the counter of a loop of the group, by the bounds of the loop;
 * a quotient by a parameter, a size or an extent keeps its dividend and the divisor, and so does a loop variable
-  below it: its product with the divisor is bounded by the dividend (`Bound.BV`), as in a blocked loop;
+  below it: its product with the divisor is bounded by the dividend, as in a blocked loop;
 * an `int` variable assigned in a loop by an invariant that is searched for and then checked (`Bound.chooseInv`):
   an index remembered from a loop variable is bounded;
-* **a counter**, an `int` variable that a loop changes only by `x := x + e`, `x := e + x` or `x := x - e`: by
+* a counter, an `int` variable that a loop changes only by `x := x + e`, `x := e + x` or `x := x - e`: by
   `init + trips * step`, where `step` bounds what one iteration adds (`Bound.drift`: the sum of the bounds of the
   `e` of a sequence, the maximum over the branches of an `if`) and `trips` the number of iterations
   (`Bound.tripBound`: `hi - lo` between literal ends, else the sum of the magnitudes of the ends);
-* **a value that is known without the numbers of a launch keeps its sign**: a literal, the local index and the
-  arithmetic on such values are literal intervals (`Bound.BV.lit`, with the interval arithmetic of
-  `IR/Interval.lean`), so `3 - 5` is `-2` and not at most `8`;
-* **a small array of integers** (`Ty.iarr`) by one bound for all its components: a variable, a choice, the result
+* a value that is known without the numbers of a launch keeps its sign: a literal, the local index and the
+  arithmetic on such values are literal intervals (the field `lit` of `Bound.BV`, with the interval arithmetic
+  of `IR/Interval.lean`), so `3 - 5` is `-2` and not at most `8`;
+* a small array of integers (`Ty.iarr`) by one bound for all its components: a variable, a choice, the result
   of a primitive;
-* **the result of an integer primitive** by the range that its rule (`Prim.range`) gives for the literal
-  intervals of its arguments, and else by the range it gives without knowing the arguments, if it gives one.
+* the result of an integer primitive by the range that its rule (`Prim.range`) gives for the literal intervals
+  of its arguments, and else by the range it gives without knowing the arguments, if it gives one.
 
-**The analysis of one launch** (`Kernel.boundAt`, `Kernel.widthAt`, `Kernel.launchWidthAt`) is the same analysis
-with the numbers of that launch in the place of the symbols (`Kernel.launchAt`). There every number is a literal
-interval: the position of a group is in `[0, groups - 1]`, a parameter is its value, the elements of a buffer of
-integers are in its proved range. So signs are kept everywhere (`gid - 5` is at least `-5`), and the range rule
-of a primitive is asked with the intervals of its arguments, whatever they are. It accepts kernels that have no
-polynomial (the vectors of integers of `Lib/IVec.lean` built from the position, a primitive such as a maximum of
-two indices) and launches that the polynomial refuses; it costs one analysis of the kernel per launch, where the
-polynomial is evaluated in a few operations. A driver asks the polynomial first.
+The steps: `Bound.exprBound`, `Bound.stmtBound`, `Prog.bound` bound an expression, a statement and a program,
+with the accumulator `Bound.Acc` of every integer seen on the way. `Kernel.boundIn` is the analysis for any
+description of the numbers of a launch (`Bound.Launch`); `Kernel.bound` is its use with symbols
+(`Kernel.launch`), `Kernel.boundAt` its use with the numbers of one launch (`Kernel.launchAt`).
 
-What this file offers:
+The polynomial also bounds numbers that the semantics on machine integers does not form but a backend does
+(`Kernel.scalars`): the number of work items of the launch, the numbers of scalars of the buffers, of the
+outputs and of the shared arrays (the scalar positions a backend addresses), and the strides of the launch grid
+that `Expr.gaxis` divides by.
 
-* `Bound.BV`, `Bound.Launch`, `Bound.exprBound`, `Bound.stmtBound`, `Prog.bound`: the bound of an expression, a
-  statement and a program, with the accumulator `Bound.Acc` of every integer seen on the way;
-* **`Kernel.bound : Kernel → Option Bound.Poly`**: the polynomial that bounds every integer of the kernel
-  (`none`: some integer has no bound, and the kernel cannot be run with machine integers);
-* `Kernel.atoms`: the numbers of a launch, from its parameters, buffers and grid;
-* `Bound.width`, **`Kernel.width`**: the test of a launch, one inequality. Below `2 ^ 31` the kernel computes with
-  32-bit integers, below `2 ^ 63` with 64-bit ones, else with neither;
-* `Kernel.launchWidth`: the test with the numbers read from the inputs of a launch on tensors (`Ins`), whose
-  buffers of integers carry the proved range of their elements (`Ins.emags`); `AnyBuf.ofInt32Ranged`
-  (`Machine/IntRange.lean`) makes a buffer with the exact range of its elements;
-* `Kernel.boundIn`: the analysis for any description of the numbers of a launch (`Bound.Launch`), of which
-  `Kernel.bound` (symbols, `Kernel.launch`) and **`Kernel.boundAt`** (the numbers of one launch,
-  `Kernel.launchAt`) are the two uses; `Kernel.widthAt`, `Kernel.launchWidthAt`: the test of one launch by its own
-  analysis.
+In the analysis of one launch every number is a literal interval: the position of a group is in
+`[0, groups - 1]`, a parameter is its value, the elements of a buffer of integers are in its proved range. So
+signs are kept everywhere (`gid - 5` is at least `-5`), and the range rule of a primitive is asked with the
+intervals of its arguments, whatever they are. It accepts kernels that have no polynomial (the vectors of
+integers of `Lib/IVec.lean` built from the position, a primitive such as a maximum of two indices) and launches
+that the polynomial refuses. It costs one analysis of the kernel per launch, where the polynomial is evaluated
+in a few operations.
 
-**The test is sound**: `Kernel.Lemmas.evalGroupW_eq_evalGroup` and `Kernel.Lemmas.storesW_eq_stores`, and for the
-analysis of one launch `Kernel.Lemmas.evalGroupW_eq_evalGroup_of_widthAt` and `storesW_eq_stores_of_widthAt`
-(`Machine/BoundLemmas.lean`; the proofs are in `Machine/Internal/`): when `Kernel.width` gives a width for a
-launch, every group of the launch issues on machine integers of that width (`Machine/Int.lean`) exactly the stores
-of the semantics. A per-element kernel and a store kernel are kernels (`ElemKernel.toKernel`,
-`StoreKernel.toKernel`), so this covers them.
-
-The polynomial also bounds numbers that the semantics on machine integers does not form but a backend does: the
-number of work items of the launch, the numbers of scalars of the buffers, of the outputs and of the shared
-arrays (the scalar positions a backend addresses), and the strides of the launch grid that `Expr.gaxis` divides
-by.
-
-## What the analysis does not bound
+## Limits
 
 A kernel that forms one of these has no polynomial (`Kernel.bound = none`):
 
-* **an integer whose bound is too large a polynomial**: an arithmetic operation is bounded only when the bounds
+* an integer whose bound is too large a polynomial: an arithmetic operation is bounded only when the bounds
   of its operands and its result are of bounded size (`Bound.ibinS`, `Bound.Poly.small`: at most `64` terms, of
   degree at most `16`, with coefficients and literal intervals below `2 ^ 64`). A product doubles the degree and
   squares the number of terms, so this is what makes the analysis end quickly on every kernel: in a loop that
   multiplies a variable by something that depends on it, every round of the search for an invariant would square
   the bound (`Tests/Kernel/Machine/Ends.lean`). A bound with a coefficient of `2 ^ 64` gives no machine integers
   anyway;
-
 * an `int` variable that a loop changes otherwise than by adding or subtracting, and for which no invariant is
   found (`x := 2 * x`, `x := x + x`: the step would depend on the variable); a counter that a loop inside the loop
   changes;
 * a private `int` variable that a loop of the group (`Prog.forRange`) assigns and that is read afterwards or in
   the next iteration: it has no bound in the loop and after it;
-* **the result of an integer primitive whose range rule needs the ranges of its arguments, when an argument is
-  not a literal interval** (it depends on a number of the launch): the rule is a function on intervals of
+* the result of an integer primitive whose range rule needs the ranges of its arguments, when an argument is
+  not a literal interval (it depends on a number of the launch): the rule is a function on intervals of
   integers, the analysis has polynomials, and nothing relates the two for a rule that is given as a function. So
-  a vector of integers built from the position (`ivec(gid, …)`) or a component of it has no polynomial. **The
-  analysis of one launch bounds these** (`Kernel.boundAt`);
+  a vector of integers built from the position (`ivec(gid, …)`) or a component of it has no polynomial. The
+  analysis of one launch bounds these (`Kernel.boundAt`);
 * a small array of integers that is a parameter or is loaded from a buffer (no number of a launch stands for
   their components; in the analysis of one launch too);
-* an element loaded from a **shared** array of integers (no bound is kept of what a step stores).
+* an element loaded from a shared array of integers (no bound is kept of what a step stores).
 
 And these are bounded, but coarsely:
 
@@ -125,6 +140,11 @@ namespace NumLean.KernelLang
 open NumLean.Tensor
 
 namespace Bound
+
+/-! ### The steps of the abstract interpretation
+
+The abstract values (`Bound.BV`), the operations on them, and the bound of an expression, of a statement and of a
+program. The entry points (`Kernel.bound`, …) come after them. -/
 
 /-- What is known of an integer: `p` bounds its magnitude. Two more facts make a quotient by a number of the
 launch exact enough for blocked loops (`for j in [0 : n / P] do … j * P …`):
@@ -558,22 +578,22 @@ def paramBoundsFrom (j : Nat) : List Ty → List (Option BV)
 /-- The bounds of the parameters of a signature: the magnitude of the `int` parameter `j` is its atom. -/
 def paramBounds (params : List Ty) : List (Option BV) := paramBoundsFrom 0 params
 
-/-- The numbers of a launch as the code of a work item sees them (`wsig`), inside the loops of the group with the
+/-- The numbers of a launch as the code of a work item sees them (`stepSig`), inside the loops of the group with the
 counters `ctr`: the shared arrays, whose sizes are literals, come before the buffers, and the local index, which
-is below the size `lsize` of a work-group, before the counters and the parameters. -/
-def wlaunch (shared : List Ty) (ssize : List Nat) (lsize : Nat) (c : Launch) (ctr : List (Option BV)) : Launch :=
+is below the size `groupSize` of a work-group, before the counters and the parameters. -/
+def wlaunch (shared : List Ty) (sharedSizes : List Nat) (groupSize : Nat) (c : Launch) (ctr : List (Option BV)) : Launch :=
   let ns := shared.length
   { gid := c.gid
     gfirst := c.gfirst
     gax := c.gax
     odim := c.odim
-    size := fun b => if b < ns then .ofPoly (.const (ssize.getD b 0)) else c.size (b - ns)
+    size := fun b => if b < ns then .ofPoly (.const (sharedSizes.getD b 0)) else c.size (b - ns)
     dim := fun b a =>
-      if b < ns then .ofPoly (if a = 0 then .const (ssize.getD b 0) else .const 1) else c.dim (b - ns) a
+      if b < ns then .ofPoly (if a = 0 then .const (sharedSizes.getD b 0) else .const 1) else c.dim (b - ns) a
     erange := fun b => if b < ns then none else c.erange (b - ns)
-    iparams := some { p := .const lsize, lit := some ⟨0, (lsize : Int) - 1⟩ } :: (ctr ++ c.iparams) }
+    iparams := some { p := .const groupSize, lit := some ⟨0, (groupSize : Int) - 1⟩ } :: (ctr ++ c.iparams) }
 
-/-- The numbers of a launch as a uniform expression sees them (`usig`). -/
+/-- The numbers of a launch as a uniform expression sees them (`uniformSig`). -/
 def ulaunch (c : Launch) (ctr : List (Option BV)) : Launch := { c with iparams := ctr ++ c.iparams }
 
 end Bound
@@ -582,24 +602,24 @@ end Bound
 the bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the private variables. A private
 variable that a loop of the group assigns has no bound in the loop and after it; that this describes the
 variables before the loop and again after its body is checked (`Bound.entails`). -/
-def Prog.bound {S : Sig} {shared : List Ty} (ssize : List Nat) (lsize : Nat) (c : Bound.Launch) :
+def Prog.bound {S : Sig} {shared : List Ty} (sharedSizes : List Nat) (groupSize : Nat) (c : Bound.Launch) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option Bound.BV) → Bound.AEnv → Bound.Acc →
       Bound.AEnv × Bound.Acc
   | _, _, .skip, _, ρ, acc => (ρ, acc)
   | _, _, .seq a b, ctr, ρ, acc =>
-    let ra := a.bound ssize lsize c ctr ρ acc
-    b.bound ssize lsize c ctr ra.1 ra.2
-  | _, _, .step s, ctr, ρ, acc => Bound.stmtBound (Bound.wlaunch shared ssize lsize c ctr) s ρ acc
+    let ra := a.bound sharedSizes groupSize c ctr ρ acc
+    b.bound sharedSizes groupSize c ctr ra.1 ra.2
+  | _, _, .step s, ctr, ρ, acc => Bound.stmtBound (Bound.wlaunch shared sharedSizes groupSize c ctr) s ρ acc
   | _, _, .letMut e rest, ctr, ρ, acc =>
-    let r := Bound.exprBound (Bound.wlaunch shared ssize lsize c ctr) ρ e acc
-    let rr := rest.bound ssize lsize c ctr (r.1 :: ρ) r.2
+    let r := Bound.exprBound (Bound.wlaunch shared sharedSizes groupSize c ctr) ρ e acc
+    let rr := rest.bound sharedSizes groupSize c ctr (r.1 :: ρ) r.2
     (rr.1.tail, rr.2)
   | _, _, .forRange lo hi body, ctr, ρ, acc =>
     let rl := Bound.exprBound (Bound.ulaunch c ctr) [] lo acc
     let rh := Bound.exprBound (Bound.ulaunch c ctr) [] hi rl.2
     let iv := Bound.loopVar rl.1 rh.1
     let ρh := body.assigned.foldl (fun ρ j => ρ.set j none) ρ
-    let rb := body.bound ssize lsize c (iv :: ctr) ρh (rh.2.note iv)
+    let rb := body.bound sharedSizes groupSize c (iv :: ctr) ρh (rh.2.note iv)
     -- the two checks the proof uses: `ρh` holds before the loop, and again after the body
     (ρh, if Bound.entails ρ ρh && Bound.entails rb.1 ρh then rb.2 else { rb.2 with ok := false })
 
@@ -617,8 +637,8 @@ def Kernel.launch (k : Kernel) : Bound.Launch where
 groups, the numbers of scalars of the shared arrays, of the buffers and of the outputs; `groups`, `size` and
 `osize` are the number of groups and the numbers of elements of the buffers and of the outputs. -/
 def Kernel.scalars (k : Kernel) (groups : Bound.Poly) (size osize : Nat → Bound.Poly) : List Bound.Poly :=
-  groups.mul (.const k.lsize) :: groups ::
-    ((k.shared.zipIdx.map fun (τ, a) => Bound.Poly.const (k.ssize.getD a 0 * τ.width)) ++
+  groups.mul (.const k.groupSize) :: groups ::
+    ((k.shared.zipIdx.map fun (τ, a) => Bound.Poly.const (k.sharedSizes.getD a 0 * τ.width)) ++
       (k.sig.bufs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (size j)) ++
       (k.sig.outs.zipIdx.map fun (τ, j) => (Bound.Poly.const τ.width).mul (osize j)))
 
@@ -626,13 +646,18 @@ def Kernel.scalars (k : Kernel) (groups : Bound.Poly) (size osize : Nat → Boun
 launch), with the bounds `scalars` of what a backend passes and addresses; `none` when some integer has no
 bound. -/
 def Kernel.boundIn (k : Kernel) (c : Bound.Launch) (scalars : List Bound.Poly) : Option Bound.Poly :=
-  let na := k.laxes.length
+  let na := k.groupAxes.length
   -- the local indices of a work item along the axes of its group: its first private variables
   let lranges : Bound.AEnv := (List.range na).map fun j =>
-    some { p := .const (k.laxes.getD j 1), lit := some ⟨0, (k.laxes.getD j 1 : Int) - 1⟩ }
+    some { p := .const (k.groupAxes.getD j 1), lit := some ⟨0, (k.groupAxes.getD j 1 : Int) - 1⟩ }
   let acc0 : Bound.Acc :=
     { hull := (((c.iparams.filterMap id).map (·.p)) ++ scalars).foldl Bound.Poly.cmax ⟨[]⟩ }
-  (k.body.bound k.ssize k.lsize c [] lranges acc0).2.poly
+  (k.body.bound k.sharedSizes k.groupSize c [] lranges acc0).2.poly
+
+/-! ### The entry points
+
+`Kernel.bound` (the polynomial of a kernel), `Kernel.atoms` and `Kernel.width` (the test of a launch), then the
+analysis of one launch and the tests on tensors (`Kernel.launchWidth`). -/
 
 /-- **The bound of every integer of a kernel**, as a polynomial in the numbers of a launch; `none` when some
 integer has no bound. Computed once per kernel. -/

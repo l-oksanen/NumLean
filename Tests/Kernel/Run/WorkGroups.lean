@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -37,8 +41,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 def demo : Kernel where
   sig := { params := [], bufs := [.real], outs := [.real] }
   shared := [.real]
-  ssize := [4]
-  laxes := [4]
+  sharedSizes := [4]
+  groupAxes := [4]
   body :=
     .letMut (.litNat 0) <|
     .seq (.step (.store .here (.param .here)
@@ -82,7 +86,7 @@ theorem demoN_stepsSafe (x : BufView R .real) (groups g : Nat) :
     simp [Stmt.writes, Var.idx]
   · intro δ sh ρ ρ' lid lid' k hk hk'
     rw [sharedKeysAll_eq] at hk hk'
-    simp [Stmt.writes, Var.idx, Expr.eval, wctx, Env.get] at hk hk'
+    simp [Stmt.writes, Var.idx, Expr.eval, stepCtx, Env.get] at hk hk'
     have h := hk.symm.trans hk'
     simp only [Prod.mk.injEq, true_and] at h
     exact Fin.ext (by exact_mod_cast h)
@@ -91,10 +95,10 @@ theorem demoN_stepsSafe (x : BufView R .real) (groups g : Nat) :
 theorem demoN_outKeys (x : BufView R .real) (groups g : Nat) :
     ((demoN.evalGroup (R := R) () (x, ()) [groups] g).flatMap (Write.scalarsAt 0)).map Prod.fst
       = (List.finRange 4).map fun lid => ((g * 4 + lid.val : Nat) : Int) := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [demoN, eval_seq, out_eval_letMut, eval_skip]
   rw [out_eval_step, out_eval_of_noOut _ _ _ _ _ _ (by decide), out_eval_of_noOut _ _ _ _ _ _ (by decide)]
-  simp [Stmt.writes, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, wctx, Var.idx, List.finRange_succ, axesSize,
+  simp [Stmt.writes, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, stepCtx, Var.idx, List.finRange_succ, axesSize,
     IBin.eval, Env.get]
 
 /-- **The launch of `demoN` is independent**, for every input, number of groups and output size. -/
@@ -184,7 +188,7 @@ def run : IO Unit := do
     "WorkGroups: the reference semantics of the tiled product is not the fold over k"
   let cH : Float32^[I * J] := (gemmTiled ts).run ((I : Int), ((J : Int), ((K : Int), ())))
     (AnyBuf.ofTensor aH, (AnyBuf.ofTensor bH, ())) gdims (Tensor.ofFn fun _ => (0 : Float32))
-    (Gemm.Lemmas.independent ts I J K _ _ _ _ _)
+    (Gemm.Lemmas.tiled_independent ts I J K _ _ _ _ _)
   let c := cH.data.toArray
   check (c.size == I * J && (c.toList.zip fold.toList).all (fun (a, b) => a.toBits == b.toBits))
     s!"WorkGroups: the tiled product on host tensors differs from the fold over k: {c}"

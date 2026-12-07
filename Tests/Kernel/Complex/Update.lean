@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -14,7 +18,7 @@ public meta import Tests.Kernel.Complex.Util
 
 * the correspondence of `Complex/Repr.lean` on packed host storage: `Cx.toPairs` and `Cx.ofPairs` **share the
   storage** (the addresses of the data are compared), and the round trip gives the tensor back;
-* `caxpyR`, `cmulR`, `cscalR` (`Complex/Ops.lean`) run by the interpreter on host tensors of `Complex64` and
+* `caxpy`, `cmul`, `cscal` (`Complex/Ops.lean`) run by the interpreter on host tensors of `Complex64` and
   `Complex32`, against NumLean's `tensorAxpy`, `tensorMul`, `tensorScal` (the generic host instance), **bit for
   bit** on data that rounds: the kernels do the operations of the complex scalar in the same order;
 * the axioms of the equalities with NumLean's methods.
@@ -28,24 +32,24 @@ open NumLean.KernelLang NumLean.KernelLang.Ops NumLean NumLean.Tensor NumLean.Te
   NumLean.Tests.KernelLang.Cx
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.caxpyR_eq_tensorAxpy' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.caxpy_eq_tensorAxpy' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.caxpyR_eq_tensorAxpy
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.caxpy_eq_tensorAxpy
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.toVector_caxpyR' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.toVector_caxpy' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.toVector_caxpyR
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.toVector_caxpy
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cmulR_eq_tensorMul' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cmul_eq_tensorMul' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cmulR_eq_tensorMul
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cmul_eq_tensorMul
 
 /--
-info: 'NumLean.KernelLang.Ops.Lemmas.cscalR_eq_tensorScal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Ops.Lemmas.cscal_eq_tensorScal' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cscalR_eq_tensorScal
+#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cscal_eq_tensorScal
 
 /--
 info: 'NumLean.KernelLang.Cx.Lemmas.getElem_toPairs' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -56,15 +60,15 @@ info: 'NumLean.KernelLang.Cx.Lemmas.getElem_toPairs' depends on axioms: [propext
 are `Array ℝ`. -/
 example {q : Rank} {shape : Shape q} {n m : Nat} (a : ℂ) (xs : ℂ^[n]) (xmap : Layout shape h(n))
     (ys : ℂ^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    caxpyR a xs xmap ys ymap hymap = TensorRingOps.tensorAxpy a xs xmap ys ymap hymap :=
-  Ops.Lemmas.caxpyR_eq_tensorAxpy a xs xmap ys ymap hymap
+    caxpy a xs xmap ys ymap hymap = TensorRingOps.tensorAxpy a xs xmap ys ymap hymap :=
+  Ops.Lemmas.caxpy_eq_tensorAxpy a xs xmap ys ymap hymap
 
 /-- On `Complex64` the kernel computes the `Vector` specification of `tensorAxpy`: the law of a lawful
 instance, in the float model. -/
 example {q : Rank} {shape : Shape q} {n m : Nat} (a : Complex64) (xs : Complex64^[n]) (xmap : Layout shape h(n))
     (ys : Complex64^[m]) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    (caxpyR a xs xmap ys ymap hymap).toVector = Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap :=
-  Ops.Lemmas.toVector_caxpyR a xs xmap ys ymap hymap
+    (caxpy a xs xmap ys ymap hymap).toVector = Vector.tensorAxpy a xs.toVector xmap ys.toVector ymap hymap :=
+  Ops.Lemmas.toVector_caxpy a xs xmap ys ymap hymap
 
 /-! ### The correspondence shares the storage -/
 
@@ -92,19 +96,19 @@ def testRepr : IO Unit := do
 
 /-! ### The updates against NumLean's methods -/
 
-/-- `caxpyR`, `cmulR`, `cscalR` on `Complex64` for a shape, with the row-major and the column-major layouts. -/
+/-- `caxpy`, `cmul`, `cscal` on `Complex64` for a shape, with the row-major and the column-major layouts. -/
 def test64 {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let n := shape.numel
   let xs := t64 n (c64 1)
   let ys := t64 n (c64 77)
   let a : Complex64 := ⟨0.37, -1.73⟩
   let one (xmap ymap : Layout shape h(n)) (hy : ymap.Injective) (lname : String) : IO Unit := do
-    check (same64 (caxpyR a xs xmap ys ymap hy) (TensorRingOps.tensorAxpy a xs xmap ys ymap hy))
-      s!"Complex64 {name}, {lname}: caxpyR differs from tensorAxpy"
-    check (same64 (cmulR xs xmap ys ymap hy) (TensorRingOps.tensorMul xs xmap ys ymap hy))
-      s!"Complex64 {name}, {lname}: cmulR differs from tensorMul"
-    check (same64 (cscalR a ys ymap hy) (TensorRingOps.tensorScal a ys ymap hy))
-      s!"Complex64 {name}, {lname}: cscalR differs from tensorScal"
+    check (same64 (caxpy a xs xmap ys ymap hy) (TensorRingOps.tensorAxpy a xs xmap ys ymap hy))
+      s!"Complex64 {name}, {lname}: caxpy differs from tensorAxpy"
+    check (same64 (cmul xs xmap ys ymap hy) (TensorRingOps.tensorMul xs xmap ys ymap hy))
+      s!"Complex64 {name}, {lname}: cmul differs from tensorMul"
+    check (same64 (cscal a ys ymap hy) (TensorRingOps.tensorScal a ys ymap hy))
+      s!"Complex64 {name}, {lname}: cscal differs from tensorScal"
   one (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "col/row"
   one (Layout.rowMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1 "row/col"
@@ -117,12 +121,12 @@ def test32 {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   let ys := t32 n (c32 77)
   let a : Complex32 := ⟨0.37, -1.73⟩
   let one (xmap ymap : Layout shape h(n)) (hy : ymap.Injective) (lname : String) : IO Unit := do
-    check (same32 (caxpyR a xs xmap ys ymap hy) (TensorRingOps.tensorAxpy a xs xmap ys ymap hy))
-      s!"Complex32 {name}, {lname}: caxpyR differs from tensorAxpy"
-    check (same32 (cmulR xs xmap ys ymap hy) (TensorRingOps.tensorMul xs xmap ys ymap hy))
-      s!"Complex32 {name}, {lname}: cmulR differs from tensorMul"
-    check (same32 (cscalR a ys ymap hy) (TensorRingOps.tensorScal a ys ymap hy))
-      s!"Complex32 {name}, {lname}: cscalR differs from tensorScal"
+    check (same32 (caxpy a xs xmap ys ymap hy) (TensorRingOps.tensorAxpy a xs xmap ys ymap hy))
+      s!"Complex32 {name}, {lname}: caxpy differs from tensorAxpy"
+    check (same32 (cmul xs xmap ys ymap hy) (TensorRingOps.tensorMul xs xmap ys ymap hy))
+      s!"Complex32 {name}, {lname}: cmul differs from tensorMul"
+    check (same32 (cscal a ys ymap hy) (TensorRingOps.tensorScal a ys ymap hy))
+      s!"Complex32 {name}, {lname}: cscal differs from tensorScal"
   one (Layout.rowMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "row/row"
   one (Layout.colMajor _) (Layout.rowMajor _) (FinHTupleMap.Lemmas.injective_rowMajorMap _) "col/row"
   one (Layout.rowMajor _) (Layout.colMajor _) (FinHTupleMap.Lemmas.bijective_colMajorMap _).1 "row/col"

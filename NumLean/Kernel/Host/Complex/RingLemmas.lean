@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Interface.Host.TensorAlgebra
@@ -44,9 +48,9 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} â†’ Shape r â†
 through any instance of `KernelOps R`. -/
 theorem tensorRingOps_eq [ops : KernelOps R] (L : CxCodes R) :
     (tensorRingOps L : TensorRingOps Ks K) = KernelLang.Cx.tensorRingOps (R := R) := by
-  simp only [tensorRingOps, KernelLang.Cx.tensorRingOps, Ops.Lemmas.csumR_eq, Ops.Lemmas.caxpyR_eq,
-    Ops.Lemmas.caxpySelfR_eq, Ops.Lemmas.cscalR_eq, Ops.Lemmas.cdotR_eq, Ops.Lemmas.cmulR_eq, Ops.Lemmas.cgemvR_eq,
-    Ops.Lemmas.cgerR_eq, Ops.Lemmas.cgemmR_eq, Ops.Lemmas.cgemvNewR_eq, Ops.Lemmas.cgemmNewR_eq]
+  simp only [tensorRingOps, KernelLang.Cx.tensorRingOps, Ops.Lemmas.csum_eq, Ops.Lemmas.caxpy_eq,
+    Ops.Lemmas.caxpySelf_eq, Ops.Lemmas.cscal_eq, Ops.Lemmas.cdot_eq, Ops.Lemmas.cmul_eq, Ops.Lemmas.cgemv_eq,
+    Ops.Lemmas.cger_eq, Ops.Lemmas.cgemm_eq, Ops.Lemmas.cgemvNew_eq, Ops.Lemmas.cgemmNew_eq]
 
 /-- **The tensor algebra of a complex scalar by compiled kernels satisfies every law of `LawfulTensorRingOps`**:
 each method computes its `Vector` specification, for every complex scalar that computes on pairs, floats

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Tests.Kernel.Machine.Util
@@ -221,29 +225,29 @@ variable {shared : List Ty}
 
 /-- Whether every load of the run of a program is inside its buffer and every store inside the buffer it goes to
 (`Prog.GLoadsInBounds lz` and `Prog.StoresInBounds`): decided by running the group. -/
-def progOK (lz : Bool) (ssize osizes : List Nat) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+def progOK (lz : Bool) (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Bool
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Bool
   | _, _, .skip, _, _ => true
   | _, _, .seq a b, δ, st =>
-    progOK lz ssize osizes lsize gdims params bufs g a δ st &&
-      progOK lz ssize osizes lsize gdims params bufs g b δ (a.eval lsize gdims params bufs g δ st)
+    progOK lz sharedSizes osizes groupSize gdims params bufs g a δ st &&
+      progOK lz sharedSizes osizes groupSize gdims params bufs g b δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    (List.finRange lsize).all fun lid =>
-      stmtOK lz (wctx gdims params bufs g δ st.sh lid.val) (storeSize shared ssize osizes) s st.pv[lid]
+    (List.finRange groupSize).all fun lid =>
+      stmtOK lz (stepCtx gdims params bufs g δ st.sh lid.val) (storeSize shared sharedSizes osizes) s st.pv[lid]
   | _, _, .letMut e rest, δ, st =>
-    ((List.finRange lsize).all fun lid => exprOK lz (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] e) &&
-      progOK lz ssize osizes lsize gdims params bufs g rest δ
-        { st with pv := Vector.ofFn fun lid : Fin lsize =>
-            (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    ((List.finRange groupSize).all fun lid => exprOK lz (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] e) &&
+      progOK lz sharedSizes osizes groupSize gdims params bufs g rest δ
+        { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+            (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    exprOK lz (uctx gdims params bufs g δ) () lo && exprOK lz (uctx gdims params bufs g δ) () hi &&
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
+    exprOK lz (uniformCtx gdims params bufs g δ) () lo && exprOK lz (uniformCtx gdims params bufs g δ) () hi &&
       (forLoop l (h - l).toNat
-        (fun i (p : GroupState R shared S.outs lsize _ × Bool) =>
-          (body.eval lsize gdims params bufs g (i, δ) p.1,
-            p.2 && progOK lz ssize osizes lsize gdims params bufs g body (i, δ) p.1))
+        (fun i (p : GroupState R shared S.outs groupSize _ × Bool) =>
+          (body.eval groupSize gdims params bufs g (i, δ) p.1,
+            p.2 && progOK lz sharedSizes osizes groupSize gdims params bufs g body (i, δ) p.1))
         (st, true)).2
 
 /-- **The brute-force check of a launch**: every group is run, and every load that is performed (with lazy guards
@@ -251,7 +255,7 @@ or without) and every store is tested against the size of its buffer. -/
 def brute (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat)
     (lz : Bool := false) : Bool :=
   (List.range (axesSize gdims)).all fun g =>
-    progOK lz k.ssize osizes k.lsize gdims params bufs g k.body () k.initState
+    progOK lz k.sharedSizes osizes k.groupSize gdims params bufs g k.body () k.initState
 
 end Brute
 

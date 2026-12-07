@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -18,7 +22,7 @@ stride), with the injectivity of the destination layout, which is what NumLean's
 * `axpyL_eq_tensorAxpy`: **`axpyL` is NumLean's `tensorAxpy`** whenever the fused product is `y + a * x`;
   `axpyL_eq_tensorAxpy_real`: over `ℝ`.
 
-The library's `Ops.axpyRef` (`Kernel/Ops/Axpy.lean`) is this operation for layouts of any rank. The proof of
+The library's `Ops.axpy` (`Kernel/Ops/Update.lean`) is this operation for layouts of any rank. The proof of
 `StoreKernel.InPlace` is `Update.Lemmas.axpyS_inPlace`, which takes no injectivity.
 -/
 

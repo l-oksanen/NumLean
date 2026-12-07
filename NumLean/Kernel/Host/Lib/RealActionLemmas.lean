@@ -1,8 +1,12 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Lib.RealAction
 public import NumLean.Kernel.Lib.UpdateLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The kernels of the real action on `Complex64` tensors: what a work item stores, independence, in place

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Gemm.RegB
@@ -5,26 +9,23 @@ public import NumLean.Kernel.Lib.Gemm.RegB
 /-!
 # The pipelined register-blocked product of a batch
 
-`gemmPipe wy wx gm gn kv v`: **`gemmRegB` with the exact loads, pipelined**. The work-group, the entries of a work
-item, the tiles in shared memory and the order of the terms of every fold are those of `gemmRegB wy wx gm gn kv v
-false true` (`Lib/Gemm/RegB.lean`): a work-group of `wy x wx` work items computes a `bm x bn` tile of a product of a
-batch, every work item `tm x tn` entries in `gm x gn` groups of `v x v`, the tiles of `k` of depth `bk = kv v`, every
-term added by one `fma`, `alpha * acc` stored. What changes is the order of the loads:
+`gemmPipe wy wx gm gn kv v`: **`gemmRegB` with the exact loads, pipelined**, a kernel of a device
+(`Ops.gemmNewByBlocks` through `gemmPipe128`, `gemmPipe64`, `Kernel/Ops/GemmBlocks.lean`). The work-group, the
+entries of a work item, the tiles in shared memory and the order of the terms of every fold are those of
+`gemmRegB wy wx gm gn kv v false true` (`Lib/Gemm/RegB.lean`), so the stores are the same
+(`Gemm.Lemmas.evalGroup_pipe`). What changes is the order of the loads:
 
 * the tiles of `A` and `B` are kept in **two pairs of shared arrays** (`As0`, `Bs0` and `As1`, `Bs1`) used
   alternately, and the step that adds the terms of the tile `t` (read from one pair) also loads the tile `t + 1`
-  (into the other pair). So there is **one barrier per tile** (two in `gemmRegB`: one before the loads of a tile and
-  one before its terms), and the device has the loads of the next tile in flight while it adds the terms of this
-  one. The loop over the tiles is unrolled by two, since a step may not read a shared array that it stores to
+  (into the other pair). So there is one barrier per tile (two in `gemmRegB`), and the device has the loads of
+  the next tile in flight while it adds the terms of this one, which is faster
+  (`docs/performance/device.md`);
+* the loop over the tiles is unrolled by two, since a step may not read a shared array that it stores to
   (`IR/Prog.lean`): the tiles `2 t2` (in `As0`, `Bs0`) and `2 t2 + 1` (in `As1`, `Bs1`) per iteration, and the
-  last tile of an odd number of tiles after the loop. The first tile is loaded by a step of its own.
-* the loads are the exact loads of `gemmRegB` only (no condition; `K / bk` tiles, `Gemm.ExactOK`), and every entry
-  of a work item is inside the product, so the stores have no condition either. The launch is only made when the
-  numbers satisfy `Gemm.ExactOK` (`Ops.gemmPickD`); the other launches take `gemmRegB`.
-
-Measured on the RTX 5070 Ti (`Float32`, `128 x 128` blocks, `bk = 8`): `4096³` 4.32 ms against 4.95 for `gemmRegB`
-with `bk = 16` (the hand-written `gemm_rc`, which this follows, 4.41; cuBLAS 4.13), `1024³` 85 against 98 µs; the
-same bits.
+  last tile of an odd number of tiles after the loop. The first tile is loaded by a step of its own;
+* the loads are the exact loads only (no condition; `K / bk` tiles), and every entry of a work item is inside the
+  product, so the stores have no condition either. The launch is only made when the numbers satisfy
+  `Gemm.ExactOK` (`Ops.gemmPickPD`); the other launches take `gemmRegB`.
 
 Parameters: `I`, `J`, `K`, `GY`, `alpha`. Buffers: `A`, `B`. Output: `C` (the signature `Gemm.regSig`). The theorems
 are in `Lib/Gemm/PipeLemmas.lean`, in the namespace `Gemm.Lemmas` (`evalGroup_pipe`, `pipe_independent`,

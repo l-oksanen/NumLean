@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Reduce.Col
@@ -33,7 +37,7 @@ namespace Gemv
 abbrev ColPriv (tr : Nat) : List Ty := Ty.mat 16 tr :: Ty.int :: counters 1
 
 /-- The signature of the step of `gemvCol`. -/
-abbrev ColStep : Sig := wsig colSig [] 0
+abbrev ColStep : Sig := stepSig colSig [] 0
 
 /-- The loop over the whole blocks of `16` columns of `gemvCol`. -/
 def colLoop (tr : Nat) : Stmt ColStep (ColPriv tr) :=
@@ -80,7 +84,7 @@ theorem Internal.col_step0_eq (tr : Nat) :
 /-- The context of the work item of the group `g` of a launch of `gemvCol` over `GY` groups. -/
 abbrev colCtx (I K : Nat) (ao ac xo xs : Int) (alpha : R) (A x : BufView R .real) (GY g : Nat) (sh : Bufs R [])
     (lid : Nat) : Ctx R ColStep :=
-  wctx [GY] ((I : Int), ((K : Int), (ao, (ac, (xo, (xs, (alpha, ()))))))) (A, (x, ())) g () sh lid
+  stepCtx [GY] ((I : Int), ((K : Int), (ao, (ac, (xo, (xs, (alpha, ()))))))) (A, (x, ())) g () sh lid
 
 /-- **The loop of `gemvCol`** adds, for every whole block `j < K / 16` in order, one fused term to every lane of
 every row: the column `j * 16 + v` to the lane `v`. The start of the block is not changed. -/
@@ -93,7 +97,7 @@ theorem Internal.colLoop_eval (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A 
                 (x.read (xo + (j * 16 + (v.val : Int)) * xs)) acc[(v, r)]) acc0, (r0, tl)) := by
   simp only [colLoop, colCtx, Stmt.eval, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, Expr.loadN,
     Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
-    NumLean.KernelLang.Expr.Lemmas.eval_matGet, wctx, Env.append, Bufs.append]
+    NumLean.KernelLang.Expr.Lemmas.eval_matGet, stepCtx, Env.append, Bufs.append]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 (((K : Int).tdiv 16) - 0).toNat
     (fun (ρ : Int × Env R (counters 1)) j (acc : SmallTensor R h(16, tr)) =>
       SmallTensor.ofFn2 fun (v : Fin 16) (r : Fin tr) =>
@@ -117,7 +121,7 @@ theorem Internal.colTail_eval (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A 
             else acc[(v, r)], (r0, tl)) := by
   simp only [colTail, colCtx, Stmt.eval, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, Expr.loadN,
     Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
-    NumLean.KernelLang.Expr.Lemmas.eval_matGet, wctx, Env.append, Bufs.append, Cmp.evalInt]
+    NumLean.KernelLang.Expr.Lemmas.eval_matGet, stepCtx, Env.append, Bufs.append, Cmp.evalInt]
   congr 1
   refine congrArg SmallTensor.ofFn2 (funext fun v => funext fun r => ?_)
   have hm : (K : Int).tmod 16 = ((K % 16 : Nat) : Int) := (Int.ofNat_tmod K 16).symm
@@ -183,7 +187,7 @@ theorem Internal.colVal_eval (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A x
   simp only [Nat.cast_ofNat, Nat.cast_zero, Nat.cast_one, zero_mul, zero_add, one_mul] at e14
   have e15 := Internal.vcomp_at acc r 15 (by decide)
   simp only [Nat.cast_ofNat, Nat.cast_zero, Nat.cast_one, zero_mul, zero_add, one_mul] at e15
-  simp [colVal, colCtx, Expr.matEntry, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, wctx, Env.append,
+  simp [colVal, colCtx, Expr.matEntry, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, RBin.eval, stepCtx, Env.append,
     e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, tree16]
 
 /-- **The stores of `gemvCol`**, from the lanes `acc` of the block of the group `g`, which starts at the row of
@@ -211,18 +215,18 @@ theorem Internal.colPut_writes (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A
     have hown : (colOwn tr r).eval (colCtx I K ao ac xo xs alpha A x GY g sh lid) (acc, (r0, tl))
         = decide (((axisIndex [GY] g 1 0 : Nat) : Int) * (tr : Int) ≤ r0 + (r.val : Int)) := by
       rw [Bool.eq_iff_iff]
-      simp only [colOwn, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, colCtx, wctx, Env.append]
+      simp only [colOwn, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, colCtx, stepCtx, Env.append]
       exact ⟨fun h => decide_eq_true (of_decide_eq_true h), fun h => decide_eq_true (of_decide_eq_true h)⟩
     by_cases hc : ((axisIndex [GY] g 1 0 : Nat) : Int) * (tr : Int) ≤ r0 + (r.val : Int)
     · rw [ite_eq_left hc]
       simp only [Stmt.writes, hown, decide_eq_true hc, Bool.cond_true]
-      simp [colDest, Expr.eval, Env.get, IBin.eval, colCtx, wctx, Env.append, Var.split]
+      simp [colDest, Expr.eval, Env.get, IBin.eval, colCtx, stepCtx, Env.append, Var.split]
       exact Internal.colVal_eval tr I K ao ac xo xs alpha A x GY g sh lid acc r0 tl r
     · rw [ite_eq_right hc]
       simp only [Stmt.writes, hown, decide_eq_false hc, Bool.cond_false]
       rfl
   · have hf : ((axisIndex [GY] g 1 0 : Nat) : Int) * (tr : Int) ≤ (I : Int) - (tr : Int) := by
-      simp only [colFull, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, colCtx, wctx, Env.append] at hfull
+      simp only [colFull, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, colCtx, stepCtx, Env.append] at hfull
       exact of_decide_eq_true hfull
     have hr : r0 = ((axisIndex [GY] g 1 0 : Nat) : Int) * (tr : Int) := by
       rw [← hr0]
@@ -234,7 +238,7 @@ theorem Internal.colPut_writes (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A
     refine List.flatMap_congr fun r _ => ?_
     rw [ite_eq_left (by omega)]
     simp only [Stmt.writes]
-    simp [colDest, Expr.eval, Env.get, IBin.eval, colCtx, wctx, Env.append, Var.split]
+    simp [colDest, Expr.eval, Env.get, IBin.eval, colCtx, stepCtx, Env.append, Var.split]
     exact Internal.colVal_eval tr I K ao ac xo xs alpha A x GY g sh lid acc r0 tl r
 
 /-- The number of terms of the lane `v < 16` over `K` columns: the whole blocks, and one more for `v < K mod 16`. -/
@@ -329,7 +333,7 @@ theorem Internal.evalGroup_col (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A
         (A, (x, ())) [GY] g
       = (colStores tr I K ao ac xo xs alpha A x (axisIndex [GY] g 1 0)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemvCol, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   refine (List.nil_append _).trans ?_

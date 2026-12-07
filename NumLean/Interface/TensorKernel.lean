@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Tensor.BasicLemmas
@@ -22,7 +26,7 @@ leaves `k`, `params` and `hk` to the `compile_map` tactic.
 * A **device** instance (NumLeanOpenCL) runs `k` as a kernel of NumLean's kernel language through its
   `KernelOps` (`KernelLang.Ops.map`, `Ops.zip`, whose results are exactly `Vector.tensorMap f`,
   `Vector.tensorZip f` in the model of the device scalars), its maximum as the left fold of the law by one work
-  item (`Ops.mapMaxR`) and its sum as a gather (`Ops.gmap`) and the device's parallel sum.
+  item (`Ops.mapMax`) and its sum as a gather (`Ops.gatherMap`) and the device's parallel sum.
 * **Compiled code of a tree** (`MapCode₁`, `MapCode₂`, at the end of this file): `Tensor.map` and
   `Tensor.zipWith` also take the code of the tree, found by instance search at the call site (`map_code`); on the
   host at `Float32`, `Float64` it is the kernel of the tree compiled to C at the call site

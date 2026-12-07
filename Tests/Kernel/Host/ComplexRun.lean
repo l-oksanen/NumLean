@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -411,18 +415,18 @@ unsafe def runComplexInPlace : IO Unit := do
   -- a tensor of its own (built from `y0` by another expression: the compiler shares equal expressions)
   let y : Complex64^[N] := Tensor.ofFn fun i => y0[i]
   let addr := ptrAddrUnsafe y.data
-  let r := Host.Ops.caxpyR Host.cxCodes64 a x row y row hrow
-  csame p64 "caxpyR in place, a tensor of its own" r want
+  let r := Host.Ops.caxpy Host.cxCodes64 a x row y row hrow
+  csame p64 "caxpy in place, a tensor of its own" r want
   unless ptrAddrUnsafe r.data == addr do
     throw <| IO.userError "host backend test failed: an update in place of a complex tensor that nothing else holds made a copy"
   -- a tensor that is still held
   let y' : Complex64^[N] := Tensor.ofFn fun i => y0[i] + 0
   let addr' := ptrAddrUnsafe y'.data
-  let r' := Host.Ops.caxpyR Host.cxCodes64 a x row y' row hrow
-  csame p64 "caxpyR in place, a held tensor" r' want
+  let r' := Host.Ops.caxpy Host.cxCodes64 a x row y' row hrow
+  csame p64 "caxpy in place, a held tensor" r' want
   if ptrAddrUnsafe r'.data == addr' then
     throw <| IO.userError "host backend test failed: an update in place stored into a complex tensor that is still held"
-  csame p64 "caxpyR in place, the held tensor afterwards" y' (Tensor.ofFn fun i => y0[i] + 0)
+  csame p64 "caxpy in place, the held tensor afterwards" y' (Tensor.ofFn fun i => y0[i] + 0)
   IO.println "host backend, complex: an update in place stores into a complex tensor that nothing else holds, and copies one that is held"
 
 end NumLean.Tests.KernelLang.Host

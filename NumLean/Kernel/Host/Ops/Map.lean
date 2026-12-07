@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Compiled.Code
@@ -6,7 +10,9 @@ public import NumLean.Kernel.Ops.Map
 public import NumLean.Interface.TensorKernel
 
 /-!
-# Element-wise maps by the compiled kernel of their tree
+# Element-wise maps by the compiled kernel of their tree: `Host.mapRunFn₁`, `mapRunFn₂`, `mapAll`, `zipAll`
+
+The compiled counterparts of `Ops.map`, `Ops.zip`, `Ops.mapAll`, `Ops.zipAll` (`Kernel/Ops/Map.lean`).
 
 **Through layouts of any rank, with the Lean function as the fallback** (what `Tensor.map`, `Tensor.zipWith` run at
 `Float32`, `Float64`; `Host/MapCode.lean`):
@@ -25,21 +31,21 @@ time.
 
 **Tensors read whole**:
 
-`Host.mapK t params c xs`, `Host.zipK t params c xs ys`: `Ops.mapK`, `Ops.zipK` (`Ops/Map.lean`) with the compiled
+`Host.mapAll t params c xs`, `Host.zipAll t params c xs ys`: `Ops.mapAll`, `Ops.zipAll` (`Ops/Map.lean`) with the compiled
 code `c` of the kernel of the tree `t` (`MapExpr.elemKernel t`). A tree is data of the call, so its compiled code
 exists only where the tree is a constant that `@[kernel_extern]` compiled:
 
 ```
 def t : MapExpr Float64 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
 @[kernel_extern] def tK : ElemKernel .real := t.elemKernel
-… Host.mapK t ![] tK.host64 xs …
+… Host.mapAll t ![] tK.host64 xs …
 ```
 
-Then the result is `xs.toVector.map f` for any `f` the tree computes (`Host.Lemmas.toVector_mapK`,
-`Host/Ops/MapLemmas.lean`): the law of `TensorKernelOps.tensorMap` on a tensor read whole. On the host this is 5 to 13
-times NumLean's loop for arithmetic maps of 10^4 to 10^6 entries, the same for maps bound by `exp`
-(`ai/notes/kernel_host_benchmarks.md`). The instance `TensorKernelOps` cannot run it by itself: its methods receive
-the tree as a value, for which no compiled code exists.
+Then the result is `xs.toVector.map f` for any `f` the tree computes (`Host.Lemmas.toVector_mapAll`,
+`Host/Ops/MapLemmas.lean`): the law of `TensorKernelOps.tensorMap` on a tensor read whole. On the host this is
+several times faster than NumLean's loop for arithmetic maps, and as fast for maps bound by `exp`
+(`docs/performance/host.md`). The instance `TensorKernelOps` cannot run it by itself: its methods
+receive the tree as a value, for which no compiled code exists.
 
 There are no theorems here.
 -/
@@ -54,14 +60,14 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- **`xs[g] := t(xs[g])` for every entry**, by the compiled code `c` of the kernel of the tree `t`, in place. -/
-@[inline] def mapK {nparam n : Nat} (t : MapExpr R 1 nparam) (params : Fin nparam → R)
+@[inline] def mapAll {nparam n : Nat} (t : MapExpr R 1 nparam) (params : Fin nparam → R)
     (c : Code t.elemKernel.toKernel R) (xs : R^[n]) : R^[n] :=
   c.runInPlace (t.kernelParams params) (AnyBuf.ofTensor xs, ()) [n] .here
     (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
 
 /-- **`xs[g] := t(xs[g], ys[g])` for every entry**, by the compiled code `c` of the kernel of the tree `t`, in place
 in `xs`. -/
-@[inline] def zipK {nparam n : Nat} (t : MapExpr R 2 nparam) (params : Fin nparam → R)
+@[inline] def zipAll {nparam n : Nat} (t : MapExpr R 2 nparam) (params : Fin nparam → R)
     (c : Code t.elemKernel.toKernel R) (xs ys : R^[n]) : R^[n] :=
   c.runInPlace (t.kernelParams params) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) [n] .here
     (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
@@ -98,11 +104,11 @@ from `floor` entries on, NumLean's loop (the instance of `TensorKernelOps`) othe
   else
     let ax := Layout.axes2 xmap ymap
     let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-    match F (Ops.axpyGrid xmap ymap).dims.length with
+    match F (Layout.grid2 xmap ymap).dims.length with
     | some c =>
-      (t.mapN (Ops.axpyGrid xmap ymap).dims.length).runInPlaceHost c
+      (t.mapN (Layout.grid2 xmap ymap).dims.length).runInPlaceHost c
         (t.layoutParams _ (fun j => l.getD j 0) params)
-        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Ops.axpyGrid xmap ymap) .here
+        (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) (Layout.grid2 xmap ymap) .here
         (MapExpr.Lemmas.mapN_independent t _ _ params _ _ n (Ops.Lemmas.zip_posX_inj xmap ymap hx))
         (MapExpr.Lemmas.mapN_inPlace t _ _ params _ _ n) (team shape.numel)
     | none => TensorKernelOps.tensorZip f t params hk xs xmap hx ys ymap

@@ -1,7 +1,11 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.TestLemmas
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 public import NumLean.Storage.Uninit
 
 /-!
@@ -30,7 +34,7 @@ never changing the result).
 **What a launch does.** It asks the test of the launch, `Host.Compiled.test` (`Host.Plan.test` of the plan of the
 kernel, `Host.Compiled.Lemmas.test_eq`; for the output `0` the straight-line code that `@[kernel_extern]` wrote,
 `Host/Extern/TestText.lean`). The verdict chooses the C with or without bounds tests, always with 64-bit integers
-(`Host.Verdict.to64`; the text with 32-bit integers is slower, `ai/notes/kernel_host_benchmarks.md`), or the
+(`Host.Verdict.to64`; the text with 32-bit integers is slower, `docs/performance/host.md`), or the
 semantics (`Host.semantics`: the interpreter, which stops the program with a message unless
 `NUMLEAN_ALLOW_SEMANTICS=1`, `Kernel/Run/Semantics.lean`) when the grid has more axes than the host code serves,
 when a buffer of integers is not stored as the text reads it, or when the integers of the launch may not fit.
@@ -555,9 +559,9 @@ SciLeanAMR). -/
     (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m))
     (hp : c.k.CallsPre params (Ins.views c.k.sig.bufs ins) gdims)
     (_hl : ∀ g < axesSize gdims,
-      c.k.body.GuardedLoadsInBounds c.k.lsize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
+      c.k.body.GuardedLoadsInBounds c.k.groupSize gdims params (Ins.views c.k.sig.bufs ins) g () c.k.initState)
     (_hs : ∀ g < axesSize gdims,
-      c.k.body.StoresInBounds c.k.ssize (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.lsize gdims
+      c.k.body.StoresInBounds c.k.sharedSizes (osizes o (m / (c.k.sig.outs.map Ty.width).getD o 1)) c.k.groupSize gdims
         params (Ins.views c.k.sig.bufs ins) g () c.k.initState) : Tensor R (Fin m) :=
   let v := (c.test params ins gdims o m true).to64
   if v = .semantics then c.slowAt params ins gdims o init true

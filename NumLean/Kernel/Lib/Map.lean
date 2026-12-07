@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -5,11 +9,13 @@ public import NumLean.Interface.MapExpr.Basic
 public import NumLean.Kernel.Run.ElemKernel
 
 /-!
-# The kernel of an element-wise map (`MapExpr.toKernel`)
+# The kernel of an element-wise map (`MapExpr.elemKernel`)
 
 A `MapExpr K nvar nparam` (`Interface/MapExpr/Basic.lean`) is the tree of an element-wise map that the
 `compile_map` tactic finds from a Lean function; `TensorKernelOps` (`NumLean/Interface/TensorKernel.lean`) takes
-it next to the function. Here it becomes a kernel of the language:
+it next to the function. Here it becomes a kernel of the language, `MapExpr.elemKernel k`, for tensors read whole
+(`Ops.mapAll`, `Ops.zipAll`, `Kernel/Ops/Map.lean`); the kernel through layouts is `MapExpr.mapN`
+(`Lib/MapLayout.lean`).
 
 * `MapExpr.lits k`, `MapExpr.nlits k`: the literals of the tree in the order of a walk (first operand first). The
   IR holds no value of the scalar (an `Expr` means the same in every model), so a literal is a parameter of the

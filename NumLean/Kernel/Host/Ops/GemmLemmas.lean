@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.Gemm
@@ -7,10 +11,10 @@ public import NumLean.Kernel.Host.OpsLemmas
 public import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public import NumLean.Kernel.Lib.Gemm.PackedLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
-public import NumLean.Kernel.Ops.ScatterLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 
 /-!
-# The fast matrix product on the host: it is `Ops.gemmNew`
+# The matrix product of the host, by tiles: it is the plain product `Ops.gemmNew`
 
 The theorems about `Host/Ops/Gemm.lean`. The one to use:
 
@@ -172,9 +176,8 @@ theorem Lemmas.reindex_eq_gemmNew (L : LibCodes R) (hb : bs.numel = 1) {an bn : 
           ks.numel) :
     P.reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
       = KernelLang.Ops.gemmNew alpha A amap B bmap := by
-  rw [KernelLang.Ops.Internal.gemmNew_eq]
   refine Tensor.Lemmas.ext fun g => ?_
-  rw [Tensor.Lemmas.getElem_reindex, KernelLang.Ops.Internal.getElem_gemmNewRef]
+  rw [Tensor.Lemmas.getElem_reindex, KernelLang.Ops.Internal.getElem_gemmNew]
   generalize hp : (IndexType.fromFin (Fin.cast (Lemmas.numel_of_batch_one hb).symm (IndexType.toFin g)) :
     Fin is.numel × Fin js.numel) = p
   obtain ⟨i, j⟩ := p
@@ -238,9 +241,8 @@ theorem Lemmas.gemmBatch_runHost_eq (L : GemmCodes R) {an bn : Nat} (alpha : R) 
         (Ops.rowMajorBuf L.lib A amap, Ops.rowMajorBuf L.lib B bmap, ())
         (Fin (bs.prod (is.prod js)).numel)
       = KernelLang.Ops.gemmNew alpha A amap B bmap := by
-  rw [KernelLang.Ops.Internal.gemmNew_eq]
   refine Tensor.Lemmas.ext fun g => ?_
-  rw [KernelLang.Ops.Internal.getElem_gemmNewRef]
+  rw [KernelLang.Ops.Internal.getElem_gemmNew]
   refine (congrArg (fun t : R^[(bs.prod (is.prod js)).numel] => t[g])
     (ElemKernel.Lemmas.runHost_eq gemmBatch L.lib.gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel))).trans ?_
   refine (ElemKernel.Lemmas.getElem_run gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel) g).trans ?_

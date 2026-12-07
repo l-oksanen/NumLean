@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Prim
@@ -8,15 +12,52 @@ public import NumLean.Kernel.IR.Steps
 /-!
 # Reductions: the sum as a fixed tree, and lane programs
 
-`P = G L` **lanes**: `G` work-groups of `L = 2 ^ lg` work items. The lane `p = g L + v` adds the entries
-`p, p + P, p + 2 P, …` below `n` in this order, from `0` (in every step all lanes read one contiguous block of `P`
-entries). The `L` lane sums of a group go to shared memory and are added by the halving tree: for
-`s = L / 2, …, 1` the lane `v < s` adds the sum of the lane `v + s` to its own; the group stores the sum of the
-lane `0` at `part[g]`. What is added to what is fixed by `n`, `G` and `L`, so the result does not depend on the
-device.
+The kernels of the sum, of the dot product and of the matrix-vector product are in this file and in
+`Lib/Reduce/`. This docstring relates them; this file holds the simplest one, `sumLanes`, and what they share.
 
-* `sumLanes lg`: the entries are `x[i]`. A sum is two launches: the lanes over `G` groups, then `sumLanes` over one
-  group on the `G` partial sums (`Lib/Reduce/Run.lean`);
+## Lanes and the halving tree
+
+`P = G L` **lanes**: `G` work-groups of `L = 2 ^ lg` work items. The lane `p = g L + v` adds the entries
+`p, p + P, p + 2 P, …` below `n` in this order, from `0`. The `L` lane sums of a group go to shared memory and are
+added by the halving tree: for `s = L / 2, …, 1` the lane `v < s` adds the sum of the lane `v + s` to its own; the
+group stores the sum of the lane `0` at `part[g]`. What is added to what is fixed by `n`, `G` and `L`, so the
+result does not depend on the backend that runs the kernel.
+
+A dot product adds each product by one fused multiply-add; a matrix-vector product has a group per row, whose
+lanes run over the columns.
+
+## The kernels
+
+Two orders of the loops (for a sum and a dot product they add in different orders, and differ in the last bits
+on floats): **lanes that
+walk the whole array with the stride `P`** (a device: every step reads one contiguous block of `P` entries), and
+**lanes over consecutive memory** (the host: one loop over the blocks of `L` entries, `Lib/Reduce/Chunk.lean`).
+
+| kernels | file | what distinguishes it | launched by | runs on |
+|---|---|---|---|---|
+| `sumLanes lg`, `sumLanes8` | here, `Reduce/Run.lean` | the sum of a flat tensor `x[i]`; the launches `sumPartials`, `sumPartialsNew` | the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.mapSumByLanes`: the sum of the `G` partial sums by one group | a device |
+| `sumLanesN lg r`, `sumLanesN8` | `Reduce/Lanes.lean` | the sum of the entries of a layout of `r` axes | `Ops.sumByLanes` (`Ops.sumPartialsByLanes`) | a device |
+| `dotLanesN lg r`, `dotLanesN8` | `Reduce/Lanes.lean` | the dot product of the entries of two layouts | `Ops.dotByLanes` (`Ops.dotPartialsByLanes`) | a device |
+| `gemvLanesAN lg ra rx`, `gemvLanesANc lg` | `Reduce/Lanes.lean` | the rows of `alpha * A x`, `A` and `x` through their layouts, `alpha` in the kernel; `gemvLanesAN8`, `gemvLanesAN6`, `gemvLanesAN5` are its tables by the number of lanes | `Ops.gemvNewByLanes` | a device |
+| `gemvLanesN lg r` | `Reduce/Lanes.lean` | the rows of `A x` for a row-major `x` | the reference form of the proofs (`Kernel/Ops/Internal/Gemv.lean`); `gemvLanesN8` and its table are used by tests only | |
+| `MapExpr.sumLanesN k lg r` | `Lib/MapSum.lean` | `sumLanesN` with the tree `k` of an element-wise map at the loads | `Ops.mapSumByLanes` | a device |
+| `sumChunkN lg r`, `sumChunkN4` | `Reduce/Chunk.lean` | the sum of a layout, one group of `16` lanes over consecutive entries | `Ops.sumByChunks`; `Host.Ops.sumByChunks` | the host |
+| `dotChunkN lg r`, `dotChunkN4` | `Reduce/Chunk.lean` | the dot product of two layouts, the same order | `Ops.dotByChunks`; `Host.Ops.dotByChunks` | the host |
+| `gemvChunkN lg r`, `gemvChunkN4` | `Reduce/Chunk.lean` | the rows of `A x` for a layout of any rank and a row-major `x` | `Ops.gemvRowsByChunks`; `Host.Ops.gemvRowsByChunksBuf` | the host |
+| `gemvMatChunk lg`, `gemvMatChunk4` | `Reduce/Chunk.lean` | the rows of `A x` for a matrix, from the offsets and strides of `A` and `x`: no division, no gather | `Ops.gemvRowsMat`; `Host.Ops.gemvRowsMat` | the host |
+| `gemvMatSet lg`, `gemvMatSet4` | `Reduce/Chunk.lean` | `gemvMatChunk` storing `alpha` times the row through a layout of `y` | `Ops.gemvNewMat`, `Ops.gemvSetMat`; `Host.Ops.gemvNewMat`, `Host.Ops.gemvSetMat` | the host |
+| `gemvCol tr` | `Reduce/Col.lean`, `Reduce/ColRun.lean` | the sums of `gemvMatChunk` for a matrix stored by columns, a block of `tr` rows per group; the launch `Gemv.colNew` | `Host.Ops.gemvNewMat`, for a matrix stored by columns | the host |
+
+The kernels of the rows of a matrix-vector product with the same number of lanes store the same bits, in either
+order of the loops (a lane of a row is the same sum): a launch of `gemvChunkN lg r` stores what a launch of
+`gemvLanesN lg r` stores (`Reduce.Lemmas.outStores_gemvChunkN_eq`), the lane of `gemvMatChunk` is the lane of
+`gemvChunkN` (`Reduce.Lemmas.matLane_eq_rowLane`, both in `Lib/Reduce/ChunkLemmas.lean`), and the entries of
+`Gemv.colNew` are those of `gemvMatChunk 4` (`Gemv.Lemmas.getElem_colNew`, `Lib/Reduce/ColRunLemmas.lean`). The
+operations by lanes and by chunks are in `Kernel/Ops/Reduce.lean` and `Kernel/Ops/Gemv.lean`.
+
+## This file
+
+* `sumLanes lg`: the entries are `x[i]`;
 * `Reduce.levelRead`, `Reduce.levelStore`, `Reduce.levels`: the halving tree as steps of a program;
 * **lane programs** (`Reduce.sigU`, `Reduce.lanesStepU`, `Reduce.lanesStepF`, `Reduce.lanesBodyF`): a first step in
   which every lane runs a loop of updates and stores its value to the shared array, the halving tree, and a last
@@ -26,9 +67,8 @@ device.
   `Reduce.laneSumF`, `Reduce.laneDotF`, `Reduce.rowLaneX` (`Reduce.laneSum` and `Reduce.rowLane` are their cases
   with the identity for a layout).
 
-The kernels built from these programs: the lanes through layouts on a device (`Lib/Reduce/Lanes.lean`), the
-lanes over consecutive memory on the host (`Lib/Reduce/Chunk.lean`). The theorems are in `Lib/ReduceLemmas.lean`,
-in the namespace `Reduce.Lemmas`; over `ℝ` in `Lib/Reduce/RealLemmas.lean`.
+The theorems are in `Lib/ReduceLemmas.lean`, in the namespace `Reduce.Lemmas`; over `ℝ` in
+`Lib/Reduce/RealLemmas.lean`.
 -/
 
 @[expose] public section
@@ -65,14 +105,14 @@ namespace Reduce
 
 /-- A level of the halving tree, the step that reads: the work item `v < s` adds the sum of the lane `v + s`. The
 private variables are `(acc, p, v)`, the shared array is the first buffer. -/
-def levelRead {S : Sig} (s : Int) : Stmt (wsig S [Ty.real] 0) [.real, .int, .int] :=
+def levelRead {S : Sig} (s : Int) : Stmt (stepSig S [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.assign .here (Expr.rbin RBin.add (Expr.var .here)
       (Expr.loadN .here [Expr.ibin IBin.add (Expr.var (.there (.there .here))) (Expr.litInt s)])))
     Stmt.skip
 
 /-- A level of the halving tree, the step that stores: the work item `v < s` stores its sum at `buf[v]`. -/
-def levelStore {S : Sig} (s : Int) : Stmt (wsig S [Ty.real] 0) [.real, .int, .int] :=
+def levelStore {S : Sig} (s : Int) : Stmt (stepSig S [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (Expr.icmp Cmp.lt (Expr.var (.there (.there .here))) (Expr.litInt s))
     (Stmt.store .here (Expr.var (.there (.there .here))) (Expr.var .here)) Stmt.skip
 
@@ -109,9 +149,9 @@ group. -/
 `p = g L + v`, `g` the index of the group) and `upd` sees `(j, acc, p, v)`: which entries a lane adds, and how, is
 theirs. -/
 def lanesStepU (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
-    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   (Stmt.assign (.there .here)
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.litInt (2 ^ lg))) (.var (.there (.there .here))))).seq
     ((Stmt.assign .here (.litNat 0)).seq
@@ -123,17 +163,17 @@ def lanesStepU (lg : Nat) (ps bs : List Ty)
 
 /-- **The last step of a lane program that stores an expression of the value of the tree**: the lane `0` stores
 `fin` (which sees the locals `(acc, p, v)`, `acc` the value of the tree) at `part[g]`. -/
-def lanesStepF (ps bs : List Ty) (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
-    Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+def lanesStepF (ps bs : List Ty) (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   Stmt.ite (.icmp .lt (.var (.there (.there .here))) (.litInt 1))
     (Stmt.store (.there .here) (.gaxis 1 0) fin) Stmt.skip
 
 /-- **A general lane program with a last step of its own**: the first step `lanesStepU`, the halving tree, the
 store of `fin` of the value of the group (`lanesStepF`). -/
 def lanesBodyF (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
-    (fin : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real)
+    (fin : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .real) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   Prog.letMut (Expr.zeroOf Ty.int) (Prog.letMut (Expr.zeroOf Ty.real)
     ((Prog.step (lanesStepU lg ps bs cnt upd)).seq
@@ -141,14 +181,14 @@ def lanesBodyF (lg : Nat) (ps bs : List Ty)
 
 /-- The last step of a general lane program: the lane `0` stores the value of the group at `part[g]`
 (`lanesStepF` of the value). -/
-def lanesStepV (ps bs : List Ty) : Stmt (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
+def lanesStepV (ps bs : List Ty) : Stmt (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] :=
   lanesStepF ps bs (.var .here)
 
 /-- **A general lane program**: the first step `lanesStepU`, the halving tree, the store of the group
 (`lanesBodyF` with the last step `lanesStepV`). -/
 def lanesBody (lg : Nat) (ps bs : List Ty)
-    (cnt : Expr (wsig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
-    (upd : Expr (wsig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
+    (cnt : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.real, .int, .int] .int)
+    (upd : Expr (stepSig (sigU ps bs) [Ty.real] 0) [.int, .real, .int, .int] .real) :
     Prog (sigU ps bs) [Ty.real] 0 [.int] :=
   lanesBodyF lg ps bs cnt upd (.var .here)
 

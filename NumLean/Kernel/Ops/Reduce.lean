@@ -1,25 +1,30 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.Run
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Run.Layout
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
-# `tensorSum` and `tensorDot` through NumLean's layouts of any rank
+# The sum and the dot product: `sumByLanes`, `dotByLanes`, `sumByChunks`, `dotByChunks`
 
 The sum of the entries of `xs` that the layout `xmap : Layout shape h(n)` selects, and the dot product of the
-entries of two layouts, for **any shape**: the arguments of NumLean's `tensorSum` and `tensorDot`. The result is
-the entry `0` of a tensor of one entry. Two strategies, which add in different orders (on floats they differ in
-the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.lean`):
+entries of two layouts, for any shape: the arguments of NumLean's `tensorSum` and `tensorDot`. The result is
+the entry `0` of a tensor of one entry. There is no plain form: **two strategies, which add in different orders**
+(on floats they differ in the last bits; equal over `ℝ`; both have the rounding bounds of the class,
+`Ring/RoundingLemmas.lean`):
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `sumByLanes G`, `dotByLanes G` | `G` groups of `256` lanes that walk the array with a large stride (`sumLanesN8`, `dotLanesN8`), their halving trees, then the sum of the `G` partial sums by one group (`sumPartialsNew`); **for one group that launch alone** | a device (`tensorRingOpsOfKernels`) |
-| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/Reduce/Chunk.lean`), one loop over the memory, and their halving tree | the host (`Host.tensorRingOpsModel`, compiled in `Host/Ops/Reduce.lean`) |
+| `sumByLanes G`, `dotByLanes G` | `G` groups of `256` lanes that walk the array with a large stride (`sumLanesN8`, `dotLanesN8`), their halving trees, then the sum of the `G` partial sums by one group (`sumPartialsNew`); **for one group that launch alone** | a device (`tensorRingOpsByLanes`) |
+| `sumByChunks`, `dotByChunks` | one group of `16` lanes over consecutive entries (`sumChunkN4`, `dotChunkN4`, `Lib/Reduce/Chunk.lean`), one loop over the memory, and their halving tree | the host specification (`Host.tensorRingOpsSpec`), through `sumByChunksDense`, `dotByChunksDense` (`Ops/ReduceDense.lean`) |
 
 ```
    G = 1     x ──[ sumLanesN8, 1 group ]──▶ result                       one launch
@@ -27,16 +32,20 @@ the last bits; both have the rounding bounds of the class, `Ring/RoundingLemmas.
 ```
 
 All launch on the normalised axes of the shape (a contiguous layout of any rank is one axis), into fresh outputs
-or tensors of zeros made here, with the numbers of the launch computed once (`Env.ofList`, `layoutList`,
-`axesList` of `Ops/Axpy.lean`). `sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`:
-the integers of two layouts on their normalised axes (`Layout.axes2`, `Layout.dims2`).
+or tensors of zeros made here. The launches by lanes normalise the axes once and pass the integers as a list
+(`Env.ofList`, `Layout.ints1List`, `Axes.axesIntsList`, `Run/Layout.lean`).
+`sumPartialsByLanes G`, `dotPartialsByLanes G` are the first launches; `dotInts`: the integers of two layouts on
+their normalised axes (`Layout.axes2`, `Layout.dims2`).
 
 The theorems are in `Ops/ReduceLemmas.lean`, proved in `Ops/Internal/Reduce.lean`: over `ℝ` the four are NumLean's
 `tensorSum` and `tensorDot` (`Lemmas.sumByLanes_eq_tensorSum`, `dotByLanes_eq_tensorDot`,
 `sumByChunks_eq_tensorSum`, `dotByChunks_eq_tensorDot`), and the entries in every model.
 
-No theorem is kept here: the proofs the launches take are `Reduce.Lemmas.sumN_independent`, `dotN_independent`,
-`sumChunkN_independent`, `dotChunkN_independent` (`Lib/`).
+There are no theorems here.
+
+Compiled counterpart: `Host.Ops.sumByChunks`, `Host.Ops.dotByChunks` (`Host/Ops/Reduce.lean`), joined by
+`Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`. The reductions by lanes have none: a device backend runs
+them.
 -/
 
 @[expose] public section
@@ -69,8 +78,8 @@ every group stores its entry (`Kernel.runNew`). -/
 def sumPartialsByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[G] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
-  sumPartialsByLanesWith G xs xmap d rfl (layoutList d (Layout.offZ xmap) (Axes.strides ax 0))
-    (Lemmas.layoutList_ints1 xmap)
+  sumPartialsByLanesWith G xs xmap d rfl (Layout.ints1List d (Layout.offZ xmap) (Axes.strides ax 0))
+    (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- **The sum of the entries of a layout of any shape**, into fresh outputs: what NumLean's `tensorSum` takes.
 One launch for one group; else the partial sums of `G` groups, then their sum by one group. The result is the
@@ -94,7 +103,7 @@ def dotPartialsByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h
   let ax := Layout.axes2 xmap ymap
   let d := ax.map (·.1)
   dotPartialsByLanesWith G xs xmap ys ymap d rfl
-    (axesList d (Layout.offZ xmap :: Axes.strides ax 0 ++ Layout.offZ ymap :: Axes.strides ax 1)) rfl
+    (Axes.axesIntsList d (Layout.offZ xmap :: Axes.strides ax 0 ++ Layout.offZ ymap :: Axes.strides ax 1)) rfl
 
 /-- **The dot product of the entries of two layouts of any shape**, into fresh outputs: what NumLean's
 `tensorDot` takes. One launch for one group; else the partial products of `G` groups, then their sum by one

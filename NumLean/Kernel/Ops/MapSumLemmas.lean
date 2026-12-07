@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ops.Internal.MapSum
@@ -11,7 +15,7 @@ in `Ops/Internal/MapSum.lean`, each in every model and on every backend:
 * `getElem_mapSumPartials`: the entry `g` is the halving tree over the lanes of the group, every lane the sum of
   the tree at the entries of the layout at its row-major positions;
 * `mapSumPartials_eq`, **`mapSumByLanes_eq`**: the partial sums and the sum are those of the gathered tree
-  (`sumPartialsByLanes`, `sumByLanes` of `gmap k params xs xmap` through the identity layout): the same tensors.
+  (`sumPartialsByLanes`, `sumByLanes` of `gatherMap k params xs xmap` through the identity layout): the same tensors.
 -/
 
 @[expose] public section
@@ -38,14 +42,14 @@ theorem getElem_mapSumPartials (G : Nat) {nparam n : Nat} (k : MapExpr R 1 npara
 /-- **The partial sums of the tree at the loads are the partial sums of the gathered tree.** -/
 theorem mapSumPartials_eq (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) :
-    mapSumPartials G k params xs xmap = sumPartialsByLanes G (gmap k params xs xmap) (Layout.id h(shape.numel)) :=
+    mapSumPartials G k params xs xmap = sumPartialsByLanes G (gatherMap k params xs xmap) (Layout.id h(shape.numel)) :=
   Internal.mapSumPartials_eq G k params xs xmap
 
 /-- **The sum of the tree at the loads is `sumByLanes` of the gathered tree**: the same tensor, in every model and
 on every backend. -/
 theorem mapSumByLanes_eq (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) :
-    mapSumByLanes G k params xs xmap = sumByLanes G (gmap k params xs xmap) (Layout.id h(shape.numel)) :=
+    mapSumByLanes G k params xs xmap = sumByLanes G (gatherMap k params xs xmap) (Layout.id h(shape.numel)) :=
   Internal.mapSumByLanes_eq G k params xs xmap
 
 end NumLean.KernelLang.Ops.Lemmas

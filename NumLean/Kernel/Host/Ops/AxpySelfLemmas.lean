@@ -1,8 +1,12 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.AxpySelf
 public import NumLean.Kernel.Host.OpsLemmas
-public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 
 /-!
 # `tensorAxpySelf` as one compiled launch in place: it is `Ops.axpySelf`
@@ -25,14 +29,14 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- The launch of `axpySelf` on a grid and a list of integers is `Ops.axpySelf`. -/
 theorem Lemmas.axpySelfWith_eq (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R) (data : R^[n])
     (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) (h : Disjoint srcMap.range dstMap.range)
-    (g : Grid) (hg : g = axpyGrid srcMap dstMap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts srcMap dstMap) {team : Nat} :
+    (g : Grid) (hg : g = Layout.grid2 srcMap dstMap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints2 srcMap dstMap) {team : Nat} :
     axpySelfWith F a data srcMap dstMap hd h g hg l hl team = KernelLang.Ops.axpySelf a data srcMap dstMap hd h := by
   subst hg
   refine (Family.Lemmas.runInPlaceStoreKernel_eq _ _ _ _ _ _ _ _).trans ?_
   exact Lemmas.runInPlace_congr _ (by rw [KernelLang.Lemmas.ofList_eq, hl]) _ _ _ _ _
-    (Update.Lemmas.axpySelfN_independent _ a _ _ _ n (KernelLang.Ops.Lemmas.axpy_posY_inj srcMap dstMap hd))
-    (Update.Lemmas.axpySelfN_inPlace _ a _ _ _ n (KernelLang.Ops.Lemmas.axpySelf_disj srcMap dstMap h))
+    (Update.Lemmas.axpySelfN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints2_y_inj srcMap dstMap hd))
+    (Update.Lemmas.axpySelfN_inPlace _ a _ _ _ n (Layout.Lemmas.posN_ints2_disj srcMap dstMap h))
 
 /-- The compiled `axpySelf` is `Ops.axpySelf`. -/
 theorem Lemmas.axpySelf_eq (F : Family (fun r => (axpySelfN r).toKernel) R) {n : Nat} (a : R)

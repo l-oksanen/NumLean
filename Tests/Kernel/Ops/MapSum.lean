@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -9,7 +13,7 @@ public meta import Tests.Kernel.Util
 # The sum of a tree by lanes with the tree at the loads, on host tensors
 
 `Ops.mapSumByLanes G k params xs xmap` (`NumLean/Kernel/Ops/MapSum.lean`) run by the interpreter against
-`sumByLanes G (gmap k params xs xmap) (Layout.id _)` (the device's sum of the gathered tree), **bit for bit** on data
+`sumByLanes G (gatherMap k params xs xmap) (Layout.id _)` (the device's sum of the gathered tree), **bit for bit** on data
 that rounds (they are equal by `Ops.Lemmas.mapSumByLanes_eq`; this runs the launches): one and several groups, a tree
 with a parameter and a literal, layouts of rank one to three, row-major and column-major. Then the axioms of the
 theorem.
@@ -33,7 +37,7 @@ def testShape {q : Rank} (shape : Shape q) (name : String) : IO Unit := do
   for G in [1, 2, 5] do
     let one (xmap : Layout shape h(N)) (lname : String) : IO Unit := do
       let a := (mapSumByLanes G tree p xs xmap).data.toArray[0]!
-      let b := (sumByLanes G (gmap tree p xs xmap) (Layout.id h(shape.numel))).data.toArray[0]!
+      let b := (sumByLanes G (gatherMap tree p xs xmap) (Layout.id h(shape.numel))).data.toArray[0]!
       check (a.toBits == b.toBits) s!"MapSum: {name}, {lname}, G = {G}: {a} (tree at the loads), {b} (gather, sum)"
     one (Layout.rowMajor shape) "row-major"
     one (Layout.colMajor shape) "column-major"

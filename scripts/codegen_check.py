@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 """Check the C that Lean generated for a kernel: calls that must not be there, and a fast path that
 does not allocate.
 

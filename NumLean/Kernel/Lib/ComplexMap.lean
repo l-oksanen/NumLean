@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -12,9 +16,24 @@ public import NumLean.Interface.MapExpr.Complex
 A `ComplexMapExpr R K nvar nrparam ncparam` (`Interface/MapExpr/Complex.lean`) is the two-sorted tree of an
 element-wise map of complex scalars that `compile_map` finds; `ComplexTensorKernelOps`
 (`Interface/ComplexTensorKernel.lean`) takes it next to the function. Here it becomes a kernel of the language, on
-complex numbers as pairs `real[2]` (`Complex/Pair.lean`):
+complex numbers as pairs `real[2]` (`Complex/Pair.lean`).
 
-* **The arithmetic on pairs of the operations that `Complex/Pair.lean` does not have**: `CMap.neg`, `CMap.inv`,
+The kernels, at the end of the file:
+
+* `ComplexMapExpr.cmapN k r`: **the store kernel of the tree through layouts of `r` normalised axes**, the complex
+  counterpart of `MapExpr.mapN`: the work item updates the complex entry of the first input at its position in the
+  first layout with the tree at the entries of the inputs, each at its position in its own layout. The inputs are
+  the flat storages (`real`, two scalars per entry, read by one vector load each), the output is a buffer of
+  `real[2]` (the first input, in place). Launched by `Ops.cmap`, `Ops.czip` (`Kernel/Ops/ComplexMap.lean`);
+* `RealMapExpr.rgmapN k r`: the kernel of a real-valued tree of complex entries, whose work item `g` stores the
+  real value at the entry `g` of a fresh real output (the entries a reduction folds). Launched by
+  `Ops.gatherRealMap`;
+* `cmapFam`, `cmapFamCached`, `rgmapFam`, `rgmapFamCached`: their families by the number of axes, from lazy tables
+  (`LazyCached`, `Lib/MapLayout.lean`).
+
+What they are built from, in the order of the file:
+
+* **the arithmetic on pairs of the operations that `Complex/Pair.lean` does not have**: `CMap.neg`, `CMap.inv`,
   `CMap.div` (`z / w = z * w⁻¹`, `w⁻¹ = (c / d, -e / d)` with `d = c c + e e`) and `CMap.abs x y` (the scaled
   hypot of NumLean's `Complex64.abs`, its tests of infinities and `NaN` included), each written with the real
   operations of NumLean's `Complex64` and `Complex32` in the same order;
@@ -22,20 +41,16 @@ complex numbers as pairs `real[2]` (`Complex/Pair.lean`):
   (`ComplexPairArith` and negation, division, `cabs`). Instances: `Complex64` over `Float64` and
   `Complex32` over `Float32`;
 * `ComplexMapExpr.evalP`, `RealMapExpr.evalP`: **the tree on pairs**, in every model of the reals: what the
-  kernel computes. Under `ComplexPairMapArith` it is the tree (`ComplexMapExpr.Lemmas.toPair_eval`,
+  kernel computes. Under `ComplexPairMapArith` it is the tree (`ComplexMapExpr.Lemmas.evalP_toPair`,
   `Lib/ComplexMapLemmas.lean`);
 * `ComplexMapExpr.lits`, `nlits`: the literals of the tree as reals (a complex literal is two), in the order of a
   walk; the IR holds no value of a scalar, so a literal is a real parameter of the kernel, as for `MapExpr`;
 * `ComplexMapExpr.body`, `RealMapExpr.body`: **the body of the tree in the IR**, one local per node (`let mut`),
   so that an operand is computed once whatever the depth (the complex product reads each operand twice); written
   in continuation-passing style, the leaves (the inputs, the parameters) given by `CMap.Leaves`;
-* `ComplexMapExpr.cmapN k r`: **the store kernel of the tree through layouts of `r` normalised axes**, the complex
-  counterpart of `MapExpr.mapN`: the work item updates the complex entry of the first input at its position in the
-  first layout with the tree at the entries of the inputs, each at its position in its own layout. The inputs are
-  the flat storages (`real`, two scalars per entry, read by one vector load each), the output is a buffer of
-  `real[2]` (the first input, in place);
-* `RealMapExpr.rmapN k r`: the kernel of a real-valued tree of complex entries, whose work item stores the real
-  value at its position in the layout of a real output (the entries a reduction folds).
+* `CMap.sig`, `CMap.liftInt`, `CMap.liftReal`, `CMap.posOf`, `CMap.parOf`, `CMap.inputIn`, `CMap.inputAt`,
+  `CMap.leavesIn`, `CMap.leavesAt`: the signature of the two kernels and how their bodies reach their parameters
+  and inputs.
 
 The theorems are in `Lib/ComplexMapLemmas.lean`, proved in `Lib/Internal/ComplexMap.lean`. Proof obligations kept
 here: the fields of the instances of `ComplexPairMapArith`.
@@ -391,7 +406,10 @@ namespace NumLean.KernelLang.CMap
 
 open NumLean.Tensor
 
-/-! ### The kernels through layouts -/
+/-! ### The parameters of `cmapN` and `rgmapN`
+
+The signature of the kernels `ComplexMapExpr.cmapN` and `RealMapExpr.rgmapN` below, and how their bodies reach
+their parameters and their inputs. -/
 
 /-- **The signature of the kernels of a tree through layouts of `r` axes**: the integers of the layouts of the
 `nvar` inputs (`r + 1` each: the offset and the strides), then `nreal` real parameters (the parameters of the tree,
@@ -444,6 +462,8 @@ open NumLean.KernelLang NumLean.KernelLang.CMap NumLean.Tensor
 
 variable {R K : Type} [ROps R] [RCOps R K] {nvar nrparam ncparam : Nat}
 
+/-! ### The kernels `cmapN` and `rgmapN` -/
+
 /-- The number of the real parameters of the kernel of a complex tree. -/
 @[reducible] def ComplexMapExpr.nreal (k : ComplexMapExpr R K nvar nrparam ncparam) : Nat :=
   nfront nrparam ncparam + k.nlits
@@ -469,6 +489,8 @@ def RealMapExpr.rgmapN (k : RealMapExpr R K nvar nrparam ncparam) (r : Nat) : St
   count := .ret (.litInt 1)
   dest := .ret .gid
   val := k.body (CMap.leavesAt nvar r k.nreal) 0 fun _ _ v => .ret (.var v)
+
+/-! ### The values of the parameters -/
 
 section Params
 
@@ -506,6 +528,8 @@ def RealMapExpr.layoutParams (k : RealMapExpr R K nvar nrparam ncparam) (r : Nat
   Env.append (Env.ints f (MapExpr.nInts nvar r)) (k.kernelParams rparams cparams)
 
 end Params
+
+/-! ### The families of the kernels -/
 
 /-- The kernels `(cmapN k r).toKernel` of a tree, a family indexed by the number of axes: what the registry of
 compiled code holds for a complex tree (`Host.HasFamilyCode`). -/

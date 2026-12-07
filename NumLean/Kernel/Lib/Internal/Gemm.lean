@@ -1,10 +1,14 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.IR.MatrixLemmas
 public import NumLean.Kernel.IR.WPLemmas
 public import NumLean.Kernel.Lib.Gemm
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The matrix product, the specification side: the proofs

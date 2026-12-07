@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Internal.Reduce.Lanes
@@ -35,7 +39,7 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 stores one value to the output, at the index of the group: the halving tree over the lane sums of its `2 ^ lg`
 lanes, each the sum of the entries of the layout at its row-major positions. In every model. -/
 theorem Lemmas.sumN_group (lg r : Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (G g : Nat) :
-    (sumLanesN lg r).body.RaceFree (R := R) (sumLanesN lg r).lsize [G]
+    (sumLanesN lg r).body.RaceFree (R := R) (sumLanesN lg r).groupSize [G]
       (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () (sumLanesN lg r).initState ∧
     (sumLanesN lg r).evalGroup (R := R) (n, (P, Env.ints f (3 * r + 1))) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -57,7 +61,7 @@ theorem Lemmas.sumN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x : 
 /-- **A group of `dotLanesN`**: it stores, at its index, the halving tree over the lane dot products of its
 `2 ^ lg` lanes; its stores to the shared array go to different locations in every step. In every model. -/
 theorem Lemmas.dotN_group (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : BufView R .real) (G g : Nat) :
-    (dotLanesN lg r).body.RaceFree (R := R) (dotLanesN lg r).lsize [G]
+    (dotLanesN lg r).body.RaceFree (R := R) (dotLanesN lg r).groupSize [G]
       (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) g () (dotLanesN lg r).initState ∧
     (dotLanesN lg r).evalGroup (R := R) (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -81,7 +85,7 @@ theorem Lemmas.dotN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x y 
 /-- **A group of `gemvLanesN`**: the row of its index: it stores, there, the halving tree over the lanes of the
 row. In every model. -/
 theorem Lemmas.gemvN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G g : Nat) :
-    (gemvLanesN lg r).body.RaceFree (R := R) (gemvLanesN lg r).lsize [G]
+    (gemvLanesN lg r).body.RaceFree (R := R) (gemvLanesN lg r).groupSize [G]
       (K, Env.ints f (3 * r + 1)) (A, (x, ())) g () (gemvLanesN lg r).initState ∧
     (gemvLanesN lg r).evalGroup (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -104,7 +108,7 @@ theorem Lemmas.gemvN_independent (lg r : Nat) (K : Int) (f : Nat → Int) (A x :
 lanes of the row. In every model. -/
 theorem Lemmas.gemvAN_group (lg ra rx : Nat) (K : Int) (alpha : R) (f : Nat → Int) (A x : BufView R .real)
     (G g : Nat) :
-    (gemvLanesAN lg ra rx).body.RaceFree (R := R) (gemvLanesAN lg ra rx).lsize [G]
+    (gemvLanesAN lg ra rx).body.RaceFree (R := R) (gemvLanesAN lg ra rx).groupSize [G]
       (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () (gemvLanesAN lg ra rx).initState ∧
     (gemvLanesAN lg ra rx).evalGroup (R := R) (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),

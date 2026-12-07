@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The checks of the pool of threads of the compiled host kernels (`c/numlean_par.c`) that need a C compiler, so they
 # are not part of `lake test` (as `Tests/Kernel/Codegen/host-check.sh`):
 #

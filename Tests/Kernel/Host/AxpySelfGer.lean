@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.AxpySelf
@@ -5,7 +9,7 @@ public import NumLean.Kernel.Host.Ops.Ger
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.AxpySelf
 public import NumLean.Kernel.Host.Lib.GerRows
-public import NumLean.Kernel.Ops.Axpy
+public import NumLean.Kernel.Ops.Update
 public import NumLean.Kernel.Ops.Ger
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.Util

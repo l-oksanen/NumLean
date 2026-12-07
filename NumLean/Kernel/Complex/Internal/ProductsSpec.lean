@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
@@ -44,16 +48,16 @@ theorem cgemvEntry_eq_foldl_entries {an xn : Nat} (conjA : Bool) (alpha : K) (A 
     (fun acc t => acc + starIf conjA (A.atLayout amap (i.prod t)) * x.atLayout xmap t) 0]
 
 open Classical in
-/-- **`cgemvR` computes the `Vector` specification of `tensorGemv`**, for every complex scalar that computes on
+/-- **`cgemv` computes the `Vector` specification of `tensorGemv`**, for every complex scalar that computes on
 pairs, floats included: the law `LawfulTensorRingOps.toVector_tensorGemv` of an instance whose `tensorGemv` is
-`cgemvR`. -/
-theorem toVector_cgemvR {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
+`cgemv`. -/
+theorem toVector_cgemv {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
-    (cgemvR conjA alpha beta A amap x xmap y ymap hy).toVector
+    (cgemv conjA alpha beta A amap x xmap y ymap hy).toVector
       = Vector.tensorGemv conjA alpha beta A.toVector amap x.toVector xmap y.toVector ymap hy := by
   refine Vector.ext fun idx hidx => ?_
-  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ idx hidx, getElem_cgemvR, Vector.tensorGemv,
+  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ idx hidx, getElem_cgemv, Vector.tensorGemv,
     Tensor.Layout.Lemmas.getElem_map _ _ _ hy]
   split
   · rename_i h
@@ -62,16 +66,16 @@ theorem toVector_cgemvR {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Opti
       simp only [cgemvEntry_eq_foldl_entries, Tensor.atLayout, Tensor.Lemmas.getElem_nat_eq_getElem_toVector] <;> rfl
   · exact Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ _ _
 
-/-- **`cgemvNewR` computes the `Vector` specification of `tensorGemvNew`**, for every complex scalar that
+/-- **`cgemvNew` computes the `Vector` specification of `tensorGemvNew`**, for every complex scalar that
 computes on pairs, floats included. -/
-theorem toVector_cgemvNewR {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem toVector_cgemvNew {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
-    (cgemvNewR conjA alpha A amap x xmap).toVector
+    (cgemvNew conjA alpha A amap x xmap).toVector
       = Vector.tensorGemvNew conjA alpha A.toVector amap x.toVector xmap := by
   refine Vector.ext fun idx hidx => ?_
   have hi : IndexType.toFin (IndexType.fromFin (I := FinHTuple rows) ⟨idx, hidx⟩) = ⟨idx, hidx⟩ :=
     IndexType.toFin_fromFin _
-  have h1 := getElem_cgemvNewR conjA alpha A amap x xmap (IndexType.fromFin (I := FinHTuple rows) ⟨idx, hidx⟩)
+  have h1 := getElem_cgemvNew conjA alpha A amap x xmap (IndexType.fromFin (I := FinHTuple rows) ⟨idx, hidx⟩)
   have h2 := Vector.getElem_tensorGemvNew_eq_foldl conjA alpha A.toVector amap x.toVector xmap
     (IndexType.fromFin (I := FinHTuple rows) ⟨idx, hidx⟩)
   rw [hi, cgemvEntry_eq_foldl_entries] at h1
@@ -108,17 +112,17 @@ theorem cgemmEntry_eq_foldl_entries {an bn : Nat} (conjA conjB : Bool) (alpha : 
       * starIf conjB (B.atLayout bmap (b.prod (t.prod j)))) 0]
 
 open Classical in
-/-- **`cgemmR` computes the `Vector` specification of `tensorGemm`**, for every complex scalar that computes on
+/-- **`cgemm` computes the `Vector` specification of `tensorGemm`**, for every complex scalar that computes on
 pairs, floats included: the law `LawfulTensorRingOps.toVector_tensorGemm` of an instance whose `tensorGemm` is
-`cgemmR`. -/
-theorem toVector_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
+`cgemm`. -/
+theorem toVector_cgemm {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
-    (cgemmR conjA conjB alpha beta A amap B bmap C cmap hc).toVector
+    (cgemm conjA conjB alpha beta A amap B bmap C cmap hc).toVector
       = Vector.tensorGemm conjA conjB alpha beta A.toVector amap B.toVector bmap C.toVector cmap hc := by
   refine Vector.ext fun idx hidx => ?_
-  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ idx hidx, getElem_cgemmR, Vector.tensorGemm,
+  rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ idx hidx, getElem_cgemm, Vector.tensorGemm,
     Tensor.Layout.Lemmas.getElem_map _ _ _ hc]
   split
   · rename_i h
@@ -148,12 +152,12 @@ theorem toVector_cgemmR {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta 
       rfl
   · exact Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ _ _
 
-/-- **`cgemmNewR` computes the `Vector` specification of `tensorGemmNew`**, for every complex scalar that
+/-- **`cgemmNew` computes the `Vector` specification of `tensorGemmNew`**, for every complex scalar that
 computes on pairs, floats included. -/
-theorem toVector_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem toVector_cgemmNew {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    (cgemmNewR conjA conjB alpha A amap B bmap).toVector
+    (cgemmNew conjA conjB alpha A amap B bmap).toVector
       = Vector.tensorGemmNew conjA conjB alpha A.toVector amap B.toVector bmap := by
   refine Vector.ext fun idx hidx => ?_
   obtain ⟨t, ht⟩ : ∃ t : FinHTuple (bs.prod (is.prod js)), IndexType.toFin t = ⟨idx, hidx⟩ :=
@@ -162,7 +166,7 @@ theorem toVector_cgemmNewR {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : T
     ⟨FinHTuple.prodEquiv _ _ t, ((FinHTuple.prodEquiv _ _).symm_apply_apply t).symm⟩
   obtain ⟨⟨ti, tj⟩, rfl⟩ : ∃ p : FinHTuple is × FinHTuple js, tij = p.1.prod p.2 :=
     ⟨FinHTuple.prodEquiv _ _ tij, ((FinHTuple.prodEquiv _ _).symm_apply_apply tij).symm⟩
-  have h1 := getElem_cgemmNewR conjA conjB alpha A amap B bmap tb ti tj
+  have h1 := getElem_cgemmNew conjA conjB alpha A amap B bmap tb ti tj
   have h2 := Vector.getElem_tensorGemmNew_eq_foldl conjA conjB alpha A.toVector amap B.toVector bmap tb ti tj
   rw [ht, cgemmEntry_eq_foldl_entries] at h1
   rw [← Tensor.Lemmas.getElem_nat_eq_getElem_toVector _ idx hidx,
@@ -181,24 +185,24 @@ section Reduce
 
 variable {q : Rank} {shape : Shape q}
 
-/-- **`cdotR` computes the `Vector` specification of `tensorDot`**, for every complex scalar that computes on
+/-- **`cdot` computes the `Vector` specification of `tensorDot`**, for every complex scalar that computes on
 pairs, floats included: the law `LawfulTensorRingOps.tensorDot_eq_vector_tensorDot` of an instance whose
-`tensorDot` is `cdotR`. -/
-theorem cdotR_eq_vector_tensorDot {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+`tensorDot` is `cdot`. -/
+theorem cdot_eq_vector_tensorDot {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    cdotR xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap := by
-  rw [cdotR_eq_spec, Vector.tensorDot_eq_foldl]
+    cdot xs xmap ys ymap = Vector.tensorDot xs.toVector xmap ys.toVector ymap := by
+  rw [cdot_eq_spec, Vector.tensorDot_eq_foldl]
   unfold cdotSpec
   rw [← FinHTuple.Lemmas.foldl_entries_eq_fin_foldl shape
     (fun acc t => acc + star (xs.atLayout xmap t) * ys.atLayout ymap t) 0]
   simp only [Tensor.atLayout, Tensor.Lemmas.getElem_nat_eq_getElem_toVector]
   rfl
 
-/-- **`csumR` computes the `Vector` specification of `tensorSum`**, for every complex scalar that computes on
+/-- **`csum` computes the `Vector` specification of `tensorSum`**, for every complex scalar that computes on
 pairs, floats included. -/
-theorem csumR_eq_vector_tensorSum {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
-    csumR xs xmap = Vector.tensorSum xs.toVector xmap := by
-  rw [csumR_eq_spec, Vector.tensorSum_eq_foldl]
+theorem csum_eq_vector_tensorSum {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
+    csum xs xmap = Vector.tensorSum xs.toVector xmap := by
+  rw [csum_eq_spec, Vector.tensorSum_eq_foldl]
   unfold csumSpec
   rw [← FinHTuple.Lemmas.foldl_entries_eq_fin_foldl shape (fun acc t => acc + xs.atLayout xmap t) 0]
   simp only [Tensor.atLayout, Tensor.Lemmas.getElem_nat_eq_getElem_toVector]

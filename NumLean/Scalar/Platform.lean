@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Mathlib.Basic.Real.Basic
@@ -33,7 +37,7 @@ the reals must hold on every platform. This file offers:
 gone (`Tests/IR/PlatformIR.lean`). At `ℝ`, and in code generic in the model, the selection does not
 reduce: a theorem about code that selects by platform is stuck until both branches are proved
 (`Tests/Scalar/Platform.lean`). The precision of a scalar is not part of its platform
-(`ROps.machinePrec`). The design note is `ai/notes/platform.md`.
+(`ROps.machinePrec`). The design note is `docs/design/platform.md`.
 
 The theorems are in `Scalar/PlatformLemmas.lean`, in the namespace `Platform.Lemmas`.
 -/

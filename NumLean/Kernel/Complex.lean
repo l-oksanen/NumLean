@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.Expr
@@ -10,8 +14,8 @@ public import NumLean.Kernel.Complex.Internal.GemmFusedOps
 public import NumLean.Kernel.Complex.Internal.GemmRegB
 public import NumLean.Kernel.Complex.Internal.Lanes
 public import NumLean.Kernel.Complex.Internal.LanesBound
-public import NumLean.Kernel.Complex.Internal.LanesGemm
-public import NumLean.Kernel.Complex.Internal.LanesGemmOps
+public import NumLean.Kernel.Complex.Internal.GemmTiled
+public import NumLean.Kernel.Complex.Internal.GemmTiledOps
 public import NumLean.Kernel.Complex.Internal.LanesOps
 public import NumLean.Kernel.Complex.Internal.LanesRounding
 public import NumLean.Kernel.Complex.Internal.Lib
@@ -30,8 +34,8 @@ public import NumLean.Kernel.Complex.Lib.GemmFusedLemmas
 public import NumLean.Kernel.Complex.Lib.GemmRegB
 public import NumLean.Kernel.Complex.Lib.GemmRegBLemmas
 public import NumLean.Kernel.Complex.Lib.Lanes
-public import NumLean.Kernel.Complex.Lib.LanesGemm
-public import NumLean.Kernel.Complex.Lib.LanesGemmLemmas
+public import NumLean.Kernel.Complex.Lib.GemmTiled
+public import NumLean.Kernel.Complex.Lib.GemmTiledLemmas
 public import NumLean.Kernel.Complex.Lib.LanesLemmas
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Lib.StripLemmas
@@ -40,8 +44,8 @@ public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Complex.Ops.GemmFused
 public import NumLean.Kernel.Complex.Ops.GemmFusedLemmas
 public import NumLean.Kernel.Complex.Ops.Lanes
-public import NumLean.Kernel.Complex.Ops.LanesGemm
-public import NumLean.Kernel.Complex.Ops.LanesGemmLemmas
+public import NumLean.Kernel.Complex.Ops.GemmTiled
+public import NumLean.Kernel.Complex.Ops.GemmTiledLemmas
 public import NumLean.Kernel.Complex.Ops.LanesLemmas
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Complex.Ops.ProductsLemmas
@@ -56,23 +60,74 @@ public import NumLean.Kernel.Complex.TensorRingOpsLemmas
 /-!
 # Complex: complex scalars as `real[2]` in kernels
 
-The kernel language has no complex type: a complex number is the small array `real[2]` of its parts. The
-arithmetic on pairs in every model (`Pair`: `Cx.mul`, `Cx.muladd`, `ComplexPairArith`), as expressions of the IR
-(`Expr`) and as kernel functions (`Fn`: `cmul`, `cmuladd`, …); complex tensors read as tensors of `real[2]` on
-the same storage (`Repr`: `PairStorage`, `Cx.toPairs`, `Cx.ofPairs`); the complex kernels (`Lib`: `cupdN`, a
-store kernel of one `real[2]` per work item; `Lib/Dense`: `cgatherN`, `couterK`, `cgemvK`, `cgemmK`; `Lib/Lanes`:
-the lane reductions and matrix-vector products; `Lib/LanesGemm`: the tiled matrix product with staged operands;
-`Lib/GemmRegB`: the register-blocked matrix product, `4 x 4` entries per work item; `Lib/GemmFused`: the same with
-four fused sums per entry;
-`Lib/Strip`: the strip kernels of the host) and the complex operations through NumLean's layouts (`Ops`: `caxpyR`,
-`cmulR`, `cscalR`; `Ops/Products`: the products and reductions in exact order; `Ops/Lanes`, `Ops/LanesGemm`: by
-lanes and by tiles; `Ops/GemmFused`: the matrix products with fused sums, with their rounding bounds).
+The kernel language has no complex type: a complex number is the small array `real[2]` of its parts. The map of
+the folder, from the arithmetic upward. From the kernels on, every layer has two parts: the kernels and operations
+**in the order of NumLean's specification**, which the host compiles, and those for a device backend, which
+reorder sums or share work in a work-group. The consumer of the second part is the OpenCL backend, outside this
+repository; in NumLean only tests run it (`Tests/Kernel/Complex/`).
 
-`TensorRingOps`: two structures `TensorRingOps` for a complex scalar that computes on pairs:
-`Cx.tensorRingOps` (exact order, unfused, every law of `LawfulTensorRingOps`: `Cx.Lemmas.lawfulTensorRingOps`) and
-`Cx.tensorRingOpsLanes` (the reductions and the matrix-vector products by lanes, the matrix products by tiles or
-register-blocked:
-the rounding law `LawfulRoundingComplexTensorRingOps`, and over `ℂ` every lawful structure);
-`TensorRingOpsLemmas` has their laws, `Internal/` the proofs (`Internal/LanesBound`: the error of a complex lane
-reduction).
+* The arithmetic on pairs, three times.
+  * `Pair`: the semantics, functions on `SmallTensor R h(2)` in every model (`Cx.mul`, `Cx.muladd`, …), and
+    `ComplexPairArith R K`, a complex scalar that computes by these formulas. The two rules of the folder are
+    stated there: nothing is fused, and the conjugation flags are Lean booleans.
+  * `Expr`: the same operations as trees of the IR (`Expr.cmul`, …), for kernels that Lean functions build.
+  * `Fn`: the same as `kernel_fn`s (`cmul`, `cmuladd`, …), for kernels written in `kernel%`.
+* `Repr`: a complex tensor read as a tensor of `real[2]` on the same storage (`PairStorage`, `Cx.toPairs`,
+  `Cx.ofPairs`); on `Buffer` the same bytes.
+* The kernels.
+  * Exact order: `Lib` (`cupdN op r`, the update in place through two layouts), `Lib/Dense` (`cgatherN`,
+    `couterK`, `cgemvK`, `cgemmK`, `cdotK`, `csumK`: an entry of a fresh result per work item), `Lib/Strip`
+    (`cgemmStrip`, `cgemvStrip`: several entries per work item, the same bits).
+  * For a device: `cgerS` of `Lib` (the rank-one update, a work item per entry), `Lib/Lanes` (`csumLanesN`,
+    `cdotLanesN`, `cgemvLanesN`: lanes and a halving tree), `Lib/GemmTiled` (`cgemmTiled`: a tile per work-group),
+    `Lib/GemmRegB` (`cgemmRegB`: several entries per work item), `Lib/GemmFused` (`cgemmRegBF`: the same with four
+    fused sums per entry, the one kernel that fuses).
+* The operations, with the argument lists of the methods of `TensorRingOps`.
+  * Exact order: `Ops` (`Ops.caxpy`, `Ops.cmul`, `Ops.cscal`), `Ops/Products` (`Ops.caxpySelf`, `Ops.cdot`,
+    `Ops.csum`, `Ops.cger`, `Ops.cgemvNew`, `Ops.cgemv`, `Ops.cgemmNew`, `Ops.cgemm`, and the specifications
+    `Ops.cdotSpec`, `Ops.csumSpec`, `Ops.cgemvEntry`, `Ops.cgemmEntry`).
+  * For a device: `Ops.cgerByEntry` of `Ops/Products`, `Ops/Lanes` (`Ops.csumByLanes`, `Ops.cdotByLanes`,
+    `Ops.cgemvNewByLanes`, `Ops.cgemvByLanes`), `Ops/GemmTiled` (`Ops.cgemmNewByTiles`, `Ops.cgemmByTiles`),
+    `Ops/GemmFused` (`Ops.cgemmNewFused`, `Ops.cgemmFused`).
+* `TensorRingOps`: the two structures. `Cx.tensorRingOps` is the exact order (every law of
+  `LawfulTensorRingOps`: `Cx.Lemmas.lawfulTensorRingOps`); `Cx.tensorRingOpsLanes` is for a device (the rounding
+  law `LawfulRoundingComplexTensorRingOps`, and over `ℂ` equal to every lawful structure).
+
+Every file `X` has its theorems in `XLemmas`; the longer proofs are in `Internal/`.
+
+Names. A kernel is at the root of `KernelLang` with the prefix `c` (`cupdN`, `cgemmK`). The arithmetic on pairs,
+the specifications on pairs and the launches on buffers of pairs are in the namespace `Cx` (`Cx.mul`, `Cx.mulSum`,
+`Cx.gather`, `Cx.tiled`). An operation on tensors of the complex scalar is in the namespace `Ops`, with the name of
+the method of `TensorRingOps` it implements (`Ops.cgemv` for `tensorGemv`). The suffixes: `Pairs`, the result as
+a tensor of pairs before it is read as complex scalars; `ByLanes`, a reduction by lanes and a tree; `ByTiles`, a
+matrix product by work-groups; `Fused`, a matrix product with fused sums.
+
+## Reading one operation from the top: `tensorAxpy` at `Complex64`
+
+1. `Interface/Host/Float.lean`: the instance is `instTensorRingOpsBufferComplex64`, the generic loops under a name.
+2. `Kernel/Host/CsimpSwaps.lean`: the `@[csimp]` equation `Lemmas.instTensorRingOpsBufferComplex64_eq_code` makes
+   its compiled code `Host.Cx.tensorRingOpsAuto64`.
+3. `Kernel/Host/Complex/Auto.lean`: `Host.Cx.tensorRingOpsAuto64` is `Host.tensorRingOpsDispatch`: the generic loops for
+   a small call, `Host.Cx.tensorRingOps64` otherwise.
+4. `Kernel/Host/Complex/Ring.lean`: `Host.Cx.tensorRingOps64` is `Host.Cx.tensorRingOps` on the compiled code
+   `Host.cxCodes64`, with `tensorAxpy := Host.Ops.caxpy`.
+5. `Kernel/Host/Complex/Ops.lean`: `Host.Ops.caxpy` is `Host.Ops.cupd` with the update `Cx.Op.axpy` on `Cx.toPairs xs`;
+   `Host.Ops.cupd` reads the destination as its flat storage (`Cx.flatPairs`) and calls `Host.Ops.cupdFlat`,
+   which launches the compiled code of the kernel (`Host.Ops.cupdWith`, the field `Host.CxCodes.cupdN`).
+6. `Lib`: the kernel is `cupdN .axpy r`. A work item stores `Cx.Op.expr` of the parameter, the old entry and the
+   entry of the operand, which for `axpy` is `Expr.cmuladd`.
+
+What the method means is `Ops.caxpy` (`Ops`): `Host.Ops.Lemmas.caxpy_eq` says the compiled operation is the same
+tensor, and `Ops.Lemmas.caxpy_eq_tensorAxpy` (`OpsLemmas`) that it is the method of every lawful instance.
+
+## Reading one operation from the top: `tensorDot` at `Complex64`
+
+1. The steps 1 to 4 above; `Host.Cx.tensorRingOps` has `tensorDot := Host.Ops.cdot`.
+2. `Kernel/Host/Complex/Ops.lean`: `Host.Ops.cdot` takes each operand row-major (`Host.Cx.rowMajor`: the operand itself
+   for a plain layout, else a launch of `cgatherN`) and launches the compiled code of `cdotK` (the field
+   `Host.CxCodes.cdotK`) for one work item.
+3. `Lib/Dense`: the kernel `cdotK` is the left fold from `0` of `cmuladd(acc, cconj(x[e]), y[e])`.
+
+What the method means is `Ops.cdot` (`Ops/Products`), and its specification on the complex scalar is
+`Ops.cdotSpec`: `Ops.Lemmas.cdot_eq_spec` (`Ops/ProductsLemmas`).
 -/

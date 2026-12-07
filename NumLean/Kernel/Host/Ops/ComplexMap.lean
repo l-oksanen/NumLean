@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Compiled.Code
@@ -68,12 +72,12 @@ layouts from `floor` entries on, NumLean's loop otherwise. -/
   else
     let ax := Layout.axes2 xmap ymap
     let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-    match F (Ops.axpyGrid xmap ymap).dims.length with
+    match F (Layout.grid2 xmap ymap).dims.length with
     | some c =>
-      Cx.ofFlatPairs ((t.cmapN (Ops.axpyGrid xmap ymap).dims.length).runInPlaceHost c
+      Cx.ofFlatPairs ((t.cmapN (Layout.grid2 xmap ymap).dims.length).runInPlaceHost c
         (t.layoutParams _ (fun j => l.getD j 0) rparams cparams)
         (AnyBuf.ofTensor (Cx.flatPairs (R := R) xs), (AnyBuf.ofTensor (Cx.flatPairs (R := R) ys), ()))
-        (Ops.axpyGrid xmap ymap) .here
+        (Layout.grid2 xmap ymap) .here
         (ComplexMapExpr.Lemmas.cmapN_independent t _ _ rparams cparams _ _ (n * 2)
           (Ops.Lemmas.zip_posX_inj xmap ymap hx))
         (ComplexMapExpr.Lemmas.cmapN_inPlace t _ _ rparams cparams _ _ (n * 2)))

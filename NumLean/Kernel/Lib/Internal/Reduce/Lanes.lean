@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
@@ -31,18 +35,18 @@ variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensor
 
 /-- What the first step of a lane program over a layout computes: the lane sum. -/
 theorem Internal.lanesStep0_eval (lg N : Nat)
-    (ix : Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
-      Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) (F : Int → Int)
+    (ix : Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
+      Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) (F : Int → Int)
     (gdims : List Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (g : Nat)
     (hix : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      (ix (laneEntry N)).eval (wctx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid) ρ
+      (ix (laneEntry N)).eval (stepCtx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid) ρ
         = F (ρ.2.2.1 + ρ.1 * P))
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStep0 lg N ix).eval (wctx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
+    (lanesStep0 lg N ix).eval (stepCtx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
         (a, p, (v : Int), ())
       = (laneSumF x F n P ((g : Int) * 2 ^ lg + v), (g : Int) * 2 ^ lg + v, (v : Int), ()) := by
   simp only [lanesStep0, Stmt.eval, Expr.eval, hix]
-  simp only [Env.get, Env.set, IBin.eval, RBin.eval, wctx, Bufs.get, Bufs.append, Env.append,
+  simp only [Env.get, Env.set, IBin.eval, RBin.eval, stepCtx, Bufs.get, Bufs.append, Env.append,
     Internal.axisIndex_one]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (F (ρ.1 + i * P))) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
@@ -51,23 +55,23 @@ theorem Internal.lanesStep0_eval (lg N : Nat)
 
 /-- What the first step of a lane program over a layout stores: the lane sum, to the shared array. -/
 theorem Internal.lanesStep0_writes (lg N : Nat)
-    (ix : Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
-      Expr (wsig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) (F : Int → Int)
+    (ix : Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int →
+      Expr (stepSig (sigN N) [Ty.real] 0) [.int, .real, .int, .int] .int) (F : Int → Int)
     (gdims : List Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (g : Nat)
     (hix : ∀ (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]),
-      (ix (laneEntry N)).eval (wctx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid) ρ
+      (ix (laneEntry N)).eval (stepCtx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid) ρ
         = F (ρ.2.2.1 + ρ.1 * P))
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStep0 lg N ix).writes (wctx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
+    (lanesStep0 lg N ix).writes (stepCtx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
         (a, p, (v : Int), ())
       = [bufWrite (v : Int) (laneSumF x F n P ((g : Int) * 2 ^ lg + v))] := by
   simp only [lanesStep0, Stmt.writes, Stmt.eval, Expr.eval, hix]
-  simp only [Env.get, Env.set, IBin.eval, RBin.eval, wctx, Bufs.get, Bufs.append, Env.append,
+  simp only [Env.get, Env.set, IBin.eval, RBin.eval, stepCtx, Bufs.get, Bufs.append, Env.append,
     Internal.axisIndex_one]
   have k1 := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun (ρ : Int × Int × Unit) i (acc : R) => acc + x.read (F (ρ.1 + i * P))) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   have k2 := NumLean.KernelLang.Lemmas.forLoop_writes_nil
-    (γ := Write R (wsig (sigN N) [Ty.real] 0).outs) 0
+    (γ := Write R (stepSig (sigN N) [Ty.real] 0).outs) 0
     ((n - ((g : Int) * 2 ^ lg + (v : Int)) + P - 1).tdiv P - 0).toNat
     (fun i (ρ : R × Int × Int × Unit) => (ρ.1 + x.read (F (ρ.2.1 + i * P)), ρ.2)) (litNatVal 0, (g : Int) * 2 ^ lg + (v : Int), (v : Int), ())
   rw [Int.sub_zero] at k1 k2
@@ -80,7 +84,7 @@ theorem Internal.lanesStep0_writes (lg N : Nat)
 /-- What the last step of a lane program stores: the lane `0` stores its value at the index of the group. -/
 theorem Internal.lanesStep1_writes (N : Nat) (gdims : List Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (a : R) (p : Int) (v : Nat) :
-    (lanesStep1 N).writes (wctx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
+    (lanesStep1 N).writes (stepCtx (R := R) gdims (S := sigN N) (n, (P, Env.ints f N)) (x, ()) g () sh lid)
         (a, p, (v : Int), ())
       = if v < 1 then [outWrite (g : Int) a] else [] :=
   Internal.lanesStepV_writes (ps := psDot N) (bs := [.real]) gdims (n, (P, Env.ints f N)) (x, ()) g sh lid a p v
@@ -89,17 +93,17 @@ theorem Internal.lanesStep1_writes (N : Nat) (gdims : List Nat) (n P : Int) (f :
 theorem Internal.posAt_eval (r : Nat) (gdims : List Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (g : Nat)
     (sh : Bufs R [Ty.real]) (lid : Nat) (ρ : Env R [.int, .real, .int, .int]) :
     (Expr.posAt r (3 * r + 1) 0 (2 * r) (by omega) (by omega) liftN (laneEntry (3 * r + 1))).eval
-        (wctx (R := R) gdims (S := sigN (3 * r + 1)) (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () sh lid) ρ
+        (stepCtx (R := R) gdims (S := sigN (3 * r + 1)) (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () sh lid) ρ
       = Axes.posZ f r 0 (2 * r) (ρ.2.2.1 + ρ.1 * P) :=
   Expr.Lemmas.eval_posAt
-    (wctx (R := R) gdims (S := sigN (3 * r + 1)) (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () sh lid) ρ r
+    (stepCtx (R := R) gdims (S := sigN (3 * r + 1)) (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () sh lid) ρ r
     (3 * r + 1) 0 (2 * r) _ _ liftN f (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f) _
 
 /-- **A group of `sumLanesN`**: its stores to the shared array go to different locations in every step, and it
 stores one value to the output, at the index of the group: the halving tree over the lane sums of its `2 ^ lg`
 lanes, each the sum of the entries of the layout at its row-major positions. In every model. -/
 theorem Internal.sumN_group (lg r : Nat) (n P : Int) (f : Nat → Int) (x : BufView R .real) (G g : Nat) :
-    (sumLanesN lg r).body.RaceFree (R := R) (sumLanesN lg r).lsize [G]
+    (sumLanesN lg r).body.RaceFree (R := R) (sumLanesN lg r).groupSize [G]
       (n, (P, Env.ints f (3 * r + 1))) (x, ()) g () (sumLanesN lg r).initState ∧
     (sumLanesN lg r).evalGroup (R := R) (n, (P, Env.ints f (3 * r + 1))) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -143,7 +147,7 @@ theorem Internal.sumN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x 
 /-- **A group of `dotLanesN`**: it stores, at its index, the halving tree over the lane dot products of its
 `2 ^ lg` lanes; its stores to the shared array go to different locations in every step. In every model. -/
 theorem Internal.dotN_group (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : BufView R .real) (G g : Nat) :
-    (dotLanesN lg r).body.RaceFree (R := R) (dotLanesN lg r).lsize [G]
+    (dotLanesN lg r).body.RaceFree (R := R) (dotLanesN lg r).groupSize [G]
       (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) g () (dotLanesN lg r).initState ∧
     (dotLanesN lg r).evalGroup (R := R) (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -156,20 +160,20 @@ theorem Internal.dotN_group (lg r : Nat) (n P : Int) (f : Nat → Int) (x y : Bu
     (fun v j acc => ROps.fma (x.read (Axes.posZ f r 0 (2 * r) ((g : Int) * 2 ^ lg + v + j * P)))
       (y.read (Axes.posZ f r 0 (3 * r + 1) ((g : Int) * 2 ^ lg + v + j * P))) acc)
     (fun sh lid ρ => ?_) (fun sh lid ρ => ?_) _ rfl (fun v h => ?_) rfl
-  · simp only [Expr.eval, Env.get, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+  · simp only [Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
   · refine (Prim.Lemmas.eval_call Lib.fma _ _ _).trans ?_
     have he : (dotEntry lg (4 * r + 2)).eval
-        (wctx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
+        (stepCtx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
           (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) g () sh lid) ρ
         = (g : Int) * 2 ^ lg + ρ.2.2.2.1 + ρ.1 * P := by
-      simp only [dotEntry, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+      simp only [dotEntry, Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
     have hx := Expr.Lemmas.eval_posAt
-      (wctx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
+      (stepCtx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
         (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) g () sh lid) ρ r (4 * r + 2) 0 (2 * r)
       (by omega) (by omega) liftDot f (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f)
       (dotEntry lg (4 * r + 2))
     have hy := Expr.Lemmas.eval_posAt
-      (wctx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
+      (stepCtx (R := R) [G] (S := sigU (psDot (4 * r + 2)) [.real, .real])
         (n, (P, Env.ints f (4 * r + 2))) (x, (y, ())) g () sh lid) ρ r (4 * r + 2) 0 (3 * r + 1)
       (by omega) (by omega) liftDot f (fun k hk => Env.Lemmas.get_ints (R := R) (4 * r + 2) k hk f)
       (dotEntry lg (4 * r + 2))
@@ -205,7 +209,7 @@ theorem Internal.dotN_independent (lg r : Nat) (n P : Int) (f : Nat → Int) (x 
 /-- **A group of `gemvLanesN`**: the row of its index: it stores, there, the halving tree over the lanes of the
 row. In every model. -/
 theorem Internal.gemvN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : BufView R .real) (G g : Nat) :
-    (gemvLanesN lg r).body.RaceFree (R := R) (gemvLanesN lg r).lsize [G]
+    (gemvLanesN lg r).body.RaceFree (R := R) (gemvLanesN lg r).groupSize [G]
       (K, Env.ints f (3 * r + 1)) (A, (x, ())) g () (gemvLanesN lg r).initState ∧
     (gemvLanesN lg r).evalGroup (R := R) (K, Env.ints f (3 * r + 1)) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -219,12 +223,12 @@ theorem Internal.gemvN_group (lg r : Nat) (K : Int) (f : Nat → Int) (A x : Buf
     (fun sh lid ρ => rfl) (fun sh lid ρ => ?_) _ rfl (fun v h => ?_) rfl
   · refine (Prim.Lemmas.eval_call Lib.fma _ _ _).trans ?_
     have he : (Expr.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there .here))) (gemvCol lg (3 * r + 1))).eval
-        (wctx (R := R) [G] (S := sigU (psC (3 * r + 1)) [.real, .real])
+        (stepCtx (R := R) [G] (S := sigU (psC (3 * r + 1)) [.real, .real])
           (K, Env.ints f (3 * r + 1)) (A, (x, ())) g () sh lid) ρ
         = (g : Int) * K + (ρ.2.2.2.1 + ρ.1 * 2 ^ lg) := by
-      simp only [gemvCol, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+      simp only [gemvCol, Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
     have hx := Expr.Lemmas.eval_posAt
-      (wctx (R := R) [G] (S := sigU (psC (3 * r + 1)) [.real, .real])
+      (stepCtx (R := R) [G] (S := sigU (psC (3 * r + 1)) [.real, .real])
         (K, Env.ints f (3 * r + 1)) (A, (x, ())) g () sh lid) ρ r (3 * r + 1) 0 (2 * r)
       (by omega) (by omega) liftGemv f (fun k hk => Env.Lemmas.get_ints (R := R) (3 * r + 1) k hk f)
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there .here))) (gemvCol lg (3 * r + 1)))
@@ -258,7 +262,7 @@ theorem Internal.gemvN_independent (lg r : Nat) (K : Int) (f : Nat → Int) (A x
 lanes of the row. In every model. -/
 theorem Internal.gemvAN_group (lg ra rx : Nat) (K : Int) (alpha : R) (f : Nat → Int) (A x : BufView R .real)
     (G g : Nat) :
-    (gemvLanesAN lg ra rx).body.RaceFree (R := R) (gemvLanesAN lg ra rx).lsize [G]
+    (gemvLanesAN lg ra rx).body.RaceFree (R := R) (gemvLanesAN lg ra rx).groupSize [G]
       (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () (gemvLanesAN lg ra rx).initState ∧
     (gemvLanesAN lg ra rx).evalGroup (R := R) (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),
@@ -274,26 +278,26 @@ theorem Internal.gemvAN_group (lg ra rx : Nat) (K : Int) (alpha : R) (f : Nat �
     (fun sh lid ρ => rfl) (fun sh lid ρ => ?_) (fun sh lid ρ => rfl) _ rfl (fun v h => ?_) rfl
   · refine (Prim.Lemmas.eval_call Lib.fma _ _ _).trans ?_
     have hc : (gemvColA lg (3 * ra + 1 + (3 * rx + 1))).eval
-        (wctx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
+        (stepCtx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
           (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () sh lid) ρ
         = ρ.2.2.2.1 + ρ.1 * 2 ^ lg := by
       simp only [gemvColA, Expr.eval, Env.get, IBin.eval]
     have he : (Expr.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there .here)))
           (gemvColA lg (3 * ra + 1 + (3 * rx + 1)))).eval
-        (wctx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
+        (stepCtx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
           (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () sh lid) ρ
         = (g : Int) * K + (ρ.2.2.2.1 + ρ.1 * 2 ^ lg) := by
-      simp only [gemvColA, Expr.eval, Env.get, IBin.eval, wctx, Env.append, Internal.axisIndex_one]
+      simp only [gemvColA, Expr.eval, Env.get, IBin.eval, stepCtx, Env.append, Internal.axisIndex_one]
     have hget : ∀ (k : Nat) (hk : k < 3 * ra + 1 + (3 * rx + 1)),
         (Env.ints (R := R) f (3 * ra + 1 + (3 * rx + 1))).get (ivar (3 * ra + 1 + (3 * rx + 1)) k hk) = f k :=
       fun k hk => Env.Lemmas.get_ints (R := R) (3 * ra + 1 + (3 * rx + 1)) k hk f
     have ha := Expr.Lemmas.eval_posAt
-      (wctx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
+      (stepCtx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
         (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () sh lid) ρ ra
       (3 * ra + 1 + (3 * rx + 1)) 0 (2 * ra) (by omega) (by omega) liftGemvA f hget
       (.ibin .add (.ibin .mul (.gaxis 1 0) (.param (.there .here))) (gemvColA lg (3 * ra + 1 + (3 * rx + 1))))
     have hx := Expr.Lemmas.eval_posAt
-      (wctx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
+      (stepCtx (R := R) [G] (S := sigU (psGemvA (3 * ra + 1 + (3 * rx + 1))) [.real, .real])
         (K, (alpha, Env.ints f (3 * ra + 1 + (3 * rx + 1)))) (A, (x, ())) g () sh lid) ρ rx
       (3 * ra + 1 + (3 * rx + 1)) (3 * ra + 1) (3 * ra + 1 + 2 * rx) (by omega) (by omega) liftGemvA f hget
       (gemvColA lg (3 * ra + 1 + (3 * rx + 1)))

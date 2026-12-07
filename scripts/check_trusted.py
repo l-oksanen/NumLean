@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 """List the trusted run-time code of NumLean, by declaration, and check it against the checked-in list.
 
 Usage: python3 -I scripts/check_trusted.py [--root DIR] [--all] [--write]

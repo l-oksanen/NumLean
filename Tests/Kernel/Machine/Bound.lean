@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Tests.Kernel.Machine.Util
@@ -92,11 +96,11 @@ open NumLean.Tests.KernelLang.Examples
 #guard (gemmReg 4 4 2 2 4 (v := 2)).bound.isSome
 
 /-- A kernel of one step without private variables: it stores `1` at the index `e`. -/
-def storeAt (e : Expr (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [] .int) : Kernel where
+def storeAt (e : Expr (stepSig { params := [.int], bufs := [], outs := [.real] } [] 0) [] .int) : Kernel where
   sig := { params := [.int], bufs := [], outs := [.real] }
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .step (.store .here e (.litNat 1))
 
 /-- The maximum of two integers as a primitive with a range rule on intervals (as `imaxP` of the tests of
@@ -126,21 +130,21 @@ def args2 {S : Sig} {Γ : List Ty} (a b : Expr S Γ .int) : (i : Fin 2) → Expr
   | ⟨1, _⟩ => b
 
 /-- A kernel of one step with one private `int[3]` set to `e`, which stores `1` at the index `0`. -/
-def oneStepArr (e : Expr (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [] (.iarr h(3))) : Kernel where
+def oneStepArr (e : Expr (stepSig { params := [.int], bufs := [], outs := [.real] } [] 0) [] (.iarr h(3))) : Kernel where
   sig := { params := [.int], bufs := [], outs := [.real] }
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .letMut e (.step (.store .here (.litInt 0) (.litNat 1)))
 
 /-! ### Loops: a remembered index, a counter, a doubled variable -/
 
 /-- A kernel of one step with one private `int`, for the programs below. -/
-def oneStep (s : Stmt (wsig { params := [.int], bufs := [], outs := [.real] } [] 0) [.int]) : Kernel where
+def oneStep (s : Stmt (stepSig { params := [.int], bufs := [], outs := [.real] } [] 0) [.int]) : Kernel where
   sig := { params := [.int], bufs := [], outs := [.real] }
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .letMut (.litInt 0) (.step s)
 
 /-- `for i in [0:n] do c := c + 1`: a counter. -/

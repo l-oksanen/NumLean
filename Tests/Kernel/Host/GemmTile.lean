@@ -1,7 +1,11 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.Gemm
-public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Interface.TensorAlgebra
 public import Tests.Kernel.Host.Util
 
@@ -17,13 +21,13 @@ still chosen by the CPU):
   each compared with the reference for every valid compiled code (32-bit and 64-bit integers, with and without
   bounds tests): extents that are multiples of the tile and that are not (overlapping end tiles), one tile
   exactly, `K = 0`. **The test of the launch must choose the code without bounds tests** (the verdict `i32In`);
-* **`Host.gemmNewByTiles` against `Ops.gemmNewRef`** through the interpreter, every scalar bit for bit: square and
+* **`Host.gemmNewByTiles` against `Ops.gemmNew`** through the interpreter, every scalar bit for bit: square and
   rectangular matrices, `1 x n`, `n x 1`, sizes below a tile, sizes that are not multiples of the tile, empty
   ones, groups of axes of ranks 1 and 2, a batch; the operands through row-major layouts (not gathered) and
   through column-major layouts (transposed storage, strided: gathered), in the four combinations; with `B`
   packed into panels and without (`Host.GemmCodes.packFrom` `0` and `Host.Tuning.never`), packed with the rows of
   tiles in one block and in blocks of `1` and `3` (`Host.GemmCodes.rowBlock`);
-* **`Host.gemmByTiles` against `Ops.gemmRef`** (the product into a destination layout, row-major and column-major,
+* **`Host.gemmByTiles` against `Ops.gemm`** (the product into a destination layout, row-major and column-major,
   with and without `beta`), every scalar bit for bit;
 * **`Host.gemmNewByTiles` against NumLean's generic `tensorGemmNew`** on data on which the arithmetic is exact
   (small integers), the same bits.
@@ -63,7 +67,7 @@ def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (I J K : Nat) : 
       (expect := some .i32In)
 
 /-- `Host.gemmNewByTiles` over four groups of axes, through row-major and column-major layouts of the operands,
-against `Ops.gemmNewRef` through the interpreter and against NumLean's `tensorGemmNew` on exact data. -/
+against `Ops.gemmNew` through the interpreter and against NumLean's `tensorGemmNew` on exact data. -/
 def tileProduct (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
     (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
   let an := (bs.prod (is.prod ks)).numel
@@ -81,7 +85,7 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk 
         let L' : Host.GemmCodes R := { L with wide := wide, packFrom := packFrom, rowBlock := rowBlock }
         let tag := s!"wide = {wide}, packed = {packFrom == 0}, row block {rowBlock}"
         same X s!"gemmNewByTiles {name} {lname}, {tag}" (Host.gemmNewByTiles L' alpha A amap B bmap)
-          (Ops.gemmNewRef alpha A amap B bmap)
+          (Ops.gemmNew alpha A amap B bmap)
         same X s!"gemmNewByTiles {name} {lname}, {tag}, against tensorGemmNew on exact data"
           (Host.gemmNewByTiles L' two Ae amap Be bmap) (TensorRingOps.tensorGemmNew false false two Ae amap Be bmap)
         T.launches.modify (· + 2)
@@ -92,7 +96,7 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk 
   one (row _) (col _) "row/col"
   one (col _) (col _) "col/col"
 
-/-- `Host.gemmByTiles` (the product into a destination layout, `beta` given or not) against `Ops.gemmRef` through
+/-- `Host.gemmByTiles` (the product into a destination layout, `beta` given or not) against `Ops.gemm` through
 the interpreter, into a row-major and into a column-major destination. -/
 def tileProductR (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
     (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
@@ -109,7 +113,7 @@ def tileProductR (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk
       for (packFrom, rowBlock) in [(0, Host.Tuning.never), (0, 3), (Host.Tuning.never, Host.Tuning.never)] do
         let L' : Host.GemmCodes R := { L with packFrom := packFrom, rowBlock := rowBlock }
         same X s!"gemmByTiles {name} {lname}, beta given: {beta.isSome}, packed = {packFrom == 0}, row block {rowBlock}"
-          (Host.gemmByTiles L' alpha beta A amap B bmap C cmap hc) (Ops.gemmRef alpha beta A amap B bmap C cmap hc)
+          (Host.gemmByTiles L' alpha beta A amap B bmap C cmap hc) (Ops.gemm alpha beta A amap B bmap C cmap hc)
         T.launches.modify (· + 1)
   let row {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.rowMajor s
   let col {q : Rank} (s : Shape q) : Layout s h(s.numel) := Layout.colMajor s
@@ -172,6 +176,6 @@ def runGemmTile : IO Unit := do
   let T ← Tally.new
   gemmTileAt T p32 Host.gemmCodes32
   gemmTileAt T p64 Host.gemmCodes64
-  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewByTiles = Ops.gemmNewRef packed and not, for row-major and column-major operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
+  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewByTiles = Ops.gemmNew packed and not, for row-major and column-major operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
 
 end NumLean.Tests.KernelLang.Host

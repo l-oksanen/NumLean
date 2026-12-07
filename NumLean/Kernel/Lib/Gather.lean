@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -18,9 +22,10 @@ operand contiguous (a matrix product) takes any layout through it.
 
 The theorems are listed in `Lib/GatherLemmas.lean` and proved in `Lib/Internal/Gather.lean`.
 
-`gatherN.built r` is the kernel of `gatherN r` (`ElemKernel.toKernel`) as one object, from a table of the ranks
-`0, …, 8` (`Run/Cached.lean`); `Layout.gather` launches it. Proof obligation kept here:
-`gatherN.Lemmas.built_eq_cached` (the `@[csimp]` equation of the table).
+`gatherN.built r` is the kernel of `gatherN r` (`ElemKernel.toKernel`), the same object at every launch for `r ≤ 8`
+(a table, `Kernel/Run/Cached.lean`); `Layout.gather` launches it, and `Host.Ops.gather` (`Kernel/Host/Ops.lean`) is
+its compiled form. Proof obligation kept here: `gatherN.Lemmas.built_eq_cached` (the `@[csimp]` equation of the
+table).
 -/
 
 @[expose] public section
@@ -36,9 +41,7 @@ def gatherN (r : Nat) : ElemKernel .real where
 
 /-! ### The kernels, built once
 
-A backend keeps what it knows about a kernel by the kernel object, and `ElemKernel.toKernel` builds a new one at
-every call. `gatherN.built r` is the kernel of `gatherN r` as one object, from a table for `r ≤ 8`
-(`Run/Cached.lean`): a launch is `(gatherN r).run … (K := gatherN.built r)`, logically `(gatherN r).run …`. -/
+A launch is `(gatherN r).run … (K := gatherN.built r)`, logically `(gatherN r).run …`. -/
 
 /-- **The kernel of `gatherN r`**, the same object at every call for `r ≤ 8`: what a launch hands the backend
 (`(gatherN r).run … (K := gatherN.built r)`). -/

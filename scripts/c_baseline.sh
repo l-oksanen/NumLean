@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Pinned, load-gated comparison of a Lean executable with a C baseline, kernel by kernel.
 # Generalized from Benchmarks/fmaBenchmark.sh.
 #
 # usage: scripts/c_baseline.sh --bench NAME --lean 'CMD' (--c 'CMD' | --c-src FILE.c) --budget FILE
-#                              [--rounds 8] [--cpu 11] [--out perf/kernels/NAME.jsonl]
+#                              [--rounds 8] [--cpu 11] [--out .lake/benchmarks/NAME.jsonl]
 #
 #   --bench NAME    label of the run, `[A-Za-z0-9_.-]+`
 #   --lean 'CMD'    shell command of the Lean side; run with `bash -c`, pinned with `taskset -c CPU`
@@ -16,7 +18,7 @@
 #   --budget FILE   lines `kernel max_ratio reason...`; blank lines and `#` comments are allowed
 #   --rounds R      number of rounds, even and at least 2 (default 8)
 #   --cpu CPU       the pinned CPU; the gate looks at both threads of its core (default 11)
-#   --out FILE      the JSON-lines record to append to (default perf/kernels/NAME.jsonl); the
+#   --out FILE      the JSON-lines record to append to (default .lake/benchmarks/NAME.jsonl); the
 #                   directory is created
 #
 # Line format. Each side prints on stdout only lines of three whitespace-separated fields
@@ -36,7 +38,7 @@
 #   time, bench, commit, dirty, gated, rounds, rounds_gated, cpu, load_max, c_flags, lean_cmd, c_cmd,
 #   ok, kernels: [{kernel, n, lean_ns, c_ns, ratio, max_ratio, ok}]
 # `gated` is true exactly when every round passed the gate. `c_flags` is empty for `--c`. `dirty` is
-# true when the working tree differs from HEAD outside `perf/kernels/` (the records themselves do not count).
+# true when the working tree differs from HEAD outside `.lake/` (the records themselves do not count).
 #
 # Exit code: 0 all kernels within budget; 1 a budget failed (the line is still appended, `ok` false);
 # 2 bad usage or bad output (no line appended).
@@ -53,7 +55,7 @@ tmp=""
 trap '[ -n "$tmp" ] && rm -rf "$tmp"' EXIT
 
 die() { echo "c_baseline: $*" >&2; exit 2; }
-usage() { sed -n '2,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0" >&2; exit 2; }
+usage() { sed -n '4,/^set -u/{/^set -u/d;s/^# \{0,1\}//;p}' "$0" >&2; exit 2; }
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -78,7 +80,7 @@ done
 [[ $rounds =~ ^[0-9]+$ ]] || die "--rounds must be a number"
 [[ $cpu =~ ^[0-9]+$ ]] || die "--cpu must be a number"
 [ "$rounds" -ge 2 ] && [ $((rounds % 2)) -eq 0 ] || die "--rounds must be even and at least 2 (the sides alternate)"
-[ -n "$out" ] || out=perf/kernels/$bench.jsonl
+[ -n "$out" ] || out=.lake/benchmarks/$bench.jsonl
 gate_busy=${GATE_BUSY:-3}; gate_load=${GATE_LOAD:-6}; gate_tries=${GATE_TRIES:-40}
 [[ $gate_busy =~ ^[0-9]+$ && $gate_tries =~ ^[0-9]+$ ]] || die "GATE_BUSY and GATE_TRIES must be integers"
 [[ $gate_load =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "GATE_LOAD must be a number"
@@ -225,8 +227,8 @@ kernels=$(awk -F'\t' '{ printf "%s{\"kernel\":\"%s\",\"n\":%s,\"lean_ns\":%s,\"c
   (NR > 1 ? "," : ""), $1, $2, $3, $4, $5, $6, ($7 ? "true" : "false") }' "$tmp/result.tsv")
 all_ok=true; awk -F'\t' '$7 == 0 { exit 1 }' "$tmp/result.tsv" || all_ok=false
 commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
-# dirty: the tree differs from HEAD outside perf/kernels/ (records appended by earlier runs do not count).
-dirty=false; [ -n "$(git status --porcelain -- ':(top)' ':(top,exclude)perf/kernels' 2>/dev/null)" ] && dirty=true
+# dirty: the tree differs from HEAD outside .lake/ (records appended by earlier runs do not count).
+dirty=false; [ -n "$(git status --porcelain -- ':(top)' ':(top,exclude).lake' 2>/dev/null)" ] && dirty=true
 gated_json=false; [ "$rounds_gated" -eq "$rounds" ] && gated_json=true
 line=$(printf '{"time":"%s","bench":"%s","commit":"%s","dirty":%s,"gated":%s,"rounds":%d,"rounds_gated":%d,"cpu":%d,"load_max":%s,"c_flags":"%s","lean_cmd":"%s","c_cmd":"%s","ok":%s,"kernels":[%s]}' \
   "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$bench" "$commit" "$dirty" "$gated_json" "$rounds" "$rounds_gated" "$cpu" \

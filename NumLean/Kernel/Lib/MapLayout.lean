@@ -1,5 +1,10 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
+public import NumLean.Kernel.Run.Cached
 public import NumLean.Kernel.IR.Axes
 public import NumLean.Kernel.Lib.Map
 public import NumLean.Kernel.Run.StoreKernel
@@ -16,6 +21,15 @@ the entries of the inputs, each read at its position in its own layout:
 x₀[pos₀] := k(x₀[pos₀], x₁[pos₁], …)
 ```
 
+* `mapN k r`: **the store kernel**. The trees of `TensorKernelOps.tensorMap` (one input) and `tensorZip` (two
+  inputs, the first one the destination) are its two uses (`Ops.map`, `Ops.zip`, `Kernel/Ops/Map.lean`);
+* `mapFam k r`, `mapFamTable k`, `mapFamCached k r`: the kernels `(mapN k r).toKernel` of a tree by the number of
+  axes, from a lazy table, so that a launch hands the backend the same kernel object every time;
+* `LazyCached.table`, `LazyCached.get`: the lazy table of a family, the counterpart of `Cached.table`
+  (`Kernel/Run/Cached.lean`).
+
+The parameters of the kernel, which precede it in the file:
+
 * `layoutSig k r`: the parameters are the integers of the layouts, `r + 1` per input (the offset and the `r`
   strides of the input `i` start at `i (r + 1)`), then the parameters and the literals of the tree as real
   parameters (`MapExpr.kernelParams`); the buffers are the inputs;
@@ -23,13 +37,12 @@ x₀[pos₀] := k(x₀[pos₀], x₁[pos₁], …)
   destination);
 * `posOf k r i`: the position of the work item in the layout of the input `i` (`Expr.layoutPos`);
 * `parOfN k r j`: the real parameter `j` (`0` beyond them); `varOf k r i`: the input `i` (the first one read at
-  the destination of the slot);
-* `mapN k r`: **the store kernel**. The trees of `TensorKernelOps.tensorMap` (one input) and `tensorZip` (two
-  inputs, the first one the destination) are its two uses (`Ops/Map.lean`).
+  the destination of the slot); `layoutParams k r f params`: the values of the parameters.
 
 The work items are read along the axes of the launch (`Expr.gaxis`): nothing is divided. The theorems (what a work
 item stores, independence, in place) are in `Lib/MapLayoutLemmas.lean`, proved in `Lib/Internal/MapLayout.lean`.
-Proof obligation kept here: `LazyCached.Lemmas.get_table` (what the launches of the families of `Ops/` take).
+Proof obligations used here: `LazyCached.Lemmas.get_table` (`Kernel/Run/Cached.lean`) (what the launches of the families of `Kernel/Ops/`
+take) and `MapExpr.Lemmas.posOf_lt` (the layout of an input is inside the integers).
 -/
 
 @[expose] public section
@@ -38,26 +51,6 @@ namespace NumLean.KernelLang
 
 universe u
 
-/-- **The first `n` values of a family, each computed when it is first read**: a family of the kernels of a tree
-is built at a call site, where the tree is a closed term (then the table is computed once, at the initialisation of
-the module) or a value of the call (a method of an instance that receives the tree): then only the kernel of the
-rank that the launch reads is built. -/
-def LazyCached.table {α : Type u} (n : Nat) (f : Nat → α) : Array (Thunk α) :=
-  Array.ofFn (n := n) fun k => Thunk.mk fun _ => f k.val
-
-/-- **`f r` from a lazy table of the first values of `f`**: the entry `r` of `t`, and `f r` past its end. -/
-@[inline] def LazyCached.get {α : Type u} (t : Array (Thunk α)) (f : Nat → α) (r : Nat) : α :=
-  if h : r < t.size then t[r].get else f r
-
-/-- Proof obligation of the launches of a family: the entry of the lazy table of `f` is the value of `f`. -/
-theorem LazyCached.Lemmas.get_table {α : Type u} (n : Nat) (f : Nat → α) (r : Nat) :
-    LazyCached.get (LazyCached.table n f) f r = f r := by
-  unfold LazyCached.get LazyCached.table
-  split
-  · simp only [Array.getElem_ofFn]
-    rfl
-  · rfl
-
 end NumLean.KernelLang
 
 namespace NumLean.MapExpr
@@ -65,6 +58,10 @@ namespace NumLean.MapExpr
 open NumLean.KernelLang
 
 variable {K : Type} {nvar nparam : Nat}
+
+/-! ### The parameters of `mapN`
+
+The signature of the kernel `mapN` below and how its bodies reach its parameters and its inputs. -/
 
 /-- The number of integer parameters of `mapN k r`: `r + 1` per input. -/
 @[reducible] def nInts (nvar r : Nat) : Nat := nvar * (r + 1)
@@ -109,6 +106,8 @@ position. -/
 def varOf (k : MapExpr K (nvar + 1) nparam) (r : Nat) (i : Fin (nvar + 1)) : Expr (ssig (k.layoutSig r)) [] .real :=
   if i.val = 0 then .load (rvar (nvar + 1) i.val i.isLt) (.param (.there .here))
   else .load (rvar (nvar + 1) i.val i.isLt) (k.posOf r i)
+
+/-! ### The kernel `mapN` and its family -/
 
 /-- **The kernel of the tree `k` through layouts of `r` axes**: the work item updates the entry of the first input
 at its position in the first layout with the tree at the entries of the inputs, each at its position in its own

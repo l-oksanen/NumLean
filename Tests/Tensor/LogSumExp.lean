@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Tensor.OperationsLemmas
@@ -5,7 +9,7 @@ public import NumLean.Rounding.Instances
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
-public import NumLean.Kernel.Host.Ops.MapMax
+public import NumLean.Kernel.Host.MapAuto
 public meta import NumLean.Tensor.OperationsLemmas
 public import NumLean.Scalar.Model
 public meta import NumLean.Scalar.Model

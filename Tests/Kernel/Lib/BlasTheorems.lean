@@ -1,8 +1,12 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
-public import Tests.Kernel.Scatter.GridTheorems
-public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Relation.GridTheorems
+public import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Lib.Examples.Blas
 
 /-!

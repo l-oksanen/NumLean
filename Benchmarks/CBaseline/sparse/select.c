@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* C baseline of `sparseBenchmark --lines --select` (Benchmarks/SparseBenchmark.lean): the diagonal and the
    submatrices of a CSR matrix, plain loops.
 

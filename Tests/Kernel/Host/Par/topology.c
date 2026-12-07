@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* The topology detection of `c/numlean_par.c` against fake sysfs trees (`numlean_par_detect_at`, the entry point for
    tests only): this machine (AMD Ryzen 9 9950X3D: 16 cores, 32 threads, two L3 domains), an Intel i7-1280P-like
    hybrid (6 P-cores with SMT, 8 E-cores, one L3), an i7-9750H-like (6 cores, 12 threads, one L3), a container with a

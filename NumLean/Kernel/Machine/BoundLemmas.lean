@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.Bound
@@ -25,18 +29,19 @@ machine integers of `Machine/Int.lean`:
   (`Kernel.widthAt`, `Kernel.boundAt`), with `evalGroupW_eq_evalGroup_of_boundAt` and the form for any description
   of the launch, `evalGroupW_eq_evalGroup_of_boundIn`;
 * `Kernel.Lemmas.bound_isSome_of_width`, `Kernel.Lemmas.eval_lt_limit_of_width`: what the test says;
-* `ElemKernel.Lemmas.evalGroupW_toKernel`, `StoreKernel.Lemmas.storesW_toKernel`: the two front types. On machine
-  integers of a width that the test accepts, a work item of the kernel of a per-element kernel stores its element
-  (`ElemKernel.itemStores`, which is `ElemKernel.evalAt` at its position), and the kernel of a store kernel stores
-  `StoreKernel.stores`. Whether such a kernel has a polynomial is decided by computing `Kernel.bound` of its
-  `toKernel`, once; the kernels of `Lib/` all have one (`Tests/Kernel/Machine/Bound.lean`).
+* `ElemKernel.Lemmas.evalGroupW_toKernel`, `StoreKernel.Lemmas.storesW_toKernel`: per-element kernels and store
+  kernels. On machine integers of a width that the test accepts, a work item of the kernel of a per-element
+  kernel stores its element (`ElemKernel.itemStores`, which is `ElemKernel.evalAt` at its position), and the
+  kernel of a store kernel stores `StoreKernel.stores`. Whether such a kernel has a polynomial is decided by
+  computing `Kernel.bound` of its `toKernel`, once; the kernels of `Lib/` all have one
+  (`Tests/Kernel/Machine/Bound.lean`).
 
 The launch is any grid `gdims` of groups; the hypotheses are that `g` is a group of the grid, that the
 elements of the buffers of integers are within the magnitudes `eranges` the test was given, and that every call of
 the launch satisfies its precondition (`hpre : k.CallsPre …`, `Machine/CallsPre.lean`; for a kernel without a
 primitive with a precondition, `Kernel.Lemmas.callsPre_of_hasPre`): the range rule of a primitive holds only under
-its precondition. Per-element kernels
-and store kernels are kernels (`ElemKernel.toKernel`, `StoreKernel.toKernel`), so the theorems hold for them.
+its precondition. Per-element kernels and store kernels are kernels (`ElemKernel.toKernel`,
+`StoreKernel.toKernel`), so the theorems hold for them.
 
 The proofs are in `Machine/Internal/BoundProg.lean` (programs and the launch), `BoundStmt.lean`, `BoundExpr.lean`
 and `BoundValues.lean`.
@@ -99,7 +104,7 @@ theorem Kernel.Lemmas.evalGroupW_eq_evalGroup_of_boundIn (k : Kernel) (c : Bound
     (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (nrm : Int → Int) (M : Nat)
     (g : Nat) (hL : Bound.LaunchOK ν c gdims params bufs g)
     (hM : p.eval ν ≤ M) (hn : ∀ x : Int, x.natAbs ≤ M → nrm x = x)
-    (hpre : k.body.CallsPre k.lsize gdims params bufs g () k.initState) :
+    (hpre : k.body.CallsPre k.groupSize gdims params bufs g () k.initState) :
     k.evalGroupW nrm params bufs gdims g = k.evalGroup params bufs gdims g :=
   Kernel.Lemmas.Internal.evalGroupW_eq_evalGroup_of_boundIn k c scalars p hp ν params bufs gdims nrm M g hL hM hn
     hpre
@@ -239,7 +244,7 @@ theorem Kernel.Lemmas.storesW_eq_stores_of_launchWidth (k : Kernel) (params : En
 
 end Ins
 
-/-! ### The two front types -/
+/-! ### Per-element kernels and store kernels -/
 
 section Front
 

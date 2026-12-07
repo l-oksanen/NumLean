@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Interface.Host.Float
@@ -12,7 +16,7 @@ public import NumLean.Kernel.Ops.ScatterAdd
 
 `TensorScatterAddOps` (`NumLean/Interface/TensorScatter.lean`) promises **the exact result**: on the `Vector`s,
 `Vector.tensorScatterAdd`, whose additions into one destination are in the order of the indices. The compiled
-launch `Ops.scatterAddRed` (`Ops/ScatterAdd.lean`: one work item per destination, its contributions in order) has
+launch `Ops.scatterAdd` (`Ops/ScatterAdd.lean`: one work item per destination, its contributions in order) has
 that result bit for bit, so the dispatch below is **equal** to NumLean's generic instance
 (`Host.Lemmas.scatterAddAuto_eq`, `Host/ScatterAddLemmas.lean`): only the code changes.
 
@@ -27,7 +31,7 @@ that result bit for bit, so the dispatch below is **equal** to NumLean's generic
   compiled launch otherwise;
 * the threshold of `Float32` and of `Float64`: the floor of the key `scatterAdd` in the tuning tables of this build
   (`Host.Tuning.current`, `Host/Tuning/Built.lean`), by default the measured threshold `Host.Tuning.thresholdsOne
-  .scatterAdd` (`ai/notes/kernel_host_benchmarks.md`). The dispatch is equal to the generic loop for
+  .scatterAdd` (`docs/performance/host.md`). The dispatch is equal to the generic loop for
   every threshold, so a tuning file changes its speed only;
 * `Host.tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Float32) Float32` and
   `Host.tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Float64) Float64`: the structures. They are **the
@@ -51,8 +55,8 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- **The compiled ordered scatter-add** on the normalised axes `A` of the two layouts (the plan applies, `hA`):
-`Ops.scatterAddRed` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
-(`Env.ofList`). It is `Ops.scatterAddRed` when `A` is `Layout.axes2 srcMap dstMap`
+`Ops.scatterAdd` with the compiled members `F` of `scatterRedN`, the integers of the launch from one list
+(`Env.ofList`). It is `Ops.scatterAdd` when `A` is `Layout.axes2 srcMap dstMap`
 (`Host.Ops.Lemmas.scatterRedWith_eq`). -/
 @[specialize] def Ops.scatterRedWith (F : Family (fun p => (scatterRedN p).toKernel) R) {m n : Nat} (src : R^[n])
     (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) (A : List (Nat × List Int))
@@ -76,7 +80,7 @@ def redInner (A : List (Nat × List Int)) : Bool :=
   (ScatterAdd.kept A).all fun a => (ScatterAdd.redStride A).natAbs ≤ (ScatterAdd.sstr a).natAbs
 
 /-- **The calls that the compiled launch serves better than NumLean's loop** (measured,
-`ai/notes/kernel_host_benchmarks.md`), on the normalised axes `A` of a call of `numel` indices: a destination
+`docs/performance/host.md`), on the normalised axes `A` of a call of `numel` indices: a destination
 receives at least two contributions (`ScatterAdd.count`; an injective scatter-add is faster in NumLean's loop,
 whose load-add-store per index the C compiler of the launch does not beat), and the loop of a work item reads
 nearby entries or the source is below `2 ^ 21` entries (a work item that walks a large source with a large

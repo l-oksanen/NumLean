@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.TensorRingOps
@@ -14,17 +18,17 @@ the codes `L : Host.CxCodes R`:
 
 | method | compiled operation | the operation of `Complex/` it is |
 |---|---|---|
-| `tensorSum` | `Host.Ops.csumR L` | `Ops.csumR` |
-| `tensorDot` | `Host.Ops.cdotR L` | `Ops.cdotR` |
-| `tensorAxpy` | `Host.Ops.caxpyR L` | `Ops.caxpyR` |
-| `tensorAxpySelf` | `Host.Ops.caxpySelfR L` | `Ops.caxpySelfR` |
-| `tensorScal` | `Host.Ops.cscalR L` | `Ops.cscalR` |
-| `tensorMul` | `Host.Ops.cmulR L` | `Ops.cmulR` |
-| `tensorGemv` | `Host.Ops.cgemvR L` | `Ops.cgemvR` |
-| `tensorGer` | `Host.Ops.cgerR L` | `Ops.cgerR` |
-| `tensorGemm` | `Host.Ops.cgemmR L` | `Ops.cgemmR` |
-| `tensorGemvNew` | `Host.Ops.cgemvNewR L` | `Ops.cgemvNewR` |
-| `tensorGemmNew` | `Host.Ops.cgemmNewR L` | `Ops.cgemmNewR` |
+| `tensorSum` | `Host.Ops.csum L` | `Ops.csum` |
+| `tensorDot` | `Host.Ops.cdot L` | `Ops.cdot` |
+| `tensorAxpy` | `Host.Ops.caxpy L` | `Ops.caxpy` |
+| `tensorAxpySelf` | `Host.Ops.caxpySelf L` | `Ops.caxpySelf` |
+| `tensorScal` | `Host.Ops.cscal L` | `Ops.cscal` |
+| `tensorMul` | `Host.Ops.cmul L` | `Ops.cmul` |
+| `tensorGemv` | `Host.Ops.cgemv L` | `Ops.cgemv` |
+| `tensorGer` | `Host.Ops.cger L` | `Ops.cger` |
+| `tensorGemm` | `Host.Ops.cgemm L` | `Ops.cgemm` |
+| `tensorGemvNew` | `Host.Ops.cgemvNew L` | `Ops.cgemvNew` |
+| `tensorGemmNew` | `Host.Ops.cgemmNew L` | `Ops.cgemmNew` |
 
 * `Host.cxCodes32`, `Host.cxCodes64` (`Host/Lib.lean`): the compiled code of the complex kernels
   (`Host/Lib/Complex.lean`, `Host/Lib/ComplexStrip.lean`) at `Float32` (strips of 32 and of 16 entries) and
@@ -57,18 +61,18 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} â†’ Shape r â†
 /-- **The tensor algebra interface of a complex scalar, by compiled kernels**: every method a compiled operation
 over the codes `L` (the table of the module docstring). Not an instance. -/
 @[instance_reducible, inline] def tensorRingOps (L : CxCodes R) : TensorRingOps Ks K where
-  tensorSum xs xmap := Ops.csumR L xs xmap
-  tensorAxpy a xs xmap ys ymap hymap := Ops.caxpyR L a xs xmap ys ymap hymap
-  tensorAxpySelf a data srcMap dstMap hdst _ := Ops.caxpySelfR L a data srcMap dstMap hdst
-  tensorScal a xs xmap hxmap := Ops.cscalR L a xs xmap hxmap
-  tensorDot xs xmap ys ymap := Ops.cdotR L xs xmap ys ymap
-  tensorMul xs xmap ys ymap hymap := Ops.cmulR L xs xmap ys ymap hymap
-  tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemvR L conjA alpha beta A amap x xmap y ymap hymap
-  tensorGer alpha x xmap y ymap A amap hamap := Ops.cgerR L alpha x xmap y ymap A amap hamap
+  tensorSum xs xmap := Ops.csum L xs xmap
+  tensorAxpy a xs xmap ys ymap hymap := Ops.caxpy L a xs xmap ys ymap hymap
+  tensorAxpySelf a data srcMap dstMap hdst _ := Ops.caxpySelf L a data srcMap dstMap hdst
+  tensorScal a xs xmap hxmap := Ops.cscal L a xs xmap hxmap
+  tensorDot xs xmap ys ymap := Ops.cdot L xs xmap ys ymap
+  tensorMul xs xmap ys ymap hymap := Ops.cmul L xs xmap ys ymap hymap
+  tensorGemv conjA alpha beta A amap x xmap y ymap hymap := Ops.cgemv L conjA alpha beta A amap x xmap y ymap hymap
+  tensorGer alpha x xmap y ymap A amap hamap := Ops.cger L alpha x xmap y ymap A amap hamap
   tensorGemm conjA conjB alpha beta A amap B bmap C cmap hcmap :=
-    Ops.cgemmR L conjA conjB alpha beta A amap B bmap C cmap hcmap
-  tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNewR L conjA alpha A amap x xmap
-  tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNewR L conjA conjB alpha A amap B bmap
+    Ops.cgemm L conjA conjB alpha beta A amap B bmap C cmap hcmap
+  tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNew L conjA alpha A amap x xmap
+  tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNew L conjA conjB alpha A amap B bmap
 
 /-- **The tensor algebra interface of `Complex32` on `Buffer Complex32`, by compiled kernels.** Not an
 instance. -/

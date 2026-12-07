@@ -1,10 +1,14 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.ElemKernel
 public import NumLean.Kernel.IR.Index
 public import NumLean.Kernel.IR.Subst
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.Tensor
+public import NumLean.Kernel.Run.Launch
 
 /-!
 # Store kernels: work items that store to computed locations
@@ -192,7 +196,11 @@ place of an output of `m` scalars). The load of the element `p` of that buffer r
 `w p, …, w p + w - 1`. For every work item: the number of its slots, its prelude and the destination of a slot
 are computed without a load of an element of which a scalar is a destination of a store of the launch
 (`FreeLoad`); the value of a slot may load such an element when those scalars are the slot's own, and nowhere
-else. -/
+else.
+
+The order of the last arguments differs from that of the proposition of a kernel: here it is
+`k.InPlaceW params bufs n m w j` (the size of the output, the width, the buffer), and for a kernel
+`Kernel.InPlaceW k params bufs gdims w j m` (the width, the buffer, the size). -/
 def InPlaceW (w j : Nat) : Prop :=
   ∀ i, i < n.n →
     k.count.Loads (fun {_} b p => FreeLoad w j m ((k.stores params bufs n).map Prod.fst) b p)
@@ -208,7 +216,11 @@ def InPlaceW (w j : Nat) : Prop :=
         (vctx params bufs n i s (k.destAt params bufs n i s) P (k.preAt params bufs n i)) ()
 
 /-- **The launch may store into its input buffer number `j`, a buffer of reals**: `InPlaceW` with `w = 1`. This
-is the proposition that `StoreKernel.runInPlace` demands, next to independence. -/
+is the proposition that `StoreKernel.runInPlace` demands, next to independence.
+
+The order of the last arguments differs from that of the proposition of a kernel: here it is
+`k.InPlace params bufs n m j` (the size of the output, then the buffer), and for a kernel
+`Kernel.InPlace k params bufs gdims j m` (the buffer, then the size). -/
 def InPlace (j : Nat) : Prop := k.InPlaceW params bufs n m 1 j
 
 end StoreKernel
@@ -228,10 +240,10 @@ variable {out : Ty} {P : Option Ty}
 /-- A body of `count`, `dest` or `pre` inside the step of the kernel: the slot and the destination are the
 expressions `slot` and `dest` over the locals `Δ` of the step, and the kernel's parameters are behind the local
 index. -/
-def bodySubst (k : StoreKernel out P) {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .int) :
-    Subst (ssig k.sig) (wsig k.ksig [] 0) Δ where
-  param := Var.cons (motive := fun τ => Expr (wsig k.ksig [] 0) Δ τ) slot
-    (Var.cons (motive := fun τ => Expr (wsig k.ksig [] 0) Δ τ) dest fun v => .param (.there v))
+def bodySubst (k : StoreKernel out P) {Δ : List Ty} (slot dest : Expr (stepSig k.ksig [] 0) Δ .int) :
+    Subst (ssig k.sig) (stepSig k.ksig [] 0) Δ where
+  param := Var.cons (motive := fun τ => Expr (stepSig k.ksig [] 0) Δ τ) slot
+    (Var.cons (motive := fun τ => Expr (stepSig k.ksig [] 0) Δ τ) dest fun v => .param (.there v))
   buf b := b
   out o := nomatch o
 
@@ -248,10 +260,10 @@ def Var.preCons {S : Sig} {Δ Γ : List Ty} : (P : Option Ty) → PreExpr S Δ P
 
 /-- The value body inside the step of the kernel: the slot, the destination and the prelude are the expressions
 `slot`, `dest` and `pre` over the locals `Δ` of the step. -/
-def valSubst (k : StoreKernel out P) {Δ : List Ty} (slot dest : Expr (wsig k.ksig [] 0) Δ .int)
-    (pre : PreExpr (wsig k.ksig [] 0) Δ P) : Subst (vsig k.sig P) (wsig k.ksig [] 0) Δ where
-  param := Var.cons (motive := fun τ => Expr (wsig k.ksig [] 0) Δ τ) slot
-    (Var.cons (motive := fun τ => Expr (wsig k.ksig [] 0) Δ τ) dest
+def valSubst (k : StoreKernel out P) {Δ : List Ty} (slot dest : Expr (stepSig k.ksig [] 0) Δ .int)
+    (pre : PreExpr (stepSig k.ksig [] 0) Δ P) : Subst (vsig k.sig P) (stepSig k.ksig [] 0) Δ where
+  param := Var.cons (motive := fun τ => Expr (stepSig k.ksig [] 0) Δ τ) slot
+    (Var.cons (motive := fun τ => Expr (stepSig k.ksig [] 0) Δ τ) dest
       (Var.preCons P pre fun v => .param (.there v)))
   buf b := b
   out o := nomatch o
@@ -269,7 +281,7 @@ def cntVar : (P : Option Ty) → Var (withPre P [.int]) .int
 
 /-- The statement of one slot, with the locals `s` (the slot), `t` (the prelude, if any) and `cnt`: with the
 destination `d` and the value `v` as further locals, `d := dest s; v := val s d t; out[d] := v`. -/
-def slotStmt (k : StoreKernel out P) : Stmt (wsig k.ksig [] 0) (.int :: (withPre P [.int])) :=
+def slotStmt (k : StoreKernel out P) : Stmt (stepSig k.ksig [] 0) (.int :: (withPre P [.int])) :=
   .letMut (.litInt 0) <|
   .seq (k.dest.toAssign (k.bodySubst (.var (.there .here)) (.litInt 0))
     (.here : Var (.int :: .int :: (withPre P [.int])) .int)) <|
@@ -280,19 +292,19 @@ def slotStmt (k : StoreKernel out P) : Stmt (wsig k.ksig [] 0) (.int :: (withPre
 
 /-- The loop over the slots, with the locals `t` (the prelude, if any) and `cnt`:
 `for s in [0 : cnt] do (the statement of the slot s)`. -/
-def loopStmt (k : StoreKernel out P) : Stmt (wsig k.ksig [] 0) (withPre P [.int]) :=
+def loopStmt (k : StoreKernel out P) : Stmt (stepSig k.ksig [] 0) (withPre P [.int]) :=
   .forRange (.litInt 0) (.var (cntVar P)) k.slotStmt
 
 /-- The prelude and the loop, with the local `cnt`: `t := pre; (the loop)`, or the loop when there is no
 prelude. -/
-def preStmt : (P : Option Ty) → (k : StoreKernel out P) → Stmt (wsig k.ksig [] 0) [.int]
+def preStmt : (P : Option Ty) → (k : StoreKernel out P) → Stmt (stepSig k.ksig [] 0) [.int]
   | none, k => k.loopStmt
   | some τ, k => .letMut (Expr.zeroOf τ) <|
     .seq (k.pre.toAssign (k.bodySubst (.litInt 0) (.litInt 0)) (.here : Var [τ, .int] τ)) k.loopStmt
 
 /-- The one step of the kernel of a store kernel, with the local `cnt`:
 `cnt := count; [t := pre;] for s in [0 : cnt] do (the statement of the slot s)`. -/
-def stepStmt (k : StoreKernel out P) : Stmt (wsig k.ksig [] 0) [] :=
+def stepStmt (k : StoreKernel out P) : Stmt (stepSig k.ksig [] 0) [] :=
   .letMut (.litInt 0) <|
   .seq (k.count.toAssign (k.bodySubst (.litInt 0) (.litInt 0)) (.here : Var [.int] .int)) <|
   preStmt P k
@@ -303,8 +315,8 @@ signature is seen to be the signature of `k` with the output. -/
 @[reducible] def toKernel (k : StoreKernel out P) : Kernel where
   sig := k.ksig
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .step k.stepStmt
 
 end StoreKernel

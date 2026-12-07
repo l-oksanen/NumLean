@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Internal.Gemm.RegB
@@ -22,7 +26,7 @@ step in `Lib/Internal/Gemm/RegB.lean`; the ones to use are
 * `read_drop`: a load from the matrix of a batch element is a load from the buffer at its offset.
 
 With the aligned loads (`al = true`) every theorem from the loads up takes `al = true → K % v = 0 ∧ J % v = 0`:
-the launch is made with `al = true` only then (`Ops.gemmNew`); with the exact loads (`ex = true`) it takes
+the launch is made with `al = true` only then (`Ops.gemmNewByBlocks`); with the exact loads (`ex = true`) it takes
 `ex = true → ExactOK …` (every tile of every group inside its matrices, `Ops.gemmPickD`).
 -/
 

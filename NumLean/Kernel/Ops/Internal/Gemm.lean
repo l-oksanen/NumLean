@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.AxesLemmas
@@ -5,66 +9,45 @@ public import NumLean.Kernel.Lib.GatherLemmas
 public import NumLean.Kernel.Lib.Gemm.Tiled
 public import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public import NumLean.Kernel.Lib.GemmLemmas
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Kernel.Ops.Gemm
-public import NumLean.Kernel.Ops.ScatterLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.ElemKernelLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.StoreKernel.RunLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorGemmNew` and `tensorGemm` through NumLean's layouts of any rank: the proofs
+# The matrix product, plain and by blocks: the proofs
 
-The reference forms and the proofs of the theorems of `Ops/GemmLemmas.lean`.
+The proofs of the theorems of `Ops/GemmLemmas.lean`, in the namespace `Ops.Internal`.
 
-* `gemmNewRef alpha A amap B bmap`, `gemmRef …`: **the reference forms** of `gemmNew` and `gemm`: the two operands
-  gathered through their layouts (`Layout.gather`), then one launch of `gemmBatch` that computes every entry by
-  itself (and `scatterOpt` into the destination layout);
-* `Internal.fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum`: over `ℝ` the fused fold is the sum of the products,
-  in every model it depends on its terms below the count only, and the entry `Gemm.entry` of the kernels of
-  `Lib/Gemm/Tiled.lean` is one; `Internal.lt_grid`: the grid of `⌈n / b⌉` tiles of `b` covers `n`;
-  `Internal.getElem_scalAll`: the entries of `scalAll`;
-* `Internal.read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`)
-  reads as its gathered tensor inside the shape; `Internal.getElem_gemmLaunchD`, `getElem_gemmPickD`, `getElem_gemmRunD`: the entry
-  `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the batch
-  element `b`;
-* `Ops.Internal.getElem_gemmNewRef`: in every model the entry of `gemmNewRef` at the row-major position `g` is
-  `alpha` times the fused fold over `k` (`Update.fmaSum`) of the products of the gathered entries;
-  `gemmNewRef_eq_tensorGemmNew`, `gemmRef_eq_tensorGemm`: over `ℝ` they are NumLean's;
-* `Ops.Internal.gemmNew_eq`, `gemm_eq`: **`gemmNew` and `gemm` are `gemmNewRef` and `gemmRef`** in every model, for
-  any tile and either kind of loads (bit for bit on floats).
+About the plain product `Ops.gemmNew`, `Ops.gemm` (`Ops/Gemm.lean`):
+
+* `getElem_gemmNew`: in every model the entry of `gemmNew` at the row-major position `g` is `alpha` times the
+  fused fold over `k` (`Update.fmaSum`) of the products of the gathered entries;
+* `gemmNew_eq_tensorGemmNew`, `gemm_eq_tensorGemm`: over `ℝ` they are NumLean's `tensorGemmNew`, `tensorGemm`.
+
+About the product by blocks `Ops.gemmNewByBlocks`, `Ops.gemmByBlocks` (`Ops/GemmBlocks.lean`):
+
+* `read_operandD`: an operand passed without a gather (its layout is plain, `Layout.Lemmas.pos_plain`) reads as
+  its gathered tensor inside the shape;
+* `getElem_gemmLaunchD`, `getElem_gemmPickD`, `getElem_gemmLaunchPD`, `getElem_gemmPickPD`, `getElem_gemmRunD`:
+  the entry `b (I J) + i J + j` of the launch of a tile is `alpha` times the fold over `k` of the matrices of the
+  batch element `b`, for every tile and every kind of loads;
+* `gemmNewByBlocks_eq_gemmNew`, `gemmByBlocks_eq_gemm`: **the product by blocks is the plain product** in every
+  model (bit for bit on floats). The theorems about the product by blocks in `Ops/GemmLemmas.lean` follow from
+  these two and the theorems about the plain product.
+
+Shared: `fmaSum_real`, `fmaSum_congr`, `entry_eq_fmaSum` (over `ℝ` the fused fold is the sum of the products; in
+every model it depends on its terms below the count only; the entry `Gemm.entry` of the kernels of
+`Lib/Gemm/Tiled.lean` is one); `lt_grid` (the grid of `⌈n / b⌉` tiles of `b` covers `n`); `getElem_scalAll`.
 -/
 
 @[expose] public section
-
-namespace NumLean.KernelLang.Ops
-
-open NumLean.Tensor
-
-variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R] [KernelOps R]
-
-/-- **The batched product through layouts of any rank**, into a fresh row-major tensor, by the gathered operands
-and one launch of `gemmBatch`: the reference form of `gemmNew`. -/
-def gemmNewRef {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) : R^[(bs.prod (is.prod js)).numel] :=
-  gemmBatch.run (K := gemmBatch.built) ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
-    (AnyBuf.ofTensor (Layout.gather A amap), (AnyBuf.ofTensor (Layout.gather B bmap), ()))
-    (Fin (bs.prod (is.prod js)).numel)
-
-/-- **The batched product into a destination layout**: the fresh product of `gemmNewRef`, then one launch that
-puts it into `C` through `cmap` (`scatterOpt`): the reference form of `gemm`. -/
-def gemmRef {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
-    (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : R^[cn])
-    (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) : R^[cn] :=
-  scatterOpt beta (gemmNewRef alpha A amap B bmap) C cmap hc
-
-end NumLean.KernelLang.Ops
 
 /-! ## The fused fold, the launches, the operands -/
 
@@ -150,7 +133,7 @@ theorem read_operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap 
     exact Layout.Lemmas.pos_plain xmap h ⟨e, he⟩
   · rfl
 
-/-! ### The launch -/
+/-! ### The launch of a tile (the product by blocks) -/
 
 /-- **The entry `b (I J) + i J + j` of the launch of `gemmRegB`**, on a grid of `NB * GY` rows of groups: `alpha`
 times the fold over `k` of the matrices of the batch element `b`, for `b < NB` and `(i, j)` inside the product and
@@ -254,7 +237,7 @@ end
 
 end NumLean.KernelLang.Ops.Internal
 
-/-! ## The products -/
+/-! ## The plain product, and the product by blocks as the plain product -/
 
 namespace NumLean.KernelLang.Ops.Internal
 
@@ -267,29 +250,29 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The entries of `gemmNewRef`, in every model**: `alpha` times the fused fold over `k` of the products of the
+/-- **The entries of `gemmNew`, in every model**: `alpha` times the fused fold over `k` of the products of the
 gathered entries. -/
-theorem getElem_gemmNewRef {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+theorem getElem_gemmNew {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (g : Fin (bs.prod (is.prod js)).numel) :
-    (gemmNewRef alpha A amap B bmap)[g]
+    (gemmNew alpha A amap B bmap)[g]
       = alpha * Update.fmaSum
           (fun k => (AnyBuf.ofTensor (Layout.gather A amap)).view.read
             (((g.val / (is.numel * js.numel) * (is.numel * ks.numel) + g.val / js.numel % is.numel * ks.numel + k : Nat) : Int)))
           (fun k => (AnyBuf.ofTensor (Layout.gather B bmap)).view.read
             (((g.val / (is.numel * js.numel) * (ks.numel * js.numel) + k * js.numel + g.val % js.numel : Nat) : Int)))
           ks.numel := by
-  unfold gemmNewRef
+  unfold gemmNew
   refine (ElemKernel.Lemmas.getElem_run gemmBatch _ _ (Fin (bs.prod (is.prod js)).numel) g).trans ?_
   exact gemmBatch.Lemmas.evalAt_eq is.numel js.numel ks.numel alpha _ _ g.val _
 
 end
 
-/-- **Over `ℝ`, `gemmNewRef` is NumLean's `tensorGemmNew`**, for layouts over groups of axes of any rank. -/
-theorem gemmNewRef_eq_tensorGemmNew {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt]
+/-- **Over `ℝ`, `gemmNew` is NumLean's `tensorGemmNew`**, for layouts over groups of axes of any rank. -/
+theorem gemmNew_eq_tensorGemmNew {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt]
     [HasDefaultFlatRepr ℝ Rs] [ArrayType Rs ℝ] [KernelOps ℝ] [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ]
     {an bn : Nat} (alpha : ℝ) (A : ℝ^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    gemmNewRef alpha A amap B bmap = TensorRingOps.tensorGemmNew (Ks := Rs) false false alpha A amap B bmap := by
+    gemmNew alpha A amap B bmap = TensorRingOps.tensorGemmNew (Ks := Rs) false false alpha A amap B bmap := by
   refine Tensor.Lemmas.ext fun g => ?_
   -- the index of the entry
   obtain ⟨t, rfl⟩ : ∃ t : FinHTuple (bs.prod (is.prod js)), g = IndexType.toFin t :=
@@ -299,7 +282,7 @@ theorem gemmNewRef_eq_tensorGemmNew {Rs : Type} {Rt : {r : Rank} → Shape r →
   obtain ⟨⟨ti, tj⟩, hij⟩ : ∃ p : FinHTuple is × FinHTuple js, tij = p.1.prod p.2 :=
     ⟨FinHTuple.prodEquiv _ _ tij, ((FinHTuple.prodEquiv _ _).symm_apply_apply tij).symm⟩
   subst hij; subst ht
-  rw [TensorRingOps.getElem_tensorGemmNew, getElem_gemmNewRef]
+  rw [TensorRingOps.getElem_tensorGemmNew, getElem_gemmNew]
   -- the row-major position of the entry, and its three indices from it
   have hi' := (IndexType.toFin ti).isLt
   have hj' := (IndexType.toFin tj).isLt
@@ -346,20 +329,20 @@ theorem gemmNewRef_eq_tensorGemmNew {Rs : Type} {Rt : {r : Rank} → Shape r →
 /-! ### Into a destination layout: `tensorGemm` -/
 
 open Classical in
-/-- **Over `ℝ`, `gemmRef` is NumLean's `tensorGemm`**: for layouts over groups of axes of any rank, any batch, and
+/-- **Over `ℝ`, `gemm` is NumLean's `tensorGemm`**: for layouts over groups of axes of any rank, any batch, and
 `beta` given or not. -/
-theorem gemmRef_eq_tensorGemm {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt]
+theorem gemm_eq_tensorGemm {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt]
     [HasDefaultFlatRepr ℝ Rs] [ArrayType Rs ℝ] [KernelOps ℝ]
     [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ]
     {an bn cn : Nat} (alpha : ℝ) (beta : Option ℝ) (A : ℝ^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : ℝ^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : ℝ^[cn])
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
-    gemmRef alpha beta A amap B bmap C cmap hc
+    gemm alpha beta A amap B bmap C cmap hc
       = TensorRingOps.tensorGemm (Ks := Rs) false false alpha beta A amap B bmap C cmap hc := by
   refine Tensor.Lemmas.ext fun j => ?_
-  unfold gemmRef
+  unfold gemm
   rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_fin_eq_getElem_nat,
-    getElem_scatterOpt, TensorRingOps.getElem_tensorGemm, gemmNewRef_eq_tensorGemmNew (Rs := Rs)]
+    getElem_scatterOpt, TensorRingOps.getElem_tensorGemm, gemmNew_eq_tensorGemmNew (Rs := Rs)]
   split
   · rename_i hi
     generalize cmap.rangeNatInv j.val hi = t
@@ -391,11 +374,11 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **`gemmNew` is `gemmNewRef`**, in every model, entry by entry: both are `alpha` times the same fused fold over
+/-- **`gemmNewByBlocks` is `gemmNew`**, in every model, entry by entry: both are `alpha` times the same fused fold over
 `k` of the gathered entries. -/
-theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+theorem gemmNewByBlocks_eq_gemmNew {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
-    gemmNew alpha A amap B bmap tune = gemmNewRef alpha A amap B bmap := by
+    gemmNewByBlocks alpha A amap B bmap tune = gemmNew alpha A amap B bmap := by
   refine Tensor.Lemmas.ext fun g => ?_
   have hg : g.val < bs.numel * (is.numel * js.numel) := g.isLt
   have hIJ : 0 < is.numel * js.numel := Nat.pos_of_ne_zero fun h0 => by rw [h0, Nat.mul_zero] at hg; omega
@@ -418,17 +401,17 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
       _ = g.val := by rw [h2, h1]
   have hd : g.val / (is.numel * js.numel) * (is.numel * js.numel) + g.val / js.numel % is.numel * js.numel
       + g.val % js.numel < (bs.prod (is.prod js)).numel := by rw [hpos]; exact g.isLt
-  have key : (gemmNew alpha A amap B bmap tune)[g]
+  have key : (gemmNewByBlocks alpha A amap B bmap tune)[g]
       = alpha * Gemm.entry (Gemm.drop (operandD A amap).view (g.val / (is.numel * js.numel) * (is.numel * ks.numel)))
           (Gemm.drop (operandD B bmap).view (g.val / (is.numel * js.numel) * (ks.numel * js.numel)))
           js.numel ks.numel (g.val / js.numel % is.numel) (g.val % js.numel) ks.numel := by
     have hgd : g = ⟨_, hd⟩ := Fin.ext hpos.symm
-    refine (congrArg (fun x : Fin _ => (gemmNew alpha A amap B bmap tune)[x]) hgd).trans ?_
-    unfold gemmNew
+    refine (congrArg (fun x : Fin _ => (gemmNewByBlocks alpha A amap B bmap tune)[x]) hgd).trans ?_
+    unfold gemmNewByBlocks
     split
     · exact getElem_gemmRunD _ true _ _ _ _ _ alpha _ _ _ _ _ _ _ hb hi hj hd
     · exact getElem_gemmRunD _ false _ _ _ _ _ alpha _ _ _ _ _ _ _ hb hi hj hd
-  rw [key, getElem_gemmNewRef, entry_eq_fmaSum]
+  rw [key, getElem_gemmNew, entry_eq_fmaSum]
   congr 1
   refine fmaSum_congr ks.numel fun k hk => ⟨?_, ?_⟩
   · rw [Gemm.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hi hk)),
@@ -436,13 +419,13 @@ theorem gemmNew_eq {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
   · rw [Gemm.Lemmas.read_drop, read_operandD _ _ _ (Gemm.Lemmas.slot_lt hb (Gemm.Lemmas.slot_lt hk hj)),
       Nat.add_assoc]
 
-/-- **`gemm` is `gemmRef`**, in every model. -/
-theorem gemm_eq {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
+/-- **`gemmByBlocks` is `gemm`**, in every model. -/
+theorem gemmByBlocks_eq_gemm {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn))
     (C : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) :
-    gemm alpha beta A amap B bmap C cmap hc tune = gemmRef alpha beta A amap B bmap C cmap hc := by
-  unfold gemm gemmRef
-  rw [gemmNew_eq alpha A amap B bmap tune]
+    gemmByBlocks alpha beta A amap B bmap C cmap hc tune = gemm alpha beta A amap B bmap C cmap hc := by
+  unfold gemmByBlocks gemm
+  rw [gemmNewByBlocks_eq_gemmNew alpha A amap B bmap tune]
 
 end
 

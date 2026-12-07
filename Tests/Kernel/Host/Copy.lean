@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -8,7 +12,7 @@ public import Tests.Util
 /-!
 # `copySlice` of the host against NumLean's loop
 
-`run`, at `Float32` and `Float64`, bit for bit: `Host.Ops.copySliceC` (the compiled launch of `updN .set`, always),
+`run`, at `Float32` and `Float64`, bit for bit: `Host.Ops.copySlice` (the compiled launch of `updN .set`, always),
 `Host.copySliceAuto` with the threshold `0`, and `TensorType.copySlice` of the instance (whose code is the dispatch
 by `@[csimp]`) against NumLean's loop `ArrayType.copySlice`, on: a transpose, a strided source into a contiguous
 destination, a block of a larger matrix, two contiguous layouts, shapes with an axis of extent `0` or `1`, a shape of
@@ -36,7 +40,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (dst : R^[m]) (dstMap : Layout shape h(m)) (hdst : dstMap.Injective) : IO Unit := do
   let want := (ArrayType.copySlice src srcMap dst dstMap hdst).toVector.toList.map bits
   check s!"copySlice {label} {prec}: the launch" <|
-    (Host.Ops.copySliceC F src srcMap dst dstMap hdst).toVector.toList.map bits == want
+    (Host.Ops.copySlice F src srcMap dst dstMap hdst).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the dispatch" <|
     (Host.copySliceAuto F 0 src srcMap dst dstMap hdst).toVector.toList.map bits == want
   -- every copy on the team of all the cores (one axis too: the launch, not the loop)
@@ -44,11 +48,11 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (Host.copySliceAuto F 0 src srcMap dst dstMap hdst (fun _ => 0x10000)).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the instance" <|
     (TensorType.copySlice (Ks := Rs) src srcMap dst dstMap hdst).toVector.toList.map bits == want
-  match F (Ops.axpyGrid srcMap dstMap).dims.length with
+  match F (Layout.grid2 srcMap dstMap).dims.length with
   | none => throw <| IO.userError s!"copySlice {label} {prec}: no compiled member"
   | some c =>
-    let v := testOf c ((0 : R), Env.ints (Ops.axpyInts srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
-      (Ops.axpyGrid srcMap dstMap).dims 0 m
+    let v := testOf c ((0 : R), Env.ints (Layout.ints2 srcMap dstMap) _) (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ()))
+      (Layout.grid2 srcMap dstMap).dims 0 m
     check s!"copySlice {label} {prec}: the launch runs the compiled code (verdict {repr v})" (v != .semantics)
 
 /-- The cases at one precision. -/

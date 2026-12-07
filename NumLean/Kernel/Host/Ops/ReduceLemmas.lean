@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.GemmLemmas
@@ -9,9 +13,10 @@ public import NumLean.Kernel.Host.Ops.Reduce
 
 `Host.Lemmas.getD_axesIntsArr`: the integers read from the array are the integers.
 
-`Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`: an operation of
-`Host/Ops/Reduce.lean`, for any codes, is the operation of `Ops/Reduce.lean` it copies, through any instance
-of `KernelOps R`. So the theorems of `Ops/ReduceLemmas.lean` (the entries in every model, the equality with
+`Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`, `sumByChunksDense_eq`, `dotByChunksDense_eq`: an operation
+of `Host/Ops/Reduce.lean`, for any codes, is the operation of `Ops/Reduce.lean` or `Ops/ReduceDense.lean` of the
+same name, through any instance of `KernelOps R`. So the theorems of `Ops/ReduceLemmas.lean` (the entries in every
+model, the equality with
 NumLean's `TensorRingOps` over the reals) and the rounding bounds of `Ring/RoundingLemmas.lean` hold for the
 compiled operations.
 -/

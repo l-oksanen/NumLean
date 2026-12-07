@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Notation.Syntax
@@ -39,7 +43,7 @@ inductive MTy where
   | int
   | bool
   | vec (n : Term)
-  /-- A matrix `real[m, n]`: the IR type is `vec (m * n)`, row-major. -/
+  /-- A matrix `real[m, n]`: the IR type is `Ty.mat m n`, a small array of the shape `h(m, n)`, row-major. -/
   | mat (m n : Term)
   /-- `u32` (`false`) or `u64` (`true`). -/
   | uint (b : Bool)
@@ -47,6 +51,7 @@ inductive MTy where
   | ivec (n : Term)
   deriving Inhabited
 
+/-- Whether two types have the same form; the sizes of vectors and matrices are not compared (Lean checks them). -/
 def MTy.same : MTy → MTy → Bool
   | .real, .real => true
   | .int, .int => true
@@ -57,6 +62,7 @@ def MTy.same : MTy → MTy → Bool
   | .ivec _, .ivec _ => true
   | _, _ => false
 
+/-- Whether the type is a vector of reals. -/
 def MTy.isVec : MTy → Bool
   | .vec _ => true
   | _ => false
@@ -120,9 +126,11 @@ abbrev KM := StateT KInfo MacroM
 def newBinder (stx : Syntax) (n : Name) (τ : MTy) (isBuf : Bool := false) : KM Nat :=
   modifyGet fun s => (s.binders.size, { s with binders := s.binders.push (stx, n, τ, isBuf) })
 
+/-- Records a use of the binder number `id` at `stx`, for the editor. -/
 def useBinder (stx : Syntax) (id : Nat) : KM Unit :=
   modify fun s => { s with uses := s.uses.push (stx, id) }
 
+/-- Records a use of the core name whose documentation is the declaration `n`, for the editor. -/
 def useBuiltin (stx : Syntax) (n : Name) : KM Unit :=
   modify fun s => { s with builtins := s.builtins.push (stx, n) }
 
@@ -137,6 +145,7 @@ def useOverload (f : Syntax) (suffix : String) : KM Unit :=
     else useBuiltin f ((`NumLean.KernelLang.Builtin).str (fn ++ suffix))
   else pure ()
 
+/-- The term of the IR type (`Ty`) of a type of the front end. -/
 def tyTerm : MTy → MacroM Term
   | .real => `(NumLean.KernelLang.Ty.real)
   | .int => `(NumLean.KernelLang.Ty.int)
@@ -147,6 +156,7 @@ def tyTerm : MTy → MacroM Term
   | .uint false => `(NumLean.KernelLang.Ty.uint Bool.false)
   | .ivec n => `(NumLean.KernelLang.Ty.ivec $n)
 
+/-- The name of a type in an error message. -/
 def tyName : MTy → String
   | .real => "real"
   | .int => "int"
@@ -157,6 +167,7 @@ def tyName : MTy → String
   | .uint false => "u32"
   | .ivec _ => "an integer vector"
 
+/-- The type that a piece of type syntax (`kty`) denotes. -/
 def parseTy (stx : TSyntax `kty) : MacroM MTy :=
   match stx with
   | `(kty| $x:ident) =>
@@ -188,6 +199,7 @@ def varTerm : Nat → MacroM Term
   | 0 => `(NumLean.KernelLang.Var.here)
   | i + 1 => do `(NumLean.KernelLang.Var.there $(← varTerm i))
 
+/-- The local with the name `n`, innermost first: its de Bruijn index, its type and whether it is mutable. -/
 def findLocal (sc : Scope) (n : Name) : Option (Nat × MTy × Bool) := Id.run do
   let m := sc.locals.size
   for j in [0:m] do
@@ -196,12 +208,15 @@ def findLocal (sc : Scope) (n : Name) : Option (Nat × MTy × Bool) := Id.run do
     if x == n then return some (j, τ, isMut)
   return none
 
+/-- The parameter with the name `n`: its position and its type. -/
 def findParam (sc : Scope) (n : Name) : Option (Nat × MTy) :=
   (sc.params.findIdx? (·.1 == n)).map fun i => (i, sc.params[i]!.2)
 
+/-- The input buffer with the name `n`: its position and the type of its elements. -/
 def findBuf (sc : Scope) (n : Name) : Option (Nat × MTy) :=
   (sc.bufs.findIdx? (·.1 == n)).map fun i => (i, sc.bufs[i]!.2)
 
+/-- The error of a type mismatch at `stx`. -/
 def mismatch {α : Type} (stx : Syntax) (got want : MTy) : MacroM α :=
   Macro.throwErrorAt stx s!"type mismatch: this has type {tyName got}, but {tyName want} is expected"
 
@@ -549,6 +564,8 @@ partial def ubinop (sc : Scope) (a b : TSyntax `kexpr) (exp : Option MTy) (prim 
   let .uint _ := τ | Macro.throwErrorAt a s!"'{name}' needs unsigned integers (u32 or u64), this has type {tyName τ}"
   return (← ucall prim a' b' τ, τ)
 
+/-- The IR term of a binary arithmetic operation, by the type of its operands: reals, vectors and matrices by
+`rop`, ints by `iop`, unsigned integers and vectors of integers by a primitive of the library. -/
 partial def arith (sc : Scope) (a b : TSyntax `kexpr) (exp : Option MTy) (iop : Option Term) (rop : Term)
     (name : String) : KM (Term × MTy) := do
   let exp := match exp with
@@ -579,6 +596,7 @@ partial def arith (sc : Scope) (a b : TSyntax `kexpr) (exp : Option MTy) (iop : 
     return (← ucall prim a' b' τ, τ)
   | .bool, _ => Macro.throwErrorAt a s!"'{name}' needs reals, ints or vectors"
 
+/-- The IR term of a comparison of two reals, two ints or two unsigned integers (the primitive `uprim`). -/
 partial def compare (sc : Scope) (a b : TSyntax `kexpr) (op : Term) (uprim : Name) : KM (Term × MTy) := do
   let ((a', τ), (b', _)) ← elabPair sc a b none
   match τ with
@@ -592,6 +610,7 @@ partial def compare (sc : Scope) (a b : TSyntax `kexpr) (op : Term) (uprim : Nam
 
 end
 
+/-- The statements of a statement list. -/
 def seqItems (s : TSyntax ``kseq) : Array (TSyntax `kstmt) :=
   match s with
   | `(kseq| $[$ss]*) => ss
@@ -766,6 +785,7 @@ let y := y'
 so every argument is a local (computed once) and every call is a statement. Expressions have no effects and every
 operation is total, so computing a call before the statement it occurs in is the same computation. -/
 
+/-- A new name for a temporary, `_kt<n>`. -/
 def freshTemp : KM Ident :=
   modifyGet fun s => (mkIdent (Name.mkSimple s!"_kt{s.fresh}"), { s with fresh := s.fresh + 1 })
 
@@ -799,6 +819,7 @@ partial def anfSyn (stx : Syntax) : StateT (Array (TSyntax `kstmt)) KM Syntax :=
     | _ => return .node info kind (← args.mapM anfSyn)
   | _ => return stx
 
+/-- `anfSyn` on an expression. -/
 def anfExpr (e : TSyntax `kexpr) : StateT (Array (TSyntax `kstmt)) KM (TSyntax `kexpr) := do
   return ⟨← anfSyn e⟩
 
@@ -812,10 +833,13 @@ partial def anfStmts (ss : Array (TSyntax `kstmt)) : KM (Array (TSyntax `kstmt))
     out := out ++ pre |>.push s'
   return out
 
+/-- `anfStmts` on a statement list. -/
 partial def anfSeq (s : TSyntax ``kseq) : KM (TSyntax ``kseq) := do
   let ss ← anfStmts (seqItems s)
   `(kseq| $[$ss]*)
 
+/-- A statement with the calls of kernel functions in its expressions replaced by locals; the statements that
+compute them are added to the state. -/
 partial def anfStmt (s : TSyntax `kstmt) : StateT (Array (TSyntax `kstmt)) KM (TSyntax `kstmt) := do
   match s with
   | `(kstmt| let mut $x:ident $[: $ty?]? := $e) => do

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.Internal.Ops
@@ -35,23 +39,23 @@ specification, for every complex scalar that computes on pairs, floats included.
 theorem lawfulTensorRingOps [ComplexPairArith R K] :
     @LawfulTensorRingOps Ks K _ _ _ _ (tensorRingOps (R := R)) :=
   letI : TensorRingOps Ks K := tensorRingOps (R := R)
-  { tensorSum_eq_vector_tensorSum := fun xs xmap => Ops.Internal.csumR_eq_vector_tensorSum xs xmap
-    toVector_tensorAxpy := fun a xs xmap ys ymap hymap => Ops.Internal.toVector_caxpyR a xs xmap ys ymap hymap
+  { tensorSum_eq_vector_tensorSum := fun xs xmap => Ops.Internal.csum_eq_vector_tensorSum xs xmap
+    toVector_tensorAxpy := fun a xs xmap ys ymap hymap => Ops.Internal.toVector_caxpy a xs xmap ys ymap hymap
     toVector_tensorAxpySelf := fun a data srcMap dstMap hdst h =>
-      Ops.Internal.toVector_caxpySelfR a data srcMap dstMap hdst h
-    toVector_tensorScal := fun a xs xmap hxmap => Ops.Internal.toVector_cscalR a xs xmap hxmap
-    tensorDot_eq_vector_tensorDot := fun xs xmap ys ymap => Ops.Internal.cdotR_eq_vector_tensorDot xs xmap ys ymap
-    toVector_tensorMul := fun xs xmap ys ymap hymap => Ops.Internal.toVector_cmulR xs xmap ys ymap hymap
+      Ops.Internal.toVector_caxpySelf a data srcMap dstMap hdst h
+    toVector_tensorScal := fun a xs xmap hxmap => Ops.Internal.toVector_cscal a xs xmap hxmap
+    tensorDot_eq_vector_tensorDot := fun xs xmap ys ymap => Ops.Internal.cdot_eq_vector_tensorDot xs xmap ys ymap
+    toVector_tensorMul := fun xs xmap ys ymap hymap => Ops.Internal.toVector_cmul xs xmap ys ymap hymap
     toVector_tensorGemv := fun conjA alpha beta A amap x xmap y ymap hymap =>
-      Ops.Internal.toVector_cgemvR conjA alpha beta A amap x xmap y ymap hymap
+      Ops.Internal.toVector_cgemv conjA alpha beta A amap x xmap y ymap hymap
     toVector_tensorGer := fun alpha x xmap y ymap A amap hamap =>
-      Ops.Internal.toVector_cgerR alpha x xmap y ymap A amap hamap
+      Ops.Internal.toVector_cger alpha x xmap y ymap A amap hamap
     toVector_tensorGemm := fun conjA conjB alpha beta A amap B bmap C cmap hcmap =>
-      Ops.Internal.toVector_cgemmR conjA conjB alpha beta A amap B bmap C cmap hcmap
+      Ops.Internal.toVector_cgemm conjA conjB alpha beta A amap B bmap C cmap hcmap
     toVector_tensorGemvNew := fun conjA alpha A amap x xmap =>
-      Ops.Internal.toVector_cgemvNewR conjA alpha A amap x xmap
+      Ops.Internal.toVector_cgemvNew conjA alpha A amap x xmap
     toVector_tensorGemmNew := fun conjA conjB alpha A amap B bmap =>
-      Ops.Internal.toVector_cgemmNewR conjA conjB alpha A amap B bmap }
+      Ops.Internal.toVector_cgemmNew conjA conjB alpha A amap B bmap }
 
 /-- **The exact-order complex kernels are NumLean's generic instance**: the same tensors and scalars, bit for bit
 on floats (two lawful structures are equal). -/

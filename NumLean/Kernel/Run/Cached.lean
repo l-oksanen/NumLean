@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Init.Data.Array.OfFn
@@ -5,10 +9,10 @@ public import Init.Data.Array.OfFn
 /-!
 # Families of kernels, built once
 
-A family of kernels `X : Nat → Kernel` (a kernel per number of axes `r`) builds a new kernel object at every call,
-and a backend keeps what it knows about a kernel (its compiled program, its printed source, its bound) by the
-object. The kernels of the first ranks are therefore built once, in a table, and the compiled `X` takes them from
-there. One helper does it for every family:
+A family of kernels `X : Nat → Kernel` (a kernel per number of axes `r`) builds a new kernel object at every
+call; why a launch wants one object, see `Kernel.built` (`Run/Launch.lean`). The kernels of the first ranks are
+therefore built once, in a table, and the compiled `X` takes them from there. One helper does it for every
+family:
 
 * `Cached.table n f`: the values `f 0, …, f (n - 1)` as an array. A family declares its table as a closed
   constant, `def X.table : Array Kernel := Cached.table 9 X`, which the compiled code computes once, when the
@@ -26,12 +30,15 @@ def X.cached (r : Nat) : Kernel := Cached.get X.table X r
 @[csimp] theorem X.Lemmas.eq_cached : @X = @X.cached := Cached.Lemmas.eq_get 9 X
 ```
 
-For a store kernel `X r` the cached object is its kernel `X.built r := (X r).toKernel`, the object a launch hands
-the backend (`StoreKernel.runInPlace … (K := X.built r)`, `Kernel.built`); the store kernel itself is not cached (a launch passes
-`X r` only to state the proofs, and the compiled code does not compute it).
+For a store kernel `X r` the cached object is its kernel `X.built r := (X r).toKernel`, the object a launch is
+given (`StoreKernel.runInPlace … (K := X.built r)`); the store kernel itself is not cached (a launch passes `X r`
+only to state the proofs, and the compiled code does not compute it).
+
+* `LazyCached.table`, `LazyCached.get`: the same with entries computed when first read, for the families of the
+  kernels of a tree (`Lib/MapLayout.lean` and the other map kernels).
 
 Proof obligations kept here (the `@[csimp]` equations of the families): `Cached.Lemmas.eq_get`,
-`Cached.Lemmas.get2_table2`.
+`Cached.Lemmas.get2_table2`, `LazyCached.Lemmas.get_table`.
 -/
 
 @[expose] public section
@@ -80,6 +87,31 @@ theorem Cached.Lemmas.get2_table2 {α : Type u} (m n : Nat) (f : Nat → Nat →
   split
   · simp only [Array.getElem_ofFn]
     exact Cached.Lemmas.get_table n (f a) b
+  · rfl
+
+/-! ### `LazyCached`: a table of a family whose entries are computed when first read -/
+
+/-- **The first `n` values of a family, each computed when it is first read**: the lazy counterpart of
+`Cached.table`, which computes all its entries when the table is built. A family of the
+kernels of a tree is built at a call site, where the tree is a closed term (then the table is computed once, at
+the initialisation of the module) or a value of the call (a method of an instance that receives the tree): then
+only the kernel of the rank that the launch reads is built. -/
+def LazyCached.table {α : Type u} (n : Nat) (f : Nat → α) : Array (Thunk α) :=
+  Array.ofFn (n := n) fun k => Thunk.mk fun _ => f k.val
+
+/-- **`f r` from a lazy table of the first values of `f`**: the entry `r` of `t`, and `f r` past its end. The lazy
+counterpart of `Cached.get`. -/
+@[inline] def LazyCached.get {α : Type u} (t : Array (Thunk α)) (f : Nat → α) (r : Nat) : α :=
+  if h : r < t.size then t[r].get else f r
+
+/-- Proof obligation of the launches of a family: the entry of the lazy table of `f` is the value of `f` (the
+counterpart of `Cached.Lemmas.get_table`). -/
+theorem LazyCached.Lemmas.get_table {α : Type u} (n : Nat) (f : Nat → α) (r : Nat) :
+    LazyCached.get (LazyCached.table n f) f r = f r := by
+  unfold LazyCached.get LazyCached.table
+  split
+  · simp only [Array.getElem_ofFn]
+    rfl
   · rfl
 
 end NumLean.KernelLang

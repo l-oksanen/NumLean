@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Jit.System
@@ -26,7 +30,7 @@ value of it but NumLean's at `Float32` and `Float64`.
 after them (`fillLeaves`), the C test (`runTestAt`), and the body on the calling thread or on the pool. Logically
 `Kernel.evalTensorAt`; the semantics (`Host.semantics`) when the test says so or when there is no body
 (`NUMLEAN_JIT=off`, no compiler, a failed compilation). Its fixed cost is the walk of the tuples, about a
-microsecond (`ai/notes/host_jit.md`); a call site known at elaboration takes the typed launch instead
+microsecond (`docs/design/host-jit.md`); a call site known at elaboration takes the typed launch instead
 (`@[kernel_extern (jit := …)]`, `Host/Extern/Attr.lean`), which costs what a precompiled launch costs.
 
 **What is trusted**: `Host.Jit.Prepared.trustedRun`, `Prepared.test` and `Prepared.launch` (their docstrings), and
@@ -601,10 +605,10 @@ of the launch refused it). Not the stop of `Compiled.slowAt`, whose reason is th
 of which a JIT site has none. A function of its own, not inlined (no closure on the path of the launch). -/
 @[noinline, nospecialize] def slowLarge (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
     (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  runSemanticsLarge (axesSize gdims * c.k.lsize) (fun _ => s!"the kernel `{c.name}` (output {o}, host JIT)")
+  runSemanticsLarge (axesSize gdims * c.k.groupSize) (fun _ => s!"the kernel `{c.name}` (output {o}, host JIT)")
     (fun _ => s!"the JIT has no compiled code for it (NUMLEAN_JIT=off, no C compiler, or a failed compilation), " ++
       s!"or the test of the launch refused the compiled code (integers not bounded below 2^63, or a primitive with a " ++
-      s!"precondition), and the launch has {axesSize gdims * c.k.lsize} work items, more than {semanticsSmall} " ++
+      s!"precondition), and the launch has {axesSize gdims * c.k.groupSize} work items, more than {semanticsSmall} " ++
       "(`semanticsSmall`), which the interpreter runs silently")
     fun _ => c.k.evalTensorAt params ins gdims o init
 

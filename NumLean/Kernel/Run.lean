@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Run.Buffers
@@ -7,12 +11,16 @@ public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
 public import NumLean.Kernel.Run.InPlace
 public import NumLean.Kernel.Run.InPlaceLemmas
+public import NumLean.Kernel.Run.Independent
+public import NumLean.Kernel.Run.IndependentLemmas
 public import NumLean.Kernel.Run.Internal.ElemKernel
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.Layout
 public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.Internal.Stores
+public import NumLean.Kernel.Run.Launch
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.Layout
 public import NumLean.Kernel.Run.LayoutLemmas
 public import NumLean.Kernel.Run.Semantics
@@ -23,30 +31,84 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Kernel.Run.StoreKernelLemmas
 public import NumLean.Kernel.Run.Stores
 public import NumLean.Kernel.Run.StoresLemmas
-public import NumLean.Kernel.Run.Tensor
-public import NumLean.Kernel.Run.TensorLemmas
 
 /-!
 # Run: a kernel on tensors
 
-The inputs of a launch (`AnyBuf`, `Ins`: NumLean tensors as buffers), lists of stores and their independence
-(`Stores`), and the launch itself: `Kernel.evalTensor` (the reference), `Kernel.Independent` (the proposition a
-launch demands), the class `KernelOps` (the two launches a backend implements, `launch` and `launchNew`) and
-the launches defined over them, `Kernel.run`, `Kernel.runAll`, `Kernel.runInPlace`, `Kernel.runAllInPlace`;
-and the launch of a per-element kernel as a launch of its kernel (`ElemKernel.runFlat`, with its independence proved once).
+`Kernel.run k params ins gdims init h` and the other launches of `Run/Launch.lean` are **what a launch means**.
 
-A launch into a fresh output is `Kernel.runNew`; a launch with a kernel object built once is `Kernel.built`
-(every launch of a front type takes the object as an optional last argument: `StoreKernel.run … (K := k.built)`).
-The store kernels are `StoreKernel out P`: an output of elements of the type `out` (reals by default, or small
-arrays, with the update in place of a tensor of small arrays, `StoreKernel.runInPlaceArr`) and an optional
-prelude `P` computed once per work item. `Cached`: the kernel objects of a family of kernels, built once.
+* Each is equal to the reference, the stores of the launch in the sequential order of the semantics:
+  `Kernel.evalTensor` for one output, `Kernel.evalAll` for every output (`Kernel.Lemmas.run_eq`, `runAll_eq`,
+  `runNew_eq`, … in `Run/LaunchLemmas.lean`; `runInPlace_eq`, … in `Run/InPlaceLemmas.lean`).
+* They are definitions over the class `KernelOps R`. In NumLean the one instance is the interpreter
+  `instKernelOpsDefault` (low priority), which runs the reference through `runSemanticsLarge`
+  (`Run/Semantics.lean`). The host does not instantiate the class: its compiled launches are `Host.Code.run`
+  and the others of `Kernel/Host/Compiled/`, each proved equal to the launch here for every instance
+  (`Host.Code.Lemmas.run_eq_run`, `Kernel/Host/Compiled/CodeLemmas.lean`).
+* A device backend, outside this repository, supplies an instance of `KernelOps`.
 
-`Layout`: NumLean's layouts as the integers of a launch (offsets, strides, the normalised axes of one or two
-layouts, the strides of a vector and of a matrix) and the row-major tests that build nothing (`Layout.plain`,
-`Layout.isRowMajor`), with the positions they give (`LayoutLemmas`); the operations of `Ops/`, `Host/` and
-`Complex/` read their layouts through them.
+A kernel is written as a `Kernel`, or as a per-element kernel (`ElemKernel`) or a store kernel (`StoreKernel`),
+which run through their kernel (`ElemKernel.toKernel`, `StoreKernel.toKernel`); the three ways to write a kernel
+are described in `Kernel/IR.lean`.
 
-The lemma files: `TensorLemmas` (the laws of the launches, race freedom, the state of a work-group step by step,
-proved in `Internal/GroupState`), `StoreKernelLemmas`, `StoreKernel/RunLemmas`, `ElemKernelLemmas`,
-`InPlaceLemmas`, `StoresLemmas`, `BuffersLemmas`, `SharedLemmas` (the stores of a step, one by one).
+## The launches
+
+Every launch takes its proofs (independence, and for an update in place that it may store into the buffer it
+reads) as arguments, erased at run time; a launch checks nothing.
+
+On a `Kernel` (`Run/Launch.lean`):
+
+| launch | output | field of `KernelOps` |
+|---|---|---|
+| `Kernel.run` | the output `0`, from the tensor `init` | `launch` |
+| `Kernel.runNew` | the output `0`, fresh: logically from zeros | `launchNew`, `covered = false` |
+| `Kernel.runNewCovered` | the same, with the proof that every position is stored | `launchNew`, `covered = true` |
+| `Kernel.runInPlace` | the output `0` is the storage of an input buffer of reals | `launch` |
+| `Kernel.runInPlaceArr` | the output `0` is the storage of an input buffer of small arrays | `launch` |
+| `Kernel.runAll` | every output, each from its tensor | `launch` |
+| `Kernel.runAllNew` | every output, fresh | `launchNew`, `covered = false` |
+| `Kernel.runAllInPlace` | every output, each stored as its `OutDecl` says | `launch` |
+
+On a `StoreKernel` (`Run/StoreKernel/Run.lean`): `StoreKernel.run`, `runNew`, `runInPlace`, `runInPlaceArr`, the
+launches of the same names of its kernel, over a `Grid`.
+
+On an `ElemKernel` (`Run/ElemKernel.lean`), which needs no proof of independence:
+
+| launch | result |
+|---|---|
+| `ElemKernel.runFlat` | the flat storage of the output (its compiled body is `ElemKernel.runFlatNew`) |
+| `ElemKernel.run` | a tensor of reals over an index type `J` |
+| `ElemKernel.runArr` | a tensor of small arrays over an index type `J` |
+| `ElemKernel.runInPlace` | the input buffer of reals that is the output |
+
+Two names are irregular. `ElemKernel.run` returns a tensor over an index type `J`, while `Kernel.run` and
+`StoreKernel.run` return flat tensors. `Arr` in `Kernel.runInPlaceArr` and `StoreKernel.runInPlaceArr` means that
+the buffer updated is a buffer of small arrays; in `ElemKernel.runArr` it means that the elements of the output
+are small arrays.
+
+The launches of a per-element kernel and of a store kernel take an optional kernel object built once
+(`(K := scalS.built)`): see `Kernel.built` (`Run/Launch.lean`).
+
+## The files
+
+* `Buffers`: the inputs of a launch, NumLean tensors as buffers (`AnyBuf`, `Ins`, `Ins.views`).
+* `Stores`: lists of stores, their sequential meaning and their independence (`Stores.run`,
+  `Stores.Independent`).
+* `Independent`: the propositions a launch demands: `Kernel.IndependentAll`, `Kernel.Independent`,
+  `Kernel.Covers`, and for an update in place `Kernel.InPlaceAt`, `Kernel.InPlace`, `Kernel.InPlaceW`.
+* `InPlace`: the in-place propositions proved step by step (`Stmt.StepInPlace`, `Prog.InPlaceSteps`).
+* `Launch`: the reference, the class `KernelOps`, the launches of a `Kernel`, `Kernel.built`.
+* `StoreKernel`: store kernels `StoreKernel out P`, their specification and their kernel; `StoreKernel/Run`:
+  their launches.
+* `ElemKernel`: the launches of a per-element kernel.
+* `Layout`: NumLean's layouts as the integers of a launch (offsets, strides, normalised axes of one or two
+  layouts) and the row-major tests (`Layout.plain`, `Layout.isRowMajor`); the operations of `Ops/`, `Host/` and
+  `Complex/` read their layouts through it.
+* `Cached`: the kernel objects of a family of kernels, built once in a table.
+* `Semantics`: the reference at run time (`runSemantics`): a stop of the program, or an opt-in.
+
+The lemma files: `LaunchLemmas` (the laws of the launches), `IndependentLemmas` (race-freedom, independence, the
+state of a work-group step by step, proved in `Internal/GroupState`), `InPlaceLemmas`, `StoreKernelLemmas`,
+`StoreKernel/RunLemmas`, `ElemKernelLemmas`, `LayoutLemmas`, `StoresLemmas`, `BuffersLemmas`, `SharedLemmas` (the
+stores of a step, one by one).
 -/

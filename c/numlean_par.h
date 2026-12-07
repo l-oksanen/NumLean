@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* NumLean's fork-join pool for the compiled host kernels (`c/numlean_par.c`).
 
    numlean_par_for(n, body, ctx, team) runs body(ctx, lo, hi) over the groups [0, n) of a launch, each group exactly

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.ReduceLemmas
@@ -8,22 +12,24 @@ public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
 public import NumLean.Kernel.Ops.Reduce
 public import NumLean.Kernel.Run.BuffersLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorSum` and `tensorDot` through NumLean's layouts of any rank: the proofs
+# The sum and the dot product: the proofs
 
-The reference forms and the proofs of the theorems of `Ops/ReduceLemmas.lean`, in the namespace `Ops.Internal`.
+The proofs of the theorems of `Ops/ReduceLemmas.lean`, in the namespace `Ops.Internal`, and the forms `…Ref` they
+go through. A form `…Ref` is not an operation that a structure calls: it has the tensors of zeros as extra
+arguments, so that a proof can rewrite a launch.
 
-* `sumPartialsRef G xs xmap zero`, `sumRef G xs xmap zero zero1`, `dotPartialsRef`, `dotRef`: **the reference
-  forms** of the reductions by lanes: the launches into given tensors of zeros, on the integers named by the
-  functions of the layouts, and always two launches;
+* `Ops.sumPartialsRef G xs xmap zero`, `Ops.sumRef G xs xmap zero zero1`, `Ops.dotPartialsRef`, `Ops.dotRef`:
+  **the forms `…Ref` of the reductions by lanes**: the launches into given tensors of zeros, on the integers named
+  by the functions of the layouts, and always two launches;
 * `getElem_sumPartialsRef`, `getElem_dotPartialsRef`: in every model, the entry `g` of the first launch is the
   halving tree over the lane sums of the group `g` (`Reduce.laneSumF`, `Reduce.laneDotF`); `read_pos`, `dot_posX`,
   `dot_posY`: the entries a lane reads for the row-major position `e` are those the layouts send `fromFin e` to;
   `sumRef_eq_tensorSum`, `dotRef_eq_tensorDot`: over `ℝ` they are NumLean's, for every number of groups `G > 0`;
-* `sumPartialsByLanes_eq`, `dotPartialsByLanes_eq`: the launches into fresh outputs are the reference launches for
+* `sumPartialsByLanes_eq`, `dotPartialsByLanes_eq`: the launches into fresh outputs are the launches `…Ref` for
   any tensor of zeros; `sumByLanes_one`, `dotByLanes_one`: with one group `sumByLanes` and `dotByLanes` are that one
   launch, whose value is the halving tree over the `2 ^ 8` lanes of all the entries
   (`getElem_sumPartialsRef_one`, `getElem_dotPartialsRef_one`); `sumByLanes_eq_sumRef`, `dotByLanes_eq_dotRef`:
@@ -76,7 +82,7 @@ open NumLean.Tensor NumLean.KernelLang.Ops.Lemmas
 
 variable {q : Rank} {shape : Shape q}
 
-/-! ### By lanes: the reference forms -/
+/-! ### By lanes: the forms `…Ref` -/
 
 section
 
@@ -255,7 +261,7 @@ theorem sumPartialsByLanes_eq (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout sh
     exact List.mem_flatMap.mpr ⟨g.val, List.mem_range.mpr g.isLt, List.mem_map.mpr ⟨0, by simp, rfl⟩⟩
   rw [h1]
   unfold sumPartialsByLanes sumPartialsByLanesWith
-  exact runNew_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, layoutList_ints1]; rfl) _ _ _ _ _
+  exact runNew_congrD _ (by rw [KernelLang.Lemmas.ofList_eq, Layout.Lemmas.ints1List_ints1]; rfl) _ _ _ _ _
 
 /-- **The partial dot products do not depend on the tensor they are stored into**: `dotPartialsRef` is the launch
 into a fresh output. -/

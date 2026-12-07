@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Prog
@@ -31,7 +35,7 @@ to. -/
 
 /-- The signature of the body as the signature of the one step: the parameters behind the local index, the
 buffers as they are, the buffers to store to behind the output. -/
-def ElemKernel.stepMap (k : ElemKernel out) : Subst k.sig (wsig k.ksig [] 0) [] where
+def ElemKernel.stepMap (k : ElemKernel out) : Subst k.sig (stepSig k.ksig [] 0) [] where
   param v := .param (.there v)
   buf b := b
   out o := .there o
@@ -42,12 +46,14 @@ with the output (`k.toKernel.sig.params` is `k.sig.params`). -/
 @[reducible] def ElemKernel.toKernel (k : ElemKernel out) : Kernel where
   sig := k.ksig
   shared := []
-  ssize := []
-  laxes := []
+  sharedSizes := []
+  groupAxes := []
   body := .step (k.body.toStore k.stepMap .here)
 
 /-- The number of scalars an element of the type takes in the flat storage of an output: `1` for a real, the
-number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). -/
+number of components for a small array of reals, and `0` for a type that has no tensors yet (integers). On reals
+and small arrays of reals it is `Ty.width` (`IR/Ty.lean`), the number of scalars in any buffer. It is not the
+width of the machine integers of a launch (`IntW`, `Kernel/Machine/Int.lean`). -/
 def Ty.outWidth : Ty → Nat
   | .real => 1
   | .arr s => s.numel

@@ -1,27 +1,30 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.Ops.AxpyLemmas
+public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
-public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ring.TensorRingOps
 public import NumLean.Kernel.Ring.RoundingLemmas
 public import NumLean.Rounding.ScalarInstances
 public import NumLean.Scalar.Real
 
 /-!
-# `TensorRingOps` from the kernels: the laws
+# `TensorRingOps` from the kernels, for a device: the laws
 
-The theorems about `tensorRingOpsOfKernels` (`Ring/TensorRingOps.lean`), in the namespace `KernelLang.Lemmas`.
+The theorems about `tensorRingOpsByLanes` (`Ring/TensorRingOps.lean`), in the namespace `KernelLang.Lemmas`.
 
 * `reduceGroups_pos`: the number of groups of the reductions is positive.
 
 ## Exact models
 
-* `tensorRingOpsOfKernels_real_eq`: **over `ℝ` the structure is equal to every `TensorRingOps Rs ℝ` that
-  satisfies `LawfulTensorRingOps`**, for either width of the tiles (field by field, from the theorems
+* `tensorRingOpsByLanes_real_eq`: **over `ℝ` the structure is equal to every `TensorRingOps Rs ℝ` that
+  satisfies `LawfulTensorRingOps`**, for every device tuning (field by field, from the theorems
   `…_eq_tensor…` of `NumLean/Kernel/Ops/*Lemmas.lean`, which are stated over `ℝ`);
 * `lawfulTensorRingOps_real`: hence it satisfies `LawfulTensorRingOps` there.
 
@@ -30,21 +33,17 @@ On floats the kernels fuse and reorder, and `LawfulTensorRingOps` does not hold.
 ## Rounding
 
 * `lawfulRoundingTensorRingOps`: **`LawfulRoundingTensorRingOps Rs R` for the structure**, every field as the
-  class states it, for either width of the tiles and every `KernelOps` (the interpreter, a backend), for a real
-  scalar with `LawfulRoundingROps R` and `AddZeroExact R` (`NumLean/Rounding/Scalar.lean`; it holds for IEEE
-  floats, `AddZeroExact.of_ieeeBinary`, and for exact models, `AddZeroExact.of_unitRoundoff_eq_zero`).
+  class states it, for every device tuning and every `KernelOps` (the interpreter, a backend), for a real scalar
+  with `LawfulRoundingROps R` and `AddZeroExact R`.
 
 Every field is the bound of the operation the method is (`Ring/RoundingLemmas.lean`, namespace `Ops.Lemmas`):
 `sumByLanes_error_le`, `dotByLanes_error_le` (with `reduceGroups_pos`), `scal_error_le`, `mul_error_le`,
-`axpy_error_le`, `axpySelf_error_le`, `gerByEntry_error_le`, `gemvByLanes_error_le`, `gemm_error_le`,
-`gemvNewByLanes_error_le`, `gemmNew_error_le`.
+`axpy_error_le`, `axpySelf_error_le`, `gerByEntry_error_le`, `gemvByLanes_error_le`, `gemmByBlocks_error_le`,
+`gemvNewByLanes_error_le`, `gemmNewByBlocks_error_le`.
 
-The hypothesis `AddZeroExact R` (a finite sum with an operand of value `0` has the value of the other operand) is
-needed by four fields, `tensorSum`, `tensorDot`, `tensorGemv`, `tensorGemvNew`: their kernels add `2 ^ 8` lane sums
-per group by a halving tree whatever the number of entries, so with few entries a value goes through more
-additions than the `N - 1` the bounds of the class count; the additions beyond are additions of a zero. In
-`LawfulRoundingROps` only `0 + a` with the literal `0` is exact. The other seven fields need `LawfulRoundingROps`
-only.
+The hypothesis `AddZeroExact R` is needed by four fields, `tensorSum`, `tensorDot`, `tensorGemv`,
+`tensorGemvNew`; why, and which scalars satisfy it, is in `Ring/RoundingLemmas.lean`. The other seven fields need
+`LawfulRoundingROps` only.
 -/
 
 @[expose] public section
@@ -65,10 +64,10 @@ section Real
 variable {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps ℝ Rt] [HasDefaultFlatRepr ℝ Rs]
   [ArrayType Rs ℝ] [KernelOps ℝ]
 
-/-- **Over `ℝ` the structure of the kernels is every lawful `TensorRingOps`**, for either width of the tiles:
+/-- **Over `ℝ` the structure of the kernels is every lawful `TensorRingOps`**, for every device tuning:
 equal to it, field by field (the methods of the kernels compute what the `Vector` specifications say). -/
-theorem tensorRingOpsOfKernels_real_eq (tune : DeviceTune := {}) [inst : TensorRingOps Rs ℝ]
-    [LawfulTensorRingOps Rs ℝ] : (tensorRingOpsOfKernels tune : TensorRingOps Rs ℝ) = inst := by
+theorem tensorRingOpsByLanes_real_eq (tune : DeviceTune := {}) [inst : TensorRingOps Rs ℝ]
+    [LawfulTensorRingOps Rs ℝ] : (tensorRingOpsByLanes tune : TensorRingOps Rs ℝ) = inst := by
   have hstar : ∀ x : ℝ, star x = x := fun _ => rfl
   refine TensorRingOps.Lemmas.ext _ _ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
   · funext r n shape xs xmap; exact sumByLanes_eq_tensorSum _ (reduceGroups_pos _ _) xs xmap
@@ -82,32 +81,32 @@ theorem tensorRingOpsOfKernels_real_eq (tune : DeviceTune := {}) [inst : TensorR
   · funext an xn yn rr rc rows cols alpha x xmap y ymap A amap hamap
     exact gerByEntry_eq_tensorGer alpha x xmap y ymap A amap hamap
   · funext an bn cn rb ri rj rk bs is js ks conjA conjB alpha beta A amap B bmap C cmap hcmap
-    exact (gemm_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap tune).trans
+    exact (gemmByBlocks_eq_tensorGemm alpha beta A amap B bmap C cmap hcmap tune).trans
       (TensorRingOps.tensorGemm_conj_eq hstar conjA conjB alpha beta A amap B bmap C cmap hcmap).symm
   · funext an xn ra rc rows cols conjA alpha A amap x xmap
     exact gemvNewByLanes_eq_tensorGemvNew conjA alpha A amap x xmap tune
   · funext an bn rb ri rj rk bs is js ks conjA conjB alpha A amap B bmap
-    exact (gemmNew_eq_tensorGemmNew alpha A amap B bmap tune).trans
+    exact (gemmNewByBlocks_eq_tensorGemmNew alpha A amap B bmap tune).trans
       (TensorRingOps.tensorGemmNew_conj_eq hstar conjA conjB alpha A amap B bmap).symm
 
-/-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, for either width of the tiles, on
+/-- **Over `ℝ` the structure of the kernels satisfies `LawfulTensorRingOps`**, for every device tuning, on
 every storage that has a lawful `TensorRingOps` (it is that structure). -/
 theorem lawfulTensorRingOps_real (tune : DeviceTune := {}) [TensorRingOps Rs ℝ] [LawfulTensorRingOps Rs ℝ] :
-    @LawfulTensorRingOps Rs ℝ _ _ _ _ (tensorRingOpsOfKernels tune) := by
-  rw [tensorRingOpsOfKernels_real_eq tune]
+    @LawfulTensorRingOps Rs ℝ _ _ _ _ (tensorRingOpsByLanes tune) := by
+  rw [tensorRingOpsByLanes_real_eq tune]
   infer_instance
 
 end Real
 
 /-- **The rounding laws of the tensor algebra by kernels**: `LawfulRoundingTensorRingOps Rs R` for the structure
-`tensorRingOpsOfKernels tune`, every field as the class states it, for either width of the tiles and every
+`tensorRingOpsByLanes tune`, every field as the class states it, for every device tuning and every
 `KernelOps` (the interpreter, a backend), for a real scalar with `LawfulRoundingROps` where adding a zero is exact
 (`AddZeroExact.of_ieeeBinary` for `Float32` and `Float64`). -/
 theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type}
     [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] [ToReal R]
     [LawfulRoundingROps R] (tune : DeviceTune := {}) (h0 : AddZeroExact R) :
-    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsOfKernels tune) :=
-  letI : TensorRingOps Rs R := tensorRingOpsOfKernels tune
+    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsByLanes tune) :=
+  letI : TensorRingOps Rs R := tensorRingOpsByLanes tune
   { tensorSum_error_le := fun xs xmap => sumByLanes_error_le h0 _ (reduceGroups_pos _ _) xs xmap
     tensorDot_error_le := fun xs xmap ys ymap => dotByLanes_error_le h0 _ (reduceGroups_pos _ _) xs xmap ys ymap
     tensorScal_error_le := scal_error_le
@@ -118,8 +117,8 @@ theorem lawfulRoundingTensorRingOps {R Rs : Type} [ROps R] {Rt : {r : Rank} → 
     tensorGemv_error_le := fun _ alpha beta A amap x xmap y ymap hy =>
       gemvByLanes_error_le h0 alpha beta A amap x xmap y ymap hy tune
     tensorGemm_error_le := fun _ _ alpha beta A amap B bmap C cmap hcmap =>
-      gemm_error_le alpha beta A amap B bmap C cmap hcmap tune
+      gemmByBlocks_error_le alpha beta A amap B bmap C cmap hcmap tune
     tensorGemvNew_error_le := fun _ alpha A amap x xmap => gemvNewByLanes_error_le h0 alpha A amap x xmap tune
-    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap tune }
+    tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNewByBlocks_error_le alpha A amap B bmap tune }
 
 end NumLean.KernelLang.Lemmas

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Prog
@@ -158,31 +162,31 @@ variable {shared : List Ty}
 /-- **The synchronised statements on the machine**, for the group `g` of a grid of `gdims` groups: `Prog.eval`
 in which the code of a step is `Stmt.evalW` and `Stmt.writesW`, an initialiser `Expr.evalW`, the bounds of a loop
 of the group `Expr.evalW` and its counter a machine integer. -/
-@[nospecialize] def Prog.evalW (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+@[nospecialize] def Prog.evalW (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ →
-      GroupState R shared S.outs lsize Γ
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ →
+      GroupState R shared S.outs groupSize Γ
   | _, _, .skip, _, st => st
-  | _, _, .seq a b, δ, st => b.evalW lsize gdims params bufs g δ (a.evalW lsize gdims params bufs g δ st)
+  | _, _, .seq a b, δ, st => b.evalW groupSize gdims params bufs g δ (a.evalW groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    let ws := Vector.ofFn fun lid : Fin lsize => s.writesW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-    { sh := ((List.finRange lsize).foldl (fun sh lid => Write.applyShared sh ws[lid]) st.sh).freeze
-      pv := Vector.ofFn fun lid : Fin lsize => s.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]
-      out := st.out ++ (List.finRange lsize).flatMap fun lid => Write.toOuts ws[lid] }
+    let ws := Vector.ofFn fun lid : Fin groupSize => s.writesW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+    { sh := ((List.finRange groupSize).foldl (fun sh lid => Write.applyShared sh ws[lid]) st.sh).freeze
+      pv := Vector.ofFn fun lid : Fin groupSize => s.evalW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]
+      out := st.out ++ (List.finRange groupSize).flatMap fun lid => Write.toOuts ws[lid] }
   | _, _, .letMut e rest, δ, st =>
-    let pv := Vector.ofFn fun lid : Fin lsize =>
-      (e.evalW nrm (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid])
-    let st' := rest.evalW lsize gdims params bufs g δ { st with pv := pv }
+    let pv := Vector.ofFn fun lid : Fin groupSize =>
+      (e.evalW nrm (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid])
+    let st' := rest.evalW groupSize gdims params bufs g δ { st with pv := pv }
     { st' with pv := st'.pv.map (·.2) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.evalW nrm (uctx gdims params bufs g δ) ()
-    let h : Int := hi.evalW nrm (uctx gdims params bufs g δ) ()
-    forLoop l (h - l).toNat (fun i st => body.evalW lsize gdims params bufs g (nrm i, δ) st) st
+    let l : Int := lo.evalW nrm (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.evalW nrm (uniformCtx gdims params bufs g δ) ()
+    forLoop l (h - l).toNat (fun i st => body.evalW groupSize gdims params bufs g (nrm i, δ) st) st
 
 /-- **The stores of the group `g`** of a grid of `gdims` groups to the outputs, on the machine. -/
 @[nospecialize] def Kernel.evalGroupW (k : Kernel) (params : Env R k.sig.params) (bufs : Bufs R k.sig.bufs)
     (gdims : List Nat) (g : Nat) : List (Write R k.sig.outs) :=
-  (k.body.evalW nrm k.lsize gdims params bufs g () k.initState).out
+  (k.body.evalW nrm k.groupSize gdims params bufs g () k.initState).out
 
 /-- The stores of a launch over a grid of `gdims` groups on the machine, in the sequential order: by group
 (row-major), then as `evalGroupW`. -/

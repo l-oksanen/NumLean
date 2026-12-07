@@ -1,9 +1,13 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.KFunLemmas
 public import NumLean.Kernel.Lib.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.Gemm
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The tiled matrix product computes the fold over `k`, in every model
@@ -93,7 +97,7 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
                 idx := ((row ts gyn gxn g lid.val * J + col ts gxn g lid.val : Nat) : Int),
                 val := entry A B J K (row ts gyn gxn g lid.val) (col ts gxn g lid.val) K } : Write R [.real])]
           else [] := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemmTiled, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   -- the size of the group and the number of axes, as numbers
@@ -108,7 +112,7 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
     · intro lid h
       refine ⟨0, ?_, fun _ _ => ?_⟩
       · rw [pv_eval_step _ _ _ _ _ _ _ _ lid h]
-        simp [Stmt.eval, Expr.eval, Env.set, Env.get, IBin.eval, wctx, Env.append, col, row, gx, gy, tx, ty, wtx, wty,
+        simp [Stmt.eval, Expr.eval, Env.set, Env.get, IBin.eval, stepCtx, Env.append, col, row, gx, gy, tx, ty, wtx, wty,
           litNatVal, axisIndex, axisStride, axisEnv, axisEnvFrom, axesSize]
       · simp [entry]
   clear hst0
@@ -150,15 +154,15 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
         simp only [Stmt.writes, Stmt.eval, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
           or_false] at hw
         rcases hw with rfl | rfl
-        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get] at hy
+        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get] at hy
           obtain ⟨hlp, hy⟩ := hy
           subst hlp
           obtain ⟨acc, he, _⟩ := hpv lid.val hp
           rw [← hy]
           simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append]
-        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get] at hy
+        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get] at hy
       · refine ⟨_, List.mem_flatMap.mpr ⟨⟨p, hp⟩, List.mem_finRange _, List.mem_cons_self ..⟩, ?_⟩
-        simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get]
+        simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get]
     have h1Bs : ∀ (p : Nat) (hp : p < ts * ts),
         (Bufs.get (Var.there .here : Var [Ty.real, Ty.real] .real) st1.sh).get p
           = bif decide ((t : Int) * (ts : Int) + ((ty ts p : Nat) : Int) < (K : Int))
@@ -174,8 +178,8 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
         simp only [Stmt.writes, Stmt.eval, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
           or_false] at hw
         rcases hw with rfl | rfl
-        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get] at hy
-        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get] at hy
+        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get] at hy
+        · simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get] at hy
           obtain ⟨hlp, hy⟩ := hy
           subst hlp
           obtain ⟨acc, he, _⟩ := hpv lid.val hp
@@ -183,7 +187,7 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
           simp [he, Expr.loadN, Expr.eval, Env.get, Env.append, Cmp.evalInt, IBin.eval, Bufs.get, Bufs.append]
       · refine ⟨_, List.mem_flatMap.mpr ⟨⟨p, hp⟩, List.mem_finRange _,
           List.mem_cons_of_mem _ (List.mem_cons_self ..)⟩, ?_⟩
-        simp [Write.at?, Var.split, Var.castTo?, Expr.eval, wctx, Env.get]
+        simp [Write.at?, Var.split, Var.castTo?, Expr.eval, stepCtx, Env.get]
     refine ⟨?_, ?_, ?_, ?_⟩
     · exact (out_eval_of_noOut _ _ _ _ _ _ (by simp [Prog.noOut, Stmt.storesTo]) _ _).trans h1o
     · rw [size_sh_eval]; exact h1A
@@ -212,7 +216,7 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
       · intro k ρ hk hP
         obtain ⟨a, rfl, hfa⟩ := hP
         subst hF
-        simp only [Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Env.get, Env.set, IBin.eval, Cmp.evalInt, wctx,
+        simp only [Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, Env.get, Env.set, IBin.eval, Cmp.evalInt, stepCtx,
           Env.append, Expr.loadN, Expr.eval, Bufs.get, Bufs.append]
         have hk' : k < ts := by simpa using hk
         simp only [Int.zero_add]
@@ -263,7 +267,7 @@ theorem Gemm.Internal.evalGroup_eq (ts I J K gyn gxn : Nat) (A B : BufView R .re
   obtain ⟨acc, he, hacc⟩ := hLpv lid.val lid.isLt
   have he' : stL.pv[lid] = _ := he
   rw [he']
-  simp [Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, Write.toOuts, wctx, Env.append]
+  simp [Stmt.writes, Expr.eval, Env.get, Cmp.evalInt, IBin.eval, Write.toOuts, stepCtx, Env.append]
   by_cases hc : row ts gyn gxn g lid.val < I ∧ col ts gxn g lid.val < J
   · simp only [hc.1, hc.2, and_self, ↓reduceIte]
     have hts : 0 < ts := Nat.pos_of_ne_zero (fun e => by have := lid.isLt; subst e; simp at this)
@@ -301,7 +305,7 @@ theorem Gemm.Internal.stepsSafe (ts I J K gyn gxn : Nat) (A B : BufView R .real)
     simp [Stmt.writes, Var.idx]
   · intro δ sh ρ ρ' lid lid' k hk hk'
     rw [sharedKeysAll_eq] at hk hk'
-    simp [Stmt.writes, Var.idx, Expr.eval, wctx, Env.get] at hk hk'
+    simp [Stmt.writes, Var.idx, Expr.eval, stepCtx, Env.get] at hk hk'
     rcases hk with rfl | rfl <;> rcases hk' with hk' | hk' <;>
       simp only [Prod.mk.injEq, true_and, Nat.zero_ne_one, Nat.one_ne_zero, false_and] at hk' <;>
       exact Fin.ext (by exact_mod_cast hk')

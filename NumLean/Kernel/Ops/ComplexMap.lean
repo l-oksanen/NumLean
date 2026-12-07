@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.ComplexMapLemmas
@@ -5,7 +9,7 @@ public import NumLean.Kernel.Ops.Map
 public import NumLean.Kernel.Complex.Repr
 
 /-!
-# Element-wise maps of complex tensors by the kernel of their tree
+# Element-wise maps of complex tensors: `cmap`, `czip`, `gatherRealMap`
 
 The complex counterparts of `Ops.map`, `Ops.zip` (`Ops/Map.lean`), on tensors of a complex scalar `K` over its real
 scalar `R` (`[RCOps R K]`), through the correspondence of `Complex/Repr.lean`: the tensor is handed to the kernel as
@@ -16,7 +20,7 @@ storage read as complex scalars again (`Cx.ofFlatPairs`).
   place of `ComplexMapExpr.cmapN k` (`Lib/ComplexMap.lean`) over the normalised axes of the layout;
 * `czip k rparams cparams xs xmap hx ys ymap`: **`xs[xmap t] := k(xs[xmap t], ys[ymap t])`**: one launch in place
   over the normalised axes of the two layouts;
-* `rgmap k rparams cparams xs xmap`: **the real tree `k` at the entries of a layout, into a fresh real tensor**:
+* `gatherRealMap k rparams cparams xs xmap`: **the real tree `k` at the entries of a layout, into a fresh real tensor**:
   `out[t] := k(xs[xmap t])` for the `t` of the shape in the order of `IndexType.fromFin`: one launch of
   `RealMapExpr.rgmapN k`. What a backend reduces (`tensorMapSum`, `tensorMapMax` of `ComplexTensorKernelOps`);
 * `cmapFlat`, `czipFlat`: the launches on the flat storages.
@@ -27,9 +31,11 @@ exactly `Vector.tensorMap f` (`Vector.tensorZip f`), the laws of `LawfulComplexT
 (`Ops.Lemmas.toVector_cmap`, `toVector_czip`, `Ops/ComplexMapLemmas.lean`, proved in
 `Ops/Internal/ComplexMap.lean`).
 
-No theorem is kept here: the proofs the launches take are `ComplexMapExpr.Lemmas.cmapN_independent`,
-`cmapN_inPlace`, `RealMapExpr.Lemmas.rgmapN_independent` (`Lib/ComplexMapLemmas.lean`), `Layout.Lemmas.posN_ints0_inj`
-and `Ops.Lemmas.zip_posX_inj`.
+There are no theorems here.
+
+Compiled counterpart: `Host.cmapRunFn₁`, `Host.czipRunFn₂` for `cmap`, `czip` (`Host/Ops/ComplexMap.lean`), joined
+by `Host.Lemmas.toVector_cmapRunFn₁`, `toVector_czipRunFn₂` (the law that `Ops.Lemmas.toVector_cmap`,
+`toVector_czip` state). `gatherRealMap` has none: a device backend runs it.
 -/
 
 @[expose] public section
@@ -67,7 +73,7 @@ launch of `ComplexMapExpr.cmapN k` over the normalised axes of the two layouts. 
     Tensor R (Fin (n * 2)) :=
   let ax := Layout.axes2 xmap ymap
   let l := (Layout.offZ xmap :: Axes.strides ax 0) ++ (Layout.offZ ymap :: Axes.strides ax 1)
-  let g := axpyGrid xmap ymap
+  let g := Layout.grid2 xmap ymap
   (k.cmapN g.dims.length).runInPlace (k.layoutParams _ (fun j => l.getD j 0) rparams cparams)
     (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) g .here
     (ComplexMapExpr.Lemmas.cmapN_independent k _ _ rparams cparams _ _ (n * 2) (Lemmas.zip_posX_inj xmap ymap hx))
@@ -108,7 +114,7 @@ unchanged: the storage read as its parts, one launch in place, read as complex s
 
 /-- **The real tree `k` at the entries of a complex tensor through a layout, into a fresh real tensor**:
 `out[t] := k(xs[xmap t])`, `t` in the order of `IndexType.fromFin`. -/
-@[inline] def rgmap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+@[inline] def gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : R^[shape.numel] :=
   rgmapFlat k rparams cparams (Cx.flatPairs xs) xmap
 

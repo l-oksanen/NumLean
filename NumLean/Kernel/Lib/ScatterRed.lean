@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Axes
@@ -23,14 +27,15 @@ layout of the source over the same `p` axes:
 It is the scatter-add `TensorScatterAddOps` through layouts whose destination repeats along one axis (the axes
 along which the destination layout has the stride `0`, merged into one): the `p` axes along which the destination
 moves are the launch, the axis along which it does not is the loop, and every destination receives its
-contributions in the order of the indices (`Ops/ScatterAdd.lean`). With `T = 1` and `sred = 0` it is the
+contributions in the order of the indices (`Kernel/Ops/ScatterAdd.lean`). With `T = 1` and `sred = 0` it is the
 scatter-add through an injective destination layout.
 
 The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are in `Lib/ScatterRedLemmas.lean`,
 proved in `Lib/Internal/ScatterRed.lean`.
 
-`scatterRedN.built p` is the kernel of `scatterRedN p` as one object, the same at every call: the kernels of the
-ranks `0, …, 8` are built once, in a table (`Run/Cached.lean`). Proof obligation kept here:
+`scatterRedN.built p` is the kernel of `scatterRedN p` (`StoreKernel.toKernel`), the same object at every launch
+for `p ≤ 8` (a table, `Kernel/Run/Cached.lean`). `Ops.scatterAdd` (`Kernel/Ops/ScatterAdd.lean`) launches it, and
+`Host.Ops.scatterRedWith` (`Kernel/Host/ScatterAdd.lean`) is the compiled launch. Proof obligation kept here:
 `scatterRedN.Lemmas.built_eq_cached` (the `@[csimp]` equation of the table).
 -/
 

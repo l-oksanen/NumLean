@@ -1,6 +1,10 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 
 /-!
 # Vectors and matrices: the terms the kernel notation is made of

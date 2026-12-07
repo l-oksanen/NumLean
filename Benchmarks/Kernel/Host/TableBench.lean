@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -13,7 +17,7 @@ public import Benchmarks.Kernel.Host.TableLayouts
 
 Not a test: `lake exe hostTableBench [REPS] [key=value ...]` builds and runs it, and
 `Benchmarks/Kernel/Host/table.sh` runs it with OpenBLAS (`TableOpenBLAS.c`) and writes the tables of
-`ai/notes/kernel_host_benchmarks.md`. One thread.
+`docs/performance/host.md`. One thread.
 
 **What is measured.** The time of one call of every method of `TensorRingOps`, for `Float32` on `Buffer Float32`
 and `Float64` on `Buffer Float64`, by three implementations:

@@ -1,6 +1,10 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.DeviceTune
+public import NumLean.Kernel.Ops.DeviceTune
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
@@ -8,17 +12,20 @@ public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Reduce
 
 /-!
-# `tensorGemvNew` and `tensorGemv` through NumLean's layouts of any rank
+# The matrix-vector product: `gemvNewByLanes`, `gemvByLanes`, `gemvNewByChunks`, `gemvByChunks`
 
 The fresh product `alpha * A x`, row-major over `rows`, of a matrix given by a layout over `rows x cols` and a
-vector given by a layout over `cols`, the two groups of axes shapes of **any rank** (`tensorGemvNew`), and
-`y := alpha A x + beta y` through a layout of `y` (`tensorGemv`, without the conjugation flag). Two strategies,
-which add in different orders (both have the rounding bounds of the class, `Ring/RoundingLemmas.lean`):
+vector given by a layout over `cols`, the two groups of axes shapes of any rank (`tensorGemvNew`), and
+`y := alpha A x + beta y` through a layout of `y` (`tensorGemv`, without the conjugation flag). There is no plain
+form: **two strategies, which add in different orders** (equal over `ℝ`; both have the rounding bounds of the
+class, `Ring/RoundingLemmas.lean`):
 
 | operation | strategy | who runs it |
 |---|---|---|
-| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsOfKernels`) |
-| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOpsModel`, compiled in `Host/Ops/Gemv.lean`) |
+| `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsByLanes`) |
+| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host specification (`Host.tensorRingOpsSpec`) |
+
+The strides of a matrix that the launch by chunks reads:
 
 ```
    row-major        ar = K, ac = 1     the rows are consecutive: vector loads
@@ -39,6 +46,10 @@ launches for a matrix are the rows by chunks, bit for bit in every model.
 
 Proof obligation kept here: `Lemmas.gemvList_ints` (the list of the integers of the two layouts has the entries
 `gemvInts`). The launch of `gemvSetMat` is independent by `Layout.Lemmas.vec_inj` (`Run/LayoutLemmas.lean`).
+
+Compiled counterpart: `Host.Ops.gemvNewByChunks`, `Host.Ops.gemvByChunks` (`Host/Ops/Gemv.lean`), joined by
+`Host.Ops.Lemmas.gemvNewByChunks_eq`, `gemvByChunks_eq`. The products by lanes have none: a device backend runs
+them.
 -/
 
 @[expose] public section
@@ -62,13 +73,13 @@ def gemvInts {an xn : Nat} (amap : Layout (.prod rows cols) h(an)) (xmap : Layou
 /-- The list of the integers of the two layouts has the entries `gemvInts`. (Proof obligation of the launch of
 `gemvNewByLanes`.) -/
 theorem Lemmas.gemvList_ints {an xn : Nat} (amap : Layout (.prod rows cols) h(an)) (xmap : Layout cols h(xn)) :
-    (fun j => (layoutList ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap) (Axes.strides (Layout.axes1 amap) 0) ++
-        layoutList ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)).getD j 0)
+    (fun j => (Layout.ints1List ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap) (Axes.strides (Layout.axes1 amap) 0) ++
+        Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)).getD j 0)
       = gemvInts amap xmap := by
   funext j
-  have hlen : (layoutList ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap)
+  have hlen : (Layout.ints1List ((Layout.axes1 amap).map (·.1)) (Layout.offZ amap)
       (Axes.strides (Layout.axes1 amap) 0)).length = 3 * (Layout.dims1 amap).length + 1 := by
-    simp [layoutList, Axes.strides, Layout.dims1]
+    simp [Layout.ints1List, Axes.strides, Layout.dims1]
     omega
   unfold gemvInts
   split
@@ -82,24 +93,10 @@ theorem Lemmas.gemvList_ints {an xn : Nat} (amap : Layout (.prod rows cols) h(an
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The number of lanes of a row of `gemvNewByLanes`** (`2 ^ lg`, `tune`: the device tuning, `DeviceTune`),
-measured on the RTX 5070 Ti (70 compute units; device µs of `gemvLanesAN lg` alone, row-major):
-
-| rows x columns | `Float32` 256 / 64 / 32 lanes | `Float64` 256 / 64 / 32 lanes |
-|---|---|---|
-| `64 x 65536` | **18.2** / 51.1 / 96.1 | **30.7** / 98.3 / 141 |
-| `256 x 16384` | **11.3** / 16.3 / 26.7 | **20.3** / 28.5 / 39.0 |
-| `512 x 512` | 6.0 / **4.1** / 5.5 | 9.8 / 6.3 / **6.0** |
-| `1024 x 1024` | 7.2 / **6.0** / 6.0 | 14.2 / 9.9 / **8.0** |
-| `1024 x 4096` | 10.3 / **10.1** / 12.1 | 24.3 / 20.3 / **18.2** |
-| `2048 x 2048` | 12.2 / **10.1** / 12.0 | 30.7 / 22.3 / **20.4** |
-| `16384 x 256` | 41.0 / **16.0** / 16.2 | 125 / 39.0 / **26.7** |
-
-A row has `256` lanes when there are few rows (their groups are the parallelism), and `64` (`32` for an 8-byte
-scalar, which the device multiplies at a small fraction of the rate) from `512` rows on: then the groups are many,
-and the halving tree of `256` lanes (16 barriers) is most of the time of a short row. The rule reads the device
-tuning: `2 ^ tune.gemvLgSmall` lanes below `tune.gemvRows` rows, else `2 ^ tune.gemvLg` (the defaults `8`, `512`,
-`6`; `DeviceTune.f64`: `5`). -/
+/-- **The number of lanes of a row of `gemvNewByLanes`**, as the exponent `lg` of `2 ^ lg`, by the device tuning
+`tune` (`DeviceTune`): `tune.gemvLgSmall` below `tune.gemvRows` rows, else `tune.gemvLg`. With few rows the lanes
+of a row are the parallelism; with many rows the groups are, and the halving tree of a long group is most of the
+time of a short row (`docs/performance/device.md`). -/
 def gemvLanesD (rows : Nat) (tune : DeviceTune) : Nat :=
   if tune.gemvRows ≤ rows then tune.gemvLg else tune.gemvLgSmall
 
@@ -124,7 +121,7 @@ def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
   let axx := Layout.axes1 xmap
   let dx := axx.map (·.1)
   gemvNewByLanesWith (gemvLanesD rows.numel tune) alpha A amap x xmap da rfl dx rfl
-    (layoutList da (Layout.offZ amap) (Axes.strides axa 0) ++ layoutList dx (Layout.offZ xmap) (Axes.strides axx 0))
+    (Layout.ints1List da (Layout.offZ amap) (Axes.strides axa 0) ++ Layout.ints1List dx (Layout.offZ xmap) (Axes.strides axx 0))
     (Lemmas.gemvList_ints amap xmap)
 
 /-- **`y := alpha A x + beta y` through layouts of any rank**: what NumLean's `tensorGemv` takes. The fresh

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops.MapMax
@@ -10,9 +14,13 @@ public import NumLean.Interface.MapExpr.BasicLemmas
 # The compiled fold of the maximum of `maxEntry` and `minEntry`: the theorems
 
 * `MapExpr.Lemmas.eval_of_isVar0`, `eval_of_isNegVar0`: what the trees that the dispatch recognises compute;
-* `Host.Lemmas.mapMaxAuto_eq`: **`mapMaxAuto` is NumLean's `ArrayType.tensorMapMax f`** (the left fold of the law of
-  `tensorMapMax`), whatever the floor and the families, when the tree computes `f`;
-* the instances `instLawfulTensorKernelOpsF64`, `instLawfulTensorKernelOpsF32`: the laws of `LawfulTensorKernelOps`.
+* `Host.Lemmas.mapMaxCompiled_eq`: the compiled fold, when it runs, is `ArrayType.tensorMapMax f` for an `f` the
+  tree computes (through `Ops.mapMax` and `Ops.Lemmas.mapMax_eq_foldl`);
+* `Host.Lemmas.mapMaxAuto_eq`: **`mapMaxAuto` is NumLean's `ArrayType.tensorMapMax f`** (the left fold of the law
+  of `tensorMapMax`), whatever the floor and the families, when the tree computes `f`.
+
+The lawful instances that rest on it, `instLawfulTensorKernelOpsF64`, `instLawfulTensorKernelOpsF32`, are in
+`Host/MapAutoLemmas.lean`.
 -/
 
 @[expose] public section
@@ -55,7 +63,7 @@ theorem Lemmas.mapMaxCompiled_eq (t : MapExpr R 1 0) (F : Family (MapExpr.maxFam
     have e := StoreKernel.Lemmas.runHost_eq (R := R) (t.maxN (Layout.dims1 xmap).length) c _ (AnyBuf.ofTensor xs, ())
       (1 : Nat) (Tensor.replicate 0 : R^[1]) (MapExpr.Lemmas.maxN_independent t _ (Layout.ints1 xmap)
         (((h(m + 1) : Shape _).numel : Nat) : Int) ![] _ 1) (team := 1)
-    have e2 := Ops.Lemmas.mapMaxR_eq_foldl t ![] f ht xs xmap
+    have e2 := Ops.Lemmas.mapMax_eq_foldl t ![] f ht xs xmap
     have e3 := StoreKernel.Lemmas.runNew_eq_run (R := R) (t.maxN (Layout.dims1 xmap).length)
       (t.foldParams _ (Layout.ints1 xmap) (((h(m + 1) : Shape _).numel : Nat) : Int) ![]) (AnyBuf.ofTensor xs, ())
       (1 : Nat) 1 (MapExpr.Lemmas.maxN_independent t _ (Layout.ints1 xmap)
@@ -93,22 +101,5 @@ theorem Lemmas.mapMaxAuto_eq (FV : Family (MapExpr.maxFam (.var 0 : MapExpr R 1 
         subst hf
         exact Lemmas.getD_of_eq _ _ fun v h => Lemmas.mapMaxCompiled_eq _ FN _ (fun _ => rfl) xs xmap v h
       · rfl
-
-attribute [local instance] Internal.tensorKernelOpsF64 Internal.tensorKernelOpsF32
-
-/-- **Lawful at `Float64`**: the maps are those of the `Buffer` instance, the fold of the maximum is the fold of the
-law compiled or not (`Host.Lemmas.mapMaxAuto_eq`). -/
-instance instLawfulTensorKernelOpsF64 : LawfulTensorKernelOps (Buffer Float64) Float64 where
-  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  tensorMapMax_eq_foldl f k params hk _ _ xs xmap := Lemmas.mapMaxAuto_eq _ _ _ f k params hk xs xmap
-  tensorMapSum_eq_vector_tensorSum := by intros; rfl
-
-/-- **Lawful at `Float32`**. -/
-instance instLawfulTensorKernelOpsF32 : LawfulTensorKernelOps (Buffer Float32) Float32 where
-  toVector_tensorMap := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  toVector_tensorZip := by intros; exact Tensor.Lemmas.toVector_ofVector _
-  tensorMapMax_eq_foldl f k params hk _ _ xs xmap := Lemmas.mapMaxAuto_eq _ _ _ f k params hk xs xmap
-  tensorMapSum_eq_vector_tensorSum := by intros; rfl
 
 end NumLean.KernelLang.Host

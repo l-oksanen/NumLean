@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -18,7 +22,7 @@ on `n` complex elements, the best of `REPS` (default 40) runs of each of
 
 Each line prints the time per call in nanoseconds and the ratio to the first column (the operation). The columns
 are measured one after the other in every round, and the best of the rounds is printed. The C that the operations
-ran before (the former `c/complex64_tensor_ops.c`) is compared in `ai/notes/kernel_host_benchmarks.md`.
+ran before (the former `c/complex64_tensor_ops.c`) is compared in `docs/performance/host.md`.
 -/
 
 @[expose] public section

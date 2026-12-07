@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Scalar.ROps
@@ -35,7 +39,7 @@ a device scalar, a scalar of a user) means "the class method as it is". **No log
 the implementations (`implemented_by`) of the host's launches do (`Kernel/Host/Jit/`), and the statements about
 generic code are the same at every scalar.
 
-**What is believed** (trusted, `NumLean/TRUSTED.md`): for the two certificates NumLean makes, a value of `R` is at
+**What is believed** (trusted, `docs/TRUSTED.md`): for the two certificates NumLean makes, a value of `R` is at
 run time a float of the precision `prec` (a `double` for `f64`, a `float` for `f32`, boxed in generic code), and a
 value of `Rs` is a scalar array (`lean_sarray_cptr`) of such numbers, as `Buffer` stores them. The certificate is
 not the platform of a scalar (where its code runs, a separate question): a device scalar has a platform and no host

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Ops
@@ -7,8 +11,8 @@ public import NumLean.Kernel.Ops.ReduceDense
 /-!
 # The reductions in the order of the host, with compiled launches
 
-The operations of `Ops/Reduce.lean` with every launch replaced by the compiled launch, as `Host/Ops.lean`
-does for the operations of `Ops/`.
+The operations of `Ops/Reduce.lean` and `Ops/ReduceDense.lean` with every launch replaced by the compiled launch,
+as `Host/Ops.lean` does for the updates.
 
 `Host.ChunkCodes R` is the compiled code of the three kernels of `Lib/Reduce/Chunk.lean` at the scalar `R`
 (`Host/Codes.lean`; `Host.chunkCodes32`, `Host.chunkCodes64` in `Host/Lib.lean` are the two values).
@@ -17,9 +21,12 @@ does for the operations of `Ops/`.
 |---|---|
 | `Ops.sumByChunks` | `Host.Ops.sumByChunks C` |
 | `Ops.dotByChunks` | `Host.Ops.dotByChunks C` |
+| `Ops.sumByChunksDense` | `Host.Ops.sumByChunksDense C` |
+| `Ops.dotByChunksDense` | `Host.Ops.dotByChunksDense C` |
 
-The matrix-vector product in the order of the host (`Ops.gemvRowsByChunks`, `gemvNewByChunks`, `gemvByChunks`) is compiled in
-`Host/Ops/Gemv.lean` (`Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`), over the kernel `gemvChunkN4` of these codes.
+The matrix-vector product in the order of the host (`Ops.gemvRowsByChunks`, `gemvNewByChunks`, `gemvByChunks`) is
+compiled in `Host/Ops/Gemv.lean` (`Host.Ops.gemvRowsByChunksMat`, `gemvNewByChunks`, `gemvByChunks`), over the
+kernel `gemvChunkN4` of these codes.
 
 **The integers of a launch are computed once** (`Host.axesIntsArr`): the normalised axes of the layouts are
 computed once per call and the integers of the launch are read from an array. `Layout.ints1` and `Ops.dotInts`,
@@ -29,11 +36,11 @@ call, and a launch calls them once per integer.
 **The launches run the C with 64-bit integers** also when the integers of the launch fit 32 bits
 (`Host.Compiled.runAt`, `Verdict.to64`): from that text the C compiler makes the `16` loads of a block of
 consecutive entries vector loads; in the text with 32-bit integers the index arithmetic wraps at 32 bits, which
-hides that the entries are consecutive, and the loads stay scalar (measured: the sum of `10^5` entries of `Float32`
-in 25 us against 2.5 us).
+hides that the entries are consecutive, and the loads stay scalar, which is several times slower.
 
 Each is equal to the operation it copies, through any instance of `KernelOps R`
-(`Host.Ops.Lemmas.sumByChunks_eq`, … in `Host/Ops/ReduceLemmas.lean`), so every theorem about the operation holds for it.
+(`Host.Ops.Lemmas.sumByChunks_eq`, `sumByChunksDense_eq`, … in `Host/Ops/ReduceLemmas.lean`), so every theorem
+about the operation holds for it.
 
 There are no theorems here.
 -/

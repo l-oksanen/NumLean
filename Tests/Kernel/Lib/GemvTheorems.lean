@@ -1,11 +1,15 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
-public import Tests.Kernel.Scatter.TableTheorems
+public import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Util
 public meta import NumLean
 public meta import Tests.Kernel.Util
-public meta import Tests.Kernel.Scatter.TableTheorems
+public meta import Tests.Kernel.Relation.TableTheorems
 public import Tests.Kernel.Lib.Examples.Gemv
 public meta import Tests.Kernel.Lib.Examples.Gemv
 

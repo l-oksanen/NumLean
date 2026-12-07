@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Internal.MapSum
@@ -30,7 +34,7 @@ variable (k : MapExpr R 1 nparam) (r : Nat) (n P : Int) (f : Nat → Int) (param
 stores, at its index, the halving tree over its lanes, every lane the sum of the tree at the entries of the layout
 at its row-major positions. In every model. -/
 theorem Lemmas.sumLanesN_group (lg : Nat) (x : BufView R .real) (G g : Nat) :
-    (k.sumLanesN lg r).body.RaceFree (R := R) (k.sumLanesN lg r).lsize [G] (k.sumParams r n P f params) (x, ()) g ()
+    (k.sumLanesN lg r).body.RaceFree (R := R) (k.sumLanesN lg r).groupSize [G] (k.sumParams r n P f params) (x, ()) g ()
       (k.sumLanesN lg r).initState ∧
     (k.sumLanesN lg r).evalGroup (R := R) (k.sumParams r n P f params) (x, ()) [G] g
       = [{ τ := .real, target := .here, idx := (g : Int),

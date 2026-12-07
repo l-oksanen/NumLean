@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.GatherLemmas
@@ -8,7 +12,7 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 public import NumLean.Interface.TensorAlgebraLemmas
 
 /-!
-# `tensorGer` through NumLean's layouts of any rank: the proofs
+# The rank-one update: the proofs
 
 The proofs of the theorems of `Ops/GerLemmas.lean`, in the namespace `Ops.Internal`.
 

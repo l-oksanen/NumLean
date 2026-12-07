@@ -1,9 +1,13 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ops.Internal.Ger
 
 /-!
-# `tensorGer` through NumLean's layouts of any rank: what it computes
+# The rank-one update: what it computes
 
 The theorems about `gerGathered`, `gerByRows` and `gerByEntry` (`Ops/Ger.lean`), in the namespace `Ops.Lemmas`,
 proved in `Ops/Internal/Ger.lean`:

@@ -1,6 +1,10 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.IR.Basic
+public import NumLean.Kernel.IR.Uses
 
 /-!
 # The semantics, polymorphic in the model
@@ -42,10 +46,12 @@ namespace Env
 
 variable {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
+/-- The value of a variable in an environment. -/
 def get : {Γ : List Ty} → {τ : Ty} → Var Γ τ → Env R Γ → τ.denote R
   | _, _, .here, ρ => ρ.1
   | _, _, .there v, ρ => get v ρ.2
 
+/-- The environment with the value of a variable replaced. -/
 def set : {Γ : List Ty} → {τ : Ty} → Var Γ τ → τ.denote R → Env R Γ → Env R Γ
   | _, _, .here, x, ρ => (x, ρ.2)
   | _, _, .there v, x, ρ => (ρ.1, set v x ρ.2)
@@ -89,6 +95,7 @@ structure BufView (R : Type) {Rt : {r : Rank} → Shape r → Type} [SmallTensor
   | [] => Unit
   | τ :: Γ => BufView R τ × Bufs R Γ
 
+/-- The view of a buffer among the views of the buffers of a signature. -/
 def Bufs.get {R : Type} {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] : {Γ : List Ty} → {τ : Ty} → Var Γ τ → Bufs R Γ → BufView R τ
   | _, _, .here, ρ => ρ.1
   | _, _, .there v, ρ => Bufs.get v ρ.2
@@ -123,6 +130,7 @@ section Ops
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
 
+/-- The value of a unary real operation in the model: the operation of `ROps`. -/
 def RUn.eval : RUn → R → R
   | .neg, a => -a
   | .abs, a => ROps.abs a
@@ -132,6 +140,7 @@ def RUn.eval : RUn → R → R
   | .sin, a => ROps.sin a
   | .cos, a => ROps.cos a
 
+/-- The value of a binary real operation in the model; `min` and `max` are `ROps.min` and `ROps.max`. -/
 def RBin.eval : RBin → R → R → R
   | .add, a, b => a + b
   | .sub, a, b => a - b
@@ -140,6 +149,8 @@ def RBin.eval : RBin → R → R → R
   | .min, a, b => ROps.min a b
   | .max, a, b => ROps.max a b
 
+/-- The value of a binary integer operation on `Int`: `div` and `mod` are `Int.tdiv` and `Int.tmod` (toward zero,
+`a / 0 = 0`, `a % 0 = a`). -/
 def IBin.eval : IBin → Int → Int → Int
   | .add, a, b => a + b
   | .sub, a, b => a - b
@@ -149,12 +160,14 @@ def IBin.eval : IBin → Int → Int → Int
   | .min, a, b => if b < a then b else a
   | .max, a, b => if a < b then b else a
 
+/-- The result of a comparison of two reals in the model; `eq` and `ne` are the model's `BEq`. -/
 def Cmp.evalReal : Cmp → R → R → Bool
   | .lt, a, b => decide (a < b)
   | .le, a, b => decide (a ≤ b)
   | .eq, a, b => a == b
   | .ne, a, b => !(a == b)
 
+/-- The result of a comparison of two integers. -/
 def Cmp.evalInt : Cmp → Int → Int → Bool
   | .lt, a, b => decide (a < b)
   | .le, a, b => decide (a ≤ b)
@@ -213,6 +226,8 @@ def axisIndex (odims : List Nat) (gid r k : Nat) : Nat :=
 
 variable {S : Sig} {Γ : List Ty}
 
+/-- The value of an expression for the work item of the context `c`, with the locals `ρ`. It is total: a load or a
+component out of bounds is zero, and a call is the `spec` of its primitive. -/
 @[nospecialize] def Expr.eval (c : Ctx R S) (ρ : Env R Γ) : {τ : Ty} → Expr S Γ τ → τ.denote R
   | _, .var v => ρ.get v
   | _, .param v => c.params.get v
@@ -288,6 +303,8 @@ def Expr.constBool? {S : Sig} {Γ : List Ty} : Expr S Γ .bool → Option Bool
     | _, _ => none
   | _ => none
 
+/-- The locals after a statement that starts from the locals `ρ`. A store does not change them: the stores a
+statement issues are `Stmt.writes`. -/
 @[nospecialize] def Stmt.eval (c : Ctx R S) : {Γ : List Ty} → Stmt S Γ → Env R Γ → Env R Γ
   | _, .skip, ρ => ρ
   | _, .seq a b, ρ => b.eval c (a.eval c ρ)
@@ -326,6 +343,8 @@ none. -/
       (ρ, [])).2
   | _, .store b i e, ρ => [{ target := b, idx := i.eval c ρ, val := e.eval c ρ }]
 
+/-- The value a body returns from the locals `ρ`: its statements run in order, then the returned expression is
+evaluated. -/
 @[nospecialize] def Body.eval (c : Ctx R S) : {Γ : List Ty} → {τ : Ty} → Body S Γ τ → Env R Γ → τ.denote R
   | _, _, .ret e, ρ => e.eval c ρ
   | _, _, .letMut e rest, ρ => rest.eval c (e.eval c ρ, ρ)

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -19,7 +23,7 @@ A program that knows nothing of the kernel language: `x.dot y`, `Axpy.axpy a x y
   named): what the same user code ran before the dispatch was the instance.
 
 One line per measurement: `operation n instance loops ratio` (nanoseconds per call, the best of `REPS`
-measurements, default 5). The numbers are in `ai/notes/kernel_host_benchmarks.md`.
+measurements, default 5). The numbers are in `docs/performance/host.md`.
 -/
 
 @[expose] public section

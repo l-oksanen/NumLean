@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Algebra.Module
@@ -45,7 +49,7 @@ laws that floats break.
 **The element-wise kernels of a real scalar are in the model** (`TensorKernelOps Rs R`, a parent;
 `LawfulTensorKernelOps Rs R` a parent of `LawfulRealModelOps`). Code generic in the scalar,
 `{R Rs : Type} [RealModelOps R Rs]`, maps, zips and reduces with no binder of its own, and at the host scalars
-it reaches compiled code: the instances at `Buffer Float32` and `Buffer Float64` (`Kernel/Host/Ops/MapMax.lean`)
+it reaches compiled code: the instances at `Buffer Float32` and `Buffer Float64` (`Kernel/Host/MapAuto.lean`)
 run the kernel of the tree by the JIT (`Kernel/Host/Jit/Map.lean`), and they carry the certificate of their
 host scalar (`TensorKernelOps.hostScalar`), from which the host's `KernelOps` of generic code
 (`Kernel/Host/Jit/KernelOps.lean`) runs every kernel launch (`Tensor.ofFnK`, `ElemKernel.run`) by the JIT.
@@ -53,7 +57,7 @@ host scalar (`TensorKernelOps.hostScalar`), from which the host's `KernelOps` of
 at the scalars of `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Annotation.lean`). The instances:
 `Array K` (`Interface/Host/TensorKernel.lean`, at `ℝ`), `Buffer Float32`, `Buffer Float64`. **The complex
 kernels are not in the complex model** (`ComplexTensorKernelOps`): code that wants them takes
-`[ComplexTensorKernelOps Ks K]` as an instance argument of its own (`ai/notes/host_jit.md` says what the JIT does
+`[ComplexTensorKernelOps Ks K]` as an instance argument of its own (`docs/design/host-jit.md` says what the JIT does
 not serve yet for them).
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is

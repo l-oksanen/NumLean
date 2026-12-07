@@ -1,10 +1,14 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.ReduceLemmas
 public import NumLean.Kernel.Lib.Reduce.RealLemmas
 public import NumLean.Kernel.Lib.Reduce.Run
 public import NumLean.Kernel.Run.BuffersLemmas
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The sum on tensors: the entries of the launches

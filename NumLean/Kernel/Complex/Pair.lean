@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Eval
@@ -11,22 +15,31 @@ public import NumLean.Storage.ByteRepr
 # Complex numbers as pairs of reals
 
 The kernel language has no complex type: a complex number is the small array `real[2]` (`SmallTensor R h(2)`) of
-its real and imaginary parts, and complex arithmetic is written on the components.
+its real and imaginary parts, and complex arithmetic is written on the components. This file is the semantics of
+that arithmetic; `Complex/Expr.lean` and `Complex/Fn.lean` are the same operations as trees of the kernel language.
 
 * `Cx.mk a b`, `Cx.re p`, `Cx.im p`: the pair and its parts;
-* `Cx.add`, `Cx.sub`, `Cx.mul`, `Cx.conj`, `Cx.scale`, `Cx.muladd`, `Cx.conjIf`: **the arithmetic on pairs**, in
-  every model of the reals. Each operation is written with the real operations of NumLean's `Complex64` (and
-  `Complex32`) in the same order, so on floats it gives the same bits: a product is four multiplications, a
-  subtraction and an addition, `(a c - b d, a d + b c)`, and **nothing is fused**: `Cx.muladd acc a b` is
-  `acc + a * b` with the product rounded as a complex product and then added;
+* `Cx.add`, `Cx.sub`, `Cx.mul`, `Cx.conj`, `Cx.scale`, `Cx.muladd`, `Cx.conjIf`: the arithmetic on pairs, in
+  every model of the reals;
 * `ComplexPairArith R K`: the complex scalar `K` over the real scalar `R` computes its operations by exactly these
-  formulas (the statement that makes the correspondence honest). Instances: `Complex64` over `Float64`,
-  `Complex32` over `Float32` (by definition), `ℂ` over `ℝ`;
+  formulas. Instances: `Complex64` over `Float64`, `Complex32` over `Float32` (by definition), `ℂ` over `ℝ`;
 * `Cx.toPair z`, `Cx.ofPair p`: the correspondence between `K` and the pairs;
-* `PairByteRepr R K`: **the assumption on the encoding under which a buffer of `K` and the buffer of `R` of its
-  parts are the same bytes**: an element of `K` takes twice the bytes of an element of `R`, and reading it gives
+* `PairByteRepr R K`: the assumption on the encoding under which a buffer of `K` and the buffer of `R` of its
+  parts are the same bytes: an element of `K` takes twice the bytes of an element of `R`, and reading it gives
   the real part from the first half and the imaginary part from the second half. The instances (`Complex64` over
   `Float64`, `Complex32` over `Float32`) and the reinterpretation are in `Complex/Repr.lean`.
+
+Two rules hold for the kernels of `Kernel/Complex/` and are stated here once:
+
+* **Nothing is fused.** Each operation is written with the real operations of NumLean's `Complex64` (and
+  `Complex32`) in the same order: a product is four multiplications, a subtraction and an addition,
+  `(a c - b d, a d + b c)`, and `Cx.muladd acc a b` is `acc + a * b` with the product rounded as a complex product
+  and then added. So a kernel written with them returns the bits of the operations of the complex scalar, and the
+  rounding laws of the scalar apply to it as they are. The one exception is the matrix product of
+  `Complex/Lib/GemmFused.lean`, which says what it fuses.
+* The conjugation flags are Lean booleans. `Cx.conjIf c p` has the flag as an argument of the Lean function that
+  builds a kernel, not as a parameter of the kernel: a family such as `cgemvK conjA` is two kernels, each without a
+  test at run time.
 
 The theorems are in `Complex/PairLemmas.lean`. No theorem is kept here; the instances of `ComplexPairArith` are
 below their class.
@@ -38,7 +51,7 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- **The complex scalar `K` computes on pairs**: its zero, sum, difference, product, conjugate and its product
+/-- The complex scalar `K` computes on pairs: its zero, sum, difference, product, conjugate and its product
 with a real are given, part by part, by the formulas of `Cx.add`, …, `Cx.scale` on the parts. The equations are
 literal (not through `toReal`), so they fix the floating-point evaluation: a product is
 `(a c - b d, a d + b c)`. -/
@@ -102,7 +115,7 @@ instance : ComplexPairArith ℝ ℂ where
   re_smul r z := by show (r • z).re = r * z.re; simp
   im_smul r z := by show (r • z).im = r * z.im; simp
 
-/-- **An element of `K` is stored as its real part followed by its imaginary part**, each in the encoding of
+/-- An element of `K` is stored as its real part followed by its imaginary part, each in the encoding of
 `R`: the assumption under which a buffer of `K` and the buffer of `R` of its parts are the same bytes. -/
 class PairByteRepr (R K : Type) {n nK : Nat} [FieldOps R] [RCOps R K] [ByteRepr R n] [ByteRepr K nK] : Prop where
   size_eq : nK = n + n
@@ -138,8 +151,8 @@ def add (p q : SmallTensor R h(2)) : SmallTensor R h(2) := mk (re p + re q) (im 
 /-- The difference, part by part. -/
 def sub (p q : SmallTensor R h(2)) : SmallTensor R h(2) := mk (re p - re q) (im p - im q)
 
-/-- **The complex product**, `(a c - b d, a d + b c)` for `(a, b) (c, d)`: four products, a difference and a
-sum, in the order of NumLean's `Complex64` multiplication. Nothing is fused. -/
+/-- The complex product, `(a c - b d, a d + b c)` for `(a, b) (c, d)`: four products, a difference and a
+sum, in the order of NumLean's `Complex64` multiplication. -/
 def mul (p q : SmallTensor R h(2)) : SmallTensor R h(2) :=
   mk (re p * re q - im p * im q) (re p * im q + im p * re q)
 
@@ -149,11 +162,11 @@ def conj (p : SmallTensor R h(2)) : SmallTensor R h(2) := mk (re p) (-im p)
 /-- The product with a real, part by part. -/
 def scale (r : R) (p : SmallTensor R h(2)) : SmallTensor R h(2) := mk (r * re p) (r * im p)
 
-/-- **The accumulation `acc + a * b`**: the complex product (`Cx.mul`), then the sum. Not fused: see the module
-documentation of `Complex/Fn.lean`. -/
+/-- The accumulation `acc + a * b`: the complex product (`Cx.mul`), rounded, then the sum. Not fused: the first
+rule of the module docstring. -/
 def muladd (acc a b : SmallTensor R h(2)) : SmallTensor R h(2) := add acc (mul a b)
 
-/-- The conjugate when the flag is set (a Lean boolean: the flag of a kernel family). -/
+/-- The conjugate when the flag is set. The flag is a Lean boolean: the second rule of the module docstring. -/
 def conjIf (c : Bool) (p : SmallTensor R h(2)) : SmallTensor R h(2) := if c then conj p else p
 
 end

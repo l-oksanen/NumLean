@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.Lib.Strip
@@ -8,12 +12,10 @@ public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.Packed
 public import NumLean.Kernel.Lib.Reduce.ColRun
-public import NumLean.Kernel.Ops.Axpy
-public import NumLean.Kernel.Ops.Gemm
+public import NumLean.Kernel.Ops.Update
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Kernel.Ops.Gemv
 public import NumLean.Kernel.Ops.Ger
-public import NumLean.Kernel.Ops.Scatter
-public import NumLean.Kernel.Ops.Update
 
 /-!
 # The tables of compiled code of the host
@@ -59,7 +61,7 @@ bound): every thread gets at least `per` of the work (`0`: never several threads
 the team word `team` (a count, or a symbolic word for `cap` and more threads) and the `cap` threads of the process
 (`Host.Par.cap`). The memory-bound kernels gain from more threads only while each has enough data to amortize the
 launch (on an AMD Ryzen 9 9950X3D the best team of an update of `double`s had 32 to 64 thousand entries per thread
-at every size, `ai/notes/kernel_host_benchmarks.md`, stage 2). A function of the shape of the call, the tuning
+at every size, `docs/performance/host.md`, stage 2). A function of the shape of the call, the tuning
 table and the thread count only; any value gives the same result. -/
 @[inline] def teamPer (per team cap work : Nat) : Nat :=
   if per == 0 || cap ≤ 1 then 1
@@ -94,10 +96,10 @@ structure LibCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r 
   updAxpy : Family (fun r => (updN .axpy r).toKernel) R
   /-- The entry-wise product through two layouts of `r` axes, `updN .mul` (`Ops.mul`). -/
   updMul : Family (fun r => (updN .mul r).toKernel) R
-  /-- A row-major operand into a layout of `r` axes, `updN .set r true` (`Ops.scatterR`). -/
+  /-- A row-major operand into a layout of `r` axes, `updN .set r true` (`Ops.scatterSet`). -/
   updSetRow : Family (fun r => (updN .set r true).toKernel) R
   /-- The fused `c * y + x`, a row-major operand into a layout of `r` axes, `updN .xpby r true`
-  (`Ops.scatterAddR`). -/
+  (`Ops.scatterXpby`). -/
   updXpbyRow : Family (fun r => (updN .xpby r true).toKernel) R
   /-- `y := a y` through a layout of `r` axes, with the one buffer `y` (`Ops.scal`). -/
   scalN : Family (fun r => (scalN r).toKernel) R
@@ -336,18 +338,18 @@ structure CxCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r �
   cgatherN : Family (fun r => (cgatherN r).toKernel) R
   /-- The complex outer product (`Cx.outer`). -/
   couterK : Code couterK.toKernel R
-  /-- The complex matrix-vector product, row by row (`Ops.cgemvNewP`). -/
+  /-- The complex matrix-vector product, row by row (`Ops.cgemvNewPairs`). -/
   cgemvK : (conjA : Bool) → Code (cgemvK conjA).toKernel R
-  /-- The batched complex matrix product, entry by entry (`Ops.cgemmNewP`). -/
+  /-- The batched complex matrix product, entry by entry (`Ops.cgemmNewPairs`). -/
   cgemmK : (conjA conjB : Bool) → Code (cgemmK conjA conjB).toKernel R
-  /-- The sesquilinear dot product by one work item (`Ops.cdotR`). -/
+  /-- The sesquilinear dot product by one work item (`Ops.cdot`). -/
   cdotK : Code cdotK.toKernel R
-  /-- The sum by one work item (`Ops.csumR`). -/
+  /-- The sum by one work item (`Ops.csum`). -/
   csumK : Code csumK.toKernel R
-  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewP`); a product with fewer columns
+  /-- The strips of the matrix product, the widest first (`Host.Ops.cgemmNewPairs`); a product with fewer columns
   than every strip runs `cgemmK`. -/
   strips : List (CxStrip R)
-  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewP`); a product with fewer
+  /-- The strips of the matrix-vector product, the highest first (`Host.Ops.cgemvNewPairs`); a product with fewer
   rows than every strip runs `cgemvK`. -/
   vstrips : List (CxVStrip R)
   /-- **The schedule of the element-wise launches** (`cupdN`, `CxCodes.team`, `Host.teamPer`): the complex entries

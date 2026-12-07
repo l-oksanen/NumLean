@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Report on the layout of NumLean (tiers, file sizes, long proofs), and generator of `AGENTS.md`.
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
+# Report on the layout of NumLean (tiers, file sizes, long proofs), and generator of `docs/STRUCTURE.md`.
 # It always exits 0 (except on a usage error, exit 2); it is not part of the build.
 #
 # Usage:
-#   scripts/lint-layout.sh           print the report (parts 1 to 6 below); one more line when
-#                                    `AGENTS.md` differs from the generated text, and one when the
-#                                    ```lean block of `README.md` differs from `import NumLean` and the
-#                                    body (after `@[expose] public section`) of `Tests/ReadmeExample.lean`
-#   scripts/lint-layout.sh --agents  print the content of `AGENTS.md`: `scripts/lint-layout.sh --agents > AGENTS.md`
-#                                    (the tree is generated from module docstrings; the hand-written
-#                                    `## Conventions` section is a heredoc in `agents_text()` below)
+#   scripts/lint-layout.sh              print the report (parts 1 to 6 below); one more line when
+#                                       `docs/STRUCTURE.md` differs from the generated text, and one when
+#                                       the first ```lean block of `docs/README.md` differs from
+#                                       `import NumLean` and the body (after `@[expose] public section`) of
+#                                       `Tests/ReadmeExample.lean`
+#   scripts/lint-layout.sh --structure  print the content of `docs/STRUCTURE.md`, the file map generated from
+#                                       module docstrings: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
 #
 # Tiers of the files of `NumLean/`.
 #
@@ -50,8 +52,8 @@
 #      `extern` and `lcProof` in `NumLean/` is current and that every trusted declaration has a docstring;
 #      `(none)` when it passes.
 #
-# `--agents` prints the file map `AGENTS.md`, in `LC_ALL=C` order, with the tier rules above:
-#   * a fixed header, then the hand-written `## Conventions` section (a heredoc in `agents_text()`);
+# `--structure` prints the file map `docs/STRUCTURE.md`, in `LC_ALL=C` order, with the tier rules above:
+#   * a fixed header;
 #   * the tree of `NumLean/`: one line for every folder, subfolders and `Internal/` included, then
 #     (indented below it) the files of the folder that are listed. The text of a folder line is the
 #     description (below) of the module docstring of its umbrella or namesake `Foo.lean` (next to the
@@ -64,13 +66,13 @@
 #     most DESC_MAX characters.
 set -euo pipefail
 
-usage() { echo "Usage: $0 [--agents]" >&2; }
+usage() { echo "Usage: $0 [--structure]" >&2; }
 
 mode=report
 if [[ $# -gt 0 ]]; then
     case "$1" in
         -h|--help) usage; exit 0 ;;
-        --agents) mode=agents ;;
+        --structure) mode=structure ;;
         *) usage; exit 2 ;;
     esac
     if [[ $# -gt 1 ]]; then usage; exit 2; fi
@@ -252,22 +254,22 @@ if (@trusted_errors) { print "$_\n" for @trusted_errors; }
 elsif ($trusted_status > 1) { print "scripts/check_trusted.py failed (exit $trusted_status)\n"; }
 else { print "(none)\n"; }
 
-    my $agents = agents_text();
-    my $current = -f "AGENTS.md" ? slurp("AGENTS.md") : undef;
-    if (!defined $current || $current ne $agents) {
-        print "\nAGENTS.md is out of date: run scripts/lint-layout.sh --agents > AGENTS.md\n";
+    my $structure = structure_text();
+    my $current = -f "docs/STRUCTURE.md" ? slurp("docs/STRUCTURE.md") : undef;
+    if (!defined $current || $current ne $structure) {
+        print "\ndocs/STRUCTURE.md is out of date: run scripts/lint-layout.sh --structure > docs/STRUCTURE.md\n";
     }
 
-    # The example of README.md is the body of Tests/ReadmeExample.lean, after its header.
-    if (-f "README.md" && -f "Tests/ReadmeExample.lean") {
-        my $readme = slurp("README.md");
+    # The example of docs/README.md is the body of Tests/ReadmeExample.lean, after its header.
+    if (-f "docs/README.md" && -f "Tests/ReadmeExample.lean") {
+        my $readme = slurp("docs/README.md");
         my ($block) = $readme =~ m{^```lean\n(.*?)^```}ms;
         my $test = slurp("Tests/ReadmeExample.lean");
         my ($body) = $test =~ m{^\@\[expose\] public section\n\n(.*)\z}ms;
         my $expected = defined $body ? "import NumLean\n\n" . $body : undef;
         for my $t ($block, $expected) { $t =~ s/\s+\z// if defined $t; }
         if (!defined $block || !defined $expected || $block ne $expected) {
-            print "\nThe lean block of README.md differs from the body of Tests/ReadmeExample.lean\n";
+            print "\nThe lean block of docs/README.md differs from the body of Tests/ReadmeExample.lean\n";
         }
     }
 }
@@ -347,8 +349,8 @@ sub description {
     return $desc eq "" ? undef : $desc;
 }
 
-# The text of AGENTS.md.
-sub agents_text {
+# The text of docs/STRUCTURE.md.
+sub structure_text {
     my %tier;      # path below NumLean/ => tier (0: not tiered)
     my %listed;
     for my $file (@files) {
@@ -374,38 +376,10 @@ sub agents_text {
     $out .= "# NumLean: file map\n\n";
     $out .= "A map of `NumLean/`: one line for every folder and for every tier-1 file, with the files of `Meta/` and `Tactic/`\n";
     $out .= "(which are not tiered) listed like tier-1 files, and with folder lines only for `Mathlib/`, whose paths mirror\n";
-    $out .= "Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.\n\n";
-    $out .= "The tree is generated from module docstrings; the hand-written sections (`## Conventions`) are kept in\n";
-    $out .= "`scripts/lint-layout.sh`. This file is generated: `scripts/lint-layout.sh --agents > AGENTS.md`. Do not edit it by hand.\n";
-    $out .= "The naming convention and the layout (the three tiers: tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives,\n";
-    $out .= "tier 3 `Internal/`) are in `NumLean/README.md`. Paths are relative to `NumLean/`.\n\n";
-    $out .= <<EOT;
-## Conventions
-
-- Where code goes (API files hold functions, theorems in `XLemmas.lean` under the namespace `T.Lemmas`, grouping by level, proof obligations), with a rubric to check a folder against; the reference layout is `Tensor/`: `ai/skills/code-structure/SKILL.md`.
-- Checking that a kernel compiles as intended (IR assertions, the C checker, the C-baseline harness): `ai/skills/lean-performance/codegen-checks.md`.
-- Two routes to the same class are checked at the transparency of instance unification, `with_reducible_and_instances rfl`, not plain `rfl`; the diamond matrix is `Tests/Algebra/VectorSpaceDiamonds.lean`.
-- The tensor algebra of `Float32` and `Float64` (`TensorRingOps (Buffer Float64) Float64`) is the dispatch `KernelLang.Host.tensorRingOpsAuto64` between the generic loops and the compiled kernels, declared an instance in `NumLean/Kernel/Host/Auto.lean`; on floats it promises the rounding laws only. The generic loops `instTensorRingOpsOfArrayType` are a definition, not an instance (instances: `ℝ`, `ℂ` on `Array`, the complex floats on `Buffer`), so a storage and a scalar have one instance of `TensorRingOps`: modules below that file have none at the real floats (instance search fails there), and a test or a benchmark of the generic loops names `instTensorRingOpsOfArrayType`. Checked by `Tests/Scalar/FloatTensorRingOpsDiamonds.lean`. The models of the float scalars are in `NumLean/Kernel/Host/Model.lean`; the code of the other float instances (the generic instances under names, replaced by `@[csimp]`) is in `NumLean/Kernel/Host/CsimpSwaps.lean`. Under `#eval` the compiled code of the library runs, as in a program. The thresholds of the dispatch are the tuning table of the run (`NUMLEAN_TUNING_HOST`, `NUMLEAN_TUNING`, `lake exe numleanTune`; `NumLean/README.md`, \"Kernels and backends\").
-- The tree of an element-wise map (`MapExpr`, `ComplexMapExpr`, `compile_map`) is in `NumLean/Interface/MapExpr/`, below `Tensor/`; `NumLean/Kernel/` is the kernel language only, above `Tensor/` and `Interface/`.
-- Style: write full types, do not make class bundles `abbrev`s, put `\@[hierarchy_graph ...]` on new classes, and use `module`, `public import` and `\@[expose]` like the neighbouring files.
-
-## Trusted run-time code
-
-The overview by group, with the tests that pin each, is `NumLean/TRUSTED.md`; the assumption of a trusted
-declaration is in its docstring. The sites by declaration are `scripts/trusted_sites.txt` (generated;
-`python3 -I scripts/check_trusted.py` checks it and that every trusted declaration has a docstring; `--write`
-regenerates it). The groups, and where to read:
-
-- The compiled kernels of the host: `Host.Compiled.trustedCall` (`NumLean/Kernel/Host/Compiled.lean`), the one trusted declaration of the backend; its inputs are certified by `\@[kernel_extern]` (`Host.Cert`, `NumLean/Kernel/Host/Extern/Attr.lean`).
-- The pool of threads: `c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean` (clause (7) of `trustedCall`).
-- The host JIT (kernels compiled at run time, found by their C text; the certificates `hostCert32`, `hostCert64` of `HostScalar`): `c/numlean_jit.c`, `NumLean/Kernel/Host/Jit/`, `ai/notes/host_jit.md`.
-- Fall-backs to the semantics: `runSemantics` (`NumLean/Kernel/Run/Semantics.lean`).
-- The tuning table is a build-time literal: `NumLean/Kernel/Host/Tuning/Built.lean`.
-- The loops of the generic instances: `NumLean/Interface/Host/Internal/`.
-- `fitsWord` (`NumLean/Storage/HasFlatRepr.lean`); `Buffer` and its bytes (`NumLean/Storage/Buffer.lean`, `NumLean/Storage/Internal/Native.lean`).
-- `IndexArray.unsafeStorage`, the tensor views, the scalars (`exactFloor`, the fast literals, `AdaptiveFloat`), and the code that runs in the elaborator only: see `NumLean/TRUSTED.md`.
-
-EOT
+    $out .= "Mathlib. The text of a line is the heading of a module docstring, so the docstrings are the place to change it.\n";
+    $out .= "The tiers (tier 1 `X.lean`, tier 2 `XLemmas.lean` and its relatives, tier 3 `Internal/`) are in\n";
+    $out .= "`docs/design/overview.md`, \"Layout\". Paths are relative to `NumLean/`.\n\n";
+    $out .= "This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`. Do not edit it by hand.\n\n";
     $out .= "## Tree\n\n";
 
     my $walk;
@@ -443,7 +417,7 @@ EOT
     return $out;
 }
 
-if (($ARGV[0] // "report") eq "agents") { print agents_text(); }
+if (($ARGV[0] // "report") eq "structure") { print structure_text(); }
 else { report(); }
 '
 

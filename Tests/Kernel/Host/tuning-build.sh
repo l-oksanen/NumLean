@@ -1,4 +1,6 @@
 #!/bin/sh
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # The tuning table of the host is fixed when NumLean is built (`NumLean/Kernel/Host/Tuning/Built.lean`): a new
 # setting must make the table, and every module that imports it, out of date, so that two modules elaborated under
 # two settings can never be imported together without rebuilding one of them. That is what kept the construction of

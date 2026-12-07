@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Steps
@@ -6,27 +10,61 @@ public import NumLean.Kernel.Lib.Prim
 /-!
 # The matrix product: the specification side
 
-The kernels of the matrix product, in `Lib/Gemm/`:
+The kernels of the matrix product are in `Lib/Gemm/`. This docstring relates them; this file holds the functions
+of the specification they share.
 
-| file | kernels | written for | launched by |
-|---|---|---|---|
-| `Gemm/Tiled.lean` | `gemmTiled ts`: a work-group program, tiles in shared memory | a device | tests, examples |
-| `Gemm/RegB.lean` | `gemmRegB`: register-blocked, a batch per launch | a device | `Ops.gemmNewD` |
-| `Gemm/TileC.lean` | `gemmTileC tm tn`: a tile of the product per work item | the host | `Host/Ops/Gemm.lean` |
-| `Gemm/Entry.lean` | `gemmBatch`, `gemmEntryA`: an entry per work item | both | `Ops.gemmNewR`, `Host/Ops/Gemm.lean` |
+## An entry of the product
 
-`Gemm/Entry.lean` also holds the launches on flat matrices `Gemm.entries` and `Gemm.tiledC`, the reference of the
-compiled launches of the host.
+Every kernel computes an entry `(i, j)` the same way: **the terms `A[i, k] * B[k, j]` added in the order of `k`,
+from `0`, each by one fused multiply-add**, then (where the kernel has `alpha`) one product by `alpha`. So all of
+them give the same bits. The fold is written twice:
 
-Every entry of every kernel is the fold `acc + A[i, k] * B[k, j]` over `k = 0, …, K - 1` in order, each term added
-by one fused multiply-add: `Gemm.entry` here, `Update.fmaSum` (`Lib/Update.lean`) for the kernels per entry and the
-tiles of the host.
+* `Gemm.entry A B J K i j n` (here): on two flat row-major matrices, for the work-group programs;
+* `Update.fmaSum f g n` (`Lib/Update.lean`): on two functions `f k`, `g k`, for the kernels per entry and the
+  tiles of the host.
 
-This file holds the functions of the specification that the kernels share: the positions of a work item in its
-group and of a group in the grid (`Gemm.wty`, `Gemm.wtx`, `Gemm.ty`, `Gemm.tx`, `Gemm.gy`, `Gemm.gx`, `Gemm.row`,
-`Gemm.col`), the positions of the entries of a work item of a register-blocked product (`Gemm.regRow`,
-`Gemm.regCol`) and the fold `Gemm.entry`. The theorems are in `Lib/GemmLemmas.lean`, in the namespace
-`Gemm.Lemmas`.
+`Ops.Lemmas.entry_eq_fmaSum` (`Kernel/Ops/GemmLemmas.lean`) says they are equal. Over `ℝ` the fold is the sum of
+the terms (`Gemm.Lemmas.entry_real`).
+
+## The reference
+
+`gemmBatch` (`Gemm/Entry.lean`): a batch of products of row-major matrices, one work item per entry of the
+output. `Ops.gemmNew` (`Kernel/Ops/Gemm.lean`) is one launch of it on the gathered operands: the plain product,
+which the faster operations are proved equal to. Its entries are `Ops.Lemmas.getElem_gemmNew`
+(`Kernel/Ops/GemmLemmas.lean`).
+
+## The variants
+
+Each computes the entries of the reference faster, for one backend.
+
+| kernel | file | what distinguishes it | who runs it | equal to the reference by |
+|---|---|---|---|---|
+| `gemmEntryA` | `Gemm/Entry.lean` | one matrix, an entry per work item, the indices read from the launch (no division); the launch `Gemm.entries` | the host, for a matrix smaller than a tile (`Host.Ops.entries`) | `Gemm.Lemmas.getElem_entries` (`Gemm/EntryLemmas.lean`) |
+| `gemmTileC tm tn` | `Gemm/TileC.lean` | a `tm x tn` tile per work item, its sums in registers, no shared memory; the launch `Gemm.tiledC` (`Gemm/Entry.lean`) | the host (`Host.Ops.tiledC`) | `Gemm.Lemmas.getElem_tiledC` (`Gemm/EntryLemmas.lean`) |
+| `gemmPackB tn`, `gemmTileCP tm tn` | `Gemm/TileCP.lean` | `B` copied into panels first, the tiles of `gemmTileC` reading them, the rows of tiles in blocks; the launches `Gemm.packB`, `Gemm.tiledCP` (`Gemm/Packed.lean`) | the host, for large products (`Host.Ops.tiledCP`) | `Gemm.Lemmas.getElem_tiledCP` (`Gemm/PackedLemmas.lean`) |
+| `gemmRegB` | `Gemm/RegB.lean` | a work-group computes a block of the product, each work item several entries, the tiles of `A` and `B` staged in shared memory; a batch per launch, `alpha` in the kernel | a device, through the constants `gemmRegB128`, … of `Kernel/Ops/GemmBlocks.lean` (`Ops.gemmNewByBlocks`) | `Gemm.Lemmas.evalGroup_regB` (`Gemm/RegBLemmas.lean`) |
+| `gemmPipe` | `Gemm/Pipe.lean` | `gemmRegB` with the loads of the next tile in the step that adds the terms of this one; only for launches that satisfy `Gemm.ExactOK` | a device, through `gemmPipe128`, `gemmPipe64` (`Ops.gemmNewByBlocks`) | `Gemm.Lemmas.evalGroup_pipe` (`Gemm/PipeLemmas.lean`) |
+| `gemmTiled ts` | `Gemm/Tiled.lean` | the simplest work-group program: an entry per work item, tiles in shared memory, no batch and no `alpha` | no operation: an example and a test kernel | `Gemm.Lemmas.evalGroup_tiled` (`Gemm/TiledLemmas.lean`) |
+
+The lemmas of the table give the entries of a kernel or of its launch as the fold above. The operations are
+related to the reference by two theorems:
+
+* the device: `Ops.gemmNewByBlocks` is `Ops.gemmNew` (`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`,
+  `Kernel/Ops/GemmLemmas.lean`);
+* the host: `Host.gemmNewByTiles` is `Ops.gemmNew` (`Host.Lemmas.gemmNewByTiles_eq`,
+  `Kernel/Host/Ops/GemmLemmas.lean`).
+
+## This file
+
+The functions of the specification that the work-group programs share:
+
+* `Gemm.wty`, `Gemm.wtx`, `Gemm.ty`, `Gemm.tx`: the position of a work item in its group;
+* `Gemm.gy`, `Gemm.gx`: the position of a group in the grid; `Gemm.row`, `Gemm.col`: the entry of a work item of
+  `gemmTiled`;
+* `Gemm.regRow`, `Gemm.regCol`: the positions of the entries of a work item of a register-blocked product;
+* `Gemm.entry`: the fold.
+
+The theorems are in `Lib/GemmLemmas.lean`, in the namespace `Gemm.Lemmas`.
 -/
 
 @[expose] public section
@@ -66,7 +104,8 @@ def col (ts gxn g lid : Nat) : Nat := gx gxn g * ts + tx ts lid
 
 /-- The fold of the first `n` terms of the entry `(i, j)` of the product, in the order of `k`, from `0`: every term
 `A[i, k] * B[k, j]` is added by one fused multiply-add (`ROps.fma`: one rounding on floats). Over `ℝ` it is the sum
-of the terms (`Gemm.Lemmas.entry_real`). -/
+of the terms (`Gemm.Lemmas.entry_real`). `Update.fmaSum` (`Lib/Update.lean`) is the same fold on two functions
+(`Ops.Lemmas.entry_eq_fmaSum`, `Kernel/Ops/GemmLemmas.lean`). -/
 def entry (A B : BufView R .real) (J K : Nat) (i j : Nat) : Nat → R
   | 0 => 0
   | n + 1 => ROps.fma (A.read (((i * K + n : Nat) : Int))) (B.read (((n * J + j : Nat) : Int))) (entry A B J K i j n)

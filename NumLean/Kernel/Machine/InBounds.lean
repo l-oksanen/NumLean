@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Machine.Bound
@@ -7,31 +11,52 @@ public import NumLean.Kernel.Machine.GuardedLoads
 # Loads and stores in bounds: conditions on the numbers of a launch, found once
 
 A load outside its buffer is zero and a store outside its output is dropped, so generated code tests every load
-and every store. Here the question "is every load and every store of this launch inside its buffer?" is answered
-**once per kernel**, with the numbers of a launch as symbols: `Kernel.boundsWhen k` is a list of conditions on
-these numbers (`InBounds.Cond`), and in every launch in which all of them hold, every load of every work item is
-inside its buffer and every store is inside its output or its shared array. A launch evaluates a few polynomials
-(`Kernel.inBounds`) and then runs the code without the tests.
+and every store. This file answers the question "is every load and every store of this launch inside its
+buffer?" **once per kernel**, with the numbers of a launch as symbols (`Bound.Atom`). A launch evaluates a few
+polynomials and then runs the code without the tests.
 
-## The analysis
+The entry points, after the steps of the analysis:
 
-* The abstract value of an integer (`InBounds.SV`) is a set of **lower bounds** and a set of **upper bounds**, each a
-  polynomial with integer coefficients (`InBounds.SPoly`, a difference of two `Bound.Poly`) in the numbers of a
-  launch (`Bound.Atom`): the value is at least every lower bound and at most every upper bound. Several bounds
-  are kept because a minimum has two upper bounds and neither is the smaller for every launch.
+* `Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List InBounds.Cond)`: the conditions on the
+  numbers of a launch (`none`: some load or store has no bounds, and the launch keeps its tests). With
+  `lz := true` the loads are the ones performed by code that evaluates `select`, `&&` and `||` lazily, as the C
+  of the code generator does;
+* `Kernel.inBounds`: the test of a launch, the conditions at its numbers `Kernel.atoms` (`Kernel.condsHold`,
+  `InBounds.Cond.holds`);
+* `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors (`Ins`);
+* the specification: `Prog.GLoadsInBounds` with its two cases `Prog.LoadsInBounds` and
+  `Prog.GuardedLoadsInBounds`, and `Prog.StoresInBounds` (every load and every store of every work item in
+  every step of a group), from the loads that a statement performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`).
+
+What they guarantee (`Machine/InBoundsLemmas.lean`; the proofs are in `Machine/Internal/`): in every launch in
+which the conditions hold and whose calls satisfy their preconditions, every load of every work item is inside
+its buffer and every store is inside its output or its shared array
+(`Kernel.Lemmas.loadsInBounds_of_boundsWhen`, `guardedLoadsInBounds_of_boundsWhen`,
+`storesInBounds_of_boundsWhen`; from the test `…_of_inBounds`, and on tensors `…_of_launchInBounds`).
+
+What the analysis refuses (`Kernel.boundsWhen = none`): a load or a store whose index has no bounds. An index
+has none when it depends on something the analysis does not follow; the list is under "Limits".
+
+## How the analysis works
+
+* The abstract value of an integer (`InBounds.SV`) is a set of lower bounds and a set of upper bounds, each a
+  polynomial with integer coefficients (`InBounds.SPoly`, a difference of two `Bound.Poly`, `Machine/Poly.lean`)
+  in the numbers of a launch: the value is at least every lower bound and at most every upper bound. Several
+  bounds are kept because a minimum has two upper bounds and neither is the smaller for every launch.
 * `+`, `-` and the product with a literal are exact on the bounds. A product of two values needs both to be
-  non-negative; what is needed and is not evident from the bounds becomes a **condition of the launch**
+  non-negative; what is needed and is not evident from the bounds becomes a condition of the launch
   (`St.need`): "one of these polynomials is non-negative". A quotient or a remainder of non-negative integers is
   between `0` and the dividend; by a positive literal, a literal bound is divided, and a remainder is below the
   literal.
-* **A quotient by `c`**, a literal or a polynomial (a parameter, a product of parameters), also keeps that `c`
-  times it is at most the dividend (`SV.qhi`), through sums, products and the variable of a loop that it bounds:
-  the vector load at `i * (K / c) + k / c` is inside a buffer of `I * K` scalars, and for `j < a / P` the product
-  `j * P` is at most `a - P`. The quotient itself, of an integer below `a` by `c` when `a` and `c` are products of
-  numbers of the launch, is below **the quotient of these numbers rounded up**, which is a number of the launch
-  (`Bound.Atom.cdiv`, `SPoly.quotBound`): the index `e / cols` of the entry `e < rows * cols` is below `rows`.
-  **A remainder by a polynomial `c`** in the numbers of the launch is below `c`, with the condition `c ≥ 1`.
-* **A bound may mention the value of a local and the index of the running group**, as symbolic atoms
+* A quotient by `c`, a literal or a polynomial (a parameter, a product of parameters), also keeps that `c`
+  times it is at most the dividend (the field `qhi` of `SV`), through sums, products and the variable of a loop
+  that it bounds: the vector load at `i * (K / c) + k / c` is inside a buffer of `I * K` scalars, and for
+  `j < a / P` the product `j * P` is at most `a - P`. The quotient itself, of an integer below `a` by `c` when
+  `a` and `c` are products of numbers of the launch, is below the quotient of these numbers rounded up, which is
+  a number of the launch (`Bound.Atom.cdiv`, `SPoly.quotBound`): the index `e / cols` of the entry
+  `e < rows * cols` is below `rows`. A remainder by a polynomial `c` in the numbers of the launch is below `c`,
+  with the condition `c ≥ 1`.
+* A bound may mention the value of a local and the index of the running group, as symbolic atoms
   (`Bound.Atom.loc`, `Bound.Atom.gix`): a local that is evidently non-negative has, besides its bounds, itself as
   a lower and an upper bound (`symVar`), and so has `Expr.gaxis r k`. The lane `p` reads `x[p + j * P]` for
   `j < (n - p + P - 1) / P`: the bound `n - p - 1` of `j * P` and the bound `p` of `p` add to `n - 1`. Such a
@@ -41,7 +66,7 @@ inside its buffer and every store is inside its output or its shared array. A la
   group to the next. A condition of the launch has no symbolic atom (`SPoly.launch`).
 * The position of the group (`Expr.gid`) is in `[0, groups)`, its index along the axis `k` of the grid
   (`Expr.gaxis r k`) in `[0, gdim k)` and along the first axis in `[0, gaxis0 r)`; `Expr.odim k` is `gdim k`; the
-  local index `lid` is in `[0, lsize)` and the local indices along the axes of a work-group below the extents
+  local index `lid` is in `[0, groupSize)` and the local indices along the axes of a work-group below the extents
   (literals); the counter of a loop of the group and a loop variable are within the bounds of the loop.
 * An `int` parameter is taken as non-negative, which is a condition of the launch (`Cond.param`); its value is
   then its magnitude, the atom `param j`. An element loaded from a buffer of integers is taken as non-negative
@@ -50,40 +75,27 @@ inside its buffer and every store is inside its output or its shared array. A la
   `i` of the output `j` the conditions `0 ≤ i` and `i < osize j`. The sizes of the shared arrays are literals of
   the kernel, so a load or a store of a shared array is decided when the kernel is built, or becomes a condition
   on the other numbers.
-* **Conditions of the kernel are used** (`InBounds.Facts`): under `if c` a comparison of `c` between two integer
+* Conditions of the kernel are used (`InBounds.Facts`): under `if c` a comparison of `c` between two integer
   expressions bounds each of them by the bounds of the other, for the branch in which it holds; the fact is
   attached to the expression itself (`InBounds.IKey`, a syntactic key), so `if i * K + j < n then … x[i * K + j]`
   is in bounds, and so is a variable compared with a bound (the staged loop of a group, `Stmt.groupFor`). Facts
   follow the statements of the branch as long as none assigns a local, and are dropped in the body of a loop.
-* With `lz := true` the analysis is for code that **evaluates a `select`, `&&` and `||` lazily** (as the code
-  generator's C does): the selected side of `select(c, a, b)` and the second operand of `&&` and `||` use the
+* With `lz := true` the selected side of `select(c, a, b)` and the second operand of `&&` and `||` use the
   condition, and a load there is asked to be in bounds only when it is performed (`Expr.GLoads true`). With
   `lz := false` both sides of a selection count, as in `Expr.Loads`.
-* What the analysis does not follow gives no bounds, and a load or a store whose index has none makes the answer
-  `none` ("not known": the launch keeps its tests).
 
-## What this file offers
+The steps: `InBounds.SV`, `InBounds.Cond`, `InBounds.St` are the abstract values, the conditions and the state
+of the analysis; `InBounds.exprSV`, `InBounds.stmtSV`, `InBounds.progSV` the walk over expressions, statements
+and programs; `InBounds.prune` keeps the conditions without the ones another implies, `InBounds.maxima` the
+alternatives of a condition without the ones another makes superfluous.
 
-* `InBounds.SV`, `InBounds.Cond`, `InBounds.St`: abstract values (bounds that are signed polynomials, `InBounds.SPoly`,
-  `Machine/Poly.lean`), conditions, the state of the analysis; `InBounds.exprSV`, `InBounds.stmtSV`, `InBounds.progSV`: the walk over expressions, statements
-  and programs; `InBounds.prune`: the conditions without the ones another implies; `InBounds.maxima`: the
-  alternatives of a condition without the ones another makes superfluous;
-* **`Kernel.boundsWhen : Kernel → (lz : Bool := false) → Option (List InBounds.Cond)`**;
-* `InBounds.Cond.holds`, **`Kernel.inBounds`**: the test of a launch, on its numbers `Kernel.atoms`;
-  `Kernel.launchInBounds`: the test with the numbers read from the inputs of a launch on tensors;
-* the specification: `Prog.GLoadsInBounds` and its two cases `Prog.LoadsInBounds`, `Prog.GuardedLoadsInBounds`,
-  and `Prog.StoresInBounds` (every load and every store of every work item in every step of a group), from the
-  loads that a statement performs (`Stmt.GLoads`, `Machine/GuardedLoads.lean`).
+## Limits
 
-The soundness theorems are in `Machine/InBoundsLemmas.lean` (`Kernel.Lemmas.loadsInBounds_of_boundsWhen`,
-`guardedLoadsInBounds_of_boundsWhen`, `storesInBounds_of_boundsWhen`); the proofs are in
-`Machine/Internal/InBounds*.lean`.
-
-## What the analysis does not follow
+What the analysis does not follow gives no bounds:
 
 * an `int` variable assigned in a loop or in a branch of an `if` (it has no bounds in the loop and after it); a
   private `int` variable assigned in a loop of the group;
-* a small array of integers, the result of an integer primitive, an element of a **shared** array of integers;
+* a small array of integers, the result of an integer primitive, an element of a shared array of integers;
 * a negative `int` parameter or a buffer of integers with a negative element: the conditions fail; a remainder
   by a parameter that is zero (an axis without indices): the condition `c ≥ 1` fails;
 * relations between two integers other than the ones above: a local enters a bound only as itself (not a local
@@ -108,6 +120,12 @@ open NumLean.Tensor
 namespace InBounds
 
 open NumLean.KernelLang.Bound (Atom Mono Poly)
+
+/-! ## The steps of the abstract interpretation
+
+From here to the end of the namespace `InBounds`: the abstract values, the operations on them, the facts that a
+condition of the kernel gives, and the walk over expressions, statements and programs. The entry points
+(`Kernel.boundsWhen`, …) come after the specification, at the end of the file. -/
 
 /-! ### Abstract values, conditions and the state -/
 
@@ -471,24 +489,24 @@ def AV.ofSV : Option SV → AV
 /-- What a piece of code sees, for the walk: the bounds `pe` of its first `int` parameters, which are not
 parameters of the launch (the local index and the counters of the loops of the group; the parameter number
 `pe.length + j` is the parameter `j` of the launch); the number `ns` of shared arrays in front of its buffers and
-of its outputs, with their sizes `ssize`; and whether a `select`, `&&` and `||` are evaluated lazily (`lz`). -/
+of its outputs, with their sizes `sharedSizes`; and whether a `select`, `&&` and `||` are evaluated lazily (`lz`). -/
 structure Cx where
   pe : List (Option SV) := []
   ns : Nat := 0
-  ssize : List Nat := []
+  sharedSizes : List Nat := []
   lz : Bool := false
 
 /-- The number of elements of the readable buffer at a position: a literal for a shared array, else the atom. -/
 def Cx.size (cx : Cx) (b : Nat) : SPoly :=
-  if b < cx.ns then .const (cx.ssize.getD b 0 : Nat) else .atom (.size (b - cx.ns))
+  if b < cx.ns then .const (cx.sharedSizes.getD b 0 : Nat) else .atom (.size (b - cx.ns))
 
 /-- The extent of an axis of the readable buffer at a position (a shared array has one axis). -/
 def Cx.dim (cx : Cx) (b a : Nat) : SPoly :=
-  if b < cx.ns then (if a = 0 then .const (cx.ssize.getD b 0 : Nat) else .const 1) else .atom (.dim (b - cx.ns) a)
+  if b < cx.ns then (if a = 0 then .const (cx.sharedSizes.getD b 0 : Nat) else .const 1) else .atom (.dim (b - cx.ns) a)
 
 /-- The number of elements of the writable buffer at a position: a literal for a shared array, else the atom. -/
 def Cx.osize (cx : Cx) (j : Nat) : SPoly :=
-  if j < cx.ns then .const (cx.ssize.getD j 0 : Nat) else .atom (.osize (j - cx.ns))
+  if j < cx.ns then .const (cx.sharedSizes.getD j 0 : Nat) else .atom (.osize (j - cx.ns))
 
 /-- The facts that the second part of a guarded expression may use: with lazy evaluation the facts `G` of its
 guard too. -/
@@ -717,16 +735,16 @@ def stmtSV (cx : Cx) : {Γ : List Ty} → Stmt S Γ → AEnv → Facts → St �
 
 /-! ### The walk over programs -/
 
-/-- What the code of a work item sees (`wsig`), inside the loops of the group whose counters have the bounds
-`ctr`: the local index, which is in `[0, lsize)`, before the counters and the parameters, and the shared arrays
+/-- What the code of a work item sees (`stepSig`), inside the loops of the group whose counters have the bounds
+`ctr`: the local index, which is in `[0, groupSize)`, before the counters and the parameters, and the shared arrays
 before the buffers and the outputs. -/
-def wcx (shared : List Ty) (ssize : List Nat) (lsize : Nat) (lz : Bool) (ctr : List (Option SV)) : Cx where
-  pe := some { lo := [SPoly.const 0], hi := [SPoly.const ((lsize : Int) - 1)] } :: ctr
+def wcx (shared : List Ty) (sharedSizes : List Nat) (groupSize : Nat) (lz : Bool) (ctr : List (Option SV)) : Cx where
+  pe := some { lo := [SPoly.const 0], hi := [SPoly.const ((groupSize : Int) - 1)] } :: ctr
   ns := shared.length
-  ssize := ssize
+  sharedSizes := sharedSizes
   lz := lz
 
-/-- What a uniform expression sees (`usig`): the counters before the parameters, and no shared array. -/
+/-- What a uniform expression sees (`uniformSig`): the counters before the parameters, and no shared array. -/
 def ucx (lz : Bool) (ctr : List (Option SV)) : Cx where
   pe := ctr
   lz := lz
@@ -736,25 +754,25 @@ bounds `ctr` of the counters of the enclosing loops and the bounds `ρ` of the p
 variable that a loop of the group assigns has no bounds in the loop and after it; that the others keep theirs
 through the body is checked (`keeps`). The bounds kept after a step and the bounds of the initial value of a
 private variable have no atom of a local (`Bound.Atom.loc`): they hold for every work item of the group. -/
-def progSV {shared : List Ty} (ssize : List Nat) (lsize : Nat) (lz : Bool) :
+def progSV {shared : List Ty} (sharedSizes : List Nat) (groupSize : Nat) (lz : Bool) :
     {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → List (Option SV) → AEnv → St → AEnv × St
   | _, _, .skip, _, ρ, s => (ρ, s)
   | _, _, .seq a b, ctr, ρ, s =>
-    let ra := progSV ssize lsize lz a ctr ρ s
-    progSV ssize lsize lz b ctr ra.1 ra.2
+    let ra := progSV sharedSizes groupSize lz a ctr ρ s
+    progSV sharedSizes groupSize lz b ctr ra.1 ra.2
   | _, _, .step st, ctr, ρ, s =>
-    let r := stmtSV (wcx shared ssize lsize lz ctr) st ρ [] s
+    let r := stmtSV (wcx shared sharedSizes groupSize lz ctr) st ρ [] s
     (restrictEnv (fun a => !a.isLoc) r.1, r.2)
   | _, _, .letMut e rest, ctr, ρ, s =>
-    let r := exprSV (wcx shared ssize lsize lz ctr) ρ e [] s
-    let rr := progSV ssize lsize lz rest ctr (r.1.sv?.map (SV.restrict fun a => !a.isLoc) :: ρ) r.2
+    let r := exprSV (wcx shared sharedSizes groupSize lz ctr) ρ e [] s
+    let rr := progSV sharedSizes groupSize lz rest ctr (r.1.sv?.map (SV.restrict fun a => !a.isLoc) :: ρ) r.2
     (rr.1.tail, rr.2)
   | _, _, .forRange lo hi body, ctr, ρ, s =>
     let rl := exprSV (ucx lz ctr) [] lo [] s
     let rh := exprSV (ucx lz ctr) [] hi [] rl.2
     let iv := loopVar rl.1.sv? rh.1.sv?
     let ρh := forget ρ body.assigned
-    let rb := progSV ssize lsize lz body (iv :: ctr) ρh rh.2
+    let rb := progSV sharedSizes groupSize lz body (iv :: ctr) ρh rh.2
     (ρh, if keeps rb.1 ρh then rb.2 else rb.2.fail)
 
 /-! ### The conditions that are kept -/
@@ -784,80 +802,80 @@ variable {shared : List Ty}
 
 /-- **Every load performed by the run of a program is inside its buffer**, with lazy guards or without: in every
 step, for every work item of the group; in the initialiser of a private variable; in the bounds of a loop of the
-group. The shared arrays are buffers of a step (`wctx`), so this includes the loads of the shared arrays. -/
-def Prog.GLoadsInBounds (lz : Bool) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+group. The shared arrays are buffers of a step (`stepCtx`), so this includes the loads of the shared arrays. -/
+def Prog.GLoadsInBounds (lz : Bool) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.GLoadsInBounds lz lsize gdims params bufs g δ st ∧
-      b.GLoadsInBounds lz lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
+    a.GLoadsInBounds lz groupSize gdims params bufs g δ st ∧
+      b.GLoadsInBounds lz groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize,
-      s.GLoads lz (fun _ {_} b i => (wctx gdims params bufs g δ st.sh lid.val).InBuf b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
+    ∀ lid : Fin groupSize,
+      s.GLoads lz (fun _ {_} b i => (stepCtx gdims params bufs g δ st.sh lid.val).InBuf b i)
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid] []
   | _, _, .letMut e rest, δ, st =>
-    (∀ lid : Fin lsize,
-      e.GLoads lz (fun {_} b i => (wctx gdims params bufs g δ st.sh lid.val).InBuf b i)
-        (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
-    rest.GLoadsInBounds lz lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    (∀ lid : Fin groupSize,
+      e.GLoads lz (fun {_} b i => (stepCtx gdims params bufs g δ st.sh lid.val).InBuf b i)
+        (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid]) ∧
+    rest.GLoadsInBounds lz groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
-    lo.GLoads lz (fun {_} b i => (uctx gdims params bufs g δ).InBuf b i) (uctx gdims params bufs g δ) () ∧
-    hi.GLoads lz (fun {_} b i => (uctx gdims params bufs g δ).InBuf b i) (uctx gdims params bufs g δ) () ∧
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
+    lo.GLoads lz (fun {_} b i => (uniformCtx gdims params bufs g δ).InBuf b i) (uniformCtx gdims params bufs g δ) () ∧
+    hi.GLoads lz (fun {_} b i => (uniformCtx gdims params bufs g δ).InBuf b i) (uniformCtx gdims params bufs g δ) () ∧
     ∀ k : Nat, k < (h - l).toNat →
-      body.GLoadsInBounds lz lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.GLoadsInBounds lz groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 /-- **Every load evaluated by the run of a program is inside its buffer** (both sides of a selection count, as in
 `Stmt.InBounds`: `Stmt.Lemmas.gLoads_false`): `Prog.GLoadsInBounds false`. -/
-abbrev Prog.LoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+abbrev Prog.LoadsInBounds (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) : Prop :=
-  w.GLoadsInBounds false lsize gdims params bufs g δ st
+    (st : GroupState R shared S.outs groupSize Γ) : Prop :=
+  w.GLoadsInBounds false groupSize gdims params bufs g δ st
 
 /-- The loads that the run of a program performs under lazy guards (`select`, `&&`, `||`) are inside their
 buffers: `Prog.GLoadsInBounds true`. -/
-abbrev Prog.GuardedLoadsInBounds (lsize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
+abbrev Prog.GuardedLoadsInBounds (groupSize : Nat) (gdims : List Nat) (params : Env R S.params) (bufs : Bufs R S.bufs)
     (g : Nat) {d : Nat} {Γ : List Ty} (w : Prog S shared d Γ) (δ : Env R (counters d))
-    (st : GroupState R shared S.outs lsize Γ) : Prop :=
-  w.GLoadsInBounds true lsize gdims params bufs g δ st
+    (st : GroupState R shared S.outs groupSize Γ) : Prop :=
+  w.GLoadsInBounds true groupSize gdims params bufs g δ st
 
 /-- The number of elements of the buffer that the code of a work item stores to at a position: a shared array of
-the sizes `ssize`, then the outputs of the sizes `osizes`. -/
-def storeSize (shared : List Ty) (ssize osizes : List Nat) (j : Nat) : Nat :=
-  if j < shared.length then ssize.getD j 0 else osizes.getD (j - shared.length) 0
+the sizes `sharedSizes`, then the outputs of the sizes `osizes`. -/
+def storeSize (shared : List Ty) (sharedSizes osizes : List Nat) (j : Nat) : Nat :=
+  if j < shared.length then sharedSizes.getD j 0 else osizes.getD (j - shared.length) 0
 
 /-- **Every store issued by the run of a program is inside its buffer**: in every step, every store of every work
-item has its index inside the shared array (of the sizes `ssize`) or the output (of the sizes `osizes`) it goes
+item has its index inside the shared array (of the sizes `sharedSizes`) or the output (of the sizes `osizes`) it goes
 to. -/
-def Prog.StoresInBounds (ssize osizes : List Nat) (lsize : Nat) (gdims : List Nat) (params : Env R S.params)
+def Prog.StoresInBounds (sharedSizes osizes : List Nat) (groupSize : Nat) (gdims : List Nat) (params : Env R S.params)
     (bufs : Bufs R S.bufs) (g : Nat) :
-    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs lsize Γ → Prop
+    {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Env R (counters d) → GroupState R shared S.outs groupSize Γ → Prop
   | _, _, .skip, _, _ => True
   | _, _, .seq a b, δ, st =>
-    a.StoresInBounds ssize osizes lsize gdims params bufs g δ st ∧
-      b.StoresInBounds ssize osizes lsize gdims params bufs g δ (a.eval lsize gdims params bufs g δ st)
+    a.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ st ∧
+      b.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ (a.eval groupSize gdims params bufs g δ st)
   | _, _, .step s, δ, st =>
-    ∀ lid : Fin lsize, ∀ w ∈ s.writes (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid],
-      0 ≤ w.idx ∧ w.idx < (storeSize shared ssize osizes w.target.idx : Nat)
+    ∀ lid : Fin groupSize, ∀ w ∈ s.writes (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid],
+      0 ≤ w.idx ∧ w.idx < (storeSize shared sharedSizes osizes w.target.idx : Nat)
   | _, _, .letMut e rest, δ, st =>
-    rest.StoresInBounds ssize osizes lsize gdims params bufs g δ
-      { st with pv := Vector.ofFn fun lid : Fin lsize =>
-          (e.eval (wctx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
+    rest.StoresInBounds sharedSizes osizes groupSize gdims params bufs g δ
+      { st with pv := Vector.ofFn fun lid : Fin groupSize =>
+          (e.eval (stepCtx gdims params bufs g δ st.sh lid.val) st.pv[lid], st.pv[lid]) }
   | _, _, .forRange lo hi body, δ, st =>
-    let l : Int := lo.eval (uctx gdims params bufs g δ) ()
-    let h : Int := hi.eval (uctx gdims params bufs g δ) ()
+    let l : Int := lo.eval (uniformCtx gdims params bufs g δ) ()
+    let h : Int := hi.eval (uniformCtx gdims params bufs g δ) ()
     ∀ k : Nat, k < (h - l).toNat →
-      body.StoresInBounds ssize osizes lsize gdims params bufs g (l + k, δ)
-        (forLoop l k (fun i st => body.eval lsize gdims params bufs g (i, δ) st) st)
+      body.StoresInBounds sharedSizes osizes groupSize gdims params bufs g (l + k, δ)
+        (forLoop l k (fun i st => body.eval groupSize gdims params bufs g (i, δ) st) st)
 
 end Spec
 
-/-! ### The conditions of a kernel and the test of a launch -/
+/-! ### The entry points: the conditions of a kernel and the test of a launch -/
 
 /-- **The conditions on the numbers of a launch under which every load of the kernel is inside its buffer and
 every store inside its output or its shared array**, found once per kernel; `none` when some load or store has no
@@ -866,9 +884,9 @@ bounds (the launch keeps its tests). With `lz := true` the loads are the ones pe
 (`Prog.LoadsInBounds`). -/
 def Kernel.boundsWhen (k : Kernel) (lz : Bool := false) : Option (List InBounds.Cond) :=
   -- the local indices of a work item along the axes of its group: its first private variables
-  let lranges : InBounds.AEnv := (List.range k.laxes.length).map fun j =>
-    some { lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.laxes.getD j 1 : Nat) - 1)] }
-  let s := (InBounds.progSV k.ssize k.lsize lz k.body [] lranges {}).2
+  let lranges : InBounds.AEnv := (List.range k.groupAxes.length).map fun j =>
+    some { lo := [InBounds.SPoly.const 0], hi := [InBounds.SPoly.const ((k.groupAxes.getD j 1 : Nat) - 1)] }
+  let s := (InBounds.progSV k.sharedSizes k.groupSize lz k.body [] lranges {}).2
   if s.ok then some (InBounds.prune s.conds.reverse) else none
 
 section Atoms

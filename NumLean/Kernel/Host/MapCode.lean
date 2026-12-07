@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Lean
@@ -12,7 +16,7 @@ public import NumLean.Kernel.Host.Codes
 public import NumLean.Kernel.Host.Extern.Par
 public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
 public import NumLean.Interface.Host.BufferTensorKernel
-public import NumLean.Kernel.Host.Ops.MapMaxLemmas
+public import NumLean.Kernel.Host.MapAutoLemmas
 public import NumLean.Interface.Host.TensorKernel
 
 /-!
@@ -38,10 +42,13 @@ changes no bit. Elsewhere (a generic scalar, no declaration, a tree with free va
 `exact inferInstance`: at `Float32`, `Float64` the run with no compiled member (NumLean's loop), at a generic scalar
 `MapCode₁.none` (the known gap of `Host/Compiled/Registry.lean`).
 
-**What it costs.** A call site at `Float64` compiles one kernel: about half a second of elaboration (the handler of
-`@[kernel_extern]`, `ai/notes/kernel_compile_plan.md`). Two call sites with equal trees compile twice.
+**What it costs.** A call site at `Float64` compiles one kernel, which adds to the elaboration of the declaration
+(the handler of `@[kernel_extern]`, `docs/design/kernels.md`). Two call sites with equal trees compile
+twice.
 
-There are no theorems here.
+The run below the floor, and for a number of axes without a compiled member, is the method of the instance
+`TensorKernelOps` of the scalar (`Host/MapAuto.lean`). What a run means is `Ops.map`, `Ops.zip`
+(`Kernel/Ops/Map.lean`). There are no theorems here.
 -/
 
 @[expose] public section

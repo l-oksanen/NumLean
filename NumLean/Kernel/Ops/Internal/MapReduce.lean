@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Ops.MapReduce
@@ -9,11 +13,13 @@ public import NumLean.Kernel.Run.StoreKernel.RunLemmas
 /-!
 # The reductions of an element-wise map: the proofs
 
-The proofs of the theorems about `Ops.gmap`, `Ops.mapMaxR` (`Ops/MapReduce.lean`), listed in
-`Ops/MapReduceLemmas.lean`:
+The proofs of the theorems about `Ops.gatherMap`, `Ops.mapMax`, `Ops.mapMaxSeg`, `Ops.mapMaxSeg2`
+(`Ops/MapReduce.lean`), listed in `Ops/MapReduceLemmas.lean`:
 
-* `getElem_gmap`: the entry `t` of the gather is the tree at the entry of the layout at `fromFin t`;
-* `mapMaxR_eq_foldl`: the fold is the left fold of `ROps.max` of the law of `TensorKernelOps.tensorMapMax`.
+* `getElem_gatherMap`: the entry `t` of the gather is the tree at the entry of the layout at `fromFin t`;
+* `mapMax_eq_foldl`: the fold is the left fold of `ROps.max` of the law of `TensorKernelOps.tensorMapMax`;
+* `mapMaxSeg_eq_foldl`, `mapMaxSeg2_eq_foldl`: the folds by segments are that fold when `ROps.max` is associative
+  (through `mfold`, the fold over a range of entries, and `mfold_append`, `mfold_segs`, `mfold_parts`).
 -/
 
 @[expose] public section
@@ -26,13 +32,13 @@ variable {q : Rank} {shape : Shape q}
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The entry `t` of `gmap`**: the tree at the entry of the layout at `fromFin t`, in every model. -/
-theorem getElem_gmap {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+/-- **The entry `t` of `gatherMap`**: the tree at the entry of the layout at `fromFin t`, in every model. -/
+theorem getElem_gatherMap {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (t : Fin shape.numel) :
-    (gmap k params xs xmap)[t]
+    (gatherMap k params xs xmap)[t]
       = k.eval (fun _ => xs.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) t)) params := by
   have hpos := Layout.Lemmas.posN_ints0 xmap t.val t.isLt
-  unfold gmap
+  unfold gatherMap
   refine (StoreKernel.Lemmas.getElem_runNew (k.gmapN (Layout.grid1 xmap).dims.length) _ (AnyBuf.ofTensor xs, ())
     (Layout.grid1 xmap) shape.numel _ t).trans ?_
   have key := StoreKernel.Lemmas.evalSeq_dest (k.gmapN (Layout.grid1 xmap).dims.length)
@@ -59,14 +65,14 @@ theorem foldl_cast {α : Type} {N M : Nat} (h : N = M) (g : α → Fin N → α)
   funext acc j
   exact hg acc j
 
-/-- **The fold of `mapMaxR` is the left fold of `ROps.max` of the law**, through a layout of one axis of `m + 1`
+/-- **The fold of `mapMax` is the left fold of `ROps.max` of the law**, through a layout of one axis of `m + 1`
 entries, in every model. -/
-theorem mapMaxR_eq_foldl {nparam m n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (f : R → R)
+theorem mapMax_eq_foldl {nparam m n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (f : R → R)
     (hk : IsMap₁ k params f) (xs : R^[n]) (xmap : Layout h(m + 1) h(n)) :
-    mapMaxR k params xs xmap
+    mapMax k params xs xmap
       = Fin.foldl m (fun acc i => ROps.max acc (f (xs.atLayout xmap (FinHTuple.ofFin i.succ))))
           (f (xs.atLayout xmap (FinHTuple.ofFin 0))) := by
-  unfold mapMaxR
+  unfold mapMax
   refine (StoreKernel.Lemmas.getElem_runNew (k.maxN (Layout.dims1 xmap).length) _ (AnyBuf.ofTensor xs, ())
     (1 : Nat) 1 _ (0 : Fin 1)).trans ?_
   have key := StoreKernel.Lemmas.evalSeq_dest (k.maxN (Layout.dims1 xmap).length)
@@ -143,11 +149,11 @@ def entF {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (
   k.eval (fun _ => (AnyBuf.ofTensor xs).view.read
     (Axes.posZ (Layout.ints1 xmap) (Layout.dims1 xmap).length 0 (2 * (Layout.dims1 xmap).length) e)) params
 
-/-- **`mapMaxR` is the fold of the entries** `0, …, numel - 1`, through a layout of any shape. -/
-theorem mapMaxR_eq_mfold {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+/-- **`mapMax` is the fold of the entries** `0, …, numel - 1`, through a layout of any shape. -/
+theorem mapMax_eq_mfold {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) :
-    mapMaxR k params xs xmap = mfold (entF k params xs xmap) 0 (((shape.numel : Nat) : Int) - 1).toNat := by
-  unfold mapMaxR
+    mapMax k params xs xmap = mfold (entF k params xs xmap) 0 (((shape.numel : Nat) : Int) - 1).toNat := by
+  unfold mapMax
   refine (StoreKernel.Lemmas.getElem_runNew (k.maxN (Layout.dims1 xmap).length) _ (AnyBuf.ofTensor xs, ())
     (1 : Nat) 1 _ (0 : Fin 1)).trans ?_
   have key := StoreKernel.Lemmas.evalSeq_dest (k.maxN (Layout.dims1 xmap).length)
@@ -305,7 +311,7 @@ theorem mapMaxSeg_eq_mfold (hassoc : ∀ a b c : R, ROps.max (ROps.max a b) c = 
   obtain ⟨hG1, hGC, hGN⟩ := seg_bounds shape.numel (max C 1) hN hC
   unfold mapMaxSeg
   dsimp only
-  rw [mapMaxR_eq_mfold]
+  rw [mapMax_eq_mfold]
   exact mfold_parts hassoc (entF k params xs xmap) shape.numel (max C 1) _ hC hG1 hGC hGN _
     (fun g => getElem_segs k params xs xmap (max C 1) _ g)
 

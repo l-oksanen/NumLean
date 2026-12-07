@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Lib.Gemm.TileCP
@@ -124,7 +128,7 @@ the column `b` read from the panels at `(gx K + k) tn + b`; the starts of the ti
 theorem Internal.tileCPLoop_eval (tm tn I J K : Nat) (gd : List Nat) (g : Nat) (alpha : R) (A Bp : BufView R .real)
     (sh : Bufs R []) (lid : Nat) (acc0 : SmallTensor R h(tm, tn)) (c0 r0 : Int) (tl : Env R (counters 3)) :
     (tileCPLoop tm tn).eval
-        (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
+        (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
         (acc0, (c0, (r0, tl)))
       = (forLoop 0 K (fun i (acc : SmallTensor R h(tm, tn)) =>
             SmallTensor.ofFn2 fun (a : Fin tm) (b : Fin tn) =>
@@ -133,7 +137,7 @@ theorem Internal.tileCPLoop_eval (tm tn I J K : Nat) (gd : List Nat) (g : Nat) (
                 acc[(a, b)]) acc0, (c0, (r0, tl))) := by
   simp only [tileCPLoop, Stmt.eval, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, Expr.loadN,
     Prim.Lemmas.eval_call, EArgs.eval, Lib.fma, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2,
-    NumLean.KernelLang.Expr.Lemmas.eval_matGet, wctx, Env.append, Bufs.append]
+    NumLean.KernelLang.Expr.Lemmas.eval_matGet, stepCtx, Env.append, Bufs.append]
   have key := NumLean.KernelLang.Lemmas.forLoop_fold_fst_dep 0 ((K : Int) - 0).toNat
     (fun (ρ : Int × Int × Env R (counters 3)) i (acc : SmallTensor R h(tm, tn)) =>
       SmallTensor.ofFn2 fun (a : Fin tm) (b : Fin tn) =>
@@ -151,7 +155,7 @@ theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) 
     (sh : Bufs R []) (lid : Nat) (acc : SmallTensor R h(tm, tn)) (tl : Env R (counters 3)) :
     Write.toOuts (S := tileCSig)
         ((tileCPPut tm tn).writes
-          (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
+          (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
           (acc, (Gemm.tileStart J tn (axisIndex gd g 3 1), (Gemm.tileStart I tm (blockRow gd g), tl))))
       = (List.finRange tm).flatMap fun (m : Fin tm) => (List.finRange tn).flatMap fun (n : Fin tn) =>
           if ((blockRow gd g : Nat) : Int) * (tm : Int) ≤ Gemm.tileStart I tm (blockRow gd g) + (m.val : Int)
@@ -167,7 +171,7 @@ theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) 
   unfold tileCPPut
   simp only [Stmt.writes]
   cases hfull : (tileCPFull tm tn).eval
-      (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
+      (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
       (acc, (c0, (r0, tl)))
   · simp only [Bool.cond_false]
     rw [Stmt.Lemmas.writes_seqOf_ofFn _ _ _ (fun _ => by stmt_noassign)]
@@ -177,7 +181,7 @@ theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) 
     simp only [List.filterMap_flatMap]
     refine List.flatMap_congr fun n _ => ?_
     simp [tileCPOwn, tileCPDest, tileCPVal, Stmt.writes, Expr.eval, Internal.eval_tileCPRow, Env.get, Cmp.evalInt,
-      IBin.eval, RBin.eval, wctx, Env.append]
+      IBin.eval, RBin.eval, stepCtx, Env.append]
     split
     · rename_i h
       simp [Var.split, Expr.Lemmas.eval_matGet, Expr.eval, Env.get]
@@ -186,7 +190,7 @@ theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) 
       simp [Var.split]
       intro h1
       exact Int.not_le.mp fun h2 => h ⟨h1, decide_eq_true h2⟩
-  · simp [tileCPFull, Expr.eval, Internal.eval_tileCPRow, Env.get, Cmp.evalInt, IBin.eval, wctx, Env.append] at hfull
+  · simp [tileCPFull, Expr.eval, Internal.eval_tileCPRow, Env.get, Cmp.evalInt, IBin.eval, stepCtx, Env.append] at hfull
     have hf : ((blockRow gd g : Nat) : Int) * (tm : Int) ≤ (I : Int) - (tm : Int)
         ∧ ((axisIndex gd g 3 1 : Nat) : Int) * (tn : Int) ≤ (J : Int) - (tn : Int) :=
       ⟨hfull.1, of_decide_eq_true hfull.2⟩
@@ -207,7 +211,7 @@ theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) 
     simp only [List.filterMap_flatMap]
     refine List.flatMap_congr fun n _ => ?_
     split
-    · simp [tileCPDest, tileCPVal, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, wctx, Env.append, Var.split,
+    · simp [tileCPDest, tileCPVal, Stmt.writes, Expr.eval, Env.get, IBin.eval, RBin.eval, stepCtx, Env.append, Var.split,
         Expr.Lemmas.eval_matGet]
     · rename_i h
       exact absurd ⟨by omega, by omega⟩ h
@@ -219,32 +223,32 @@ theorem Internal.tileCP_step_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat
     (sh : Bufs R []) (lid : Nat) (ρ : Env R (TileCPPriv tm tn)) :
     Write.toOuts (S := tileCSig)
         ((gemmTileCP.step0 tm tn).writes
-          (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ)
+          (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ)
       = (tileCPStores tm tn I J K alpha A Bp (blockRow gd g) (axisIndex gd g 3 1)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
   rw [Internal.tileCP_step0_eq]
   have hw : ∀ ρ' : Env R (TileCPPriv tm tn), (tileCPLoop tm tn).writes
-      (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ' = [] :=
+      (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ' = [] :=
     fun ρ' => Internal.writes_forRange_assign _ _ _ _ _ ρ'
   simp only [Stmt.writes, Stmt.eval, hw, List.nil_append, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2]
   have hrow : ∀ ρ : Env R (TileCPPriv tm tn), (Expr.ibin IBin.min (Expr.ibin IBin.sub (Expr.param Var.here.there) (Expr.litInt (tm : Int)))
         (Expr.ibin IBin.mul tileCPRow (Expr.litInt (tm : Int))) : Expr TileCStep (TileCPPriv tm tn) .int).eval
-        (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ
+        (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ
       = Gemm.tileStart I tm (blockRow gd g) := fun ρ => by
     rw [← Internal.start_swap]
-    simp [Expr.eval, Internal.eval_tileCPRow, IBin.eval, Env.get, wctx, Env.append]
+    simp [Expr.eval, Internal.eval_tileCPRow, IBin.eval, Env.get, stepCtx, Env.append]
   have hcol : ∀ ρ' : Env R (TileCPPriv tm tn),
       (Expr.ibin IBin.min (Expr.ibin IBin.sub (Expr.param Var.here.there.there) (Expr.litInt (tn : Int)))
         (Expr.ibin IBin.mul (Expr.gaxis 3 1) (Expr.litInt (tn : Int))) : Expr TileCStep (TileCPPriv tm tn) .int).eval
-        (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ'
+        (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ'
       = Gemm.tileStart J tn (axisIndex gd g 3 1) := fun ρ' => by
     rw [← Internal.start_swap]
-    simp [Expr.eval, IBin.eval, Env.get, wctx, Env.append]
+    simp [Expr.eval, IBin.eval, Env.get, stepCtx, Env.append]
   rw [hrow, hcol]
   show Write.toOuts (S := tileCSig) ((tileCPPut tm tn).writes
-    (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
+    (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
     ((tileCPLoop tm tn).eval
-      (wctx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
+      (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
       (SmallTensor.ofFn2 (fun _ _ => (litNatVal 0 : R)),
         (Gemm.tileStart J tn (axisIndex gd g 3 1), (Gemm.tileStart I tm (blockRow gd g), ρ.2.2.2))))) = _
   rw [Internal.tileCPLoop_eval, Internal.tileCPPut_writes]
@@ -268,7 +272,7 @@ theorem Internal.evalGroup_tileCP (tm tn I J K : Nat) (gd : List Nat) (alpha : R
     (gemmTileCP tm tn).evalGroup (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) gd g
       = (tileCPStores tm tn I J K alpha A Bp (blockRow gd g) (axisIndex gd g 3 1)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemmTileCP, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   refine (List.nil_append _).trans ?_
@@ -490,7 +494,7 @@ the stores of its row and column of tiles (`Gemm.packStores`), whatever its priv
 theorem Internal.pack_step_writes (tn J K GK GX g : Nat) (B : BufView R .real) (sh : Bufs R []) (lid : Nat)
     (ρ : Env R PackPriv) :
     Write.toOuts (S := packSig)
-        ((gemmPackB.step0 tn).writes (wctx [GK, GX] ((J : Int), ((K : Int), ())) (B, ()) g () sh lid) ρ)
+        ((gemmPackB.step0 tn).writes (stepCtx [GK, GX] ((J : Int), ((K : Int), ())) (B, ()) g () sh lid) ρ)
       = (packStores tn J K B (axisIndex [GK, GX] g 2 0) (axisIndex [GK, GX] g 2 1)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
   simp only [gemmPackB.step0, Stmt.writes, Stmt.eval, List.nil_append]
@@ -498,7 +502,7 @@ theorem Internal.pack_step_writes (tn J K GK GX g : Nat) (B : BufView R .real) (
   simp only [Write.toOuts, List.filterMap_map, packStores, List.map_map]
   rw [← List.filterMap_eq_map]
   refine List.filterMap_congr fun n _ => ?_
-  simp [Var.split, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, wctx, Env.append, Bufs.append, Expr.loadN]
+  simp [Var.split, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, stepCtx, Env.append, Bufs.append, Expr.loadN]
   congr 3
   unfold Gemm.tileStart
   exact Internal.ite_lt_swap _ _
@@ -509,7 +513,7 @@ theorem Internal.evalGroup_packB (tn J K GK GX : Nat) (B : BufView R .real) (g :
     (gemmPackB tn).evalGroup (R := R) ((J : Int), ((K : Int), ())) (B, ()) [GK, GX] g
       = (packStores tn J K B (axisIndex [GK, GX] g 2 0) (axisIndex [GK, GX] g 2 1)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
-  unfold Kernel.evalGroup Kernel.initState Kernel.lsize
+  unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemmPackB, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   refine (List.nil_append _).trans ?_

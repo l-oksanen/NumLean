@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* Helpers for the C side of scripts/c_baseline.sh.
 
    `leanc` (Lean's own clang, the compiler and flags Lean uses for the C it generates) has no libc

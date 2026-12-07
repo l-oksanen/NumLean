@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.OfFn.Internal.Host
@@ -38,8 +42,9 @@ elements are scalars, or small tensors of a literal shape (`KernelElem`, a kerne
 The user's definitions in the body are inlined first (`prepare`), so that their `let`s are shared by the kernel.
 
 **Compiled code.** When the scalar is `Float32` or `Float64` and the term is part of a declaration `d`, the kernel
-is declared as the constant `d.ofFnK_<i>` and compiled to C by `@[kernel_extern]` (`Kernel/Host/Extern/Attr.lean`); the
-field `host` of the result is its compiled code, so `Tensor.ofFnK` runs the C. The kernel does not depend on the
+is declared as the constant `d.ofFnK_<i>` and compiled to C by `@[kernel_extern]`
+(`Kernel/Host/Extern/Attr.lean`); the field `result` of the `OfFnKernel` is the launch of its compiled code, so
+`Tensor.ofFnK` runs the C. The kernel does not depend on the
 values the body captures (they are its parameters and buffers), so one compiled kernel serves every call.
 
 The translator is in `Kernel/OfFn/Internal/Meta.lean`, its step lemmas in `Kernel/OfFn/Internal/Rules.lean`, the

@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Interface.Spec.TensorScatterLemmas
@@ -11,13 +15,13 @@ public import NumLean.Tensor.BasicLemmas
 /-!
 # The ordered scatter-add through NumLean's layouts as one launch: the proofs
 
-The proofs of the theorems about `scatterAddRed` (`Ops/ScatterAdd.lean`), in the namespace `Ops.Internal`;
+The proofs of the theorems about `scatterAdd` (`Ops/ScatterAdd.lean`), in the namespace `Ops.Internal`;
 `Ops/ScatterAddLemmas.lean` states the one to use.
 
 * `Internal.tensorScatterAddAt_eq_fold`: the reference for one destination (`Vector.tensorScatterAddAt`) as a fold
   over the row-major positions of the normalised axes;
 * `Internal.posN_dst`, `posN_src`, `ints_count`, `ints_red`: the integers of the launch;
-* `Internal.toVector_scatterAddRed`: **the launch is `Vector.tensorScatterAdd`**, in every model.
+* `Internal.toVector_scatterAdd`: **the launch is `Vector.tensorScatterAdd`**, in every model.
 -/
 
 @[expose] public section
@@ -175,18 +179,18 @@ theorem Internal.inBox_bounds {dims u : List Nat} (h : InBox dims u) :
 
 variable [KernelOps R]
 
-/-- **The ordered scatter-add as one launch is the reference**: the `Vector` of `scatterAddRed` is
+/-- **The ordered scatter-add as one launch is the reference**: the `Vector` of `scatterAdd` is
 `Vector.tensorScatterAdd`, in every model. -/
-theorem Internal.toVector_scatterAddRed {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
+theorem Internal.toVector_scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m])
     (dstMap : Layout shape h(m)) (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) :
-    (scatterAddRed src srcMap dst dstMap h).toVector = Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap := by
+    (scatterAdd src srcMap dst dstMap h).toVector = Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap := by
   apply Vector.ext
   intro d hd
   rw [show (Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap)[d]
       = (Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap)[(⟨d, hd⟩ : Fin m)] from rfl,
     Vector.getElem_tensorScatterAdd src.toVector srcMap dst.toVector dstMap ⟨d, hd⟩,
     Internal.tensorScatterAddAt_eq_fold, Tensor.Lemmas.getElem_toVector]
-  unfold scatterAddRed
+  unfold scatterAdd
   refine (StoreKernel.Lemmas.getElem_runInPlace (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length)
     _ (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid (Layout.axes2 srcMap dstMap)) .here _ _
     ⟨d, hd⟩).trans ?_

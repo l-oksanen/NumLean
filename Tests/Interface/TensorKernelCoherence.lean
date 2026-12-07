@@ -1,10 +1,14 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
 public meta import NumLean
 
 /-! The instances of `TensorKernelOps` found at the scalars: at `Float64`/`Float32` the instances of the host with
-the compiled folds of the maximum (`Kernel/Host/Ops/MapMax.lean`), and the generic instance at `ℝ`. The models
+the compiled folds of the maximum (`Kernel/Host/MapAuto.lean`), and the generic instance at `ℝ`. The models
 (`RealModelOps`) carry the element-wise kernels: a generic `[RealModelOps R Rs]` gives `TensorKernelOps Rs R`, and
 at a concrete scalar the model's is the instance above (`Tests/Algebra/VectorSpaceDiamonds.lean`). -/
 

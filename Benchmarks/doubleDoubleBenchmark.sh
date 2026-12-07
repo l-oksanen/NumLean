@@ -1,4 +1,6 @@
 #!/bin/bash
+# Copyright (c) 2026 NumLean contributors. All rights reserved.
+# Released under Apache 2.0 license as described in the file LICENSE.
 # Pinned, gated runs of `doubleDoubleBenchmark`.
 # usage: Benchmarks/doubleDoubleBenchmark.sh OUTDIR [ROUNDS=8] [N=1000000] [RUNS=16] [CPU=11]
 # Each round waits (up to GATE_TRIES tries of about 16 s; default 40, about 10 min) until both

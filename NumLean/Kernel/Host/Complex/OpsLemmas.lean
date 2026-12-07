@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Complex.Lib.StripLemmas
@@ -9,9 +13,9 @@ public import NumLean.Kernel.Host.OpsLemmas
 /-!
 # Complex operations with compiled launches: they are the operations of `Complex/`
 
-In the namespace `Host.Ops.Lemmas`: `cupdFlat_eq`, `cupdK_eq`, `cupdRow_eq`, `cscatterOpt_eq`, `caxpyR_eq`,
-`cmulR_eq`, `cscalR_eq`, `caxpySelfR_eq`, `cgerR_eq`, `cgemvNewPK_eq`, `cgemvNewP_eq` (by strips of rows or row by row), `cgemvNewR_eq`, `cgemvR_eq`,
-`cgemmNewPK_eq`, `cgemmNewP_eq` (by strips or entry by entry), `cgemmNewR_eq`, `cgemmR_eq`, `cdotR_eq`, `csumR_eq`; in the namespace `Host.Cx.Lemmas`:
+In the namespace `Host.Ops.Lemmas`: `cupdFlat_eq`, `cupd_eq`, `cupdRow_eq`, `cscatterOpt_eq`, `caxpy_eq`,
+`cmul_eq`, `cscal_eq`, `caxpySelf_eq`, `cger_eq`, `cgemvNewPK_eq`, `cgemvNewPairs_eq` (by strips of rows or row by row), `cgemvNew_eq`, `cgemv_eq`,
+`cgemmNewPK_eq`, `cgemmNewPairs_eq` (by strips or entry by entry), `cgemmNew_eq`, `cgemm_eq`, `cdot_eq`, `csum_eq`; in the namespace `Host.Cx.Lemmas`:
 `gather_eq`, `rowMajor_eq` (a plain operand that covers its storage is its own gathered tensor), `outer_eq`. **An operation of `Host/Complex/Ops.lean`, for any codes `L`, is the operation of
 `Complex/Ops.lean` or `Complex/Ops/Products.lean` it copies**, through any instance of `KernelOps R`. So the
 theorems of `Complex/OpsLemmas.lean` and `Complex/Ops/ProductsLemmas.lean` (the entries in every model, the
@@ -61,7 +65,7 @@ theorem Cx.Lemmas.gatherWith_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTens
 /-- The compiled `Cx.gather` is `Cx.gather`. -/
 theorem Cx.Lemmas.gather_eq (L : CxCodes R) {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
     (xmap : Layout shape h(n)) : Cx.gather L P xmap = KernelLang.Cx.gather P xmap :=
-  Cx.Lemmas.gatherWith_eq L P xmap _ rfl _ (Ops.Lemmas.layoutList_ints1 xmap)
+  Cx.Lemmas.gatherWith_eq L P xmap _ rfl _ (Layout.Lemmas.ints1List_ints1 xmap)
 
 /-- **The row-major buffer of an operand is its gathered tensor**: a plain layout that covers its storage selects
 the entry `e` at the position `e`, so the operand is the tensor that the gather computes. -/
@@ -150,12 +154,12 @@ theorem Lemmas.cupdRun_eq (L : CxCodes R) (op : Cx.Op) (r : Nat) (a : SmallTenso
 /-- The launch of `cupdFlat` on a grid and a list of integers is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdWith_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2)))
-    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = axpyGrid xmap ymap) (l : List Int)
-    (hl : (fun j => l.getD j 0) = axpyInts xmap ymap) :
+    (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = Layout.grid2 xmap ymap) (l : List Int)
+    (hl : (fun j => l.getD j 0) = Layout.ints2 xmap ymap) :
     cupdWith L op a P xmap ys ymap hymap g hg l hl = KernelLang.Ops.cupdFlat op a P xmap ys ymap hymap := by
   subst hg
-  exact Lemmas.cupdRun_eq L op (axpyGrid xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
-    (axpyGrid xmap ymap) _ _ _ _
+  exact Lemmas.cupdRun_eq L op (Layout.grid2 xmap ymap).dims.length a (by rw [KernelLang.Lemmas.ofList_eq, hl]) ys P
+    (Layout.grid2 xmap ymap) _ _ _ _
 
 /-- The compiled `cupdFlat` is `Ops.cupdFlat`. -/
 theorem Lemmas.cupdFlat_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2))
@@ -181,36 +185,36 @@ section Update
 
 variable {q : Rank} {shape : Shape q}
 
-/-- The compiled `cupdK` is `Ops.cupdK`. -/
-theorem Lemmas.cupdK_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : K)
+/-- The compiled `cupd` is `Ops.cupd`. -/
+theorem Lemmas.cupd_eq (L : CxCodes R) (op : Cx.Op) {n m k : Nat} (a : K)
     (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    cupdK L op a P xmap ys ymap hymap = KernelLang.Ops.cupdK op a P xmap ys ymap hymap := by
-  unfold cupdK KernelLang.Ops.cupdK
+    cupd L op a P xmap ys ymap hymap = KernelLang.Ops.cupd op a P xmap ys ymap hymap := by
+  unfold cupd KernelLang.Ops.cupd
   rw [Lemmas.cupdFlat_eq]
 
-/-- The compiled `caxpyR` is `Ops.caxpyR`. -/
-theorem Lemmas.caxpyR_eq (L : CxCodes R) {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- The compiled `caxpy` is `Ops.caxpy`. -/
+theorem Lemmas.caxpy_eq (L : CxCodes R) {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    caxpyR L a xs xmap ys ymap hymap = KernelLang.Ops.caxpyR a xs xmap ys ymap hymap :=
-  Lemmas.cupdK_eq L _ _ _ _ _ _ _
+    caxpy L a xs xmap ys ymap hymap = KernelLang.Ops.caxpy a xs xmap ys ymap hymap :=
+  Lemmas.cupd_eq L _ _ _ _ _ _ _
 
-/-- The compiled `cmulR` is `Ops.cmulR`. -/
-theorem Lemmas.cmulR_eq (L : CxCodes R) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- The compiled `cmul` is `Ops.cmul`. -/
+theorem Lemmas.cmul_eq (L : CxCodes R) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
-    cmulR L xs xmap ys ymap hymap = KernelLang.Ops.cmulR xs xmap ys ymap hymap :=
-  Lemmas.cupdK_eq L _ _ _ _ _ _ _
+    cmul L xs xmap ys ymap hymap = KernelLang.Ops.cmul xs xmap ys ymap hymap :=
+  Lemmas.cupd_eq L _ _ _ _ _ _ _
 
-/-- The compiled `cscalR` is `Ops.cscalR`. -/
-theorem Lemmas.cscalR_eq (L : CxCodes R) {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
-    (hxmap : xmap.Injective) : cscalR L a xs xmap hxmap = KernelLang.Ops.cscalR a xs xmap hxmap :=
-  Lemmas.cupdK_eq L _ _ _ _ _ _ _
+/-- The compiled `cscal` is `Ops.cscal`. -/
+theorem Lemmas.cscal_eq (L : CxCodes R) {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+    (hxmap : xmap.Injective) : cscal L a xs xmap hxmap = KernelLang.Ops.cscal a xs xmap hxmap :=
+  Lemmas.cupd_eq L _ _ _ _ _ _ _
 
 /-- The compiled `cupdRow` is `Ops.cupdRow`. -/
 theorem Lemmas.cupdRow_eq (L : CxCodes R) (op : Cx.Op) {m : Nat} (a : K)
     (P : Tensor (SmallTensor R h(2)) (Fin shape.numel)) (ys : Tensor K (Fin m)) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : cupdRow L op a P ys ymap hymap = KernelLang.Ops.cupdRow op a P ys ymap hymap :=
-  Lemmas.cupdK_eq L _ _ _ _ _ _ _
+  Lemmas.cupd_eq L _ _ _ _ _ _ _
 
 /-- The compiled `cscatterOpt` is `Ops.cscatterOpt`. -/
 theorem Lemmas.cscatterOpt_eq (L : CxCodes R) {m : Nat} (beta : Option K)
@@ -219,26 +223,26 @@ theorem Lemmas.cscatterOpt_eq (L : CxCodes R) {m : Nat} (beta : Option K)
     cscatterOpt L beta P ys ymap hymap = KernelLang.Ops.cscatterOpt beta P ys ymap hymap := by
   cases beta <;> exact Lemmas.cupdRow_eq L _ _ _ _ _ _
 
-/-- The compiled `caxpySelfR` is `Ops.caxpySelfR`. -/
-theorem Lemmas.caxpySelfR_eq (L : CxCodes R) {n : Nat} (a : K) (data : Tensor K (Fin n))
+/-- The compiled `caxpySelf` is `Ops.caxpySelf`. -/
+theorem Lemmas.caxpySelf_eq (L : CxCodes R) {n : Nat} (a : K) (data : Tensor K (Fin n))
     (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) :
-    caxpySelfR L a data srcMap dstMap hd = KernelLang.Ops.caxpySelfR a data srcMap dstMap hd := by
-  unfold caxpySelfR KernelLang.Ops.caxpySelfR
+    caxpySelf L a data srcMap dstMap hd = KernelLang.Ops.caxpySelf a data srcMap dstMap hd := by
+  unfold caxpySelf KernelLang.Ops.caxpySelf
   rw [Cx.Lemmas.rowMajor_eq, Lemmas.cupdRow_eq]
 
-/-- The compiled `cdotR` is `Ops.cdotR`. -/
-theorem Lemmas.cdotR_eq (L : CxCodes R) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
+/-- The compiled `cdot` is `Ops.cdot`. -/
+theorem Lemmas.cdot_eq (L : CxCodes R) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) :
-    cdotR L xs xmap ys ymap = KernelLang.Ops.cdotR xs xmap ys ymap := by
-  unfold cdotR KernelLang.Ops.cdotR
+    cdot L xs xmap ys ymap = KernelLang.Ops.cdot xs xmap ys ymap := by
+  unfold cdot KernelLang.Ops.cdot
   rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
   exact congrArg (fun t : Tensor (SmallTensor R h(2)) (Fin 1) => (Cx.ofPair t[(0 : Fin 1)] : K))
     (ElemKernel.Lemmas.runArrHost_eq cdotK L.cdotK _ _ (Fin 1))
 
-/-- The compiled `csumR` is `Ops.csumR`. -/
-theorem Lemmas.csumR_eq (L : CxCodes R) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
-    csumR L xs xmap = KernelLang.Ops.csumR xs xmap := by
-  unfold csumR KernelLang.Ops.csumR
+/-- The compiled `csum` is `Ops.csum`. -/
+theorem Lemmas.csum_eq (L : CxCodes R) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
+    csum L xs xmap = KernelLang.Ops.csum xs xmap := by
+  unfold csum KernelLang.Ops.csum
   rw [Cx.Lemmas.rowMajor_eq]
   exact congrArg (fun t : Tensor (SmallTensor R h(2)) (Fin 1) => (Cx.ofPair t[(0 : Fin 1)] : K))
     (ElemKernel.Lemmas.runArrHost_eq csumK L.csumK _ _ (Fin 1))
@@ -249,28 +253,28 @@ section Ger
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- The compiled `cgerR` is `Ops.cgerR`. -/
-theorem Lemmas.cgerR_eq (L : CxCodes R) {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn))
+/-- The compiled `cger` is `Ops.cger`. -/
+theorem Lemmas.cger_eq (L : CxCodes R) {an xn yn : Nat} (alpha : K) (x : Tensor K (Fin xn))
     (xmap : Layout rows h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout cols h(yn)) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :
-    cgerR L alpha x xmap y ymap A amap ha = KernelLang.Ops.cgerR alpha x xmap y ymap A amap ha := by
-  unfold cgerR KernelLang.Ops.cgerR
+    cger L alpha x xmap y ymap A amap ha = KernelLang.Ops.cger alpha x xmap y ymap A amap ha := by
+  unfold cger KernelLang.Ops.cger
   rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq, Cx.Lemmas.outer_eq, Lemmas.cupdRow_eq]
 
-/-- The compiled `cgemvNewPK` is `Ops.cgemvNewP`. -/
+/-- The compiled `cgemvNewPK` is `Ops.cgemvNewPairs`. -/
 theorem Lemmas.cgemvNewPK_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
-    cgemvNewPK L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNewP conjA alpha A amap x xmap := by
-  unfold cgemvNewPK KernelLang.Ops.cgemvNewP
+    cgemvNewPK L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNewPairs conjA alpha A amap x xmap := by
+  unfold cgemvNewPK KernelLang.Ops.cgemvNewPairs
   rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
   exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
 
-/-- **The compiled `cgemvNewP` is `Ops.cgemvNewP`**, by strips of rows or row by row: the strips compute the fold
+/-- **The compiled `cgemvNewPairs` is `Ops.cgemvNewPairs`**, by strips of rows or row by row: the strips compute the fold
 of `cgemvK` for every entry (`Cx.Lemmas.vstripped_eq`). -/
-theorem Lemmas.cgemvNewP_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+theorem Lemmas.cgemvNewPairs_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
-    cgemvNewP L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNewP conjA alpha A amap x xmap := by
-  unfold cgemvNewP
+    cgemvNewPairs L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNewPairs conjA alpha A amap x xmap := by
+  unfold cgemvNewPairs
   split
   · rename_i S hS
     rw [Cx.Lemmas.vstrippedH_eq, Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
@@ -278,21 +282,21 @@ theorem Lemmas.cgemvNewP_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha 
       (Host.Lemmas.pickVStrip_le _ _ S hS) _ _ _
   · exact Lemmas.cgemvNewPK_eq L conjA alpha A amap x xmap
 
-/-- The compiled `cgemvNewR` is `Ops.cgemvNewR`. -/
-theorem Lemmas.cgemvNewR_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
+/-- The compiled `cgemvNew` is `Ops.cgemvNew`. -/
+theorem Lemmas.cgemvNew_eq (L : CxCodes R) {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) :
-    cgemvNewR L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNewR conjA alpha A amap x xmap := by
-  unfold cgemvNewR KernelLang.Ops.cgemvNewR
-  rw [Lemmas.cgemvNewP_eq]
+    cgemvNew L conjA alpha A amap x xmap = KernelLang.Ops.cgemvNew conjA alpha A amap x xmap := by
+  unfold cgemvNew KernelLang.Ops.cgemvNew
+  rw [Lemmas.cgemvNewPairs_eq]
 
-/-- The compiled `cgemvR` is `Ops.cgemvR`. -/
-theorem Lemmas.cgemvR_eq (L : CxCodes R) {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K)
+/-- The compiled `cgemv` is `Ops.cgemv`. -/
+theorem Lemmas.cgemv_eq (L : CxCodes R) {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn))
     (xmap : Layout cols h(xn)) (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
-    cgemvR L conjA alpha beta A amap x xmap y ymap hy
-      = KernelLang.Ops.cgemvR conjA alpha beta A amap x xmap y ymap hy := by
-  unfold cgemvR KernelLang.Ops.cgemvR
-  rw [Lemmas.cgemvNewP_eq, Lemmas.cscatterOpt_eq]
+    cgemv L conjA alpha beta A amap x xmap y ymap hy
+      = KernelLang.Ops.cgemv conjA alpha beta A amap x xmap y ymap hy := by
+  unfold cgemv KernelLang.Ops.cgemv
+  rw [Lemmas.cgemvNewPairs_eq, Lemmas.cscatterOpt_eq]
 
 end Ger
 
@@ -300,22 +304,22 @@ section Gemm
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- The compiled `cgemmNewPK` is `Ops.cgemmNewP`. -/
+/-- The compiled `cgemmNewPK` is `Ops.cgemmNewPairs`. -/
 theorem Lemmas.cgemmNewPK_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewPK L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewP conjA conjB alpha A amap B bmap := by
-  unfold cgemmNewPK KernelLang.Ops.cgemmNewP
+    cgemmNewPK L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewPairs conjA conjB alpha A amap B bmap := by
+  unfold cgemmNewPK KernelLang.Ops.cgemmNewPairs
   rw [Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
   exact ElemKernel.Lemmas.runArrHost_eq _ _ _ _ _
 
-/-- **The compiled `cgemmNewP` is `Ops.cgemmNewP`**, by strips or entry by entry: the strips compute the fold of
+/-- **The compiled `cgemmNewPairs` is `Ops.cgemmNewPairs`**, by strips or entry by entry: the strips compute the fold of
 `cgemmK` for every entry (`Cx.Lemmas.stripped_eq`). -/
-theorem Lemmas.cgemmNewP_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
+theorem Lemmas.cgemmNewPairs_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewP L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewP conjA conjB alpha A amap B bmap := by
-  unfold cgemmNewP
+    cgemmNewPairs L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewPairs conjA conjB alpha A amap B bmap := by
+  unfold cgemmNewPairs
   split
   · rename_i S hS
     rw [Cx.Lemmas.strippedH_eq, Cx.Lemmas.rowMajor_eq, Cx.Lemmas.rowMajor_eq]
@@ -323,23 +327,23 @@ theorem Lemmas.cgemmNewP_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (
       (Host.Lemmas.pickStrip_le _ _ S hS) _ _ _ Lemmas.numel_rows
   · exact Lemmas.cgemmNewPK_eq L conjA conjB alpha A amap B bmap
 
-/-- The compiled `cgemmNewR` is `Ops.cgemmNewR`. -/
-theorem Lemmas.cgemmNewR_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
+/-- The compiled `cgemmNew` is `Ops.cgemmNew`. -/
+theorem Lemmas.cgemmNew_eq (L : CxCodes R) {an bn : Nat} (conjA conjB : Bool) (alpha : K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
-    cgemmNewR L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNewR conjA conjB alpha A amap B bmap := by
-  unfold cgemmNewR KernelLang.Ops.cgemmNewR
-  rw [Lemmas.cgemmNewP_eq]
+    cgemmNew L conjA conjB alpha A amap B bmap = KernelLang.Ops.cgemmNew conjA conjB alpha A amap B bmap := by
+  unfold cgemmNew KernelLang.Ops.cgemmNew
+  rw [Lemmas.cgemmNewPairs_eq]
 
-/-- The compiled `cgemmR` is `Ops.cgemmR`. -/
-theorem Lemmas.cgemmR_eq (L : CxCodes R) {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
+/-- The compiled `cgemm` is `Ops.cgemm`. -/
+theorem Lemmas.cgemm_eq (L : CxCodes R) {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K)
     (A : Tensor K (Fin an)) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) :
-    cgemmR L conjA conjB alpha beta A amap B bmap C cmap hc
-      = KernelLang.Ops.cgemmR conjA conjB alpha beta A amap B bmap C cmap hc := by
-  unfold cgemmR KernelLang.Ops.cgemmR
-  rw [Lemmas.cgemmNewP_eq, Lemmas.cscatterOpt_eq]
+    cgemm L conjA conjB alpha beta A amap B bmap C cmap hc
+      = KernelLang.Ops.cgemm conjA conjB alpha beta A amap B bmap C cmap hc := by
+  unfold cgemm KernelLang.Ops.cgemm
+  rw [Lemmas.cgemmNewPairs_eq, Lemmas.cscatterOpt_eq]
 
 end Gemm
 

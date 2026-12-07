@@ -1,12 +1,14 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
-public import NumLean.Kernel.Ops.AxpyLemmas
 public import NumLean.Kernel.Ops.UpdateLemmas
 public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Ops.GemmLemmas
 public import NumLean.Kernel.Ops.GemvLemmas
 public import NumLean.Kernel.Ops.ReduceLemmas
-public import NumLean.Kernel.Ops.ScatterLemmas
 public import NumLean.Rounding.Fused
 
 /-!
@@ -15,9 +17,9 @@ public import NumLean.Rounding.Fused
 The entries of the operations of `NumLean/Kernel/Ops/` in every model, in the form the rounding laws read them
 (`Tensor.atLayout` at an index of the destination layout, `getElem` at the row-major position of an index):
 
-* `atLayout_scalRef`, `atLayout_mulRef`, `atLayout_axpyRef`, `atLayout_axpySelfRef`, `atLayout_gerGathered`,
+* `atLayout_scal`, `atLayout_mul`, `atLayout_axpy`, `atLayout_axpySelfRef`, `atLayout_gerGathered`,
   `atLayout_scatterOpt`: one expression per entry;
-* `getElem_gemmNewRef_idx`: `alpha` times `Rounding.fmaSum` of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`
+* `getElem_gemmNew_idx`: `alpha` times `Rounding.fmaSum` of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`
   in the row-major order of `k`;
 * `fmaSum_eq`: the fused fold of the kernels (`Update.fmaSum`) is `Rounding.fmaSum … 0`.
 -/
@@ -40,29 +42,29 @@ theorem fmaSum_eq (f g : Nat → R) : ∀ n : Nat, Update.fmaSum f g n = Roundin
     show ROps.fma (f n) (g n) (Update.fmaSum f g n) = ROps.fma (f n) (g n) (Rounding.fmaSum f g 0 n)
     rw [fmaSum_eq f g n]
 
-/-- **The scaled entries of `scalRef`**: `a * xs[xmap i]`. -/
-theorem atLayout_scalRef {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
+/-- **The scaled entries of `scal`**: `a * xs[xmap i]`. -/
+theorem atLayout_scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective)
     (i : FinHTuple shape) :
-    (scalRef a xs xmap hx).atLayout xmap i = a * xs.atLayout xmap i := by
-  rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def, ← scal_eq]
+    (scal a xs xmap hx).atLayout xmap i = a * xs.atLayout xmap i := by
+  rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
   exact getElem_scal_dest a xs xmap hx (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin])
 
-/-- **The destination entries of `mulRef`**: `ys[ymap i] * xs[xmap i]`. -/
-theorem atLayout_mulRef {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+/-- **The destination entries of `mul`**: `ys[ymap i] * xs[xmap i]`. -/
+theorem atLayout_mul {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : FinHTuple shape) :
-    (mulRef xs xmap ys ymap hymap).atLayout ymap i = ys.atLayout ymap i * xs.atLayout xmap i := by
+    (mul xs xmap ys ymap hymap).atLayout ymap i = ys.atLayout ymap i * xs.atLayout xmap i := by
   rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
-  exact getElem_mulRef_dest xs xmap ys ymap hymap (IndexType.toFin i).val (IndexType.toFin i).isLt
+  exact getElem_mul_dest xs xmap ys ymap hymap (IndexType.toFin i).val (IndexType.toFin i).isLt
     ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin]) (by rw [IndexType.fromFin_toFin])
 
-/-- **The destination entries of `axpyRef`**: the fused `a * xs[xmap i] + ys[ymap i]`. -/
-theorem atLayout_axpyRef {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+/-- **The destination entries of `axpy`**: the fused `a * xs[xmap i] + ys[ymap i]`. -/
+theorem atLayout_axpy {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (i : FinHTuple shape) :
-    (axpyRef a xs xmap ys ymap hymap).atLayout ymap i = ROps.fma a (xs.atLayout xmap i) (ys.atLayout ymap i) := by
+    (axpy a xs xmap ys ymap hymap).atLayout ymap i = ROps.fma a (xs.atLayout xmap i) (ys.atLayout ymap i) := by
   rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
-  exact getElem_axpyRef_dest a xs xmap ys ymap hymap (IndexType.toFin i).val (IndexType.toFin i).isLt
+  exact getElem_axpy_dest a xs xmap ys ymap hymap (IndexType.toFin i).val (IndexType.toFin i).isLt
     ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩ ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin]) (by rw [IndexType.fromFin_toFin])
 
@@ -97,24 +99,24 @@ theorem atLayout_gerGathered {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : L
 row-major position of the index. -/
 theorem atLayout_scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn])
     (cmap : Layout shape h(cn)) (hc : cmap.Injective) (i : FinHTuple shape) :
-    (scatterOpt beta P C cmap hc).atLayout cmap i = newVal beta P[IndexType.toFin i] (C.atLayout cmap i) := by
+    (scatterOpt beta P C cmap hc).atLayout cmap i = scatterOptValue beta P[IndexType.toFin i] (C.atLayout cmap i) := by
   rw [Tensor.Lemmas.atLayout_def, Tensor.Lemmas.atLayout_def]
   exact getElem_scatterOpt_dest beta P C cmap hc (IndexType.toFin i) ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt_fin _ _⟩
     (by rw [IndexType.fromFin_toFin])
 
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
-/-- **The entries of `gemmNewRef` at the indices of the product, in every model**: `alpha` times the fused fold, in
+/-- **The entries of `gemmNew` at the indices of the product, in every model**: `alpha` times the fused fold, in
 the row-major order of the indices `k` of `ks`, of the products `A[amap (b, i, k)] * B[bmap (b, k, j)]`. -/
-theorem getElem_gemmNewRef_idx {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
+theorem getElem_gemmNew_idx {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tb : FinHTuple bs) (ti : FinHTuple is)
     (tj : FinHTuple js) :
-    (gemmNewRef alpha A amap B bmap)[IndexType.toFin (tb.prod (ti.prod tj))]
+    (gemmNew alpha A amap B bmap)[IndexType.toFin (tb.prod (ti.prod tj))]
       = alpha * Rounding.fmaSum
           (fun k => if h : k < ks.numel then A.atLayout amap (tb.prod (ti.prod (IndexType.fromFin ⟨k, h⟩))) else 0)
           (fun k => if h : k < ks.numel then B.atLayout bmap (tb.prod ((IndexType.fromFin ⟨k, h⟩ : FinHTuple ks).prod tj)) else 0)
           0 ks.numel := by
-  rw [getElem_gemmNewRef, ← fmaSum_eq]
+  rw [getElem_gemmNew, ← fmaSum_eq]
   have hi' := (IndexType.toFin ti).isLt
   have hj' := (IndexType.toFin tj).isLt
   have hg : (IndexType.toFin (tb.prod (ti.prod tj))).val

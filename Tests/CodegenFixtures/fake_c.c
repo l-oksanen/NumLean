@@ -1,3 +1,7 @@
+/*
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+*/
 /* Fake C side of the c_baseline.sh test (compiled with leanc through c_baseline.h). Prints fixed
    measurements: against fake_lean.sh the ratios are 2.0 (axpy) and 1.5 (dot). */
 #include "c_baseline.h"

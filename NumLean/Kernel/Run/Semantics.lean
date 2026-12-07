@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Init.System.IO
@@ -14,11 +18,10 @@ and a program that falls back to it silently looks hung. So **a fall-back stops 
 names the launch, the reason and the opt-in, unless the opt-in is given:
 
 * `runSemantics what why f`: logically `f ()`, the semantics. At run time (`runSemanticsImpl`): with the
-  environment variable `NUMLEAN_ALLOW_SEMANTICS=1`, prints a line on standard error (as every fall-back did before)
-  and computes `f ()`; without it, prints `semanticsStop what why` on standard error and **exits the process with
-  code 1**.
+  environment variable `NUMLEAN_ALLOW_SEMANTICS=1`, prints a line on standard error and computes `f ()`;
+  without it, prints `semanticsStop what why` on standard error and **exits the process with code 1**.
 * `runSemanticsLarge work what why f`: the same for the backend that is the interpreter itself (the default
-  `KernelOps` instance, `instKernelOpsDefault`, `Kernel/Run/Tensor.lean`): a launch of at most `semanticsSmall` work
+  `KernelOps` instance, `instKernelOpsDefault`, `Kernel/Run/Launch.lean`): a launch of at most `semanticsSmall` work
   items runs the semantics silently (tests, `#eval` of small examples, a kernel run on the host without a backend);
   a larger one is a fall-back as above.
 
@@ -31,7 +34,7 @@ returns nothing (the process ends before it returns). An evaluation that does no
 by `native_decide` or a `#guard` whose evaluation stops makes the process that elaborates it exit, and the module
 does not build. The environment variable is not a value of the logic (no definition's value depends on it): it
 only decides whether `f ()` is computed. So no two modules can see two values of anything through it, unlike a
-constant read from the environment when a program starts (`Kernel/Tuning.lean`).
+constant read from the environment when a program starts (`Kernel/TuningFiles.lean`).
 
 **Interpreter contexts.** The elaborator of Lean (`#eval`, `#guard`, `native_decide`) runs the same code: a
 fall-back there ends the process of `lean` with the message (the module fails to build; in an editor the file's
@@ -59,7 +62,7 @@ def semanticsStop (what why : String) : String :=
   s!"NumLean: {what} has no compiled code for this launch: {why}.\n" ++
   "NumLean: running the reference semantics of the kernel language instead (its interpreter) would compute the " ++
   "same value, many times slower; the program stops. To run it anyway (sound, slow), set " ++
-  s!"{allowSemanticsVar}=1 (NumLean/README.md, \"Fall-backs to the semantics\")."
+  s!"{allowSemanticsVar}=1 (docs/design/overview.md, \"Fall-backs to the semantics\")."
 
 /-- The line printed when the opt-in runs the semantics. -/
 def semanticsRunMessage (what why : String) : String :=

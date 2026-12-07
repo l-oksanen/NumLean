@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean
@@ -11,7 +15,7 @@ public meta import Tests.Kernel.Util
 # `TensorRingOps` from the kernels: on host tensors, and the axioms
 
 The definition is in `NumLean/Kernel/Ring/TensorRingOps.lean`, the laws in `Ring/TensorRingOpsLemmas.lean`. Here:
-the axioms of the laws, and every method of `tensorRingOpsOfKernels` on host tensors (the interpreter) against
+the axioms of the laws, and every method of `tensorRingOpsByLanes` on host tensors (the interpreter) against
 the generic `TensorRingOps` instance, for `Float64` and `Float32`, with small integers (every operation is exact,
 so the fused and reordered kernels give the same bits), through contiguous layouts (row-major, a contiguous slice)
 and strided ones (column-major, a slice with a stride).
@@ -24,9 +28,9 @@ namespace NumLean.Tests.KernelLang.Ring
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Lemmas.tensorRingOpsOfKernels_real_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'NumLean.KernelLang.Lemmas.tensorRingOpsByLanes_real_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
-#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.tensorRingOpsOfKernels_real_eq
+#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.tensorRingOpsByLanes_real_eq
 
 /--
 info: 'NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -40,12 +44,12 @@ info: 'NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real' depends on axioms: [p
 
 /-- The rounding laws on `Float64` (the tiles for a scalar of 8 bytes), for every `KernelOps Float64`. -/
 example [KernelOps Float64] :
-    @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsOfKernels DeviceTune.f64) :=
+    @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ (tensorRingOpsByLanes DeviceTune.f64) :=
   Lemmas.lawfulRoundingTensorRingOps DeviceTune.f64 AddZeroExact.of_ieeeBinary
 
 /-- The rounding laws on `Float32` (the tiles for a scalar of 4 bytes), for every `KernelOps Float32`. -/
 example [KernelOps Float32] :
-    @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOpsOfKernels :=
+    @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOpsByLanes :=
   Lemmas.lawfulRoundingTensorRingOps (h0 := AddZeroExact.of_ieeeBinary)
 
 /-- A contiguous slice and a slice with stride `2` behind it do not meet. -/
@@ -79,7 +83,7 @@ layouts of the operand and an injective layout of the destination: the kernels a
 for bit. -/
 def testVec {q : Rank} (shape : Shape q) {n m : Nat} (xmap : Layout shape h(n)) (ymap : Layout shape h(m))
     (hy : ymap.Injective) (name : String) : IO Unit := do
-  let K : TensorRingOps Rs R := tensorRingOpsOfKernels
+  let K : TensorRingOps Rs R := tensorRingOpsByLanes
   let xs : R^[n] := dat R ofInt n 7 3 13
   let ys : R^[m] := dat R ofInt m 5 1 11
   let a : R := ofInt 3
@@ -96,7 +100,7 @@ def testVec {q : Rank} (shape : Shape q) {n m : Nat} (xmap : Layout shape h(n)) 
 
 /-- `tensorAxpySelf`: a slice with stride `2` gets `a` times a contiguous slice of the same tensor. -/
 def testSelf (len : Nat) : IO Unit := do
-  let K : TensorRingOps Rs R := tensorRingOpsOfKernels
+  let K : TensorRingOps Rs R := tensorRingOpsByLanes
   let src : Layout h(len) h(3 * len) := Layout.contiguous1D 0 (by omega)
   let dst : Layout h(len) h(3 * len) := FinHTupleMap.strided1D len 2 ⟨by omega, by decide⟩
   have hd : dst.Injective := FinHTupleMap.Lemmas.injective_strided1D len 2 ⟨by omega, by decide⟩
@@ -110,7 +114,7 @@ def testSelf (len : Nat) : IO Unit := do
 def testMat {rr rc : Rank} (rows : Shape rr) (cols : Shape rc) {an xn yn : Nat}
     (amap : Layout (rows.prod cols) h(an)) (ha : amap.Injective) (xmap : Layout cols h(xn))
     (ymap : Layout rows h(yn)) (hy : ymap.Injective) (name : String) : IO Unit := do
-  let K : TensorRingOps Rs R := tensorRingOpsOfKernels
+  let K : TensorRingOps Rs R := tensorRingOpsByLanes
   let A : R^[an] := dat R ofInt an 3 2 7
   let x : R^[xn] := dat R ofInt xn 7 3 13
   let y : R^[yn] := dat R ofInt yn 5 1 11
@@ -132,7 +136,7 @@ def testGemm {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj
     (bmap : Layout (bs.prod (ks.prod js)) h((bs.prod (ks.prod js)).numel))
     (cmap : Layout (bs.prod (is.prod js)) h((bs.prod (is.prod js)).numel)) (hc : cmap.Injective)
     (name : String) : IO Unit := do
-  let K : TensorRingOps Rs R := tensorRingOpsOfKernels
+  let K : TensorRingOps Rs R := tensorRingOpsByLanes
   let A : R^[(bs.prod (is.prod ks)).numel] := dat R ofInt _ 3 2 7
   let B : R^[(bs.prod (ks.prod js)).numel] := dat R ofInt _ 11 4 9
   let C : R^[(bs.prod (is.prod js)).numel] := dat R ofInt _ 5 1 11

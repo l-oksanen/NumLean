@@ -1,3 +1,7 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.Host.Dispatch
@@ -19,29 +23,33 @@ between NumLean's generic loops and the compiled kernels:
   (`instTensorRingOpsOfArrayType`, the loops of `NumLean/Interface/Host/`) and **the compiled
   kernels** `Host.tensorRingOps K` (`Host/Ring.lean`), the operations on vectors split on the shape
   (`Host.leafSplit`);
-* `Host.tensorRingOpsAutoModel ch`: the same with the model `Host.tensorRingOpsModel` (the launches of
-  `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to;
+* `Host.tensorRingOpsAutoSpec ch`: the same with the specification `Host.tensorRingOpsSpec` (the launches
+  through `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to
+  (`Host.Lemmas.tensorRingOpsAuto_eq`);
 * **`Host.tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32`** and
   **`Host.tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64`**: **the instances** of the two float
   scalars (the last lines of this file), and the only ones: the generic loops are a definition
   (`instTensorRingOpsOfArrayType`), not an instance.
 
-**The bits of a result depend on the size class and on the class of the layout.** The two branches are different programs: the generic loop adds
-in the order of the entries and does not fuse; the compiled kernels fuse (`fma`) and sum in the order of the
+**The bits of a result depend on the size class and on the class of the layout.** The two branches are
+different programs: the generic loop adds in the order of the entries and does not fuse; the compiled kernels fuse
+(`fma`) and sum in the order of the
 host's chunks. On floats a sum of 100 entries and the same sum as part of a call above the threshold may differ in
 their last bits. This is within the contract of the class on floats: **only the rounding laws are promised**
 (`LawfulRoundingTensorRingOps`: every method within its error bound of the exact real result), not the bits, and
 both branches satisfy them, so the dispatch does (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`). A given
 call (the same shapes and layouts) always takes the same branch, in a compiled program and under `#eval` alike, so
-a result is reproducible. Over `ℝ` nothing depends on the
-branch: the dispatch is every lawful `TensorRingOps` (`Host.Lemmas.tensorRingOpsAutoModel_real_eq`).
+a result is reproducible. Over `ℝ` nothing depends on the branch: the dispatch is every lawful `TensorRingOps`
+(`Host.Lemmas.tensorRingOpsAutoSpec_real_eq`).
 
 **A module below this one has no instance of `TensorRingOps` at the floats**: instance search for
 `TensorRingOps (Buffer Float64) Float64` or `TensorRingOps (Buffer Float32) Float32` fails there (an error, not
 another structure); the modules of `NumLean/Kernel/` name the structure they mean.
 `Tests/Scalar/FloatTensorRingOpsDiamonds.lean` checks that no declaration of the library names the generic
-structure at a float, and that the instance, the parent of `RealModelOps` (`Kernel/Host/Model.lean`) and the structure of the rounding
-instance (`Rounding/Instances.lean`) are one. The theorems are in `Host/AutoLemmas.lean`.
+structure at a float, and that the instance, the parent of `RealModelOps` (`Kernel/Host/Model.lean`) and the
+structure of the rounding instance (`Rounding/Instances.lean`) are one. The theorems are in
+`Host/AutoLemmas.lean`. The instances of the other classes at the floats are declared in other ways: see
+`Kernel/Host.lean`, "How the instances of the float scalars are declared".
 -/
 
 @[expose] public section
@@ -53,11 +61,11 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The size-aware tensor algebra over the model**: NumLean's generic instance where `ch` says so, the model
-`Host.tensorRingOpsModel` (the launches of `KernelOps`) from them on. What `Host.tensorRingOpsAuto` is equal to
-(`Host.Lemmas.tensorRingOpsAuto_eq`). Not an instance. -/
-@[instance_reducible] def tensorRingOpsAutoModel [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
-  tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsModel
+/-- **The size-aware tensor algebra over the specification**: NumLean's generic instance where `ch` says so, the
+specification `Host.tensorRingOpsSpec` (the launches through `KernelOps`) otherwise. What
+`Host.tensorRingOpsAuto` is equal to (`Host.Lemmas.tensorRingOpsAuto_eq`). Not an instance. -/
+@[instance_reducible] def tensorRingOpsAutoSpec [KernelOps R] (ch : Choice) : TensorRingOps Rs R :=
+  tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsSpec
 
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
 so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vectors split on the shape

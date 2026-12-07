@@ -1,7 +1,11 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import NumLean.Kernel.IR.Internal.ElemKernel
-public import NumLean.Kernel.Run.TensorLemmas
+public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.SharedLemmas
 
 /-!
@@ -76,12 +80,12 @@ theorem ElemKernel.Internal.independent_toKernel (k : ElemKernel out) (params : 
     k.toKernel.Independent params bufs gdims m := by
   refine Kernel.Lemmas.independent_of (fun g _ => ?_) ?_
   · -- one step, and no shared array to store to
-    have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.lsize gdims params bufs g
+    have hs : Stmt.StepSafe (S := k.ksig) (shared := []) (d := 0) k.toKernel.groupSize gdims params bufs g
         (k.body.toStore k.stepMap .here) :=
       Prog.Lemmas.stepSafe_of_noShared _ _ _ _ _ _ (by simp [Stmt.sharedStores])
     have ha : (Prog.step (k.body.toStore k.stepMap .here) : Prog k.ksig [] 0 []).AllSteps
-        (fun s => Stmt.StepSafe (S := k.ksig) (shared := []) k.toKernel.lsize gdims params bufs g s) := hs
-    exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.lsize gdims params bufs g _ ha () _
+        (fun s => Stmt.StepSafe (S := k.ksig) (shared := []) k.toKernel.groupSize gdims params bufs g s) := hs
+    exact Prog.Lemmas.raceFree_of_allSteps (S := k.ksig) (shared := []) k.toKernel.groupSize gdims params bufs g _ ha () _
   rw [ElemKernel.Internal.outStores_toKernel]
   refine Stores.Lemmas.independent_of_inj _ _ _ _ fun g c g' c' _ hc _ hc' _ he => ?_
   have he' : out.outWidth * g + c = out.outWidth * g' + c' := by exact_mod_cast he
