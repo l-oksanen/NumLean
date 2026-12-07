@@ -43,7 +43,7 @@ once. -/
 /-- **The `copySlice` of the host**: NumLean's loop below `thr` entries and when the
 normalised axes of the two layouts are one axis (two contiguous layouts: one `memcpy`; a strided vector: NumLean's
 strided loop is as fast); the compiled launch otherwise (a transpose, a block of a matrix: faster than NumLean's
-loop, `ai/notes/kernel_host_benchmarks.md`). `team`: the team word of a copy of that many entries (`Host.teamPer`);
+loop, `docs/performance/host.md`). `team`: the team word of a copy of that many entries (`Host.teamPer`);
 a copy that several threads would run takes the compiled launch on that team even for one axis. Equal to NumLean's
 loop (`Host.Lemmas.copySliceAuto_eq`). -/
 @[inline] def copySliceAuto (F : Family (fun r => (updN .set r).toKernel) R) (thr : Nat) {n m : Nat} (src : R^[n])

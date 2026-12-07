@@ -42,5 +42,5 @@ as the semantics does; it is empty for a kernel that can be compiled.
 
 There are no theorems: that the text computes the semantics is tested, not proved (`Tests/Kernel/Codegen/`
 compiles the host text and compares it with the interpreter bit for bit). What the generated code computes, and
-what is trusted, is in the module docstring of `Codegen/Lower.lean` and in `NumLean/TRUSTED.md`.
+what is trusted, is in the module docstring of `Codegen/Lower.lean` and in `docs/TRUSTED.md`.
 -/

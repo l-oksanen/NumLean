@@ -1,4 +1,4 @@
-<!-- Finite-precision chapter for the manual; its links to other sections refer to the former Interfaces README, whose content now lives in docstrings and `AGENTS.md`. -->
+<!-- The finite-precision chapter of the manual. -->
 
 ## Finite-precision guarantees
 
@@ -267,8 +267,7 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
   - The tier-3 functions are assumptions, as above.
   - The other trusted code at the floats is the `implemented_by` C `floor`/`ceil`/`round`, core's extern
     `fma`/`fmaf`, and the compiled kernels of the host (the C that `@[kernel_extern]` generates computes the
-    semantics of its kernel: `Host.Compiled.store`). The list is the section "Trusted run-time code" of
-    `AGENTS.md`.
+    semantics of its kernel: `Host.Compiled.trustedCall`). The list is `docs/TRUSTED.md`.
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
 
 ### Fused multiply-add
@@ -385,7 +384,7 @@ their chunks or lanes, alike. The compiled kernels also fuse explicitly: the C o
 its kernel writes, and the bounds of the fused folds cover them (above). Nothing else may be fused, so all C,
 the code that Lean generates and the kernels that `@[kernel_extern]` generates inside it, is compiled with
 `-ffp-contract=off` (package-level `moreLeancArgs` in `lakefile.lean`); downstream packages must set the same
-flags (`README.md`, "Using NumLean from another Lake project"). There is no hand-written C.
+flags (`docs/README.md`, "Using NumLean from another Lake project"). There is no hand-written C.
 
 ### How to use a bound
 

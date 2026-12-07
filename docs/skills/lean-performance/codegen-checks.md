@@ -43,8 +43,8 @@ package «my_pkg» where
 * `-ffp-contract=off`: without it clang may fuse an `a * b + c` of Lean code into an FMA, and the
   rounding bounds no longer describe the code. It is mandatory together with `-mfma`.
 
-The reasoning is in the section "Using NumLean from another Lake project" of the root
-[`README.md`](../../../README.md#using-numlean-from-another-lake-project);
+The reasoning is in the section "Using NumLean from another Lake project" of
+[`docs/README.md`](../../README.md#using-numlean-from-another-lake-project);
 it is not repeated here. The C checker (check (c) below) and the harness (which compiles the C baseline
 with the same flags) rely on both.
 

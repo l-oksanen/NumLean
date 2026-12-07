@@ -39,7 +39,7 @@ changes no bit. Elsewhere (a generic scalar, no declaration, a tree with free va
 `MapCode₁.none` (the known gap of `Host/Compiled/Registry.lean`).
 
 **What it costs.** A call site at `Float64` compiles one kernel, which adds to the elaboration of the declaration
-(the handler of `@[kernel_extern]`, `ai/notes/kernel_compile_plan.md`). Two call sites with equal trees compile
+(the handler of `@[kernel_extern]`, `docs/design/kernels.md`). Two call sites with equal trees compile
 twice.
 
 The run below the floor, and for a number of axes without a compiled member, is the method of the instance

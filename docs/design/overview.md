@@ -1,4 +1,10 @@
-# Naming convention
+# NumLean: design overview
+
+The conventions and the architecture of the library: the naming convention, how the class families fit together,
+integer indices, sparse formats, kernels and backends, and the layout of the files. The decisions behind the kernel
+language are in `docs/design/kernels.md`; the rounding bounds in `docs/design/finite-precision.md`.
+
+## Naming convention
 
   - `XOps A` means that type `A` provides the same operations as `X`
   - `XArrayOps As` means that `As` provides array bulk `X` operations
@@ -17,7 +23,7 @@
   - A law is never a hypothesis of a theorem: if a theorem needs it, it belongs in one of the
     classes above.
 
-# How the class families fit together
+## How the class families fit together
 
 * **Programs take `XOps`** (`ROps`, `RCOps`, `TensorRingOps`, …): the data and the literal laws that hold at floats.
 * **`ToReal R`** is the noncomputable `toReal : R → ℝ`. It is a parameter of the law classes, never a parent, so
@@ -53,7 +59,7 @@
 against `toReal`, the exactness of `neg`, `abs`, `max`, `min`, the comparisons, `floor`, `ceil`, `round` and
 `0 + a`, the single rounding of a written `ROps.fma`, and finiteness. Never an identity that fixes the evaluation,
 not even `axpy a x y = a * x + y` (the classes of the previous paragraph, whose law is the order itself, are the
-exception). The finite-precision chapter of the manual is `ai/notes/manual_finite_precision.md`.
+exception). The finite-precision chapter of the manual is `docs/design/finite-precision.md`.
 
 **Binders.** A program, an exact theorem and a bound:
 
@@ -63,7 +69,7 @@ theorem exact {R : Type} [ROps R] [ToReal R] [LawfulROps R] ...          -- exac
 theorem bound {R : Type} [ROps R] [ToReal R] [LawfulRoundingROps R] ...  -- floats and ℝ
 ```
 
-# Integer indices
+## Integer indices
 
 `Fin n` is the default index type (`R^[n]`). `Idx lo hi` is an `Int` with `lo ≤ i < hi`, so a tensor can be indexed
 by a range that does not start at `0` (`R^[Idx lo hi]`, `R^[Idx (-1) (n + 1), Idx 0 m]`). `Idx.equivFin` is the
@@ -95,7 +101,7 @@ Files to read: `Index/Idx.lean`, `Index/Idx/Machine.lean`, `Index/Idx/InstancesL
 `Index/UntypedIndex.lean`, `Tactic/IdxBounds.lean`, `Loop/Range/Idx.lean`, and the tests
 `Tests/Index/Idx.lean`, `Tests/Index/RawIndex.lean`, `Tests/Loop/IdxForAll.lean`, `Tests/IR/IdxIR.lean`.
 
-# Sparse formats
+## Sparse formats
 
 `NumLean/Sparse/` has the sparse vectors, tensors and matrices. Each format has a dense meaning (`toDense`) and its operations are
 checked against it (the `getElem_…` theorems).
@@ -148,7 +154,7 @@ checked against it (the `getElem_…` theorems).
   `Tests/Tensor/`, registered in `Tests.lean` and run by `lake test`. The benchmarks `sparseBenchmark` and `sparseIndexBench` run
   through `scripts/bench_sparse.sh <spmv|bsrmv|select|access>` against the C baselines of `Benchmarks/CBaseline/sparse/`.
 
-# Kernels and backends
+## Kernels and backends
 
 **What runs.** A tensor operation is a method of a class of `Interface/` (`TensorRingOps`, `TensorKernelOps`,
 `TensorScatterAddOps`, `TensorType`), resolved at the storage and the scalar of the tensor. The generic structures
@@ -239,7 +245,7 @@ the precondition"); for an argument computed in the kernel the author proves a s
 `ElemKernel.Lemmas.callsPre_toKernel`, unfolding staged loops by `Stmt.Lemmas.callsPre_seqOf` and the rest by
 `callsPre_of_prePrims` (the G2P example `g2pA_callsPre`, `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, 14
 lines); a fact about the inputs can also be decided once at run time (`Machine/InBoundsDecidable.lean` for the
-in-bounds propositions). Plan and numbers: `ai/notes/kernel_prim_preconditions_plan.md`.
+in-bounds propositions). Decisions: `docs/design/kernels.md`, "Primitives with preconditions".
 
 **`#eval`.** The library is built with `precompileLibrary := true`: Lake compiles it into a shared library and
 loads it for every module that imports it, so `#eval` and `#guard` run the same compiled kernels, with the same
@@ -248,7 +254,7 @@ compiled kernel under `#eval` fails.
 
 **No hand-written C.** Every run-time body is Lean or C that `@[kernel_extern]` generates from a kernel. The C is
 compiled with `-mfma -ffp-contract=off`; the rounding bounds cover the `fma`s that a kernel writes, and nothing
-else may be fused (`README.md` at the root: downstream packages set the same flags).
+else may be fused (`docs/README.md`: downstream packages set the same flags).
 
 **Devices.** A backend implements the class `KernelOps R` (the launches of a kernel, `Kernel/Run/Launch.lean`),
 whose laws say that a launch is the reference semantics. NumLeanOpenCL does so on OpenCL devices with the OpenCL
@@ -257,18 +263,18 @@ printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOp
 are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar and compiled to C at
 the float scalars.
 
-**Trusted code.** The overview of the trusted run-time code and of the tests that pin it is `NumLean/TRUSTED.md`;
+**Trusted code.** The overview of the trusted run-time code and of the tests that pin it is `docs/TRUSTED.md`;
 the assumption of a trusted declaration is in its docstring. `python3 -I scripts/check_trusted.py` checks the
 generated list of the trusted sites, `scripts/trusted_sites.txt`, and that each trusted declaration has a docstring. The current state and the open items of the kernel language are in
-`ai/notes/kernel_port_plan.md`.
+`docs/design/kernels.md`.
 
-# Layout
+## Layout
 
 NumLean is organised by topic. A folder `NumLean/<Topic>/` holds everything the library offers on that
-topic, in three tiers, and `NumLean/<Topic>.lean` imports all of it. The file map is `AGENTS.md`, generated
-by `scripts/lint-layout.sh --agents`.
+topic, in three tiers, and `NumLean/<Topic>.lean` imports all of it. The file map is `docs/STRUCTURE.md`, generated
+by `scripts/lint-layout.sh --structure`.
 
-## The three tiers
+### The three tiers
 
 * **Tier 1, to read: `X.lean`, and `X/Y.lean`.** The classes, types, definitions and notation of one topic, with the
   statements that say what they mean or guarantee. There is no hard size limit; a file past about
@@ -286,7 +292,7 @@ by `scripts/lint-layout.sh --agents`.
 `scripts/lint-layout.sh` prints the tier of each file by these rules, the files over the size limits, and
 the lines per topic.
 
-## What goes where
+### What goes where
 
 * A tier-1 theorem with a long proof keeps its statement and docstring in tier 1 and reads
   `:= Internal.<name> …`; the proof is a theorem of the same name in `Internal/`.
@@ -300,12 +306,12 @@ the lines per topic.
   file keeps only the theorems its own definitions need (bounds, `@[csimp]`, `@[grind]` side conditions),
   also in `Lemmas`. `Tensor/` is the model: its tier-1 files `Basic`, `Operations`, `Indirect`, `LinAlg`, `View`,
   `Lookup`, `NDArray` hold the functions, each `…Lemmas.lean` next to them the theorems.
-  The full rules and a rubric to check a folder against are in `ai/skills/code-structure/SKILL.md`.
+  The full rules and a rubric to check a folder against are in `docs/skills/code-structure/SKILL.md`.
 * Imports follow the folders, not the tiers: any file may import an `Internal/` file.
 * `scripts/fix-imports.sh` generates the umbrella `Topic.lean` of each topic, which imports every module
   of the folder, and `NumLean.lean`, which imports the topics. Import `NumLean` or a topic umbrella.
 
-## The folders
+### The folders
 
 * `Algebra/`: the operation classes of groups, rings, fields, modules, norms and matrix products, and their
   bridges to Mathlib.

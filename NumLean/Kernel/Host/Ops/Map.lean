@@ -40,7 +40,7 @@ def t : MapExpr Float64 1 0 := .add (.mul (.var 0) (.lit 2.5)) (.lit 1.0)
 Then the result is `xs.toVector.map f` for any `f` the tree computes (`Host.Lemmas.toVector_mapAll`,
 `Host/Ops/MapLemmas.lean`): the law of `TensorKernelOps.tensorMap` on a tensor read whole. On the host this is
 several times faster than NumLean's loop for arithmetic maps, and as fast for maps bound by `exp`
-(`ai/notes/kernel_host_benchmarks.md`). The instance `TensorKernelOps` cannot run it by itself: its methods
+(`docs/performance/host.md`). The instance `TensorKernelOps` cannot run it by itself: its methods
 receive the tree as a value, for which no compiled code exists.
 
 There are no theorems here.

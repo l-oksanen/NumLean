@@ -79,7 +79,7 @@ def Cx.regBFused (t : Nat) (ht : 0 < t) (conjA conjB : Bool) (nb I J K : Nat) (a
 `tune.cxMinGroups` groups (`64` unless the table says otherwise). `4` (blocks of `64`) when the product has that
 many blocks of `64 x 64` (`Cx.regBPick`), `2` when it has that many blocks of `32 x 32`, else `1` (blocks of `16`).
 Always `1` when `tune.cxRegB` is false, as in the tables of an 8-byte real scalar: there a larger tile only adds
-private sums to a work item. The measurements are in `ai/notes/kernel_device_parity.md`. -/
+private sums to a work item. The measurements are in `docs/performance/device.md`. -/
 def Cx.fusedTile (tune : DeviceTune) (nb I J : Nat) : Nat :=
   if !tune.cxRegB then 1
   else if Cx.regBPick tune nb I J then 4

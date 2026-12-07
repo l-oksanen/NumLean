@@ -2,7 +2,7 @@
 
 NumLean splits algebraic interfaces into three parts, so that programs stay executable and theorems say
 what they assume. How the families fit together (`XOps`, `LawfulXOps`, `LawfulRoundingXOps`, the binder
-pattern for a program, an exact theorem and a bound) is in [`../README.md`](../README.md); this page gives
+pattern for a program, an exact theorem and a bound) is in [`overview.md`](overview.md); this page gives
 the reasons for the split and explains the Mathlib bridges.
 
 1. `*Ops`: computational operations used by programs.
@@ -58,7 +58,7 @@ The `Lawful*Ops` classes are proof-only propositions. They say that the operatio
 through `toReal`, satisfy the expected algebraic and analytic laws: associativity, distributivity,
 compatibility of norms, real and complex semantics, compatibility with scalar actions. Floats violate
 most of them, which is why the laws live in separate classes (see the naming convention in
-[`../README.md`](../README.md)).
+[`overview.md`](overview.md)).
 
 ## Mathlib bridges
 

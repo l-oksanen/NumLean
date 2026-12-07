@@ -198,7 +198,7 @@ their own, each proved equal to the launch defined here, whatever the instance
   are hooks for a device backend whose compiled primitives are trusted only under their preconditions
   (`Kernel.hasPre`, `Machine/CallsPre.lean`): such a backend runs no compiled code for a kernel with
   `Kernel.hasPre` in `launch` and `launchNew`, and runs it in these two. By default they are `launch` and
-  `launchNew`, and no code in NumLean calls them (`ai/notes/kernel_prim_preconditions_plan.md`). -/
+  `launchNew`, and no code in NumLean calls them (`docs/design/kernels.md`). -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The launch that returns every output, each stored as declared. -/

@@ -12,7 +12,7 @@ package «NumLean» where
   -- `-ffp-contract=off` is required together with it, so that clang never fuses an `a * b + c` of
   -- Lean code into an FMA: that would change the rounding the proofs assume.
   -- Binaries need an x86-64 CPU with FMA3 (Haswell or newer). Downstream packages must set the
-  -- same flags (section 'Using NumLean from another Lake project' of `README.md`).
+  -- same flags (section 'Using NumLean from another Lake project' of `docs/README.md`).
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git

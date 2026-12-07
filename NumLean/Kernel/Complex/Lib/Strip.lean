@@ -22,7 +22,7 @@ and of NumLean's `Vector.tensorGemm`): a strip does not reorder the sum of an en
 by side. The `tn` sums of a work item are independent chains over consecutive entries of a row of `B`, which a C
 compiler computes with vector instructions; so the result has the bits of `cgemmK`, and the host runs the strips
 in its place when the product has at least `tn` columns (`Host.Ops.cgemmNewPairs`; the benchmark is
-`Benchmarks/Kernel/Host/ComplexBench.lean`, its numbers are in `ai/notes/kernel_host_benchmarks.md`).
+`Benchmarks/Kernel/Host/ComplexBench.lean`, its numbers are in `docs/performance/host.md`).
 
 * `cgemmStrip conjA conjB tn : ElemKernel (.mat tn 2)`: the strip `gx` of the row `r` of a batch of products,
   for row-major operands `nb x I x K` and `nb x K x J` and a launch over `[nb * I, ⌈J / tn⌉]`: the `tn` entries

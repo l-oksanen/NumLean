@@ -55,7 +55,7 @@ open NumLean.Tensor NumLean.KernelLang.Ops
 (`DeviceTune`): one group below `tune.reduceOne` entries, so one launch (`Ops.sumByLanes`, `Ops.dotByLanes`);
 else a group of `256` lanes for every `tune.reducePer` entries, at least `tune.reduceMin` and at most
 `tune.reduceMax`, and at least `1` whatever the table (`Lemmas.reduceGroups_pos`). One launch is cheaper for a
-small reduction, and many groups keep a device busy for a large one (`ai/notes/kernel_device_parity.md`). The
+small reduction, and many groups keep a device busy for a large one (`docs/performance/device.md`). The
 number of groups fixes what is added to what, so a backend fixes the table for a run. -/
 def reduceGroups (tune : DeviceTune) (n : Nat) : Nat :=
   if n < tune.reduceOne then 1 else max 1 (min tune.reduceMax (max tune.reduceMin (n / tune.reducePer)))

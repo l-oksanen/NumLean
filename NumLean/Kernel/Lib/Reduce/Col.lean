@@ -13,7 +13,7 @@ reductions are in `Lib/Reduce.lean`.
 `gemvMatChunk` (`Lib/Reduce/Chunk.lean`) computes a row per group: `16` lanes over the columns, the lane `v` adding
 the products of the columns `v, v + 16, …` by fused multiply-adds from `0`, then the halving tree of the lanes
 (`Reduce.tree 4`). On a matrix stored by columns a row reads one entry of every column, a new line of the cache at
-every term, which is slow (`ai/notes/kernel_host_benchmarks.md`).
+every term, which is slow (`docs/performance/host.md`).
 
 `gemvCol tr` computes the same sums for a block of `tr` rows per group: the lane `v` of the row `r` is the
 accumulator `acc[v, r]`, and for every column the `tr` entries of the block, consecutive in memory, are read

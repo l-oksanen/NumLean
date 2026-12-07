@@ -38,7 +38,7 @@ The sizes are given by their factors, so that every division is exact for every 
   The flags are literals in the text (`↑(a1) == 1`, `↑(e1) == 1 || …`), which the code generator decides, so the
   text of a form has no trace of the others. The forms exist because a path that is never taken still costs
   speed on a device, and because the code without bounds tests runs only when the analysis of the bounds of a
-  launch (`Kernel.launchInBounds`) bounds every load (`ai/notes/kernel_device_parity.md`). For that analysis the
+  launch (`Kernel.launchInBounds`) bounds every load (`docs/performance/device.md`). For that analysis the
   test of a vector is on its last entry (`k0 + (v - 1) < K`), and the exact loads count `K / bk` tiles, not
   `⌈K / bk⌉` (`Gemm.regPad`).
 

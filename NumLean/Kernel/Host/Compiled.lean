@@ -30,7 +30,7 @@ never changing the result).
 **What a launch does.** It asks the test of the launch, `Host.Compiled.test` (`Host.Plan.test` of the plan of the
 kernel, `Host.Compiled.Lemmas.test_eq`; for the output `0` the straight-line code that `@[kernel_extern]` wrote,
 `Host/Extern/TestText.lean`). The verdict chooses the C with or without bounds tests, always with 64-bit integers
-(`Host.Verdict.to64`; the text with 32-bit integers is slower, `ai/notes/kernel_host_benchmarks.md`), or the
+(`Host.Verdict.to64`; the text with 32-bit integers is slower, `docs/performance/host.md`), or the
 semantics (`Host.semantics`: the interpreter, which stops the program with a message unless
 `NUMLEAN_ALLOW_SEMANTICS=1`, `Kernel/Run/Semantics.lean`) when the grid has more axes than the host code serves,
 when a buffer of integers is not stored as the text reads it, or when the integers of the launch may not fit.

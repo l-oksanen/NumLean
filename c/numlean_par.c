@@ -10,7 +10,7 @@
    are a function of `n` and the number of participants only, and worker `i` takes participant index `i + 1` when it
    is free (the workers without an index in the launch join 2 us later), so a launch of the same shape gives the same
    groups to the same threads, whose L2 keeps their data (an update of 16 MB of `double`: 315-390 GB/s with a shared
-   counter, 950-1100 GB/s with the ranges, team 16; `ai/notes/kernel_host_benchmarks.md`, stage 2). With a team of one
+   counter, 950-1100 GB/s with the ranges, team 16; `docs/performance/host.md`, stage 2). With a team of one
    thread (NUMLEAN_THREADS=1, a small launch, a launch from inside a launch, no free thread) the caller runs
    body(ctx, 0, n) itself: the same function over the same groups.
 
@@ -30,7 +30,7 @@
    in the default floating-point environment (fesetenv(FE_DFL_ENV)) and never touches a Lean object. It looks for a
    slot that wants helpers, spinning after its last work for about twice the average of its idle times when that is
    below 200 us and for 2 us otherwise, then parks on a futex until a launch wakes it (`Benchmarks/Par/spin.c`;
-   `ai/notes/kernel_host_benchmarks.md`, "The spin time"). After fork() the child has no workers: the handler of
+   `docs/performance/host.md`, "The spin time"). After fork() the child has no workers: the handler of
    pthread_atfork resets the pool, and the next launch of the child creates its own.
 
    **Determinism.** Nothing here decides what a group computes: the chunks, the team and the order of the chunks

@@ -5,7 +5,7 @@ public import NumLean.Kernel.Host.Compiled.CodeLemmas
 /-!
 # The registry of compiled code: `HasCode` and `HasFamilyCode`
 
-Compiled code is found **statically, by instance search** (`ai/notes/kernel_backend_plan.md`, stage 2, way 1):
+Compiled code is found **statically, by instance search** (`docs/design/kernels.md`, "Finding compiled code"):
 
 * `Host.HasCode k R`: the compiled code of the kernel `k` at the scalar `R`, or none. `@[kernel_extern]` on a kernel
   constant `X` (`Host/Extern/Attr.lean`) declares `instance : HasCode X R` (`X.toKernel` for a store or per-element kernel)

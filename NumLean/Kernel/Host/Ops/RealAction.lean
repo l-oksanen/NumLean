@@ -29,7 +29,7 @@ That they are the operations is proved (`Complex64.Lemmas.realScalK_eq`, `realAx
 
 **They are the code of `Complex64.realScal`, `realAxpy`** and of the two instances, by the `@[csimp]` theorems of
 `Kernel/Host/CsimpSwaps.lean`. The kernels are faster than NumLean's loop from about 20 complex elements on, so
-the loop runs below that (`Tests/Interface/Complex64RealActionBench.lean`, `ai/notes/kernel_host_benchmarks.md`).
+the loop runs below that (`Tests/Interface/Complex64RealActionBench.lean`, `docs/performance/host.md`).
 -/
 
 @[expose] public section

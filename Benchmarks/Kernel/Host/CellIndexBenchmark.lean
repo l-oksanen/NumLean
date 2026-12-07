@@ -19,7 +19,7 @@ The variants, the same kernel body except for the cell:
 
 * **(a) `floorIn`** (`g2pA d B`): `c = floorIn[0, B](ξ)` computed in the kernel; launched with `runPre` and the
   proof of the launch obligation from `g2pA_callsPre` (every `ξ` of the launch has its floor in `[0, B)`, decided
-  once over the points: the worked example of §6 of `ai/notes/kernel_prim_preconditions_plan.md`);
+  once over the points: the worked example of `docs/design/kernels.md`, "Primitives with preconditions");
 * **(b) clamped** (`g2pB d B`): `c = floorIn[0, B](max(0, min(ξ, B − ½)))`, the cost of a clamp;
 * **(c) host pass**: today's path, the cells computed on the host into an `Int32` tensor (`AnyBuf.ofInt32Ranged`,
   one more pass for the range), and the kernel `g2pC d B` reading them; the time of the pass plus the launch;

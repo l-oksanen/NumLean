@@ -106,7 +106,7 @@ def Cx.regBPick (tune : DeviceTune) (nb I J : Nat) : Bool := tune.cxMinGroups â‰
 the register-blocked product (`tune.cxRegB`) and the product has enough blocks (`Cx.regBPick`), else `Cx.tiled`.
 The tables of an 8-byte real scalar (`DeviceTune.f64`, `DeviceTune.c64`) have `cxRegB` false: there the private
 sums of the `4 x 4` entries of a work item cost more than the loads they save, and the tiles of `16` are faster
-(the measurements are in `ai/notes/kernel_device_parity.md`). The same tensor in every model
+(the measurements are in `docs/performance/device.md`). The same tensor in every model
 (`Cx.Lemmas.gemmDevice_eq`). -/
 def Cx.gemmDevice (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
     (N : Nat) (tune : DeviceTune := {}) : Tensor (SmallTensor R h(2)) (Fin N) :=

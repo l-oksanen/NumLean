@@ -92,7 +92,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The number of lanes of a row of `gemvNewByLanes`**, as the exponent `lg` of `2 ^ lg`, by the device tuning
 `tune` (`DeviceTune`): `tune.gemvLgSmall` below `tune.gemvRows` rows, else `tune.gemvLg`. With few rows the lanes
 of a row are the parallelism; with many rows the groups are, and the halving tree of a long group is most of the
-time of a short row (`ai/notes/kernel_device_parity.md`). -/
+time of a short row (`docs/performance/device.md`). -/
 def gemvLanesD (rows : Nat) (tune : DeviceTune) : Nat :=
   if tune.gemvRows ≤ rows then tune.gemvLg else tune.gemvLgSmall
 

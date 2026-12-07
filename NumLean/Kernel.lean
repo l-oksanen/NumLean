@@ -26,7 +26,7 @@ public import NumLean.Kernel.TuningFiles
 The kernel language (namespace `NumLean.KernelLang`): a typed tree per kernel with a meaning in every model,
 written with `kernel%`, its analyses, its code generator, and the operations of the tensor classes written in it.
 It is above `Tensor/` and `Interface/` in the import order. The design and the open items are in
-`ai/notes/kernel_port_plan.md`. (The tree of an element-wise map, `MapExpr`, which the classes of `Interface/`
+`docs/design/kernels.md`. (The tree of an element-wise map, `MapExpr`, which the classes of `Interface/`
 take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kernel/Lib/Map.lean`.)
 
 ## The folders, in reading order

@@ -10,7 +10,7 @@ NumLean is read by people who want to know **what they can call**, and searched 
 is the reference layout; when in doubt, copy what it does.
 
 The three tiers (tier 1 `X.lean` and `X/Y.lean`, tier 2 `XLemmas.lean`/`Bridge/`/`Instances/`, tier 3
-`Internal/`) are defined in `NumLean/README.md`; this rubric says how to use them.
+`Internal/`) are defined in `docs/design/overview.md`; this rubric says how to use them.
 
 ## The rules
 
@@ -155,7 +155,7 @@ end Append
 
 ### 5. Docstrings say what is offered and where the rest is
 
-* Every file starts with a module docstring: a `#` heading (it becomes the line in `AGENTS.md`),
+* Every file starts with a module docstring: a `#` heading (it becomes the line in `docs/STRUCTURE.md`),
   then a bullet list of what the file offers, then where the theorems are ("The theorems are in
   `Tensor/OperationsLemmas.lean`, in the namespace `Tensor.Lemmas`") and the proof obligations kept
   here.
@@ -223,8 +223,8 @@ passes all of them, and every failure needs a stated reason.
 
 **Health**
 12. `lake build NumLeanAll Tests` passes with no new warnings.
-13. `scripts/fix-imports.sh` changes nothing, and `scripts/lint-layout.sh --agents` reproduces
-    `AGENTS.md`.
+13. `scripts/fix-imports.sh` changes nothing, and `scripts/lint-layout.sh --structure` reproduces
+    `docs/STRUCTURE.md`.
 14. No theorem other than the exceptions of rule 2 is directly under a type's namespace. Check it
     with a script like the one below.
 
@@ -250,8 +250,8 @@ The `Tensor/` migration went in this order, building after each step:
    file), and update references to moved theorems everywhere: `T.foo` → `T.Lemmas.foo`, dot calls
    `x.foo` → `foo x`, and `open NumLean.T.Lemmas` where short names are used.
 3. Files that are already all lemmas or all `Internal/`: rename the theorems into `Lemmas` in place.
-4. Update docstrings that name moved files, the umbrella, `NumLean/README.md` if a convention
-   changed, and regenerate `AGENTS.md`.
+4. Update docstrings that name moved files, the umbrella, `docs/design/overview.md` if a convention
+   changed, and regenerate `docs/STRUCTURE.md`.
 5. Run the checks of the rubric.
 
 Expect, and fix: ambiguous short names after `open …Lemmas`, simp sets that lost lemmas when a file

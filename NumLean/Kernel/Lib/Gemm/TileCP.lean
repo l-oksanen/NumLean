@@ -7,7 +7,7 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 
 `gemmTileC` (`Lib/Gemm/TileC.lean`) reads, for every `k`, `tn` consecutive entries of a row of `B` that lies `J`
 entries after the one before. For a large `B` that is a new page of memory at every `k`, which a CPU does not
-follow, so the tiles read a copy of `B` in the order they use it (`ai/notes/kernel_host_benchmarks.md`):
+follow, so the tiles read a copy of `B` in the order they use it (`docs/performance/host.md`):
 
 * `gemmPackB tn`: `B` copied once into **panels**. The panel `gx` is the `K x tn` columns of the tile column `gx`,
   row-major, so a tile reads `tn K` consecutive scalars;

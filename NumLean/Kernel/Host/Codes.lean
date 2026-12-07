@@ -57,7 +57,7 @@ bound): every thread gets at least `per` of the work (`0`: never several threads
 the team word `team` (a count, or a symbolic word for `cap` and more threads) and the `cap` threads of the process
 (`Host.Par.cap`). The memory-bound kernels gain from more threads only while each has enough data to amortize the
 launch (on an AMD Ryzen 9 9950X3D the best team of an update of `double`s had 32 to 64 thousand entries per thread
-at every size, `ai/notes/kernel_host_benchmarks.md`, stage 2). A function of the shape of the call, the tuning
+at every size, `docs/performance/host.md`, stage 2). A function of the shape of the call, the tuning
 table and the thread count only; any value gives the same result. -/
 @[inline] def teamPer (per team cap work : Nat) : Nat :=
   if per == 0 || cap ≤ 1 then 1

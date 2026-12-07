@@ -1343,8 +1343,8 @@ more (transposes, blocks), and NumLean's loop for one axis (a `memcpy`, or a str
 | | 10^6 | 64.7 us | 242 us | 3.7 | 2.0 |
 | | 10^7 | 2.95 ms | 4.02 ms | 1.36 | 0.77 |
 
-The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `ai/notes/kernel_port_plan.md`, "The
-remaining interfaces").
+The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `docs/design/kernels.md`, "Finding compiled
+code").
 
 ## Element-wise maps through `Tensor.map`, constant fills, fresh outputs (2026-11-22, branch `maps`)
 

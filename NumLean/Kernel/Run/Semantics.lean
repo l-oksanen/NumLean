@@ -58,7 +58,7 @@ def semanticsStop (what why : String) : String :=
   s!"NumLean: {what} has no compiled code for this launch: {why}.\n" ++
   "NumLean: running the reference semantics of the kernel language instead (its interpreter) would compute the " ++
   "same value, many times slower; the program stops. To run it anyway (sound, slow), set " ++
-  s!"{allowSemanticsVar}=1 (NumLean/README.md, \"Fall-backs to the semantics\")."
+  s!"{allowSemanticsVar}=1 (docs/design/overview.md, \"Fall-backs to the semantics\")."
 
 /-- The line printed when the opt-in runs the semantics. -/
 def semanticsRunMessage (what why : String) : String :=

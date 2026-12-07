@@ -74,7 +74,7 @@ tell the difference. On a device the stores of a step must also go to different 
 
 That this lowering and the printers compute the semantics is tested, not proved (`Tests/Kernel/Codegen/`: the
 host text is compiled and compared bit for bit with `Kernel.evalTensor`). The overview of the trusted base is
-`NumLean/TRUSTED.md`. What this file adds to it:
+`docs/TRUSTED.md`. What this file adds to it:
 
 * the lowering itself, with `Codegen/Share.lean`, `Codegen/Dialect.lean` and `Codegen/Print.lean`;
 * the text of every library primitive (`LibOp.tag`, a closed set), which must compute its meaning `LibOp.spec`

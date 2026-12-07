@@ -279,7 +279,7 @@ most `tune.reduceMax` (and at least `1`, whatever the table). The default values
 `32` entries or more; `64`; `1024`) are the rule of the hand-written reduction of NumLeanOpenCL. Few groups leave a
 device bound by the latency of its memory: on the RTX 5070 Ti the sum of `10 ^ 7` `Float32` took `32` µs with at most
 `64` groups against `25` with `1024`, and a sum of `10 ^ 5` `Float64` with `12` groups was `1.1` times the one with
-`64` (`ai/notes/kernel_device_parity.md`).
+`64` (`docs/performance/device.md`).
 
 One group against `64` (µs per call, the dot product on the RTX 5070 Ti; two launches cost about `15` µs of the
 host whatever the size):

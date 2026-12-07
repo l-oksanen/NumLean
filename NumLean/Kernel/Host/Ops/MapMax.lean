@@ -30,7 +30,7 @@ The instances `TensorKernelOps (Buffer Float64) Float64`, `… Float32` whose `t
 
 The compiled fold is the left fold of `ROps.max` of the law (`Ops.Lemmas.mapMax_eq_foldl`), operation by
 operation, so `mapMaxAuto` is NumLean's loop (`Host.Lemmas.mapMaxAuto_eq`, `Host/Ops/MapMaxLemmas.lean`): no bit
-changes, only the time (`ai/notes/kernel_host_benchmarks.md`). There are no theorems here.
+changes, only the time (`docs/performance/host.md`). There are no theorems here.
 -/
 
 @[expose] public section

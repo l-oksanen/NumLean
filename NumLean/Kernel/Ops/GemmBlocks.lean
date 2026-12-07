@@ -44,7 +44,7 @@ From the kernel to the operation:
 * The launch is `gemmLaunchD` (`gemmLaunchPD` for a pipelined kernel), into a fresh output that the launch
   stores entirely (`gemmCoversD`); `gemmRunD` is the launch of a tile on its grid.
 
-Why these tiles and loads: `ai/notes/kernel_device_parity.md`.
+Why these tiles and loads: `docs/performance/device.md`.
 
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry of `gemmNewByBlocks` is
 `alpha` times the fold over `k` in order, every term added by one fused multiply-add, in every model
@@ -114,7 +114,7 @@ def GemmTileD.size : GemmTileD → Nat
 `G b = ⌈I / b⌉ ⌈J / b⌉ nb` the number of groups of blocks of `b x b`: the largest block of at most
 `tune.gemmMaxTile` that leaves at least `tune.gemmMinGroups` groups, else `16`. A device needs enough groups to
 be busy, and a scalar of 8 bytes wants smaller blocks (`DeviceTune.f64`); the measurements are in
-`ai/notes/kernel_device_parity.md`. Every tile is lawful. -/
+`docs/performance/device.md`. Every tile is lawful. -/
 def gemmTileD (I J nb : Nat) (tune : DeviceTune) : GemmTileD :=
   let G (b : Nat) : Nat := (I + b - 1) / b * ((J + b - 1) / b) * nb
   if 128 ≤ tune.gemmMaxTile ∧ tune.gemmMinGroups ≤ G 128 then .t128

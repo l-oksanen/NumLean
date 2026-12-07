@@ -19,7 +19,7 @@ table changes which launch runs (and, for the reductions and the matrix-vector p
 like a compiler flag, fixed for a run), never what the laws say. Nothing is proved about the numbers.
 
 * `DeviceTune`: the numbers. Its default values (`{}`) are for a scalar of 4 bytes, measured on a device
-  (`ai/notes/kernel_device_parity.md`); `DeviceTune.f64`, `DeviceTune.c64` those for 8-byte scalars (`Float64`,
+  (`docs/performance/device.md`); `DeviceTune.f64`, `DeviceTune.c64` those for 8-byte scalars (`Float64`,
   `Complex64`); `DeviceTune.f32`, `DeviceTune.c32` are `{}`.
 * The rules that read them are with the operations: `reduceGroups` (`Ring/TensorRingOps.lean`), `Ops.gemvLanesD`
   (`Ops/Gemv.lean`), `Ops.gemmTileD` (`Ops/GemmBlocks.lean`), `Cx.regBPick`, `Cx.fusedTile`, `Cx.gemmDevice`
@@ -31,7 +31,7 @@ like a compiler flag, fixed for a run), never what the laws say. Nothing is prov
 namespace NumLean.KernelLang
 
 /-- **The tuning of the device kernels for one device and one scalar** (see the module documentation). The default
-values are those of a scalar of 4 bytes, measured on a device (`ai/notes/kernel_device_parity.md`). -/
+values are those of a scalar of 4 bytes, measured on a device (`docs/performance/device.md`). -/
 structure DeviceTune where
   /-- The scalar has 8 bytes (`Float64`, `Complex64`). Not a tuning value: the kernels of 8-byte scalars are other
   texts (a complex product of `double` has no register-blocked tile of 64 in the tables). -/
