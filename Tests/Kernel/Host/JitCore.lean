@@ -428,7 +428,7 @@ def countsIn (out : String) : Nat × Nat :=
 A build-time `#eval` turns standard error into a message of the module, so a line of the JIT in the default mode
 breaks a `#guard_msgs` of a package that launches a JIT kernel at build time (it did downstream, on the line of a
 library of the cache compiled again). `caseQuiet` writes a small file whose `#guard_msgs` over an `#eval` that
-launches a JIT kernel expects its value only, and elaborates it with `lake lean` (the shared library of NumLean
+launches a JIT kernel expects its value only, and elaborates it with `lean` (the shared libraries of NumLean and its dependencies
 loaded, as in a build) in a child with the environment of the case. -/
 
 /-- The source of the file of `caseQuiet`: a `#guard_msgs` over an `#eval` that launches `updN .axpy 1` by the JIT

@@ -31,7 +31,7 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   `Host.Jit.note`, which prints on standard error under `NUMLEAN_JIT=warn` only: in the default mode `on` the JIT
   prints nothing, ever. A build-time `#eval` turns standard error into a message of the module, so a line printed
   by default breaks a downstream `#guard_msgs` (it did: six NumLeanAD example modules, on stale cache entries).
-  Checked by `JitCore` (the case `quiet`: `lake lean` on a file whose `#guard_msgs` over a JIT launch passes with a
+  Checked by `JitCore` (the case `quiet`: `lean`, with the shared libraries of the build loaded as Lake loads them, on a file whose `#guard_msgs` over a JIT launch passes with a
   refused cache, a foreign library in the cache and a failing compiler, and fails under `warn`).
 * **The format of the cache** (`Host.Jit.cacheFormat`, part of `diskKey`): **bump it whenever the layout of the
   library or the symbols the load checks change** (`textSymbol`, `loadChecked`, the entry points of
