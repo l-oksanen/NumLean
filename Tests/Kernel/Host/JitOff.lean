@@ -142,9 +142,28 @@ def caseSoftmax (per : Float) : IO Unit := do
   same "softmax 32" (bits32 v) (bits32 r)
   notInterp "softmax 32" per 1000000 t tr
 
+/-- **An unannotated generic `Tensor.ofFnK` at a host float** (`sqPlain` at NumLean's model of `Float64`: its typed
+call site into the JIT) without the JIT: the interpreter, silently, on `1000` entries, with the bits of the loop
+(review 2, must-fix 2: it stopped at every size). The same at `Float32`. -/
+def caseUnannotated : IO Unit := do
+  let x : Float^[1000] := vecF 5
+  same "unannotated ofFnK 64 n=1000" (bits64 (sqPlain x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] : Float^[1000]))
+  let y : Float32^[1000] := vec32 5
+  same "unannotated ofFnK 32 n=1000" (bits32 (sqPlain y))
+    (bits32 (Tensor.ofFn fun i => y[i] * y[i] : Float32^[1000]))
+
+/-- **The same above `semanticsSmall`** (`70000` entries): the stop of the interpreter as a backend, as on `main`
+(the child exits with an error that names `semanticsSmall`). -/
+def caseUnannotatedLarge : IO Unit := do
+  let x : Float^[70000] := vecF 5
+  let v := sqPlain x
+  IO.println s!"jit off: unannotated ofFnK n=70000 ran: {v[(0 : Fin 70000)]}"
+
 /-- **A child** (`NUMLEAN_TEST_JITOFF_CHILD`): the cases, nothing compiled. -/
 def child (c : String) : IO Unit := do
+  if c.endsWith "-large" then caseUnannotatedLarge; return
   let base ← counts
+  caseUnannotated
   let per ← interpPerEntry
   IO.println s!"jit off ({c}): the interpreter, {per} us an entry"
   casesAt per 1000000
@@ -164,13 +183,30 @@ def runChild (c : String) (dir : System.FilePath) (env : Array (String × Option
   IO.print out.stdout
   unless out.exitCode == 0 do throw <| IO.userError s!"jit off: the child {c} exited with {out.exitCode}"
 
-/-- **The group**: the three children. -/
+/-- Runs the child `c`, which must stop the program with a message that names `semanticsSmall`. -/
+def runChildStops (c : String) (dir : System.FilePath) (env : Array (String × Option String)) : IO Unit := do
+  let app ← IO.appPath
+  let env := #[("NUMLEAN_TEST_JITOFF_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString),
+    ("NUMLEAN_ALLOW_SEMANTICS", none)] ++ env
+  let out ← IO.Process.output { cmd := app.toString, env := env }
+  if out.exitCode == 0 then
+    IO.print out.stdout
+    throw <| IO.userError s!"jit off: the child {c} ran a launch of more than semanticsSmall work items silently"
+  unless (out.stderr.splitOn "semanticsSmall").length > 1 do
+    IO.eprint out.stderr
+    throw <| IO.userError s!"jit off: the child {c} stopped without naming semanticsSmall"
+  IO.println s!"jit off ({c}): stopped above semanticsSmall, as on main"
+
+/-- **The group**: the three children, and two that must stop. -/
 def run : IO Unit := do
   let base ← IO.FS.createTempDir
   try
     runChild "off" (base / "off") #[("NUMLEAN_JIT", some "off")]
     runChild "nocc" (base / "nocc") #[("NUMLEAN_JIT", none), ("NUMLEAN_CC", some (base / "no-such-cc").toString)]
     runChild "badcc" (base / "badcc") #[("NUMLEAN_JIT", none), ("NUMLEAN_CC", some "false")]
+    runChildStops "off-large" (base / "off-large") #[("NUMLEAN_JIT", some "off")]
+    runChildStops "nocc-large" (base / "nocc-large")
+      #[("NUMLEAN_JIT", none), ("NUMLEAN_CC", some (base / "no-such-cc").toString)]
     IO.println "jit off: done"
   finally
     IO.FS.removeDirAll base

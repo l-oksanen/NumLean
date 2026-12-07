@@ -555,10 +555,17 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
   withLocalDecl `m .implicit nat fun m => do
     let tT ← tensorTy m
     withLocalDeclD `init tT fun init => do
-      let v ← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, init, mkConst ``Bool.false]
+      -- a typed launch into the JIT: the interpreter as a backend (`Host.Jit.slowLarge`: silent up to
+      -- `semanticsSmall` work items, as on `main`); a precompiled launch: the stop of `Host.Compiled.slowAt`
+      let v ← if jitSite.isSome then mkAppM ``Host.Jit.slowLarge #[cE, paramsE, insE, gdimsE, zero, init]
+        else mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, init, mkConst ``Bool.false]
       addDef slowName (← mkForallFVars (all ++ #[m, init]) tT) (← mkLambdaFVars (all ++ #[m, init]) v)
-        (s!"The launch of `{kernelName}` on its operands that runs the semantics (`Host.Compiled.slowAt` on the " ++
-          "tuples of the launch).") (noinline := true)
+        (if jitSite.isSome then
+          s!"The launch of `{kernelName}` on its operands without compiled code: the interpreter as a backend " ++
+            "(`Host.Jit.slowLarge` on the tuples of the launch)."
+        else
+          s!"The launch of `{kernelName}` on its operands that runs the semantics (`Host.Compiled.slowAt` on the " ++
+            "tuples of the launch).") (noinline := true)
   -- the launches
   let mkLaunch (name : Name) (inPlace : Bool) (mE initE : Lean.Expr) (binders : Array Lean.Expr) (doc : String) :
       TermElabM Unit := do
@@ -609,10 +616,16 @@ def addPlain (base kernelName okName compiledName : Name) (pi : PrecInfo) (R Rs 
         mkLambdaFVars #[out] (← mkAppM ``Host.Compiled.callOf
           #[cE, v, out, mE, zero, inpE, ← mkAppM ``Host.Verdict.flag #[v], paramsE, insE, gdimsE, mkNatLit 1])
       mkLambdaFVars #[v] (← mkExpectedTypeHint prf (← mkEq lhs rhs))
+    let slowAtApp ← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE, noProof]
+    -- the launch without the C, a function of its own on the operands (no tuple built on the path of the launch):
+    -- at a typed launch into the JIT it is `Host.Jit.slowLarge` (the interpreter as a backend), equal to `slowAt`
     let slowApp := mkAppN (mkConst slowName) (all ++ #[mE, initE])
+    let hslow ← match jitSite with
+      | some _ => do
+        mkExpectedTypeHint (← mkAppM ``Host.Jit.Lemmas.slowLarge_eq #[cE, paramsE, insE, gdimsE, zero, initE])
+          (← mkEq slowApp slowAtApp)
+      | none => mkExpectedTypeHint (← mkEqRefl slowApp) (← mkEq slowApp slowAtApp)
     let slow ← withLocalDeclD `u (mkConst ``Unit) fun u => mkLambdaFVars #[u] slowApp
-    let hslow ← mkExpectedTypeHint (← mkEqRefl slowApp)
-      (← mkEq slowApp (← mkAppM ``Host.Compiled.slowAt #[cE, paramsE, insE, gdimsE, zero, initE, noProof]))
     let lArgs := #[cE, paramsE, insE, gdimsE, zero, inpE, initE, t, ht, run, hrun, slow, hslow]
     let body ← mkAppM ``Host.Compiled.runOnOperands lArgs
     -- a typed launch into the JIT: the launch when the call site has a body, the semantics otherwise
