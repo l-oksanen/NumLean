@@ -18,7 +18,8 @@ to that code). Here is the text the attribute elaborates:
 * `Host.planText p`: the plan as a Lean term (its `Repr`);
 * `Host.testText p K`: the Lean term `fun params ins gdims m proved => …` that is
   `Host.Plan.test p K params ins gdims 0 m proved` for the kernel constant named `K`: every number of the launch
-  is read once (a `let`), every product of numbers is computed once, and the polynomials are sums of these;
+  is read once (a `let`; a parameter by projection of the tuple, `params.2.2.1`, not by a walk over the signature),
+  every product of numbers is computed once, and the polynomials are sums of these;
 * `Host.testTextP p isInt nbufs rank`: the same test **on the operands themselves**
   (`fun p0 … n0 … g0 … m proved => …`: the parameters, the numbers of scalars of the buffers, the extents of the
   grid, the flag `proved`), for a kernel whose parameters are reals and `int`s and whose buffers are tensors of
@@ -92,17 +93,24 @@ structure Acc where
   /-- The elements of the input buffer `b` are not negative. -/
   elemsNonneg : Nat → String
 
+/-- The parameter `j` of the tuple `params`, by projection: `params.2.2.1` for `j = 2`. It is `Env.intAt params j`
+for an `int` parameter (`Host.paramMag`, `Host.paramNonneg` unfold to it), without the walk over the signature at
+every launch. The atoms of the bound and the conditions name only `int` parameters (`paramBounds`); a text that
+named another one would not elaborate. -/
+def paramProj (j : Nat) : String :=
+  "params" ++ String.join (List.replicate j ".2") ++ ".1"
+
 /-- The numbers of a launch read from the tuples `params`, `ins` and the list `gdims` of a launch of the kernel
-constant `K`: `Host.atom` unfolded once. -/
+constant `K`: `Host.atom` unfolded once; a parameter by projection (`paramProj`). -/
 def Acc.generic (K : String) : Acc where
   named := true
   gdim j := s!"List.getD gdims {j} 1"
   gaxis0 r := s!"NumLean.KernelLang.Host.gaxis0 gdims ng {r}"
   size b := s!"NumLean.KernelLang.Host.insSize (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
   dim b a := s!"NumLean.KernelLang.Host.insDim (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b} {a}"
-  param j := s!"NumLean.KernelLang.Host.paramMag (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
+  param j := s!"(Int.natAbs {paramProj j})"
   erange b := s!"NumLean.KernelLang.Host.insMag (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
-  paramNonneg j := s!"NumLean.KernelLang.Host.paramNonneg (NumLean.KernelLang.Kernel.sig {K}).params params {j}"
+  paramNonneg j := s!"(decide ((0 : Int) ≤ {paramProj j}))"
   elemsNonneg b := s!"NumLean.KernelLang.Host.insNonneg (NumLean.KernelLang.Kernel.sig {K}).bufs ins {b}"
 
 /-- The product of the extents of the axes `1, …, r - 1` of a grid whose extents are the variables `g0, g1, …`
