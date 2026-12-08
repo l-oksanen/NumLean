@@ -399,10 +399,19 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   gemm "gemmReg_c" (gemmReg 2 2 1 2 1 1) rfl rfl 2 4 3 5 4
   gemm "gemmTiled" (gemmTiled 2) rfl rfl 2 2 3 5 4
   -- the tiles of the library (`parallel := true` there): a tile larger than the matrix in one direction, edge tiles
-  -- (clamped), the grid of two axes; the panels of `B` and the tiles on them, the grid of three axes
+  -- (clamped), the grid of three axes (a batch of one and of three); the panels of `B` and the tiles on them, the grid of three axes
   for (I, J, K) in ([(10, 13, 7), (17, 9, 5), (4, 8, 3)] : List (Nat × Nat × Nat)) do
-    check cc X w s!"gemmTileC_{I}_{J}_{K}" (gemmTileC 4 8) ((I : Int), ((J : Int), ((K : Int), (a, ()))))
-      (↑(vec (I * K) (g X 24)), ↑(vec (K * J) (g X 25)), ()) [(J + 7) / 8, (I + 3) / 4] (z (I * J)) true (par := true)
+    check cc X w s!"gemmTileC_{I}_{J}_{K}" (gemmTileC 4 8)
+      ((I : Int), ((J : Int), ((K : Int), (a, ((0 : Int), (((I * K : Nat) : Int), ((K : Int), ((1 : Int), ((0 : Int),
+        (((K * J : Nat) : Int), ((0 : Int), ((J : Int), ((1 : Int), ())))))))))))))
+      (↑(vec (I * K) (g X 24)), ↑(vec (K * J) (g X 25)), ()) [1, (J + 7) / 8, (I + 3) / 4] (z (I * J)) true
+      (par := true)
+    -- a batch of three, `A` transposed and `B` through longer rows: the grid of three axes, strided loads
+    check cc X w s!"gemmTileC_batch_{I}_{J}_{K}" (gemmTileC 4 8)
+      ((I : Int), ((J : Int), ((K : Int), (a, ((0 : Int), (((I * K : Nat) : Int), ((1 : Int), ((I : Int), ((1 : Int),
+        (((K * (J + 2) : Nat) : Int), ((0 : Int), (((J + 2 : Nat) : Int), ((1 : Int), ())))))))))))))
+      (↑(vec (3 * (I * K)) (g X 24)), ↑(vec (1 + 3 * (K * (J + 2))) (g X 25)), ()) [3, (J + 7) / 8, (I + 3) / 4]
+      (z (3 * (I * J))) true (par := true)
     check cc X w s!"gemmPackB_{J}_{K}" (gemmPackB 8) ((J : Int), ((K : Int), ())) (↑(vec (K * J) (g X 25)), ())
       [K, (J + 7) / 8] (z ((J + 7) / 8 * K * 8)) true (par := true)
     let panels := vec ((J + 7) / 8 * K * 8) (g X 26)

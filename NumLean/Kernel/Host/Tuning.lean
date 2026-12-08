@@ -141,7 +141,7 @@ on the method (`Host.Choice.ofTable`, `Host/Auto.lean`):
 | `sum`, `dot`, `axpy`, `axpySelf`, `scal`, `mul` | one axis, every operand consecutive memory | one axis, an operand through strides | several axes, every operand consecutive memory | several axes, an operand not consecutive |
 | `gemv`, `gemvNew` | a matrix (one axis of rows, one of columns), the matrix and the vector consecutive | a matrix, otherwise | rows or columns of several axes, the matrix consecutive | rows or columns of several axes, otherwise |
 | `ger` | a matrix | – | – | rows or columns of several axes |
-| `gemm`, `gemmNew` | no batch, every operand row-major from position `0` | no batch, otherwise | – | a batch |
+| `gemm`, `gemmNew` | every operand row-major from position `0` | otherwise | – | – |
 | `scatterAdd`, `copySlice`, `realScal`, `realAxpy` | every call (only the floor is read) | – | – | – |
 | complex tables (`c32`, `c64`): every method, `gemmCols`, `gemvRows` | every call (only the floor is read) | – | – | – |
 

@@ -88,6 +88,10 @@ def Gemm.tileCPStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type}
           (fun k => Bp.read (((gx : Int) * (K : Int) + (k : Int)) * (tn : Int) + (n.val : Int))) K)]
     else []
 
+/-- The signature of `gemmTileCP`: `I`, `J`, `K`, `alpha`; `A` and the panels; `C`. -/
+abbrev Gemm.tileCPSig : Sig :=
+  { params := [Ty.int, Ty.int, Ty.int, Ty.real], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
+
 /-- The signature of `gemmPackB`: `J`, `K`; `B`; the panels. -/
 abbrev Gemm.packSig : Sig := { params := [Ty.int, Ty.int], bufs := [Ty.real], outs := [Ty.real] }
 

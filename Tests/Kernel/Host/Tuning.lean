@@ -64,13 +64,13 @@ namespace old
     if rows.numel * cols.numel < one then true
     else if rmA () then decide (rows.numel * cols.numel < many) else true
 
-@[inline] def mulSmall {rb ri rj rk : Rank} (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
+/-- The matrix product: the thresholds on the work of one matrix, a batch decided as each of its matrices. -/
+@[inline] def mulSmall {rb ri rj rk : Rank} (_bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
     (one many : Nat) (plain : Unit → Bool) : Bool :=
-  if bs.numel = 1 then
-    (if is.numel * js.numel * ks.numel < one then true
-     else if plain () then false
-     else decide (is.numel * js.numel * ks.numel < many))
-  else true
+  let w := is.numel * js.numel * ks.numel
+  if w < one then true
+  else if plain () then false
+  else decide (w < many)
 
 /-- The decisions of the thresholds. The sum and the dot product count a matrix stored by columns as consecutive
 memory (`Layout.isColDense`, `Ops/ReduceDense.lean`: they read it as the contiguous range), as `Host.Choice.ofTable`

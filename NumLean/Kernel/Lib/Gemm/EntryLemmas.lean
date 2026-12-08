@@ -23,8 +23,9 @@ The theorems about the kernels and the launches of `Lib/Gemm/Entry.lean`, proved
   of a per-element kernel (`ElemKernel.run`): a work item stores its element at its own position, and
   `ElemKernel.Lemmas.independent_toKernel` is the proof, which the launch takes by itself;
 * **`Gemm.Lemmas.getElem_tiledC`**: in every model, for `0 < tm ≤ I` and `0 < tn ≤ J`, the entry of
-  `Gemm.tiledC tm tn I J K alpha A B` at `i * J + j` is `alpha * Update.fmaSum (A[i K + k]) (B[k J + j]) K`: the
-  fold of `gemmBatch` (`Ops.Lemmas.getElem_gemmNew`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`).
+  `Gemm.tiledC tm tn NB I J K alpha ao ab ar ac bo bb bg br bq A B` at `b (I J) + i J + j` is
+  `alpha * Update.fmaSum (A[ao + b ab + i ar + k ac]) (B[Gemm.readB … b k j]) K`: the fold of `gemmBatch`
+  (`Ops.Lemmas.getElem_gemmNew`) and of `Gemm.entry` (`Ops.Lemmas.entry_eq_fmaSum`).
 -/
 
 @[expose] public section
@@ -65,17 +66,20 @@ theorem Gemm.Lemmas.getElem_entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .r
           (fun k => B.view.read (((k * J + j.val : Nat) : Int))) K :=
   Gemm.Internal.getElem_entries I J K alpha A B i j
 
-/-- **The entries of the product by tiles stored into the product, in every model**: for `0 < tm ≤ I` and
-`0 < tn ≤ J`, the entry `(i, j)`, at `i * J + j`, is `alpha` times the fused fold over `k` of the products of the
-entries of the two row-major operands. The launch is independent and stores this entry
+/-- **The entries of a batch of products by tiles stored into the products, in every model**: for `0 < tm ≤ I`
+and `0 < tn ≤ J`, the entry `(i, j)` of the product `b`, at `b (I J) + (i J + j)`, is `alpha` times the fused fold
+over `k` of the products of the entries of the operands, read through their strides (`A[b, i, k]` at
+`ao + b ab + i ar + k ac`, `B[b, k, j]` at `Gemm.readB`). The launch is independent and stores this entry
 (`Gemm.Lemmas.tileC_independent`, `tileC_store_mem`). -/
-theorem Gemm.Lemmas.getElem_tiledC (tm tn I J K : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I) (hJ : tn ≤ J)
-    (alpha : R) (A B : AnyBuf R .real) (i : Fin I) (j : Fin J) :
-    (Gemm.tiledC tm tn I J K alpha A B)[(⟨i.val * J + j.val,
-        Nat.mul_add_lt_mul_of_lt_of_lt_right i.isLt j.isLt⟩ : Fin (I * J))]
-      = alpha * Update.fmaSum (fun k => A.view.read (((i.val * K + k : Nat) : Int)))
-          (fun k => B.view.read (((k * J + j.val : Nat) : Int))) K :=
-  Gemm.Internal.getElem_tiledC tm tn I J K htm htn hI hJ alpha A B i j
+theorem Gemm.Lemmas.getElem_tiledC (tm tn NB I J K : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I)
+    (hJ : tn ≤ J) (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : AnyBuf R .real) (b : Fin NB) (i : Fin I)
+    (j : Fin J) :
+    (Gemm.tiledC tm tn NB I J K alpha ao ab ar ac bo bb bg br bq A B)[(⟨b.val * (I * J) + (i.val * J + j.val),
+        Gemm.Lemmas.batch_pos_lt b.isLt i.isLt j.isLt⟩ : Fin (NB * (I * J)))]
+      = alpha * Update.fmaSum
+          (fun k => A.view.read (ao + (b.val : Int) * ab + (i.val : Int) * ar + (k : Int) * ac))
+          (fun k => B.view.read (Gemm.readB tn J bo bb bg br bq b.val k j.val)) K :=
+  Gemm.Internal.getElem_tiledC tm tn NB I J K htm htn hI hJ alpha ao ab ar ac bo bb bg br bq A B b i j
 
 end
 

@@ -118,15 +118,14 @@ shapes are `many` when the matrix is consecutive memory (`rmA ()`), `other` othe
   | .leaf I, .leaf J => decideBy t op (I * J) fun _ => if rm () then .fast else .strided
   | rows, cols => decideBy t op (rows.numel * cols.numel) fun _ => if rmA () then .many else .other
 
-/-- The decision of a matrix product: the work is `i * j * k` without a batch, of the class `fast` when the
-operands are row-major from position `0` (`plain ()`: nothing is gathered) and `strided` otherwise; with a batch
-the work is `batch * i * j * k` and the class `other`. -/
-@[inline] def mulSmall {rb ri rj rk : Rank} (t : Tuning.Table) (op : Tuning.Op) (bs : Shape rb) (is : Shape ri)
-    (js : Shape rj) (ks : Shape rk) (plain : Unit → Bool) : Bool :=
-  if bs.numel = 1 then
-    decideBy t op (is.numel * js.numel * ks.numel) fun _ => if plain () then .fast else .strided
-  else
-    decideBy t op (bs.numel * (is.numel * js.numel * ks.numel)) fun _ => .other
+/-- The decision of a matrix product: the work is `i * j * k`, the work of one matrix of the batch, of the class
+`fast` when the operands are row-major from position `0` (`plain ()`: nothing is gathered) and `strided` otherwise.
+**A batch is decided as each of its matrices alone**: a batch and the products of its matrices one by one run the
+same branch, so they have the same bits (the compiled tiles, the entries and `gemmBatch` all add the terms of an
+entry in the same fused fold). -/
+@[inline] def mulSmall {ri rj rk : Rank} (t : Tuning.Table) (op : Tuning.Op) (is : Shape ri) (js : Shape rj)
+    (ks : Shape rk) (plain : Unit → Bool) : Bool :=
+  decideBy t op (is.numel * js.numel * ks.numel) fun _ => if plain () then .fast else .strided
 
 /-- **The decisions of a tuning table** (`Host.Tuning.Table`, whose `Cls` documents the classes of every
 method). Every decision is lawful (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so the table may be any
@@ -149,12 +148,12 @@ value: `Host.Tuning.current` is fixed when NumLean is built (`Kernel/Host/Tuning
     | .leaf I, .leaf J => if parWorth t (I * J) then false else decideBy t .ger (I * J) fun _ => .fast
     | rows, cols =>
       if parWorth t (rows.numel * cols.numel) then false else decideBy t .ger (rows.numel * cols.numel) fun _ => .other
-  gemm {_ _ _ _ _ _ _ bs is js ks} amap bmap cmap :=
-    mulSmall t .gemm bs is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
+  gemm {_ _ _ _ _ _ _ _ is js ks} amap bmap cmap :=
+    mulSmall t .gemm is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
   gemvNew {_ _ _ _ rows cols} amap xmap :=
     matSmall t .gemvNew rows cols (fun _ => Layout.isRowMajor amap && Layout.isRowMajor xmap) fun _ => Layout.isRowMajor amap
-  gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
-    mulSmall t .gemmNew bs is js ks fun _ => Layout.plain amap && Layout.plain bmap
+  gemmNew {_ _ _ _ _ _ _ is js ks} amap bmap :=
+    mulSmall t .gemmNew is js ks fun _ => Layout.plain amap && Layout.plain bmap
 
 /-- **The decisions by the size of a call only**, from the floors `fs` of a tuning table (`Tuning.Table.floors`,
 an array computed once): `true` (the first structure) when the work of the call is below the floor of its method

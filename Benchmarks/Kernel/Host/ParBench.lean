@@ -48,11 +48,11 @@ every call a call: the scale `alpha` depends on it). -/
   match L.pick n n with
   | some T =>
     match variant with
-      | "c" => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
+      | "c" => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
       | "p" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A B pt team).data.getD 0 0
       | "p1" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A B 1 team).data.getD 0 0
       | "pack" => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
-      | _ => (Host.Ops.tiledAuto L T n n n alpha A B).data.getD 0 0
+      | _ => (Host.Ops.tiledAuto L T 1 n n n alpha A B).data.getD 0 0
   | none => 0
 
 /-- One product at `Float32` (see `run64`). -/
@@ -65,11 +65,11 @@ every call a call: the scale `alpha` depends on it). -/
   match L.pick n n with
   | some T =>
     let r : Float32 := match variant with
-      | "c" => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
+      | "c" => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
       | "p" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A B pt team).data.getD 0 0
       | "p1" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A B 1 team).data.getD 0 0
       | "pack" => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
-      | _ => (Host.Ops.tiledAuto L T n n n alpha A B).data.getD 0 0
+      | _ => (Host.Ops.tiledAuto L T 1 n n n alpha A B).data.getD 0 0
     r.toFloat
   | none => 0
 

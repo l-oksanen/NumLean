@@ -31,10 +31,12 @@ variants of the product and how they are related are in `Lib/Gemm.lean`.
 proved equal to):
 
 * `Gemm.entries I J K alpha A B`: one launch of `gemmEntryA`;
-* `Gemm.tiledC tm tn I J K alpha A B`: one launch of `gemmTileC tm tn` (`Lib/Gemm/TileC.lean`) over the grid of
-  `⌈J / tn⌉ x ⌈I / tm⌉` tiles, which store their entries into the product, for `0 < tm ≤ I` and `0 < tn ≤ J`. The
-  proof the launch takes is `Gemm.Lemmas.tileC_independent` (`Lib/Gemm/TileCLemmas.lean`): for every size of
-  tile, extents and grid, no two tiles store to one location.
+* `Gemm.tiledC tm tn NB I J K alpha ao ab ar ac bo bb bg br bq A B`: one launch of `gemmTileC tm tn`
+  (`Lib/Gemm/TileC.lean`) over the grid of `NB x ⌈J / tn⌉ x ⌈I / tm⌉` tiles of a batch of `NB` products, which
+  store their entries into the row-major batch of products, for `0 < tm ≤ I` and `0 < tn ≤ J`. The operands are
+  read through their offsets and strides (`A[b, i, k]` at `ao + b ab + i ar + k ac`, `B` at `Gemm.readB`: in place
+  or from panels). The proof the launch takes is `Gemm.Lemmas.tileC_independent` (`Lib/Gemm/TileCLemmas.lean`): for
+  every size of tile, extents, strides and grid, no two tiles store to one location.
 
 The theorems are in `Lib/Gemm/EntryLemmas.lean`: `gemmBatch.Lemmas.evalAt_eq`, `gemmEntryA.Lemmas.evalAt_eq`,
 `Gemm.Lemmas.getElem_entries`, `Gemm.Lemmas.getElem_tiledC`.
@@ -79,13 +81,19 @@ smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/
 def Gemm.entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
   gemmEntryA.run ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
 
-/-- **`alpha` times the product of two row-major matrices given flat, by tiles of `tm x tn` stored into the
-product**: `A` is `I x K`, `B` is `K x J`; the entry `(i, j)` is at `i * J + j`. One launch of `gemmTileC`. For
-`0 < tm ≤ I` and `0 < tn ≤ J`; its entries are `Gemm.Lemmas.getElem_tiledC`. -/
-def Gemm.tiledC (tm tn I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
-  (gemmTileC tm tn).run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
-    [(J + tn - 1) / tn, (I + tm - 1) / tm] (Tensor.ofFn fun _ => 0)
-    (Gemm.Lemmas.tileC_independent tm tn I J K _ _ alpha A.view B.view (I * J))
+/-- **`alpha` times a batch of `NB` matrix products, by tiles of `tm x tn` stored into the row-major batch of
+products**: the product `b` is `A_b B_b` with `A_b[i, k]` at `ao + b ab + i ar + k ac` of `A` and `B_b[k, j]` at
+`Gemm.readB tn J bo bb bg br bq b k j` of `B` (`bg = 0`, `bq = 1`: a matrix whose columns have the stride `1`, read
+in place, `Gemm.Lemmas.readB_inPlace`; the panels of `gemmPackB`, `Gemm.Lemmas.readB_panels`); the entry `(i, j)` of
+the product `b` is at `b (I J) + i J + j`. One launch of `gemmTileC`. For `0 < tm ≤ I` and `0 < tn ≤ J`; its entries
+are `Gemm.Lemmas.getElem_tiledC`. -/
+def Gemm.tiledC (tm tn NB I J K : Nat) (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : AnyBuf R .real) :
+    Tensor R (Fin (NB * (I * J))) :=
+  (gemmTileC tm tn).run
+    ((I : Int), ((J : Int), ((K : Int), (alpha, (ao, (ab, (ar, (ac, (bo, (bb, (bg, (br, (bq, ())))))))))))))
+    (A, (B, ())) [NB, (J + tn - 1) / tn, (I + tm - 1) / tm] (Tensor.ofFn fun _ => 0)
+    (Gemm.Lemmas.tileC_independent tm tn I J K NB _ _ alpha ao ab ar ac bo bb bg br bq A.view B.view
+      (NB * (I * J)))
 
 end
 

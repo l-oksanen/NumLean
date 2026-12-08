@@ -1222,7 +1222,7 @@ over its strides:
 | `gemv` | 10 000 (`rows * cols`) | 4 000 to 4 700 | a matrix and a vector of consecutive memory | other matrices: from 150 000; not a matrix: generic unless consecutive memory |
 | `gemvNew` | 5 000 | 1 800 to 2 300 | as `gemv` | as `gemv` |
 | `ger` | 256 | 82 to 94 | a matrix through any layout | not a matrix: generic |
-| `gemm` | 6 000 (`i * j * k`) | 2 600 to 2 800 | no batch, operands row-major from position 0 | other layouts: from 60 000; a batch: generic |
+| `gemm` | 6 000 (`i * j * k`, of one matrix of a batch) | 2 600 to 2 800 | operands row-major from position 0, with a batch or not | other layouts: from 60 000 |
 | `gemmNew` | 1 000 | 280 to 310 | as `gemm` | as `gemm` |
 
 The thresholds are about twice the break-even work (the margin: a measurement of other sizes, another CPU). In
@@ -1245,7 +1245,10 @@ The dispatch sends these to the generic loop; they are what a kernel is still mi
   the axes: lists, about 0.3 to 0.5 us) and equal above.
 * **`gemv` of a matrix that is not consecutive memory** at `Float64`: parity (0.98 to 1.02); the general loop of
   the matrix kernel is scalar.
-* **`gemm` with a batch**: the entry-by-entry kernel `gemmBatch` was not measured against the generic loop.
+* **`gemm` with a batch of matrices smaller than a tile** (`Host.GemmCodes.pick` has none): the entry-by-entry
+  kernel `gemmBatch` is slower than the generic loop (8 matrices of 64 x 64, `Float64`: 1.04 ms against 0.71 ms), and the
+  dispatch does not tell such a batch from one with room for a tile; above the threshold such a batch runs
+  `gemmBatch`. A batch with room for a tile runs the tiles over the whole batch (`Host.gemmNewByTiles`).
 
 Against OpenBLAS (one thread): level or ahead from `n = 10^5` for the vector operations and from `n = 1000` for
 the matrix operations (`gemm` at `n = 1000`: 13.5 ms against 15.5 ms; `ger`: 81 us against 81 us); behind at

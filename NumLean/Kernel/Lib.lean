@@ -129,9 +129,9 @@ that the host does not compile; `both` for one that a device launches and the ho
 | `Reduce/Lanes` | `sumLanesN8`, `dotLanesN8`, `gemvLanesANc lg` | the sum, the dot product and `alpha * A x` by lanes through layouts | `Kernel` | `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.gemvNewByLanes` | device |
 | `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the same reductions by `16` lanes over consecutive memory | `Kernel` | `Ops.sumByChunks`, `Ops.dotByChunks`, `Ops.gemvNewByChunks`; `Host.Ops.sumByChunks`, `Host.Ops.dotByChunks`, `Host.Ops.gemvNewByChunks` | host |
 | `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr` | `alpha * A x` for a matrix stored by columns, `tr` rows per group | `Kernel` | `Gemv.colNew`; `Host.Ops.gemvNewMat` | host |
-| `Gemm/Entry` | `gemmBatch` | a batch of matrix products, an entry per work item: the reference | `ElemKernel` | `Ops.gemmNew`; `Host.gemmNewByTiles` (a batch) | both |
+| `Gemm/Entry` | `gemmBatch` | a batch of matrix products, an entry per work item: the reference | `ElemKernel` | `Ops.gemmNew`; `Host.gemmNewByTiles` (a batch of matrices smaller than a tile) | both |
 | `Gemm/Entry` | `gemmEntryA` | `alpha` times one product, an entry per work item | `ElemKernel` | `Gemm.entries`; `Host.Ops.entries` | host |
-| `Gemm/TileC` | `gemmTileC tm tn` | a `tm x tn` tile of the product per work item | `Kernel` | `Gemm.tiledC`; `Host.Ops.tiledC` | host |
+| `Gemm/TileC` | `gemmTileC tm tn` | a `tm x tn` tile of one product of a batch per work item, the operands through their strides | `Kernel` | `Gemm.tiledC`; `Host.Ops.tiledC` | host |
 | `Gemm/TileCP`, `Gemm/Packed` | `gemmPackB tn`, `gemmTileCP tm tn` | `B` packed into panels, and the tiles reading them | `Kernel` | `Gemm.packB`, `Gemm.tiledCP`; `Host.Ops.tiledCP` | host |
 | `Gemm/RegB` | `gemmRegB` | the register-blocked product of a batch, tiles in shared memory | `Kernel` | `Ops.gemmNewByBlocks` | device |
 | `Gemm/Pipe` | `gemmPipe` | `gemmRegB` with the exact loads, pipelined | `Kernel` | `Ops.gemmNewByBlocks` | device |

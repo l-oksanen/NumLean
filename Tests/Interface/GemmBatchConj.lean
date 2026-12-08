@@ -49,8 +49,12 @@ structure TestScalar (Ks K : Type) [ArrayType Ks K] [HasDefaultFlatRepr K Ks] wh
   isNaN : K → Bool
   real : Bool
 
+/-- The `Float` scalar, with data on the grid `1/16` in `[-1, 1]`: every product and every partial sum of the
+compared products is exact, fused (`fma`) or not, so the paths of the dispatch (the generic loop below a
+threshold, the compiled kernels from it on, at thresholds of their own for `gemm` and `gemmNew`) agree bit for bit
+(a float fact independent of the order and of fusing). -/
 def floatScalar : TestScalar (Buffer Float) Float where
-  tensor _ seed := Tensor.ofFn fun i => rand seed i.val
+  tensor _ seed := Tensor.ofFn fun i => (rand seed i.val * 16).round / 16
   bits x := [x.toBits]
   nan := 0.0 / 0.0
   isNaN x := x.isNaN

@@ -183,13 +183,15 @@ Three ways, by what the compiled code may promise:
 3. `Dispatch`: `tensorRingOpsDispatch` runs NumLean's loop for a small product, the compiled structure otherwise.
 4. `Ring`: `Host.tensorRingOps` has `tensorGemmNew := Host.gemmNewByTiles`.
 5. `Ops/Gemm`: `gemmNewByTiles` picks a tile (`GemmCodes.pick`, `Codes`) and calls `Host.Ops.tiledAuto`, which
-   launches `Host.Ops.tiledC` or, on packed panels of `B`, `Host.Ops.tiledCP`.
+   launches `Host.Ops.tiledC` (one launch over the tiles of every matrix of a batch) or, without a batch, on packed
+   panels of `B`, `Host.Ops.tiledCP`.
 6. `Compiled/Fresh`, `Compiled/Code`: `Code.runNew` and `Code.run`, the launch of the compiled kernel of a tile.
 7. `Compiled`: `Compiled.launch` asks the test of the launch and calls `Compiled.trustedCall`, whose compiled code
    is one call of the C of the kernel.
 8. The kernel: `gemmTileC` (`Kernel/Lib/Gemm/TileC.lean`), compiled for the tile sizes in `Lib/GemmTile`. A
-   product smaller than a tile runs `gemmEntryA` (`Host.Ops.entries`), a product with a batch `gemmBatch`
-   (`Kernel/Lib/Gemm/Entry.lean`, `Lib/Gemm`).
+   product smaller than a tile runs `gemmEntryA` (`Host.Ops.entries`), a batch of such products `gemmBatch`
+   (`Kernel/Lib/Gemm/Entry.lean`, `Lib/Gemm`). The dispatch decides a batch as one of its matrices
+   (`Host.mulSmall`), so a batch has the bits of its matrices multiplied one by one.
 
 What the product means is the plain `Ops.gemmNew` (`Kernel/Ops/Gemm.lean`): one launch of `gemmBatch`, an entry
 per work item. `Host.Lemmas.gemmNewByTiles_eq` (`Ops/GemmLemmas`) says the two are the same tensor.

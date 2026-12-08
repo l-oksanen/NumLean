@@ -39,19 +39,22 @@ namespace Gemm
 
 /-! ### The statements of the step, by name -/
 
+/-- The signature of the step of `gemmTileCP`. -/
+abbrev TileCPStep : Sig := stepSig tileCPSig [] 0
+
 /-- The private variables of the work item of `gemmTileCP`: `(acc, col0, row0, tz, ty, tx)`. -/
 abbrev TileCPPriv (tm tn : Nat) : List Ty := Ty.mat tm tn :: Ty.int :: Ty.int :: counters 3
 
 /-- The row of tiles of the group as `gemmTileCP` writes it: `yb MB + yi`, `MB` the extent of the last axis of the
 grid. -/
-def tileCPRow {Γ : List Ty} : Expr TileCStep Γ .int :=
+def tileCPRow {Γ : List Ty} : Expr TileCPStep Γ .int :=
   Expr.ibin IBin.add (Expr.ibin IBin.mul (Expr.gaxis 3 0) (Expr.odim 2)) (Expr.gaxis 3 2)
 
 /-- **The row of tiles of the group `g`** of a grid `gd = [YB, GX, MB]`: `yb MB + yi`. -/
 def blockRow (gd : List Nat) (g : Nat) : Nat := axisIndex gd g 3 0 * gd.getD 2 1 + axisIndex gd g 3 2
 
 /-- The loop over `k` of `gemmTileCP`: every sum takes its term, from the panels. -/
-def tileCPLoop (tm tn : Nat) : Stmt TileCStep (TileCPPriv tm tn) :=
+def tileCPLoop (tm tn : Nat) : Stmt TileCPStep (TileCPPriv tm tn) :=
   Stmt.forRange (Expr.litInt 0) (Expr.param Var.here.there.there.there)
     (Stmt.assign Var.here.there
       (Expr.ofFn2 fun m n =>
@@ -72,32 +75,32 @@ def tileCPLoop (tm tn : Nat) : Stmt TileCStep (TileCPPriv tm tn) :=
             (Expr.var Var.here.there).matGet m.val n.val, PUnit.unit)))
 
 /-- The position of the entry `(m, n)` of the tile in the product. -/
-def tileCPDest (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCStep (TileCPPriv tm tn) .int :=
+def tileCPDest (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCPStep (TileCPPriv tm tn) .int :=
   Expr.ibin IBin.add
     (Expr.ibin IBin.mul (Expr.ibin IBin.add (Expr.var Var.here.there.there) (Expr.litInt ((m.val : Nat) : Int)))
       (Expr.param Var.here.there.there))
     (Expr.ibin IBin.add (Expr.var Var.here.there) (Expr.litInt ((n.val : Nat) : Int)))
 
 /-- The value stored for the entry `(m, n)` of the tile. -/
-def tileCPVal (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCStep (TileCPPriv tm tn) .real :=
+def tileCPVal (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCPStep (TileCPPriv tm tn) .real :=
   Expr.rbin RBin.mul (Expr.param Var.here.there.there.there.there) ((Expr.var Var.here).matGet m.val n.val)
 
 /-- The tile is not moved inward. -/
-def tileCPFull (tm tn : Nat) : Expr TileCStep (TileCPPriv tm tn) .bool :=
+def tileCPFull (tm tn : Nat) : Expr TileCPStep (TileCPPriv tm tn) .bool :=
   (Expr.icmp Cmp.le (Expr.ibin IBin.mul tileCPRow (Expr.litInt (tm : Int)))
       (Expr.ibin IBin.sub (Expr.param Var.here.there) (Expr.litInt (tm : Int)))).and
     (Expr.icmp Cmp.le (Expr.ibin IBin.mul (Expr.gaxis 3 1) (Expr.litInt (tn : Int)))
       (Expr.ibin IBin.sub (Expr.param Var.here.there.there) (Expr.litInt (tn : Int))))
 
 /-- No tile before this one has the entry `(m, n)`. -/
-def tileCPOwn (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCStep (TileCPPriv tm tn) .bool :=
+def tileCPOwn (tm tn : Nat) (m : Fin tm) (n : Fin tn) : Expr TileCPStep (TileCPPriv tm tn) .bool :=
   (Expr.icmp Cmp.le (Expr.ibin IBin.mul tileCPRow (Expr.litInt (tm : Int)))
       (Expr.ibin IBin.add (Expr.var Var.here.there.there) (Expr.litInt ((m.val : Nat) : Int)))).and
     (Expr.icmp Cmp.le (Expr.ibin IBin.mul (Expr.gaxis 3 1) (Expr.litInt (tn : Int)))
       (Expr.ibin IBin.add (Expr.var Var.here.there) (Expr.litInt ((n.val : Nat) : Int))))
 
 /-- The stores of `gemmTileCP`. -/
-def tileCPPut (tm tn : Nat) : Stmt TileCStep (TileCPPriv tm tn) :=
+def tileCPPut (tm tn : Nat) : Stmt TileCPStep (TileCPPriv tm tn) :=
   Stmt.ite (tileCPFull tm tn)
     (Stmt.seqOf (List.ofFn fun m => Stmt.seqOf (List.ofFn fun n =>
       Stmt.store Var.here (tileCPDest tm tn m n) (tileCPVal tm tn m n))))
@@ -119,8 +122,8 @@ theorem Internal.tileCP_step0_eq (tm tn : Nat) :
 /-! ### What the statements compute -/
 
 /-- **The row of tiles as the kernel writes it is `blockRow`.** -/
-theorem Internal.eval_tileCPRow {Γ : List Ty} (c : Ctx R TileCStep) (ρ : Env R Γ) :
-    (tileCPRow : Expr TileCStep Γ .int).eval c ρ = ((blockRow c.odims c.gid : Nat) : Int) := by
+theorem Internal.eval_tileCPRow {Γ : List Ty} (c : Ctx R TileCPStep) (ρ : Env R Γ) :
+    (tileCPRow : Expr TileCPStep Γ .int).eval c ρ = ((blockRow c.odims c.gid : Nat) : Int) := by
   simp [tileCPRow, blockRow, Expr.eval, IBin.eval]
 
 /-- **The loop of `gemmTileCP`** adds, for every `k` below `K` in order, one fused term to every sum, the term of
@@ -153,7 +156,7 @@ and the column `c0` of `Gemm.tileStart`: `alpha` times the sum of every entry th
 its position of the product. A tile that is not moved inward has all its entries. -/
 theorem Internal.tileCPPut_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) (alpha : R) (A Bp : BufView R .real)
     (sh : Bufs R []) (lid : Nat) (acc : SmallTensor R h(tm, tn)) (tl : Env R (counters 3)) :
-    Write.toOuts (S := tileCSig)
+    Write.toOuts (S := tileCPSig)
         ((tileCPPut tm tn).writes
           (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
           (acc, (Gemm.tileStart J tn (axisIndex gd g 3 1), (Gemm.tileStart I tm (blockRow gd g), tl))))
@@ -221,7 +224,7 @@ its tile (`Gemm.tileCPStores`) in the row `blockRow gd g` and the column `axisIn
 private variables hold before. -/
 theorem Internal.tileCP_step_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat) (alpha : R) (A Bp : BufView R .real)
     (sh : Bufs R []) (lid : Nat) (ρ : Env R (TileCPPriv tm tn)) :
-    Write.toOuts (S := tileCSig)
+    Write.toOuts (S := tileCPSig)
         ((gemmTileCP.step0 tm tn).writes
           (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ)
       = (tileCPStores tm tn I J K alpha A Bp (blockRow gd g) (axisIndex gd g 3 1)).map fun p =>
@@ -232,20 +235,20 @@ theorem Internal.tileCP_step_writes (tm tn I J K : Nat) (gd : List Nat) (g : Nat
     fun ρ' => Internal.writes_forRange_assign _ _ _ _ _ ρ'
   simp only [Stmt.writes, Stmt.eval, hw, List.nil_append, NumLean.KernelLang.Expr.Lemmas.eval_ofFn2]
   have hrow : ∀ ρ : Env R (TileCPPriv tm tn), (Expr.ibin IBin.min (Expr.ibin IBin.sub (Expr.param Var.here.there) (Expr.litInt (tm : Int)))
-        (Expr.ibin IBin.mul tileCPRow (Expr.litInt (tm : Int))) : Expr TileCStep (TileCPPriv tm tn) .int).eval
+        (Expr.ibin IBin.mul tileCPRow (Expr.litInt (tm : Int))) : Expr TileCPStep (TileCPPriv tm tn) .int).eval
         (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ
       = Gemm.tileStart I tm (blockRow gd g) := fun ρ => by
     rw [← Internal.start_swap]
     simp [Expr.eval, Internal.eval_tileCPRow, IBin.eval, Env.get, stepCtx, Env.append]
   have hcol : ∀ ρ' : Env R (TileCPPriv tm tn),
       (Expr.ibin IBin.min (Expr.ibin IBin.sub (Expr.param Var.here.there.there) (Expr.litInt (tn : Int)))
-        (Expr.ibin IBin.mul (Expr.gaxis 3 1) (Expr.litInt (tn : Int))) : Expr TileCStep (TileCPPriv tm tn) .int).eval
+        (Expr.ibin IBin.mul (Expr.gaxis 3 1) (Expr.litInt (tn : Int))) : Expr TileCPStep (TileCPPriv tm tn) .int).eval
         (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid) ρ'
       = Gemm.tileStart J tn (axisIndex gd g 3 1) := fun ρ' => by
     rw [← Internal.start_swap]
     simp [Expr.eval, IBin.eval, Env.get, stepCtx, Env.append]
   rw [hrow, hcol]
-  show Write.toOuts (S := tileCSig) ((tileCPPut tm tn).writes
+  show Write.toOuts (S := tileCPSig) ((tileCPPut tm tn).writes
     (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)
     ((tileCPLoop tm tn).eval
       (stepCtx gd ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) g () sh lid)

@@ -19,13 +19,13 @@ a copy of it launch for launch: the plain product computes an entry per work ite
 conjugation flags) and the codes `L : Host.GemmCodes R`; **the same tensor as `Ops.gemmNew`**
 (`Host.Lemmas.gemmNewByTiles_eq`, `Host/Ops/GemmLemmas.lean`), computed
 
-* without a batch and with room for a tile (`Host.GemmCodes.pick`): by tiles, `Host.Ops.tiledC` (one launch of
-  `gemmTileC`, whose tiles store into the product), or `Host.Ops.tiledCP`: `B` packed into panels first
-  (`gemmPackB`), then the tiles read the panels (`gemmTileCP`), from the work `Host.GemmCodes.packFrom` on for a
-  product on one thread, from a footprint of `B` relative to the L3 cache (`Host.GemmCodes.packPar`) for a product
-  on several threads (`Host.Ops.tiledAuto`; tuning entries);
-* without a batch and smaller than a tile: entry by entry, `Host.Ops.entries` (one launch of `gemmEntryA`);
-* with a batch: `gemmBatch`, one launch.
+* with room for a tile (`Host.GemmCodes.pick`), with a batch or without: by tiles, `Host.Ops.tiledC` (one launch of
+  `gemmTileC` over the tiles of every matrix of the batch, whose tiles store into the product), or, without a batch,
+  `Host.Ops.tiledCP`: `B` packed into panels first (`gemmPackB`), then the tiles read the panels (`gemmTileCP`),
+  from the work `Host.GemmCodes.packFrom` on for a product on one thread, from a footprint of `B` relative to the
+  L3 cache (`Host.GemmCodes.packPar`) for a product on several threads (`Host.Ops.tiledAuto`; tuning entries);
+* smaller than a tile: entry by entry, `Host.Ops.entries` (one launch of `gemmEntryA`) without a batch,
+  `gemmBatch` (one launch) with one.
 
 `Host.gemmByTiles L alpha beta A amap B bmap C cmap hc` is the product into a destination layout, the arguments of
 `Ops.gemm` (NumLean's `tensorGemm`), **the same tensor as `Ops.gemm`** (`Host.Lemmas.gemmByTiles_eq`): the fresh
@@ -72,22 +72,34 @@ variable {q : Rank} {shape : Shape q}
 theorem Lemmas.rowTiles_pos (T : Tile R) {I : Nat} (h : T.tm ≤ I) : 0 < (I + T.tm - 1) / T.tm :=
   Nat.div_pos (by have := T.tm_pos; omega) T.tm_pos
 
-/-- `Gemm.tiledC` with the compiled launch: **`alpha` times the product of two
-row-major matrices, by tiles stored into the product**, the entry `(i, j)` at `i * J + j`. When the tiles fit the
-matrix (`T.tm ≤ I`, `T.tn ≤ J`, as `GemmCodes.pick` chooses them) they store every entry
-(`Gemm.Lemmas.tileC_covers`): the product is a fresh tensor that is not filled first (`Host.Code.runNew`);
-otherwise the launch starts from zeros. -/
-def tiledC (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (team : Nat := 1) :
-    Tensor R (Fin (I * J)) :=
+/-- `Gemm.tiledC` with the compiled launch: **`alpha` times a batch of `NB` matrix products, by tiles stored into
+the row-major batch of products**, the operands read through their offsets and strides (`Gemm.tiledC`), the entry
+`(i, j)` of the product `b` at `b (I J) + i J + j`. One launch over the tiles of every matrix of the batch, so the
+team of the schedule shares the tiles of the whole batch. When the tiles fit the matrices (`T.tm ≤ I`, `T.tn ≤ J`,
+as `GemmCodes.pick` chooses them) they store every entry (`Gemm.Lemmas.tileC_covers`): the product is a fresh
+tensor that is not filled first (`Host.Code.runNew`); otherwise the launch starts from zeros. -/
+def tiledC (T : Tile R) (NB I J K : Nat) (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : AnyBuf R .real)
+    (team : Nat := 1) : Tensor R (Fin (NB * (I * J))) :=
   if hf : T.tm ≤ I ∧ T.tn ≤ J then
-    T.code.runNew ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
-      [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] (I * J)
-      (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J))
-      (Gemm.Lemmas.tileC_covers T.tm T.tn I J K T.tm_pos T.tn_pos hf.1 hf.2 alpha A.view B.view) team
+    T.code.runNew
+      ((I : Int), ((J : Int), ((K : Int), (alpha, (ao, (ab, (ar, (ac, (bo, (bb, (bg, (br, (bq, ())))))))))))))
+      (A, (B, ())) [NB, (J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] (NB * (I * J))
+      (Gemm.Lemmas.tileC_independent T.tm T.tn I J K NB _ _ alpha ao ab ar ac bo bb bg br bq A.view B.view
+        (NB * (I * J)))
+      (Gemm.Lemmas.tileC_covers T.tm T.tn I J K NB T.tm_pos T.tn_pos hf.1 hf.2 alpha ao ab ar ac bo bb bg br bq
+        A.view B.view) team
   else
-    T.code.run ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (B, ()))
-      [(J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] Host.Compiled.zeroT
-      (Gemm.Lemmas.tileC_independent T.tm T.tn I J K _ _ alpha A.view B.view (I * J)) team
+    T.code.run
+      ((I : Int), ((J : Int), ((K : Int), (alpha, (ao, (ab, (ar, (ac, (bo, (bb, (bg, (br, (bq, ())))))))))))))
+      (A, (B, ())) [NB, (J + T.tn - 1) / T.tn, (I + T.tm - 1) / T.tm] Host.Compiled.zeroT
+      (Gemm.Lemmas.tileC_independent T.tm T.tn I J K NB _ _ alpha ao ab ar ac bo bb bg br bq A.view B.view
+        (NB * (I * J))) team
+
+/-- **`tiledC` on a row-major batch**: `NB` matrices `A_b` of `I x K` and `B_b` of `K x J`, one after the other
+from position `0` of `A` and of `B`. -/
+def tiledRowMajor (T : Tile R) (NB I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (team : Nat := 1) :
+    Tensor R (Fin (NB * (I * J))) :=
+  tiledC T NB I J K alpha 0 ((I * K : Nat) : Int) (K : Int) 1 0 ((K * J : Nat) : Int) 0 (J : Int) 1 A B team
 
 /-- `Gemm.packB` with the compiled launch: **the panels of `B`** for the tiles `T`, a fresh tensor that is not filled
 first: the launch stores every scalar of the panels (`Gemm.Lemmas.packB_covers`). -/
@@ -117,28 +129,28 @@ def tiledCP (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (pa
       (Gemm.Lemmas.tileCP_independent T.tm T.tn I J K _ _ _ alpha A.view
         (AnyBuf.ofTensor (packB T J K B packTeam)).view (I * J)) team
 
-/-- **The tiles of a product of `I J K` multiply-adds**, in one of two regimes (`GemmCodes.parallel`):
+/-- **The tiles of a row-major batch of `NB` products of `I J K` multiply-adds each**, in one of two regimes
+(`GemmCodes.parallel`, on the work of the whole batch, `NB I J K`):
 
 * **parallel** (the work is at least the floor `L.parFloor` of the schedule `gemm fast` and the process may run
-  several threads): the tiles on the team of the schedule; `B` packed into panels when its footprint is at least
-  `L.packParPct` percent of the L3 cache of a domain (`GemmCodes.packPar`; packed panels scale worse than `B` read
-  in place while `B` fits the caches), the rows of tiles in blocks of about `L.rowBlockPar`;
-* **serial**: the tiles on the calling thread; `B` packed from the work `L.packFrom` on, the rows of tiles in
-  blocks of about `L.rowBlock`.
+  several threads): the tiles of the whole batch on the team of the schedule; without a batch (`NB = 1`), `B`
+  packed into panels when its footprint is at least `L.packParPct` percent of the L3 cache of a domain
+  (`GemmCodes.packPar`; packed panels scale worse than `B` read in place while `B` fits the caches), the rows of
+  tiles in blocks of about `L.rowBlockPar`;
+* **serial**: the tiles on the calling thread; without a batch, `B` packed from the work `L.packFrom` on, the rows
+  of tiles in blocks of about `L.rowBlock`.
 
-The panels run on several threads from the floor `L.packParFloor` of the entries `K J` of `B` on, in both regimes.
-The same tensor in every case: every decision here is one of speed, by the shape, the table and the machine
-(`teamOf`, `Host.Ops.Lemmas.getElem_tiledAuto`). -/
-def tiledAuto (L : GemmCodes R) (T : Tile R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
-    Tensor R (Fin (I * J)) :=
-  if L.parallel (I * J * K) then
-    if L.packPar K J then
-      tiledCP T L.rowBlockPar I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J))
-        (teamOf L.parFloor L.parTeam (I * J * K))
-    else tiledC T I J K alpha A B (teamOf L.parFloor L.parTeam (I * J * K))
-  else if L.packFrom ≤ I * J * K then
-    tiledCP T L.rowBlock I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J)) 1
-  else tiledC T I J K alpha A B 1
+A batch reads `B` in place (`tiledRowMajor`, one launch for the whole batch). The panels run on several threads from
+the floor `L.packParFloor` of the entries `K J` of `B` on, in both regimes. The same tensor in every case: every
+decision here is one of speed, by the shape, the table and the machine (`GemmCodes.packs`, `tileTeam`,
+`rowBlockOf`; `Host.Ops.Lemmas.getElem_tiledAuto`). -/
+def tiledAuto (L : GemmCodes R) (T : Tile R) (NB I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
+    Tensor R (Fin (NB * (I * J))) :=
+  if hp : L.packs NB I J K = true then
+    (tiledCP T (L.rowBlockOf NB I J K) I J K alpha A B (teamOf L.packParFloor L.packParTeam (K * J))
+      (L.tileTeam NB I J K)).reindex (J := Fin (NB * (I * J)))
+      (by rw [GemmCodes.Lemmas.packs_one L hp, Nat.one_mul])
+  else tiledRowMajor T NB I J K alpha A B (L.tileTeam NB I J K)
 
 /-- `Gemm.entries` with the compiled launch: **`alpha` times the product of two row-major matrices, entry by
 entry**. -/
@@ -163,23 +175,24 @@ theorem Lemmas.numel_of_batch_one (hb : bs.numel = 1) : is.numel * js.numel = (b
   rw [hb, Nat.one_mul]
 
 /-- **The product through layouts of any rank on the host, by tiles**: what `Ops.gemmNew` computes
-(`Host.Lemmas.gemmNewByTiles_eq`), into a fresh row-major tensor. Without a batch: by the tiles of
-`Host.GemmCodes.pick`, or entry by entry for a matrix without room for a tile; with a batch: `gemmBatch`. An
-operand with a row-major layout from position `0` is not gathered. -/
+(`Host.Lemmas.gemmNewByTiles_eq`), into a fresh row-major tensor. With room for a tile (`Host.GemmCodes.pick`), with
+a batch or without: by the tiles (`Host.Ops.tiledAuto`, one launch over the tiles of every matrix of the batch);
+without room for a tile: entry by entry, `Host.Ops.entries` without a batch, `gemmBatch` with one. An operand with
+a row-major layout from position `0` is not gathered. -/
 def gemmNewByTiles (L : GemmCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) :
     R^[(bs.prod (is.prod js)).numel] :=
-  if hb : bs.numel = 1 then
-    match L.pick is.numel js.numel with
-    | some T =>
-      (Ops.tiledAuto L T is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
-        (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
-    | none =>
+  match L.pick is.numel js.numel with
+  | some T =>
+    Ops.tiledAuto L T bs.numel is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
+      (Ops.rowMajorBuf L.lib B bmap)
+  | none =>
+    if hb : bs.numel = 1 then
       (Ops.entries L.entry is.numel js.numel ks.numel alpha (Ops.rowMajorBuf L.lib A amap)
         (Ops.rowMajorBuf L.lib B bmap)).reindex (J := Fin (bs.prod (is.prod js)).numel) (Lemmas.numel_of_batch_one hb)
-  else
-    gemmBatch.runHost L.lib.gemmBatch ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
-      (Ops.rowMajorBuf L.lib A amap, (Ops.rowMajorBuf L.lib B bmap, ())) (Fin (bs.prod (is.prod js)).numel)
+    else
+      gemmBatch.runHost L.lib.gemmBatch ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
+        (Ops.rowMajorBuf L.lib A amap, (Ops.rowMajorBuf L.lib B bmap, ())) (Fin (bs.prod (is.prod js)).numel)
 
 /-- **The product through layouts into a destination layout on the host, by tiles**: what `Ops.gemm` computes
 (`Host.Lemmas.gemmByTiles_eq`), the arguments of NumLean's `tensorGemm` (without the conjugation flags). The fresh

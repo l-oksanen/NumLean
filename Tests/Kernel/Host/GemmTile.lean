@@ -20,10 +20,12 @@ still chosen by the CPU):
   tiles on the panels of `B` that the compiled `gemmPackB tn` makes) for the six compiled sizes of tile,
   each compared with the reference for every valid compiled code (32-bit and 64-bit integers, with and without
   bounds tests): extents that are multiples of the tile and that are not (overlapping end tiles), one tile
-  exactly, `K = 0`. **The test of the launch must choose the code without bounds tests** (the verdict `i32In`);
+  exactly, `K = 0`; `gemmTileC` also on batches, and with the operands through other strides (a transposed `A`
+  with an offset, a `B` with a longer row). **The test of the launch must choose the code without bounds tests** (the verdict `i32In`);
 * **`Host.gemmNewByTiles` against `Ops.gemmNew`** through the interpreter, every scalar bit for bit: square and
   rectangular matrices, `1 x n`, `n x 1`, sizes below a tile, sizes that are not multiples of the tile, empty
-  ones, groups of axes of ranks 1 and 2, a batch; the operands through row-major layouts (not gathered) and
+  ones, groups of axes of ranks 1 and 2, batches (of one, of matrices without and with room for a tile, of rank 2,
+  non-square, `K = 0`); the operands through row-major layouts (not gathered) and
   through column-major layouts (transposed storage, strided: gathered), in the four combinations; with `B`
   packed into panels and without (`Host.GemmCodes.packFrom` `0` and `Host.Tuning.never`), packed with the rows of
   tiles in one block and in blocks of `1` and `3` (`Host.GemmCodes.rowBlock`);
@@ -46,14 +48,25 @@ section
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [TensorRingOps Rs R]
 
-/-- The launch of the product by the tiles `Tl` of an `I x K` and a `K x J` matrix, checked. -/
-def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (I J K : Nat) : IO Unit := do
-  let A : R^[I * K] := vec _ (g X 71)
-  let B : R^[K * J] := vec _ (g X 72)
-  let init : R^[I * J] := vec _ (g X 73)
-  check T X s!"gemmTileC, tiles {Tl.tm} x {Tl.tn} of ({I} x {K}) ({K} x {J})" Tl.code
-    ((I : Int), ((J : Int), ((K : Int), (X.ofFloat 0.731, ()))))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) [(J + Tl.tn - 1) / Tl.tn, (I + Tl.tm - 1) / Tl.tm] init true
+/-- The launch of the product by the tiles `Tl` of a batch of `NB` matrices `I x K` and `K x J`, checked: the
+operands row-major one after the other from position `0`, and through other strides: `A` transposed in a buffer
+with an offset (`A_b[i, k]` at `3 + b (I K + 2) + k I + i`), `B` with a row stride of `J + 3` and an offset. -/
+def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (NB I J K : Nat) : IO Unit := do
+  let A : R^[NB * (I * K)] := vec _ (g X 71)
+  let B : R^[NB * (K * J)] := vec _ (g X 72)
+  let init : R^[NB * (I * J)] := vec _ (g X 73)
+  check T X s!"gemmTileC, tiles {Tl.tm} x {Tl.tn} of {NB} x ({I} x {K}) ({K} x {J})" Tl.code
+    ((I : Int), ((J : Int), ((K : Int), (X.ofFloat 0.731, ((0 : Int), (((I * K : Nat) : Int), ((K : Int), ((1 : Int),
+      ((0 : Int), (((K * J : Nat) : Int), ((0 : Int), ((J : Int), ((1 : Int), ())))))))))))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ())) [NB, (J + Tl.tn - 1) / Tl.tn, (I + Tl.tm - 1) / Tl.tm] init true
+    (expect := some .i32In)
+  let As : R^[3 + NB * (I * K + 2)] := vec _ (g X 74)
+  let Bs : R^[5 + NB * (K * (J + 3) + 1)] := vec _ (g X 75)
+  check T X s!"gemmTileC through strides, tiles {Tl.tm} x {Tl.tn} of {NB} x ({I} x {K}) ({K} x {J})" Tl.code
+    ((I : Int), ((J : Int), ((K : Int), (X.ofFloat 0.731, ((3 : Int), (((I * K + 2 : Nat) : Int), ((1 : Int),
+      ((I : Int), ((5 : Int), (((K * (J + 3) + 1 : Nat) : Int), ((0 : Int), (((J + 3 : Nat) : Int),
+      ((1 : Int), ())))))))))))))
+    (AnyBuf.ofTensor As, (AnyBuf.ofTensor Bs, ())) [NB, (J + Tl.tn - 1) / Tl.tn, (I + Tl.tm - 1) / Tl.tm] init true
     (expect := some .i32In)
   -- the same tiles on the panels of `B` (the panels by the compiled `gemmPackB`, checked through the products)
   let P := Host.Ops.packB Tl J K (AnyBuf.ofTensor B)
@@ -125,12 +138,17 @@ def tileProductR (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk
 def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) : IO Unit := do
   for Tl in [L.big, L.small, L.narrow] do
     -- one tile exactly, multiples of the tile, extents that are no multiples (the end tiles overlap), `K = 0`
-    tileLaunches T X Tl Tl.tm Tl.tn 5
-    tileLaunches T X Tl (2 * Tl.tm) (3 * Tl.tn) 7
-    tileLaunches T X Tl (Tl.tm + 1) (Tl.tn + 1) 4
-    tileLaunches T X Tl (2 * Tl.tm + 3) (2 * Tl.tn + 5) 9
-    tileLaunches T X Tl (3 * Tl.tm - 1) (Tl.tn + Tl.tn / 2) 1
-    tileLaunches T X Tl (Tl.tm + 2) (2 * Tl.tn - 1) 0
+    tileLaunches T X Tl 1 Tl.tm Tl.tn 5
+    tileLaunches T X Tl 1 (2 * Tl.tm) (3 * Tl.tn) 7
+    tileLaunches T X Tl 1 (Tl.tm + 1) (Tl.tn + 1) 4
+    tileLaunches T X Tl 1 (2 * Tl.tm + 3) (2 * Tl.tn + 5) 9
+    tileLaunches T X Tl 1 (3 * Tl.tm - 1) (Tl.tn + Tl.tn / 2) 1
+    tileLaunches T X Tl 1 (Tl.tm + 2) (2 * Tl.tn - 1) 0
+    -- a batch: one tile per matrix, several, overlapping end tiles, `K = 0`
+    tileLaunches T X Tl 3 Tl.tm Tl.tn 5
+    tileLaunches T X Tl 2 (2 * Tl.tm + 3) (2 * Tl.tn + 5) 9
+    tileLaunches T X Tl 5 (Tl.tm + 1) (Tl.tn + 1) 3
+    tileLaunches T X Tl 4 (Tl.tm + 2) (2 * Tl.tn - 1) 0
   -- below a tile: one entry per work item
   tileProduct T X L h(1) h(3) h(5) h(4) "(3 x 4) (4 x 5)"
   tileProduct T X L h(1) h(4) h(4) h(4) "(4 x 4) (4 x 4)"
@@ -159,15 +177,25 @@ def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) : IO Unit := d
   -- groups of axes of rank 2
   tileProduct T X L h(1, 1) h(5, 5) h(7, 9) h(3) "(1, 1) x ((5, 5) x 3) (3 x (7, 9))"
   tileProduct T X L h(1) h(2, 3) h(4, 5) h(2, 2) "((2, 3) x (2, 2)) ((2, 2) x (4, 5))"
-  -- a batch
+  -- a batch: matrices without room for a tile (entry by entry), with room for one (the tiles of the whole batch);
+  -- a batch of one; non-square; overlapping end tiles; `K = 0`; batches of rank 2
   tileProduct T X L h(2) h(3) h(5) h(4) "2 x (3 x 4) (4 x 5)"
   tileProduct T X L h(3) h(17) h(9) h(11) "3 x (17 x 11) (11 x 9)"
   tileProduct T X L h(2, 2) h(2, 3) h(5) h(2, 2) "(2, 2) x ((2, 3) x (2, 2)) ((2, 2) x 5)"
+  tileProduct T X L h(1) h(8) h(48) h(5) "1 x (8 x 5) (5 x 48)"
+  tileProduct T X L h(4) h(8) h(48) h(5) "4 x (8 x 5) (5 x 48)"
+  tileProduct T X L h(3) h(13) h(50) h(7) "3 x (13 x 7) (7 x 50)"
+  tileProduct T X L h(2) h(19) h(101) h(13) "2 x (19 x 13) (13 x 101)"
+  tileProduct T X L h(5) h(6) h(16) h(1) "5 x (6 x 1) (1 x 16)"
+  tileProduct T X L h(3) h(9) h(17) h(0) "3 x (9 x 0) (0 x 17)"
+  tileProduct T X L h(2, 3) h(9) h(25) h(4) "(2, 3) x (9 x 4) (4 x 25)"
+  tileProduct T X L h(2) h(2, 5) h(3, 7) h(6) "2 x ((2, 5) x 6) (6 x (3, 7))"
   -- into a destination layout, `beta` given or not
   tileProductR T X L h(1) h(3) h(5) h(4) "(3 x 4) (4 x 5)"
   tileProductR T X L h(1) h(19) h(101) h(13) "(19 x 13) (13 x 101)"
   tileProductR T X L h(1) h(13) h(31) h(6) "(13 x 6) (6 x 31)"
   tileProductR T X L h(2) h(9) h(17) h(6) "2 x (9 x 6) (6 x 17)"
+  tileProductR T X L h(3) h(10) h(49) h(5) "3 x (10 x 5) (5 x 49)"
 
 end
 

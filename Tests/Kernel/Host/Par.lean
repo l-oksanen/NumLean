@@ -14,7 +14,8 @@ The tiles of the matrix product (`gemmTileC…`, `gemmTileCP…`, `gemmPackB…`
 (`Host/Extern/Par.lean`, `c/numlean_par.c`). What is checked here, in the test program (`run`, from the `main` of
 `Tests.lean`) and in child processes of it (`child`, the variable `NUMLEAN_TEST_PAR_CHILD`):
 
-* **bit identity across teams**, in one process: `Host.Ops.tiledC` and `tiledCP` (the panels and the tiles) with the
+* **bit identity across teams**, in one process: `Host.Ops.tiledC` (one matrix and a batch of three) and `tiledCP`
+  (the panels and the tiles) with the
   team words `1`, `2`, `7`, `cores`, `all`, `2xl3`, at `Float32` and `Float64`, `n ∈ {64, 100, 128, 288, 517, 1000}`
   (square, and `n x (n + 13) x (n - 5)`): every result has the bits of the team `1` (the calling thread alone);
 * **the regimes** of `Host.Ops.tiledAuto` (`regimes32`, `regimes64`: serial or parallel, `B` packed or not, blocks
@@ -67,15 +68,17 @@ def buf32 (n seed : Nat) : AnyBuf Float32 .real :=
 @[noinline] def hash32 {n : Nat} (x : Tensor Float32 (Fin n)) : UInt64 :=
   (List.range n).foldl (fun h i => mixHash h (x.data.getD i 0).toBits.toUInt64) 7
 
-/-- The products of one shape `I x K` by `K x J` at `Float64` with the team word `team`: by tiles reading `B`, and by
-tiles on packed panels (the panels with the same team), hashed. -/
+/-- The products of one shape `I x K` by `K x J` at `Float64` with the team word `team`: by tiles reading `B`, by
+tiles on packed panels (the panels with the same team), and a batch of three by tiles, hashed. -/
 @[noinline] def gemmCodes64 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
   match Host.gemmCodes64.pick I J with
   | some T =>
     let A := buf64 (I * K) seed
     let B := buf64 (K * J) (seed + 1)
-    mixHash (hash64 (Host.Ops.tiledC T I J K 1.25 A B team))
-      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A B team team))
+    mixHash (mixHash (hash64 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
+      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A B team team)))
+      (hash64 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf64 (3 * (I * K)) seed) (buf64 (3 * (K * J)) (seed + 1))
+        team))
   | none => 0
 
 /-- The same at `Float32`. -/
@@ -84,8 +87,10 @@ tiles on packed panels (the panels with the same team), hashed. -/
   | some T =>
     let A := buf32 (I * K) seed
     let B := buf32 (K * J) (seed + 1)
-    mixHash (hash32 (Host.Ops.tiledC T I J K 1.25 A B team))
-      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A B team team))
+    mixHash (mixHash (hash32 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
+      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A B team team)))
+      (hash32 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf32 (3 * (I * K)) seed) (buf32 (3 * (K * J)) (seed + 1))
+        team))
   | none => 0
 
 /-- **The regimes of `Host.Ops.tiledAuto`** at `Float32` (`Host.GemmCodes.parallel`, `packPar`): the codes of the
@@ -112,12 +117,12 @@ def regimes64 : List (GemmCodes Float64) :=
 @[noinline] def autoHash (f32 : Bool) (i I J K : Nat) : UInt64 :=
   if f32 then
     match Host.gemmCodes32.pick I J with
-    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.gemmCodes32) T I J K 1.25 (buf32 (I * K) 1)
+    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.gemmCodes32) T 1 I J K 1.25 (buf32 (I * K) 1)
         (buf32 (K * J) 2))
     | none => 0
   else
     match Host.gemmCodes64.pick I J with
-    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.gemmCodes64) T I J K 1.25 (buf64 (I * K) 1)
+    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.gemmCodes64) T 1 I J K 1.25 (buf64 (I * K) 1)
         (buf64 (K * J) 2))
     | none => 0
 
@@ -125,11 +130,11 @@ def regimes64 : List (GemmCodes Float64) :=
 @[noinline] def refHash (f32 : Bool) (I J K : Nat) : UInt64 :=
   if f32 then
     match Host.gemmCodes32.pick I J with
-    | some T => hash32 (Host.Ops.tiledC T I J K 1.25 (buf32 (I * K) 1) (buf32 (K * J) 2) 1)
+    | some T => hash32 (Host.Ops.tiledRowMajor T 1 I J K 1.25 (buf32 (I * K) 1) (buf32 (K * J) 2) 1)
     | none => 0
   else
     match Host.gemmCodes64.pick I J with
-    | some T => hash64 (Host.Ops.tiledC T I J K 1.25 (buf64 (I * K) 1) (buf64 (K * J) 2) 1)
+    | some T => hash64 (Host.Ops.tiledRowMajor T 1 I J K 1.25 (buf64 (I * K) 1) (buf64 (K * J) 2) 1)
     | none => 0
 
 /-- **The decisions of the regimes**: a product is parallel from the floor of the schedule on and only with more

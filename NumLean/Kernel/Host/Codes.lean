@@ -255,6 +255,29 @@ percent of the L3 cache of a domain (`l3`, or `l3Unknown`). A decision of speed 
   decide (L.packParPct < Tuning.never) &&
     decide (L.packParPct * (if L.l3 = 0 then GemmCodes.l3Unknown else L.l3) ≤ 100 * (K * J * L.bytes))
 
+/-- **The team of the tiles of a batch of `NB` products of the work `I J K` each**: the team of the schedule in the
+parallel regime (`GemmCodes.parallel`, on the work `NB I J K` of the whole batch), one thread otherwise. A decision
+of speed only. -/
+@[inline] def GemmCodes.tileTeam (L : GemmCodes R) (NB I J K : Nat) : Nat :=
+  if L.parallel (NB * (I * J * K)) then teamOf L.parFloor L.parTeam (NB * (I * J * K)) else 1
+
+/-- **Whether the product of `I J K` reads `B` from packed panels** (`Host.Ops.tiledCP`): only without a batch
+(`NB = 1`), by `packPar` in the parallel regime and from the work `packFrom` on in the serial one. A decision of
+speed only. -/
+@[inline] def GemmCodes.packs (L : GemmCodes R) (NB I J K : Nat) : Bool :=
+  NB == 1 && (if L.parallel (NB * (I * J * K)) then L.packPar K J else decide (L.packFrom ≤ I * J * K))
+
+/-- The rows of tiles per block of a packed product: `rowBlockPar` in the parallel regime, `rowBlock` in the serial
+one. -/
+@[inline] def GemmCodes.rowBlockOf (L : GemmCodes R) (NB I J K : Nat) : Nat :=
+  if L.parallel (NB * (I * J * K)) then L.rowBlockPar else L.rowBlock
+
+/-- A product that packs has no batch. -/
+theorem GemmCodes.Lemmas.packs_one (L : GemmCodes R) {NB I J K : Nat} (h : L.packs NB I J K = true) : NB = 1 := by
+  unfold GemmCodes.packs at h
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1
+
 /-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
 256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/
 def GemmCodes.pick (L : GemmCodes R) (I J : Nat) : Option (Tile R) :=
