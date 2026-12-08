@@ -199,20 +199,31 @@ entries of two layouts, in the order of the host** (two matrices stored by colum
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
-/-- `Host.Ops.gerByRows` by the launches on the operands for a matrix: **`A := alpha x yᵀ + A`**, in place, by rows
-when the stride of the columns is at most the stride of the rows, by columns otherwise. -/
+/-- `Host.Ops.gerByRowsMat` by the launches on the operands: **`A := alpha x yᵀ + A` for a matrix**, in place, by
+rows when the stride of the columns is at most the stride of the rows, by columns otherwise; on several threads
+the launch of `gerByRowsMat`. -/
+@[specialize] def gerMatDirect [Direct R] (G : GerCodes R) (L : LibCodes R) {I J an xn yn : Nat} (alpha : R)
+    (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) : R^[an] :=
+  if 1 < L.team (I * J) then gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
+  else if Layout.colStride amap ≤ Layout.rowStride amap then
+    Direct.gerRows Rt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
+      (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y I
+  else
+    Direct.gerCols Rt alpha (I : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
+      (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y J
+
+/-- `Host.Ops.gerByRows` by the launches on the operands for a matrix: **`A := alpha x yᵀ + A`**, in place
+(`gerMatDirect`), after the gather of a strided vector that `gerByRows` gathers (`gerGatherY`, `gerGatherX`). -/
 @[specialize] def gerByRowsDirect [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
   | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha =>
-    if 1 < L.team (I * J) then gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
-    else if Layout.colStride amap ≤ Layout.rowStride amap then
-      Direct.gerRows Rt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
-        (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y I
-    else
-      Direct.gerCols Rt alpha (I : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap) (Layout.leafStride ymap)
-        (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y J
+    if gerGatherY amap ymap then gerMatDirect G L alpha x xmap (gather L y ymap) (Layout.rowMajor (.leaf J)) A amap ha
+    else if gerGatherX amap xmap then
+      gerMatDirect G L alpha (gather L x xmap) (Layout.rowMajor (.leaf I)) y ymap A amap ha
+    else gerMatDirect G L alpha x xmap y ymap A amap ha
   | _, _, _, _, xmap, ymap, amap, ha => gerByRows G L alpha x xmap y ymap A amap ha
 
 end Ops

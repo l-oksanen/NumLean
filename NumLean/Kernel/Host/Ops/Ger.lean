@@ -19,7 +19,9 @@ public import NumLean.Kernel.Ops.Ger
   `gerRows` on the grid of the rows (`gerRowsMat`) when the stride of the columns is at most the stride of the
   rows, of `gerCols` on the grid of the columns (`gerColsMat`) otherwise. Its nine numbers are read from the three
   layouts (`Layout.offZ`, `Layout.leafStride`, `Layout.rowStride`, `Layout.colStride`): no list is built, nothing is
-  normalised, nothing is gathered, and when nothing else holds `A` nothing is copied;
+  normalised, and when nothing else holds `A` nothing is copied. The vector that the launch reads along the
+  consecutive entries of `A` (`y` by rows, `x` by columns) is gathered first when it is strided (`gerGatherY`,
+  `gerGatherX`: one pass over the vector), so that the launch reads it with vector loads;
 * otherwise `Host.Ops.gerGathered L` (two gathers and a launch of `gerN`).
 
 The theorems are in `Host/Ops/GerLemmas.lean`: the compiled form is `Ops.gerByRows`
@@ -70,16 +72,38 @@ stride of the columns is at most the stride of the rows, by columns otherwise. -
   if Layout.colStride amap ≤ Layout.rowStride amap then gerRowsMat G alpha x xmap y ymap A amap ha team
   else gerColsMat G alpha x xmap y ymap A amap ha team
 
+/-- **`y` is gathered first** (`gerByRows`): the launch goes by rows (`gerByRowsMat`), the columns of `A` have the
+stride `1` and `y` has not. Gathered, `y` is read with vector loads like the row of `A`; in place, every entry of
+`y` is loaded by itself. The gather is one pass over `J` entries and one launch (about 0.5 us), so only for a
+matrix of `4096` entries or more (`64 x 64`, f64: the gather wins there, and loses 3.5 times at `16 x 16`). -/
+@[inline] def gerGatherY {I J an yn : Nat} (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
+    (ymap : Layout (.leaf J) h(yn)) : Bool :=
+  decide (4096 ≤ I * J) && decide (Layout.colStride amap ≤ Layout.rowStride amap) && Layout.colStride amap == 1 &&
+    Layout.leafStride ymap != 1
+
+/-- **`x` is gathered first** (`gerByRows`): the launch goes by columns, the rows of `A` have the stride `1` and `x`
+has not (`gerGatherY` with the roles of the rows and the columns swapped). -/
+@[inline] def gerGatherX {I J an xn : Nat} (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
+    (xmap : Layout (.leaf I) h(xn)) : Bool :=
+  decide (4096 ≤ I * J) && decide (Layout.rowStride amap < Layout.colStride amap) && Layout.rowStride amap == 1 &&
+    Layout.leafStride xmap != 1
+
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
 /-- `Ops.gerByRows` with the compiled launches: **`A := alpha x yᵀ + A` through layouts of any rank**, in place. For
-a matrix one compiled launch by rows or by columns, without gathers and without a division; otherwise the
-compiled `gerGathered`. It is `Ops.gerGathered` (`Lemmas.gerByRows_eq`). -/
+a matrix one compiled launch by rows or by columns, without a division, after a gather of the vector that the
+launch reads along the consecutive entries of `A` when that vector is strided (`gerGatherY`, `gerGatherX`);
+otherwise the compiled `gerGathered`. It is `Ops.gerGathered` (`Lemmas.gerByRows_eq`). -/
 @[specialize] def gerByRows (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
-  | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha => gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
+  | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha =>
+    if gerGatherY amap ymap then
+      gerByRowsMat G alpha x xmap (gather L y ymap) (Layout.rowMajor (.leaf J)) A amap ha (L.team (I * J))
+    else if gerGatherX amap xmap then
+      gerByRowsMat G alpha (gather L x xmap) (Layout.rowMajor (.leaf I)) y ymap A amap ha (L.team (I * J))
+    else gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
   | _, _, _, _, xmap, ymap, amap, ha => gerGathered L alpha x xmap y ymap A amap ha
 
 end Ops

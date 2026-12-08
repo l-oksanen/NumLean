@@ -1686,6 +1686,39 @@ The threshold of the other layouts was 60 000 (`i j k`), measured with the gathe
 through their strides the compiled product wins from 2 000 to 4 000 (`gemmNew`) and 8 000 to 10 000 (`gemm`)
 (f64, load 7.3), and the thresholds are 8 000 and 16 000 (`Host.Tuning.thresholdsMany`).
 
+## The launch test, `ger` with strided vectors, `gemv` (branch `lane/host-fast-paths`, 2026-12-08)
+
+**The launch test** (`Host.testText`) reads an `int` parameter by projection of the tuple (`params.2.2.1`), not
+by `Env.intAt` over the signature. `gemmNew` contig f64, one thread, load 3: `n = 16` 2.9 → 3.6 GFLOP/s (about
+0.5 us less per call), `32` +6 to 9 %, `64` +2 to 4 %. The test of `gemmTileC` (13 parameters) is now 443 ns. Of
+the cost of `gemmNewByTiles` over `tiledAuto` (490 to 540 ns at `n = 16, 32`), `Host.Ops.matSource` is about 200
+ns per operand (`Layout.plain` 43 of it); the rest is not attributed.
+
+**`ger` with strided vectors**: the vector that the launch reads along the consecutive entries of `A` (`y` by
+rows, `x` by columns) is gathered first when strided, from `4096` entries of `A` (`Host.Ops.gerGatherY`,
+`gerGatherX`). f64, one thread on core 3, load 4.6, two back-to-back runs, GFLOP/s, before → after (contig after
+in the same run):
+
+| n | strided, run 1 | strided, run 2 | contig after |
+|---|---|---|---|
+| 16 | 1.25 → 1.15 | 1.06 → 1.21 | 1.95 / 1.95 |
+| 32 | 2.48 → 2.34 | 2.11 → 2.35 | 5.1 / 4.9 |
+| 64 | 3.05 → 3.23 | 2.62 → 3.38 | 7.7 / 7.7 |
+| 256 | 3.11 → 5.27 | 2.52 → 4.29 | 7.6 / 7.5 |
+| 1024 | 3.02 → 3.40 | 2.56 → 3.38 | 4.5 / 3.8 |
+| 2048 | 2.40 → 3.48 | 2.24 → 3.50 | 3.7 / 3.8 |
+
+Strided against contiguous: 0.42 to 0.44 at `n = 64` (the gather is a launch, about 0.5 us, against 0.9 us of
+work), 0.57 to 0.70 at 256, 0.75 to 0.94 from 1024. Without the floor of `4096` entries a `16 x 16` update was 3.5
+times slower.
+
+**`gemv`** (findings, nothing changed): at `n ≤ 64` every layout runs the generic loop, because the threshold is
+`10 000` entries (`rows * cols`; break-even 4 000 to 4 700 contiguous): the compiled launch costs a fixed 0.25 to
+0.7 us, the work of `64 x 64` is about 1 us. `gemvCol 32` (a matrix stored by columns) keeps the 16 lanes per row
+of `gemvMatChunk` so that it has the same bits (the meaning of `Ops.gemv` is that order): `16 x 32` accumulators,
+more than the vector registers hold, so they live in the L1 (inferred from the kernel, not profiled). A smaller
+block of rows (8: `16 x 8` accumulators, 16 vector registers at f64) is the cheap experiment; not run.
+
 ## The integers of the tiles of the matrix product (moved from `Kernel/Host/Ops/Gemm.lean`, 2026-12-01)
 
 A launch runs the C with 64-bit integers also when the integers of the launch fit 32 bits (`Host.Compiled.runAt`,

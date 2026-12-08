@@ -109,7 +109,7 @@ def gerOne (T : Tally) (X : PrecOps R) (G : Host.GerCodes R) (L : Host.LibCodes 
 
 /-- `gerByRows` at one precision. -/
 def gerAll (T : Tally) (X : PrecOps R) (G : Host.GerCodes R) (L : Host.LibCodes R) : IO Unit := do
-  for (I, J) in [(1, 1), (1, 7), (7, 1), (0, 3), (3, 0), (2, 3), (4, 5), (3, 8), (5, 13), (9, 16), (6, 37), (11, 67)] do
+  for (I, J) in [(1, 1), (1, 7), (7, 1), (0, 3), (3, 0), (2, 3), (4, 5), (3, 8), (5, 13), (9, 16), (6, 37), (11, 67), (64, 65), (67, 70)] do
     let xrow : Layout h(I) h(I) := Layout.rowMajor h(I)
     let yrow : Layout h(J) h(J) := Layout.rowMajor h(J)
     -- the vectors with strides, inside longer tensors

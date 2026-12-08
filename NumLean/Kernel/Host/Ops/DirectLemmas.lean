@@ -175,36 +175,48 @@ theorem dotByChunksDirect_eq [Direct R] (C : ChunkCodes R) {n m : Nat} (xs : R^[
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
+/-- `gerMatDirect` is the compiled `gerByRowsMat`. -/
+theorem gerMatDirect_eq [Direct R] (G : GerCodes R) (L : LibCodes R) {I J an xn yn : Nat} (alpha : R)
+    (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf J) h(yn)) (A : R^[an])
+    (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
+    gerMatDirect G L alpha x xmap y ymap A amap ha = gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J)) := by
+  unfold gerMatDirect
+  split
+  · rfl
+  refine Eq.trans ?_ ((Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha (team := 1)).trans
+    (Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha).symm)
+  unfold gerByRowsMat
+  by_cases hcs : Layout.colStride amap ≤ Layout.rowStride amap
+  · simp only [hcs, ↓reduceIte]
+    unfold gerRowsMat StoreKernel.runInPlaceHost
+    refine (Direct.gerRows_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
+    exact Code.Lemmas.runInPlace_eq G.rows _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
+      [_] .here _ _
+  · simp only [hcs, ↓reduceIte]
+    unfold gerColsMat StoreKernel.runInPlaceHost
+    refine (Direct.gerCols_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
+    exact Code.Lemmas.runInPlace_eq G.cols _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
+      [_] .here _ _
+
 /-- `gerByRowsDirect` is the compiled `gerByRows`, so `Ops.gerByRows`. -/
 theorem gerByRowsDirect_eq [Direct R] (G : GerCodes R) (L : LibCodes R) {an xn yn : Nat} (alpha : R) (x : R^[xn])
     (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn)) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :
     gerByRowsDirect G L alpha x xmap y ymap A amap ha = KernelLang.Ops.gerByRows alpha x xmap y ymap A amap ha := by
-  refine Eq.trans ?_ (Lemmas.gerByRows_eq G L alpha x xmap y ymap A amap ha)
   unfold gerByRowsDirect
   split
   · next I J xmap ymap amap ha =>
-    show _ = gerByRowsMat G alpha x xmap y ymap A amap ha (L.team (I * J))
+    rw [KernelLang.Ops.Lemmas.gerByRows_eq]
     split
-    · rfl
-    refine Eq.trans ?_ ((Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha (team := 1)).trans
-      (Lemmas.gerByRowsMat_eq G alpha x xmap y ymap A amap ha).symm)
-    unfold gerByRowsMat
-    by_cases hcs : Layout.colStride amap ≤ Layout.rowStride amap
-    · simp only [hcs, ↓reduceIte]
-      unfold gerRowsMat StoreKernel.runInPlaceHost
-      refine (Direct.gerRows_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Code.Lemmas.runInPlace_eq G.rows _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
-        [_] .here _ _
-    · simp only [hcs, ↓reduceIte]
-      unfold gerColsMat StoreKernel.runInPlaceHost
-      refine (Direct.gerCols_eq _ _ _ _ _ _ _ _ _ _ _ _ _).trans (Eq.symm ?_)
-      exact Code.Lemmas.runInPlace_eq G.cols _ (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())))
-        [_] .here _ _
-  · next h =>
-    unfold gerByRows
-    split
-    · exact (h _ _ _ _ _ _ rfl HEq.rfl rfl HEq.rfl HEq.rfl HEq.rfl HEq.rfl HEq.rfl).elim
-    · rfl
+    · exact (gerMatDirect_eq G L alpha x xmap _ _ A amap ha).trans
+        ((Lemmas.gerByRowsMat_gathered G alpha x xmap _ _ A amap ha).trans
+          (Lemmas.gerGathered_gather_y L alpha x xmap y ymap A amap ha))
+    · split
+      · exact (gerMatDirect_eq G L alpha _ _ y ymap A amap ha).trans
+          ((Lemmas.gerByRowsMat_gathered G alpha _ _ y ymap A amap ha).trans
+            (Lemmas.gerGathered_gather_x L alpha x xmap y ymap A amap ha))
+      · exact (gerMatDirect_eq G L alpha x xmap y ymap A amap ha).trans
+          (Lemmas.gerByRowsMat_gathered G alpha x xmap y ymap A amap ha)
+  · exact Lemmas.gerByRows_eq G L alpha x _ y _ A _ _
 
 end NumLean.KernelLang.Host.Ops.Lemmas
