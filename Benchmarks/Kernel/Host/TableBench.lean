@@ -30,7 +30,8 @@ and `Float64` on `Buffer Float64`, by three implementations:
 
 **Sizes.** Vectors (`sum`, `dot`, `axpy`, `axpySelf`, `scal`, `mul`): `n = 1, 4, 16, 64, 256, 1000, 10^4, 10^5,
 10^6, 10^7` entries. Matrices `n x n` (`gemv`, `gemvNew`, `ger`, `gemm`, `gemmNew`): `n = 4, 16, 64, 288, 1000,
-2000`.
+2000`. A batch of `8` matrices `n x n` (`gemm`, `gemmNew`): `n = 4, 16, 32, 64, 128, 256, 512`. `sizes=…` gives
+the sizes of the matrices in the place of these lists.
 
 **Time budget.** A row is skipped (the line has `-` for its time, and a line `# skipped op layout prec n impl:
 reason` follows) when the previous size of its series (operation, precision, layout, implementation) predicts, by
@@ -45,11 +46,14 @@ its time per unit of work (entries; `n ^ 2`; the multiply-adds `n ^ 3`), a call 
 | `contig` | `Layout.rowMajor h(n)`: the `n` entries of a tensor of `n` | `Layout.rowMajor h(n, n)`; the vectors as on the left |
 | `strided` | `stride2 n`: every second entry of a tensor of `2 * n`, for every operand | `subMatrix n`: the first `n` columns of an `n x 2n` row-major matrix (row stride `2 * n`), for every matrix operand; the vectors by `stride2 n` |
 | `colmajor` | `Layout.colMajor (colShape n)`: the 2-axis shape `h(n / 4, 4)` (`h(n, 1)` for `n < 4`) read column-major, for every operand | `Layout.colMajor h(n, n)` for every matrix operand; the vectors contiguous |
+| `batch` | | `batchRows 8 n`: `8` row-major matrices one after the other, for every operand of `gemm` and `gemmNew` (no other operation); a row is one call for the whole batch |
+| `batchcol` | | `batchCols 8 n`: `8` matrices one after the other, each stored column-major (a batch of transposes), for every operand of `gemm` and `gemmNew` |
 
 `axpySelf` adds a slice of a tensor to a disjoint slice of the same tensor: the first half to the second half of
 a tensor of `2 * n` (`contig`), every second entry of the first half to every second entry of the second half of
 a tensor of `4 * n` (`strided`), the column-major layout in the first half to the same in the second half
-(`colmajor`). `gemm` and `gemmNew` have no batch (the rank-0 batch, `FinHTupleMap.unitBatch`).
+(`colmajor`). `gemm` and `gemmNew` have no batch in these three layouts (the rank-0 batch,
+`FinHTupleMap.unitBatch`), and a batch of `8` in `batch` and `batchcol`.
 
 **How.** A measurement is the time of a loop of calls divided by their number. The number is found by doubling
 until a loop takes 2 ms, then set so that a loop takes about 25 ms. A row is the best of `REPS` measurements
@@ -62,7 +66,8 @@ nanoseconds per call or `-`); on stderr a checksum per measurement. The results 
 differ in bits (the kernels fuse and reorder), so nothing is compared here.
 
 **Arguments.** `REPS` (a number), then filters `op=…`, `prec=…`, `layout=…`, `impl=…` (comma-separated lists of
-the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`), `maxcall=MS`, `deadline=S` (the time budget).
+the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`), `sizes=N,N,…` (the sizes `n` of the matrices,
+in the place of the list of the layout), `maxcall=MS`, `deadline=S` (the time budget).
 -/
 
 @[expose] public section
@@ -80,8 +85,10 @@ structure Config where
   ops : List String := []
   /-- The precisions to run (`f32`, `f64`); empty: all. -/
   precs : List String := []
-  /-- The layouts to run (`contig`, `strided`, `colmajor`); empty: all. -/
+  /-- The layouts to run (`contig`, `strided`, `colmajor`, `batch`, `batchcol`); empty: all. -/
   layouts : List String := []
+  /-- The sizes `n` of the matrices (`sizes=…`); empty: the list of the layout (`matSizes`, `batchSizes`). -/
+  sizes : List Nat := []
   /-- The implementations to run (`generic`, `compiled`, `auto`); empty: all. -/
   impls : List String := []
   /-- The smallest `n` to run. -/
@@ -105,7 +112,7 @@ implementation. -/
 structure Ctx where
   /-- The configuration. -/
   cfg : Config
-  /-- The layout: `contig`, `strided` or `colmajor`. -/
+  /-- The layout: `contig`, `strided`, `colmajor`, `batch` or `batchcol`. -/
   lay : String
   /-- The precision: `f32` or `f64`. -/
   prec : String
@@ -245,6 +252,33 @@ rank-0 batch. A row is skipped when the time budget cuts it (`measure`). -/
     discard <| measure c "gemmNew" n0 (0 : Float)
       (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
 
+/-- **The matrix products of a batch of `batchCount` matrices `n x n`** at one size: every operand, and the
+destination of `gemm`, through the layout `pmap` in a tensor of `AN` entries. A row is one call (the whole batch). -/
+@[inline] def batchOps (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 n : Nat) {AN : Nat}
+    (pmap : Layout (h(batchCount).prod (h(n).prod h(n))) h(AN)) (hpmap : pmap.Injective) : IO Unit := do
+  let a : R := ofFloat 0.001
+  let half : R := ofFloat 0.5
+  if c.op "gemm" then
+    let A : R^[AN] := mk ofFloat AN 3
+    let B : R^[AN] := mk ofFloat AN 4
+    discard <| measure c "gemm" n0 (mk ofFloat AN 6)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (first toFloat)
+  if c.op "gemmNew" then
+    let A : R^[AN] := mk ofFloat AN 3
+    let B : R^[AN] := mk ofFloat AN 4
+    discard <| measure c "gemmNew" n0 (0 : Float)
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
+
+/-- The matrix products of a batch of row-major matrices `n x n`. -/
+@[specialize] def batchContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
+  let n := n0 + (← IO.rand 0 0)
+  batchOps c ofFloat toFloat n0 n (batchRows batchCount n) (batchRows_injective batchCount n)
+
+/-- The matrix products of a batch of matrices `n x n` that are each stored column-major. -/
+@[specialize] def batchCol (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
+  let n := n0 + (← IO.rand 0 0)
+  batchOps c ofFloat toFloat n0 n (batchCols batchCount n) (batchCols_injective batchCount n)
+
 /-- The operations on matrices `n x n` through the row-major layouts. -/
 @[specialize] def matContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
   let n := n0 + (← IO.rand 0 0)
@@ -274,6 +308,8 @@ entry of the vectors. -/
   | "contig", true => matContig c ofFloat toFloat n
   | "strided", true => matStrided c ofFloat toFloat n
   | "colmajor", true => matCol c ofFloat toFloat n
+  | "batch", true => batchContig c ofFloat toFloat n
+  | "batchcol", true => batchCol c ofFloat toFloat n
   | _, _ => pure ()
 
 end
@@ -309,6 +345,12 @@ def vecSizes : List Nat := [1, 4, 16, 64, 256, 1000, 10000, 100000, 1000000, 100
 /-- The sizes `n` of the matrices `n x n`. -/
 def matSizes : List Nat := [4, 16, 64, 288, 1000, 2000]
 
+/-- The names of the operations on a batch of matrices. -/
+def batchNames : List String := ["gemm", "gemmNew"]
+
+/-- The sizes `n` of the matrices `n x n` of a batch. -/
+def batchSizes : List Nat := [4, 16, 32, 64, 128, 256, 512]
+
 /-- Reads the arguments `REPS` and `key=value` into a configuration. -/
 def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Config := do
   let mut cfg : Config := { est, start := ← IO.monoNanosNow }
@@ -324,6 +366,7 @@ def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Conf
     | ["impl", v] => cfg := { cfg with impls := v.splitOn "," }
     | ["maxn", v] => cfg := { cfg with maxN := v.toNat?.getD cfg.maxN }
     | ["minn", v] => cfg := { cfg with minN := v.toNat?.getD cfg.minN }
+    | ["sizes", v] => cfg := { cfg with sizes := (v.splitOn ",").filterMap String.toNat? }
     | ["maxcall", v] => cfg := { cfg with maxCall := (v.toNat?.getD 20000).toFloat * 1e6 }
     | ["deadline", v] => cfg := { cfg with deadline := (v.toNat?.getD 0) * 1000000000 }
     | _ => throw <| IO.userError s!"TableBench: unknown argument {arg}"
@@ -333,7 +376,7 @@ end NumLean.Benchmarks.Host.Table
 
 open NumLean.Benchmarks.Host.Table in
 /-- The program of the performance table: `[REPS] [op=…] [prec=…] [layout=…] [impl=…] [maxn=N] [minn=N]
-[maxcall=MS] [deadline=S]`. -/
+[sizes=N,…] [maxcall=MS] [deadline=S]`. -/
 def main (args : List String) : IO Unit := do
   let cfg ← parse args (← IO.mkRef [])
   for lay in ["contig", "strided", "colmajor"] do
@@ -342,5 +385,10 @@ def main (args : List String) : IO Unit := do
         for n in vecSizes do
           if cfg.minN ≤ n ∧ n ≤ cfg.maxN then stepAll cfg lay false n
       if matNames.any (sel cfg.ops) then
-        for n in matSizes do
+        for n in (if cfg.sizes.isEmpty then matSizes else cfg.sizes) do
+          if cfg.minN ≤ n ∧ n ≤ cfg.maxN then stepAll cfg lay true n
+  for lay in ["batch", "batchcol"] do
+    if sel cfg.layouts lay then
+      if batchNames.any (sel cfg.ops) then
+        for n in (if cfg.sizes.isEmpty then batchSizes else cfg.sizes) do
           if cfg.minN ≤ n ∧ n ≤ cfg.maxN then stepAll cfg lay true n

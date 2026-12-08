@@ -24,13 +24,15 @@ VEC = ["sum", "dot", "axpy", "axpySelf", "scal", "mul"]
 MAT2 = ["gemv", "gemvNew", "ger"]
 MAT3 = ["gemm", "gemmNew"]
 OPS = VEC + MAT2 + MAT3
-LAYOUTS = ["contig", "strided", "colmajor"]
+LAYOUTS = ["contig", "strided", "colmajor", "batch", "batchcol"]
 PRECS = ["f32", "f64"]
 IMPLS = ["generic", "compiled", "auto", "openblas"]
 LAYOUT_TITLE = {
     "contig": "contiguous row-major",
     "strided": "strided (every second entry of the vectors; an `n x n` sub-matrix of an `n x 2n` matrix)",
     "colmajor": "column-major (vectors: the shape `(n/4, 4)` read column-major; matrices: the storage of the transpose)",
+    "batch": "a batch of 8 row-major matrices (the matrix products; a row is one call for the whole batch)",
+    "batchcol": "a batch of 8 matrices, each stored column-major (the matrix products; a row is one call for the whole batch)",
 }
 
 

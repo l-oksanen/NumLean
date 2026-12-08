@@ -30,6 +30,13 @@ contiguous layouts are `Layout.rowMajor` and `Layout.contiguous1D`; here are the
 * `halfLo L`, `halfHi L : Layout shape h(2 * N)`: a layout `L : Layout shape h(N)` in the first and in the second
   half of a tensor of `2 * N` entries (the two slices of `tensorAxpySelf` for a column-major layout);
 * matrices use `Layout.colMajor h(n, n)` (`(i, j) ↦ i + n * j`: the storage of the transpose).
+
+**A batch of matrices** (the matrix products only).
+
+* `batchCount`: the number of matrices of a batch, `8`;
+* `batchRows nb n`: `nb` row-major matrices `n x n` one after the other (`(b, i, j) ↦ b * n^2 + i * n + j`);
+* `batchCols nb n`: `nb` matrices `n x n` one after the other, each stored column-major
+  (`(b, i, j) ↦ b * n^2 + i + n * j`: a batch of transposes).
 -/
 
 @[expose] public section
@@ -119,5 +126,28 @@ theorem subMatrix_injective (n : Nat) : (subMatrix n).Injective :=
 /-- The column-major layout of a shape is injective. -/
 theorem colMajor_injective {r : Rank} (shape : Shape r) : (Layout.colMajor shape).Injective :=
   (FinHTupleMap.Lemmas.bijective_colMajorMap shape).1
+
+/-- The number of matrices of the batch layouts. -/
+def batchCount : Nat := 8
+
+/-- A batch of `nb` row-major matrices `n x n`, one after the other: `(b, i, j) ↦ b * n^2 + i * n + j`. -/
+def batchRows (nb n : Nat) : Layout (h(nb).prod (h(n).prod h(n))) h((h(nb).prod (h(n).prod h(n))).numel) :=
+  Layout.rowMajor (h(nb).prod (h(n).prod h(n)))
+
+/-- `batchRows nb n` is injective. -/
+theorem batchRows_injective (nb n : Nat) : (batchRows nb n).Injective :=
+  FinHTupleMap.Lemmas.injective_rowMajorMap _
+
+/-- A batch of `nb` matrices `n x n`, one after the other, each stored column-major:
+`(b, i, j) ↦ b * n^2 + i + n * j`. -/
+def batchCols (nb n : Nat) :
+    Layout (h(nb).prod (h(n).prod h(n))) h((h(nb).prod h((h(n).prod h(n)).numel)).numel) :=
+  (FinHTupleMap.rowMajorMap (h(nb).prod h((h(n).prod h(n)).numel))).comp
+    ((FinHTupleMap.id h(nb)).pair (Layout.colMajor (h(n).prod h(n))))
+
+/-- `batchCols nb n` is injective. -/
+theorem batchCols_injective (nb n : Nat) : (batchCols nb n).Injective :=
+  FinHTupleMap.Lemmas.injective_comp _ _ (FinHTupleMap.Lemmas.injective_rowMajorMap _)
+    (FinHTupleMap.Lemmas.injective_of_pair (FinHTupleMap.Lemmas.injective_id _) (colMajor_injective _))
 
 end NumLean.Benchmarks.Host.Table

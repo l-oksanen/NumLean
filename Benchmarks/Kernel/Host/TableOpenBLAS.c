@@ -6,7 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
    the performance table of the host tensor algebra (`docs/performance/host.md`).
 
      cc -O2 Benchmarks/Kernel/Host/TableOpenBLAS.c -lopenblas -o .lake/build/host-tests/tableOpenBLAS
-     OPENBLAS_NUM_THREADS=1 .lake/build/host-tests/tableOpenBLAS [REPS] [op=...] [prec=...] [layout=...] [maxn=N] [minn=N]
+     OPENBLAS_NUM_THREADS=1 .lake/build/host-tests/tableOpenBLAS [REPS] [op=...] [prec=...] [layout=...] [maxn=N] [minn=N] [sizes=N,...]
 
    (`Benchmarks/Kernel/Host/table.sh` does both.) The output has the format of the Lean program: on stdout one line per
    measurement, `op layout prec n openblas ns` (`ns`: nanoseconds per call, or `-` where BLAS has no such
@@ -39,6 +39,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
                Vector operations: Lean reads a 2-axis shape (n/4, 4) column-major, which covers the n entries of
                the array in another order; to BLAS this is the contiguous vector, so the measurement is the one
                of `contig` (inc = 1).
+     batch     `gemm`, `gemmNew` only: 8 matrices n x n one after the other, row-major; a call is 8 calls of gemm
+     batchcol  the same with every matrix stored column-major: `gemm` is CblasColMajor, `gemmNew` reads A and B
+               with Trans and writes C row-major, as in `colmajor`
 
    The data is the data of the Lean program. OpenBLAS adds in its own order, so nothing is compared. */
 #ifndef T
@@ -55,6 +58,8 @@ extern void openblas_set_num_threads(int);
 
 static int reps = 5;
 static long minn = 0, maxn = 1000000000;
+static const char* sizes = "";
+#define BATCH 8
 static const char *ops = "", *precs = "", *layouts = "";
 
 static double now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e9 + t.tv_nsec; }
@@ -140,6 +145,7 @@ int main(int argc, char** argv) {
         else if (!strncmp(a, "impl=", 5)) { if (!sel(a + 5, "openblas")) return 0; }
         else if (!strncmp(a, "maxn=", 5)) maxn = atol(a + 5);
         else if (!strncmp(a, "minn=", 5)) minn = atol(a + 5);
+        else if (!strncmp(a, "sizes=", 6)) sizes = a + 6;
         else if (a[0] >= '0' && a[0] <= '9') reps = atoi(a);
         else { fprintf(stderr, "TableOpenBLAS: unknown argument %s\n", a); return 1; }
     }
@@ -147,7 +153,20 @@ int main(int argc, char** argv) {
     fprintf(stderr, "# %s, %d thread(s)\n", openblas_get_config(), openblas_get_num_threads());
     static const char* lays[] = {"contig", "strided", "colmajor"};
     static const long vs[] = {1, 4, 16, 64, 256, 1000, 10000, 100000, 1000000, 10000000};
-    static const long ms[] = {4, 16, 64, 288, 1000, 2000};
+    static long ms[64] = {4, 16, 64, 288, 1000, 2000};
+    static long bs[64] = {4, 16, 32, 64, 128, 256, 512};
+    int nms = 6, nbs = 7;
+    if (*sizes) {
+        /* the sizes of the matrices from the command line, for the matrices and for the batches */
+        nms = 0;
+        for (const char* p = sizes; *p && nms < 64; ) {
+            ms[nms] = bs[nms] = atol(p); nms++;
+            const char* e = strchr(p, ',');
+            if (!e) break;
+            p = e + 1;
+        }
+        nbs = nms;
+    }
     int anyVec = sel(ops, "sum") || sel(ops, "dot") || sel(ops, "axpy") || sel(ops, "axpySelf") || sel(ops, "scal") || sel(ops, "mul");
     int anyMat = sel(ops, "gemv") || sel(ops, "gemvNew") || sel(ops, "ger") || sel(ops, "gemm") || sel(ops, "gemmNew");
     for (int l = 0; l < 3; l++) {
@@ -157,10 +176,19 @@ int main(int argc, char** argv) {
             if (sel(precs, "f32")) s_vec(lays[l], l, vs[i]);
             if (sel(precs, "f64")) d_vec(lays[l], l, vs[i]);
         }
-        if (anyMat) for (int i = 0; i < 6; i++) {
+        if (anyMat) for (int i = 0; i < nms; i++) {
             if (ms[i] < minn || ms[i] > maxn) continue;
             if (sel(precs, "f32")) s_mat(lays[l], l, ms[i]);
             if (sel(precs, "f64")) d_mat(lays[l], l, ms[i]);
+        }
+    }
+    static const char* blays[] = {"batch", "batchcol"};
+    for (int l = 0; l < 2; l++) {
+        if (!sel(layouts, blays[l])) continue;
+        if (sel(ops, "gemm") || sel(ops, "gemmNew")) for (int i = 0; i < nbs; i++) {
+            if (bs[i] < minn || bs[i] > maxn) continue;
+            if (sel(precs, "f32")) s_batch(blays[l], l, bs[i]);
+            if (sel(precs, "f64")) d_batch(blays[l], l, bs[i]);
         }
     }
     return 0;
@@ -240,6 +268,35 @@ static void FN(mat)(const char* lay, int l, long n) {
     if (sel(ops, "gemmNew")) {
         c.A = FN(mk)(AN, 3); c.B = FN(mk)(AN, 4); c.C = FN(mk)(n * n, 0); c.sink = 0;
         measure("gemmNew", lay, P, n, FN(gemmNew), &c); free(c.A); free(c.B); free(c.C);
+    }
+}
+
+/* the matrix products of a batch of BATCH matrices `n x n`: `l = 0` row-major, `l = 1` each column-major */
+static void FN(gemmB)(Call* c) {
+    long nn = c->n * c->n;
+    for (long b = 0; b < BATCH; b++)
+        BL(gemm)(c->order, CblasNoTrans, CblasNoTrans, c->n, c->n, c->n, (T)0.001, (T*)c->A + b * nn, c->n,
+                 (T*)c->B + b * nn, c->n, (T)0.5, (T*)c->C + b * nn, c->n);
+    c->sink = ((T*)c->C)[0];
+}
+static void FN(gemmNewB)(Call* c) {
+    long nn = c->n * c->n;
+    enum CBLAS_TRANSPOSE t = c->order == CblasColMajor ? CblasTrans : CblasNoTrans;
+    for (long b = 0; b < BATCH; b++)
+        BL(gemm)(CblasRowMajor, t, t, c->n, c->n, c->n, (T)0.001, (T*)c->A + b * nn, c->n, (T*)c->B + b * nn, c->n,
+                 (T)0.0, (T*)c->C + b * nn, c->n);
+    c->sink += ((T*)c->C)[0];
+}
+static void FN(batch)(const char* lay, int l, long n) {
+    long AN = BATCH * n * n;
+    Call c = {.n = n, .inc = 1, .lda = n, .order = l == 1 ? CblasColMajor : CblasRowMajor, .sink = 0};
+    if (sel(ops, "gemm")) {
+        c.A = FN(mk)(AN, 3); c.B = FN(mk)(AN, 4); c.C = FN(mk)(AN, 6);
+        measure("gemm", lay, P, n, FN(gemmB), &c); free(c.A); free(c.B); free(c.C);
+    }
+    if (sel(ops, "gemmNew")) {
+        c.A = FN(mk)(AN, 3); c.B = FN(mk)(AN, 4); c.C = FN(mk)(AN, 0); c.sink = 0;
+        measure("gemmNew", lay, P, n, FN(gemmNewB), &c); free(c.A); free(c.B); free(c.C);
     }
 }
 

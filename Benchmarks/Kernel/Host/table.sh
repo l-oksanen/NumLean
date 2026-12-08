@@ -5,13 +5,14 @@
 # program (`TableOpenBLAS.c`), runs both pinned to one core, and writes the markdown tables into the generated
 # section of `docs/performance/host.md` (`table.py`).
 #
-# Usage: Benchmarks/Kernel/Host/table.sh [--fresh] [--no-run] [REPS] [op=...] [prec=...] [layout=...] [impl=...] [maxn=N] [minn=N]
+# Usage: Benchmarks/Kernel/Host/table.sh [--fresh] [--no-run] [REPS] [op=...] [prec=...] [layout=...] [impl=...] [maxn=N] [minn=N] [sizes=N,...]
 #   REPS      the measurements per row, the best is kept (default 5)
 #   op=...    comma-separated operations: sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew
 #   prec=...  f32, f64
-#   layout=.. contig, strided, colmajor
+#   layout=.. contig, strided, colmajor, batch, batchcol (the last two: a batch of 8 matrices, gemm and gemmNew)
 #   impl=...  generic, compiled, auto, openblas
 #   maxn=N, minn=N   bounds on n
+#   sizes=N,...      the sizes n of the matrices, in the place of the list of the layout
 #   --fresh   forget the lines of earlier runs (without it a run adds to them, and the last line of a measurement
 #             wins: the table can be made or redone in pieces)
 #   --no-run  only write the tables again from the lines
