@@ -201,6 +201,15 @@ theorem read_rowMajorBuf (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout 
     exact Layout.Lemmas.pos_plain xmap h ⟨e, he⟩
   · rw [Ops.Lemmas.gather_eq]
 
+omit [KernelOps R] in
+/-- `matSource` of a row-major operand from position `0`: the tensor and its row-major numbers. -/
+theorem matSource_plain (L : LibCodes R) {pb px py : Rank} {gb : Shape pb} {gx : Shape px} {gy : Shape py}
+    {n : Nat} (xs : R^[n]) (l : Layout (.prod gb (.prod gx gy)) h(n)) (keep : Nat × Nat × Nat → Bool)
+    (h : Layout.plain l = true) :
+    matSource L xs l keep = (AnyBuf.ofTensor xs, 0, ((gx.numel * gy.numel : Nat) : Int), (gy.numel : Int), 1) := by
+  unfold matSource
+  rw [ite_eq_left h]
+
 /-- **The operand as the tiles read it is the operand**: inside the shape, the buffer of `matSource` read at
 `o + b sb + x sx + y sy` is the row-major buffer of the operand read at its row-major position `b (X Y) + x Y + y`
 (`X`, `Y` the entries of the groups of the rows and the columns). -/
@@ -447,9 +456,24 @@ theorem Lemmas.gemmNewByTiles_eq (L : GemmCodes R) {an bn : Nat} (alpha : R) (A 
   split
   · rename_i T hT
     obtain ⟨hI, hJ⟩ := GemmCodes.Lemmas.pick_fits L _ _ T hT
-    refine Lemmas.batch_eq_gemmNew L.lib alpha A amap B bmap _ fun b i j => ?_
     let ka : Nat × Nat × Nat → Bool := fun s => s.2.2 == 1 || decide (is.numel * ks.numel * L.bytes < L.copyAFrom)
     let kb : Nat × Nat × Nat → Bool := fun _ => true
+    cases hp : (Layout.plain amap && Layout.plain bmap)
+    swap
+    · simp only [↓reduceIte]
+      simp only [Bool.and_eq_true] at hp
+      refine Lemmas.batch_eq_gemmNew L.lib alpha A amap B bmap _ fun b i j => ?_
+      refine (Ops.Lemmas.getElem_tiledAuto L T _ _ _ _ hI hJ alpha _ _ _ _ _ _ _ _ _ _ b i j).trans ?_
+      congr 1
+      refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨?_, ?_⟩
+      · have h := Ops.Lemmas.read_matSource L.lib A amap ka b.val i.val k b.isLt i.isLt hk
+        rw [Ops.Lemmas.matSource_plain L.lib A amap ka hp.1] at h
+        exact h
+      · have h := Ops.Lemmas.read_matSource L.lib B bmap kb b.val k j.val b.isLt hk j.isLt
+        rw [Ops.Lemmas.matSource_plain L.lib B bmap kb hp.2] at h
+        exact h
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine Lemmas.batch_eq_gemmNew L.lib alpha A amap B bmap _ fun b i j => ?_
     refine (Ops.Lemmas.getElem_tiledAuto L T _ _ _ _ hI hJ alpha (Ops.matSource L.lib A amap ka).1
       (Ops.matSource L.lib A amap ka).2.1 (Ops.matSource L.lib A amap ka).2.2.1
       (Ops.matSource L.lib A amap ka).2.2.2.1 (Ops.matSource L.lib A amap ka).2.2.2.2

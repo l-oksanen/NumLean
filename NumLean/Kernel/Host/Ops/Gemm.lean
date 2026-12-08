@@ -226,6 +226,13 @@ def gemmNewByTiles (L : GemmCodes R) {an bn : Nat} (alpha : R) (A : R^[an])
     R^[(bs.prod (is.prod js)).numel] :=
   match L.pick is.numel js.numel with
   | some T =>
+    -- both operands row-major from position `0`: their numbers directly, without `matSource` (its tuples cost
+    -- about 150 ns per operand, measurable at `n ≤ 64`)
+    if Layout.plain amap && Layout.plain bmap then
+      Ops.tiledAuto L T bs.numel is.numel js.numel ks.numel alpha (AnyBuf.ofTensor A) 0
+        ((is.numel * ks.numel : Nat) : Int) (ks.numel : Int) 1 (AnyBuf.ofTensor B) 0
+        ((ks.numel * js.numel : Nat) : Int) (js.numel : Int) 1
+    else
     let a := Ops.matSource L.lib A amap fun s => s.2.2 == 1 || decide (is.numel * ks.numel * L.bytes < L.copyAFrom)
     let b := Ops.matSource L.lib B bmap fun _ => true
     Ops.tiledAuto L T bs.numel is.numel js.numel ks.numel alpha a.1 a.2.1 a.2.2.1 a.2.2.2.1 a.2.2.2.2
