@@ -10,11 +10,15 @@ public import NumLean.Kernel.Lib.Gemm.TileCPLemmas
 /-!
 # The matrix product on packed panels of `B`: the launches
 
-* `Gemm.packB tn J K B`: the panels of `B`, one launch of `gemmPackB` (`Lib/Gemm/TileCP.lean`);
-* `Gemm.tiledCP tm tn I J K alpha A B`: the panels, then one launch of `gemmTileCP`. Its entries are those of
-  `Gemm.tiledC` (`Lib/Gemm/Entry.lean`), bit for bit: `Gemm.Lemmas.getElem_tiledCP` (`Lib/Gemm/PackedLemmas.lean`).
+* `Gemm.packB tn NB J K bo bb br bc B`: the panels of a batch of `NB` matrices `B`, the entry `(k, j)` of the matrix
+  `b` at `bo + b bb + k br + j bc`, one launch of `gemmPackB` (`Lib/Gemm/TileCP.lean`); read where the tiles read
+  them, they are the entries of `B` (`Gemm.Lemmas.read_packB`);
+* `Gemm.tiledCP tm tn I J K alpha A bo br bc B`: the panels of one matrix, then one launch of `gemmTileCP`. Its
+  entries are those of `Gemm.tiledC` (`Lib/Gemm/Entry.lean`), bit for bit: `Gemm.Lemmas.getElem_tiledCP`
+  (`Lib/Gemm/PackedLemmas.lean`).
 
-Both are the host's, for large products (`Host.Ops.tiledCP`, `Kernel/Host/Ops/Gemm.lean`).
+Both are the host's, for large products and for a `B` without consecutive columns (`Host.Ops.tiledCP`,
+`Host.Ops.tiledPanels`, `Kernel/Host/Ops/Gemm.lean`).
 
 * `Gemm.rowBlocks GY mb`: the blocks of the rows of tiles of a launch of `gemmTileCP`.
 
@@ -30,12 +34,15 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
-/-- **The panels of the row-major `K x J` matrix `B`** given flat: one launch of `gemmPackB tn` over the grid
-`[K, ⌈J / tn⌉]` into `⌈J / tn⌉ K tn` scalars (`Lib/Gemm/TileCP.lean`). For `0 < tn ≤ J`; read where `gemmTileCP`
-reads them, they are the entries of `B` (`Gemm.Lemmas.packB_store_mem`). -/
-def Gemm.packB (tn J K : Nat) (B : AnyBuf R .real) : Tensor R (Fin ((J + tn - 1) / tn * K * tn)) :=
-  (gemmPackB tn).run ((J : Int), ((K : Int), ())) (B, ()) [K, (J + tn - 1) / tn] (Tensor.ofFn fun _ => 0)
-    (Gemm.Lemmas.packB_independent tn J K _ B.view _)
+/-- **The panels of a batch of `NB` matrices `B` of `K x J`**, the entry `(k, j)` of the matrix `b` at
+`bo + b bb + k br + j bc` of `B` (any strides): one launch of `gemmPackB tn` over the grid `[NB, K, ⌈J / tn⌉]` into
+`NB ⌈J / tn⌉ K tn` scalars (`Lib/Gemm/TileCP.lean`). For `0 < tn ≤ J`; read where the tiles read them
+(`gemmTileC` with `Gemm.Lemmas.readB_panels`, `gemmTileCP`), they are the entries of `B`
+(`Gemm.Lemmas.packB_store_mem`). -/
+def Gemm.packB (tn NB J K : Nat) (bo bb br bc : Int) (B : AnyBuf R .real) :
+    Tensor R (Fin (NB * ((J + tn - 1) / tn * K * tn))) :=
+  (gemmPackB tn).run ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, (J + tn - 1) / tn] (Tensor.ofFn fun _ => 0)
+    (Gemm.Lemmas.packB_independent tn J K NB _ bo bb br bc B.view _)
 
 /-- **The blocks of the rows of tiles** for `GY` rows of tiles and about `mb` of them per block: `(YB, MB)`, `YB`
 blocks of `MB` rows of tiles, as even as they can be (`YB = ⌈GY / mb⌉`, `MB = ⌈GY / YB⌉`, so that at most `YB - 1`
@@ -64,17 +71,18 @@ theorem Gemm.Lemmas.rowBlocks_cover (GY mb : Nat) (hGY : 0 < GY) :
   · generalize YB * ((GY + YB - 1) / YB) = P at e1 ⊢
     omega
 
-/-- **`Gemm.tiledC` on the panels of `B`**: `alpha` times the product of two row-major matrices given flat, by
-tiles of `tm x tn` stored into the product, `B` read from its panels (`Gemm.packB`), the rows of tiles in blocks of
-about `mb` (`Gemm.rowBlocks`; `0`: one block). Two launches: the panels, then `gemmTileCP` over the grid
-`[YB, ⌈J / tn⌉, MB]`. For `0 < tm ≤ I` and `0 < tn ≤ J` its entries are those of `Gemm.tiledC`, bit for bit, for
-every `mb` (`Gemm.Lemmas.getElem_tiledCP`). -/
-def Gemm.tiledCP (tm tn mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin (I * J)) :=
+/-- **`Gemm.tiledC` on the panels of `B`**: `alpha` times the product of a row-major matrix `A` given flat and a
+matrix `B` through any strides (the entry `(k, j)` at `bo + k br + j bc`), by tiles of `tm x tn` stored into the
+product, `B` read from its panels (`Gemm.packB`), the rows of tiles in blocks of about `mb` (`Gemm.rowBlocks`; `0`:
+one block). Two launches: the panels, then `gemmTileCP` over the grid `[YB, ⌈J / tn⌉, MB]`. For `0 < tm ≤ I` and
+`0 < tn ≤ J` its entries are those of `Gemm.tiledC`, bit for bit, for every `mb` (`Gemm.Lemmas.getElem_tiledCP`). -/
+def Gemm.tiledCP (tm tn mb I J K : Nat) (alpha : R) (A : AnyBuf R .real) (bo br bc : Int) (B : AnyBuf R .real) :
+    Tensor R (Fin (I * J)) :=
   (gemmTileCP tm tn).run ((I : Int), ((J : Int), ((K : Int), (alpha, ()))))
-    (A, (AnyBuf.ofTensor (Gemm.packB tn J K B), ()))
+    (A, (AnyBuf.ofTensor (Gemm.packB tn 1 J K bo 0 br bc B), ()))
     [(Gemm.rowBlocks ((I + tm - 1) / tm) mb).1, (J + tn - 1) / tn, (Gemm.rowBlocks ((I + tm - 1) / tm) mb).2]
     (Tensor.ofFn fun _ => 0)
-    (Gemm.Lemmas.tileCP_independent tm tn I J K _ _ _ alpha A.view (AnyBuf.ofTensor (Gemm.packB tn J K B)).view
-      (I * J))
+    (Gemm.Lemmas.tileCP_independent tm tn I J K _ _ _ alpha A.view
+      (AnyBuf.ofTensor (Gemm.packB tn 1 J K bo 0 br bc B)).view (I * J))
 
 end NumLean.KernelLang

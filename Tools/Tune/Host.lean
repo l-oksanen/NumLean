@@ -675,7 +675,7 @@ def packParPcts : List Nat := [25, 50, 100, 200, 400]
 def rowBlockParSizes : List Nat := [16, 32, 64, 128]
 
 /-- **One launch of the parallel phase at `Float32`**, `n x n x n`: `kind` `0` the tiles reading `B`
-(`Host.Ops.tiledC`), `1` the tiles on packed panels (`Host.Ops.tiledCP`, the rows of tiles in blocks of `mb`, the
+(`Host.Ops.tiledRowMajor`), `1` the tiles on packed panels (`Host.Ops.tiledCP`, the rows of tiles in blocks of `mb`, the
 panels on the team word `pteam`), `2` the panels alone (`Host.Ops.packB`), on the team word `team`; `s` the state
 of the loop (the scale depends on it, so that every call is a call). Not inlined, monomorphic: what is timed is the
 launch. -/
@@ -684,9 +684,9 @@ launch. -/
   match Host.gemmCodes32.pick n n with
   | some T =>
     let r : Float32 := match kind with
-      | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
-      | 1 => (Host.Ops.tiledCP T mb n n n alpha A B pteam team).data.getD 0 0
-      | _ => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
+      | 0 => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
+      | 1 => (Host.Ops.tiledCP T mb n n n alpha A 0 (n : Int) 1 B pteam team).data.getD 0 0
+      | _ => (Host.Ops.packB T 1 n n 0 0 (n : Int) 1 B team).data.getD 0 0 + alpha
     r.toFloat
   | none => 0
 
@@ -696,9 +696,9 @@ launch. -/
   match Host.gemmCodes64.pick n n with
   | some T =>
     match kind with
-    | 0 => (Host.Ops.tiledC T n n n alpha A B team).data.getD 0 0
-    | 1 => (Host.Ops.tiledCP T mb n n n alpha A B pteam team).data.getD 0 0
-    | _ => (Host.Ops.packB T n n B team).data.getD 0 0 + alpha
+    | 0 => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
+    | 1 => (Host.Ops.tiledCP T mb n n n alpha A 0 (n : Int) 1 B pteam team).data.getD 0 0
+    | _ => (Host.Ops.packB T 1 n n 0 0 (n : Int) 1 B team).data.getD 0 0 + alpha
   | none => 0
 
 /-- Two `n x n` operands at `Float32`. -/

@@ -24,7 +24,10 @@ public import NumLean.Kernel.Run.Internal.Layout
   different positions of that form (the independence of the launches that store through it);
 * `Layout.Lemmas.pos_rowMajorStrides`: with the row-major strides, the position of an index is the offset plus its
   row-major position; `rowMajorStrides_of_rowGo`: a layout that passes the walk has the row-major strides;
-  **`Layout.Lemmas.pos_plain`**: a plain layout sends the index at the row-major position `e` to the entry `e`.
+  **`Layout.Lemmas.pos_plain`**: a plain layout sends the index at the row-major position `e` to the entry `e`;
+* `Layout.Lemmas.dot_groupStride`: a group of axes with the stride `t` (`Layout.groupStride`) sends its index to `t`
+  times its row-major position; **`Layout.Lemmas.pos_matStrides`**: with the strides `(sb, sx, sy)` of a batch of
+  matrices (`Layout.matStrides`), the entry `(x, y)` of the matrix `b` is at `offset + b sb + x sx + y sy`.
 -/
 
 @[expose] public section
@@ -211,6 +214,55 @@ theorem mat_inj {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) (hl 
   have h2 := congrArg FinHTuple.val (hl key)
   simp only [HTuple.prod.injEq, HTuple.leaf.injEq] at h2
   exact h2
+
+/-! ### A batch of matrices -/
+
+/-- **A group of axes read as one axis**: with the stride `t` of the group (`Layout.groupStride`), an index of the
+group is at `t` times its row-major position. -/
+theorem dot_groupStride {p : HTuple.Profile} (sh : HTuple Nat p) (st : HTuple (HTuple Nat .leaf) p) (t : Nat)
+    (h : Layout.groupStride sh st = some t) (x : HTuple Nat p) :
+    (x.dot st : HTuple Nat .leaf).toScalar = t * x.rowMajorIndex sh := by
+  unfold Layout.groupStride at h
+  split at h
+  · rename_i c hc
+    simp only [Option.some.injEq] at h
+    rw [← h]
+    exact (Internal.chainGo_spec sh st _ c hc).2 x
+  · exact absurd h (by simp)
+
+/-- **The entry of a layout of a batch of matrices**: with the strides `(sb, sx, sy)` of `Layout.matStrides`, the
+index `(b, x, y)` is at `offset + b sb + x sx + y sy`, `b`, `x`, `y` the row-major positions of the three parts of
+the index in their groups. -/
+theorem pos_matStrides {pb px py : Rank} {gb : Shape pb} {gx : Shape px} {gy : Shape py} {n : Nat}
+    (l : Layout (.prod gb (.prod gx gy)) h(n)) (sb sx sy : Nat) (h : Layout.matStrides l = some (sb, sx, sy))
+    (xb : HTuple Nat pb) (xx : HTuple Nat px) (xy : HTuple Nat py) :
+    (((l.eval (.prod xb (.prod xx xy))).toScalar : Nat) : Int)
+      = Layout.offZ l + ((xb.rowMajorIndex gb * sb : Nat) : Int) + ((xx.rowMajorIndex gx * sx : Nat) : Int)
+        + ((xy.rowMajorIndex gy * sy : Nat) : Int) := by
+  unfold Layout.matStrides at h
+  split at h
+  · rename_i b x y hb hx hy
+    simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl, rfl⟩ := h
+    obtain ⟨⟨off, str⟩, hl⟩ := l
+    cases str with | prod tb trest =>
+    cases trest with | prod tx ty =>
+    have eb := dot_groupStride gb tb b hb xb
+    have ex := dot_groupStride gx tx x hx xx
+    have ey := dot_groupStride gy ty y hy xy
+    show ((((off + (xb.dot tb + (xx.dot tx + xy.dot ty)) : HTuple Nat .leaf)).toScalar : Nat) : Int) = _
+    unfold Layout.offZ
+    show _ = (((off.toScalar : Nat) : Int)) + _ + _ + _
+    generalize xb.dot tb = u at eb
+    generalize xx.dot tx = v at ex
+    generalize xy.dot ty = w at ey
+    cases off; cases u; cases v; cases w
+    simp only [HTuple.toScalar] at eb ex ey ⊢
+    show (((_ + (_ + (_ + _)) : Nat)) : Int) = _
+    rw [eb, ex, ey]
+    push_cast
+    ring
+  · exact absurd h (by simp)
 
 /-! ### Row-major layouts -/
 

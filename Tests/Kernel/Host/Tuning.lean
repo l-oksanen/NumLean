@@ -190,7 +190,7 @@ def oldStrided : Tuning.Op → Nat
 /-- The thresholds measured before the tables, for the other calls a compiled kernel serves. -/
 def oldMany : Tuning.Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
-  | .gemv => 150000 | .gemm => 60000 | .gemvNew => 150000 | .gemmNew => 60000 | _ => 0
+  | .gemv => 150000 | .gemm => 16000 | .gemvNew => 150000 | .gemmNew => 8000 | _ => 0
 
 /-- The default table of `Float32` makes the decisions of the thresholds measured before the tables, on one
 thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled

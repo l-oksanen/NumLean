@@ -409,7 +409,7 @@ through a shape of several axes; a matrix through strides): these launches norma
 gather an operand or walk it by strides. -/
 def thresholdsMany : Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
-  | .gemv => 150000 | .ger => 0 | .gemm => 60000 | .gemvNew => 150000 | .gemmNew => 60000
+  | .gemv => 150000 | .ger => 0 | .gemm => 16000 | .gemvNew => 150000 | .gemmNew => 8000
   | _ => 0
 
 /-- **The tables of the float scalars**: of the real scalars, and of the complex ones. -/

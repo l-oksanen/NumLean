@@ -53,17 +53,20 @@ theorem Lemmas.tileCP_store_mem (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 
           [YB, (J + tn - 1) / tn, MB] 0 :=
   Internal.tileCP_store_mem tm tn I J K YB MB htm htn hI hJ hMB hcov alpha A Bp i j hi hj
 
-/-- **The launch of `gemmPackB` is independent** over the grid `[K, GX]`. -/
-theorem Lemmas.packB_independent (tn J K GX : Nat) (B : BufView R .real) (m : Nat) :
-    (gemmPackB tn).Independent (R := R) ((J : Int), ((K : Int), ())) (B, ()) [K, GX] m :=
-  Internal.packB_independent tn J K GX B m
+/-- **The launch of `gemmPackB` is independent** over the grid `[NB, K, GX]`, for every offset and strides of `B`. -/
+theorem Lemmas.packB_independent (tn J K NB GX : Nat) (bo bb br bc : Int) (B : BufView R .real) (m : Nat) :
+    (gemmPackB tn).Independent (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, GX] m :=
+  Internal.packB_independent tn J K NB GX bo bb br bc B m
 
-/-- **The launch of `gemmPackB` stores `B[k, j]` where `gemmTileCP` reads it.** -/
-theorem Lemmas.packB_store_mem (tn J K : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (B : BufView R .real) (j k : Nat)
-    (hj : j < J) (hk : k < K) :
-    ((((j / tn * K + k) * tn + (j - min (j / tn * tn) (J - tn)) : Nat) : Int), B.read (((k * J + j : Nat) : Int)))
-      ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ()) [K, (J + tn - 1) / tn] 0 :=
-  Internal.packB_store_mem tn J K htn hJ B j k hj hk
+/-- **The launch of `gemmPackB` stores the entry `(k, j)` of the matrix `b` of `B`** (read at
+`bo + b bb + k br + j bc`) **where the tiles read it**: at `((b ⌈J / tn⌉ + j / tn) K + k) tn + (j - start)` of the
+panels (`Gemm.Lemmas.readB_panels`; with `b = 0`, where `gemmTileCP` reads it). -/
+theorem Lemmas.packB_store_mem (tn J K NB : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (bo bb br bc : Int)
+    (B : BufView R .real) (b j k : Nat) (hb : b < NB) (hj : j < J) (hk : k < K) :
+    (((((b * ((J + tn - 1) / tn) + j / tn) * K + k) * tn + (j - min (j / tn * tn) (J - tn)) : Nat) : Int),
+        B.read (bo + (b : Int) * bb + (k : Int) * br + (j : Int) * bc))
+      ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, (J + tn - 1) / tn] 0 :=
+  Internal.packB_store_mem tn J K NB htn hJ bo bb br bc B b j k hb hj hk
 
 /-- **The launch of `gemmTileCP` stores to every position of the product** over a grid `[YB, ⌈J / tn⌉, MB]` whose
 blocks cover the rows of tiles: the hypothesis of `Host.Code.runNew`. -/
@@ -74,13 +77,13 @@ theorem Lemmas.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 <
       ((I : Int), ((J : Int), ((K : Int), (alpha, ())))) (A, (Bp, ())) [YB, (J + tn - 1) / tn, MB] 0 :=
   Internal.tileCP_covers tm tn I J K YB MB htm htn hI hJ hMB hcov alpha A Bp d
 
-/-- **The launch of `gemmPackB` stores to every position of the panels** (`⌈J / tn⌉ K tn` scalars, the grid
-`[K, ⌈J / tn⌉]`, for every `J`): the hypothesis of `Host.Code.runNew`. -/
-theorem Lemmas.packB_covers (tn J K : Nat) (htn : 0 < tn) (B : BufView R .real)
-    (d : Fin ((J + tn - 1) / tn * K * tn)) :
-    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ())
-      [K, (J + tn - 1) / tn] 0 :=
-  Internal.packB_covers tn J K htn B d
+/-- **The launch of `gemmPackB` stores to every position of the panels** (`NB ⌈J / tn⌉ K tn` scalars, the grid
+`[NB, K, ⌈J / tn⌉]`, for every `J`): the hypothesis of `Host.Code.runNew`. -/
+theorem Lemmas.packB_covers (tn J K NB : Nat) (htn : 0 < tn) (bo bb br bc : Int) (B : BufView R .real)
+    (d : Fin (NB * ((J + tn - 1) / tn * K * tn))) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ())
+      [NB, K, (J + tn - 1) / tn] 0 :=
+  Internal.packB_covers tn J K NB htn bo bb br bc B d
 
 end Gemm
 

@@ -489,16 +489,18 @@ theorem Internal.ite_lt_swap (x y : Int) [d1 : Decidable (x < y)] [d2 : Decidabl
     · rw [ite_eq_right h, ite_eq_left h']
     · rw [ite_eq_right h, ite_eq_right h']; omega
 
-/-- The private variables of the work item of `gemmPackB`: `(col0, ty, tx)`. -/
-abbrev PackPriv : List Ty := Ty.int :: counters 2
+/-- The private variables of the work item of `gemmPackB`: `(col0, tz, ty, tx)`. -/
+abbrev PackPriv : List Ty := Ty.int :: counters 3
 
-/-- **The stores of the step of `gemmPackB`**, for the work item of the group `g` of a grid of `GK x GX` groups:
-the stores of its row and column of tiles (`Gemm.packStores`), whatever its private variables hold before. -/
-theorem Internal.pack_step_writes (tn J K GK GX g : Nat) (B : BufView R .real) (sh : Bufs R []) (lid : Nat)
-    (ρ : Env R PackPriv) :
+/-- **The stores of the step of `gemmPackB`**, for the work item of the group `g` of a grid of `NB x GK x GX`
+groups: the stores of its matrix, row and column of tiles (`Gemm.packStores`), whatever its private variables hold
+before. -/
+theorem Internal.pack_step_writes (tn J K NB GK GX g : Nat) (bo bb br bc : Int) (B : BufView R .real)
+    (sh : Bufs R []) (lid : Nat) (ρ : Env R PackPriv) :
     Write.toOuts (S := packSig)
-        ((gemmPackB.step0 tn).writes (stepCtx [GK, GX] ((J : Int), ((K : Int), ())) (B, ()) g () sh lid) ρ)
-      = (packStores tn J K B (axisIndex [GK, GX] g 2 0) (axisIndex [GK, GX] g 2 1)).map fun p =>
+        ((gemmPackB.step0 tn).writes (stepCtx [NB, GK, GX] ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) g () sh lid) ρ)
+      = (packStores tn J K GX bo bb br bc B (axisIndex [NB, GK, GX] g 3 0) (axisIndex [NB, GK, GX] g 3 1)
+          (axisIndex [NB, GK, GX] g 3 2)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
   simp only [gemmPackB.step0, Stmt.writes, Stmt.eval, List.nil_append]
   rw [Stmt.Lemmas.writes_seqOf_ofFn_store]
@@ -506,30 +508,31 @@ theorem Internal.pack_step_writes (tn J K GK GX g : Nat) (B : BufView R .real) (
   rw [← List.filterMap_eq_map]
   refine List.filterMap_congr fun n _ => ?_
   simp [Var.split, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, stepCtx, Env.append, Bufs.append, Expr.loadN]
-  congr 3
   unfold Gemm.tileStart
-  exact Internal.ite_lt_swap _ _
+  rw [Internal.ite_lt_swap]
 
-/-- **What a group of `gemmPackB` stores**, in every model and for every grid of `GK x GX` groups: the stores of
-the row `g / GX` and the column of tiles `g mod GX`. -/
-theorem Internal.evalGroup_packB (tn J K GK GX : Nat) (B : BufView R .real) (g : Nat) :
-    (gemmPackB tn).evalGroup (R := R) ((J : Int), ((K : Int), ())) (B, ()) [GK, GX] g
-      = (packStores tn J K B (axisIndex [GK, GX] g 2 0) (axisIndex [GK, GX] g 2 1)).map fun p =>
+/-- **What a group of `gemmPackB` stores**, in every model and for every grid of `NB x GK x GX` groups: the stores
+of the matrix `g / (GK GX)`, the row `g / GX mod GK` and the column of tiles `g mod GX`. -/
+theorem Internal.evalGroup_packB (tn J K NB GK GX : Nat) (bo bb br bc : Int) (B : BufView R .real) (g : Nat) :
+    (gemmPackB tn).evalGroup (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, GK, GX] g
+      = (packStores tn J K GX bo bb br bc B (axisIndex [NB, GK, GX] g 3 0) (axisIndex [NB, GK, GX] g 3 1)
+          (axisIndex [NB, GK, GX] g 3 2)).map fun p =>
           ({ τ := .real, target := .here, idx := p.1, val := p.2 } : Write R [.real]) := by
   unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
   simp only [gemmPackB, out_eval_letMut, eval_seq, eval_skip]
   rw [out_eval_step]
   refine (List.nil_append _).trans ?_
-  exact (Internal.flatMap_finRange_one _).trans (Internal.pack_step_writes tn J K GK GX g B _ 0 _)
+  exact (Internal.flatMap_finRange_one _).trans (Internal.pack_step_writes tn J K NB GK GX g bo bb br bc B _ 0 _)
 
-/-- **The stores of a launch of `gemmPackB`** over a grid of `GK x GX` groups. -/
-theorem Internal.outStores_packB (tn J K GK GX : Nat) (B : BufView R .real) :
-    (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ()) [GK, GX] 0
-      = (List.range (GK * GX)).flatMap fun g =>
-          packStores tn J K B (axisIndex [GK, GX] g 2 0) (axisIndex [GK, GX] g 2 1) := by
+/-- **The stores of a launch of `gemmPackB`** over a grid of `NB x GK x GX` groups. -/
+theorem Internal.outStores_packB (tn J K NB GK GX : Nat) (bo bb br bc : Int) (B : BufView R .real) :
+    (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, GK, GX] 0
+      = (List.range (NB * (GK * GX))).flatMap fun g =>
+          packStores tn J K GX bo bb br bc B (axisIndex [NB, GK, GX] g 3 0) (axisIndex [NB, GK, GX] g 3 1)
+            (axisIndex [NB, GK, GX] g 3 2) := by
   unfold Kernel.outStores Kernel.stores
   rw [List.flatMap_assoc]
-  show List.flatMap _ (List.range (GK * GX)) = _
+  show List.flatMap _ (List.range (NB * (GK * GX))) = _
   refine List.flatMap_congr fun g _ => ?_
   rw [Internal.evalGroup_packB]
   show List.flatMap (Write.scalarsAt (R := R) (outs := [Ty.real]) 0) (List.map _ _) = _
@@ -537,25 +540,23 @@ theorem Internal.outStores_packB (tn J K GK GX : Nat) (B : BufView R .real) :
   simp [Write.scalarsAt, Var.idx]
 
 /-- The step of `gemmPackB` is safe: it stores to no shared array (there is none). -/
-theorem Internal.packB_stepsSafe (tn J K GK GX : Nat) (B : BufView R .real) (g : Nat) :
+theorem Internal.packB_stepsSafe (tn J K NB GK GX : Nat) (bo bb br bc : Int) (B : BufView R .real) (g : Nat) :
     (gemmPackB tn).body.AllSteps
-      (fun s => Stmt.StepSafe (R := R) 1 [GK, GX] ((J : Int), ((K : Int), ())) (B, ()) g s) := by
+      (fun s => Stmt.StepSafe (R := R) 1 [NB, GK, GX] ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) g s) := by
   rw [gemmPackB.body_eq]
   simp only [Prog.AllSteps]
   exact ⟨stepSafe_of_noShared _ _ _ _ _ _
     (sharedStores_eq_nil _ (List.all_eq_true.mpr fun x _ => by show (!decide (x < 0)) = true; simp)), trivial⟩
 
-/-- **The launch of `gemmPackB` is independent** over the grid `[K, GX]`, for every size of panel, extents and
-input: the group `(k, gx)` and the column `n < tn` of the panel give the position `(gx K + k) tn + n`, and these
-are different for different `(k, gx, n)`. -/
-theorem Internal.packB_independent (tn J K GX : Nat) (B : BufView R .real) (m : Nat) :
-    (gemmPackB tn).Independent (R := R) ((J : Int), ((K : Int), ())) (B, ()) [K, GX] m := by
+/-- **The launch of `gemmPackB` is independent** over the grid `[NB, K, GX]`, for every size of panel, extents,
+strides and input: the group `(b, k, gx)` and the column `n < tn` of the panel give the position
+`((b GX + gx) K + k) tn + n`, and these are different for different `(b, k, gx, n)`. -/
+theorem Internal.packB_independent (tn J K NB GX : Nat) (bo bb br bc : Int) (B : BufView R .real) (m : Nat) :
+    (gemmPackB tn).Independent (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, GX] m := by
   refine Kernel.Lemmas.independent_of
-    (fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (Internal.packB_stepsSafe tn J K K GX B g) () _) ?_
+    (fun g _ => raceFree_of_allSteps _ _ _ _ _ _ (Internal.packB_stepsSafe tn J K NB K GX bo bb br bc B g) () _) ?_
   rw [Internal.outStores_packB]
   unfold packStores
-  have hpos : ∀ g : Nat, axisIndex [K, GX] g 2 0 = g / GX ∧ axisIndex [K, GX] g 2 1 = g % GX :=
-    Internal.axisIndex_tileC K GX
   simp only [List.map_eq_flatMap]
   rw [NumLean.KernelLang.Lemmas.flatMap_flatMap_product]
   refine Stores.Lemmas.independent_flatMap _ _ (List.nodup_range.product (List.nodup_finRange _))
@@ -568,33 +569,44 @@ theorem Internal.packB_independent (tn J K GX : Nat) (B : BufView R .real) (m : 
   have hg := List.mem_range.mp (List.mem_product.mp hp).1
   have hg' := List.mem_range.mp (List.mem_product.mp hq).1
   simp only at hab
-  rw [(hpos g).1, (hpos g).2, (hpos g').1, (hpos g').2] at hab
+  obtain ⟨a0, a1, a2⟩ := Gemm.Internal.axisIndex_triple NB K GX g
+  obtain ⟨b0, b1, b2⟩ := Gemm.Internal.axisIndex_triple NB K GX g'
+  have hGX : 0 < GX := Nat.pos_of_ne_zero fun h => by simp [h] at hg
+  have hK : 0 < K := Nat.pos_of_ne_zero fun h => by simp [h] at hg
   have hn := n.isLt
   have hn' := n'.isLt
-  have hk : g / GX < K := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg)
-  have hk' : g' / GX < K := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hg')
-  -- the column of the panel, then the row and the column of tiles
+  have hk : axisIndex [NB, K, GX] g 3 1 < K := by rw [a1]; exact Nat.mod_lt _ hK
+  have hk' : axisIndex [NB, K, GX] g' 3 1 < K := by rw [b1]; exact Nat.mod_lt _ hK
+  have hx : axisIndex [NB, K, GX] g 3 2 < GX := by rw [a2]; exact Nat.mod_lt _ hGX
+  have hx' : axisIndex [NB, K, GX] g' 3 2 < GX := by rw [b2]; exact Nat.mod_lt _ hGX
+  -- the column of the panel, then the row, the column of tiles and the matrix
   obtain ⟨h1, h2⟩ := Internal.pos_inj_int (J := tn) (Int.natCast_nonneg _) (by exact_mod_cast hn)
     (Int.natCast_nonneg _) (by exact_mod_cast hn') hab
   obtain ⟨h3, h4⟩ := Internal.pos_inj_int (J := K) (Int.natCast_nonneg _) (by exact_mod_cast hk)
     (Int.natCast_nonneg _) (by exact_mod_cast hk') h1
-  have e1 : g / GX = g' / GX := by exact_mod_cast h4
-  have e2 : g % GX = g' % GX := by exact_mod_cast h3
-  have hgg : g = g' := by rw [← Nat.div_add_mod g GX, ← Nat.div_add_mod g' GX, e1, e2]
+  obtain ⟨h5, h6⟩ := Internal.pos_inj_int (J := GX) (Int.natCast_nonneg _) (by exact_mod_cast hx)
+    (Int.natCast_nonneg _) (by exact_mod_cast hx') h3
+  have hgg : g = g' := Gemm.Internal.axisIndex_triple_inj NB K GX g g' (by exact_mod_cast h5)
+    (by exact_mod_cast h4) (by exact_mod_cast h6)
   have hnn : n = n' := Fin.ext (by exact_mod_cast h2)
   rw [hgg, hnn]
 
-/-- **The launch of `gemmPackB` stores every scalar of the panels that `gemmTileCP` reads**: for a column `j < J`
-(with `0 < tn ≤ J`) and `k < K`, the entry `B[k, j]` at `((j / tn) K + k) tn + (j - start)`. -/
-theorem Internal.packB_store_mem (tn J K : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (B : BufView R .real) (j k : Nat)
-    (hj : j < J) (hk : k < K) :
-    ((((j / tn * K + k) * tn + (j - min (j / tn * tn) (J - tn)) : Nat) : Int), B.read (((k * J + j : Nat) : Int)))
-      ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ()) [K, (J + tn - 1) / tn] 0 := by
+/-- **The launch of `gemmPackB` stores every scalar of the panels that the tiles read**: for a matrix `b < NB`, a
+column `j < J` (with `0 < tn ≤ J`) and `k < K`, the entry `(k, j)` of the matrix `b` (read at
+`bo + b bb + k br + j bc`) at `((b GX + j / tn) K + k) tn + (j - start)`, `GX = ⌈J / tn⌉`. -/
+theorem Internal.packB_store_mem (tn J K NB : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (bo bb br bc : Int)
+    (B : BufView R .real) (b j k : Nat) (hb : b < NB) (hj : j < J) (hk : k < K) :
+    (((((b * ((J + tn - 1) / tn) + j / tn) * K + k) * tn + (j - min (j / tn * tn) (J - tn)) : Nat) : Int),
+        B.read (bo + (b : Int) * bb + (k : Int) * br + (j : Int) * bc))
+      ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, (J + tn - 1) / tn] 0 := by
   obtain ⟨hc1, hc2, hc3⟩ := Gemm.Internal.tile_of J tn j htn hJ hj
   rw [Internal.outStores_packB]
-  refine List.mem_flatMap.mpr ⟨k * ((J + tn - 1) / tn) + j / tn,
-    List.mem_range.mpr (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hc3), ?_⟩
-  rw [(Gemm.Internal.axisIndex_pair _ _ k (j / tn) hc3).1, (Gemm.Internal.axisIndex_pair _ _ k (j / tn) hc3).2]
+  refine List.mem_flatMap.mpr ⟨(b * K + k) * ((J + tn - 1) / tn) + j / tn,
+    List.mem_range.mpr (by
+      rw [← Nat.mul_assoc]
+      exact Nat.mul_add_lt_mul_of_lt_of_lt_right (Nat.mul_add_lt_mul_of_lt_of_lt_right hb hk) hc3), ?_⟩
+  obtain ⟨x0, x1, x2⟩ := Gemm.Internal.axisIndex_of_triple NB K _ b k (j / tn) hk hc3
+  rw [x0, x1, x2]
   unfold packStores
   refine List.mem_map.mpr ⟨⟨j - min (j / tn * tn) (J - tn), hc2⟩, List.mem_finRange _, ?_⟩
   rw [Gemm.Internal.tileStart_eq J tn _ hJ]
@@ -603,36 +615,46 @@ theorem Internal.packB_store_mem (tn J K : Nat) (htn : 0 < tn) (hJ : tn ≤ J) (
   simp only [ej, Prod.mk.injEq]
   constructor
   · push_cast; ring
-  · congr 1
+  · trivial
 
-/-- **The launch of `gemmPackB` stores to every position of the panels** (`⌈J / tn⌉ K tn` scalars, over the grid
-`[K, ⌈J / tn⌉]`): the position `(gx K + k) tn + c` is the column `c` of the row `k` of the panel `gx` (`packStores`).
-The hypothesis of `Host.Code.runNew`. -/
-theorem Internal.packB_covers (tn J K : Nat) (htn : 0 < tn) (B : BufView R .real)
-    (d : Fin ((J + tn - 1) / tn * K * tn)) :
-    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), ())) (B, ())
-      [K, (J + tn - 1) / tn] 0 := by
-  have hq : d.val / tn < (J + tn - 1) / tn * K :=
-    Nat.div_lt_of_lt_mul (Nat.mul_comm ((J + tn - 1) / tn * K) tn ▸ d.isLt)
+/-- **The launch of `gemmPackB` stores to every position of the panels** (`NB ⌈J / tn⌉ K tn` scalars, over the
+grid `[NB, K, ⌈J / tn⌉]`): the position `((b GX + gx) K + k) tn + c` is the column `c` of the row `k` of the panel
+`gx` of the matrix `b` (`packStores`). The hypothesis of `Host.Code.runNew`. -/
+theorem Internal.packB_covers (tn J K NB : Nat) (htn : 0 < tn) (bo bb br bc : Int) (B : BufView R .real)
+    (d : Fin (NB * ((J + tn - 1) / tn * K * tn))) :
+    ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ())
+      [NB, K, (J + tn - 1) / tn] 0 := by
+  generalize hGX : (J + tn - 1) / tn = GX at d ⊢
+  have hd : d.val < NB * GX * K * tn := lt_of_lt_of_eq d.isLt (by ring)
+  have hq : d.val / tn < NB * GX * K := Nat.div_lt_of_lt_mul (Nat.mul_comm (NB * GX * K) tn ▸ hd)
   have hK : 0 < K := Nat.pos_of_ne_zero fun h => by simp [h] at hq
-  have hgx : d.val / tn / K < (J + tn - 1) / tn := Nat.div_lt_of_lt_mul (Nat.mul_comm ((J + tn - 1) / tn) K ▸ hq)
+  have hr : d.val / tn / K < NB * GX := Nat.div_lt_of_lt_mul (Nat.mul_comm (NB * GX) K ▸ hq)
+  have hGX : 0 < GX := Nat.pos_of_ne_zero fun h => by simp [h] at hr
+  have hb : d.val / tn / K / GX < NB := Nat.div_lt_of_lt_mul (Nat.mul_comm NB GX ▸ hr)
   have hk : d.val / tn % K < K := Nat.mod_lt _ hK
-  have e1 : d.val / tn / K * K + d.val / tn % K = d.val / tn := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
-  have e2 : d.val / tn * tn + d.val % tn = d.val := by rw [Nat.mul_comm]; exact Nat.div_add_mod _ _
-  obtain ⟨x, hx⟩ : ∃ x : R, ((d.val : Int), x) ∈ packStores tn J K B (d.val / tn % K) (d.val / tn / K) := by
+  have hgx : d.val / tn / K % GX < GX := Nat.mod_lt _ hGX
+  have e0 : d.val / tn / K / GX * GX + d.val / tn / K % GX = d.val / tn / K := Nat.div_add_mod' _ _
+  have e1 : d.val / tn / K * K + d.val / tn % K = d.val / tn := Nat.div_add_mod' _ _
+  have e2 : d.val / tn * tn + d.val % tn = d.val := Nat.div_add_mod' _ _
+  obtain ⟨x, hx⟩ : ∃ x : R, ((d.val : Int), x) ∈
+      packStores tn J K GX bo bb br bc B (d.val / tn / K / GX) (d.val / tn % K) (d.val / tn / K % GX) := by
     unfold packStores
     refine ⟨_, List.mem_map.mpr ⟨⟨d.val % tn, Nat.mod_lt _ htn⟩, List.mem_finRange _, Prod.ext ?_ rfl⟩⟩
-    have : ((d.val / tn / K : Nat) : Int) * (K : Int) + ((d.val / tn % K : Nat) : Int) = ((d.val / tn : Nat) : Int) := by
+    show ((((d.val / tn / K / GX : Nat) : Int) * (GX : Int) + ((d.val / tn / K % GX : Nat) : Int)) * (K : Int)
+      + ((d.val / tn % K : Nat) : Int)) * (tn : Int) + ((d.val % tn : Nat) : Int) = (d.val : Int)
+    have f0 : ((d.val / tn / K / GX : Nat) : Int) * (GX : Int) + ((d.val / tn / K % GX : Nat) : Int)
+        = ((d.val / tn / K : Nat) : Int) := by exact_mod_cast e0
+    have f1 : ((d.val / tn / K : Nat) : Int) * (K : Int) + ((d.val / tn % K : Nat) : Int) = ((d.val / tn : Nat) : Int) := by
       exact_mod_cast e1
-    show (((d.val / tn / K : Nat) : Int) * (K : Int) + ((d.val / tn % K : Nat) : Int)) * (tn : Int)
-      + ((d.val % tn : Nat) : Int) = (d.val : Int)
-    rw [this]
+    rw [f0, f1]
     exact_mod_cast e2
   rw [Internal.outStores_packB]
-  refine ⟨x, List.mem_flatMap.mpr ⟨d.val / tn % K * ((J + tn - 1) / tn) + d.val / tn / K,
-    List.mem_range.mpr (Nat.mul_add_lt_mul_of_lt_of_lt_right hk hgx), ?_⟩⟩
-  rw [(Gemm.Internal.axisIndex_pair _ _ (d.val / tn % K) (d.val / tn / K) hgx).1,
-    (Gemm.Internal.axisIndex_pair _ _ (d.val / tn % K) (d.val / tn / K) hgx).2]
+  refine ⟨x, List.mem_flatMap.mpr ⟨(d.val / tn / K / GX * K + d.val / tn % K) * GX + d.val / tn / K % GX,
+    List.mem_range.mpr (lt_of_lt_of_eq
+      (Nat.mul_add_lt_mul_of_lt_of_lt_right (Nat.mul_add_lt_mul_of_lt_of_lt_right hb hk) hgx) (Nat.mul_assoc _ _ _)),
+    ?_⟩⟩
+  obtain ⟨x0, x1, x2⟩ := Gemm.Internal.axisIndex_of_triple NB K GX _ _ _ hk hgx
+  rw [x0, x1, x2]
   exact hx
 
 end Gemm

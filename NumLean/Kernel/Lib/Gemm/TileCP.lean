@@ -13,8 +13,10 @@ public import NumLean.Kernel.Lib.Gemm.TileC
 entries after the one before. For a large `B` that is a new page of memory at every `k`, which a CPU does not
 follow, so the tiles read a copy of `B` in the order they use it (`docs/performance/host.md`):
 
-* `gemmPackB tn`: `B` copied once into **panels**. The panel `gx` is the `K x tn` columns of the tile column `gx`,
-  row-major, so a tile reads `tn K` consecutive scalars;
+* `gemmPackB tn`: `B` copied once into **panels**, for every matrix of a batch and through any offset and strides of
+  `B` (a transposed `B` too). The panel `gx` of a matrix is the `K x tn` columns of the tile column `gx`, row-major,
+  so a tile reads `tn K` consecutive scalars; the tiles of a batch read them through `gemmTileC`
+  (`Gemm.Lemmas.readB_panels`);
 * `gemmTileCP tm tn`: `gemmTileC tm tn` reading the panels, the rows of tiles in blocks;
 * `Gemm.packStores`, `Gemm.tileCPStores`, `Gemm.packSig`: the specification side.
 
@@ -32,16 +34,17 @@ open NumLean.Tensor
 
 /-! ### The kernels -/
 
-/-- **The panels of `B`**: the group `(k, gx)` stores the `tn` entries of the row `k` of `B` in the tile column
-`gx`, from the column `start = min (J - tn) (gx tn)` (as in `gemmTileC`), at `(gx K + k) tn + n` of the panels.
-Over the grid `[K, ⌈J / tn⌉]`, for `tn ≤ J`. The grid has two axes, which the host runs as two nested loops, so
-that no index is divided per scalar; the column of tiles is the inner one, so that the rows of `B` are read in
-order. -/
+/-- **The panels of a batch of matrices `B`**: the group `(b, k, gx)` stores the `tn` entries of the row `k` of the
+matrix `b` in the tile column `gx`, from the column `start = min (J - tn) (gx tn)` (as in `gemmTileC`), at
+`((b GX + gx) K + k) tn + n` of the panels (`GX` the extent of the last axis of the grid). The entry `(k, j)` of
+the matrix `b` is read at `bo + b bb + k br + j bc`: `B` through any strides (a column-major `B` too). Over the grid
+`[NB, K, ⌈J / tn⌉]`, for `tn ≤ J`. The host runs the grid as nested loops, so that no index is divided per scalar;
+the column of tiles is the inner one, so that a row-major `B` is read in order. -/
 def gemmPackB (tn : Nat) : Kernel :=
-  kernel% (J K : int) [B] -> [Bp] items [_ty < 1, _tx < 1] groups [k, gx] =>
+  kernel% (J K bo bb br bc : int) [B] -> [Bp] items [_tz < 1, _ty < 1, _tx < 1] groups [b, k, gx] =>
     let col0 := min(J - ↑(tn), gx * ↑(tn))
     for% n in [0:tn] do
-      Bp[(gx * K + k) * ↑(tn) + n] := B[k * J + (col0 + n)]
+      Bp[((b * oextent(2) + gx) * K + k) * ↑(tn) + n] := B[bo + b * bb + k * br + (col0 + n) * bc]
 
 derive_steps gemmPackB
 
@@ -92,14 +95,18 @@ def Gemm.tileCPStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type}
 abbrev Gemm.tileCPSig : Sig :=
   { params := [Ty.int, Ty.int, Ty.int, Ty.real], bufs := [Ty.real, Ty.real], outs := [Ty.real] }
 
-/-- The signature of `gemmPackB`: `J`, `K`; `B`; the panels. -/
-abbrev Gemm.packSig : Sig := { params := [Ty.int, Ty.int], bufs := [Ty.real], outs := [Ty.real] }
+/-- The signature of `gemmPackB`: `J`, `K`, the offset and the strides of `B` (`bo`, `bb`, `br`, `bc`); `B`; the
+panels. -/
+abbrev Gemm.packSig : Sig :=
+  { params := [Ty.int, Ty.int, Ty.int, Ty.int, Ty.int, Ty.int], bufs := [Ty.real], outs := [Ty.real] }
 
-/-- **The stores of the group `(k, gx)` of `gemmPackB`**: for every `n < tn`, the entry `B[k, start + n]` at
-`(gx K + k) tn + n`. The specification side of `gemmPackB` (`Gemm.Lemmas.evalGroup_packB`). -/
-def Gemm.packStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] (tn J K : Nat) (B : BufView R .real) (k gx : Nat) : List (Int × R) :=
+/-- **The stores of the group `(b, k, gx)` of `gemmPackB`** over a grid with `GX` columns of tiles: for every
+`n < tn`, the entry `(k, start + n)` of the matrix `b`, read at `bo + b bb + k br + (start + n) bc`, at
+`((b GX + gx) K + k) tn + n`. The specification side of `gemmPackB` (`Gemm.Lemmas.evalGroup_packB`). -/
+def Gemm.packStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+    (tn J K GX : Nat) (bo bb br bc : Int) (B : BufView R .real) (b k gx : Nat) : List (Int × R) :=
   (List.finRange tn).map fun n =>
-    ((((gx : Int) * (K : Int) + (k : Int)) * (tn : Int) + (n.val : Int)),
-      B.read ((k : Int) * (J : Int) + (Gemm.tileStart J tn gx + (n.val : Int))))
+    (((((b : Int) * (GX : Int) + (gx : Int)) * (K : Int) + (k : Int)) * (tn : Int) + (n.val : Int)),
+      B.read (bo + (b : Int) * bb + (k : Int) * br + (Gemm.tileStart J tn gx + (n.val : Int)) * bc))
 
 end NumLean.KernelLang

@@ -182,9 +182,11 @@ Three ways, by what the compiled code may promise:
 2. `Auto`: the instance is `Host.tensorRingOpsAuto64`, the dispatch over the tables `gemmCodes64`, … (`Lib`).
 3. `Dispatch`: `tensorRingOpsDispatch` runs NumLean's loop for a small product, the compiled structure otherwise.
 4. `Ring`: `Host.tensorRingOps` has `tensorGemmNew := Host.gemmNewByTiles`.
-5. `Ops/Gemm`: `gemmNewByTiles` picks a tile (`GemmCodes.pick`, `Codes`) and calls `Host.Ops.tiledAuto`, which
-   launches `Host.Ops.tiledC` (one launch over the tiles of every matrix of a batch) or, without a batch, on packed
-   panels of `B`, `Host.Ops.tiledCP`.
+5. `Ops/Gemm`: `gemmNewByTiles` picks a tile (`GemmCodes.pick`, `Codes`), reads each operand through its offset and
+   strides where it is (`Host.Ops.matSource`, `Layout.matStrides`; gathered only when a group of axes is not one
+   axis) and calls `Host.Ops.tiledAuto`, which launches `Host.Ops.tiledC` (one launch over the tiles of every
+   matrix of a batch, `B` in place) or, on packed panels of `B` (`gemmPackB`, any strides), `Host.Ops.tiledCP`
+   (one matrix) or `Host.Ops.tiledPanels` (a batch, or a strided `A`).
 6. `Compiled/Fresh`, `Compiled/Code`: `Code.runNew` and `Code.run`, the launch of the compiled kernel of a tile.
 7. `Compiled`: `Compiled.launch` asks the test of the launch and calls `Compiled.trustedCall`, whose compiled code
    is one call of the C of the kernel.

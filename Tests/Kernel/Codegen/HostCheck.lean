@@ -412,8 +412,13 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
         (((K * (J + 2) : Nat) : Int), ((0 : Int), (((J + 2 : Nat) : Int), ((1 : Int), ())))))))))))))
       (↑(vec (3 * (I * K)) (g X 24)), ↑(vec (1 + 3 * (K * (J + 2))) (g X 25)), ()) [3, (J + 7) / 8, (I + 3) / 4]
       (z (3 * (I * J))) true (par := true)
-    check cc X w s!"gemmPackB_{J}_{K}" (gemmPackB 8) ((J : Int), ((K : Int), ())) (↑(vec (K * J) (g X 25)), ())
-      [K, (J + 7) / 8] (z ((J + 7) / 8 * K * 8)) true (par := true)
+    check cc X w s!"gemmPackB_{J}_{K}" (gemmPackB 8)
+      ((J : Int), ((K : Int), ((0 : Int), (((K * J : Nat) : Int), ((J : Int), ((1 : Int), ()))))))
+      (↑(vec (K * J) (g X 25)), ()) [1, K, (J + 7) / 8] (z ((J + 7) / 8 * K * 8)) true (par := true)
+    -- the panels of a batch of two, each matrix `B` column-major after an offset of 3: strided loads
+    check cc X w s!"gemmPackB_batch_{J}_{K}" (gemmPackB 8)
+      ((J : Int), ((K : Int), ((3 : Int), (((K * J : Nat) : Int), ((1 : Int), ((K : Int), ()))))))
+      (↑(vec (3 + 2 * (K * J)) (g X 27)), ()) [2, K, (J + 7) / 8] (z (2 * ((J + 7) / 8 * K * 8))) true (par := true)
     let panels := vec ((J + 7) / 8 * K * 8) (g X 26)
     for mb in [1, 2, 3] do
       let (yb, mbs) := Gemm.rowBlocks ((I + 3) / 4) mb

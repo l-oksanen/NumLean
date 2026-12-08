@@ -205,6 +205,11 @@ structure GemmCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r
   rowBlock : Nat
   /-- The bytes of a scalar (`4` for `Float32`, `8` for `Float64`): the footprint of `B` is `K J bytes`. -/
   bytes : Nat := 8
+  /-- The footprint `I K bytes` of one matrix `A` from which an `A` whose columns are not consecutive (a transposed
+  `A`) is read from a row-major copy (`Host.Ops.matSource`, one launch of `gatherN`) rather than through its strides:
+  the tiles walk `A` down `K` with the stride of a column, which a CPU follows badly once a column stride is a page
+  (`docs/performance/host.md`). Any value gives the same product. -/
+  copyAFrom : Nat := 2 ^ 20
   /-- **The packing of a product on several threads** (the parallel regime): `B` is packed when its footprint is at
   least this percent of the L3 cache of a domain (`GemmCodes.packPar`; `Host.Tuning.never`: never). Machine-relative:
   the cache is that of the machine that runs (`l3`). Any value gives the same product; a tuning entry
@@ -261,22 +266,16 @@ of speed only. -/
 @[inline] def GemmCodes.tileTeam (L : GemmCodes R) (NB I J K : Nat) : Nat :=
   if L.parallel (NB * (I * J * K)) then teamOf L.parFloor L.parTeam (NB * (I * J * K)) else 1
 
-/-- **Whether the product of `I J K` reads `B` from packed panels** (`Host.Ops.tiledCP`): only without a batch
-(`NB = 1`), by `packPar` in the parallel regime and from the work `packFrom` on in the serial one. A decision of
-speed only. -/
+/-- **Whether the tiles of a batch of `NB` products of `I J K` read `B` from packed panels** (`Host.Ops.tiledCP`,
+`Host.Ops.tiledPanels`): by `packPar` (the footprint of one matrix `B`) in the parallel regime, from the work
+`packFrom` of one product on in the serial one. A decision of speed only. -/
 @[inline] def GemmCodes.packs (L : GemmCodes R) (NB I J K : Nat) : Bool :=
-  NB == 1 && (if L.parallel (NB * (I * J * K)) then L.packPar K J else decide (L.packFrom ≤ I * J * K))
+  if L.parallel (NB * (I * J * K)) then L.packPar K J else decide (L.packFrom ≤ I * J * K)
 
 /-- The rows of tiles per block of a packed product: `rowBlockPar` in the parallel regime, `rowBlock` in the serial
 one. -/
 @[inline] def GemmCodes.rowBlockOf (L : GemmCodes R) (NB I J K : Nat) : Nat :=
   if L.parallel (NB * (I * J * K)) then L.rowBlockPar else L.rowBlock
-
-/-- A product that packs has no batch. -/
-theorem GemmCodes.Lemmas.packs_one (L : GemmCodes R) {NB I J K : Nat} (h : L.packs NB I J K = true) : NB = 1 := by
-  unfold GemmCodes.packs at h
-  simp only [Bool.and_eq_true, beq_iff_eq] at h
-  exact h.1
 
 /-- **The tiles of a matrix of `I x J`**: for 512-bit vectors when the CPU has them (`big`, else `small`), for
 256-bit vectors otherwise (`narrow`); none when the matrix has no room for a tile. -/

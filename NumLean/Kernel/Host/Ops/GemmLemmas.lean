@@ -94,15 +94,16 @@ theorem getElem_tiledRowMajor (T : Tile R) (NB I J K : Nat) (hI : T.tm ≤ I) (h
     ring
 
 /-- The compiled `packB` is `Gemm.packB`. -/
-theorem packB_eq (T : Tile R) (J K : Nat) (B : AnyBuf R .real) (team : Nat) :
-    packB T J K B team = Gemm.packB T.tn J K B :=
+theorem packB_eq (T : Tile R) (NB J K : Nat) (bo bb br bc : Int) (B : AnyBuf R .real) (team : Nat) :
+    packB T NB J K bo bb br bc B team = Gemm.packB T.tn NB J K bo bb br bc B :=
   (Code.Lemmas.runNew_eq_run _ _ _ _ _ _ _ Host.Compiled.zeroT).trans (Code.Lemmas.run_eq_run _ _ _ _ _ _)
 
 /-- The compiled `tiledCP` is `Gemm.tiledCP`. -/
-theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .real) (packTeam team : Nat) :
-    tiledCP T mb I J K alpha A B packTeam team = Gemm.tiledCP T.tm T.tn mb I J K alpha A B := by
+theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A : AnyBuf R .real) (bo br bc : Int)
+    (B : AnyBuf R .real) (packTeam team : Nat) :
+    tiledCP T mb I J K alpha A bo br bc B packTeam team = Gemm.tiledCP T.tm T.tn mb I J K alpha A bo br bc B := by
   -- the launch on equal panels is the same launch (the proof of independence follows the panels)
-  have key : ∀ (x y : Tensor R (Fin ((J + T.tn - 1) / T.tn * K * T.tn))) (_ : x = y) (Z : Tensor R (Fin (I * J)))
+  have key : ∀ (x y : Tensor R (Fin (1 * ((J + T.tn - 1) / T.tn * K * T.tn)))) (_ : x = y) (Z : Tensor R (Fin (I * J)))
       (h1 : (gemmTileCP T.tm T.tn).Independent ((I : Int), ((J : Int), ((K : Int), (alpha, ()))))
         (A.view, ((AnyBuf.ofTensor x).view, ())) [(Gemm.rowBlocks ((I + T.tm - 1) / T.tm) mb).1, (J + T.tn - 1) / T.tn, (Gemm.rowBlocks ((I + T.tm - 1) / T.tm) mb).2] (I * J))
       (h2 : (gemmTileCP T.tm T.tn).Independent ((I : Int), ((J : Int), ((K : Int), (alpha, ()))))
@@ -117,28 +118,64 @@ theorem tiledCP_eq (T : Tile R) (mb I J K : Nat) (alpha : R) (A B : AnyBuf R .re
   unfold tiledCP
   split
   · exact (Code.Lemmas.runNew_eq_run _ _ _ _ _ _ _ Host.Compiled.zeroT).trans
-      ((Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _))
-  · exact (Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T J K B packTeam) _ _ _)
+      ((Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T 1 J K bo 0 br bc B packTeam) _ _ _))
+  · exact (Code.Lemmas.run_eq_run T.pcode _ _ _ _ _).trans (key _ _ (packB_eq T 1 J K bo 0 br bc B packTeam) _ _ _)
 
-/-- **The tiles of `tiledAuto` give the entries of the products**, packed or not: for tiles that fit the
-matrices, the entry `(i, j)` of the product `b` of the row-major batch is `alpha` times the fused fold over `k`, in
-either regime and for every value of the machine-dependent fields of `L` (`cap`, `l3`). -/
-theorem getElem_tiledAuto (L : GemmCodes R) (T : Tile R) (NB I J K : Nat) (hI : T.tm ≤ I) (hJ : T.tn ≤ J)
-    (alpha : R) (A B : AnyBuf R .real) (b : Fin NB) (i : Fin I) (j : Fin J) :
-    (tiledAuto L T NB I J K alpha A B)[(⟨b.val * (I * J) + (i.val * J + j.val),
+/-- **The entries of the tiles of a batch on the panels of `B`**: for tiles that fit the matrices, the entry
+`(i, j)` of the product `b` is `alpha` times the fused fold over `k` of `A` at `ao + b ab + i ar + k ac` and `B` at
+`bo + b bb + k br + j bc`. -/
+theorem getElem_tiledPanels (T : Tile R) (NB I J K : Nat) (hI : T.tm ≤ I) (hJ : T.tn ≤ J) (alpha : R)
+    (A : AnyBuf R .real) (ao ab ar ac : Int) (B : AnyBuf R .real) (bo bb br bc : Int) (packTeam team : Nat)
+    (b : Fin NB) (i : Fin I) (j : Fin J) :
+    (tiledPanels T NB I J K alpha A ao ab ar ac B bo bb br bc packTeam team)[(⟨b.val * (I * J) + (i.val * J + j.val),
         Gemm.Lemmas.batch_pos_lt b.isLt i.isLt j.isLt⟩ : Fin (NB * (I * J)))]
-      = alpha * Update.fmaSum (fun k => A.view.read (((b.val * (I * K) + i.val * K + k : Nat) : Int)))
-          (fun k => B.view.read (((b.val * (K * J) + k * J + j.val : Nat) : Int))) K := by
+      = alpha * Update.fmaSum (fun k => A.view.read (ao + (b.val : Int) * ab + (i.val : Int) * ar + (k : Int) * ac))
+          (fun k => B.view.read (bo + (b.val : Int) * bb + (k : Int) * br + (j.val : Int) * bc)) K := by
+  unfold tiledPanels
+  rw [tiledC_eq, Gemm.Lemmas.getElem_tiledC T.tm T.tn NB I J K T.tm_pos T.tn_pos hI hJ, packB_eq]
+  congr 1
+  refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨rfl, ?_⟩
+  exact Gemm.Lemmas.read_packB T.tn NB J K T.tn_pos hJ bo bb br bc B b.val k j.val b.isLt hk j.isLt
+
+/-- **The tiles of `tiledAuto` give the entries of the products**, packed or not, `B` in place or not: for tiles
+that fit the matrices, the entry `(i, j)` of the product `b` is `alpha` times the fused fold over `k` of `A` at
+`ao + b ab + i ar + k ac` and `B` at `bo + b bb + k br + j bc`, in either regime and for every value of the
+machine-dependent fields of `L` (`cap`, `l3`). -/
+theorem getElem_tiledAuto (L : GemmCodes R) (T : Tile R) (NB I J K : Nat) (hI : T.tm ≤ I) (hJ : T.tn ≤ J)
+    (alpha : R) (A : AnyBuf R .real) (ao ab ar ac : Int) (B : AnyBuf R .real) (bo bb br bc : Int) (b : Fin NB)
+    (i : Fin I) (j : Fin J) :
+    (tiledAuto L T NB I J K alpha A ao ab ar ac B bo bb br bc)[(⟨b.val * (I * J) + (i.val * J + j.val),
+        Gemm.Lemmas.batch_pos_lt b.isLt i.isLt j.isLt⟩ : Fin (NB * (I * J)))]
+      = alpha * Update.fmaSum (fun k => A.view.read (ao + (b.val : Int) * ab + (i.val : Int) * ar + (k : Int) * ac))
+          (fun k => B.view.read (bo + (b.val : Int) * bb + (k : Int) * br + (j.val : Int) * bc)) K := by
   unfold tiledAuto
   split
-  · rename_i hp
-    have hb : b.val = 0 := by have := b.isLt; have := GemmCodes.Lemmas.packs_one L hp; omega
-    rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_reindex]
-    simp only [hb, Nat.zero_mul, Nat.zero_add]
-    rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat (k := (⟨i.val * J + j.val,
-      Nat.mul_add_lt_mul_of_lt_of_lt_right i.isLt j.isLt⟩ : Fin (I * J))), tiledCP_eq]
-    exact Gemm.Lemmas.getElem_tiledCP T.tm T.tn _ _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ i j
-  · exact getElem_tiledRowMajor T NB I J K hI hJ alpha A B _ b i j
+  · split
+    · rename_i _ hb
+      obtain ⟨h1, h2, h3, h4⟩ := hb
+      have hb0 : b.val = 0 := by have := b.isLt; omega
+      rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat, Tensor.Lemmas.getElem_nat_reindex]
+      simp only [hb0, Nat.zero_mul, Nat.zero_add]
+      rw [← Tensor.Lemmas.getElem_fin_eq_getElem_nat (k := (⟨i.val * J + j.val,
+        Nat.mul_add_lt_mul_of_lt_of_lt_right i.isLt j.isLt⟩ : Fin (I * J))), tiledCP_eq,
+        Gemm.Lemmas.getElem_tiledCP T.tm T.tn _ _ _ _ T.tm_pos T.tn_pos hI hJ alpha _ _ _ _ _ i j]
+      congr 1
+      refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k _ => ⟨?_, ?_⟩
+      · rw [h2, h3, h4]
+        push_cast
+        ring_nf
+      · congr 1
+        push_cast
+        ring
+    · exact getElem_tiledPanels T NB I J K hI hJ alpha A ao ab ar ac B bo bb br bc _ _ b i j
+  · rename_i hn
+    have hc : bc = 1 := by
+      simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, Decidable.not_not] at hn
+      exact hn.2
+    rw [tiledC_eq, Gemm.Lemmas.getElem_tiledC T.tm T.tn NB I J K T.tm_pos T.tn_pos hI hJ]
+    congr 1
+    refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k _ => ⟨rfl, ?_⟩
+    rw [Gemm.Lemmas.readB_inPlace, hc, Int.mul_one]
 
 /-- The compiled `entries` is `Gemm.entries`. -/
 theorem entries_eq (c : Code gemmEntryA.toKernel R) (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) :
@@ -163,6 +200,63 @@ theorem read_rowMajorBuf (L : LibCodes R) {n : Nat} (xs : R^[n]) (xmap : Layout 
     apply Tensor.Lemmas.getElem_nat_congr
     exact Layout.Lemmas.pos_plain xmap h ⟨e, he⟩
   · rw [Ops.Lemmas.gather_eq]
+
+/-- **The operand as the tiles read it is the operand**: inside the shape, the buffer of `matSource` read at
+`o + b sb + x sx + y sy` is the row-major buffer of the operand read at its row-major position `b (X Y) + x Y + y`
+(`X`, `Y` the entries of the groups of the rows and the columns). -/
+theorem read_matSource (L : LibCodes R) {pb px py : Rank} {gb : Shape pb} {gx : Shape px} {gy : Shape py} {n : Nat}
+    (xs : R^[n]) (l : Layout (.prod gb (.prod gx gy)) h(n)) (keep : Nat × Nat × Nat → Bool) (b x y : Nat)
+    (hb : b < gb.numel) (hx : x < gx.numel) (hy : y < gy.numel) :
+    (matSource L xs l keep).1.view.read ((matSource L xs l keep).2.1 + (b : Int) * (matSource L xs l keep).2.2.1
+        + (x : Int) * (matSource L xs l keep).2.2.2.1 + (y : Int) * (matSource L xs l keep).2.2.2.2)
+      = (rowMajorBuf L xs l).view.read (((b * (gx.numel * gy.numel) + x * gy.numel + y : Nat) : Int)) := by
+  have he : b * (gx.numel * gy.numel) + x * gy.numel + y < (gb.prod (gx.prod gy)).numel := by
+    show _ < gb.numel * (gx.numel * gy.numel)
+    rw [Nat.add_assoc]
+    exact Nat.mul_add_lt_mul_of_lt_of_lt_right hb (Nat.mul_add_lt_mul_of_lt_of_lt_right hx hy)
+  unfold matSource
+  by_cases hp : Layout.plain l = true
+  · simp only [hp, ite_true]
+    unfold rowMajorBuf
+    rw [ite_eq_left hp]
+    congr 1
+    push_cast
+    ring
+  · simp only [hp, ite_false, Bool.false_eq_true]
+    split
+    · rename_i sb sx sy hm
+      replace hm := (Option.filter_eq_some_iff.mp hm).1
+      rw [read_rowMajorBuf L xs l _ he]
+      -- the index of the row-major position `b (X Y) + x Y + y`
+      let tb : FinHTuple gb := IndexType.fromFin (⟨b, hb⟩ : Fin gb.numel)
+      let tx : FinHTuple gx := IndexType.fromFin (⟨x, hx⟩ : Fin gx.numel)
+      let ty : FinHTuple gy := IndexType.fromFin (⟨y, hy⟩ : Fin gy.numel)
+      let t : FinHTuple (gb.prod (gx.prod gy)) := tb.prod (tx.prod ty)
+      have ht : ((IndexType.toFin t).val : Nat) = b * (gx.numel * gy.numel) + x * gy.numel + y := by
+        rw [Axes.Lemmas.toFin_prod, Axes.Lemmas.toFin_prod]
+        simp only [tb, tx, ty, IndexType.toFin_fromFin]
+        show y + gy.numel * x + (gx.numel * gy.numel) * b = _
+        ring
+      rw [← ht, Layout.Lemmas.read_gather xs l t]
+      have hpos : (((l.eval t.val).toScalar : Nat) : Int)
+          = Layout.offZ l + ((tb.val.rowMajorIndex gb * sb : Nat) : Int) + ((tx.val.rowMajorIndex gx * sx : Nat) : Int)
+            + ((ty.val.rowMajorIndex gy * sy : Nat) : Int) :=
+        Layout.Lemmas.pos_matStrides l sb sx sy hm tb.val tx.val ty.val
+      simp only [tb, tx, ty, FinHTuple.Lemmas.rowMajorIndex_fromFin] at hpos
+      have hlt := FinHTupleMap.Lemmas.eval_toScalar_lt l _ t.isLt
+      have hq : Layout.offZ l + (b : Int) * (sb : Int) + (x : Int) * (sx : Int) + (y : Int) * (sy : Int)
+          = (((l.eval t.val).toScalar : Nat) : Int) := by
+        rw [hpos]
+        push_cast
+        ring
+      dsimp only
+      rw [hq]
+      exact AnyBuf.Lemmas.read_ofTensor xs ⟨_, hlt⟩
+    · unfold rowMajorBuf
+      rw [ite_eq_right (by simpa using hp)]
+      congr 1
+      push_cast
+      ring
 
 end Ops.Lemmas
 
@@ -353,8 +447,18 @@ theorem Lemmas.gemmNewByTiles_eq (L : GemmCodes R) {an bn : Nat} (alpha : R) (A 
   split
   · rename_i T hT
     obtain ⟨hI, hJ⟩ := GemmCodes.Lemmas.pick_fits L _ _ T hT
-    exact Lemmas.batch_eq_gemmNew L.lib alpha A amap B bmap _ fun b i j =>
-      Ops.Lemmas.getElem_tiledAuto L T _ _ _ _ hI hJ alpha _ _ b i j
+    refine Lemmas.batch_eq_gemmNew L.lib alpha A amap B bmap _ fun b i j => ?_
+    let ka : Nat × Nat × Nat → Bool := fun s => s.2.2 == 1 || decide (is.numel * ks.numel * L.bytes < L.copyAFrom)
+    let kb : Nat × Nat × Nat → Bool := fun _ => true
+    refine (Ops.Lemmas.getElem_tiledAuto L T _ _ _ _ hI hJ alpha (Ops.matSource L.lib A amap ka).1
+      (Ops.matSource L.lib A amap ka).2.1 (Ops.matSource L.lib A amap ka).2.2.1
+      (Ops.matSource L.lib A amap ka).2.2.2.1 (Ops.matSource L.lib A amap ka).2.2.2.2
+      (Ops.matSource L.lib B bmap kb).1 (Ops.matSource L.lib B bmap kb).2.1 (Ops.matSource L.lib B bmap kb).2.2.1
+      (Ops.matSource L.lib B bmap kb).2.2.2.1 (Ops.matSource L.lib B bmap kb).2.2.2.2 b i j).trans ?_
+    congr 1
+    refine KernelLang.Ops.Lemmas.fmaSum_congr _ fun k hk => ⟨?_, ?_⟩
+    · exact Ops.Lemmas.read_matSource L.lib A amap ka b.val i.val k b.isLt i.isLt hk
+    · exact Ops.Lemmas.read_matSource L.lib B bmap kb b.val k j.val b.isLt hk j.isLt
   · split
     · rename_i hb
       refine Lemmas.reindex_eq_gemmNew L.lib hb alpha A amap B bmap _ fun i j => ?_

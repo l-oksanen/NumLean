@@ -152,6 +152,51 @@ at `offZ + i * rowStride + j * colStride` (`Layout.Lemmas.pos_mat`). -/
 @[inline] def Layout.colStride {I J n : Nat} (l : Layout (.prod (.leaf I) (.leaf J)) h(n)) : Int :=
   ((l.stride.snd.toScalar.toScalar : Nat) : Int)
 
+/-! ### The strides of a batch of matrices -/
+
+/-- The stride of the last axis of a group of axes; `d` for a group without an axis. -/
+def Layout.lastStride : {p : HTuple.Profile} → HTuple (HTuple Nat .leaf) p → Nat → Nat
+  | .unit, .unit, d => d
+  | .leaf, .leaf s, _ => s.toScalar
+  | .prod _ _, .prod sa sb, d => Layout.lastStride sb (Layout.lastStride sa d)
+
+/-- The walk over the strides of a group of axes from its last axis: `some` (`c` times the entries of the group)
+when the stride of every axis is `c` times the entries of the axes after it (the row-major strides times `c`),
+else `none`. No list is built. -/
+def Layout.chainGo : {p : HTuple.Profile} → HTuple Nat p → HTuple (HTuple Nat .leaf) p → Nat → Option Nat
+  | .unit, .unit, .unit, c => some c
+  | .leaf, .leaf e, .leaf s, c => if s.toScalar = c then some (c * e) else none
+  | .prod _ _, .prod a b, .prod sa sb, c =>
+    match Layout.chainGo b sb c with
+    | some c' => Layout.chainGo a sa c'
+    | none => none
+
+/-- **The stride of a group of axes read as one axis**: `some t` when the strides of the group are the row-major
+ones times `t` (the stride of its last axis), so that the index `x` of the group is at `t` times its row-major
+position (`Layout.Lemmas.dot_groupStride`); `none` otherwise. -/
+def Layout.groupStride {p : HTuple.Profile} (sh : HTuple Nat p) (st : HTuple (HTuple Nat .leaf) p) : Option Nat :=
+  match Layout.chainGo sh st (Layout.lastStride st 0) with
+  | some _ => some (Layout.lastStride st 0)
+  | none => none
+
+/-- **The strides of a layout of a batch of matrices**, the shape `batch × rows × columns` (each a group of axes):
+`some (sb, sx, sy)` when each group is read as one axis (`Layout.groupStride`), so that the entry `(x, y)` of the
+matrix `b` is at `offset + b sb + x sx + y sy`, with `b`, `x`, `y` the row-major positions in the groups
+(`Layout.Lemmas.pos_matStrides`); `none` otherwise. A walk over the strides; no list is built.
+
+```
+batch 2 of 3 x 4, flat storage of 24:   strides (12 | 4 | 1)     some (12, 4, 1)   row-major
+                                        strides (12 | 1 | 3)     some (12, 1, 3)   each matrix column-major
+                                        strides (0 | 4 | 1)      some (0, 4, 1)    one matrix shared by the batch
+rows 2 x 3 (one group), stride (1, 2)                            none              the group is not one axis
+``` -/
+def Layout.matStrides {pb px py : Rank} {sb : Shape pb} {sx : Shape px} {sy : Shape py} {n : Nat}
+    (l : Layout (.prod sb (.prod sx sy)) h(n)) : Option (Nat × Nat × Nat) :=
+  match Layout.groupStride sb l.stride.fst, Layout.groupStride sx l.stride.snd.fst,
+      Layout.groupStride sy l.stride.snd.snd with
+  | some b, some x, some y => some (b, x, y)
+  | _, _, _ => none
+
 /-! ## Row-major layouts -/
 
 /-- The row-major strides of axes with the extents `dims` that are followed by axes of `acc` entries. The

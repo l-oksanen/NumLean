@@ -1222,8 +1222,8 @@ over its strides:
 | `gemv` | 10 000 (`rows * cols`) | 4 000 to 4 700 | a matrix and a vector of consecutive memory | other matrices: from 150 000; not a matrix: generic unless consecutive memory |
 | `gemvNew` | 5 000 | 1 800 to 2 300 | as `gemv` | as `gemv` |
 | `ger` | 256 | 82 to 94 | a matrix through any layout | not a matrix: generic |
-| `gemm` | 6 000 (`i * j * k`, of one matrix of a batch) | 2 600 to 2 800 | operands row-major from position 0, with a batch or not | other layouts: from 60 000 |
-| `gemmNew` | 1 000 | 280 to 310 | as `gemm` | as `gemm` |
+| `gemm` | 6 000 (`i * j * k`, of one matrix of a batch) | 2 600 to 2 800 | operands row-major from position 0, with a batch or not | other layouts: from 16 000 (break-even 8 000 to 10 000, strided and column-major) |
+| `gemmNew` | 1 000 | 280 to 310 | as `gemm` | other layouts: from 8 000 (break-even 2 000 to 4 000) |
 
 The thresholds are about twice the break-even work (the margin: a measurement of other sizes, another CPU). In
 the run of the generated section `auto` is never more than 1.16 times the generic loop (three measurements above
@@ -1637,6 +1637,54 @@ load of other processes 3-4. Time per call in µs, one thread → 16 threads (th
 * The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
   whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
   is 480 µs, the compiled kernel on 16 threads 41-47.
+
+## The matrix product through strides (branch `lane/host-fast-paths`, 2026-12-08)
+
+`Host.gemmNewByTiles` reads an operand where it is when its layout reads each group of axes (the batch, the rows,
+the columns) as one axis with a stride (`Layout.matStrides`): a transposed, strided, offset or shared operand
+(batch stride `0`). The tiles (`gemmTileC`) read `A` and `B` through offset and strides; a `B` whose columns are not
+consecutive is copied into panels by `gemmPackB`, which reads it through its strides, for every matrix of a batch
+in one launch. Before, such an operand was gathered row-major (`gatherN`, one launch) first. The two choices were
+decided by the code, not by a race: the pack of `B` copies anyway, so a strided `B` costs the pack's reads only.
+
+Measured (probe of `tiledAuto`, f64, one thread on core 3, load 6.3, GFLOP/s):
+
+| n | A row, B row | A column-major, B row | A row, B column-major | both column-major | `packB` row / column-major (ns per entry) |
+|---|---|---|---|---|---|
+| 256 | 17.9 | 17.7 | 17.6 | 18.4 | 1.4 / 1.9 |
+| 512 | 20.5 | 12.8 | 19.1 | 13.2 | 2.3 / 5.7 |
+| 1024 | 21.0 | 10.0 | 19.0 | 10.1 | 2.5 / 7.1 |
+
+A column-major `A` read in place is slow from a column stride of 4 KiB (the tiles walk `A` down `K`, a new line of
+one set of the L1 and a new page at every `k`; the cause is inferred, not profiled), so an `A` whose columns are
+not consecutive is gathered row-major from a footprint of `2^20` bytes of one matrix (`GemmCodes.copyAFrom`; 256 x
+256 at f64 is fine in place, 512 x 512 is not). A column-major `B` costs 5 to 10 % (its pack, 2.5 times slower per
+entry than a row-major one).
+
+The table rows before (`23a5f453`, the start of the branch) and after (with the copy rule and the thresholds below),
+run back to back twice, f64, `auto`, one thread on core 3, load 7.7 at the start and 4.5 at the end (the machine
+shared with builds; the contiguous rows themselves move by up to 20 % between the runs), GFLOP/s, the first run
+(the second in the journal of the branch):
+
+| n | `gemmNew` contig | strided before → after | colmajor before → after | batch of 8 before → after | batchcol before → after |
+|---|---|---|---|---|---|
+| 16 | 2.5 | 1.4 → 1.9 | 1.4 → 2.0 | 1.6 → 11.1 | 2.0 → 1.9 |
+| 32 | 12.9 | 2.0 → 13.1 | 2.0 → 8.8 | 2.0 → 20.7 | 2.6 → 13.4 |
+| 64 | 25.6 | 5.3 → 23.2 | 5.0 → 20.0 | 2.3 → 27.9 | 2.8 → 20.4 |
+| 128 | 27.4 | 8.2 → 27.2 | 8.7 → 23.8 | 1.3 → 26.1 | 1.6 → 21.8 |
+| 256 | 27.4 | 10.3 → 28.3 | 12.3 → 23.6 | 1.5 → 27.4 | 1.6 → 23.4 |
+| 512 | 28.0 | 12.4 → 26.5 | 13.9 → 20.7 | 0.4 → 25.1 | 0.5 → 17.2 |
+| 1024 | 26.4 | 13.9 → 27.0 | 14.7 → 22.4 | | |
+
+Strided is at 0.9 to 1.04 of the contiguous product from `n = 64` on; column-major at 0.74 to 0.87 (`gemmNew`)
+and 0.64 to 0.75 (`gemm`, whose column-major destination is a scatter after the product). What is left of the
+column-major gap: the pack of a column-major `B` (5.7 to 7.1 ns per entry against 2.3 to 2.5 row-major: its loop
+reads a row of `B` across the columns) and, from `2^20` bytes, the gather of `A` (2.5 to 3.5 ns per entry). A
+pack that walks a column-major `B` down its columns would remove most of the first; not done.
+
+The threshold of the other layouts was 60 000 (`i j k`), measured with the gathers; with the operands read
+through their strides the compiled product wins from 2 000 to 4 000 (`gemmNew`) and 8 000 to 10 000 (`gemm`)
+(f64, load 7.3), and the thresholds are 8 000 and 16 000 (`Host.Tuning.thresholdsMany`).
 
 ## The integers of the tiles of the matrix product (moved from `Kernel/Host/Ops/Gemm.lean`, 2026-12-01)
 

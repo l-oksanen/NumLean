@@ -69,7 +69,7 @@ def tileLaunches (T : Tally) (X : PrecOps R) (Tl : Host.Tile R) (NB I J K : Nat)
     (AnyBuf.ofTensor As, (AnyBuf.ofTensor Bs, ())) [NB, (J + Tl.tn - 1) / Tl.tn, (I + Tl.tm - 1) / Tl.tm] init true
     (expect := some .i32In)
   -- the same tiles on the panels of `B` (the panels by the compiled `gemmPackB`, checked through the products)
-  let P := Host.Ops.packB Tl J K (AnyBuf.ofTensor B)
+  let P := Host.Ops.packB Tl 1 J K 0 0 (J : Int) 1 (AnyBuf.ofTensor B)
   -- the rows of tiles in blocks: one block, one row of tiles per block, and blocks of 3 (a last block that runs
   -- tiles beyond the last row)
   for mb in [0, 1, 3] do
@@ -108,6 +108,42 @@ def tileProduct (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk 
   one (col _) (row _) "col/row"
   one (row _) (col _) "row/col"
   one (col _) (col _) "col/col"
+
+/-- `Host.gemmNewByTiles` through the layouts `amap`, `bmap` (operands of the sizes of their storage) against
+`Ops.gemmNew` through the interpreter, packed and not, a transposed `A` read in place and copied. -/
+def stridedOne (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk : Rank} {bs : Shape rb}
+    {is : Shape ri} {js : Shape rj} {ks : Shape rk} {an bn : Nat} (amap : Layout (bs.prod (is.prod ks)) h(an))
+    (bmap : Layout (bs.prod (ks.prod js)) h(bn)) (name : String) : IO Unit := do
+  let A : R^[an] := vec an (g X 63)
+  let B : R^[bn] := vec bn (g X 64)
+  let alpha : R := X.ofFloat (-1.3)
+  for (packFrom, rowBlock, copyAFrom) in [(0, Host.Tuning.never, Host.Tuning.never), (0, 3, Host.Tuning.never),
+      (Host.Tuning.never, Host.Tuning.never, Host.Tuning.never), (Host.Tuning.never, Host.Tuning.never, 0)] do
+    let L' : Host.GemmCodes R := { L with packFrom := packFrom, rowBlock := rowBlock, copyAFrom := copyAFrom }
+    same X s!"gemmNewByTiles {name}, packed = {packFrom == 0}, row block {rowBlock}, A copied from {copyAFrom}"
+      (Host.gemmNewByTiles L' alpha A amap B bmap) (Ops.gemmNew alpha A amap B bmap)
+    T.launches.modify (· + 1)
+
+/-- `Host.gemmNewByTiles` through layouts whose groups of axes are each one axis (`Layout.matStrides`): every
+matrix transposed (`A`, `B` or both: `B` then has no consecutive columns and is packed), and one operand shared by
+the batch (batch stride `0`). -/
+def tileProductStrided (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
+    (is : Shape ri) (js : Shape rj) (ks : Shape rk) (name : String) : IO Unit := do
+  let trA : Layout (bs.prod (is.prod ks)) h((bs.prod (ks.prod is)).numel) :=
+    (FinHTupleMap.rowMajorMap (bs.prod (ks.prod is))).comp ((FinHTupleMap.id bs).pair (Layout.swap is ks))
+  let trB : Layout (bs.prod (ks.prod js)) h((bs.prod (js.prod ks)).numel) :=
+    (FinHTupleMap.rowMajorMap (bs.prod (js.prod ks))).comp ((FinHTupleMap.id bs).pair (Layout.swap ks js))
+  let rowA : Layout (bs.prod (is.prod ks)) h((bs.prod (is.prod ks)).numel) := Layout.rowMajor _
+  let rowB : Layout (bs.prod (ks.prod js)) h((bs.prod (ks.prod js)).numel) := Layout.rowMajor _
+  let sharedA : Layout (bs.prod (is.prod ks)) h((is.prod ks).numel) :=
+    (FinHTupleMap.rowMajorMap (is.prod ks)).comp (FinHTupleMap.sndMap bs (is.prod ks))
+  let sharedB : Layout (bs.prod (ks.prod js)) h((ks.prod js).numel) :=
+    (FinHTupleMap.rowMajorMap (ks.prod js)).comp (FinHTupleMap.sndMap bs (ks.prod js))
+  stridedOne T X L trA rowB s!"{name} Aᵀ/row"
+  stridedOne T X L rowA trB s!"{name} row/Bᵀ"
+  stridedOne T X L trA trB s!"{name} Aᵀ/Bᵀ"
+  stridedOne T X L sharedA rowB s!"{name} shared A/row"
+  stridedOne T X L trA sharedB s!"{name} Aᵀ/shared B"
 
 /-- `Host.gemmByTiles` (the product into a destination layout, `beta` given or not) against `Ops.gemm` through
 the interpreter, into a row-major and into a column-major destination. -/
@@ -190,6 +226,15 @@ def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) : IO Unit := d
   tileProduct T X L h(3) h(9) h(17) h(0) "3 x (9 x 0) (0 x 17)"
   tileProduct T X L h(2, 3) h(9) h(25) h(4) "(2, 3) x (9 x 4) (4 x 25)"
   tileProduct T X L h(2) h(2, 5) h(3, 7) h(6) "2 x ((2, 5) x 6) (6 x (3, 7))"
+  -- operands read through their strides (transposed, shared), with a batch and without, packed and not, a group of
+  -- rank 2, sizes without room for a tile
+  tileProductStrided T X L h(1) h(19) h(101) h(13) "(19 x 13) (13 x 101)"
+  tileProductStrided T X L h(1) h(8) h(48) h(5) "(8 x 5) (5 x 48)"
+  tileProductStrided T X L h(3) h(13) h(50) h(7) "3 x (13 x 7) (7 x 50)"
+  tileProductStrided T X L h(2) h(17) h(9) h(0) "2 x (17 x 0) (0 x 9)"
+  tileProductStrided T X L h(2, 2) h(9) h(25) h(4) "(2, 2) x (9 x 4) (4 x 25)"
+  tileProductStrided T X L h(2) h(2, 5) h(3, 7) h(6) "2 x ((2, 5) x 6) (6 x (3, 7))"
+  tileProductStrided T X L h(4) h(3) h(5) h(4) "4 x (3 x 4) (4 x 5)"
   -- into a destination layout, `beta` given or not
   tileProductR T X L h(1) h(3) h(5) h(4) "(3 x 4) (4 x 5)"
   tileProductR T X L h(1) h(19) h(101) h(13) "(19 x 13) (13 x 101)"
@@ -204,6 +249,6 @@ def runGemmTile : IO Unit := do
   let T ← Tally.new
   gemmTileAt T p32 Host.gemmCodes32
   gemmTileAt T p64 Host.gemmCodes64
-  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewByTiles = Ops.gemmNew packed and not, for row-major and column-major operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
+  IO.println s!"host backend: the matrix product by tiles: {← T.launches.get} launches and products ({← T.calls.get} calls of compiled code, {← T.allIn.get} launches without bounds tests) agree with the interpreter bit for bit; Host.gemmNewByTiles = Ops.gemmNew packed and not, for row-major, column-major, transposed and shared operands, sizes that are no multiples of the tile, 1 x n, n x 1, empty, batches, both precisions, tiles for 512-bit and for 256-bit vectors; = NumLean's tensorGemmNew on exact data"
 
 end NumLean.Tests.KernelLang.Host

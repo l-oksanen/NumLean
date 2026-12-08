@@ -76,7 +76,7 @@ tiles on packed panels (the panels with the same team), and a batch of three by 
     let A := buf64 (I * K) seed
     let B := buf64 (K * J) (seed + 1)
     mixHash (mixHash (hash64 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
-      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A B team team)))
+      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A 0 (J : Int) 1 B team team)))
       (hash64 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf64 (3 * (I * K)) seed) (buf64 (3 * (K * J)) (seed + 1))
         team))
   | none => 0
@@ -88,7 +88,7 @@ tiles on packed panels (the panels with the same team), and a batch of three by 
     let A := buf32 (I * K) seed
     let B := buf32 (K * J) (seed + 1)
     mixHash (mixHash (hash32 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
-      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A B team team)))
+      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A 0 (J : Int) 1 B team team)))
       (hash32 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf32 (3 * (I * K)) seed) (buf32 (3 * (K * J)) (seed + 1))
         team))
   | none => 0
@@ -118,12 +118,12 @@ def regimes64 : List (GemmCodes Float64) :=
   if f32 then
     match Host.gemmCodes32.pick I J with
     | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.gemmCodes32) T 1 I J K 1.25 (buf32 (I * K) 1)
-        (buf32 (K * J) 2))
+        0 ((I * K : Nat) : Int) (K : Int) 1 (buf32 (K * J) 2) 0 ((K * J : Nat) : Int) (J : Int) 1)
     | none => 0
   else
     match Host.gemmCodes64.pick I J with
     | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.gemmCodes64) T 1 I J K 1.25 (buf64 (I * K) 1)
-        (buf64 (K * J) 2))
+        0 ((I * K : Nat) : Int) (K : Int) 1 (buf64 (K * J) 2) 0 ((K * J : Nat) : Int) (J : Int) 1)
     | none => 0
 
 /-- The hash of the unpacked tiles on the calling thread (the reference of `autoHash`). -/
