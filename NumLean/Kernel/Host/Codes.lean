@@ -157,6 +157,11 @@ structure GerCodes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r 
   rows : Code gerRows.toKernel R
   /-- The update by columns (`Ops.gerColsMat`). -/
   cols : Code gerCols.toKernel R
+  /-- The entries `I J` of a matrix from which a strided vector that the update reads along the consecutive entries
+  of `A` is gathered first (`Host.Ops.gerGatherY`, `Host.Ops.gerGatherX`): one pass over the vector and one launch
+  (about 0.5 us), which wins at `64 x 64` and loses 3.5 times at `16 x 16` (f64, measured on one machine; f32 is
+  not measured, `docs/performance/host.md`). Any value gives the same update. -/
+  gatherFrom : Nat := 4096
 
 /-- **One size of tile with its compiled kernels** at the scalar `R`: `gemmTileC tm tn`, and the same tiles on
 packed panels of `B` (`gemmTileCP tm tn`) with the kernel of the panels (`gemmPackB tn`). -/

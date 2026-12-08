@@ -20,7 +20,8 @@ the tuning table of the run (`Host.Tuning.current`, `Host/Tuning.lean`):
 
 * `Host.Choice`: one decision per method, a function of the shapes and of the layouts of a call (they are
   arguments of the method);
-* `Host.Choice.ofTable t`: **the decisions of a tuning table** `t` for the real scalars: the variant of the table
+* `Host.Choice.ofTable t tile`: **the decisions of a tuning table** `t` for the real scalars (`tile i j`: a matrix
+  `i x j` has room for a compiled tile of the matrix product): the variant of the table
   for the method, **the class of the layouts** (`Host.Tuning.Cls`: one axis or several, consecutive memory or
   not) and **the work** of the call. **The work is compared first** with the floor of the method (for a shape of
   one axis: one comparison of machine words), and below it the generic loop runs without a look at the layouts.
@@ -120,17 +121,21 @@ shapes are `many` when the matrix is consecutive memory (`rmA ()`), `other` othe
 
 /-- The decision of a matrix product: the work is `i * j * k`, the work of one matrix of the batch, of the class
 `fast` when the operands are row-major from position `0` (`plain ()`: nothing is gathered) and `strided` otherwise.
-**A batch is decided as each of its matrices alone**: a batch and the products of its matrices one by one run the
-same branch, so they have the same bits (the compiled tiles, the entries and `gemmBatch` all add the terms of an
-entry in the same fused fold). -/
-@[inline] def mulSmall {ri rj rk : Rank} (t : Tuning.Table) (op : Tuning.Op) (is : Shape ri) (js : Shape rj)
-    (ks : Shape rk) (plain : Unit → Bool) : Bool :=
-  decideBy t op (is.numel * js.numel * ks.numel) fun _ => if plain () then .fast else .strided
+**A batch of matrices with room for a tile is decided as each of its matrices alone**: the batch and the products
+of its matrices one by one run the same branch, so they have the same bits (the compiled tiles and the entries add
+the terms of an entry in the same fused fold). **A batch of matrices without room for a tile** (`tile i j = false`,
+the tiles of `Host.GemmCodes.pick`) runs the generic loop: its compiled path, `gemmBatch`, is 1.4–1.9 times slower
+than the generic loop for such batches (`docs/performance/host.md`, the layouts `batchj1`, `batchj4`, `batchi4`), so
+such a batch and its matrices one by one (the entries above the threshold) may differ in their bits. -/
+@[inline] def mulSmall {rb ri rj rk : Rank} (t : Tuning.Table) (tile : Nat → Nat → Bool) (op : Tuning.Op)
+    (bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk) (plain : Unit → Bool) : Bool :=
+  if bs.numel != 1 && !tile is.numel js.numel then true
+  else decideBy t op (is.numel * js.numel * ks.numel) fun _ => if plain () then .fast else .strided
 
 /-- **The decisions of a tuning table** (`Host.Tuning.Table`, whose `Cls` documents the classes of every
 method). Every decision is lawful (`Host.Lemmas.lawfulRoundingTensorRingOpsDispatch`), so the table may be any
 value: `Host.Tuning.current` is fixed when NumLean is built (`Kernel/Host/Tuning/Built.lean`). -/
-@[inline] def Choice.ofTable (t : Tuning.Table) : Choice where
+@[inline] def Choice.ofTable (t : Tuning.Table) (tile : Nat → Nat → Bool) : Choice where
   sum {_ _ shape} xmap := vecSmall t .sum shape fun _ => Layout.isRowMajor xmap || Layout.isColDense xmap
   axpy {_ _ _ shape} xmap ymap :=
     vecSmall t .axpy shape (fun _ => Layout.isRowMajor xmap && Layout.isRowMajor ymap) (par := true)
@@ -148,12 +153,12 @@ value: `Host.Tuning.current` is fixed when NumLean is built (`Kernel/Host/Tuning
     | .leaf I, .leaf J => if parWorth t (I * J) then false else decideBy t .ger (I * J) fun _ => .fast
     | rows, cols =>
       if parWorth t (rows.numel * cols.numel) then false else decideBy t .ger (rows.numel * cols.numel) fun _ => .other
-  gemm {_ _ _ _ _ _ _ _ is js ks} amap bmap cmap :=
-    mulSmall t .gemm is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
+  gemm {_ _ _ _ _ _ _ bs is js ks} amap bmap cmap :=
+    mulSmall t tile .gemm bs is js ks fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
   gemvNew {_ _ _ _ rows cols} amap xmap :=
     matSmall t .gemvNew rows cols (fun _ => Layout.isRowMajor amap && Layout.isRowMajor xmap) fun _ => Layout.isRowMajor amap
-  gemmNew {_ _ _ _ _ _ _ is js ks} amap bmap :=
-    mulSmall t .gemmNew is js ks fun _ => Layout.plain amap && Layout.plain bmap
+  gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
+    mulSmall t tile .gemmNew bs is js ks fun _ => Layout.plain amap && Layout.plain bmap
 
 /-- **The decisions by the size of a call only**, from the floors `fs` of a tuning table (`Tuning.Table.floors`,
 an array computed once): `true` (the first structure) when the work of the call is below the floor of its method

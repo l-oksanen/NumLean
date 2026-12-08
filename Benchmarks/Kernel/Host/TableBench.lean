@@ -48,12 +48,15 @@ its time per unit of work (entries; `n ^ 2`; the multiply-adds `n ^ 3`), a call 
 | `colmajor` | `Layout.colMajor (colShape n)`: the 2-axis shape `h(n / 4, 4)` (`h(n, 1)` for `n < 4`) read column-major, for every operand | `Layout.colMajor h(n, n)` for every matrix operand; the vectors contiguous |
 | `batch` | | `batchRows 8 n`: `8` row-major matrices one after the other, for every operand of `gemm` and `gemmNew` (no other operation); a row is one call for the whole batch |
 | `batchcol` | | `batchCols 8 n`: `8` matrices one after the other, each stored column-major (a batch of transposes), for every operand of `gemm` and `gemmNew` |
+| `batchj1`, `batchj4` | | `8` row-major products `(n x n) (n x J)`, `J = 1` and `J = 4`: matrices narrower than a tile |
+| `batchi4` | | `8` row-major products `(4 x n) (n x n)`: matrices with fewer rows than a tile |
 
 `axpySelf` adds a slice of a tensor to a disjoint slice of the same tensor: the first half to the second half of
 a tensor of `2 * n` (`contig`), every second entry of the first half to every second entry of the second half of
 a tensor of `4 * n` (`strided`), the column-major layout in the first half to the same in the second half
 (`colmajor`). `gemm` and `gemmNew` have no batch in these three layouts (the rank-0 batch,
-`FinHTupleMap.unitBatch`), and a batch of `8` in `batch` and `batchcol`.
+`FinHTupleMap.unitBatch`), and a batch of `8` in the `batch…` layouts. The time of a narrow batch is reported at
+`n`; its work is `8 n^2 J` (`batchj…`) or `8 * 4 n^2` (`batchi4`) multiply-adds, not `8 n^3`.
 
 **How.** A measurement is the time of a loop of calls divided by their number. The number is found by doubling
 until a loop takes 2 ms, then set so that a loop takes about 25 ms. A row is the best of `REPS` measurements
@@ -85,7 +88,7 @@ structure Config where
   ops : List String := []
   /-- The precisions to run (`f32`, `f64`); empty: all. -/
   precs : List String := []
-  /-- The layouts to run (`contig`, `strided`, `colmajor`, `batch`, `batchcol`); empty: all. -/
+  /-- The layouts to run (`contig`, `strided`, `colmajor`, `batch`, `batchcol`, `batchj1`, `batchj4`, `batchi4`); empty: all. -/
   layouts : List String := []
   /-- The sizes `n` of the matrices (`sizes=…`); empty: the list of the layout (`matSizes`, `batchSizes`). -/
   sizes : List Nat := []
@@ -112,7 +115,7 @@ implementation. -/
 structure Ctx where
   /-- The configuration. -/
   cfg : Config
-  /-- The layout: `contig`, `strided`, `colmajor`, `batch` or `batchcol`. -/
+  /-- The layout: `contig`, `strided`, `colmajor`, `batch`, `batchcol`, `batchj1`, `batchj4` or `batchi4`. -/
   lay : String
   /-- The precision: `f32` or `f64`. -/
   prec : String
@@ -269,6 +272,28 @@ destination of `gemm`, through the layout `pmap` in a tensor of `AN` entries. A 
     discard <| measure c "gemmNew" n0 (0 : Float)
       (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
 
+/-- **The matrix products of a batch of `batchCount` row-major products `(I x K) (K x J)`** at one size, every
+operand row-major (`gemm`: the destination too). A row is one call (the whole batch). For the batches of matrices
+narrower than a tile (`batchj1`, `batchj4`, `batchi4`). -/
+@[inline] def batchShapeOps (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 I J K : Nat) : IO Unit := do
+  let a : R := ofFloat 0.001
+  let half : R := ofFloat 0.5
+  let amap : Layout (h(batchCount).prod (h(I).prod h(K))) h((h(batchCount).prod (h(I).prod h(K))).numel) :=
+    Layout.rowMajor _
+  let bmap : Layout (h(batchCount).prod (h(K).prod h(J))) h((h(batchCount).prod (h(K).prod h(J))).numel) :=
+    Layout.rowMajor _
+  let cmap : Layout (h(batchCount).prod (h(I).prod h(J))) h((h(batchCount).prod (h(I).prod h(J))).numel) :=
+    Layout.rowMajor _
+  have hc : cmap.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+  let A : R^[(h(batchCount).prod (h(I).prod h(K))).numel] := mk ofFloat _ 3
+  let B : R^[(h(batchCount).prod (h(K).prod h(J))).numel] := mk ofFloat _ 4
+  if c.op "gemm" then
+    discard <| measure c "gemm" n0 (mk ofFloat _ 6)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A amap B bmap C cmap hc) (first toFloat)
+  if c.op "gemmNew" then
+    discard <| measure c "gemmNew" n0 (0 : Float)
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A amap B bmap)) id
+
 /-- The matrix products of a batch of row-major matrices `n x n`. -/
 @[specialize] def batchContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
   let n := n0 + (← IO.rand 0 0)
@@ -310,6 +335,9 @@ entry of the vectors. -/
   | "colmajor", true => matCol c ofFloat toFloat n
   | "batch", true => batchContig c ofFloat toFloat n
   | "batchcol", true => batchCol c ofFloat toFloat n
+  | "batchj1", true => do let m := n + (← IO.rand 0 0); batchShapeOps c ofFloat toFloat n m 1 m
+  | "batchj4", true => do let m := n + (← IO.rand 0 0); batchShapeOps c ofFloat toFloat n m 4 m
+  | "batchi4", true => do let m := n + (← IO.rand 0 0); batchShapeOps c ofFloat toFloat n 4 m m
   | _, _ => pure ()
 
 end
@@ -387,7 +415,7 @@ def main (args : List String) : IO Unit := do
       if matNames.any (sel cfg.ops) then
         for n in (if cfg.sizes.isEmpty then matSizes else cfg.sizes) do
           if cfg.minN ≤ n ∧ n ≤ cfg.maxN then stepAll cfg lay true n
-  for lay in ["batch", "batchcol"] do
+  for lay in ["batch", "batchcol", "batchj1", "batchj4", "batchi4"] do
     if sel cfg.layouts lay then
       if batchNames.any (sel cfg.ops) then
         for n in (if cfg.sizes.isEmpty then batchSizes else cfg.sizes) do

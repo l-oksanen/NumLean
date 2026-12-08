@@ -220,8 +220,8 @@ the launch of `gerByRowsMat`. -/
     (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
   | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha =>
-    if gerGatherY amap ymap then gerMatDirect G L alpha x xmap (gather L y ymap) (Layout.rowMajor (.leaf J)) A amap ha
-    else if gerGatherX amap xmap then
+    if gerGatherY G amap ymap then gerMatDirect G L alpha x xmap (gather L y ymap) (Layout.rowMajor (.leaf J)) A amap ha
+    else if gerGatherX G amap xmap then
       gerMatDirect G L alpha (gather L x xmap) (Layout.rowMajor (.leaf I)) y ymap A amap ha
     else gerMatDirect G L alpha x xmap y ymap A amap ha
   | _, _, _, _, xmap, ymap, amap, ha => gerByRows G L alpha x xmap y ymap A amap ha

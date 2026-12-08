@@ -76,11 +76,13 @@ so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vec
 
 /-- **The decisions of `Float32`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
-@[inline] def choice32 : Choice := Choice.ofTable Tuning.current.f32
+@[inline] def choice32 : Choice :=
+  Choice.ofTable Tuning.current.f32 fun I J => (realCodes32.gemm.pick I J).isSome
 
 /-- **The decisions of `Float64`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
-@[inline] def choice64 : Choice := Choice.ofTable Tuning.current.f64
+@[inline] def choice64 : Choice :=
+  Choice.ofTable Tuning.current.f64 fun I J => (realCodes64.gemm.pick I J).isSome
 
 /-- **The size-aware tensor algebra of `Float32` on `Buffer Float32`**: NumLean's loops below
 the tuning of `Host.choice32`, the compiled kernels from them on. **The instance

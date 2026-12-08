@@ -192,8 +192,9 @@ Three ways, by what the compiled code may promise:
    is one call of the C of the kernel.
 8. The kernel: `gemmTileC` (`Kernel/Lib/Gemm/TileC.lean`), compiled for the tile sizes in `Lib/GemmTile`. A
    product smaller than a tile runs `gemmEntryA` (`Host.Ops.entries`), a batch of such products `gemmBatch`
-   (`Kernel/Lib/Gemm/Entry.lean`, `Lib/Gemm`). The dispatch decides a batch as one of its matrices
-   (`Host.mulSmall`), so a batch has the bits of its matrices multiplied one by one.
+   (`Kernel/Lib/Gemm/Entry.lean`, `Lib/Gemm`). The dispatch decides a batch of matrices with room for a tile
+   as one of its matrices (`Host.mulSmall`), so such a batch has the bits of its matrices multiplied one by one; a
+   batch of matrices without room for a tile runs the generic loop (`gemmBatch` is slower there).
 
 What the product means is the plain `Ops.gemmNew` (`Kernel/Ops/Gemm.lean`): one launch of `gemmBatch`, an entry
 per work item. `Host.Lemmas.gemmNewByTiles_eq` (`Ops/GemmLemmas`) says the two are the same tensor.

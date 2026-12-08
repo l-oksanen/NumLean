@@ -24,7 +24,7 @@ VEC = ["sum", "dot", "axpy", "axpySelf", "scal", "mul"]
 MAT2 = ["gemv", "gemvNew", "ger"]
 MAT3 = ["gemm", "gemmNew"]
 OPS = VEC + MAT2 + MAT3
-LAYOUTS = ["contig", "strided", "colmajor", "batch", "batchcol"]
+LAYOUTS = ["contig", "strided", "colmajor", "batch", "batchcol", "batchj1", "batchj4", "batchi4"]
 PRECS = ["f32", "f64"]
 IMPLS = ["generic", "compiled", "auto", "openblas"]
 LAYOUT_TITLE = {
@@ -33,6 +33,9 @@ LAYOUT_TITLE = {
     "colmajor": "column-major (vectors: the shape `(n/4, 4)` read column-major; matrices: the storage of the transpose)",
     "batch": "a batch of 8 row-major matrices (the matrix products; a row is one call for the whole batch)",
     "batchcol": "a batch of 8 matrices, each stored column-major (the matrix products; a row is one call for the whole batch)",
+    "batchj1": "a batch of 8 products `(n x n) (n x 1)`, row-major (narrower than a tile; a row is one call for the whole batch)",
+    "batchj4": "a batch of 8 products `(n x n) (n x 4)`, row-major (narrower than a tile; a row is one call for the whole batch)",
+    "batchi4": "a batch of 8 products `(4 x n) (n x n)`, row-major (fewer rows than a tile; a row is one call for the whole batch)",
 }
 
 

@@ -64,18 +64,20 @@ namespace old
     if rows.numel * cols.numel < one then true
     else if rmA () then decide (rows.numel * cols.numel < many) else true
 
-/-- The matrix product: the thresholds on the work of one matrix, a batch decided as each of its matrices. -/
-@[inline] def mulSmall {rb ri rj rk : Rank} (_bs : Shape rb) (is : Shape ri) (js : Shape rj) (ks : Shape rk)
-    (one many : Nat) (plain : Unit → Bool) : Bool :=
+/-- The matrix product: the thresholds on the work of one matrix, a batch of matrices with room for a tile
+(`tile`) decided as each of its matrices, a batch of matrices without room for a tile the generic loop. -/
+@[inline] def mulSmall {rb ri rj rk : Rank} (tile : Nat → Nat → Bool) (bs : Shape rb) (is : Shape ri) (js : Shape rj)
+    (ks : Shape rk) (one many : Nat) (plain : Unit → Bool) : Bool :=
   let w := is.numel * js.numel * ks.numel
-  if w < one then true
+  if bs.numel != 1 && !tile is.numel js.numel then true
+  else if w < one then true
   else if plain () then false
   else decide (w < many)
 
 /-- The decisions of the thresholds. The sum and the dot product count a matrix stored by columns as consecutive
 memory (`Layout.isColDense`, `Ops/ReduceDense.lean`: they read it as the contiguous range), as `Host.Choice.ofTable`
 does. -/
-def choice (one strided many : Tuning.Op → Nat) : Choice where
+def choice (tile : Nat → Nat → Bool) (one strided many : Tuning.Op → Nat) : Choice where
   sum {_ _ shape} xmap :=
     vecSmall shape (one .sum) (strided .sum) (many .sum) false fun _ => Layout.isRowMajor xmap || Layout.isColDense xmap
   axpy {_ _ _ shape} xmap ymap :=
@@ -95,11 +97,11 @@ def choice (one strided many : Tuning.Op → Nat) : Choice where
     | .leaf I, .leaf J => decide (I * J < (one .ger))
     | _, _ => true
   gemm {_ _ _ _ _ _ _ bs is js ks} amap bmap cmap :=
-    mulSmall bs is js ks (one .gemm) (many .gemm) fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
+    mulSmall tile bs is js ks (one .gemm) (many .gemm) fun _ => Layout.plain amap && Layout.plain bmap && Layout.plain cmap
   gemvNew {_ _ _ _ rows cols} amap xmap :=
     matSmall rows cols (one .gemvNew) (many .gemvNew) (fun _ => Layout.isRowMajor amap && Layout.isRowMajor xmap) fun _ => Layout.isRowMajor amap
   gemmNew {_ _ _ _ _ _ bs is js ks} amap bmap :=
-    mulSmall bs is js ks (one .gemmNew) (many .gemmNew) fun _ => Layout.plain amap && Layout.plain bmap
+    mulSmall tile bs is js ks (one .gemmNew) (many .gemmNew) fun _ => Layout.plain amap && Layout.plain bmap
 
 /-- The decisions of the complex scalars before the tuning tables (`Host.Cx.choose` of the cutoffs `c`): the first
 structure below the cutoff of the method, by the size of the call only. -/
@@ -155,10 +157,10 @@ def matSame (a b : Choice) {rr rc : Rank} {rows : Shape rr} {cols : Shape rc} {A
   a.gemv amap xmap ymap == b.gemv amap xmap ymap && a.gemvNew amap xmap == b.gemvNew amap xmap &&
     a.ger ymap xmap amap == b.ger ymap xmap amap
 
-/-- The matrix products of two choices agree on the operand `amap` for every operand. -/
-def mulSame (a b : Choice) {rb ri rk : Rank} {bs : Shape rb} {is : Shape ri} {ks : Shape rk} {AN : Nat}
-    (amap : Layout (.prod bs (.prod is ks)) h(AN)) (bmap : Layout (.prod bs (.prod ks is)) h(AN))
-    (cmap : Layout (.prod bs (.prod is is)) h(AN)) : Bool :=
+/-- The matrix products of two choices agree on the operands `amap`, `bmap` and the destination `cmap`. -/
+def mulSame (a b : Choice) {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
+    {AN BN CN : Nat} (amap : Layout (.prod bs (.prod is ks)) h(AN)) (bmap : Layout (.prod bs (.prod ks js)) h(BN))
+    (cmap : Layout (.prod bs (.prod is js)) h(CN)) : Bool :=
   a.gemm amap bmap cmap == b.gemm amap bmap cmap && a.gemmNew amap bmap == b.gemmNew amap bmap
 
 /-- The matrix methods at every size of `matNs`: row-major, sub-matrix and column-major matrices, rows of two axes,
@@ -176,7 +178,11 @@ def matAll (a b : Choice) : Bool :=
       (Layout.rowMajor (h(n).prod h(n))).unitBatch &&
     mulSame a b (subMatrix n).unitBatch (subMatrix n).unitBatch (subMatrix n).unitBatch &&
     mulSame a b (Layout.rowMajor (h(2).prod (h(n).prod h(n)))) (Layout.rowMajor (h(2).prod (h(n).prod h(n))))
-      (Layout.rowMajor (h(2).prod (h(n).prod h(n))))
+      (Layout.rowMajor (h(2).prod (h(n).prod h(n)))) &&
+    mulSame a b (Layout.rowMajor (h(2).prod (h(n).prod h(n)))) (Layout.rowMajor (h(2).prod (h(n).prod h(4))))
+      (Layout.rowMajor (h(2).prod (h(n).prod h(4)))) &&
+    mulSame a b (Layout.rowMajor (h(2).prod (h(4).prod h(n)))) (Layout.rowMajor (h(2).prod (h(n).prod h(n))))
+      (Layout.rowMajor (h(2).prod (h(4).prod h(n))))
 
 /-- The thresholds measured before the tables, for the class `fast` (both precisions). -/
 def oldOne : Tuning.Op → Nat
@@ -192,20 +198,39 @@ def oldMany : Tuning.Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
   | .gemv => 150000 | .gemm => 16000 | .gemvNew => 150000 | .gemmNew => 8000 | _ => 0
 
+/-- Room for a tile of the matrix product at `Float32` (`Host.GemmCodes.pick`), as `Host.choice32` asks. -/
+def tile32 (I J : Nat) : Bool := (realCodes32.gemm.pick I J).isSome
+
+/-- Room for a tile of the matrix product at `Float64`, as `Host.choice64` asks. -/
+def tile64 (I J : Nat) : Bool := (realCodes64.gemm.pick I J).isSome
+
+/-- **A batch of matrices without room for a tile runs the generic loop**, whatever its work, in the decisions of
+the build (`Host.choice64`): a batch of `8` products `(64 x 64) (64 x J)` with `J = 1, 4` and `(4 x 64) (64 x 64)`;
+the same products alone (the rank-0 batch) and a batch of `8` products `64 x 64 x 64` run the compiled kernels. -/
+def narrowBatchOK : Bool :=
+  let c := choice64
+  let r3 (b i j : Nat) := Layout.rowMajor (h(b).prod (h(i).prod h(j)))
+  let r2 (i j : Nat) := (Layout.rowMajor (h(i).prod h(j))).unitBatch
+  c.gemmNew (r3 8 64 64) (r3 8 64 1) == true && c.gemmNew (r3 8 64 64) (r3 8 64 4) == true &&
+    c.gemmNew (r3 8 4 64) (r3 8 64 64) == true &&
+    c.gemm (r3 8 64 64) (r3 8 64 4) (r3 8 64 4) == true &&
+    c.gemmNew (r2 64 64) (r2 64 4) == false && c.gemmNew (r2 4 64) (r2 64 64) == false &&
+    c.gemmNew (r3 8 64 64) (r3 8 64 64) == false && c.gemm (r3 8 64 64) (r3 8 64 64) (r3 8 64 64) == false
+
 /-- The default table of `Float32` makes the decisions of the thresholds measured before the tables, on one
 thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
 kernel whatever the thresholds, `Host.parWorth`). -/
 def default32_same : Bool :=
-  let a := Choice.ofTable (Tuning.Tables.default.f32.setSched .axpy .fast .serial)
-  let b := old.choice oldOne oldStrided oldMany
+  let a := Choice.ofTable (Tuning.Tables.default.f32.setSched .axpy .fast .serial) tile32
+  let b := old.choice tile32 oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
 /-- The default table of `Float64` makes the decisions of the thresholds measured before the tables, on one
 thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
 kernel whatever the thresholds, `Host.parWorth`). -/
 def default64_same : Bool :=
-  let a := Choice.ofTable (Tuning.Tables.default.f64.setSched .axpy .fast .serial)
-  let b := old.choice oldOne oldStrided oldMany
+  let a := Choice.ofTable (Tuning.Tables.default.f64.setSched .axpy .fast .serial) tile64
+  let b := old.choice tile64 oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
 /-- The default tables of the complex scalars make the decisions of the cutoffs measured before the tables. -/
@@ -244,7 +269,7 @@ def floorOK : Bool :=
   match Tuning.Tables.default.parse "numlean-tuning 1\nf32 dot other 50:1\n" with
   | .ok ts =>
     ts.f32.floor .dot == 50 &&
-      (Choice.ofTable ts.f32).dot (Layout.colMajor h(4, 4, 4)) (Layout.colMajor h(4, 4, 4)) == false
+      (Choice.ofTable ts.f32 tile32).dot (Layout.colMajor h(4, 4, 4)) (Layout.colMajor h(4, 4, 4)) == false
   | .error _ => false
 
 /-- A line without breakpoints: always the generic loop. -/
@@ -393,6 +418,7 @@ def run : IO Unit := do
     | .error _ => false)
   check "default32_same" default32_same
   check "default64_same" default64_same
+  check "narrowBatch" narrowBatchOK
   check "roundTrip" roundTrip
   check "oneLine" oneLineOK
   check "floor" floorOK

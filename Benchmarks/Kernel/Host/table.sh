@@ -9,7 +9,7 @@
 #   REPS      the measurements per row, the best is kept (default 5)
 #   op=...    comma-separated operations: sum dot axpy axpySelf scal mul gemv gemvNew ger gemm gemmNew
 #   prec=...  f32, f64
-#   layout=.. contig, strided, colmajor, batch, batchcol (the last two: a batch of 8 matrices, gemm and gemmNew)
+#   layout=.. contig, strided, colmajor, batch, batchcol, batchj1, batchj4, batchi4 (the batch layouts: a batch of 8, gemm and gemmNew)
 #   impl=...  generic, compiled, auto, openblas
 #   maxn=N, minn=N   bounds on n
 #   sizes=N,...      the sizes n of the matrices, in the place of the list of the layout

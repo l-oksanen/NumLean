@@ -201,6 +201,9 @@ def runSelfGer : IO Unit := do
   let T ← Tally.new
   gerAll T p32 Host.gerCodes32 Host.codes32
   gerAll T p64 Host.gerCodes64 Host.codes64
+  -- the strided vectors gathered at every size, and never (`GerCodes.gatherFrom`)
+  gerAll T p64 { Host.gerCodes64 with gatherFrom := 0 } Host.codes64
+  gerAll T p64 { Host.gerCodes64 with gatherFrom := 2 ^ 62 } Host.codes64
   IO.println s!"host backend: {← T.launches.get} compiled launches of gerByRows agree with the interpreter (gerGathered) bit for bit"
 
 end NumLean.Tests.KernelLang.Host

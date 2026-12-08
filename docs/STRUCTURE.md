@@ -150,7 +150,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
       - `Kernel/Host/Extern/Par.lean`: The threads of the compiled host kernels
       - `Kernel/Host/Extern/TestText.lean`: The test of a launch as straight-line code: its text
       - `Kernel/Host/Extern/Text.lean`: The text of the inline `extern` of a kernel on the host
-    - `Kernel/Host/Internal/`: tier 3, 4 files
+    - `Kernel/Host/Internal/`: tier 3, 5 files
     - `Kernel/Host/Jit/`: Jit: kernels compiled on the host at run time
       - `Kernel/Host/Jit/Annotation.lean`: `@[jit_precompile …]`: the scalars at which the call sites of generic code are compiled with the package
       - `Kernel/Host/Jit/KernelOps.lean`: The host as a backend of code generic in the scalar: `KernelOps` through the JIT

@@ -145,6 +145,20 @@ def tileProductStrided (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri
   stridedOne T X L sharedA rowB s!"{name} shared A/row"
   stridedOne T X L trA sharedB s!"{name} Aᵀ/shared B"
 
+/-- `Host.gemmNewByTiles` on sub-matrices read in place: `A` (`I x K`) and `B` (`K x J`) start at an offset inside
+larger row-major matrices and their rows are longer than the sub-matrix (`Host.Ops.matSource` through
+`Layout.matStrides`, offset and row stride not those of a row-major matrix). -/
+def tileProductSub (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) (I J K : Nat) (name : String) : IO Unit := do
+  let subA : Layout (h(I).prod h(K)) h((h(I + 3, K + 5)).numel) :=
+    (FinHTupleMap.rowMajorMap h(I + 3, K + 5)).comp
+      ((FinHTupleMap.strided1D (len := I) 2 1 ⟨by omega, by omega⟩).pair
+        (FinHTupleMap.strided1D (len := K) 3 1 ⟨by omega, by omega⟩))
+  let subB : Layout (h(K).prod h(J)) h((h(K + 1, J + 7)).numel) :=
+    (FinHTupleMap.rowMajorMap h(K + 1, J + 7)).comp
+      ((FinHTupleMap.strided1D (len := K) 1 1 ⟨by omega, by omega⟩).pair
+        (FinHTupleMap.strided1D (len := J) 4 1 ⟨by omega, by omega⟩))
+  stridedOne T X L subA.unitBatch subB.unitBatch s!"{name} sub-matrices at an offset"
+
 /-- `Host.gemmByTiles` (the product into a destination layout, `beta` given or not) against `Ops.gemm` through
 the interpreter, into a row-major and into a column-major destination. -/
 def tileProductR (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) {rb ri rj rk : Rank} (bs : Shape rb)
@@ -235,6 +249,10 @@ def gemmTileAt (T : Tally) (X : PrecOps R) (L : Host.GemmCodes R) : IO Unit := d
   tileProductStrided T X L h(2, 2) h(9) h(25) h(4) "(2, 2) x (9 x 4) (4 x 25)"
   tileProductStrided T X L h(2) h(2, 5) h(3, 7) h(6) "2 x ((2, 5) x 6) (6 x (3, 7))"
   tileProductStrided T X L h(4) h(3) h(5) h(4) "4 x (3 x 4) (4 x 5)"
+  -- sub-matrices at an offset, read in place
+  tileProductSub T X L 19 101 13 "(19 x 13) (13 x 101)"
+  tileProductSub T X L 8 48 5 "(8 x 5) (5 x 48)"
+  tileProductSub T X L 3 5 4 "(3 x 4) (4 x 5)"
   -- into a destination layout, `beta` given or not
   tileProductR T X L h(1) h(3) h(5) h(4) "(3 x 4) (4 x 5)"
   tileProductR T X L h(1) h(19) h(101) h(13) "(19 x 13) (13 x 101)"
