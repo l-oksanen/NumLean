@@ -58,7 +58,7 @@ namespace Matrix
 
 open scoped Matrix.Norms.Frobenius in
 /-- The Frobenius norm of a matrix is the Euclidean norm of its entries. -/
-theorem frobenius_norm_eq_norm_toLp {m n : Type*} [Fintype m] [Fintype n] (A : Matrix m n ℝ) :
+theorem frobenius_norm_eq_norm_toLp_prod {m n : Type*} [Fintype m] [Fintype n] (A : Matrix m n ℝ) :
     ‖A‖ = ‖(WithLp.toLp 2 fun p : m × n => A p.1 p.2 : EuclideanSpace ℝ (m × n))‖ := by
   rw [Matrix.frobenius_norm_def, EuclideanSpace.norm_eq, Real.sqrt_eq_rpow, Fintype.sum_prod_type]
   simp only [Real.rpow_two]
@@ -70,7 +70,7 @@ theorem frobenius_norm_le_of_abs_le {m n : Type*} [Fintype m] [Fintype n]
     (E W : Matrix m n ℝ) (c d : ℝ) (hc : 0 ≤ c) (hd : 0 ≤ d) (hw : ∀ i j, 0 ≤ W i j)
     (h : ∀ i j, |E i j| ≤ c * W i j + d) :
     ‖E‖ ≤ c * ‖W‖ + Real.sqrt (Fintype.card m * Fintype.card n) * d := by
-  rw [frobenius_norm_eq_norm_toLp, frobenius_norm_eq_norm_toLp]
+  rw [frobenius_norm_eq_norm_toLp_prod, frobenius_norm_eq_norm_toLp_prod]
   simpa using EuclideanSpace.norm_le_of_abs_le (ι := m × n) (fun p => E p.1 p.2)
     (fun p => W p.1 p.2) c d hc hd (fun p => hw p.1 p.2) (fun p => h p.1 p.2)
 
