@@ -187,6 +187,16 @@ def scale2 {m n : Nat} (A : Float64^[m, n]) : Float64^[m, n] := Tensor.ofFnK fun
 /-- The constant that `compile_ofFn` declared, and its compiled code. -/
 example : Host.Code (ElemKernel.toKernel scale2.ofFnK_1) Float64 := scale2.ofFnK_1.host64
 
+/-- A gather through a lookup map: an operand that is a buffer of integers, so the launch is the compiled code
+through `ElemKernel.runHost` (no launch on the operands). The definition elaborates only if the generated term
+(`runHost` with its `team` argument, and its equation) type-checks. -/
+def gatherL {m p : Nat} (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
+  Tensor.ofFnK fun ij => X[obs.get ij.1, ij.2]
+
+/-- The same with small tensors as the elements: through `ElemKernel.runArrHost`. -/
+def gatherArrL {m p : Nat} (X : Float64^[m, 3]) (obs : LookupMap p m) : Tensor (Float64^⟦3⟧) (Fin p) :=
+  Tensor.ofFnK fun i => ⊞ (k : Fin 3) => X[obs.get i, k]
+
 /-! ### Errors -/
 
 /--
