@@ -506,7 +506,7 @@ theorem Internal.pack_step_writes (tn J K NB GK GX g : Nat) (bo bb br bc : Int) 
   rw [Stmt.Lemmas.writes_seqOf_ofFn_store]
   simp only [Write.toOuts, List.filterMap_map, packStores, List.map_map]
   rw [← List.filterMap_eq_map]
-  refine List.filterMap_congr fun n _ => ?_
+  refine List.filterMap_congr rfl fun n _ => ?_
   simp [Var.split, Expr.eval, Env.get, Env.set, Bufs.get, IBin.eval, stepCtx, Env.append, Bufs.append, Expr.loadN]
   unfold Gemm.tileStart
   rw [Internal.ite_lt_swap]
