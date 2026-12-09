@@ -159,7 +159,7 @@ float scalar. -/
 meta def genericAtFloat : MetaM (Array Name) := do
   let env ← getEnv
   let mut out := #[]
-  for (c, ci) in env.constants.map₁.toList do
+  for (c, ci) in env.constants.map₁.fold (fun acc c ci => acc.push (c, ci)) #[] do
     let some idx := env.getModuleIdxFor? c | continue
     unless (env.header.moduleNames[idx.toNat]!).getRoot == `NumLean do continue
     let inValue ← match ci.value? (allowOpaque := true) with

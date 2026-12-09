@@ -79,7 +79,7 @@ theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
     ROps.cellIndex x n = Fin.clamp ⌊toReal x⌋₊ n := by
   apply Fin.ext
   have h := cellIndex_eq (n := n) hx
-  rw [Fin.coe_clamp, ← Int.floor_toNat]
+  rw [Fin.val_clamp, ← Int.floor_toNat]
   omega
 
 /-- **Square root of a perturbed sum.** If the correctly rounded `√s` is finite and

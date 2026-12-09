@@ -104,7 +104,7 @@ theorem Lemmas.toList_grow_loop (e : Buffer F) (mu : USize) (hmu : mu.toNat = e.
       simp only [Array.getElem_toList]
     simp only [dite_eq_ite] at ih
     rw [ih, hdrop, growList]
-    split_ifs <;> simp [Buffer.Lemmas.toArray_push, st]
+    split_ifs <;> simp_all [Buffer.Lemmas.toArray_push, st]
   | case2 i q out hi hq =>
     have : ¬ i.toNat < e.size := fun h => hi (USize.lt_iff_toNat_lt.mpr (hmu ▸ h))
     rw [List.drop_of_length_le (by simpa using (by omega : e.size ≤ i.toNat)), growList]

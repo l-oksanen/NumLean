@@ -21,7 +21,7 @@ package «NumLean» where
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @ "v4.36.0"
+  "https://github.com/leanprover-community/mathlib4.git" @ "v4.37.0-rc2"
 
 /-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean`): one
 object file, compiled with the system C compiler `cc` (Lean's toolchain has no headers of the C library).

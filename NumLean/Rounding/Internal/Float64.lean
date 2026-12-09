@@ -41,7 +41,7 @@ instance : IEEEBinary Float64 where
   unpack_sub _ _ := rfl
   unpack_mul _ _ := rfl
   ofBits b := Float.ofBits (UInt64.ofBitVec b)
-  unpack_ofBits _ := Float.Model.UnpackedFloat.unpack_pack_unpack _ _
+  unpack_ofBits _ := Float.Model.UnpackedFloat.unpack_pack_unpack _
   unpack_fma _ _ _ := rfl
   unpack_div _ _ := rfl
   unpack_sqrt _ := rfl

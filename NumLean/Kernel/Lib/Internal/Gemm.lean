@@ -138,7 +138,7 @@ theorem Internal.vcomp_tile (X : BufView R .real) (v : Nat) (hv : 0 < v) (q : In
     vcomp (SmallTensor.ofFlat (s := h(v)) fun k : Fin (h(v) : Shape _).numel => X.read (↑v * q + ↑↑k))
         ((m : Int) % (v : Int))
       = X.read ((v : Int) * q + ((m % v : Nat) : Int)) := by
-  rw [← Int.natCast_mod]
+  rw [← Int.natCast_emod]
   exact NumLean.KernelLang.Lemmas.vcomp_ofFlat _ ⟨m % v, Nat.mod_lt _ hv⟩
 
 /-- Two sides that are equal: an equation with one is an equation with the other. -/

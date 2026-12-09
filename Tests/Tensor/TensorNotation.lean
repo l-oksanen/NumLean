@@ -27,7 +27,7 @@ def bandSum {n : ℕ} (a b : ℕ) (f : Fin n → Float) : Float :=
 -- `i j : Fin n`), not of the index tuple `Fin n × Fin n`.
 /--
 error: don't know how to synthesize implicit argument `n`
-  @bandSum (?m.40 i j) 0 3 fun m' => y[(i, j)] * Float.ofNat ↑m'
+  @bandSum (?m.38 i j) 0 3 fun m' => y[(i, j)] * Float.ofNat ↑m'
 context:
 n : ℕ
 y : Float^[n, n]
@@ -35,12 +35,12 @@ i j : Fin n
 ⊢ ℕ
 ---
 error: don't know how to synthesize implicit argument `n`
-  @Fin.val (?m.40 i j) m'
+  @Fin.val (?m.38 i j) m'
 context:
 n : ℕ
 y : Float^[n, n]
 i j : Fin n
-m' : Fin (?m.40 i j)
+m' : Fin (?m.38 i j)
 ⊢ ℕ
 ---
 error: Failed to infer type of binder `m'`

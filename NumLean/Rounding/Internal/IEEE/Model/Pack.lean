@@ -15,8 +15,8 @@ public import Batteries.Data.Float.Lemmas
 `unpack` produces canonical floats, and `pack` followed by `unpack` returns a canonical float
 unchanged unless it overflows to infinity. The converse direction, `pack` after `unpack`, is in
 Batteries (`pack_unpack_of_valid`, in `Batteries.Data.Float.Lemmas`), which also has the round trips
-`Float.ofBits_toBits`, `Float32.ofBits_toBits` and the injectivity `Float.toBits_inj`, `Float32.toBits_inj`;
-they are not redeclared here.
+`unpack_pack_unpack` (of a bit pattern), `Float.ofBits_toBits`, `Float32.ofBits_toBits` and the injectivity
+`Float.toBits_inj`, `Float32.toBits_inj`; they are not redeclared here.
 
 It serves `Rounding/Internal/IEEE/Binary.lean`, and through it `Rounding/Instances.lean`.
 -/
@@ -313,16 +313,6 @@ theorem unpack_pack_resign (spec : Format) (b : BitVec spec.numBits) {s : Sign} 
   have hc := unpack_isCanonical spec b
   rw [h] at hc
   exact unpack_pack_finite_of_fitsExponentRange hc (fitsExponentRange_of_unpack_eq_finite spec b h)
-
-/-- Unpacking a bit pattern, packing and unpacking again gives the same float. -/
-theorem unpack_pack_unpack (spec : Format) (b : BitVec spec.numBits) :
-    unpack spec (pack spec (unpack spec b)) = unpack spec b := by
-  generalize h : unpack spec b = x
-  cases x with
-  | infinity s => exact unpack_pack_infinity s
-  | notANumber => exact unpack_pack_nan
-  | zero s => exact unpack_pack_zero s
-  | finite s m e hm => exact unpack_pack_resign spec b h s
 
 
 end Float.Model.UnpackedFloat

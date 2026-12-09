@@ -173,7 +173,7 @@ theorem unpack_pack_unpack (x : F) :
     UnpackedFloat.unpack (format F) (UnpackedFloat.pack (format F) (unpack x)) = unpack x := by
   obtain ⟨b, hb⟩ := exists_unpack_eq x
   rw [hb]
-  exact UnpackedFloat.unpack_pack_unpack _ _
+  exact UnpackedFloat.unpack_pack_unpack _
 
 theorem unpack_pack_resign {x : F} {s : Sign} {m : ℕ} {e : ℤ} {hm : 0 < m}
     (h : unpack x = .finite s m e hm) (s' : Sign) :

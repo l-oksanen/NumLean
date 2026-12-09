@@ -41,7 +41,7 @@ instance : IEEEBinary Float32 where
   unpack_sub _ _ := rfl
   unpack_mul _ _ := rfl
   ofBits b := _root_.Float32.ofBits (UInt32.ofBitVec b)
-  unpack_ofBits _ := Float.Model.UnpackedFloat.unpack_pack_unpack _ _
+  unpack_ofBits _ := Float.Model.UnpackedFloat.unpack_pack_unpack _
   unpack_fma _ _ _ := rfl
   unpack_div _ _ := rfl
   unpack_sqrt _ := rfl

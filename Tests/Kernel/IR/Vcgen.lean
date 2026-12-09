@@ -49,7 +49,7 @@ theorem sum_loop (n : Nat) :
   all_goals simp_all [Env.set, Expr.eval, Env.get, IBin.eval, St.pop]
   all_goals first
     | omega
-    | (rename_i a; obtain ⟨_, _, _, _, _, h⟩ := a; linarith)
+    | (rename_i a; obtain ⟨_, _, h⟩ := a; linarith)
 
 /--
 info: 'NumLean.Tests.KernelLang.Vcgen.sum_loop' depends on axioms: [propext, Classical.choice, Quot.sound]

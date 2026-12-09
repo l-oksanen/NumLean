@@ -33,12 +33,14 @@ variable {S : Sig} {Γ : List Ty} {Q : Unit → Assn S Γ} {eposts : EStack⟨�
 
 @[spec] theorem spec_skip : Triple (Stmt.skip : Stmt S Γ) (Q ()) Q eposts :=
   Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := σ.ρ, ws := σ.ws ++ [] }
     rw [List.append_nil]; exact h)
 
 @[spec] theorem spec_assign {τ : Ty} (v : Var Γ τ) (e : Expr S Γ τ) :
     Triple (Stmt.assign v e) (fun σ => Q () { σ with ρ := σ.ρ.set v (e.eval σ.c σ.ρ) }) Q eposts :=
   Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := σ.ρ.set v (e.eval σ.c σ.ρ), ws := σ.ws ++ [] }
     rw [List.append_nil]; exact h)
 
@@ -46,6 +48,7 @@ variable {S : Sig} {Γ : List Ty} {Q : Unit → Assn S Γ} {eposts : EStack⟨�
     Triple (Stmt.setComp v k e)
       (fun σ => Q () { σ with ρ := σ.ρ.set v (vset (σ.ρ.get v) (k.eval σ.c σ.ρ) (e.eval σ.c σ.ρ)) }) Q eposts :=
   Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := σ.ρ.set v (vset (σ.ρ.get v) (k.eval σ.c σ.ρ) (e.eval σ.c σ.ρ)), ws := σ.ws ++ [] }
     rw [List.append_nil]; exact h)
 
@@ -54,27 +57,33 @@ variable {S : Sig} {Γ : List Ty} {Q : Unit → Assn S Γ} {eposts : EStack⟨�
     Triple (Stmt.store b i e : Stmt S Γ)
       (fun σ => Q () { σ with ws := σ.ws ++ [{ target := b, idx := i.eval σ.c σ.ρ, val := e.eval σ.c σ.ρ }] })
       Q eposts :=
-  Triple.iff.mpr (fun _ h => h)
+  Triple.iff.mpr (fun σ h => by rw [Internal.wp_eq]; exact h)
 
 @[spec] theorem spec_seq (a b : Stmt S Γ) :
     Triple (Stmt.seq a b) (Std.WP.wp a (fun _ => Std.WP.wp b Q eposts) eposts) Q eposts :=
   Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := b.eval σ.c (a.eval σ.c σ.ρ),
                        ws := σ.ws ++ (a.writes σ.c σ.ρ ++ b.writes σ.c (a.eval σ.c σ.ρ)) }
+    rw [Internal.wp_eq, Internal.wp_eq] at h
     rw [← List.append_assoc]; exact h)
 
 @[spec] theorem spec_ite (k : Expr S Γ .bool) (t e : Stmt S Γ) :
     Triple (Stmt.ite k t e)
       (fun σ => bif k.eval σ.c σ.ρ then Std.WP.wp t Q eposts σ else Std.WP.wp e Q eposts σ) Q eposts :=
   Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := bif k.eval σ.c σ.ρ then t.eval σ.c σ.ρ else e.eval σ.c σ.ρ,
                        ws := σ.ws ++ bif k.eval σ.c σ.ρ then t.writes σ.c σ.ρ else e.writes σ.c σ.ρ }
+    rw [Internal.wp_eq, Internal.wp_eq] at h
     cases hk : k.eval σ.c σ.ρ <;> rw [hk] at h <;> exact h)
 
 @[spec] theorem spec_letMut {τ : Ty} (e : Expr S Γ τ) (rest : Stmt S (τ :: Γ)) :
     Triple (Stmt.letMut e rest)
       (fun σ => Std.WP.wp rest (fun _ σ' => Q () σ'.pop) eposts (σ.push (e.eval σ.c σ.ρ))) Q eposts :=
-  Triple.iff.mpr (fun _ h => h)
+  Triple.iff.mpr (fun σ h => by
+    rw [Internal.wp_eq] at h ⊢
+    exact h)
 
 /-- **The rule of the `for` loop.** With `l` and `h` the values of the bounds before the loop: the invariant
 holds at the entry with the index `l`; the body keeps it, from the index `i` to `i + 1`, for `l ≤ i < h`; at the
@@ -102,15 +111,17 @@ theorem triple_seqOf (I : Nat → Assn S Γ) :
       (∀ (j : Nat) (hj : j < l.length), Triple l[j] (I (k + j)) (fun _ => I (k + j + 1)) eposts) →
       (∀ σ, I (k + l.length) σ → Q () σ) → Triple (Stmt.seqOf l) (I k) Q eposts
   | [], k, _, hexit => Triple.iff.mpr (fun σ h => by
+      rw [Internal.wp_eq]
       show Q () { σ with ρ := σ.ρ, ws := σ.ws ++ [] }
       rw [List.append_nil]; exact hexit σ (by simpa using h))
   | s :: l, k, step, hexit => Triple.iff.mpr (fun σ h => by
       obtain ⟨e, w⟩ := eval_writes_seqOf_cons σ.c s l σ.ρ
+      rw [Internal.wp_eq]
       show Q () { σ with ρ := (Stmt.seqOf (s :: l)).eval σ.c σ.ρ, ws := σ.ws ++ (Stmt.seqOf (s :: l)).writes σ.c σ.ρ }
       rw [e, w, ← List.append_assoc]
       have h1 : I (k + 1) { σ with ρ := s.eval σ.c σ.ρ, ws := σ.ws ++ s.writes σ.c σ.ρ } :=
-        Triple.le_wp (step 0 (Nat.zero_lt_succ _)) σ (by simpa using h)
-      exact Triple.le_wp (triple_seqOf I l (k + 1)
+        (Internal.wp_eq s σ).mp (Triple.le_wp (step 0 (Nat.zero_lt_succ _)) σ (by simpa using h))
+      exact (Internal.wp_eq _ _).mp <| Triple.le_wp (triple_seqOf I l (k + 1)
         (fun j hj => by
           have := step (j + 1) (Nat.succ_lt_succ hj)
           simpa [Nat.add_assoc, Nat.add_comm 1 j] using this)
@@ -137,16 +148,18 @@ theorem triple_ite (k : Expr S Γ .bool) (t e : Stmt S Γ) {P : Assn S Γ}
     (he : Triple e (fun σ => k.eval σ.c σ.ρ = false ∧ P σ) Q eposts) :
     Triple (Stmt.ite k t e) P Q eposts :=
   Triple.iff.mpr (fun σ hP => by
+    rw [Internal.wp_eq]
     show Q () { σ with ρ := bif k.eval σ.c σ.ρ then t.eval σ.c σ.ρ else e.eval σ.c σ.ρ,
                        ws := σ.ws ++ bif k.eval σ.c σ.ρ then t.writes σ.c σ.ρ else e.writes σ.c σ.ρ }
     cases hk : k.eval σ.c σ.ρ
-    · exact Triple.le_wp he σ ⟨hk, hP⟩
-    · exact Triple.le_wp ht σ ⟨hk, hP⟩)
+    · exact (Internal.wp_eq e σ).mp (Triple.le_wp he σ ⟨hk, hP⟩)
+    · exact (Internal.wp_eq t σ).mp (Triple.le_wp ht σ ⟨hk, hP⟩))
 
 /-- The weakest precondition of a statement, unfolded: for the places `vcgen` does not walk into (the branches of
 a conditional). -/
 theorem wp_stmt (s : Stmt S Γ) (σ : St S Γ) :
-    Std.WP.wp s Q eposts σ = Q () { σ with ρ := s.eval σ.c σ.ρ, ws := σ.ws ++ s.writes σ.c σ.ρ } := rfl
+    Std.WP.wp s Q eposts σ = Q () { σ with ρ := s.eval σ.c σ.ρ, ws := σ.ws ++ s.writes σ.c σ.ρ } :=
+  Internal.wp_eq s σ
 
 /-- **From a triple to the semantics**: a triple about a statement says what `Stmt.eval` and `Stmt.writes` give,
 in a model `R`, from locals `ρ` that satisfy its precondition. This is how a proof about a work-group program uses
@@ -156,7 +169,7 @@ theorem of_triple {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [Sm
     (hP : P { M := ⟨R, Rt⟩, c := c, ρ := ρ }) :
     Q () { M := ⟨R, Rt⟩, c := c, ρ := s.eval c ρ, ws := s.writes c ρ } := by
   have h1 : Q () { M := ⟨R, Rt⟩, c := c, ρ := s.eval c ρ, ws := [] ++ s.writes c ρ } :=
-    Triple.le_wp h ({ M := ⟨R, Rt⟩, c := c, ρ := ρ } : St S Γ) hP
+    (Internal.wp_eq _ _).mp <| Triple.le_wp h ({ M := ⟨R, Rt⟩, c := c, ρ := ρ } : St S Γ) hP
   rw [List.nil_append] at h1
   exact h1
 
