@@ -10,6 +10,9 @@ public import NumLean.Kernel.IR.WP
 /-!
 # The specifications of the statements: the long proofs
 
+`Stmt.Internal.wp_eq`: the weakest precondition of a statement, unfolded (`Std.WP` does not expose
+`PredTrans.apply`, so it is not `rfl` outside of `Std`).
+
 `Stmt.Internal.spec_forRange`: the rule of the `for` loop. The statement with its docstring is the `@[spec]`
 theorem `Stmt.Lemmas.spec_forRange` in `IR/WPLemmas.lean`.
 -/
@@ -25,6 +28,12 @@ open NumLean.Tensor
 namespace Stmt
 
 variable {S : Sig} {Γ : List Ty} {Q : Unit → Assn S Γ} {eposts : EStack⟨⟩}
+
+/-- The weakest precondition of a statement, unfolded: the proof of `Stmt.Lemmas.wp_stmt`. -/
+theorem Internal.wp_eq (s : Stmt S Γ) (σ : St S Γ) :
+    wp s Q eposts σ = Q () { σ with ρ := s.eval σ.c σ.ρ, ws := σ.ws ++ s.writes σ.c σ.ρ } := by
+  rw [← WP.trans_apply_eq]
+  exact congrFun (congrFun (congrFun PredTrans.apply_mk Q) eposts) σ
 
 /-- The proof of `Stmt.Lemmas.spec_forRange`. -/
 theorem Internal.spec_forRange (lo hi : Expr S Γ .int) (body : Stmt S (.int :: Γ)) (I : LoopInv S Γ)
@@ -51,6 +60,7 @@ theorem Internal.spec_forRange (lo hi : Expr S Γ .int) (body : Stmt S (.int :: 
           ({ σ with ρ := ((l + k : Int), (forLoop l k F (σ.ρ, [])).1), ws := σ.ws ++ (forLoop l k F (σ.ρ, [])).2 } :
             St S (.int :: Γ))
           ⟨rfl, by omega, by omega, ih (by omega)⟩
+        rw [Internal.wp_eq] at h1
         have e : l + ((k + 1 : Nat) : Int) = l + k + 1 := by omega
         rw [e]
         have h2 : I l h (l + k + 1)
@@ -65,6 +75,7 @@ theorem Internal.spec_forRange (lo hi : Expr S Γ .int) (body : Stmt S (.int :: 
         = forLoop l (h - l).toNat (fun i ρ => (body.eval σ.c (i, ρ)).2) σ.ρ from
       Stmt.Lemmas.writes_loop_fst l _ (fun i ρ => (body.eval σ.c (i, ρ)).2) (fun i ρ => body.writes σ.c (i, ρ)) σ.ρ []]
       at fin
+    rw [Internal.wp_eq]
     exact fin)
 
 end Stmt

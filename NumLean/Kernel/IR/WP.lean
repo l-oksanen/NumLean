@@ -80,7 +80,7 @@ def St.pop {τ : Ty} (σ : St S (τ :: Γ)) : St S Γ := { σ with ρ := σ.ρ.2
 stores the statement issues (`Stmt.writes`) after those issued before. -/
 instance : WP (Stmt S Γ) Unit (Assn S Γ) EStack⟨⟩ where
   trans s := PredTrans.mk (fun Q _ σ => Q () { σ with ρ := s.eval σ.c σ.ρ, ws := σ.ws ++ s.writes σ.c σ.ρ })
-    fun hQ _ σ h => hQ () _ h
+    fun hQ _ _ h => hQ () _ h
 
 /-- The invariant of a `for` loop from `l` to `h`: `I l h i σ` holds before the iteration with the index `i`, and
 after the last iteration with `i = max l h`. The bounds are arguments because they are computed once, before the
