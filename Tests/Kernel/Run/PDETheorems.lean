@@ -58,7 +58,7 @@ theorem laplaceT_eq_laplaceRef [KernelOps R] {n : Nat} (w : Nat) (ih2 : R) (u : 
   simp only [laplace, ElemKernel.evalAt, Body.eval, Expr.loadN, Expr.eval, Env.get, Bufs.get, RBin.eval,
     IBin.eval, Cmp.evalInt, Ins.views, read_view]
   have hmod : ((g.val : Nat) : Int).tmod (w : Int) = ((g.val % w : Nat) : Int) := by
-    rw [Int.tmod_eq_emod_of_nonneg (Int.natCast_nonneg _)]; exact (Int.natCast_mod _ _).symm
+    rw [Int.tmod_eq_emod_of_nonneg (Int.natCast_nonneg _)]; exact (Int.natCast_emod _ _).symm
   have c1 : ((0 : Int) < ((g.val % w : Nat) : Int)) ↔ 0 < g.val % w := by omega
   have c2 : (((g.val % w : Nat) : Int) < (w : Int) - 1) ↔ g.val % w + 1 < w := by omega
   simp only [hmod, Bool.cond_decide, c1, c2]
