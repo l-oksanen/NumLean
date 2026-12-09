@@ -77,15 +77,16 @@ meta def Compile.hostLaunch? (r : Compile.Result) : TermElabM (Option (Lean.Expr
     let code := mkConst (name ++ Name.mkSimple s!"host{tag}")
     let pre := g.scalarArgs; let post := g.indexArgs
     unless g.X.isAppOf ``SmallTensor do
-      let result := mkAppN (mkConst ``ElemKernel.runHost) (pre ++ #[X, code, r.params, r.ins] ++ post)
+      -- the last argument is `team`, the number of threads: one
+      let result := mkAppN (mkConst ``ElemKernel.runHost) (pre ++ #[X, code, r.params, r.ins] ++ post ++ #[mkNatLit 1])
       let resultEq := mkAppN (mkConst ``ElemKernel.Lemmas.runHost_eq)
-        (pre ++ #[g.instKernelOps, X, code, r.params, r.ins] ++ post)
+        (pre ++ #[g.instKernelOps, X, code, r.params, r.ins] ++ post ++ #[mkNatLit 1])
       return some (X, result, resultEq)
     let xa := g.X.getAppArgs
     let result := mkAppN (mkConst ``ElemKernel.runArrHost)
-      (pre ++ #[xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post)
+      (pre ++ #[xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post ++ #[mkNatLit 1])
     let resultEq := mkAppN (mkConst ``ElemKernel.Lemmas.runArrHost_eq)
-      (pre ++ #[g.instKernelOps, xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post)
+      (pre ++ #[g.instKernelOps, xa[3]!, xa[4]!, X, code, r.params, r.ins] ++ post ++ #[mkNatLit 1])
     return some (X, result, resultEq)
   let odims ← mkAppM ``HTuple.toList #[g.sh]
   let small? := if g.X.isAppOf ``SmallTensor then some g.X.getAppArgs else none
