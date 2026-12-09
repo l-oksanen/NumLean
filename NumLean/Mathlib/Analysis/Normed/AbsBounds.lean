@@ -14,7 +14,7 @@ public import Mathlib.Analysis.Matrix.Normed
 
 * `EuclideanSpace.norm_le_of_abs_le`: entrywise bounds give a bound on the Euclidean norm.
 * `Matrix.frobenius_norm_le_of_abs_le`: the same for the Frobenius norm of a matrix, the case
-  `ι = m × n` (`Matrix.frobenius_norm_eq_norm_toLp`).
+  `ι = m × n` (`Matrix.frobenius_norm_eq_norm_toLp_prod`).
 * `Complex.norm_le_norm_add_norm_of_abs_le`, `Complex.norm_mk_self`,
   `Complex.norm_mk_mul_le_sqrt_two_mul`, `Complex.abs_mul_add_abs_mul_le_norm_mul_norm`: real
   lemmas on complex moduli, with `‖(⟨a, b⟩ : ℂ)‖` for the modulus of the pair `(a, b)`.
