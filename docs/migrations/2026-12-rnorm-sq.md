@@ -64,3 +64,18 @@ loopUnderflow u η N`) and `rnormSq_error_le_complex` (`≤ √2 γ_{N+1} ‖toC
 | `RNorm (ι → E) ℝ`: the sup norm of the Mathlib bridge | the L2 `instRNormPi`, also as `NormedAddGroupOps ℝ (ι → E)` | Code that stops or scales on `rnorm` of a function-valued state changes values. |
 | local `‖x‖₂` for `norm₂ 𝕜 x` in `Mathlib/AdjointSpace/Basic.lean` | removed; write `norm₂ 𝕜 x`, or `‖x‖₂` with `LawfulRNormInner 𝕜` | |
 | (missing) `LawfulRNorm ℝ`, `LawfulRNorm ℂ` | `instLawfulRNormReal`, `instLawfulRNormComplex` (`Scalar/Real.lean`) | Products and pi types with a scalar component are now lawful. |
+
+## Known downstream sites (December 2026)
+
+| Package, file | Break | Fix |
+|---|---|---|
+| NumLeanOpenCL `NumLeanOpenCL/Data/Scalar/Float32Algebra.lean:145`, `Float64Algebra.lean:145` | `instance : RNorm CLFloat32 CLFloat32 where rnorm := abs` has no `rnormSq` | add `rnormSq x := x * x` |
+| NumLeanOpenCL `NumLeanOpenCL/Data/Scalar/Complex32Algebra.lean:135`, `Complex64Algebra.lean:135` | `RNorm CLComplex32 CLFloat32` with only `rnorm := abs` | add `rnormSq z := z.re * z.re + z.im * z.im` |
+| SciLeanFEM `SciLeanFEM/Space/Basic.lean:228` | `⟨fun u => RNorm.rnorm u.coeffs⟩` | `⟨fun u => ‖u.coeffs‖₂², fun u => ‖u.coeffs‖₂⟩` |
+| SciLeanSlopManual `SciLeanSlopManual/Differentiation/Structures.lean:458` (an elaborated `lean` block) | `RNorm (Particle X R) R` with only `rnorm p := sqrt (a * a + b * b + mass * mass)` | `rnormSq p := ‖p.pos‖₂² + ‖p.vel‖₂² + p.mass * p.mass` and `rnorm p := ROps.sqrt (‖p.pos‖₂² + ‖p.vel‖₂² + p.mass * p.mass)`, the shape of the product instance |
+| SciLean tests `ValuesGeneral.lean:182`, `FiniteDifferences.lean:1179,1184`, `Generalization/Probe.lean:638,741,781` | `rnorm_prod_def` changed its statement | `rnorm_prod_def`, `rnormSq_prod_def`, or `toReal_rnorm_prod` with lawful components |
+| NumLeanAD `NumLeanAD/Mathlib/AdjointSpace/Basic.lean:43`, `Rules/NumLean/MProd.lean:150` | global `‖x‖₂` for its `Norm₂`: ambiguous with NumLean's | remove `Norm₂` and its notation, use `RNorm E ℝ` |
+
+Code that writes `‖x‖₂ * ‖x‖₂` (e.g. SciLean `SciLeanTests/OptimizationGeneral.lean:100`,
+`FiniteDifferences.lean:1186`) is not simplified to `‖x‖₂²`: write `‖x‖₂ ^ 2` (simp rewrites it to `‖x‖₂²`
+under `LawfulRNorm` or `LawfulNormedAddGroupOps`) or `‖x‖₂²` directly.
