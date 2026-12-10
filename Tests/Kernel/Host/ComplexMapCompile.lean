@@ -15,7 +15,7 @@ on pairs of reals at the call site (`d.map_<i>`, `Kernel/Host/MapCode.lean`), an
 the tuning key `map` (`zip`) of the tables `c64`, `c32` on. Checked **bit for bit against the Lean function**
 (`Tensor.ofFn` of the same lambda; two `NaN`s count as equal) at sizes below and above the floor, for every
 constructor of the two-sorted tree: complex `var`, `param`, `lit`, `+ - * /`, unary `-`, `star`, `make`; real `param`,
-`lit`, `+ - * /`, `-`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`, `re`, `im`, `cabs` (the scaled hypot
+`lit`, `+ - * /`, `-`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`, `min`, `max`, `npow`, `re`, `im`, `cabs` (the scaled hypot
 of `Complex64.abs`, on data with zeros, infinities and `NaN`s: every branch); and for zips.
 
 **`maxEntry`, `minEntry`** at `Float64` and `Float32`: the instance of the host (`Kernel/Host/Ops/MapMax.lean`) runs the
@@ -88,6 +88,15 @@ def ropsRef {n : Nat} (s : Float) (x : Complex64^[n]) : Complex64^[n] :=
         (-(ROps.abs (RCOps.im z)) + ROps.sqrt (ROps.abs (RCOps.re z)) * ROps.exp (RCOps.im z / 4.0)))
       (RCOps.cabs z - ROps.log (RCOps.cabs z + 1.0))
 
+/-- Real powers (`RealMapExpr.npow`): the squared modulus and a fifth power. -/
+def rpows {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
+  x.cmap fun z => RCOps.make (RCOps.re z ^ 2 + RCOps.im z ^ 2) (RCOps.re z ^ 5 - (RCOps.im z + 1.0) ^ 3)
+
+/-- The same as a function of the index. -/
+def rpowsRef {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
+  Tensor.ofFn fun i => let z := x[i]
+    RCOps.make (RCOps.re z ^ 2 + RCOps.im z ^ 2) (RCOps.re z ^ 5 - (RCOps.im z + 1.0) ^ 3)
+
 /-- A zip with a captured complex scalar. -/
 def czip {n : Nat} (c : Complex64) (x y : Complex64^[n]) : Complex64^[n] :=
   x.czipWith (fun u v => u * star v + c * (u - v) / v) y
@@ -144,7 +153,7 @@ def foldMax32 {n : Nat} (x : Float32^[n + 1]) : Float32 := Fin.foldl n (fun a i 
 /-- The kernels were compiled at the call sites. -/
 def compiled : Bool :=
   (cops.map_1.host64 1).isSome && (rops.map_1.host64 1).isSome && (czip.map_1.host64 1).isSome &&
-    (ops32.map_1.host32 1).isSome && (czip32.map_1.host32 1).isSome
+    (ops32.map_1.host32 1).isSome && (czip32.map_1.host32 1).isSome && (rpows.map_1.host64 1).isSome
 
 /-- The checks of the complex maps at one size. -/
 def checkAt (n : Nat) : Bool :=
@@ -152,7 +161,7 @@ def checkAt (n : Nat) : Bool :=
   let y := data64 n 5
   let c : Complex64 := ⟨0.75, -1.25⟩
   same64 (cops c 0.5 x) (copsRef c 0.5 x) && same64 (rops 1.5 x) (ropsRef 1.5 x) &&
-    same64 (czip c x y) (czipRef c x y) &&
+    same64 (czip c x y) (czipRef c x y) && same64 (rpows x) (rpowsRef x) &&
     same32 (ops32 ⟨0.75, -1.25⟩ (data32 n 1)) (ops32Ref ⟨0.75, -1.25⟩ (data32 n 1)) &&
     same32 (czip32 (data32 n 1) (data32 n 5)) (czip32Ref (data32 n 1) (data32 n 5))
 

@@ -24,7 +24,7 @@ it next to the function. Here it becomes a kernel of the language, `MapExpr.elem
   `par j` given as expressions (`par j` for the parameter `j < nparam`, `par (nparam + off + j)` for the literal
   number `j` of the subtree whose literals start at `off`). Each constructor is the operation of the IR with the
   same meaning (`RBin`, `RUn`): `add`, `sub`, `mul`, `div`, `neg`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`,
-  `min`, `max`;
+  `min`, `max`, `npow n`;
 * `MapExpr.elemKernel k`: **the per-element kernel of the map**: the work item `g` reads the entry `g` of the `nvar`
   input buffers and returns the tree at them. Parameters: the `nparam` parameters of the tree, then its literals
   (`MapExpr.kernelParams k params`); buffers: the inputs;
@@ -66,7 +66,7 @@ def lits : MapExpr K nvar nparam → List K
   | .var _ | .param _ => []
   | .lit c => [c]
   | .add a b | .sub a b | .mul a b | .div a b | .min a b | .max a b => a.lits ++ b.lits
-  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a => a.lits
+  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a | .npow _ a => a.lits
 
 /-- The number of literals of the tree. -/
 def nlits (k : MapExpr K nvar nparam) : Nat := k.lits.length
@@ -91,6 +91,7 @@ def toIR {S : Sig} {Γ : List Ty} (vars : Fin nvar → Expr S Γ .real) (par : N
   | .log a, off => .runa .log (a.toIR vars par off)
   | .sin a, off => .runa .sin (a.toIR vars par off)
   | .cos a, off => .runa .cos (a.toIR vars par off)
+  | .npow n a, off => .runa (.npow n) (a.toIR vars par off)
 
 /-- The signature of the per-element kernel of a tree: its parameters and its literals as real parameters, its
 inputs as real buffers. -/

@@ -137,6 +137,9 @@ theorem RealMapExpr.Internal.evalP_toPair (vars : Fin nvar → K) (rparams : Fin
   | .cos a => by
     show ROps.cos _ = ROps.cos _
     rw [RealMapExpr.Internal.evalP_toPair vars rparams cparams a]
+  | .npow n a => by
+    show _ ^ n = _ ^ n
+    rw [RealMapExpr.Internal.evalP_toPair vars rparams cparams a]
   | .min a b => by
     show ROps.min _ _ = ROps.min _ _
     rw [RealMapExpr.Internal.evalP_toPair vars rparams cparams a, RealMapExpr.Internal.evalP_toPair vars rparams cparams b]
@@ -181,7 +184,7 @@ theorem RealMapExpr.Internal.nlits_eq : (k : RealMapExpr R K nvar nrparam ncpara
   | .param _ | .lit _ => rfl
   | .add a b | .sub a b | .mul a b | .div a b | .min a b | .max a b => by
     simp only [RealMapExpr.nlits, RealMapExpr.lits, List.length_append, RealMapExpr.Internal.nlits_eq a, RealMapExpr.Internal.nlits_eq b]
-  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a => by
+  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a | .npow _ a => by
     simp only [RealMapExpr.nlits, RealMapExpr.lits, RealMapExpr.Internal.nlits_eq a]
   | .re a | .im a | .cabs a => by
     simp only [RealMapExpr.nlits, RealMapExpr.lits, ComplexMapExpr.Internal.nlits_eq a]
@@ -500,6 +503,9 @@ theorem RealMapExpr.Internal.eval_body (c : Ctx R S) (L : Leaves S nvar) (V : Fi
   | .cos a, off, hl =>
     CMap.Computes.un c (RealMapExpr.Internal.eval_body c L V rp cp hL a off hl)
       (fun x => .runa .cos (.var x)) ROps.cos fun _ _ => rfl
+  | .npow n a, off, hl =>
+    CMap.Computes.un c (RealMapExpr.Internal.eval_body c L V rp cp hL a off hl)
+      (fun x => .runa (.npow n) (.var x)) (· ^ n) fun _ _ => rfl
   | .re a, off, hl =>
     CMap.Computes.un c (ComplexMapExpr.Internal.eval_body c L V rp cp hL a off hl)
       (fun x => Expr.cre (.var x)) Cx.re fun ρ x => Expr.Lemmas.eval_cre c ρ _
@@ -618,6 +624,8 @@ theorem RealMapExpr.Internal.loads_body (P : {σ : Ty} → Var S.bufs σ → Int
       (fun x => .runa .sin (.var x)) fun _ _ => trivial
   | .cos a, off => CMap.LoadsOnly.un P c (RealMapExpr.Internal.loads_body P c L hin hpar a off)
       (fun x => .runa .cos (.var x)) fun _ _ => trivial
+  | .npow n a, off => CMap.LoadsOnly.un P c (RealMapExpr.Internal.loads_body P c L hin hpar a off)
+      (fun x => .runa (.npow n) (.var x)) fun _ _ => trivial
   | .re a, off => CMap.LoadsOnly.un P c (ComplexMapExpr.Internal.loads_body P c L hin hpar a off)
       (fun x => Expr.cre (.var x)) fun ρ _ => (Expr.Lemmas.loads_cre c ρ P _).mpr trivial
   | .im a, off => CMap.LoadsOnly.un P c (ComplexMapExpr.Internal.loads_body P c L hin hpar a off)

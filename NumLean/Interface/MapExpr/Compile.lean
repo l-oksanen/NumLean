@@ -35,7 +35,8 @@ finding the tree `k` when it is a metavariable. Meant as a default argument,
 The tactic follows these rules:
 1. the body of `f` may use the input variables, numeric literals (`OfNat`, `OfScientific`, and their
    negation, each one `lit`), `+`, `-`, `*`, `/`, unary `-`, and `ROps.abs`, `sqrt`, `exp`, `log`,
-   `sin`, `cos`, `min`, `max`, each giving the constructor of that operation;
+   `sin`, `cos`, `min`, `max`, and the power `x ^ n` with a literal `n : Nat` (`npow n`, at the floats the
+   products for `n ≤ 3`), each giving the constructor of that operation;
 2. the tree is indexed by the arity, so it is well formed by construction;
 3. captured scalars become parameters: when `params` is a metavariable, it is set to
    `![t₀, …, tₙ₋₁]`, the maximal subterms without the inputs that are not literals, deduplicated, in

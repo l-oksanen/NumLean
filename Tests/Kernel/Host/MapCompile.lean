@@ -15,7 +15,7 @@ and `Float32` the default argument `map_code` compiles the kernel of the tree of
 tuning key `map` (`zip`) on. Checked **bit for bit against the Lean function** (`Tensor.ofFn` of the same lambda; two
 `NaN`s count as equal: the payload of a `NaN` is not specified), at sizes below and above the floor, for every
 constructor of `MapExpr` (`var`, `param`, `lit`, `+ - * /`, unary `-`, `abs`, `sqrt`, `exp`, `log`, `sin`, `cos`,
-`min`, `max`) and for zips, at `Float64` and `Float32`; and that the compiled member exists (`d.map_<i>.host64 1`).
+`min`, `max`, `npow`) and for zips, at `Float64` and `Float32`; and that the compiled member exists (`d.map_<i>.host64 1`).
 
 **Where it runs.** The C of a kernel compiled at a call site exists in the C of this module only, so the calls that
 reach it run in the compiled program (`run`, called from the `main` of `Tests.lean`). Under the interpreter of this
@@ -96,12 +96,29 @@ def zip32 {n : Nat} (x y : Float32^[n]) : Float32^[n] := x.zipWith (fun u v => R
 def zip32Ref {n : Nat} (x y : Float32^[n]) : Float32^[n] :=
   Tensor.ofFn fun i => ROps.max x[i] y[i] - ROps.min x[i] y[i] * 0.5
 
+/-! ### Powers: `npow`, products for `n ≤ 3` and `pow` (`powf` at `Float32`) above -/
+
+/-- Powers at `Float64`. -/
+def pows {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => v ^ 2 + (v + 1.0) ^ 3 - v ^ 5 + v ^ 0
+
+/-- The same as a function of the index. -/
+def powsRef {n : Nat} (x : Float^[n]) : Float^[n] :=
+  Tensor.ofFn fun i => x[i] ^ 2 + (x[i] + 1.0) ^ 3 - x[i] ^ 5 + x[i] ^ 0
+
+/-- Powers at `Float32`. -/
+def pows32 {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map fun v => v ^ 2 + (v + 1.0) ^ 3 - v ^ 5 + v ^ 0
+
+/-- The same as a function of the index. -/
+def pows32Ref {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  Tensor.ofFn fun i => x[i] ^ 2 + (x[i] + 1.0) ^ 3 - x[i] ^ 5 + x[i] ^ 0
+
 /-! ### The checks -/
 
 /-- The kernels were compiled at the call sites, the member of one axis only. -/
 def compiled : Bool :=
   (allOps.map_1.host64 1).isSome && (allOps.map_1.host64 2).isNone && (nans.map_1.host64 1).isSome &&
-    (zipOps.map_1.host64 1).isSome && (allOps32.map_1.host32 1).isSome && (zip32.map_1.host32 1).isSome
+    (zipOps.map_1.host64 1).isSome && (allOps32.map_1.host32 1).isSome && (zip32.map_1.host32 1).isSome &&
+    (pows.map_1.host64 1).isSome && (pows32.map_1.host32 1).isSome
 
 /-- The checks at one size. -/
 def checkAt (n : Nat) : Bool :=
@@ -110,6 +127,7 @@ def checkAt (n : Nat) : Bool :=
   same64 (allOps 1.25 (-0.5) x) (allOpsRef 1.25 (-0.5) x) && same64 (nans x) (nansRef x) &&
     same64 (zipOps 0.75 x y) (zipOpsRef 0.75 x y) &&
     same32 (allOps32 1.25 (data32 n 1)) (allOps32Ref 1.25 (data32 n 1)) &&
+    same64 (pows x) (powsRef x) && same32 (pows32 (data32 n 1)) (pows32Ref (data32 n 1)) &&
     same32 (zip32 (data32 n 1) (data32 n 7)) (zip32Ref (data32 n 1) (data32 n 7))
 
 -- below the floor, under the interpreter

@@ -69,6 +69,9 @@ inductive MapExpr (K : Type) (nvar nparam : Nat) : Type where
   | min (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
   /-- Maximum, `ROps.max`. -/
   | max (a b : MapExpr K nvar nparam) : MapExpr K nvar nparam
+  /-- The power `a ^ n` (`MonoidOps.npow`), `n` a literal: at the floats the products for `n ≤ 3`
+  (`Float64.powNat`), and so the kernel (`RUn.npow`). -/
+  | npow (n : Nat) (a : MapExpr K nvar nparam) : MapExpr K nvar nparam
   deriving Repr
 
 variable {K : Type} [ROps K] {nvar nparam : Nat}
@@ -94,6 +97,7 @@ def eval (k : MapExpr K nvar nparam) (vars : Fin nvar → K) (params : Fin npara
   | .cos a => ROps.cos (a.eval vars params)
   | .min a b => ROps.min (a.eval vars params) (b.eval vars params)
   | .max a b => ROps.max (a.eval vars params) (b.eval vars params)
+  | .npow n a => a.eval vars params ^ n
 
 end MapExpr
 

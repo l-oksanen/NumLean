@@ -73,6 +73,9 @@ variable (vars : Fin nvar → K) (params : Fin nparam → K)
 @[simp] theorem Lemmas.eval_max (a b : MapExpr K nvar nparam) :
     (a.max b).eval vars params = ROps.max (a.eval vars params) (b.eval vars params) := rfl
 
+@[simp] theorem Lemmas.eval_npow (n : Nat) (a : MapExpr K nvar nparam) :
+    (a.npow n).eval vars params = a.eval vars params ^ n := rfl
+
 variable {params}
 
 theorem Lemmas.isMap₁_iff {k : MapExpr K 1 nparam} {f : K → K} :

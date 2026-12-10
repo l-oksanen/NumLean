@@ -215,6 +215,7 @@ def RealMapExpr.evalP (k : RealMapExpr R K nvar nrparam ncparam) (vars : Fin nva
   | .cos a => ROps.cos (a.evalP vars rparams cparams)
   | .min a b => ROps.min (a.evalP vars rparams cparams) (b.evalP vars rparams cparams)
   | .max a b => ROps.max (a.evalP vars rparams cparams) (b.evalP vars rparams cparams)
+  | .npow n a => a.evalP vars rparams cparams ^ n
   | .re a => Cx.re (a.evalP vars rparams cparams)
   | .im a => Cx.im (a.evalP vars rparams cparams)
   | .cabs a => CMap.abs (Cx.re (a.evalP vars rparams cparams)) (Cx.im (a.evalP vars rparams cparams))
@@ -237,7 +238,7 @@ def RealMapExpr.lits : RealMapExpr R K nvar nrparam ncparam → List R
   | .param _ => []
   | .lit c => [c]
   | .add a b | .sub a b | .mul a b | .div a b | .min a b | .max a b => a.lits ++ b.lits
-  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a => a.lits
+  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a | .npow _ a => a.lits
   | .re a | .im a | .cabs a => a.lits
 
 end
@@ -257,7 +258,7 @@ def RealMapExpr.nlits : RealMapExpr R K nvar nrparam ncparam → Nat
   | .param _ => 0
   | .lit _ => 1
   | .add a b | .sub a b | .mul a b | .div a b | .min a b | .max a b => a.nlits + b.nlits
-  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a => a.nlits
+  | .neg a | .abs a | .sqrt a | .exp a | .log a | .sin a | .cos a | .npow _ a => a.nlits
   | .re a | .im a | .cabs a => a.nlits
 
 end
@@ -391,6 +392,7 @@ def RealMapExpr.body (L : Leaves S nvar) (k : RealMapExpr R K nvar nrparam ncpar
   | .log a => a.body L off fun _ r₁ va => .letMut (.runa .log (.var va)) (ret _ r₁.there .here)
   | .sin a => a.body L off fun _ r₁ va => .letMut (.runa .sin (.var va)) (ret _ r₁.there .here)
   | .cos a => a.body L off fun _ r₁ va => .letMut (.runa .cos (.var va)) (ret _ r₁.there .here)
+  | .npow n a => a.body L off fun _ r₁ va => .letMut (.runa (.npow n) (.var va)) (ret _ r₁.there .here)
   | .re a => a.body L off fun _ r₁ va => .letMut (Expr.cre (.var va)) (ret _ r₁.there .here)
   | .im a => a.body L off fun _ r₁ va => .letMut (Expr.cim (.var va)) (ret _ r₁.there .here)
   | .cabs a => a.body L off fun _ r₁ va =>

@@ -60,6 +60,7 @@ def toCExpr {K : Type} {nvar nparam : Nat} (k : MapExpr K nvar nparam)
   | .cos a => s!"{names.cos}({toCExpr a names})"
   | .min a b => s!"{names.min}({toCExpr a names}, {toCExpr b names})"
   | .max a b => s!"{names.max}({toCExpr a names}, {toCExpr b names})"
+  | .npow n a => s!"pow({toCExpr a names}, {n})"
 
 /-- The C99 `double` names for `toCExpr`, with exact hexadecimal literals. -/
 def cFloat64 : TestCNames Float64 where
@@ -208,7 +209,7 @@ error: could not synthesize default value for parameter '_h' using tactics
 ---
 error: compile_map: unsupported term
   if vars 0 < 0 then -vars 0 else vars 0
-Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min`, `ROps.max` and `x ^ n` (a literal `n : Nat`).
 -/
 #guard_msgs in
 example := compiledClosed₁ fun v : Float64 => 2 * (if v < 0 then -v else v)
@@ -310,7 +311,7 @@ error: compile_map: unsupported term
   scale
 It does not depend on the inputs and is not among the parameters
   ![]
-Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`.
+Supported: the input variables, numeric literals, captured scalars (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min`, `ROps.max` and `x ^ n` (a literal `n : Nat`).
 -/
 #guard_msgs in
 example := compiledClosed₁ fun v : Float64 => v * scale

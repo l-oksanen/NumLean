@@ -73,7 +73,7 @@ theorem Internal.toIR_eval (c : Ctx R S) (ρ : Env R Γ) (vars : Fin nvar → Ex
       congr 1
       simp [nlits]
     simp only [toIR, Expr.eval, RBin.eval, eval, ha, hb]
-  | neg a ih | abs a ih | sqrt a ih | exp a ih | log a ih | sin a ih | cos a ih =>
+  | neg a ih | abs a ih | sqrt a ih | exp a ih | log a ih | sin a ih | cos a ih | npow _ a ih =>
     intro off hl
     have ha := ih off fun j h => hl j (by simpa [nlits, lits] using h)
     simp only [toIR, Expr.eval, RUn.eval, eval, ha]
@@ -90,7 +90,7 @@ theorem Internal.toIR_loads (P : {σ : Ty} → Var S.bufs σ → Int → Prop) (
   | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb | min a b iha ihb | max a b iha ihb =>
     intro off
     exact ⟨iha off, ihb _⟩
-  | neg a ih | abs a ih | sqrt a ih | exp a ih | log a ih | sin a ih | cos a ih =>
+  | neg a ih | abs a ih | sqrt a ih | exp a ih | log a ih | sin a ih | cos a ih | npow _ a ih =>
     intro off
     exact ih off
 

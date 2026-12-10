@@ -12,7 +12,7 @@ public import NumLean.Interface.MapExpr.Internal.Compile.Meta
 /-!
 # The `compile_map` rules of `MapExpr`
 
-One `@[compile_map]` theorem for `var` and for each of the 13 operation constructors of
+One `@[compile_map]` theorem for `var` and for each of the 14 operation constructors of
 `MapExpr`. A rule says: if the subtrees evaluate to `x` and `y`, then the tree built from them
 evaluates to the corresponding operation applied to `x` and `y`. Used with
 `apply_rulesets [compile_map]` on a goal `?k.eval vars params = e`, they find the tree `?k` from
@@ -117,6 +117,11 @@ theorem Lemmas.compile_max {a b : MapExpr K nvar nparam} {x y : K}
     (a.max b).eval vars params = ROps.max x y := by
   rw [eval_max, ha, hb]
 
+@[compile_map]
+theorem Lemmas.compile_npow {n : Nat} {a : MapExpr K nvar nparam} {x : K}
+    (ha : a.eval vars params = x) : (a.npow n).eval vars params = x ^ n := by
+  rw [eval_npow, ha]
+
 meta section
 
 open Lean Meta in
@@ -169,7 +174,7 @@ ruleproc compileUnsupported , {K : Type} [ROps K] {nvar nparam : Nat} (vars : Fi
   fun _ _ =>
     throwMapUnsupported "" "the input variables, numeric literals, captured scalars \
       (parameters), `+`, `-`, `*`, `/`, unary `-`, `ROps.abs`, `ROps.sqrt`, `ROps.exp`, \
-      `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and `ROps.max`." vars k e #[params]
+      `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min`, `ROps.max` and `x ^ n` (a literal `n : Nat`)." vars k e #[params]
 
 end
 

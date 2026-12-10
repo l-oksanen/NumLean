@@ -133,6 +133,9 @@ inductive RealMapExpr (R K : Type) (nvar nrparam ncparam : Nat) : Type where
   /-- Maximum, `ROps.max`. -/
   | max (a b : RealMapExpr R K nvar nrparam ncparam) :
       RealMapExpr R K nvar nrparam ncparam
+  /-- The power `a ^ n`, `n` a literal (`MapExpr.npow`). -/
+  | npow (n : Nat) (a : RealMapExpr R K nvar nrparam ncparam) :
+      RealMapExpr R K nvar nrparam ncparam
   /-- Real part, `RCOps.re`. -/
   | re (a : ComplexMapExpr R K nvar nrparam ncparam) :
       RealMapExpr R K nvar nrparam ncparam
@@ -186,6 +189,7 @@ def RealMapExpr.eval (k : RealMapExpr R K nvar nrparam ncparam)
   | .cos a => ROps.cos (a.eval vars rparams cparams)
   | .min a b => ROps.min (a.eval vars rparams cparams) (b.eval vars rparams cparams)
   | .max a b => ROps.max (a.eval vars rparams cparams) (b.eval vars rparams cparams)
+  | .npow n a => a.eval vars rparams cparams ^ n
   | .re a => RCOps.re (a.eval vars rparams cparams)
   | .im a => RCOps.im (a.eval vars rparams cparams)
   | .cabs a => RCOps.cabs (a.eval vars rparams cparams)

@@ -170,6 +170,11 @@ theorem Lemmas.compile_cos {a : RealMapExpr R K nvar nrparam ncparam} {x : R}
   rw [eval_cos, ha]
 
 @[compile_map]
+theorem Lemmas.compile_npow {n : Nat} {a : RealMapExpr R K nvar nrparam ncparam} {x : R}
+    (ha : a.eval vars rparams cparams = x) : (a.npow n).eval vars rparams cparams = x ^ n := by
+  rw [eval_npow, ha]
+
+@[compile_map]
 theorem Lemmas.compile_min {a b : RealMapExpr R K nvar nrparam ncparam} {x y : R}
     (ha : a.eval vars rparams cparams = x) (hb : b.eval vars rparams cparams = y) :
     (a.min b).eval vars rparams cparams = ROps.min x y := by
@@ -208,8 +213,8 @@ meta section
 def complexKernelSupported : String :=
   "the input variables, numeric literals, captured scalars (parameters), `+`, `-`, \
     `*`, `/`, unary `-`, `star`, `RCOps.make`, `RCOps.re`, `RCOps.im`, `RCOps.cabs`, \
-    `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min` and \
-    `ROps.max`."
+    `ROps.abs`, `ROps.sqrt`, `ROps.exp`, `ROps.log`, `ROps.sin`, `ROps.cos`, `ROps.min`, \
+    `ROps.max` and `x ^ n` (a literal `n : Nat`)."
 
 end
 

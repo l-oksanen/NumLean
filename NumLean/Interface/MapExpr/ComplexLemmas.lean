@@ -115,6 +115,9 @@ open NumLean.RealMapExpr.Lemmas
 @[simp] theorem Lemmas.eval_cos (a : RealMapExpr R K nvar nrparam ncparam) :
     a.cos.eval vars rparams cparams = ROps.cos (a.eval vars rparams cparams) := rfl
 
+@[simp] theorem Lemmas.eval_npow (n : Nat) (a : RealMapExpr R K nvar nrparam ncparam) :
+    (a.npow n).eval vars rparams cparams = a.eval vars rparams cparams ^ n := rfl
+
 @[simp] theorem Lemmas.eval_min (a b : RealMapExpr R K nvar nrparam ncparam) :
     (a.min b).eval vars rparams cparams =
       ROps.min (a.eval vars rparams cparams) (b.eval vars rparams cparams) := rfl
