@@ -32,7 +32,7 @@ normally leaves `k`, `rparams`, `cparams` and `hk` to the `compile_map` tactic.
   of the tree compiled to C at the call site (`Kernel/Host/MapCode.lean`).
 
 The maps and the zip go from complex to complex; the two reductions go from complex to the **real**
-scalar `R` (so `f = RCOps.cabs` gives the maximum modulus, and `f z = re z * re z + im z * im z`
+scalar `R` (so `f = RCOps.cabs` gives the maximum modulus, and `f z = re z ^ 2 + im z ^ 2`
 the squared Frobenius norm). The laws of `LawfulComplexTensorKernelOps` mention only `f`, never
 `eval`, so they are the specification a user reasons with. A device instance is **not** lawful: its sum adds in
 the order of the device's reduction.

@@ -181,7 +181,7 @@ The complex counterparts, for tensors of a complex scalar `K` over its real scal
 (`[RCOps R K]`), are `x.cmap f` and `x.czipWith f y` (complex-to-complex), and `x.cmapMax f` and
 `x.cmapSum f`, which take a **real-valued** `f : K → R` and give a real result: the maximum
 modulus of a complex tensor is `x.cmapMax fun z => RCOps.cabs z`, its squared Frobenius norm
-`x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z`. The names take the `c`
+`x.cmapSum fun z => RCOps.re z ^ 2 + RCOps.im z ^ 2`. The names take the `c`
 prefix of `RCOps.cexp`/`cabs`: the real maps are bound to `ROps K` and `MapExpr`, and one name
 cannot serve both without changing the real API.
 
