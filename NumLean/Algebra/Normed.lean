@@ -60,6 +60,32 @@ class RNorm (K : Type u) (R : outParam (Type v)) where
   /-- The norm `‖x‖₂`. -/
   rnorm : K → R
 
+/-! ### Notation
+
+`‖x‖₂` is `RNorm.rnorm x` and `‖x‖₂²` is `RNorm.rnormSq x`; `‖x‖₂[R]` and `‖x‖₂²[R]` give the value
+type `R` (the `outParam` of `RNorm`) explicitly. The notation is global, not scoped: `RNorm` is the
+norm of every NumLean type and of the code downstream, which would otherwise need `open NumLean` in
+every file that states a norm, and Mathlib has no `‖x‖₂`. The first two have delaborators (from
+`notation`), so goals print `‖x‖₂` and `‖x‖₂²`; the forms with `[R]` are input only and print as
+`‖x‖₂`. The simp normal form of a squared norm is `‖x‖₂²` (`LawfulRNorm.rnorm_sq`,
+`LawfulNormedAddGroupOps.rnorm_sq`). -/
+
+@[inherit_doc RNorm.rnorm]
+notation:max "‖" x "‖₂" => RNorm.rnorm x
+
+@[inherit_doc RNorm.rnormSq]
+notation:max "‖" x "‖₂²" => RNorm.rnormSq x
+
+/-- `‖x‖₂[R]` is the norm `RNorm.rnorm x` with its value type `R` given. -/
+syntax:max "‖" term "‖₂[" term "]" : term
+
+/-- `‖x‖₂²[R]` is the squared norm `RNorm.rnormSq x` with its value type `R` given. -/
+syntax:max "‖" term "‖₂²[" term "]" : term
+
+macro_rules
+  | `(‖$x‖₂[$R]) => `(RNorm.rnorm (R := $R) $x)
+  | `(‖$x‖₂²[$R]) => `(RNorm.rnormSq (R := $R) $x)
+
 attribute [hierarchy_graph algebra_lawful] AdjointSpace
 
 /-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
@@ -84,7 +110,7 @@ components (the L2 `instRNormProd`), in `NumLean/Algebra/Prod.lean`. Floats have
 no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
-  rnorm_sq : ∀ v : X, RNorm.rnorm v ^ 2 = RNorm.rnormSq v
+  rnorm_sq : ∀ v : X, ‖v‖₂ ^ 2 = ‖v‖₂²
   rnorm_add_le : ∀ u v : X, RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
   rnorm_smul : ∀ (c : ℝ) (v : X), RNorm.rnorm (c • v) = |c| * RNorm.rnorm v
   continuous_rnorm : Continuous (RNorm.rnorm : X → ℝ)
@@ -102,6 +128,8 @@ rounded norms break the law. -/
 class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
   rnormSq_eq_re_inner : ∀ v : X, RNorm.rnormSq v = RCLike.re (inner 𝕜 v v)
   rnorm_eq_norm₂ : ∀ v : X, RNorm.rnorm v = norm₂ 𝕜 v
+
+attribute [simp] LawfulRNorm.rnorm_sq
 
 /-- The data of a normed additive monoid: an `RNorm` and the `AddMonoidOps` operations. -/
 @[hierarchy_graph algebra_ops]
@@ -124,13 +152,15 @@ is the binder shorthand `[RNorm E R] [AddGroupOps E]`. -/
 class LawfulNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
     [RNorm E R] [AddGroupOps E] [ToReal R] : Prop extends
     LawfulAddGroupOps E where
-  rnorm_sq : ∀ x : E, toReal (RNorm.rnorm x) ^ 2 = toReal (RNorm.rnormSq x)
+  rnorm_sq : ∀ x : E, toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂²
   rnorm_zero : toReal (RNorm.rnorm (0 : E)) = 0
   rnorm_neg : ∀ x : E, toReal (RNorm.rnorm (-x)) =
     toReal (RNorm.rnorm x)
   rnorm_add_le : ∀ x y : E, toReal (RNorm.rnorm (x + y)) ≤
     toReal (RNorm.rnorm x) + toReal (RNorm.rnorm y)
   eq_zero_of_rnorm_eq_zero : ∀ x : E, toReal (RNorm.rnorm x) = 0 → x = 0
+
+attribute [simp] LawfulNormedAddGroupOps.rnorm_sq
 
 /-- The norm laws of a ring: the group tier `LawfulNormedAddGroupOps` plus submultiplicativity. -/
 @[hierarchy_graph algebra_lawful]

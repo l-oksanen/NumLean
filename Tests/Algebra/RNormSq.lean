@@ -49,6 +49,40 @@ example : (inferInstance : NormedAddGroupOps ℝ (Fin 3 → ℝ)).toRNorm = inst
 
 example (x : Float64^⟦3⟧) : RNorm.rnormSq x = SmallTensor.dot x x := rfl
 
+/-! ## Notation -/
+
+section Notation
+
+example (x : Float64^[3]) : ‖x‖₂ = RNorm.rnorm x := rfl
+example (x : Float64^[3]) : ‖x‖₂² = RNorm.rnormSq x := rfl
+example (x : Float64^[3]) : ‖x‖₂[Float64] = RNorm.rnorm x := rfl
+example (x : Float64^[3]) : ‖x‖₂²[Float64] = RNorm.rnormSq x := rfl
+example (x y : ℝ^[3]) : ‖x + y‖₂ ≤ ‖x‖₂ + ‖y‖₂ := LawfulRNorm.rnorm_add_le x y
+example (x : ℝ) : ‖x‖₂ = ‖x‖ := rfl
+example (x : ℝ) : ‖x‖₂² = ‖x‖ ^ 2 := rfl
+
+variable {X : Type} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X] [RNorm X ℝ] [LawfulRNorm X]
+  (v : X)
+
+/-- The simp normal form of a squared norm is `‖v‖₂²`. -/
+example : ‖v‖₂ ^ 2 = ‖v‖₂² := by simp
+example (c : ℝ) : ‖c • v‖₂² = c ^ 2 * ‖v‖₂² := by
+  rw [← LawfulRNorm.rnorm_sq, ← LawfulRNorm.rnorm_sq, LawfulRNorm.rnorm_smul, mul_pow, sq_abs]
+
+example {R E : Type} [RNorm E R] [AddGroupOps E] [ToReal R] [LawfulNormedAddGroupOps E] (x : E) :
+    toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂² := by simp
+
+/-- info: ‖v‖₂ ^ 2 = ‖v‖₂² : Prop -/
+#guard_msgs in #check ‖v‖₂ ^ 2 = ‖v‖₂²
+
+/-- info: ‖v‖₂ : ℝ -/
+#guard_msgs in #check ‖v‖₂[ℝ]
+
+/-- info: ‖v‖₂² : ℝ -/
+#guard_msgs in #check ‖v‖₂²[ℝ]
+
+end Notation
+
 /-! ## Values at the float scalars (compiled code) -/
 
 #guard RNorm.rnormSq (-3.0 : Float64) == 9.0
