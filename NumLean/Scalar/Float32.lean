@@ -180,6 +180,7 @@ instance : Star Float32 where
   star x := x
 
 instance : RNorm Float32 Float32 where
+  rnormSq x := x * x
   rnorm := Float32.abs
 
 instance : RCOps Float32 Float32 where

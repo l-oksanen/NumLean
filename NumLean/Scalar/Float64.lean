@@ -202,6 +202,7 @@ instance : Star Float64 where
   star x := x
 
 instance : RNorm Float64 Float64 where
+  rnormSq x := x * x
   rnorm := Float.abs
 
 instance : RCOps Float64 Float64 where

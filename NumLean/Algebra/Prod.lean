@@ -133,6 +133,7 @@ for tensors, `Tensor.instLawfulRNormInner`).
 The component instances come before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by
 the components before the `ROps R` instance is searched. -/
 instance instRNormProd {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] : RNorm (A × B) R where
+  rnormSq x := RNorm.rnormSq x.1 + RNorm.rnormSq x.2
   rnorm x :=
     let a := RNorm.rnorm x.1
     let b := RNorm.rnorm x.2

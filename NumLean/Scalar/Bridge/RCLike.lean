@@ -53,6 +53,7 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike : RCOps ℝ K where
   decLt := Classical.decRel RCLike.toPartialOrder.lt
   smul := inst.smul
   algebraMap := algebraMap ℝ K
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   zsmul := inst.zsmul
   intCast := inst.intCast

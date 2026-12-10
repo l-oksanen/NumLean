@@ -44,9 +44,20 @@ Mathlib's `NormedAddCommGroup`, `NormedCommRing`, `NormedField` and `NormedAlgeb
 
 namespace NumLean
 
-/-- The real-valued norm of `K` with values in `R`: the data of `‖x‖` before any norm axioms. The
-laws are in `LawfulRNorm` and the `Lawful…Ops` classes of the normed algebraic structures. -/
+/-- The real-valued norm of `K` with values in `R`: the data of the squared norm `rnormSq x` and of
+the norm `rnorm x` before any norm axioms. The laws, among them `toReal (rnorm x) ^ 2 =
+toReal (rnormSq x)`, are in `LawfulRNorm` and the `Lawful…Ops` classes of the normed algebraic
+structures.
+
+`rnormSq` is the primitive: a tensor computes `rnormSq x = re ⟪x, x⟫` and `rnorm x =
+sqrt (rnormSq x)`, a product adds the `rnormSq` of its components. `rnorm` is a field and not a
+function of `rnormSq` so that an instance can compute it without squaring: the float scalars take
+`abs`, the complex ones a hypot-style `abs`. The class cannot name a square root on `R`, so it has
+no default and every instance gives both. -/
 class RNorm (K : Type u) (R : outParam (Type v)) where
+  /-- The squared norm `‖x‖₂²`. -/
+  rnormSq : K → R
+  /-- The norm `‖x‖₂`. -/
   rnorm : K → R
 
 attribute [hierarchy_graph algebra_lawful] AdjointSpace
@@ -54,8 +65,9 @@ attribute [hierarchy_graph algebra_lawful] AdjointSpace
 /-- Opt-in (non-instance) `RNorm` from Mathlib's `Norm`. It is not an instance because `RNorm` is
 NumLean's computational Hilbert norm, decoupled from Mathlib's `Norm`. -/
 @[instance_reducible]
-def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real :=
-  ⟨fun x => ‖x‖⟩
+def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real where
+  rnormSq x := ‖x‖ ^ 2
+  rnorm x := ‖x‖
 
 /-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
 homogeneity and continuity.

@@ -26,11 +26,13 @@ namespace NumLean
 
 instance (priority := 50) instNormedAddMonoidOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : NormedAddMonoidOps ℝ E where
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   nsmul := inst.nsmul
 
 instance (priority := 50) instNormedAddGroupOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : NormedAddGroupOps ℝ E where
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   zsmul := inst.zsmul
 

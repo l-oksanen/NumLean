@@ -116,6 +116,7 @@ variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOp
 real scalar's `ROps.sqrt`. The single source of the tensor norm: the Mathlib norm is
 `toReal (rnorm x)` (`Tensor/Algebra/Normed.lean`). -/
 instance instRNorm : RNorm (Tensor X I) R where
+  rnormSq x := RCOps.re (K := K) (inner K x x)
   rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))
 
 instance instNormedAddMonoidOps : NormedAddMonoidOps R (Tensor X I) where

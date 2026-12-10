@@ -11,7 +11,7 @@ public import NumLean.Tensor.Algebra.Ops
 
 The definitional equations of the operations of `Tensor/Algebra/Ops.lean`, in the namespace
 `NumLean.Tensor.Lemmas`: `zero_def`, `one_def`, `add_def`, `sub_def`, `smul_def`, `axpy_def`,
-`neg_def`, `rnorm_def`, and `flatEquiv_zero`.
+`neg_def`, `rnormSq_def`, `rnorm_def`, and `flatEquiv_zero`.
 -/
 
 @[expose] public section
@@ -69,6 +69,9 @@ section RCOps
 /- `ROps R` comes first because `RCOps R K` takes its `FieldOps R`. Instance search still fixes
 `R` from `K` first: `R` is an `outParam` of `RCOps`, and the `ROps R` goal waits for it. -/
 variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOps Ks K]
+
+theorem rnormSq_def (x : Tensor X I) :
+    RNorm.rnormSq x = RCOps.re (K := K) (x.dot (R := K) x) := rfl
 
 theorem rnorm_def (x : Tensor X I) :
     RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (x.dot (R := K) x)) := rfl
