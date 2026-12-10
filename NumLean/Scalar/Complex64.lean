@@ -205,11 +205,21 @@ instance : Star Complex64 where
 instance : BEq Complex64 where
   beq x y := x.re == y.re && x.im == y.im
 
+/-- `z ^ n`: products for `n ≤ 3` (`z ^ 2` is `z * z`) and binary powering (`npowBinRec`) above. Inlined: at a
+literal `n` the compiled code is the products alone, so write `z ^ 2`, not `z * z`. -/
+@[inline] def Complex64.powNat (z : Complex64) (n : Nat) : Complex64 :=
+  match n with
+  | 0 => 1
+  | 1 => z
+  | 2 => z * z
+  | 3 => z * z * z
+  | n => npowBinRec n z
+
 instance : NatPow Complex64 where
-  pow z n := npowBinRec n z
+  pow := Complex64.powNat
 
 instance : Pow Complex64 Int where
-  pow z k := zpowRec npowBinRec k z
+  pow z k := zpowRec (fun n w => Complex64.powNat w n) k z
 
 instance : SMul Nat Complex64 where
   smul n z := ⟨n • z.re, n • z.im⟩

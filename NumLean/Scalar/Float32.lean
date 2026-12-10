@@ -147,11 +147,28 @@ instance : NNRatCast Float32 where
 instance : RatCast Float32 where
   ratCast := Float32.ofRat
 
+/-- `x ^ n`: products for `n ≤ 3` and the C library's `pow` above. `x ^ 2` is `x * x`, the correctly rounded
+square (one rounding); `x ^ 3` is `x * x * x` (two roundings); `x ^ 0 = 1` (also at NaN, as `pow`). Inlined: at a
+literal `n` the compiled code is the products alone, so write `x ^ 2`, not `x * x`. -/
+@[inline] def Float32.powNat (x : Float32) (n : Nat) : Float32 :=
+  match n with
+  | 0 => 1
+  | 1 => x
+  | 2 => x * x
+  | 3 => x * x * x
+  | n => Float32.pow x n.toFloat32
+
+/-- `x ^ k`: `Float32.powNat` for `k ≥ 0`, the C library's `pow` for `k < 0`. -/
+@[inline] def Float32.powInt (x : Float32) (k : Int) : Float32 :=
+  match k with
+  | .ofNat n => Float32.powNat x n
+  | .negSucc _ => Float32.pow x k.toFloat32
+
 instance : NatPow Float32 where
-  pow x n := x ^ n.toFloat32
+  pow := Float32.powNat
 
 instance : Pow Float32 Int where
-  pow x n := x ^ n.toFloat32
+  pow := Float32.powInt
 
 instance : SMul Nat Float32 where
   smul n x := n.toFloat32 * x

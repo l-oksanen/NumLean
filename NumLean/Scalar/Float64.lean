@@ -169,11 +169,28 @@ instance : RatCast Float64 where
 instance : Inv Float64 where
   inv x := 1 / x
 
+/-- `x ^ n`: products for `n ≤ 3` and the C library's `pow` above. `x ^ 2` is `x * x`, the correctly rounded
+square (one rounding); `x ^ 3` is `x * x * x` (two roundings); `x ^ 0 = 1` (also at NaN, as `pow`). Inlined: at a
+literal `n` the compiled code is the products alone, so write `x ^ 2`, not `x * x`. -/
+@[inline] def Float64.powNat (x : Float64) (n : Nat) : Float64 :=
+  match n with
+  | 0 => 1
+  | 1 => x
+  | 2 => x * x
+  | 3 => x * x * x
+  | n => Float.pow x n.toFloat
+
+/-- `x ^ k`: `Float64.powNat` for `k ≥ 0`, the C library's `pow` for `k < 0`. -/
+@[inline] def Float64.powInt (x : Float64) (k : Int) : Float64 :=
+  match k with
+  | .ofNat n => Float64.powNat x n
+  | .negSucc _ => Float.pow x k.toFloat
+
 instance : NatPow Float64 where
-  pow x n := x ^ n.toFloat
+  pow := Float64.powNat
 
 instance : Pow Float64 Int where
-  pow x n := x ^ n.toFloat
+  pow := Float64.powInt
 
 instance : SMul Nat Float64 where
   smul n x := n.toFloat * x
