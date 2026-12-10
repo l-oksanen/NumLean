@@ -37,6 +37,16 @@ example (x : Float64^[3]) : RNorm.rnormSq x = RCOps.re (K := Float64) (x.dot x) 
 example (x : Float64^[3] × Float64^[2]) :
     RNorm.rnormSq x = RNorm.rnormSq x.1 + RNorm.rnormSq x.2 := rfl
 
+example (x : Fin 3 → ℝ^[2]) : RNorm.rnormSq x = ∑ i, RNorm.rnormSq (x i) := rfl
+example (x : Fin 3 → ℝ^[2]) : RNorm.rnorm x = Real.sqrt (RNorm.rnormSq x) := rfl
+
+/-- On `ι → E` the norm is L2 (`instRNormPi`), also through the bundled `NormedAddGroupOps`, not the
+sup norm of the Mathlib bridge. -/
+example : (inferInstance : RNorm (Fin 3 → ℝ) ℝ) = instRNormPi := by
+  with_reducible_and_instances rfl
+example : (inferInstance : NormedAddGroupOps ℝ (Fin 3 → ℝ)).toRNorm = instRNormPi := by
+  with_reducible_and_instances rfl
+
 example (x : Float64^⟦3⟧) : RNorm.rnormSq x = SmallTensor.dot x x := rfl
 
 /-! ## Values at the float scalars (compiled code) -/
