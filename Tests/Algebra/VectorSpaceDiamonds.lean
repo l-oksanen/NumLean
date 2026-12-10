@@ -109,16 +109,8 @@ end ProdRNormPaths
 /-! ## At `ℝ` the product's `rnorm` is L2 while `‖·‖` is the max -/
 
 example : RNorm.rnorm ((3 : ℝ), (4 : ℝ)) = 5 := by
-  rw [rnorm_prod_def]
-  have h3 : RNorm.rnorm (3 : ℝ) = 3 := by
-    show ‖(3 : ℝ)‖ = 3
-    norm_num
-  have h4 : RNorm.rnorm (4 : ℝ) = 4 := by
-    show ‖(4 : ℝ)‖ = 4
-    norm_num
-  simp only [h3, h4]
-  show Real.sqrt (3 * 3 + 4 * 4) = 5
-  rw [show (3 * 3 + 4 * 4 : ℝ) = 5 ^ 2 by norm_num]
+  show Real.sqrt (‖(3 : ℝ)‖ ^ 2 + ‖(4 : ℝ)‖ ^ 2) = 5
+  rw [show ‖(3 : ℝ)‖ ^ 2 + ‖(4 : ℝ)‖ ^ 2 = 5 ^ 2 by norm_num]
   exact Real.sqrt_sq (by norm_num)
 
 example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by

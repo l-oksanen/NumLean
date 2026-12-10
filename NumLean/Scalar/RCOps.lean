@@ -144,7 +144,7 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
   `0`. -/
   conj_im : ∀ z : K, toReal (RCOps.im (star z)) = -toReal (RCOps.im z)
   conj_I : star (RCOps.I : K) = -RCOps.I
-  rnorm_sq_eq_def : ∀ z : K, toReal (RNorm.rnorm z) ^ 2 =
+  rnormSq_eq_def : ∀ z : K, toReal (RNorm.rnormSq z) =
     toReal (RCOps.re z) * toReal (RCOps.re z) + toReal (RCOps.im z) * toReal (RCOps.im z)
   mul_im_I : ∀ z : K,
     toReal (RCOps.im z) * toReal (RCOps.im (RCOps.I : K)) = toReal (RCOps.im z)

@@ -38,6 +38,7 @@ instance (priority := 50) instNormedAddGroupOpsOfNormedAddCommGroup {E : Type v}
 
 instance (priority := 50) instLawfulNormedAddGroupOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : LawfulNormedAddGroupOps E where
+  rnorm_sq _ := rfl
   rnorm_zero := norm_zero (E := E)
   rnorm_neg := norm_neg
   rnorm_add_le := norm_add_le

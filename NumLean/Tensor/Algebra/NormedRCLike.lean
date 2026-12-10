@@ -74,6 +74,7 @@ are the tensor's own `Module ℝ`, at `ℂ` they are Mathlib's `Module.complexTo
 tower. -/
 instance instLawfulRNorm [Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor X I)] :
     LawfulRNorm (Tensor X I) where
+  rnorm_sq v := norm_sq_eq_toReal_re_inner (R := ℝ) v
   rnorm_add_le u v := norm_add_le (E := Tensor X I) u v
   rnorm_smul c v := by
     change ‖c • v‖ = |c| * ‖v‖
@@ -86,6 +87,7 @@ instance instLawfulRNorm [Module ℝ (Tensor X I)] [IsScalarTower ℝ K (Tensor 
 from `instInnerProductSpaceRCLike` through the generic instance
 `NumLean.instAdjointSpaceOfInnerProductSpace`). -/
 instance instLawfulRNormInner : LawfulRNormInner K (Tensor X I) where
+  rnormSq_eq_re_inner _ := rfl
   rnorm_eq_norm₂ v := (norm₂_eq_norm (𝕜 := K) v).symm
 
 end NormedRCLike

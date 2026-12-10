@@ -69,8 +69,8 @@ def RNorm.ofNorm (K : Type u) [Norm K] : RNorm K Real where
   rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
 
-/-- `RNorm.rnorm` is a continuous seminorm over `ℝ`: the triangle inequality, absolute
-homogeneity and continuity.
+/-- `RNorm.rnorm` is a continuous seminorm over `ℝ` whose square is `RNorm.rnormSq`: the
+triangle inequality, absolute homogeneity and continuity.
 
 It is a `Lawful*` class because rounded norms (`Float64`) violate these laws (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`), as
 `LawfulAxpy` does for `Axpy`. The topology is a class parameter only for the continuity law.
@@ -84,21 +84,23 @@ components (the L2 `instRNormProd`), in `NumLean/Algebra/Prod.lean`. Floats have
 no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
+  rnorm_sq : ∀ v : X, RNorm.rnorm v ^ 2 = RNorm.rnormSq v
   rnorm_add_le : ∀ u v : X, RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
   rnorm_smul : ∀ (c : ℝ) (v : X), RNorm.rnorm (c • v) = |c| * RNorm.rnorm v
   continuous_rnorm : Continuous (RNorm.rnorm : X → ℝ)
 
-/-- The computable norm is the Hilbert norm of the inner product: `rnorm v = norm₂ 𝕜 v`
-(`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`). It is
+/-- The computable norm is the Hilbert norm of the inner product: `rnormSq v = re ⟪v, v⟫` and
+`rnorm v = norm₂ 𝕜 v` (`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`). It is
 the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
 
 Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Tensor/Algebra/NormedRCLike.lean`, is
 generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
 and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Algebra/Prod.lean`,
-covers products of components with an `AdjointSpace` inner product. Floats have no instance:
+covers products of lawful components. Floats have no instance:
 rounded norms break the law. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
+  rnormSq_eq_re_inner : ∀ v : X, RNorm.rnormSq v = RCLike.re (inner 𝕜 v v)
   rnorm_eq_norm₂ : ∀ v : X, RNorm.rnorm v = norm₂ 𝕜 v
 
 /-- The data of a normed additive monoid: an `RNorm` and the `AddMonoidOps` operations. -/
@@ -115,13 +117,14 @@ class NormedAddGroupOps (R : outParam (Type u)) (E : Type v) extends
 
 attribute [instance 200] NormedAddGroupOps.toNormedAddMonoidOps NormedAddGroupOps.toAddGroupOps
 
-/-- The laws of a norm `RNorm E R` on an additive group, stated on the unbundled ops so that the
+/-- The laws of a norm `RNorm E R` on an additive group, `rnorm` the square root of `rnormSq`, stated on the unbundled ops so that the
 ring and field tiers over `[RNorm K R] [RingOps K]` can extend it. The bundle `NormedAddGroupOps`
 is the binder shorthand `[RNorm E R] [AddGroupOps E]`. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
     [RNorm E R] [AddGroupOps E] [ToReal R] : Prop extends
     LawfulAddGroupOps E where
+  rnorm_sq : ∀ x : E, toReal (RNorm.rnorm x) ^ 2 = toReal (RNorm.rnormSq x)
   rnorm_zero : toReal (RNorm.rnorm (0 : E)) = 0
   rnorm_neg : ∀ x : E, toReal (RNorm.rnorm (-x)) =
     toReal (RNorm.rnorm x)

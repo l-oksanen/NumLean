@@ -87,7 +87,8 @@ variable {R : Type} [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps 
 omit [LawfulROps R] in
 private theorem Lemmas.reK_star_mul_self (a : K) :
     toReal (RCOps.re (R := R) (star a * a)) = toReal (RNorm.rnorm (R := R) a) ^ 2 := by
-  rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
+  rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im,
+    LawfulNormedAddGroupOps.rnorm_sq, LawfulRCOps.rnormSq_eq_def]
   ring
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
@@ -151,6 +152,12 @@ private theorem Lemmas.norm_toLp_flatEquiv (x : Tensor X I) :
   rfl
 
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
+  rnorm_sq x := by
+    rw [rnorm_def, LawfulROps.toReal_sqrt, Real.sq_sqrt]
+    · rfl
+    · change 0 ≤ toReal (RCOps.re (R := R) (inner K x x))
+      rw [toReal_re_inner_self]
+      exact Finset.sum_nonneg fun _ _ => sq_nonneg _
   rnorm_zero := by
     rw [← norm_toLp_flatEquiv, flatEquiv_zero, WithLp.toLp_zero, norm_zero]
   rnorm_neg x := by
