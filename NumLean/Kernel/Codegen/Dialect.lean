@@ -220,7 +220,7 @@ def hostTy (elem : C.Ty) : String :=
   | _ => "T"
 
 /-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
-def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh"]
+def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh", "pow"]
 
 /-- **The checks of the host text that its floating-point operations compute what they say.** The text is
 compiled with the flags of the package that tags the kernel, by the C compiler that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets

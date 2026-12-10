@@ -62,7 +62,7 @@ static void jit_panic(const char* msg) { lean_internal_panic(msg); }
 static void* const g_fns[] = {
   (void*)&jit_panic,
   (void*)&exp, (void*)&expf, (void*)&log, (void*)&logf, (void*)&sin, (void*)&sinf,
-  (void*)&cos, (void*)&cosf, (void*)&tanh, (void*)&tanhf,
+  (void*)&cos, (void*)&cosf, (void*)&tanh, (void*)&tanhf, (void*)&pow, (void*)&powf,
 };
 #define JIT_NFNS (sizeof g_fns / sizeof g_fns[0])
 

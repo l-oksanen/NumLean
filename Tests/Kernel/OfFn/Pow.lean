@@ -7,13 +7,14 @@ module
 public import NumLean.Kernel.OfFn.Compile
 public import NumLean.Kernel.OfFnLemmas
 public import NumLean.Scalar.Float64.Storage
+public import NumLean.Scalar.Float32.Storage
 
 /-!
 # `compile_ofFn` of a power `x ^ n`
 
 A power with a literal exponent is the IR node `runa (.npow n)`, in every model. The C of the host and the OpenCL
 of a device print it as `Float64.powNat` computes it: products for `n ≤ 3` (`x ^ 2` is `x * x`), `pow` above. At
-`Float64` the compiled kernel agrees with `Tensor.ofFn` bit for bit (`run`, the group `OfFnPow.run`).
+`Float64` and `Float32` the compiled kernel agrees with `Tensor.ofFn` bit for bit (`run`, the group `OfFnPow.run`).
 -/
 
 open NumLean NumLean.KernelLang NumLean.Tensor
@@ -50,6 +51,14 @@ def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 #guard has (Kernel.toHostC (ElemKernel.toKernel p5K.ofFnK_1) .f64 .i32) "pow("
 #guard has (Kernel.toOpenCL (ElemKernel.toKernel p5K.ofFnK_1) .f32 .i32) "pow("
 
+/-! ### At `Float32`: `x ^ 5` is `powf`, as `Float32.powNat`, not `pow` in double -/
+
+def sqK32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
+def p5K32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
+
+#guard has (Kernel.toHostC (ElemKernel.toKernel p5K32.ofFnK_1) .f32 .i32) "powf("
+#guard !has (Kernel.toHostC (ElemKernel.toKernel sqK32.ofFnK_1) .f32 .i32) "powf("
+
 /-- The values of the compiled kernels and of `Tensor.ofFn`, bit for bit, on values with signed zeros, infinities
 and NaN. -/
 def agree : Bool :=
@@ -60,9 +69,22 @@ def agree : Bool :=
     same (p5K x) (Tensor.ofFn fun i => x[i] ^ 5 + 1) &&
     same (powers x) (Tensor.ofFn fun i => x[i] * x[i] + x[i] * x[i] * x[i] - x[i] ^ 5)
 
+/-- The same at `Float32`, on the specials and on 4096 consecutive floats around `0x1.ff66f2p+1` (bits
+`0x407fb379`), where `powf (x, 5)` and `pow` in double rounded to `float` differ. -/
+def agree32 : Bool :=
+  let sp : List Float32 := [0, -0.0, 1, -1, 1.5, 1 / 0, -1 / 0, 0 / 0, 0.1, -7.25]
+  let xs : List Float32 := sp ++ (List.range 4096).map fun k => Float32.ofBits (0x407fb379 - 2048 + k.toUInt32)
+  let N := 4106
+  let x : Float32^[4106] := Tensor.ofFn fun i => xs.getD i.val 0
+  let same (a b : Float32^[4106]) : Bool := (List.finRange N).all fun i => a[i].toBits == b[i].toBits
+  same (sqK32 x) (Tensor.ofFn fun i => (x[i] + 1) * (x[i] + 1)) &&
+    same (p5K32 x) (Tensor.ofFn fun i => Float32.pow x[i] 5 + 1) &&
+    same (powers x) (Tensor.ofFn fun i => x[i] * x[i] + x[i] * x[i] * x[i] - Float32.pow x[i] 5)
+
 /-- The test group: the compiled kernels agree with `Tensor.ofFn`. -/
 public def run : IO Unit := do
-  unless agree do throw (IO.userError "OfFnPow: a compiled power differs from `Tensor.ofFn`")
+  unless agree do throw (IO.userError "OfFnPow: a compiled power differs from `Tensor.ofFn` at Float64")
+  unless agree32 do throw (IO.userError "OfFnPow: a compiled power differs from `Tensor.ofFn` at Float32")
   IO.println "OfFnPow: ok"
 
 end NumLean.Tests.KernelLang.OfFnPow

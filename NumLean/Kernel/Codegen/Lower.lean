@@ -244,8 +244,9 @@ elementary function. -/
 def libCall (name : String) (ty : C.Ty) (args : List C.Expr) : C.Expr :=
   .call (.lib name) ty (if elementaryFns.contains name then args.map elemArg else args)
 
-/-- **The power `a ^ n`**, as `Float64.powNat` computes it: `1`, `a`, `a * a`, `a * a * a` for `n ≤ 3` (`C.share`
-computes `a` once), the C library's `pow` above. -/
+/-- **The power `a ^ n`**, as `Float64.powNat` and `Float32.powNat` compute it: `1`, `a`, `a * a`, `a * a * a` for
+`n ≤ 3` (`C.share` computes `a` once), the C library's `pow` above, at the precision of the kernel (`powf` at
+`Float32`: `pow` is a built-in of the host dialect, `Dialect.hostBuiltins`). -/
 def npowC (n : Nat) (a : C.Expr) : C.Expr :=
   match n with
   | 0 => .atom (.litNat 1)

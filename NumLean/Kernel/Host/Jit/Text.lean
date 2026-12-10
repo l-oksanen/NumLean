@@ -24,7 +24,7 @@ without `#include` (the C compiler of the Lean toolchain finds no header of the 
 
 **Nothing outside the text.** The C of a kernel calls the panic of the Lean runtime (`lean_internal_panic`, in the
 check of the floating-point environment, `Dialect.hostGuards`) and, through the built-ins of the dialect, the
-elementary functions of the C library (`exp`, `log`, `sin`, `cos`, `tanh` and their `float` versions;
+elementary functions of the C library (`exp`, `log`, `sin`, `cos`, `tanh`, `pow` and their `float` versions;
 `Dialect.hostBuiltins`). Here every one of them is a pointer that `numlean_jit_init` sets from a table of the
 process (`g_fns`, `c/numlean_jit.c`), and `__builtin_exp` … are macros that call through it, so the shared library
 has no undefined symbol (a DLL of Windows may have none) and calls the very functions of the C library that the
@@ -56,7 +56,9 @@ def fnNames : List (String × String × String) :=
    ("__builtin_log", "hk_fn_log", "double (*)(double)"), ("__builtin_logf", "hk_fn_logf", "float (*)(float)"),
    ("__builtin_sin", "hk_fn_sin", "double (*)(double)"), ("__builtin_sinf", "hk_fn_sinf", "float (*)(float)"),
    ("__builtin_cos", "hk_fn_cos", "double (*)(double)"), ("__builtin_cosf", "hk_fn_cosf", "float (*)(float)"),
-   ("__builtin_tanh", "hk_fn_tanh", "double (*)(double)"), ("__builtin_tanhf", "hk_fn_tanhf", "float (*)(float)")]
+   ("__builtin_tanh", "hk_fn_tanh", "double (*)(double)"), ("__builtin_tanhf", "hk_fn_tanhf", "float (*)(float)"),
+   ("__builtin_pow", "hk_fn_pow", "double (*)(double, double)"),
+   ("__builtin_powf", "hk_fn_powf", "float (*)(float, float)")]
 
 /-- The declaration of a pointer of type `ty` (a type of pointer to function, `r (*)(a)`) named `v`. -/
 def ptrDecl (ty v : String) : String :=
@@ -69,7 +71,7 @@ and the elementary functions through them, and `numlean_jit_init`. -/
 def prelude : String :=
   let decls := fnNames.map fun (_, v, ty) => s!"static {ptrDecl ty v};\n"
   let sets := fnNames.zipIdx.map fun ((_, v, ty), i) => s!"  {v} = ({ty})hk_fns[{i}];\n"
-  let macros := (fnNames.drop 1).map fun (b, v, _) => s!"#define {b}(x) {v}(x)\n"
+  let macros := (fnNames.drop 1).map fun (b, v, _) => s!"#define {b}(...) {v}(__VA_ARGS__)\n"
   "/* NumLean: a kernel compiled at run time (NumLean/Kernel/Host/Jit/Text.lean) */\n" ++
   "typedef __UINT8_TYPE__ uint8_t;\ntypedef __UINT32_TYPE__ uint32_t;\ntypedef __UINT64_TYPE__ uint64_t;\n" ++
   "typedef __INT32_TYPE__ int32_t;\ntypedef __INT64_TYPE__ int64_t;\ntypedef __SIZE_TYPE__ size_t;\n" ++
