@@ -139,13 +139,13 @@ omit [LawfulRoundingROps R] in
 /-- **Error of `rnormSq`**, against the exact squared norm `‖toRn x‖ ^ 2` of the `N = nI * nX`
 scalar components: with `u = unitRoundoff R`, `η = underflowBound R` and `γ = γ_N`,
 `|rnormSq x - ‖x‖²| ≤ γ ‖x‖² + loopUnderflow u η N`. It is the law of the `dot` kernel at `x · x`. -/
-theorem Lemmas.rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+theorem Lemmas.rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂²[R])
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u N
-    |toReal (RNorm.rnormSq x : R) - ‖toRn x‖ ^ 2| ≤
+    |toReal ‖x‖₂²[R] - ‖toRn x‖ ^ 2| ≤
       γ * ‖toRn x‖ ^ 2 + Rounding.loopUnderflow u η N :=
   Internal.Tensor.rnormSq_error_le x hfin hn
 
@@ -153,14 +153,14 @@ theorem Lemmas.rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rn
 `N = nI * nX` scalar components: with `u = unitRoundoff R`, `η = underflowBound R`, `γ = γ_N` and
 `D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`),
 `|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ) - 1) ‖x‖ + (1 + u) √D + η`. -/
-theorem Lemmas.rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem Lemmas.rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂[R])
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u N
     let D := 2 * Rounding.loopUnderflow u η N
-    |toReal (RNorm.rnorm x : R) - ‖toRn x‖| ≤
+    |toReal ‖x‖₂[R] - ‖toRn x‖| ≤
       ((1 + u) * (1 + 2 * γ) - 1) * ‖toRn x‖ + (1 + u) * Real.sqrt D + η :=
   Internal.Tensor.rnorm_error_le x hfin hn
 
@@ -179,22 +179,22 @@ omit [LawfulRoundingROps R] in
 `γ' = √2 γ_{N+1}`, `|rnormSq x - ‖x‖²| ≤ γ' ‖x‖² + cdotAbsErr R N`. The finiteness of the imaginary
 part of `x.dot x` is a separate hypothesis `hfin_im`, as in `rnorm_error_le_complex`. -/
 theorem Lemmas.rnormSq_error_le_complex (x : Tensor X I)
-    (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+    (hfin : ROps.IsFinite ‖x‖₂²[R])
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     let N := nI * nX
     let γ' := Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (N + 1)
-    |toReal (RNorm.rnormSq x : R) - ‖toCn x‖ ^ 2| ≤ γ' * ‖toCn x‖ ^ 2 + cdotAbsErr R N :=
+    |toReal ‖x‖₂²[R] - ‖toCn x‖ ^ 2| ≤ γ' * ‖toCn x‖ ^ 2 + cdotAbsErr R N :=
   Internal.Tensor.rnormSq_error_le_complex x hfin hfin_im hn
 
 /-- **Error of `rnorm` over complex scalars**, against `‖toCn x‖`: with `γ' = √2 γ_{N+1}`,
 `D = 2 cdotAbsErr R N`, `u = unitRoundoff R` and `η = underflowBound R`,
 `|rnorm x - ‖x‖| ≤ ((1 + u)(1 + 2 γ') - 1) ‖x‖ + (1 + u) √D + η`.
 
-The finiteness of `rnorm x` only gives that of the real part of `x.dot x`; the imaginary part
+The finiteness of `‖x‖₂` only gives that of the real part of `x.dot x`; the imaginary part
 enters the norm of the complex error of the dot product, so its finiteness is a separate
 hypothesis `hfin_im`. -/
-theorem Lemmas.rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem Lemmas.rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂[R])
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     let N := nI * nX
@@ -202,7 +202,7 @@ theorem Lemmas.rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RN
     let η := underflowBound R
     let γ' := Real.sqrt 2 * Rounding.gamma u (N + 1)
     let D := 2 * cdotAbsErr R N
-    |toReal (RNorm.rnorm x : R) - ‖toCn x‖| ≤
+    |toReal ‖x‖₂[R] - ‖toCn x‖| ≤
       ((1 + u) * (1 + 2 * γ') - 1) * ‖toCn x‖ + (1 + u) * Real.sqrt D + η :=
   Internal.Tensor.rnorm_error_le_complex x hfin hfin_im hn
 

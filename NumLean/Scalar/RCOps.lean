@@ -119,13 +119,13 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
   star_mul : ∀ z w : K, star (z * w) = star w * star z
   star_add : ∀ z w : K, star (z + w) = star z + star w
   lt_rnorm_lt : ∀ x y : ℝ, 0 ≤ x → x < y → ∃ a : K,
-    x < toReal (RNorm.rnorm a) ∧ toReal (RNorm.rnorm a) < y
-  /-- Completeness for the metric `toReal (rnorm (x - y))`, stated on sequences. -/
+    x < toReal ‖a‖₂ ∧ toReal ‖a‖₂ < y
+  /-- Completeness for the metric `toReal ‖x - y‖₂`, stated on sequences. -/
   complete : ∀ u : ℕ → K,
     (∀ ε > 0, ∃ N : ℕ, ∀ m ≥ N, ∀ n ≥ N,
-      toReal (RNorm.rnorm (u m - u n)) < ε) →
+      toReal ‖u m - u n‖₂ < ε) →
     ∃ a : K, ∀ ε > 0, ∃ N : ℕ, ∀ n ≥ N,
-      toReal (RNorm.rnorm (u n - a)) < ε
+      toReal ‖u n - a‖₂ < ε
   I_re : toReal (RCOps.re (RCOps.I : K)) = 0
   I_mul_I : (RCOps.I : K) = 0 ∨ (RCOps.I : K) * RCOps.I = -1
   re_add_im_algebraMap : ∀ z : K,
@@ -144,7 +144,7 @@ class LawfulRCOps {R : outParam (Type u)} (K : Type v) [FieldOps R] [RCOps R K]
   `0`. -/
   conj_im : ∀ z : K, toReal (RCOps.im (star z)) = -toReal (RCOps.im z)
   conj_I : star (RCOps.I : K) = -RCOps.I
-  rnormSq_eq_def : ∀ z : K, toReal (RNorm.rnormSq z) =
+  rnormSq_eq_def : ∀ z : K, toReal ‖z‖₂² =
     toReal (RCOps.re z) * toReal (RCOps.re z) + toReal (RCOps.im z) * toReal (RCOps.im z)
   mul_im_I : ∀ z : K,
     toReal (RCOps.im z) * toReal (RCOps.im (RCOps.I : K)) = toReal (RCOps.im z)

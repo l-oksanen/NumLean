@@ -98,7 +98,7 @@ noncomputable example (a b : ℝ^⟦3⟧) : ℝ := dist a b
 -- `ℝ`: the Euclidean view, the norm and the inner product by `toEuclidean`; `‖x‖` of the function
 -- model itself would be the sup norm, so norms are stated through `toEuclidean`
 example (x : ℝ^⟦3⟧) : SmallTensor.norm x = ‖x.toEuclidean‖ := norm_real x
-example (x : ℝ^⟦3⟧) : RNorm.rnorm x = ‖x.toEuclidean‖ := rnorm_real x
+example (x : ℝ^⟦3⟧) : ‖x‖₂ = ‖x.toEuclidean‖ := rnorm_real x
 example (x y : ℝ^⟦3⟧) : inner ℝ x y = inner ℝ x.toEuclidean y.toEuclidean :=
   inner_real x y
 example (x y : ℝ^⟦3⟧) : SmallTensor.dot x y = inner ℝ x.toEuclidean y.toEuclidean := by

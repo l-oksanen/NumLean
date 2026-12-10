@@ -19,8 +19,8 @@ open NumLean.Tensor.Lemmas
 
 The proofs of `Tensor.Lemmas.rnormSq_error_le`, `Tensor.Lemmas.rnorm_error_le` and their complex
 forms (`NumLean/Rounding/Tensor.lean`), as the theorems of the same names in
-`NumLean.Internal.Tensor`. `Tensor.instRNorm` is `rnormSq x = RCOps.re (x.dot x)` and
-`rnorm x = ROps.sqrt (rnormSq x)`, `x.dot x` the sesquilinear `tensorDot x.flat id x.flat id` over the
+`NumLean.Internal.Tensor`. `Tensor.instRNorm` is `‖x‖₂² = RCOps.re (x.dot x)` and
+`‖x‖₂ = ROps.sqrt (‖x‖₂²)`, `x.dot x` the sesquilinear `tensorDot x.flat id x.flat id` over the
 `N = nI * nX` scalar components of `x`. The dot law (`tensorDot_id_error_le`) bounds
 `|rnormSq x - s|` with `s = ∑ ‖xₖ‖²` (the `rnormSq` bounds), the square root is correctly
 rounded (`sqrt_error_le`), and `LawfulRoundingROps.toReal_sqrt_sub_sqrt_le` (with
@@ -46,13 +46,13 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
 
 omit [LawfulRoundingROps R] in
 /-- The proof of `Tensor.Lemmas.rnormSq_error_le` (`Rounding/Tensor.lean`). -/
-theorem rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+theorem rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂²[R])
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u N
-    |toReal (RNorm.rnormSq x : R) - ‖toRn x‖ ^ 2| ≤
+    |toReal ‖x‖₂²[R] - ‖toRn x‖ ^ 2| ≤
       γ * ‖toRn x‖ ^ 2 + Rounding.loopUnderflow u η N := by
   intro N u η γ
   rw [rnormSq_def] at hfin ⊢
@@ -63,14 +63,14 @@ theorem rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnormSq x
   exact hd
 
 /-- The proof of `Tensor.Lemmas.rnorm_error_le` (`Rounding/Tensor.lean`). -/
-theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂[R])
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
     let N := nI * nX
     let u := unitRoundoff R
     let η := underflowBound R
     let γ := Rounding.gamma u N
     let D := 2 * Rounding.loopUnderflow u η N
-    |toReal (RNorm.rnorm x : R) - ‖toRn x‖| ≤
+    |toReal ‖x‖₂[R] - ‖toRn x‖| ≤
       ((1 + u) * (1 + 2 * γ) - 1) * ‖toRn x‖ + (1 + u) * Real.sqrt D + η := by
   intro N u η γ D
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -78,7 +78,7 @@ theorem rnorm_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R
   have hd := rnormSq_error_le x (LawfulRoundingROps.isFinite_sqrt hfin) hn
   have hn0 : Rounding.GammaValid (unitRoundoff R) (nI * nX - 1) :=
     Rounding.GammaValid.mono hu (Nat.sub_le _ _) hn
-  have key := LawfulRoundingROps.toReal_sqrt_sub_sqrt_le (s := RNorm.rnormSq x)
+  have key := LawfulRoundingROps.toReal_sqrt_sub_sqrt_le (s := ‖x‖₂²)
     (s₀ := ‖toRn x‖ ^ 2) (sq_nonneg _) (Rounding.gamma_nonneg hu hn)
     (Rounding.loopUnderflow_nonneg hu hη hn0) hfin hd
   rw [Real.sqrt_sq (norm_nonneg _)] at key
@@ -96,12 +96,12 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
 
 omit [LawfulRoundingROps R] in
 /-- The proof of `Tensor.Lemmas.rnormSq_error_le_complex` (`Rounding/Tensor.lean`). -/
-theorem rnormSq_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+theorem rnormSq_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂²[R])
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     let N := nI * nX
     let γ' := Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (N + 1)
-    |toReal (RNorm.rnormSq x : R) - ‖toCn x‖ ^ 2| ≤ γ' * ‖toCn x‖ ^ 2 + cdotAbsErr R N := by
+    |toReal ‖x‖₂²[R] - ‖toCn x‖ ^ 2| ≤ γ' * ‖toCn x‖ ^ 2 + cdotAbsErr R N := by
   intro N γ'
   rw [rnormSq_def] at hfin ⊢
   have hd := LawfulRoundingComplexTensorRingOps.tensorDot_id_error_le (Ks := Ks) (K := K)
@@ -119,7 +119,7 @@ theorem rnormSq_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.r
   exact h1.trans hd
 
 /-- The proof of `Tensor.Lemmas.rnorm_error_le_complex` (`Rounding/Tensor.lean`). -/
-theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnorm x : R))
+theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite ‖x‖₂[R])
     (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
     (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
     let N := nI * nX
@@ -127,7 +127,7 @@ theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rno
     let η := underflowBound R
     let γ' := Real.sqrt 2 * Rounding.gamma u (N + 1)
     let D := 2 * cdotAbsErr R N
-    |toReal (RNorm.rnorm x : R) - ‖toCn x‖| ≤
+    |toReal ‖x‖₂[R] - ‖toCn x‖| ≤
       ((1 + u) * (1 + 2 * γ') - 1) * ‖toCn x‖ + (1 + u) * Real.sqrt D + η := by
   intro N u η γ' D
   have hu := LawfulRoundingROps.unitRoundoff_nonneg (R := R)
@@ -136,7 +136,7 @@ theorem rnorm_error_le_complex (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rno
     Rounding.GammaValid.mono hu (by omega) hn
   have hn0 : Rounding.GammaValid (unitRoundoff R) (nI * nX - 1) :=
     Rounding.GammaValid.mono hu (by omega) hn
-  have key := LawfulRoundingROps.toReal_sqrt_sub_sqrt_le (s := RNorm.rnormSq x)
+  have key := LawfulRoundingROps.toReal_sqrt_sub_sqrt_le (s := ‖x‖₂²)
     (s₀ := ‖toCn x‖ ^ 2) (sq_nonneg _)
     (mul_nonneg (Real.sqrt_nonneg 2) (Rounding.gamma_nonneg hu hn1))
     (cdotAbsErr_nonneg hn0) hfin hre

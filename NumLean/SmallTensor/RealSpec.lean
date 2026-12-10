@@ -107,7 +107,7 @@ theorem Lemmas.norm_real (x : ℝ^⟦n⟧) : x.norm = ‖x.toEuclidean‖ := by
   simp [norm, dot_real, dotProduct, sq]
   rfl
 
-theorem Lemmas.rnorm_real (x : ℝ^⟦n⟧) : RNorm.rnorm x = ‖x.toEuclidean‖ :=
+theorem Lemmas.rnorm_real (x : ℝ^⟦n⟧) : ‖x‖₂ = ‖x.toEuclidean‖ :=
   norm_real x
 
 end SmallTensor

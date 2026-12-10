@@ -43,7 +43,7 @@ example (x y : ℝ) :
     @dist ℝ (Bridge.instNormedAddCommGroupOfOps (R := ℝ)).toDist x y = dist x y := by
   with_reducible_and_instances rfl
 
-example (x : ℝ) : ‖x‖ = toReal (RNorm.rnorm (R := ℝ) x) := by
+example (x : ℝ) : ‖x‖ = toReal ‖x‖₂[ℝ] := by
   with_reducible_and_instances rfl
 
 example :

@@ -59,7 +59,7 @@ example {n : Nat} (x y : ℝ^⟦n⟧) : |inner ℝ x y| ≤ x.norm * y.norm := b
   rw [inner_real, norm_real, norm_real]
   exact abs_real_inner_le_norm _ _
 
-example {n : Nat} (x : ℝ^⟦n⟧) : RNorm.rnorm x ^ 2 = x.dot x := by
+example {n : Nat} (x : ℝ^⟦n⟧) : ‖x‖₂ ^ 2 = x.dot x := by
   rw [rnorm_real, dot_real, EuclideanSpace.norm_eq, Real.sq_sqrt (by positivity)]
   simp [dotProduct, sq]
 

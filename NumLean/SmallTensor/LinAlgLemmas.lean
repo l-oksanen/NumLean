@@ -81,7 +81,7 @@ section Norm
 
 variable [ROps R]
 
-theorem rnorm_eq_norm (x : R^⟦n⟧) : RNorm.rnorm x = norm x := rfl
+theorem rnorm_eq_norm (x : R^⟦n⟧) : ‖x‖₂ = norm x := rfl
 
 end Norm
 

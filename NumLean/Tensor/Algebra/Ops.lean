@@ -21,7 +21,7 @@ public import NumLean.Interface.Host.Internal.Complex64.RealAction
 `0`, `1`, `+`, `-`, `•`, `-·`, `axpy` on `Tensor X I`, computed on the flat storage through the
 `TensorRingOps` kernels of the storage scalar `K`, the operation classes
 `AddMonoidOps`, `AddGroupOps`, `NormedAddMonoidOps`, `NormedAddGroupOps`, and the norm
-`rnormSq x = re ⟪x, x⟫`, `rnorm x = sqrt (rnormSq x)`. The definitional
+`‖x‖₂² = re ⟪x, x⟫`, `‖x‖₂ = sqrt (‖x‖₂²)`. The definitional
 equations (`zero_def`, `add_def`, …, `rnormSq_def`, `rnorm_def`) are in `Tensor/Algebra/OpsLemmas.lean`, in the
 namespace `Tensor.Lemmas`. The normed instances are in `Tensor/Algebra/Normed.lean`.
 
@@ -111,11 +111,11 @@ section RCOps
 `R` from `K` first: `R` is an `outParam` of `RCOps`, and the `ROps R` goal waits for it. -/
 variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOps Ks K]
 
-/-- `rnormSq x = re ⟪x, x⟫` and `rnorm x = sqrt (rnormSq x)` with the computable sesquilinear
+/-- `‖x‖₂² = re ⟪x, x⟫` and `‖x‖₂ = sqrt (‖x‖₂²)` with the computable sesquilinear
 `Inner K (Tensor X I)` (`dot`, `Products.lean`; `⟪x, x⟫` is real and nonnegative) and the real part
 `RCOps.re`; the square root is the real scalar's `ROps.sqrt`. At the float scalars `⟪x, x⟫` is the
 compiled `dot` kernel of `TensorRingOps.tensorDot`, so both run one kernel. The single source of the tensor norm: the Mathlib norm is
-`toReal (rnorm x)` (`Tensor/Algebra/Normed.lean`). -/
+`toReal ‖x‖₂` (`Tensor/Algebra/Normed.lean`). -/
 instance instRNorm : RNorm (Tensor X I) R where
   rnormSq x := RCOps.re (K := K) (inner K x x)
   rnorm x := ROps.sqrt (RCOps.re (K := K) (inner K x x))

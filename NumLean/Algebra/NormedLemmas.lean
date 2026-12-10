@@ -22,16 +22,16 @@ section Seminorm
 variable {X : Type} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X] [RNorm X ℝ]
   [LawfulRNorm X]
 
-theorem LawfulRNorm.rnorm_zero : RNorm.rnorm (0 : X) = 0 := by
+theorem LawfulRNorm.rnorm_zero : ‖(0 : X)‖₂ = 0 := by
   have := LawfulRNorm.rnorm_smul (0 : ℝ) (0 : X)
   rwa [zero_smul, abs_zero, zero_mul] at this
 
-theorem LawfulRNorm.rnorm_neg (v : X) : RNorm.rnorm (-v) = RNorm.rnorm v := by
+theorem LawfulRNorm.rnorm_neg (v : X) : ‖-v‖₂ = ‖v‖₂ := by
   have h := LawfulRNorm.rnorm_smul (-1 : ℝ) v
   rwa [neg_one_smul, abs_neg, abs_one, one_mul] at h
 
-/-- A continuous seminorm is nonnegative: `0 = rnorm (v + (-v)) ≤ 2 * rnorm v`. -/
-theorem LawfulRNorm.rnorm_nonneg (v : X) : 0 ≤ RNorm.rnorm v := by
+/-- A continuous seminorm is nonnegative: `0 = ‖v + (-v)‖₂ ≤ 2 * ‖v‖₂`. -/
+theorem LawfulRNorm.rnorm_nonneg (v : X) : 0 ≤ ‖v‖₂ := by
   have h := LawfulRNorm.rnorm_add_le v (-v)
   rw [add_neg_cancel, LawfulRNorm.rnorm_zero, LawfulRNorm.rnorm_neg] at h
   linarith

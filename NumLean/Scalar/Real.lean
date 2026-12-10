@@ -207,7 +207,7 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     cabs_eq _ := rfl
     carg_eq _ := rfl }
 
-/-- `ℝ` as a normed space over itself: `rnorm x = |x|`, `rnormSq x = x ^ 2`. -/
+/-- `ℝ` as a normed space over itself: `‖x‖₂ = |x|`, `‖x‖₂² = x ^ 2`. -/
 instance instLawfulRNormReal : LawfulRNorm ℝ where
   rnorm_sq _ := rfl
   rnorm_add_le := norm_add_le
@@ -216,7 +216,7 @@ instance instLawfulRNormReal : LawfulRNorm ℝ where
     rw [norm_mul, Real.norm_eq_abs]
   continuous_rnorm := continuous_norm
 
-/-- `ℂ` as a normed space over `ℝ`: `rnorm z = ‖z‖`, `rnormSq z = ‖z‖ ^ 2`. -/
+/-- `ℂ` as a normed space over `ℝ`: `‖z‖₂ = ‖z‖`, `‖z‖₂² = ‖z‖ ^ 2`. -/
 instance instLawfulRNormComplex : LawfulRNorm ℂ where
   rnorm_sq _ := rfl
   rnorm_add_le := norm_add_le

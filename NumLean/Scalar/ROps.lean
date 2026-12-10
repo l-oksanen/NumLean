@@ -180,7 +180,7 @@ instance {R : Type u} {K : Type v} [ROps R] [RCOps R K] (z : K) : Decidable (RCO
 class LawfulROps (R : Type u) [ROps R] [ToReal R] : Prop extends
     LawfulRCOps (R := R) R where
   toReal_bijective : Function.Bijective (toReal : R → ℝ)
-  rnorm_ofReal : ∀ x : ℝ, toReal (RNorm.rnorm (ToReal.ofReal x : R)) = ‖x‖
+  rnorm_ofReal : ∀ x : ℝ, toReal ‖(ToReal.ofReal x : R)‖₂ = ‖x‖
   toReal_mul : ∀ x y : R, toReal (x * y) = toReal x * toReal y
   /-- The exact model has no rounding: `unitRoundoff R = 0` (`toReal_zero` and `toReal_add` come from
   `LawfulRCOps`; `toReal_one`, `toReal_sub`, `toReal_div` and the order laws are derived). -/

@@ -16,8 +16,8 @@ public import NumLean.Scalar.Real
 /-!
 # Norm on pi types
 
-The L2 norm on `ι → E` for a finite `ι`: `rnormSq x = ∑ i, rnormSq (x i)` and
-`rnorm x = sqrt (rnormSq x)` (`instRNormPi`), and the lawful instances `instLawfulRNormPi`,
+The L2 norm on `ι → E` for a finite `ι`: `‖x‖₂² = ∑ i, ‖x i‖₂²` and
+`‖x‖₂ = sqrt (‖x‖₂²)` (`instRNormPi`), and the lawful instances `instLawfulRNormPi`,
 `instLawfulNormedAddGroupOpsPi` (`ℝ`-valued norms) and `instLawfulRNormInnerPi` (with the sum
 `instInnerPi`). The value type `R` needs `AddCommMonoid R` for
 the sum, so the instance is at `ℝ` and the exact scalars, not at the floats. `instNormedAddMonoidOpsPi`
@@ -40,14 +40,14 @@ The component instance comes before `[ROps R]`: `R` is an `outParam` of `RNorm`,
 `E` before the instances on `R` are searched. -/
 instance instRNormPi {R ι E : Type _} [Fintype ι] [RNorm E R] [ROps R] [AddCommMonoid R] :
     RNorm (ι → E) R where
-  rnormSq x := ∑ i, RNorm.rnormSq (x i)
-  rnorm x := ROps.sqrt (∑ i, RNorm.rnormSq (x i))
+  rnormSq x := ∑ i, ‖x i‖₂²
+  rnorm x := ROps.sqrt (∑ i, ‖x i‖₂²)
 
 theorem rnormSq_pi_def {R ι E : Type _} [Fintype ι] [RNorm E R] [ROps R] [AddCommMonoid R]
-    (x : ι → E) : RNorm.rnormSq x = ∑ i, RNorm.rnormSq (x i) := rfl
+    (x : ι → E) : ‖x‖₂² = ∑ i, ‖x i‖₂² := rfl
 
 theorem rnorm_pi_def {R ι E : Type _} [Fintype ι] [RNorm E R] [ROps R] [AddCommMonoid R]
-    (x : ι → E) : RNorm.rnorm x = ROps.sqrt (RNorm.rnormSq x) := rfl
+    (x : ι → E) : ‖x‖₂ = ROps.sqrt ‖x‖₂² := rfl
 
 instance instNormedAddMonoidOpsPi {R ι E : Type _} [Fintype ι] [NormedAddMonoidOps R E] [ROps R]
     [AddCommMonoid R] [AddMonoidOps (ι → E)] : NormedAddMonoidOps R (ι → E) where
@@ -68,9 +68,9 @@ section Lawful
 variable {ι X : Type} [Fintype ι] [AddCommGroup X] [Module ℝ X] [TopologicalSpace X] [RNorm X ℝ]
   [LawfulRNorm X]
 
-/-- `rnorm x = √(∑ i, rnorm (x i)²)` for values with a lawful `ℝ`-valued norm. -/
+/-- `‖x‖₂ = √(∑ i, ‖x i‖₂²)` for values with a lawful `ℝ`-valued norm. -/
 private theorem rnorm_pi_eq_sqrt (v : ι → X) :
-    RNorm.rnorm v = Real.sqrt (∑ i, RNorm.rnorm (v i) ^ 2) := by
+    ‖v‖₂ = Real.sqrt (∑ i, ‖v i‖₂ ^ 2) := by
   simp only [LawfulRNorm.rnorm_sq]
   rfl
 
@@ -92,7 +92,7 @@ instance instLawfulRNormPi : LawfulRNorm (ι → X) where
     simp only [Pi.smul_apply, LawfulRNorm.rnorm_smul, mul_pow]
     rw [← Finset.mul_sum, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (abs_nonneg c)]
   continuous_rnorm := by
-    have h : (RNorm.rnorm : (ι → X) → ℝ) = fun v => Real.sqrt (∑ i, RNorm.rnorm (v i) ^ 2) :=
+    have h : (RNorm.rnorm : (ι → X) → ℝ) = fun v => Real.sqrt (∑ i, ‖v i‖₂ ^ 2) :=
       funext rnorm_pi_eq_sqrt
     rw [h]
     exact Real.continuous_sqrt.comp (continuous_finsetSum _ fun i _ =>
@@ -104,17 +104,17 @@ section LawfulNormed
 
 variable {ι E : Type _} [Fintype ι] [AddCommGroup E] [RNorm E ℝ] [LawfulNormedAddGroupOps E]
 
-/-- A norm with the group laws is nonnegative: `0 = rnorm (a + -a) ≤ 2 rnorm a`. -/
-private theorem rnorm_nonneg_of_lawful (a : E) : 0 ≤ RNorm.rnorm a := by
+/-- A norm with the group laws is nonnegative: `0 = ‖a + -a‖₂ ≤ 2 ‖a‖₂`. -/
+private theorem rnorm_nonneg_of_lawful (a : E) : 0 ≤ ‖a‖₂ := by
   have h := LawfulNormedAddGroupOps.rnorm_add_le a (-a)
   rw [LawfulNormedAddGroupOps.rnorm_neg, add_neg_cancel, LawfulNormedAddGroupOps.rnorm_zero] at h
-  change (0 : ℝ) ≤ RNorm.rnorm a + RNorm.rnorm a at h
+  change (0 : ℝ) ≤ ‖a‖₂ + ‖a‖₂ at h
   linarith
 
-/-- `rnorm x = √(∑ i, rnorm (x i)²)` for values with the group laws of an `ℝ`-valued norm. -/
+/-- `‖x‖₂ = √(∑ i, ‖x i‖₂²)` for values with the group laws of an `ℝ`-valued norm. -/
 private theorem rnorm_pi_eq_sqrt_of_lawful (v : ι → E) :
-    RNorm.rnorm v = Real.sqrt (∑ i, RNorm.rnorm (v i) ^ 2) := by
-  have h : ∀ a : E, RNorm.rnorm a ^ 2 = RNorm.rnormSq a :=
+    ‖v‖₂ = Real.sqrt (∑ i, ‖v i‖₂ ^ 2) := by
+  have h : ∀ a : E, ‖a‖₂ ^ 2 = ‖a‖₂² :=
     fun a => LawfulNormedAddGroupOps.rnorm_sq (E := E) a
   simp only [h]
   rfl
@@ -124,25 +124,25 @@ needs `AddCommMonoid R`). The group operations are Mathlib's pointwise ones on `
 instance instLawfulNormedAddGroupOpsPi : LawfulNormedAddGroupOps (ι → E) where
   toLawfulAddGroupOps := inferInstance
   rnorm_sq v := by
-    change RNorm.rnorm v ^ 2 = RNorm.rnormSq v
+    change ‖v‖₂ ^ 2 = ‖v‖₂²
     rw [rnorm_pi_eq_sqrt_of_lawful, Real.sq_sqrt (Finset.sum_nonneg fun _ _ => sq_nonneg _)]
-    have h : ∀ a : E, RNorm.rnorm a ^ 2 = RNorm.rnormSq a :=
+    have h : ∀ a : E, ‖a‖₂ ^ 2 = ‖a‖₂² :=
       fun a => LawfulNormedAddGroupOps.rnorm_sq (E := E) a
     simp only [h]
     rfl
   rnorm_zero := by
-    change RNorm.rnorm (0 : ι → E) = 0
+    change ‖(0 : ι → E)‖₂ = 0
     rw [rnorm_pi_eq_sqrt_of_lawful]
-    have h0 : RNorm.rnorm (0 : E) = 0 := LawfulNormedAddGroupOps.rnorm_zero (E := E)
+    have h0 : ‖(0 : E)‖₂ = 0 := LawfulNormedAddGroupOps.rnorm_zero (E := E)
     simp [h0]
   rnorm_neg v := by
-    change RNorm.rnorm (-v) = RNorm.rnorm v
+    change ‖-v‖₂ = ‖v‖₂
     rw [rnorm_pi_eq_sqrt_of_lawful, rnorm_pi_eq_sqrt_of_lawful]
-    have h : ∀ a : E, RNorm.rnorm (-a) = RNorm.rnorm a :=
+    have h : ∀ a : E, ‖-a‖₂ = ‖a‖₂ :=
       fun a => LawfulNormedAddGroupOps.rnorm_neg (E := E) a
     simp only [Pi.neg_apply, h]
   rnorm_add_le u v := by
-    change RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
+    change ‖u + v‖₂ ≤ ‖u‖₂ + ‖v‖₂
     rw [rnorm_pi_eq_sqrt_of_lawful, rnorm_pi_eq_sqrt_of_lawful, rnorm_pi_eq_sqrt_of_lawful,
       sqrt_sum_sq_eq_norm, sqrt_sum_sq_eq_norm, sqrt_sum_sq_eq_norm]
     refine le_trans ?_ (norm_add_le _ _)
@@ -151,7 +151,7 @@ instance instLawfulNormedAddGroupOpsPi : LawfulNormedAddGroupOps (ι → E) wher
     exact pow_le_pow_left₀ (rnorm_nonneg_of_lawful _)
       (LawfulNormedAddGroupOps.rnorm_add_le (u i) (v i)) 2
   eq_zero_of_rnorm_eq_zero v h := by
-    change RNorm.rnorm v = 0 at h
+    change ‖v‖₂ = 0 at h
     rw [rnorm_pi_eq_sqrt_of_lawful, Real.sqrt_eq_zero (Finset.sum_nonneg fun _ _ => sq_nonneg _),
       Finset.sum_eq_zero_iff_of_nonneg fun _ _ => sq_nonneg _] at h
     funext i
@@ -160,16 +160,16 @@ instance instLawfulNormedAddGroupOpsPi : LawfulNormedAddGroupOps (ι → E) wher
 
 end LawfulNormed
 
-/-- Functions on a finite type whose values have `rnormSq v = re ⟪v, v⟫`, with the L2 `instRNormPi`
+/-- Functions on a finite type whose values have `‖v‖₂² = re ⟪v, v⟫`, with the L2 `instRNormPi`
 and the sum `instInnerPi`. -/
 instance instLawfulRNormInnerPi {𝕜 : Type} [RCLike 𝕜] {ι X : Type} [Fintype ι] [Inner 𝕜 X]
     [RNorm X ℝ] [LawfulRNormInner 𝕜 X] : LawfulRNormInner 𝕜 (ι → X) where
   rnormSq_eq_re_inner v := by
-    change ∑ i, RNorm.rnormSq (v i) = RCLike.re (∑ i, inner 𝕜 (v i) (v i))
+    change ∑ i, ‖v i‖₂² = RCLike.re (∑ i, inner 𝕜 (v i) (v i))
     rw [map_sum]
     exact Finset.sum_congr rfl fun i _ => LawfulRNormInner.rnormSq_eq_re_inner (v i)
   rnorm_eq_norm₂ v := by
-    change Real.sqrt (∑ i, RNorm.rnormSq (v i)) = Real.sqrt (RCLike.re (∑ i, inner 𝕜 (v i) (v i)))
+    change Real.sqrt (∑ i, ‖v i‖₂²) = Real.sqrt (RCLike.re (∑ i, inner 𝕜 (v i) (v i)))
     rw [map_sum]
     exact congrArg Real.sqrt
       (Finset.sum_congr rfl fun i _ => LawfulRNormInner.rnormSq_eq_re_inner (v i))

@@ -55,7 +55,7 @@ open RCLike ComplexConjugate
 /-- L₂ norm `√(re ⟪x, x⟫)` of `x` w.r.t. the given `Inner 𝕜 E`.
 
 The scalar `𝕜` is explicit as it is not determined by `x`. It has no notation: `‖x‖₂` is NumLean's
-computable norm `RNorm.rnorm x` (`Algebra/Normed.lean`), which equals `norm₂ 𝕜 x` under
+computable norm `‖x‖₂` (`Algebra/Normed.lean`), which equals `norm₂ 𝕜 x` under
 `LawfulRNormInner 𝕜`; state norms through `‖x‖₂` where that instance is available. -/
 noncomputable def norm₂ (𝕜 : Type*) {E : Type*} [RCLike 𝕜] [Inner 𝕜 E] (x : E) : ℝ :=
   √(re (inner 𝕜 x x))

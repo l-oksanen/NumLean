@@ -111,12 +111,12 @@ no instance: rounded norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
   rnorm_sq : ∀ v : X, ‖v‖₂ ^ 2 = ‖v‖₂²
-  rnorm_add_le : ∀ u v : X, RNorm.rnorm (u + v) ≤ RNorm.rnorm u + RNorm.rnorm v
-  rnorm_smul : ∀ (c : ℝ) (v : X), RNorm.rnorm (c • v) = |c| * RNorm.rnorm v
+  rnorm_add_le : ∀ u v : X, ‖u + v‖₂ ≤ ‖u‖₂ + ‖v‖₂
+  rnorm_smul : ∀ (c : ℝ) (v : X), ‖c • v‖₂ = |c| * ‖v‖₂
   continuous_rnorm : Continuous (RNorm.rnorm : X → ℝ)
 
-/-- The computable norm is the Hilbert norm of the inner product: `rnormSq v = re ⟪v, v⟫` and
-`rnorm v = norm₂ 𝕜 v` (`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`). It is
+/-- The computable norm is the Hilbert norm of the inner product: `‖v‖₂² = re ⟪v, v⟫` and
+`‖v‖₂ = norm₂ 𝕜 v` (`= √(re ⟪v, v⟫)`). A `Lawful*` class because rounded norms violate it (laws that rounded arithmetic breaks go in a `Lawful*` class; naming convention in `docs/design/overview.md`). It is
 the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimize`).
 
 Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Tensor/Algebra/NormedRCLike.lean`, is
@@ -126,8 +126,8 @@ covers products of lawful components. Floats have no instance:
 rounded norms break the law. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
-  rnormSq_eq_re_inner : ∀ v : X, RNorm.rnormSq v = RCLike.re (inner 𝕜 v v)
-  rnorm_eq_norm₂ : ∀ v : X, RNorm.rnorm v = norm₂ 𝕜 v
+  rnormSq_eq_re_inner : ∀ v : X, ‖v‖₂² = RCLike.re (inner 𝕜 v v)
+  rnorm_eq_norm₂ : ∀ v : X, ‖v‖₂ = norm₂ 𝕜 v
 
 attribute [simp] LawfulRNorm.rnorm_sq
 
@@ -153,12 +153,12 @@ class LawfulNormedAddGroupOps {R : outParam (Type u)} (E : Type v)
     [RNorm E R] [AddGroupOps E] [ToReal R] : Prop extends
     LawfulAddGroupOps E where
   rnorm_sq : ∀ x : E, toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂²
-  rnorm_zero : toReal (RNorm.rnorm (0 : E)) = 0
-  rnorm_neg : ∀ x : E, toReal (RNorm.rnorm (-x)) =
-    toReal (RNorm.rnorm x)
-  rnorm_add_le : ∀ x y : E, toReal (RNorm.rnorm (x + y)) ≤
-    toReal (RNorm.rnorm x) + toReal (RNorm.rnorm y)
-  eq_zero_of_rnorm_eq_zero : ∀ x : E, toReal (RNorm.rnorm x) = 0 → x = 0
+  rnorm_zero : toReal ‖(0 : E)‖₂ = 0
+  rnorm_neg : ∀ x : E, toReal ‖-x‖₂ =
+    toReal ‖x‖₂
+  rnorm_add_le : ∀ x y : E, toReal ‖x + y‖₂ ≤
+    toReal ‖x‖₂ + toReal ‖y‖₂
+  eq_zero_of_rnorm_eq_zero : ∀ x : E, toReal ‖x‖₂ = 0 → x = 0
 
 attribute [simp] LawfulNormedAddGroupOps.rnorm_sq
 
@@ -166,15 +166,15 @@ attribute [simp] LawfulNormedAddGroupOps.rnorm_sq
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedRingOps {R : outParam (Type u)} (K : Type v) [RNorm K R] [RingOps K]
     [ToReal R] : Prop extends LawfulNormedAddGroupOps K, LawfulRingOps K where
-  rnorm_mul_le : ∀ a b : K, toReal (RNorm.rnorm (a * b)) ≤
-    toReal (RNorm.rnorm a) * toReal (RNorm.rnorm b)
+  rnorm_mul_le : ∀ a b : K, toReal ‖a * b‖₂ ≤
+    toReal ‖a‖₂ * toReal ‖b‖₂
 
 /-- The norm laws of a field: the ring tier `LawfulNormedRingOps` with a multiplicative norm. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulNormedFieldOps {R : outParam (Type u)} (K : Type v) [RNorm K R] [FieldOps K]
     [ToReal R] : Prop extends LawfulNormedRingOps K, LawfulFieldOps K where
-  rnorm_mul : ∀ a b : K, toReal (RNorm.rnorm (a * b)) =
-    toReal (RNorm.rnorm a) * toReal (RNorm.rnorm b)
+  rnorm_mul : ∀ a b : K, toReal ‖a * b‖₂ =
+    toReal ‖a‖₂ * toReal ‖b‖₂
 
 /-- The data of an algebra `A` over `R`: the action `R → A → A` and the algebra map `R → A`.
 There is no norm in it; the norm laws are in `LawfulAlgebraOps`. -/
@@ -200,7 +200,7 @@ class LawfulAlgebraOps {RR : outParam (Type u)} {RA : outParam (Type v)}
   smul_commutes : ∀ r : R, ∀ x : A,
     AlgebraOps.algebraMap (R := R) (A := A) r * x =
       x * AlgebraOps.algebraMap (R := R) (A := A) r
-  rnorm_smul_le : ∀ r : R, ∀ x : A, toReal (RNorm.rnorm (r • x)) ≤
-    toReal (RNorm.rnorm r) * toReal (RNorm.rnorm x)
+  rnorm_smul_le : ∀ r : R, ∀ x : A, toReal ‖r • x‖₂ ≤
+    toReal ‖r‖₂ * toReal ‖x‖₂
 
 end NumLean

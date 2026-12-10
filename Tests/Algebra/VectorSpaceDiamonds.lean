@@ -108,7 +108,7 @@ end ProdRNormPaths
 
 /-! ## At `ℝ` the product's `rnorm` is L2 while `‖·‖` is the max -/
 
-example : RNorm.rnorm ((3 : ℝ), (4 : ℝ)) = 5 := by
+example : ‖((3 : ℝ), (4 : ℝ))‖₂ = 5 := by
   show Real.sqrt (‖(3 : ℝ)‖ ^ 2 + ‖(4 : ℝ)‖ ^ 2) = 5
   rw [show ‖(3 : ℝ)‖ ^ 2 + ‖(4 : ℝ)‖ ^ 2 = 5 ^ 2 by norm_num]
   exact Real.sqrt_sq (by norm_num)
@@ -153,10 +153,10 @@ end ProdLawful
 
 section ProdInnerNorm
 
-example (x : ℝ^[3] × ℝ^[2]) : RNorm.rnorm x = norm₂ ℝ x :=
+example (x : ℝ^[3] × ℝ^[2]) : ‖x‖₂ = norm₂ ℝ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
-example (x : ℂ^[3] × ℂ^[2]) : RNorm.rnorm x = norm₂ ℂ x :=
+example (x : ℂ^[3] × ℂ^[2]) : ‖x‖₂ = norm₂ ℂ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 end ProdInnerNorm

@@ -71,10 +71,10 @@ section RCOps
 variable {R : Type} [HasDefaultFlatRepr K Ks] [ROps R] [RCOps R K] [TensorRingOps Ks K]
 
 theorem rnormSq_def (x : Tensor X I) :
-    RNorm.rnormSq x = RCOps.re (K := K) (x.dot (R := K) x) := rfl
+    ‖x‖₂² = RCOps.re (K := K) (x.dot (R := K) x) := rfl
 
 theorem rnorm_def (x : Tensor X I) :
-    RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (x.dot (R := K) x)) := rfl
+    ‖x‖₂ = ROps.sqrt (RCOps.re (K := K) (x.dot (R := K) x)) := rfl
 
 end RCOps
 

@@ -111,7 +111,7 @@ instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
 /-!
 # Norm on a product
 
-The norm on `A × B` is the L2 combination of the component norms: `rnormSq x = rnormSq x.1 +
+The norm on `A × B` is the L2 combination of the component norms: `‖x‖₂² = ‖x.1‖₂² +
 rnormSq x.2` and `rnorm x = sqrt (rnormSq x)`, for any real scalar `R` with `ROps R` (so
 `Float64^[3] × Float64^[2]` has a norm). `instRNormProd` is the single place that writes it. The
 `NormedAddMonoidOps R (A × B)` and `NormedAddGroupOps R (A × B)` instances have no fields: their
@@ -124,8 +124,8 @@ while Mathlib's `‖·‖` stays the max norm, which gives only the topology, so
 The Mathlib→Ops bridges (priority 50) applied to `Prod.normedAddCommGroup` give a max-norm
 `NormedAddGroupOps ℝ (A × B)`. The default-priority instances below hide it from instance search;
 it is still reachable as the term `instNormedAddGroupOpsOfNormedAddCommGroup (E := A × B)`. At `ℝ × ℝ`,
-`rnorm (3, 4) = 5` but `‖(3, 4)‖ = 4`. So `toReal (rnorm x) = ‖x‖` holds on scalars and tensors but not on
-products, where `toReal (rnorm x) = norm₂ 𝕜 x` (`LawfulRNormInner.rnorm_eq_norm₂`, at the product instance
+`‖(3, 4)‖₂ = 5` but `‖(3, 4)‖ = 4`. So `toReal ‖x‖₂ = ‖x‖` holds on scalars and tensors but not on
+products, where `toReal ‖x‖₂ = norm₂ 𝕜 x` (`LawfulRNormInner.rnorm_eq_norm₂`, at the product instance
 and, for tensors, `Tensor.instLawfulRNormInner`).
 -/
 
@@ -135,14 +135,14 @@ square root.
 The component instances come before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by
 the components before the `ROps R` instance is searched. -/
 instance instRNormProd {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] : RNorm (A × B) R where
-  rnormSq x := RNorm.rnormSq x.1 + RNorm.rnormSq x.2
-  rnorm x := ROps.sqrt (RNorm.rnormSq x.1 + RNorm.rnormSq x.2)
+  rnormSq x := ‖x.1‖₂² + ‖x.2‖₂²
+  rnorm x := ROps.sqrt (‖x.1‖₂² + ‖x.2‖₂²)
 
 theorem rnormSq_prod_def {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] (x : A × B) :
-    RNorm.rnormSq x = RNorm.rnormSq x.1 + RNorm.rnormSq x.2 := rfl
+    ‖x‖₂² = ‖x.1‖₂² + ‖x.2‖₂² := rfl
 
 theorem rnorm_prod_def {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] (x : A × B) :
-    RNorm.rnorm x = ROps.sqrt (RNorm.rnormSq x) := rfl
+    ‖x‖₂ = ROps.sqrt ‖x‖₂² := rfl
 
 instance instNormedAddMonoidOpsProd {R A B : Type _} [NormedAddMonoidOps R A]
     [NormedAddMonoidOps R B] [ROps R] : NormedAddMonoidOps R (A × B) where
@@ -153,25 +153,25 @@ instance instNormedAddGroupOpsProd {R A B : Type _} [NormedAddGroupOps R A]
 /-! ## Laws
 
 The norm of `A`, `B` and `A × B` is read through the one `toReal` of `R`, so nested products
-compose. With lawful components, `toReal (rnorm x)` is the Euclidean combination of the component
+compose. With lawful components, `toReal ‖x‖₂` is the Euclidean combination of the component
 values (`toReal_rnorm_prod`), and the norm laws follow from those of the components and Minkowski's
 inequality in `ℝ²` (`Real.sqrt_sq_add_sq_le`). -/
 
 theorem toReal_rnormSq_prod {R A B : Type _} [RNorm A R] [RNorm B R] [ROps R] [ToReal R]
     [LawfulROps R] (x : A × B) :
-    toReal (RNorm.rnormSq x) = toReal (RNorm.rnormSq x.1) + toReal (RNorm.rnormSq x.2) :=
+    toReal ‖x‖₂² = toReal ‖x.1‖₂² + toReal ‖x.2‖₂² :=
   LawfulRCOps.toReal_add (K := R) _ _
 
 theorem toReal_rnorm_prod {R A B : Type _} [RNorm A R] [AddGroupOps A] [RNorm B R] [AddGroupOps B]
     [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A] [LawfulNormedAddGroupOps B]
     (x : A × B) :
-    toReal (RNorm.rnorm x) =
-      Real.sqrt (toReal (RNorm.rnorm x.1) ^ 2 + toReal (RNorm.rnorm x.2) ^ 2) := by
+    toReal ‖x‖₂ =
+      Real.sqrt (toReal ‖x.1‖₂ ^ 2 + toReal ‖x.2‖₂ ^ 2) := by
   rw [rnorm_prod_def, LawfulROps.toReal_sqrt, toReal_rnormSq_prod,
     LawfulNormedAddGroupOps.rnorm_sq, LawfulNormedAddGroupOps.rnorm_sq]
 
 open scoped Bridge in
-/-- The component bounds come from the bridged normed groups, where `‖a‖ = toReal (rnorm a)` by
+/-- The component bounds come from the bridged normed groups, where `‖a‖ = toReal ‖a‖₂` by
 `rfl`. -/
 instance instLawfulNormedAddGroupOpsProd {R A B : Type _} [RNorm A R] [AddGroupOps A]
     [RNorm B R] [AddGroupOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedAddGroupOps A]
@@ -212,7 +212,7 @@ There is no `LawfulNormedFieldOps` on a product: zero divisors break `LawfulFiel
 `rnorm_mul` fails on `(1, 0) * (0, 1)` for both the max and the L2 norm. -/
 
 open scoped Bridge in
-/-- The component bounds come from the bridged normed rings, where `‖a‖ = toReal (rnorm a)` by
+/-- The component bounds come from the bridged normed rings, where `‖a‖ = toReal ‖a‖₂` by
 `rfl`. -/
 instance instLawfulNormedRingOpsProd {R A B : Type _} [RNorm A R] [RingOps A] [RNorm B R]
     [RingOps B] [ROps R] [ToReal R] [LawfulROps R] [LawfulNormedRingOps A]
@@ -227,17 +227,17 @@ instance instLawfulNormedRingOpsProd {R A B : Type _} [RNorm A R] [RingOps A] [R
     exact Real.sqrt_sq_add_sq_le_mul (norm_nonneg _) (norm_nonneg _) (norm_mul_le _ _)
       (norm_mul_le _ _)
 
-/-- `rnorm x = √(rnorm x.1² + rnorm x.2²)` on a product of components with a lawful `ℝ`-valued
+/-- `‖x‖₂ = √(‖x.1‖₂ ^ 2 + ‖x.2‖₂ ^ 2)` on a product of components with a lawful `ℝ`-valued
 norm. -/
 private theorem rnorm_prod_eq_sqrt {X Y : Type} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X]
     [RNorm X ℝ] [LawfulRNorm X] [AddCommGroup Y] [Module ℝ Y] [TopologicalSpace Y]
     [RNorm Y ℝ] [LawfulRNorm Y] (v : X × Y) :
-    RNorm.rnorm v = Real.sqrt (RNorm.rnorm v.1 ^ 2 + RNorm.rnorm v.2 ^ 2) := by
+    ‖v‖₂ = Real.sqrt (‖v.1‖₂ ^ 2 + ‖v.2‖₂ ^ 2) := by
   rw [LawfulRNorm.rnorm_sq, LawfulRNorm.rnorm_sq]
   rfl
 
 /-- Products of lawful components, with NumLean's L2 `instRNormProd`
-`rnorm x = √(rnorm x.1² + rnorm x.2²)`. -/
+`‖x‖₂ = √(‖x.1‖₂ ^ 2 + ‖x.2‖₂ ^ 2)`. -/
 instance instLawfulRNormProd {X Y : Type} [AddCommGroup X] [Module ℝ X] [TopologicalSpace X]
     [RNorm X ℝ] [LawfulRNorm X] [AddCommGroup Y] [Module ℝ Y] [TopologicalSpace Y]
     [RNorm Y ℝ] [LawfulRNorm Y] : LawfulRNorm (X × Y) where
@@ -256,7 +256,7 @@ instance instLawfulRNormProd {X Y : Type} [AddCommGroup X] [Module ℝ X] [Topol
       Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (abs_nonneg c)]
   continuous_rnorm := by
     have h : (RNorm.rnorm : X × Y → ℝ) = fun x =>
-        Real.sqrt (RNorm.rnorm x.1 ^ 2 + RNorm.rnorm x.2 ^ 2) :=
+        Real.sqrt (‖x.1‖₂ ^ 2 + ‖x.2‖₂ ^ 2) :=
       funext fun x => rnorm_prod_eq_sqrt x
     have hX := LawfulRNorm.continuous_rnorm (X := X)
     have hY := LawfulRNorm.continuous_rnorm (X := Y)
@@ -270,11 +270,11 @@ instance instLawfulRNormInnerProd {𝕜 : Type} [RCLike 𝕜] {X Y : Type} [Inne
     [LawfulRNormInner 𝕜 X] [Inner 𝕜 Y] [RNorm Y ℝ] [LawfulRNormInner 𝕜 Y] :
     LawfulRNormInner 𝕜 (X × Y) where
   rnormSq_eq_re_inner v := by
-    change RNorm.rnormSq v.1 + RNorm.rnormSq v.2 = RCLike.re (inner 𝕜 v.1 v.1 + inner 𝕜 v.2 v.2)
+    change ‖v.1‖₂² + ‖v.2‖₂² = RCLike.re (inner 𝕜 v.1 v.1 + inner 𝕜 v.2 v.2)
     rw [map_add, LawfulRNormInner.rnormSq_eq_re_inner (𝕜 := 𝕜) v.1,
       LawfulRNormInner.rnormSq_eq_re_inner (𝕜 := 𝕜) v.2]
   rnorm_eq_norm₂ v := by
-    change Real.sqrt (RNorm.rnormSq v.1 + RNorm.rnormSq v.2) =
+    change Real.sqrt (‖v.1‖₂² + ‖v.2‖₂²) =
       Real.sqrt (RCLike.re (inner 𝕜 v.1 v.1 + inner 𝕜 v.2 v.2))
     rw [map_add, LawfulRNormInner.rnormSq_eq_re_inner (𝕜 := 𝕜) v.1,
       LawfulRNormInner.rnormSq_eq_re_inner (𝕜 := 𝕜) v.2]
