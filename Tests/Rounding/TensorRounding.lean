@@ -13,7 +13,7 @@ public import NumLean.Rounding.Instances
 # Tests of the kernel bounds `LawfulRoundingTensorRingOps`
 
 The instances at `Buffer Float`, `Buffer Float32` and `Array ℝ`, one `Float` bound per kernel with
-the constants filled in (`tensorGemv`, `tensorDot`, the `Complex64` `tensorDot`, `rnorm`;
+the constants filled in (`tensorGemv`, `tensorDot`, the `Complex64` `tensorDot`, `rnormSq`, `rnorm`;
 `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`), the identity-layout dot through its named
 constants, and the exact `ℝ` case.
 -/
@@ -181,6 +181,20 @@ theorem Float.rnorm_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buff
           Real.sqrt (2 * Rounding.loopUnderflow (2 ^ (-53 : ℤ)) (2 ^ (-1075 : ℤ)) (nI * nX)) +
         2 ^ (-1075 : ℤ) := by
   have := Tensor.Lemmas.rnorm_error_le (Ks := Buffer Float) (R := Float) x hfin
+    (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
+  simp only [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
+  exact this
+
+/-- The `rnormSq` of a `Float` tensor with the constants filled in: `rnormSq x = re ⟪x, x⟫` errs
+by at most `γ_N ‖x‖² + loopUnderflow u η N`. -/
+theorem Float.rnormSq_err {X : Type} {I : Type} {nX nI : Nat} [HasFlatRepr X (Buffer Float) nX]
+    [IndexType I nI] [HasDefaultFlatRepr X (Buffer Float)] (x : Tensor X I)
+    (hfin : ROps.IsFinite (RNorm.rnormSq x : Float))
+    (hn : (((nI * nX : ℕ) : ℝ) * 2 ^ (-53 : ℤ) < 1)) :
+    |toReal (RNorm.rnormSq x : Float) - ‖toRn x‖ ^ 2| ≤
+      Rounding.gamma (2 ^ (-53 : ℤ)) (nI * nX) * ‖toRn x‖ ^ 2 +
+        Rounding.loopUnderflow (2 ^ (-53 : ℤ)) (2 ^ (-1075 : ℤ)) (nI * nX) := by
+  have := Tensor.Lemmas.rnormSq_error_le (Ks := Buffer Float) (R := Float) x hfin
     (by rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow])
   simp only [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
   exact this

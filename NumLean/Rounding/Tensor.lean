@@ -13,13 +13,13 @@ public import NumLean.Mathlib.LinearAlgebra.Matrix.EntrywiseOrder
 /-!
 # Error bounds of the tensor kernels over float scalars
 
-The bounds of `Tensor.dot`, the matrix-vector product `A *ᵥ x`, the matrix product `A *ᵥ B` and the
-norm `rnorm`, for a tensor of float scalars `R` whose kernels satisfy `LawfulRoundingTensorRingOps`
+The bounds of `Tensor.dot`, the matrix-vector product `A *ᵥ x`, the matrix product `A *ᵥ B`, the
+squared norm `rnormSq` and the norm `rnorm`, for a tensor of float scalars `R` whose kernels satisfy `LawfulRoundingTensorRingOps`
 (`LawfulRoundingComplexTensorRingOps` for complex scalars). They are stated against the exact
 real images `x.toRealVec` and `A.toRealMatrix` (`Tensor/Algebra/ToRn.lean`), the entrywise
 exact values `toReal` as an `I → ℝ` and a `Matrix I J ℝ` indexed by the tensor's own index types, so
-that the exact Mathlib specifications `A.mulVec x` and `A * B` apply, and for `rnorm` against the
-exact norm `‖toRn x‖` (`‖toCn x‖` over complex scalars).
+that the exact Mathlib specifications `A.mulVec x` and `A * B` apply, and for `rnormSq` and `rnorm` against
+the exact `‖toRn x‖ ^ 2` and `‖toRn x‖` (`‖toCn x‖` over complex scalars).
 
 The statements name their constants with `let`: `N` the summed length, `u := unitRoundoff R`,
 `η := underflowBound R`, `γ := Rounding.gamma u (N + 2)` and `ε := Rounding.gemvUnderflow u η N 1`
@@ -135,6 +135,20 @@ variable {X : Type u} {I : Type v} {Ks : Type} {R : Type} {nX nI : Nat}
   [LawfulRoundingTensorRingOps Ks R]
 
 
+omit [LawfulRoundingROps R] in
+/-- **Error of `rnormSq`**, against the exact squared norm `‖toRn x‖ ^ 2` of the `N = nI * nX`
+scalar components: with `u = unitRoundoff R`, `η = underflowBound R` and `γ = γ_N`,
+`|rnormSq x - ‖x‖²| ≤ γ ‖x‖² + loopUnderflow u η N`. It is the law of the `dot` kernel at `x · x`. -/
+theorem Lemmas.rnormSq_error_le (x : Tensor X I) (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX)) :
+    let N := nI * nX
+    let u := unitRoundoff R
+    let η := underflowBound R
+    let γ := Rounding.gamma u N
+    |toReal (RNorm.rnormSq x : R) - ‖toRn x‖ ^ 2| ≤
+      γ * ‖toRn x‖ ^ 2 + Rounding.loopUnderflow u η N :=
+  Internal.Tensor.rnormSq_error_le x hfin hn
+
 /-- **Error of `rnorm`**, against the exact norm `‖toRn x‖` of the
 `N = nI * nX` scalar components: with `u = unitRoundoff R`, `η = underflowBound R`, `γ = γ_N` and
 `D = 2 * Rounding.loopUnderflow u η N` (`= 2 (1 + γ_{N-1}) N η`),
@@ -159,6 +173,19 @@ variable {X : Type u} {I : Type v} {Ks : Type} {K : Type} {R : Type} {nX nI : Na
   [IndexType I nI] [ROps R] [RCOps R K] [ToReal R] [TensorRingOps Ks K] [LawfulRoundingROps R]
   [LawfulRoundingComplexTensorRingOps Ks K]
 
+
+omit [LawfulRoundingROps R] in
+/-- **Error of `rnormSq` over complex scalars**, against `‖toCn x‖ ^ 2`: with
+`γ' = √2 γ_{N+1}`, `|rnormSq x - ‖x‖²| ≤ γ' ‖x‖² + cdotAbsErr R N`. The finiteness of the imaginary
+part of `x.dot x` is a separate hypothesis `hfin_im`, as in `rnorm_error_le_complex`. -/
+theorem Lemmas.rnormSq_error_le_complex (x : Tensor X I)
+    (hfin : ROps.IsFinite (RNorm.rnormSq x : R))
+    (hfin_im : ROps.IsFinite (RCOps.im (x.dot x : K)))
+    (hn : Rounding.GammaValid (unitRoundoff R) (nI * nX + 2)) :
+    let N := nI * nX
+    let γ' := Real.sqrt 2 * Rounding.gamma (unitRoundoff R) (N + 1)
+    |toReal (RNorm.rnormSq x : R) - ‖toCn x‖ ^ 2| ≤ γ' * ‖toCn x‖ ^ 2 + cdotAbsErr R N :=
+  Internal.Tensor.rnormSq_error_le_complex x hfin hfin_im hn
 
 /-- **Error of `rnorm` over complex scalars**, against `‖toCn x‖`: with `γ' = √2 γ_{N+1}`,
 `D = 2 cdotAbsErr R N`, `u = unitRoundoff R` and `η = underflowBound R`,
