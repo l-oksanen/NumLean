@@ -64,9 +64,13 @@ run_meta do
   assertHotPath ``sq64
   assertHotPath ``sq32
 
-/-! The values: `x ^ 2 = x * x` bit for bit, `x ^ 0 = 1` at NaN. -/
+/-! Smoke tests of the values. `x ^ 2 = x * x` holds by `rfl` (`Float64.Lemmas.pow_two`), so `sqBitsAgree` cannot
+fail; it runs the compiled code of both on the specials. The change of bits against libm's `pow (x, 2)` (the last
+bit on about 1 in 1000 inputs, `x * x` being the correctly rounded square) is measured in
+`docs/migrations/2026-12-float-powers.md`, not pinned here: it depends on the C library. -/
 
-/-- `x ^ 2` and `x * x` have the same bits on a few values, signed zeros, infinities and NaN among them. -/
+/-- A smoke test: `x ^ 2` and `x * x` have the same bits on a few values, signed zeros, infinities and NaN among
+them. -/
 def sqBitsAgree : Bool :=
   let xs : List Float64 := [0, -0.0, 1, -1, 1.5, 3.0e200, -3.0e-200, 1 / 0, -1 / 0, 0 / 0, 0.1, 7.25]
   xs.all fun x => (x ^ 2).toBits == (x * x).toBits
