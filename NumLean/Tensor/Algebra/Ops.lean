@@ -20,9 +20,9 @@ public import NumLean.Interface.Host.Internal.Complex64.RealAction
 
 `0`, `1`, `+`, `-`, `•`, `-·`, `axpy` on `Tensor X I`, computed on the flat storage through the
 `TensorRingOps` kernels of the storage scalar `K`, the operation classes
+`AddMonoidOps`, `AddGroupOps`, `NormedAddMonoidOps`, `NormedAddGroupOps`, and the norm
 `rnormSq x = re ⟪x, x⟫`, `rnorm x = sqrt (rnormSq x)`. The definitional
-`rnorm x = sqrt (re ⟪x, x⟫)`. The definitional
-equations (`zero_def`, `add_def`, …, `rnorm_def`) are in `Tensor/Algebra/OpsLemmas.lean`, in the
+equations (`zero_def`, `add_def`, …, `rnormSq_def`, `rnorm_def`) are in `Tensor/Algebra/OpsLemmas.lean`, in the
 namespace `Tensor.Lemmas`. The normed instances are in `Tensor/Algebra/Normed.lean`.
 
 The real action on complex tensors (here): `instSMulReal`, `instAxpyReal`, `instInnerReal` on tensors
