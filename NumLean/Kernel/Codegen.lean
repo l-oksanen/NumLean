@@ -6,6 +6,7 @@ module
 
 public import NumLean.Kernel.Codegen.C
 public import NumLean.Kernel.Codegen.Dialect
+public import NumLean.Kernel.Codegen.LibCall
 public import NumLean.Kernel.Codegen.Lower
 public import NumLean.Kernel.Codegen.Print
 public import NumLean.Kernel.Codegen.Share

@@ -92,6 +92,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
   - `Kernel/Codegen/`: Codegen: a kernel as C text
     - `Kernel/Codegen/C.lean`: A small C tree
     - `Kernel/Codegen/Dialect.lean`: Dialects of C
+    - `Kernel/Codegen/LibCall.lean`: Calls of the C library in the C tree
     - `Kernel/Codegen/Lower.lean`: The lowering of a kernel to the C tree
     - `Kernel/Codegen/Print.lean`: The printer: C tree to text, and the entry points of the code generator
     - `Kernel/Codegen/Share.lean`: Sharing of common subexpressions, on the tree
