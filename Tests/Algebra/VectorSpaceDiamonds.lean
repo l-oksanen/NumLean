@@ -117,8 +117,8 @@ example : RNorm.rnorm ((3 : ℝ), (4 : ℝ)) = 5 := by
     show ‖(4 : ℝ)‖ = 4
     norm_num
   simp only [h3, h4]
-  show Real.sqrt (3 * 3 + 4 * 4) = 5
-  rw [show (3 * 3 + 4 * 4 : ℝ) = 5 ^ 2 by norm_num]
+  show Real.sqrt (3 ^ 2 + 4 ^ 2) = 5
+  rw [show (3 ^ 2 + 4 ^ 2 : ℝ) = 5 ^ 2 by norm_num]
   exact Real.sqrt_sq (by norm_num)
 
 example : ‖((3 : ℝ), (4 : ℝ))‖ = 4 := by
