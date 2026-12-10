@@ -237,6 +237,7 @@ public import Tests.Tensor.Ragged
 public import Tests.Tensor.RaggedProducts
 public import Tests.Algebra.BridgeRoundTrip
 public import Tests.Algebra.RNormBridge
+public import Tests.Algebra.RNormSq
 public import Tests.IR.AxpyCompiler
 public import Tests.IR.ScalarCompareCompiler
 public import Tests.Rounding.ScalarRoundingEval
