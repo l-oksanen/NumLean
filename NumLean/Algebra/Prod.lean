@@ -112,7 +112,7 @@ instance {A B : Type _} [FieldOps A] [FieldOps B] : FieldOps (A × B) where
 # Norm on a product
 
 The norm on `A × B` is the L2 combination of the component norms: `‖x‖₂² = ‖x.1‖₂² +
-rnormSq x.2` and `rnorm x = sqrt (rnormSq x)`, for any real scalar `R` with `ROps R` (so
+‖x.2‖₂²` and `‖x‖₂ = sqrt ‖x‖₂²`, for any real scalar `R` with `ROps R` (so
 `Float64^[3] × Float64^[2]` has a norm). `instRNormProd` is the single place that writes it. The
 `NormedAddMonoidOps R (A × B)` and `NormedAddGroupOps R (A × B)` instances have no fields: their
 `RNorm` parent comes from `instRNormProd` and the algebra from the `Prod` instances of the section

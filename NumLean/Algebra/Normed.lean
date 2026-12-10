@@ -28,7 +28,9 @@ satisfy them to a tolerance in other files and exact ones literally.
   `RNorm.ofNorm` is an opt-in `def`, not an instance. Floats have no `LawfulRNorm` instance, because
   rounded norms violate the laws. The instances are `Tensor.instLawfulRNorm` and
   `Tensor.instLawfulRNormInner` over an `[RCLike K]` storage scalar
-  (`Tensor/Algebra/NormedRCLike.lean`) and the product ones (`Algebra/Prod.lean`).
+  (`Tensor/Algebra/NormedRCLike.lean`), the product ones (`Algebra/Prod.lean`), the pi ones
+  `instLawfulRNormPi`, `instLawfulRNormInnerPi` (`Algebra/Pi.lean`) and, for `LawfulRNorm`, the scalars
+  `instLawfulRNormReal`, `instLawfulRNormComplex` (`Scalar/Real.lean`).
 * `NormedAddMonoidOps`, `NormedAddGroupOps`: the data bundles `RNorm` with the group operations of
   `NumLean/Algebra/Group.lean`. `LawfulNormedAddGroupOps` has the norm laws of an additive group.
 * `LawfulNormedRingOps` adds submultiplicativity, and `LawfulNormedFieldOps` multiplicativity.
@@ -106,8 +108,10 @@ product `X × Y` is the max norm, while `instRNormProd` is the L2 norm.
 Instances: `Tensor.instLawfulRNorm` covers every tensor over an `RCLike` storage scalar
 (`ℝ^[I]`, `ℝ^[I, J]`, nested `Tensor (ℝ^[J]) I`, `ℂ^[I]`), in
 `NumLean/Tensor/Algebra/NormedRCLike.lean`. `instLawfulRNormProd` covers products of lawful
-components (the L2 `instRNormProd`), in `NumLean/Algebra/Prod.lean`. Floats have
-no instance: rounded norms break the laws. -/
+components (the L2 `instRNormProd`), in `NumLean/Algebra/Prod.lean`, and `instLawfulRNormPi` functions
+`ι → X` on a finite type (the L2 `instRNormPi`), in `NumLean/Algebra/Pi.lean`. `instLawfulRNormReal` and
+`instLawfulRNormComplex` (`NumLean/Scalar/Real.lean`) cover `ℝ` and `ℂ`. Floats have no instance: rounded
+norms break the laws. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNorm (X : Type) [Add X] [SMul ℝ X] [TopologicalSpace X] [RNorm X ℝ] : Prop where
   rnorm_sq : ∀ v : X, ‖v‖₂ ^ 2 = ‖v‖₂²
@@ -121,9 +125,9 @@ the assumption of SciLean's methods that use both norms (`newtonKrylov`, `minimi
 
 Instances: `Tensor.instLawfulRNormInner`, in `NumLean/Tensor/Algebra/NormedRCLike.lean`, is
 generic over an `[RCLike K]` storage scalar, so it covers `ℝ^[I]`, `ℝ^[I, J]`, nested real tensors
-and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Algebra/Prod.lean`,
-covers products of lawful components. Floats have no instance:
-rounded norms break the law. -/
+and also `ℂ^[I]`. `instLawfulRNormInnerProd`, in `NumLean/Algebra/Prod.lean`, covers products of
+lawful components, and `instLawfulRNormInnerPi`, in `NumLean/Algebra/Pi.lean`, functions on a finite
+type with lawful values. Floats have no instance: rounded norms break the law. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRNormInner (𝕜 : Type) (X : Type) [RCLike 𝕜] [Inner 𝕜 X] [RNorm X ℝ] : Prop where
   rnormSq_eq_re_inner : ∀ v : X, ‖v‖₂² = RCLike.re (inner 𝕜 v v)

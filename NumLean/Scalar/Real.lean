@@ -207,7 +207,8 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     cabs_eq _ := rfl
     carg_eq _ := rfl }
 
-/-- `ℝ` as a normed space over itself: `‖x‖₂ = |x|`, `‖x‖₂² = x ^ 2`. -/
+/-- `ℝ` as a normed space over itself: `‖x‖₂ = ‖x‖` and `‖x‖₂² = ‖x‖ ^ 2` by definition
+(`= |x|` and `= x ^ 2` by the simp lemmas `RNorm.rnorm_real_eq_abs`, `RNorm.rnormSq_real_eq_sq`). -/
 instance instLawfulRNormReal : LawfulRNorm ℝ where
   rnorm_sq _ := rfl
   rnorm_add_le := norm_add_le

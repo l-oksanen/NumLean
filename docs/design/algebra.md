@@ -53,6 +53,13 @@ of the bridged structures; there is no separate `Norm` or `MetricSpace` bridge. 
 `rclikeOfRCOps K` over a lawful real scalar `R` (`K := R` for real scalars); `rclikeOfRCOps ℝ` is Mathlib's
 `RCLike ℝ` by `with_reducible_and_instances rfl`.
 
+On products and on functions `ι → E` over a finite `ι` the norm is L2, not Mathlib's max or sup norm:
+`‖(x, y)‖₂² = ‖x‖₂² + ‖y‖₂²` (`instRNormProd`, `Algebra/Prod.lean`) and `‖f‖₂² = ∑ i, ‖f i‖₂²`
+(`instRNormPi`, `Algebra/Pi.lean`, for an `R` with `AddCommMonoid R`, today `ℝ`), with `‖·‖₂` the square root
+of `‖·‖₂²`. Their default-priority `NormedAddGroupOps` instances hide the max/sup-norm ones that the
+priority-50 Mathlib bridges would give, so `toReal ‖x‖₂ = ‖x‖` holds on scalars and tensors but not on
+products and functions, where `‖x‖₂ = norm₂ 𝕜 x` (`LawfulRNormInner`).
+
 ### `Lawful*Ops`
 
 The `Lawful*Ops` classes are proof-only propositions. They say that the operations of `*Ops`, interpreted

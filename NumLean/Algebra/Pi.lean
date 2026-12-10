@@ -36,6 +36,11 @@ namespace NumLean
 /-- The norm of a function on a finite type: `rnormSq` is the sum of the `rnormSq` of its values and
 `rnorm` its square root.
 
+The sum `∑` is that of `[AddCommMonoid R]`, a second `+` on `R` next to the one of `ROps R` that every
+other NumLean norm adds with; the instance is meant for an `R` where the two agree, as at `ℝ` (its one
+use: both are Mathlib's `+`). A fold over `ROps`' `+` in the order of an `IndexType ι` would need no
+`AddCommMonoid R` and would also give the floats a pi norm; it is not written yet.
+
 The component instance comes before `[ROps R]`: `R` is an `outParam` of `RNorm`, so it is fixed by
 `E` before the instances on `R` are searched. -/
 instance instRNormPi {R ι E : Type _} [Fintype ι] [RNorm E R] [ROps R] [AddCommMonoid R] :
