@@ -112,6 +112,9 @@ theorem toReal_sub (x y : R) : toReal (x - y) = toReal x - toReal y :=
 theorem toReal_div (x y : R) : toReal (x / y) = toReal x / toReal y :=
   map_div₀ (toRealHom (R := R)) x y
 
+theorem toReal_pow (x : R) (n : Nat) : toReal (x ^ n) = toReal x ^ n :=
+  map_pow (toRealHom (R := R)) x n
+
 end BridgeHom
 
 /-- In the exact model, `ROps.min a b = -ROps.max (-a) (-b)`. -/

@@ -72,7 +72,7 @@ protected def abs (z : Complex64) : Float64 :=
     if m == 0 then 0
     else
       let r := s / m
-      m * Float.sqrt (1 + r * r)
+      m * Float.sqrt (1 + r ^ 2)
 
 /-- Principal argument `atan2 im re`, in `[-π, π]`; the sign of a zero imaginary part selects the
 side of the branch cut (`arg ⟨-1, 0⟩ = π`, `arg ⟨-1, -0⟩ = -π`). -/
@@ -129,7 +129,7 @@ protected def tan (z : Complex64) : Complex64 :=
   else
     let sy := Float.sinh y
     let cy := Float.cosh y
-    let d := cx * cx + sy * sy
+    let d := cx ^ 2 + sy ^ 2
     ⟨sx * cx / d, sy * cy / d⟩
 
 /-- `tanh (x + iy) = (sinh x cosh x + i sin y cos y) / (sinh² x + cos² y)`, and for `|x| > 20`
@@ -144,7 +144,7 @@ protected def tanh (z : Complex64) : Complex64 :=
   else
     let sx := Float.sinh x
     let cx := Float.cosh x
-    let d := sx * sx + cy * cy
+    let d := sx ^ 2 + cy ^ 2
     ⟨sx * cx / d, sy * cy / d⟩
 
 /-- `z ^ w = exp (w * log z)` through the principal `log`, and at `z = 0` Mathlib's convention
@@ -193,7 +193,7 @@ instance : Mul Complex64 where
 
 instance : Inv Complex64 where
   inv := fun ⟨a, b⟩ =>
-    let denom := a * a + b * b
+    let denom := a ^ 2 + b ^ 2
     ⟨a / denom, -b / denom⟩
 
 instance : Div Complex64 where
