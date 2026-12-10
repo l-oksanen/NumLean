@@ -83,6 +83,11 @@ Consequences, accepted:
   NumLean's order (`unrolledSum`), so results are bit-identical to `ofFn`.
 * New scalar functions are added as primitives (`tanh` is `Lib.tanh`), never translated through others, which would
   change the bits.
+* **A power `x ^ n` with a literal `n : Nat` is one node, `runa (.npow n)`**, not the products: at a generic `R`
+  nothing says that `x ^ 2 = x * x` (`MonoidOps.npow` is data), so the node keeps the meaning `x ^ n`. The emitters
+  print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat`): `1`, `x`, `x * x`,
+  `x * x * x` for `n ≤ 3`, `pow(x, n)` above, so a kernel at `Float64` agrees with `ofFn` bit for bit. Write `x ^ 2`
+  in a body, not `x * x`: it is one use of `x` for automatic differentiation.
 
 ## Primitives with preconditions
 

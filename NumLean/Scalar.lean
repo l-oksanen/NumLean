@@ -20,8 +20,10 @@ public import NumLean.Scalar.DoubleDouble.Spec
 public import NumLean.Scalar.DoubleDoubleLemmas
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float32.Storage
+public import NumLean.Scalar.Float32Lemmas
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Float64.Storage
+public import NumLean.Scalar.Float64Lemmas
 public import NumLean.Scalar.Integers
 public import NumLean.Scalar.Internal.AdaptiveFloat.Grow
 public import NumLean.Scalar.Internal.AdaptiveFloat.Loops
