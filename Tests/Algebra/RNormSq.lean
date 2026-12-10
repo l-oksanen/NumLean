@@ -72,6 +72,14 @@ example (c : ℝ) : ‖c • v‖₂² = c ^ 2 * ‖v‖₂² := by
 example {R E : Type} [RNorm E R] [AddGroupOps E] [ToReal R] [LawfulNormedAddGroupOps E] (x : E) :
     toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂² := by simp
 
+example {E : Type} [NormedAddGroupOps ℝ E] [LawfulNormedAddGroupOps E] (x : E) :
+    ‖x‖₂ ^ 2 = ‖x‖₂² := by simp
+
+example (a : ℝ) : ‖a‖₂ = |a| := by simp
+example (a : ℝ) : ‖a‖₂² = a ^ 2 := by simp
+example (a : ℝ) : ‖a‖₂ ^ 2 = a ^ 2 := by simp
+example (z : ℂ) : ‖z‖₂² = ‖z‖ ^ 2 := by simp
+
 /-- info: ‖v‖₂ ^ 2 = ‖v‖₂² : Prop -/
 #guard_msgs in #check ‖v‖₂ ^ 2 = ‖v‖₂²
 

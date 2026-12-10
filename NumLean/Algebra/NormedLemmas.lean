@@ -7,10 +7,12 @@ module
 public import NumLean.Algebra.Normed
 
 /-!
-# Lemmas on `LawfulRNorm`
+# Lemmas on `LawfulRNorm` and `LawfulNormedAddGroupOps`
 
 Tier 2. A continuous seminorm vanishes at `0`, is even and is nonnegative: `LawfulRNorm.rnorm_zero`,
-`LawfulRNorm.rnorm_neg`, `LawfulRNorm.rnorm_nonneg`. The class is in `NumLean/Algebra/Normed.lean`.
+`LawfulRNorm.rnorm_neg`, `LawfulRNorm.rnorm_nonneg`. For an `ℝ`-valued norm with the group laws,
+`LawfulNormedAddGroupOps.rnorm_sq_real : ‖x‖₂ ^ 2 = ‖x‖₂²` is the law `rnorm_sq` without `toReal`, so that
+simp reaches the normal form `‖x‖₂²` also there. The classes are in `NumLean/Algebra/Normed.lean`.
 -/
 
 @[expose] public section
@@ -37,5 +39,11 @@ theorem LawfulRNorm.rnorm_nonneg (v : X) : 0 ≤ ‖v‖₂ := by
   linarith
 
 end Seminorm
+
+/-- `rnorm_sq` of an `ℝ`-valued norm, without `toReal` (the identity at `ℝ`): the simp lemma that makes
+`‖x‖₂²` the normal form of `‖x‖₂ ^ 2` under `[LawfulNormedAddGroupOps E]` alone. -/
+@[simp] theorem LawfulNormedAddGroupOps.rnorm_sq_real {E : Type*} [RNorm E ℝ] [AddGroupOps E]
+    [LawfulNormedAddGroupOps E] (x : E) : ‖x‖₂ ^ 2 = ‖x‖₂² :=
+  LawfulNormedAddGroupOps.rnorm_sq x
 
 end NumLean
