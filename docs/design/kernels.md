@@ -85,9 +85,13 @@ Consequences, accepted:
   change the bits.
 * **A power `x ^ n` with a literal `n : Nat` is one node, `runa (.npow n)`**, not the products: at a generic `R`
   nothing says that `x ^ 2 = x * x` (`MonoidOps.npow` is data), so the node keeps the meaning `x ^ n`. The emitters
-  print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat`): `1`, `x`, `x * x`,
-  `x * x * x` for `n ≤ 3`, `pow(x, n)` above, so a kernel at `Float64` agrees with `ofFn` bit for bit. Write `x ^ 2`
-  in a body, not `x * x`: it is one use of `x` for automatic differentiation.
+  print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat` and `Float32.powNat`):
+  `1`, `x`, `x * x`, `x * x * x` for `n ≤ 3`, `pow(x, n)` above (`pow` is a built-in of the host dialect, so the
+  host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. The trees
+  of `compile_map` have the node too (`MapExpr.npow n`, and `RealMapExpr.npow n` for the real parts of a complex
+  map), lowered to `RUn.npow`. Write `x ^ 2` in the body of `Tensor.ofFnK`, `map`, `zipWith` or a real part of
+  `cmap`, not `x * x`: it is one use of `x` for automatic differentiation. Not yet a power of a complex value
+  (see "Open").
 
 ## Primitives with preconditions
 
@@ -179,3 +183,9 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
 * **`AddZeroExact`** is a hypothesis of the rounding theorems of `Ring/`; it could be a field of
   `LawfulRoundingROps`, which every instance can prove.
 * `copyGather`, `copySliceSelf`, `swapSliceSelf` and the complex `TensorType` run NumLean's loops.
+* **Powers** (`RUn.npow`, `MapExpr.npow`): a power of a complex value `z ^ n` has no node (`ComplexMapExpr`, and
+  `compile_ofFn` at a complex scalar): the IR has no complex power, and at a generic `K` nothing says that
+  `z ^ 2 = z * z`, so it needs a complex node (`Cx` lanes) printed as `Complex64.powNat` computes it. An integer
+  exponent `x ^ (k : Int)` is not translated by `compile_ofFn` or `compile_map`. On the host, `x ^ (k : Int)` with a
+  negative literal `k` does not fold when Lean compiles it (`Int.neg` of a literal stays a closed constant): a
+  branch at run time before `pow`, where `x ^ (-1)` could be `1 / x`.

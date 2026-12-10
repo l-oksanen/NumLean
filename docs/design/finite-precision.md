@@ -248,7 +248,7 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
     squaring) have no stated bound.
   - Powers at a generic `R`: `MonoidOps.npow` has no rounding law, so a generic proof does not bound `x ^ 2`. At
     `Float64` and `Float32` a power with a literal `n ≤ 3` is its product by definition (`x ^ 2 = x * x`,
-    `Float64.Lemmas.pow_two`, `Scalar/Float64Lemmas.lean`; the complex scalars the same), so a proof at a concrete
+    `Float64.Lemmas.pow_two`, `Scalar/Float64Lemmas.lean`; at the complex scalars by `rfl`), so a proof at a concrete
     float rewrites it and uses the rounding of the multiplications; `x ^ n` for `n ≥ 4` is libm's `pow`.
   - Division and square root have no nearest-float statements in the toolkit, and there is no
     double-double division.

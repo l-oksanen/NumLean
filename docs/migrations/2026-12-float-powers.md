@@ -12,7 +12,8 @@ of `x` (the rule `n * x ^ (n - 1) * dx`) instead of the product rule over two.
 | `Pow Float64 Int` (`Float32`) | `x ^ k.toFloat` | `Float64.powInt`: `powNat` for `k ≥ 0`, libm `pow` for `k < 0` |
 | `NatPow Complex64` (`Complex32`) | `npowBinRec n z` | `Complex64.powNat`: `1`, `z`, `z * z`, `z * z * z` for `n ≤ 3`, `npowBinRec` above |
 | `Pow Complex64 Int` (`Complex32`) | `zpowRec npowBinRec` | `zpowRec` over `Complex64.powNat` |
-| kernel language | `x ^ n` unsupported by `compile_ofFn` | `RUn.npow n`; the C and OpenCL print the same products / `pow` |
+| kernel language | `x ^ n` unsupported by `compile_ofFn` | `RUn.npow n`; the C and OpenCL print the same products / `pow` (`powf` at `Float32`) |
+| `compile_map` | `x ^ n` unsupported | `MapExpr.npow n`, `RealMapExpr.npow n` (real parts of a complex map), lowered to `RUn.npow` |
 | `LawfulRCOps.rnorm_sq_eq_def` | `… = re * re + im * im` (through `toReal`) | `… = re ^ 2 + im ^ 2` |
 | `rnorm` of a pair (`instRNormProd`) | `sqrt (a * a + b * b)` | `sqrt (a ^ 2 + b ^ 2)`; `rnorm_prod_def` the same |
 
@@ -44,3 +45,17 @@ New: `Float64.Lemmas.pow_two : x ^ 2 = x * x` (and `pow_zero`, `pow_one`, `pow_t
 - A proof that bounds the rounding of `x ^ 2` at a generic `R` has no law for `MonoidOps.npow`; at `Float64` rewrite
   with `Float64.Lemmas.pow_two` and use the law of the multiplication.
 - A proof that used `rnorm_sq_eq_def` with products: `rw [LawfulRCOps.rnorm_sq_eq_def, sq, sq]` gives the old form.
+
+## New constructors: exhaustive matches downstream
+
+`RUn.npow (n : Nat)` (kernel IR), `MapExpr.npow (n : Nat) (a)` and `RealMapExpr.npow (n : Nat) (a)` are new
+constructors. A downstream match on these types without a wildcard needs a case:
+
+- NumLeanAD `NumLeanADKernel/Fwd/Transform.lean`, `RUn.tan`:
+  `| .npow n => .rbin .mul (.rbin .mul (.litNat n) (.runa (.npow (n - 1)) a)) da`;
+  `NumLeanADKernel/Fwd/ExprCorrect.lean`, `RUn.tanVal`: `| .npow n => litNatVal n * a ^ (n - 1) * da`, and in
+  `RUn.hasTan` the case `npow n` from the derivative of `x ^ n` (`hasDerivAt_pow` through the bridge, as the
+  `sin`/`cos` cases); `RUn.SmoothAt` (if it matches) is `True` for `npow`.
+- NumLeanOpenCL `NumLeanOpenCL/HandWritten/Map.lean`, `exprC`, and `HandWritten/ComplexMap.lean`, `rexprC`: print
+  `npow n a` as NumLean's `Lower.npowC` does: `1`, `a`, `(a * a)`, `((a * a) * a)` for `n ≤ 3`, `pow(a, (T)n)` above.
+
