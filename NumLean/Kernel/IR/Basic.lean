@@ -33,9 +33,11 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- Unary real operations. -/
+/-- Unary real operations; `npow n` is the power `x ^ n` (a literal `n`: the code is the products for `n ≤ 3`, as
+`Float64.powNat`). -/
 inductive RUn where
   | neg | abs | sqrt | exp | log | sin | cos
+  | npow (n : Nat)
   deriving DecidableEq, Repr
 
 /-- Binary real operations; `min` and `max` are the model's (`ROps.min`, `ROps.max`: NaN-propagating on floats). -/

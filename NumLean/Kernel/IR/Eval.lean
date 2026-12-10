@@ -139,6 +139,7 @@ def RUn.eval : RUn → R → R
   | .log, a => ROps.log a
   | .sin, a => ROps.sin a
   | .cos, a => ROps.cos a
+  | .npow n, a => a ^ n
 
 /-- The value of a binary real operation in the model; `min` and `max` are `ROps.min` and `ROps.max`. -/
 def RBin.eval : RBin → R → R → R

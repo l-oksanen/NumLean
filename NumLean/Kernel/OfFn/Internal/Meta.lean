@@ -203,7 +203,8 @@ def addBuf (x : Lean.Expr) : CM Nat := do
 
 def unsupported {α : Type} (what : String) (e : Lean.Expr) : CM α :=
   throwError "compile_ofFn: unsupported {what}{indentExpr e}\nThe body of the function may use: `let`, \
-    `if`/`dite`, `+ - * /`, unary `-`, `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, \
+    `if`/`dite`, `+ - * /`, unary `-`, `x ^ n` (a literal `n : Nat`), \
+    `ROps.exp`/`log`/`sqrt`/`sin`/`cos`/`tanh`/`abs`/`min`/`max`, numeric literals, \
     reads `x[t]` of captured tensors of scalars, and on indices `Fin.val`, `Fin.succ`, `Fin.castSucc`, \
     `Fin.mk`, pairs and their projections, natural numbers with `+ - * / %`, comparisons, `¬ ∧ ∨`, \
     folds `Fin.foldl`, small tensors of literal shapes; closed subterms are computed by the caller. Other \
@@ -760,6 +761,19 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
   if e.isAppOfArity ``HMul.hMul 6 then return ← bin ``Lemmas.mul ``RBin.mul
   if e.isAppOfArity ``HDiv.hDiv 6 then return ← bin ``Lemmas.div ``RBin.div
   if e.isAppOfArity ``Neg.neg 3 then return ← un ``Lemmas.neg ``RUn.neg
+  -- a power with a literal natural exponent
+  if e.isAppOfArity ``HPow.hPow 6 && (e.getArg! 1).isConstOf ``Nat then
+    if let some n ← natVal? e.appArg! then
+      let ea ← compileReal e.appFn!.appArg!
+      let sc ← scope
+      return fun ec => do
+        let (a, ha) ← ea ec
+        let Γ := (← inferType a).getAppArgs[1]!
+        let op := mkApp (mkConst ``RUn.npow) (mkNatLit n)
+        let ir := mkApp4 (mkConst ``Expr.runa) ec.S Γ op a
+        let pre : Array (Option Lean.Expr) :=
+          (ec.ctx4 ++ #[ec.S, listTy sc.tys, ec.c, sc.ρ]).map some
+        return (ir, ← mkAppOptM ``Lemmas.npow (pre ++ #[some (mkNatLit n), none, none, some ha]))
   -- the operations of `ROps`, recognised by the head of the right side of their step lemma
   for (lem, op, bin?) in rops do
     if let some (hd, arity) ← ropsHead? lem then

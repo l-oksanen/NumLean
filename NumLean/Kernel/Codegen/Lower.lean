@@ -244,6 +244,16 @@ elementary function. -/
 def libCall (name : String) (ty : C.Ty) (args : List C.Expr) : C.Expr :=
   .call (.lib name) ty (if elementaryFns.contains name then args.map elemArg else args)
 
+/-- **The power `a ^ n`**, as `Float64.powNat` computes it: `1`, `a`, `a * a`, `a * a * a` for `n ≤ 3` (`C.share`
+computes `a` once), the C library's `pow` above. -/
+def npowC (n : Nat) (a : C.Expr) : C.Expr :=
+  match n with
+  | 0 => .atom (.litNat 1)
+  | 1 => a
+  | 2 => .bin .mul a a
+  | 3 => .bin .mul (.bin .mul a a) a
+  | n => libCall "pow" .real [a, .atom (.litNat n)]
+
 /-- The expression at the type `ty`. -/
 def castTo (ty : C.Ty) (e : C.Expr) : C.Expr := if e.ty == ty then e else .cast ty e
 
@@ -330,6 +340,7 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     | .log => libCall "log" .real [a']
     | .sin => libCall "sin" .real [a']
     | .cos => libCall "cos" .real [a']
+    | .npow n => npowC n a'
   | _, .rbin op a b =>
     let a' := expr c 0 a
     let b' := expr c 0 b
@@ -411,6 +422,7 @@ def expr (c : Cfg) {Γ : List Ty} (j : Nat) : {τ : Ty} → Expr S Γ τ → C.E
     | .log => libCall "log" .real [a']
     | .sin => libCall "sin" .real [a']
     | .cos => libCall "cos" .real [a']
+    | .npow n => npowC n a'
   | _, .vbin op a b =>
     let a' := expr c j a
     let b' := expr c j b

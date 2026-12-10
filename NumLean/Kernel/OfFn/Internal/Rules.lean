@@ -133,6 +133,9 @@ theorem Lemmas.sin {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
 theorem Lemmas.cos {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
     (Expr.runa .cos a).eval c ρ = ROps.cos x := by subst ha; rfl
 
+theorem Lemmas.npow (n : Nat) {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
+    (Expr.runa (.npow n) a).eval c ρ = x ^ n := by subst ha; rfl
+
 theorem Lemmas.tanh {a : Expr S Γ .real} {x : R} (ha : a.eval c ρ = x) :
     (Lib.tanh.call (a, PUnit.unit)).eval c ρ = ROps.tanh x := by
   rw [Prim.Lemmas.eval_call]; subst ha; rfl
