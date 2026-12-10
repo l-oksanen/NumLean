@@ -21,6 +21,7 @@ public import Tests.Storage.BufferPushAt
 public import Tests.SmallTensor.Basic
 public import Tests.SmallTensor.Convert
 public import Tests.IR.CodegenCheck
+public import Tests.IR.PowIR
 public import Tests.SmallTensor.Cross
 public import Tests.SmallTensor.Det
 public import Tests.SmallTensor.Family
