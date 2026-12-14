@@ -32,7 +32,8 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
 3. the program is compiled with `cc -O2 -ffp-contract=off -mfma` and run (and, when the compiler has them, again
    with the address and undefined-behaviour sanitizers, which catch a read outside a buffer, and, with `clang`,
    with the flags whose transformations the pragmas of the text undo, `-fno-honor-nans`, `-fassociative-math`,
-   `-fno-signed-zeros`, `-freciprocal-math`);
+   `-fno-signed-zeros`, `-freciprocal-math`, and with `-fveclib=libmvec -fno-math-errno`, under which clang calls a
+   vector library for the elementary functions that it finds in a loop);
 4. the printed bits are compared with the interpreter, `Kernel.evalTensor`, **bit for bit** (two NaNs count as
    equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
    on x86, is the C compiler's).
@@ -40,7 +41,7 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
 5. **the flags that change the meaning of the text and that the pragmas do not cover are refused**
    (`Dialect.hostGuards`, finding `config/*` of NumLeanNativeFalse; `refusals`): with `clang` and with GCC,
    `-ffast-math` and `-ffinite-math-only` stop the compilation with NumLean's message, and `-ffp-contract=fast`
-   (GCC's default), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
+   (GCC's default), `-fno-signed-zeros` (GCC), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
    first call, before the kernel runs;
 
 6. **the parallel variants** of the launches whose groups are independent (`par := true`; among them the tiles of
@@ -427,6 +428,12 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   -- the real operations, with loads outside, a NaN and a negative zero
   let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
   check cc X w "zooReal" zooReal.toKernel (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
+  -- the elementary functions in a loop, and of a constant: the functions of the C library under every compiler
+  let xe := vec 256 fun i => X.ofFloat (i.toFloat / 7.3 - 17.0)
+  check cc X w "expK" expK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "sinK" sinK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "powK" powK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "cosLitK" cosLitK.toKernel () (↑xe, ()) [256] (z 256) true
   -- the integer operations: divisors 2, -3, 0, -1
   for (mm, d) in [((5 : Int), (2 : Int)), (-4, -3), (3, 0), (7, -1)] do
     check cc X w s!"zooInt_{mm.natAbs}" zooInt.toKernel (mm, (d, ())) (↑(vec 6 (g X 11)), ()) [9] (z 9) false
@@ -534,6 +541,10 @@ def main : IO Unit := do
         ("clang_assoc", #["-fassociative-math", "-fno-signed-zeros", "-fno-trapping-math", "-freciprocal-math"])] do
       let fl := base ++ fl
       if ← flagsWork dir "clang" fl then ccs := ccs ++ [(nm, "clang", fl)]
+    -- a vector library for the elementary functions: the text keeps their operands from the vectoriser
+    -- (`Dialect.hostElementary`), so the calls stay those of the C library (`libmvec` is linked all the same)
+    let vec := #["-O3", "-mfma", "-ffp-contract=off", "-fveclib=libmvec", "-fno-math-errno", "-Wl,--no-as-needed", "-lmvec"]
+    if ← flagsWork dir "clang" vec then ccs := ccs ++ [("clang_veclib", "clang", vec)]
     for (nm, fl, atCompile) in [
         ("clang_fastmath", #["-O3", "-mfma", "-ffast-math", "-ffp-contract=fast"], true),
         ("clang_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
@@ -548,6 +559,8 @@ def main : IO Unit := do
         ("gcc_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
         ("gcc_default", #["-O2", "-mfma"], false),
         ("gcc_contract_fast", #["-O3", "-mfma", "-ffp-contract=fast"], false),
+        ("gcc_nosignedzeros", #["-O3", "-mfma", "-ffp-contract=off", "-fno-signed-zeros"], false),
+        ("gcc_unsafe", #["-O3", "-mfma", "-ffp-contract=off", "-funsafe-math-optimizations"], false),
         ("gcc_fastmath_finite", #["-O3", "-mfma", "-ffast-math", "-fno-finite-math-only"], false)] do
       if ← flagsWork dir "gcc" fl then refused := refused ++ [(nm, "gcc", fl, atCompile)]
   if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")

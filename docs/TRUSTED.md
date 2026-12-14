@@ -24,13 +24,15 @@ of what is trusted shows as a change of that file.
   NumLean's (`Host.Attr.hostInstancesOK`).
   `@[kernel_extern]` (`NumLean/Kernel/Host/Extern/Attr.lean`): the kernels it refuses (`Host.Attr.runtimeHazards`),
   and its helper `evalAs`, which runs in the elaborator only. `Dialect.hostGuards`
-  (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses. `IntStore`, `DevInts`
+  (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses; `Dialect.hostElementary`: what keeps the
+  compiler from computing or replacing a call of the C library. `IntStore`, `DevInts`
   (`NumLean/Kernel/Run/Buffers.lean`): a buffer of integers is its storage. `LibOp`, `Prim.pre?`
   (`NumLean/Kernel/IR/Basic.lean`) and `Lib.floorIn` (`NumLean/Kernel/Lib/Floor.lean`): a backend prints only the
   closed set of library primitives, a primitive with a precondition runs the C only with a proof of
   `Kernel.CallsPre`, and a primitive made by a user runs the semantics.
 * **Tested, not proved:** the code generator (`NumLean/Kernel/Codegen/`), the C compiler, the binding of the
-  arguments.
+  arguments. Of the compiler that stays trusted: that a flag which no macro announces changes the probe of
+  `Dialect.hostGuards` if it changes the kernel, and that an `asm` without instructions hides its operand.
 * **Pinned by:** `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for
   bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, `Forged.lean`, `Floor.lean` (no trusted call site outside
   `Compiled.lean`), and `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with

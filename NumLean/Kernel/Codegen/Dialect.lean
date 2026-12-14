@@ -222,6 +222,21 @@ def hostTy (elem : C.Ty) : String :=
 /-- The functions of the C library that the host prints as built-ins of the compiler at the precision. -/
 def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "cos", "tanh", "pow"]
 
+/-- Those of `hostBuiltins` that IEEE arithmetic determines: every compiler and library gives the same bits. -/
+def hostExact : List String := ["fabs", "sqrt", "fma"]
+
+/-- **The call of an elementary function `f` of the C library with `n` arguments** (`exp`, `pow`, …): every argument
+goes through an `asm` without instructions, so the compiler knows nothing of its value. Without that clang computes
+`__builtin_cosf(0.85f)` itself (in double precision, with another last bit than the library), writes `x * x` for
+`pow(x, 2.0)`, and under `-fveclib=… -fno-math-errno` calls a vector library for a loop of calls; the semantics is
+the function of the C library, whose last bit is its own. The `asm` costs nothing at run time (`"x"`: an SSE
+register, where the argument is anyway) and keeps no loop from being vectorised that the call leaves. -/
+def hostElementary (f : String) (n : Nat) : List Dialect.Piece :=
+  let a (i : Nat) : String := s!"a{i}_"
+  (List.range n).flatMap (fun i => [.text (if i = 0 then s!"(\{ T {a i} = " else s!"; T {a i} = "), .arg i]) ++
+    [.text (s!"; __asm__(\"\" : " ++ ", ".intercalate ((List.range n).map fun i => s!"\"+x\"({a i})") ++
+      s!"); {f}({", ".intercalate ((List.range n).map a)}); })")]
+
 /-- **The checks of the host text that its floating-point operations compute what they say.** The text is
 compiled with the flags of the package that tags the kernel, by the C compiler that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets
 `-ffp-contract=fast` fuse `a * b + c` whatever a pragma says, and `-ffinite-math-only` folds the tests for a NaN.
@@ -237,7 +252,8 @@ compiled with the flags of the package that tags the kernel, by the C compiler t
   computes one operation of each kind on operands it reads from `static const volatile` arrays (so that nothing
   is folded, and nothing is on the stack of the function) at both
   precisions, `a * a + c` that a fused multiply-add rounds otherwise, `n != n` of a NaN, `inf - inf`,
-  `-0 + 0`, `(1 + 2^53) - 2^53`, `3 / 10` against `3 * 0.1`, a subnormal plus itself. If one result is not the
+  `-0 + 0` (its bits, as an integer, behind an `asm` without instructions: GCC under `-fno-signed-zeros` folds a
+  `signbit` of the sum too), `(1 + 2^53) - 2^53`, `3 / 10` against `3 * 0.1`, a subnormal plus itself. If one result is not the
   IEEE one the program stops (`lean_internal_panic`) before the kernel runs. The answer is kept in a `static`
   of the function, so a call after the first costs one load and one branch. Tasks may make the first calls at
   the same time: the flag is read and written with relaxed atomics (`__atomic_load_n`, `__atomic_store_n`; the
@@ -265,9 +281,11 @@ def hostGuards : List String :=
     "  static const volatile float hk_f[8] = { 0x1.001p0f, -0x1.002p0f, __builtin_nanf(\"\"), __builtin_inff(), -0.0f, 0x1p24f, 0x1p-149f, 9.0f };",
     "  double a = hk_d[0], c = hk_d[1], n = hk_d[2], i = hk_d[3], z = hk_d[4], b = hk_d[5], s = hk_d[6], t = hk_d[7];",
     "  float af = hk_f[0], cf = hk_f[1], nf = hk_f[2], jf = hk_f[3], zf = hk_f[4], bf = hk_f[5], sf = hk_f[6], tf = hk_f[7];",
-    "  if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && !__builtin_signbit(z + 0.0) && (1.0 + b) - b == 0.0 &&",
+    "  double p = z + 0.0; float pf = zf + 0.0f; __asm__(\"\" : \"+x\"(p), \"+x\"(pf));",
+    "  __UINT64_TYPE__ q; __UINT32_TYPE__ qf; __builtin_memcpy(&q, &p, 8); __builtin_memcpy(&qf, &pf, 4);",
+    "  if (!(a * a + c == 0.0 && n != n && (i - i) != (i - i) && q == 0 && (1.0 + b) - b == 0.0 &&",
     "        t / 10.0 != t * 0.1 && s + s != 0.0 && af * af + cf == 0.0f && nf != nf && (jf - jf) != (jf - jf) &&",
-    "        !__builtin_signbit(zf + 0.0f) && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))",
+    "        qf == 0 && (1.0f + bf) - bf == 0.0f && tf / 10.0f != tf * 0.1f && sf + sf != 0.0f))",
     "    lean_internal_panic(\"NumLean: the C of a kernel does not compute IEEE 754 arithmetic as it is written: it was compiled with flags that change it (-ffp-contract=fast, which is GCC's default, -funsafe-math-optimizations, -fassociative-math, -freciprocal-math, -fno-signed-zeros, -fno-honor-nans) or runs with subnormals flushed to zero (a program linked with -ffast-math); compile it with NumLean's flags, -mfma -ffp-contract=off\");",
     "  __atomic_store_n(&hk_ieee, 1, __ATOMIC_RELAXED);",
     "}" ]
@@ -335,11 +353,12 @@ def hostC : Dialect where
        .text "[i_ * ", .arg 3, .text " + ", .arg 4, .text s!"] : ({hostTy elem})0; })"]
     | .lib name =>
       if hostBuiltins.contains name then
-        callOf s!"__builtin_{name}{match p with | .f32 => "f" | .f64 => ""}" n
+        let f := s!"__builtin_{name}{match p with | .f32 => "f" | .f64 => ""}"
+        if hostExact.contains name then callOf f n else hostElementary f n
       else callOf name n
     -- the host has no device: the sequential schedule never asks for a position
     | .globalId | .localId | .groupId | .numGroups => [.text "0"]
-    -- the host computes an elementary function of a constant as its library does (`exp` is the model's)
+    -- nothing to do: the call of an elementary function hides every operand (`hostElementary`)
     | .opaque => [.text "(", .arg 0, .text ")"]
 
 end Dialect
