@@ -254,17 +254,20 @@ theorem scaleSelf_inPlace (a : R) {n : Nat} (x : R^[n]) :
 
 end
 
+-- the operands are constants: the results of launches extracted as closed terms would be shared constants, which an
+-- update in place copies
+set_option compiler.extract_closed false in
 /-- Several outputs, and an update in place. -/
 def caseOutputs : IO Unit := do
-  let groups := 500
+  -- more than `semanticsSmall` work items, where the interpreter stops the program: the launches run compiled code. The
+  -- counts of the JIT do not say it: the test program has this kernel registered (`JitRegister/Kernels.lean`)
+  let groups := 20000
+  need "a size that the interpreter refuses" (semanticsSmall < groups * MultiOut.pair.groupSize)
   let n4 := 4 * groups
   let m := n4 + 5
   let x : Float^[n4] := vecF 5
-  let base ← JitCore.counts
   let (u, v, ()) := MultiOut.pair.runAllNew () (AnyBuf.ofTensor x, ()) [groups] [n4, m]
     (MultiOut.pair_independentAll _ groups n4 m)
-  let (c, l) ← JitCore.since base
-  unless c + l == 1 do throw <| IO.userError s!"jit outputs: a launch with two outputs did not run compiled code ({c}, {l})"
   for i in List.finRange n4 do
     need s!"the first output at {i}" (u[i].toBits == (x[i] * 2.0).toBits)
   for i in List.finRange m do

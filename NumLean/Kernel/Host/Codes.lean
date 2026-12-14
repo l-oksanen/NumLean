@@ -7,6 +7,7 @@ module
 public import NumLean.Kernel.Complex.Lib.Strip
 public import NumLean.Kernel.Complex.Ops
 public import NumLean.Kernel.Host.Compiled.Kernels
+public import NumLean.Kernel.Host.Team
 public import NumLean.Kernel.Host.Tuning
 public import NumLean.Kernel.Host.Lib.GemvMat
 public import NumLean.Kernel.Lib.Gemm.Entry
@@ -49,42 +50,6 @@ open NumLean.Tensor NumLean.KernelLang.Ops
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
-
-/-! ### The schedule of a launch on the pool of threads -/
-
-/-- **The team word of a launch of work `work`**: `team` from the floor `floor` on (`0`: never), else `1` (the
-calling thread). A function of the shape of the call and of the tuning table only. -/
-@[inline] def teamOf (floor team work : Nat) : Nat := if floor != 0 && floor ≤ work then team else 1
-
-/-- **The team word of a launch of work `work` whose team grows with the work** (the kernels of stage 2, memory-
-bound): every thread gets at least `per` of the work (`0`: never several threads), so `work / per` threads, at most
-the team word `team` (a count, or a symbolic word for `cap` and more threads) and the `cap` threads of the process
-(`Host.Par.cap`). The memory-bound kernels gain from more threads only while each has enough data to amortize the
-launch (on an AMD Ryzen 9 9950X3D the best team of an update of `double`s had 32 to 64 thousand entries per thread
-at every size, `docs/performance/host.md`, stage 2). A function of the shape of the call, the tuning
-table and the thread count only; any value gives the same result. -/
-@[inline] def teamPer (per team cap work : Nat) : Nat :=
-  if per == 0 || cap ≤ 1 then 1
-  else
-    let k := work / per
-    if k < 2 then 1
-    else if team < 0x10000 then min k team
-    else if k < cap then k
-    else team
-
-/-- **The schedule of the launches of a table whose team grows with the work** (`Host.teamPer`): any values give
-the same result, they decide the speed only. The tables take them from the tuning table of the build
-(`Host.Tuning.Sched`) and from the process (`Host.Par.cap`). -/
-structure TeamSched where
-  /-- The work per thread from which a launch uses several threads (`0`: never). -/
-  per : Nat := 0
-  /-- The largest team word of a launch (`Host.Tuning.ParMax.word`). -/
-  max : Nat := 1
-  /-- The most threads of a launch in this process (`Host.Par.cap`). -/
-  cap : Nat := 1
-
-/-- **The team word of a launch of work `work`** by the schedule `s` (`Host.teamPer`). -/
-@[inline] def TeamSched.team (s : TeamSched) (work : Nat) : Nat := teamPer s.per s.max s.cap work
 
 /-! ### The kernels of the library -/
 

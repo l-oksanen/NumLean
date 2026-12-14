@@ -8,6 +8,8 @@ public import NumLean.Kernel.Host.Jit.System
 public import NumLean.Storage.HostScalar
 public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Extern.Args
+public import NumLean.Kernel.Host.Team
+public import NumLean.Kernel.Machine.OpCount
 
 /-!
 # The launch of a kernel through its entry
@@ -89,12 +91,15 @@ structure Facts where
   words : USize
   /-- The components of the parameters that are small arrays (`Host.Jit.smallSlots`). -/
   small : List (Bool × Nat × Nat)
+  /-- The operations of a group (`Kernel.opCount`). -/
+  ops : Nat
 
 /-- The facts of a kernel. -/
 def Facts.of (k : Kernel) : Facts where
   pre := k.hasPre
   words := (ctxWords k).toUSize
   small := smallSlots k
+  ops := k.opCount
 
 /-- **A kernel prepared for the JIT** (see the module documentation). -/
 structure Prepared (k : Kernel) where
@@ -333,6 +338,21 @@ stops the program above `semanticsSmall` work items (`runSemanticsLarge`), namin
     (fun _ => whyRefused c.kern (c.entry (precOf hs.prec) != 0) params ins gdims ms proved)
     fun _ => c.kern.evalAll params ins gdims outs
 
+/-- The operations that `Kernel.opCount` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
+launches is measured: two loads, two operations, a store. -/
+def axpyOps : Nat := 5
+
+/-- **The team word of a launch** of `groups` groups of `ops` operations: that of an element-wise launch with as many
+operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process, `NUMLEAN_THREADS`). The
+launch has the proof that its groups are independent, so every team gives the same result; this decides the speed
+only. A loop whose length is known at the launch only counts once in `ops`, so a kernel with long rows and few groups
+runs on fewer threads than it could use. -/
+@[inline] def launchTeam (p : HostPrec) (ops groups : Nat) : Nat :=
+  let work := groups * ops / axpyOps
+  match p with
+  | .f32 => elemTeam32 work
+  | .f64 => elemTeam64 work
+
 /-- **The test of a launch**: the context that the entry filled, or `noCtx`. -/
 @[noinline, nospecialize] unsafe def Prepared.begin_ {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
     (params : @& Env R c.kern.sig.params) (ins : @& Ins R c.kern.sig.bufs) (gdims : @& List Nat) {γ : Type}
@@ -353,7 +373,7 @@ Every use of the kernel is of the one kept in `c`, so that a caller that compute
   let c' : Prepared c.kern := unsafeCast c
   let ctx := c'.begin_ hs (unsafeCast params) (unsafeCast ins) gdims outs proved
   if ctxWord ctx 1 == 0 then c'.refused hs (unsafeCast params) (unsafeCast ins) gdims outs proved
-  else finish ctx ins outs shared 1
+  else finish ctx ins outs shared (launchTeam hs.prec c'.facts.get.ops (ctxWord ctx 0).toNat).toUSize
 
 /-- Per declared output, the number of the input whose storage it is plus one, or `0` (`finish`). -/
 def aliases {Γ : List Ty} : List (OutDecl Γ) → List Nat

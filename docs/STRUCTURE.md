@@ -135,6 +135,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Host/Ops.lean`: The updates, scatters and gathers of `Ops/` with compiled launches
     - `Kernel/Host/Ring.lean`: `TensorRingOps` of the host: the compiled structure `Host.tensorRingOps` and its specification
     - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
+    - `Kernel/Host/Team.lean`: How many threads a launch gets
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
     - `Kernel/Host/Compiled/`: Launches of a kernel compiled to C
@@ -256,6 +257,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Machine/Int.lean`: The semantics on machine integers
     - `Kernel/Machine/IntRange.lean`: The exact range of a buffer of integers, by one pass
     - `Kernel/Machine/Locals.lean`: The locals a statement assigns, and the `int` value at a position
+    - `Kernel/Machine/OpCount.lean`: How much work a work item of a kernel does: a count of the operations of its tree
     - `Kernel/Machine/Poly.lean`: Polynomials in the numbers of a launch
     - `Kernel/Machine/Internal/`: tier 3, 13 files
   - `Kernel/Notation/`: Notation: `kernel%` and `kernel_fn`

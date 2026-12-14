@@ -18,6 +18,8 @@ public import Tests.Kernel.Host.JitRegister.Kernels
   nothing is compiled or loaded;
 * `on`: the same with the JIT on: the registered code is used before the cache and the compiler are asked (nothing is
   compiled or loaded), also when the target of the CPU is another than the one registered;
+* `one`, `three`: the same with `NUMLEAN_THREADS` `1` and `3`: the same bits; a large launch uses the pool of threads
+  (`Host.Jit.launchTeam`) unless the process may use one thread only, a small one never;
 * `default`: with `NUMLEAN_JIT_TARGET=default` the kernel registered for wider vectors only is not found;
 * `bare`, `pre`: the launch of a kernel that is not registered, and one without the proof of a precondition, stop above
   `semanticsSmall` with the name of the kernel;
@@ -31,7 +33,7 @@ public import Tests.Kernel.Host.JitRegister.Kernels
 namespace NumLean.Tests.KernelLang.Host.JitRegister
 
 open NumLean.KernelLang NumLean NumLean.Tensor
-open NumLean.Tests.KernelLang.Host.JitCore (bits64 bits32 same counts since)
+open NumLean.Tests.KernelLang.Host.JitCore (bits64 bits32 same counts since timed)
 
 /-- The number of entries of a launch: above `semanticsSmall`. -/
 def size : Nat := 100000
@@ -49,6 +51,9 @@ def at0 {n : Nat} (x : Float^[n]) (i : Int) : Float := if h : 0 ≤ i ∧ i.toNa
 /-- The launches of the registered kernels against Lean's loops; nothing is compiled or loaded. -/
 def caseRegistered : IO Unit := do
   let base ← counts
+  -- a small launch runs on the calling thread
+  let _ ← timed fun _ => stencilG 0.3 (vec : Float^[1000])
+  let w0 ← (Host.Par.workers : BaseIO UInt32)
   let n := size
   let x : Float^[n] := vec
   let y : Float32^[n] := vec32
@@ -74,9 +79,13 @@ def caseRegistered : IO Unit := do
   else throw <| IO.userError "jit register: the precondition does not hold"
   if Host.Jit.theTarget () != "" then
     same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
+  -- the launches above are worth several threads, when the process may use them
+  let w ← (Host.Par.workers : BaseIO UInt32)
+  unless w0 == 0 && (w > 0) == ((Host.Par.cap ()) > 1) do
+    throw <| IO.userError s!"jit register: {w0} workers after a small launch, {w} after the large ones, at most {Host.Par.cap ()} threads"
   let (c, l) ← since base
   unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
-  IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded"
+  IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded; {w} workers"
 
 /-- **A case in a child process** (`NUMLEAN_TEST_JITREG_CHILD`). -/
 def child (c : String) : IO Unit := do
@@ -132,6 +141,8 @@ def run : IO Unit := do
     expectRuns "with the JIT off" (base / "off") off
     expectRuns "with the JIT on" (base / "on") #[("NUMLEAN_JIT", none)]
     expectRuns "for the default target" (base / "default") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_JIT_TARGET", some "default")]
+    expectRuns "on one thread" (base / "one") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_THREADS", some "1")]
+    expectRuns "on three threads" (base / "three") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_THREADS", some "3")]
     expectStops "wide" (base / "wide") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_JIT_TARGET", some "default")] ["semanticsSmall"]
     expectStops "bare" (base / "bare") off ["semanticsSmall", "no module of the program registered it"]
     expectStops "pre" (base / "pre") off ["semanticsSmall", "precondition"]

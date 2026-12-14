@@ -57,17 +57,6 @@ namespace NumLean.KernelLang.Host
 
 open NumLean.Tensor
 
-/-- **The team word of an element-wise launch of `work` entries at `Float64`**: `Host.teamPer` with the
-memory-bound end point of the schedule `axpy fast` of the build and the threads of this process. -/
-@[inline] def elemTeam64 (work : Nat) : Nat :=
-  teamPer (Tuning.current.f64.schedOf .axpy .fast).memory.floor
-    (Tuning.current.f64.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
-
-/-- **The team word of an element-wise launch of `work` entries at `Float32`** (see `elemTeam64`). -/
-@[inline] def elemTeam32 (work : Nat) : Nat :=
-  teamPer (Tuning.current.f32.schedOf .axpy .fast).memory.floor
-    (Tuning.current.f32.schedOf .axpy .fast).memory.max.word (Par.cap ()).toNat work
-
 /-- **The run of the map of a tree at `Float64`**: the compiled members that the registry holds, NumLean's loop
 otherwise. -/
 @[inline] instance instMapCode₁Float64 {nparam : Nat} (t : MapExpr Float64 1 nparam)
