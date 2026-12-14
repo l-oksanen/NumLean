@@ -74,7 +74,8 @@ umask (`mkdir`); a directory that exists stays as it is. An error shows in `dirP
 
 /-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
 the user or by root and writable by their owner only, except a sticky directory (as `/tmp`) above a directory of
-the user's (`stat`; no symbolic link is followed at the last component). `false` when it does not exist. A
+the user's. `path` must be the name that `realpath` gives (`IO.FS.realPath`): `false` for a relative path and for one
+through a symbolic link, whose target may be below a directory that this walk does not see. `false` when it does not exist. A
 directory that is private when it is checked is assumed to stay private while it is used: only its owner (the user,
 or root) could change that, and neither is an adversary of the process. -/
 @[extern "numlean_jit_dir_private"] opaque dirPrivate (path : @& String) : BaseIO Bool
@@ -215,7 +216,8 @@ initialize cacheNotice : IO.Ref Bool ← IO.mkRef false
 /-- `rwx------`: the mode of the directories of the cache. -/
 def ownerOnly : IO.FileRight := { user := { read := true, write := true, execution := true } }
 
-/-- **The shared directory the JIT compiles into and loads from**: the cache (`sharedCacheDir`). It is created if needed, with the missing directories above it (also `$XDG_CACHE_HOME`), each `0700`
+/-- **The shared directory the JIT compiles into and loads from**: the cache (`sharedCacheDir`), by the name that
+`realpath` gives. It is created if needed, with the missing directories above it (also `$XDG_CACHE_HOME`), each `0700`
 (`createPrivateDir`; the umask `0002` of Debian and Ubuntu would leave them writable by the group); an older `numlean` and
 `jit` of the user's are given that mode (`IO.setAccessRights`). Only when it is private to the user
 (`dirPrivate`); `none` otherwise (a directory of another user, one that the group can write above it, neither
@@ -230,7 +232,8 @@ def cacheDir : IO (Option System.FilePath) := do
     createPrivateDir d.toString
     for p in [d.parent.getD d, d] do
       try IO.setAccessRights p ownerOnly catch _ => pure ()
-    if ← dirPrivate d.toString then return some d
+    let real ← IO.FS.realPath d
+    if ← dirPrivate real.toString then return some real
     if ← cacheNotice.modifyGet fun shown => (!shown, true) then
       note s!"NumLean JIT: the cache directory {d} is not private (it or a directory above it is another \
         user's, or the group or the others can write in it): compiled kernels are not kept between processes"

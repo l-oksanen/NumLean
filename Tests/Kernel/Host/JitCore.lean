@@ -373,6 +373,23 @@ def caseExterns : IO Unit := do
     Host.Jit.createPrivateDir (dir / "new" / "sub").toString
     for d in [dir / "new", dir / "new" / "sub"] do
       unless ← Host.Jit.dirPrivate d.toString do throw <| IO.userError s!"jit externs: createPrivateDir: {d}"
+    -- a link in a private directory into one below a directory that everybody writes: not private, by neither name;
+    -- a link to a private directory is private by the name of its target only; a relative path is not
+    let open_ := dir / "open"
+    Host.Jit.createPrivateDir (open_ / "mine" / "sub").toString
+    IO.setAccessRights open_ { user := rwx, group := rwx, other := rwx }
+    for (target, link) in [("../open/mine", "bad"), ("sub", "good")] do
+      let o ← IO.Process.output { cmd := "ln", args := #["-s", target, (dir / "new" / link).toString] }
+      unless o.exitCode == 0 do throw <| IO.userError s!"jit externs: ln: {o.stderr}"
+    for (d, want) in [(dir / "new" / "bad" / "sub", false), (← IO.FS.realPath (dir / "new" / "bad" / "sub"), false),
+        (dir / "new" / "good", false), (← IO.FS.realPath (dir / "new" / "good"), true), (("new" : System.FilePath), false)] do
+      unless (← Host.Jit.dirPrivate d.toString) == want do
+        throw <| IO.userError s!"jit externs: dirPrivate of {d} is {!want}"
+    let cwd ← IO.currentDir
+    IO.Process.setCurrentDir dir
+    let relative ← Host.Jit.dirPrivate "new/sub"
+    IO.Process.setCurrentDir cwd
+    if relative then throw <| IO.userError "jit externs: dirPrivate of a relative path"
   finally
     IO.FS.removeDirAll dir
   -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes

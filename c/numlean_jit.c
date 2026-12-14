@@ -356,8 +356,8 @@ LEAN_EXPORT lean_obj_res numlean_jit_create_private_dir(b_lean_obj_arg path) {
   return lean_box(0);
 }
 
-/* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` (a directory, not a symbolic link) and every
-   directory above it are owned by the user of the process or by root and are not writable by the group or the
+/* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` is a directory by its own name (absolute, no symbolic
+   link and no `..` on the way: what `realpath` gives), and it and every directory above it are owned by the user of the process or by root and are not writable by the group or the
    others, except a sticky directory (`/tmp`) above a directory that the user owns. A library of the cache is opened
    before its text is compared, so the cache is used only in such a directory (`Host.Jit.cacheDir`). */
 LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
@@ -367,8 +367,12 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
   char buf[4096];
   memcpy(buf, p0, n + 1);
   uid_t me = geteuid();
+  /* the walk below follows the names: through a link it would not see the directories above the target */
+  char* real = realpath(buf, NULL);
+  int resolved = real && strcmp(real, buf) == 0;
+  free(real);
+  if (!resolved) return 0;
   struct stat st;
-  if (lstat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
   int childMine = 0;
   for (;;) {
     if (stat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
@@ -379,7 +383,6 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
     childMine = st.st_uid == me;
     if (strcmp(buf, "/") == 0) return 1;
     char* slash = strrchr(buf, '/');
-    if (!slash) return 1; /* a relative path: its first component checked */
     if (slash == buf) slash[1] = 0; else *slash = 0;
   }
 }
