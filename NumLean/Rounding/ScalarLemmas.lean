@@ -86,17 +86,17 @@ theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
 /-! ### Powers -/
 
 theorem isFinite_npow_two {x : R} (h : ROps.IsFinite (x ^ 2)) : ROps.IsFinite x := by
-  rw [LawfulSmallPow.npow_two] at h
+  rw [npow_two] at h
   exact (isFinite_mul h).1
 
 theorem isFinite_npow_three {x : R} (h : ROps.IsFinite (x ^ 3)) : ROps.IsFinite (x ^ 2) := by
-  rw [LawfulSmallPow.npow_three, ← LawfulSmallPow.npow_two] at h
+  rw [npow_three, ← npow_two] at h
   exact (isFinite_mul h).1
 
 /-- **Error of the square**: one rounding, `|fl(x ^ 2) - x ^ 2| ≤ u x ^ 2 + η`. -/
 theorem npow_two_error_le {x : R} (h : ROps.IsFinite (x ^ 2)) :
     |toReal (x ^ 2) - toReal x ^ 2| ≤ unitRoundoff R * toReal x ^ 2 + underflowBound R := by
-  rw [LawfulSmallPow.npow_two] at h ⊢
+  rw [npow_two] at h ⊢
   simpa only [← pow_two, abs_sq] using mul_error_le h
 
 /-- **Error of the cube**: two roundings, `|fl(x ^ 3) - x ^ 3| ≤ γ 2 |x| ^ 3 + ((1 + u) |x| + 1) η`. The underflow of
@@ -108,7 +108,7 @@ theorem npow_three_error_le {x : R} (h : ROps.IsFinite (x ^ 3)) (hu2 : Rounding.
   intro u η
   have hu : 0 ≤ u := unitRoundoff_nonneg
   have h2 := npow_two_error_le (isFinite_npow_three h)
-  rw [LawfulSmallPow.npow_three, ← LawfulSmallPow.npow_two] at h ⊢
+  rw [npow_three, ← npow_two] at h ⊢
   have h3 := mul_error_le h
   have hγ := Rounding.one_add_pow_sub_one_le_gamma hu hu2
   set a := toReal x
@@ -213,7 +213,9 @@ end LawfulROps
 corresponding exact law of `LawfulROps`, every value is finite. -/
 instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R] [ToReal R]
     [LawfulROps R] : LawfulRoundingROps R where
-  toLawfulSmallPow := .of_lawfulMonoidOps
+  npow_two x := LawfulROps.toReal_injective (by rw [LawfulROps.toReal_mul, ← pow_two]; exact LawfulROps.toReal_pow x 2)
+  npow_three x := LawfulROps.toReal_injective (by
+    rw [LawfulROps.toReal_mul, LawfulROps.toReal_mul, ← pow_three']; exact LawfulROps.toReal_pow x 3)
   isRoundingModel :=
     { u_nonneg := LawfulROps.unitRoundoff_eq_zero.ge
       η_nonneg := LawfulROps.underflowBound_eq_zero.ge
@@ -325,7 +327,7 @@ theorem re_npow_two_error_le (z : K) (h : ROps.IsFinite (RCOps.re (z ^ 2))) :
     let u := unitRoundoff R
     |toReal (RCOps.re (z ^ 2)) - (a ^ 2 - b ^ 2)| ≤
       Rounding.gamma u 2 * (a ^ 2 + b ^ 2) + 2 * (1 + u) * underflowBound R := by
-  rw [LawfulSmallPow.npow_two] at h ⊢
+  rw [npow_two] at h ⊢
   simpa only [← pow_two, abs_sq] using re_mul_error_le z z h
 
 /-- **Error of the imaginary part of a square** `z ^ 2`, `z = a + b i`, against `2 a b`. -/
@@ -336,7 +338,7 @@ theorem im_npow_two_error_le (z : K) (h : ROps.IsFinite (RCOps.im (z ^ 2))) :
     |toReal (RCOps.im (z ^ 2)) - 2 * a * b| ≤
       Rounding.gamma u 2 * (2 * |a * b|) + 2 * (1 + u) * underflowBound R := by
   intro a b u
-  rw [LawfulSmallPow.npow_two] at h ⊢
+  rw [npow_two] at h ⊢
   have e := im_mul_error_le z z h
   rw [mul_comm (toReal (RCOps.im z)) (toReal (RCOps.re z)), ← two_mul, ← two_mul] at e
   rw [mul_assoc]

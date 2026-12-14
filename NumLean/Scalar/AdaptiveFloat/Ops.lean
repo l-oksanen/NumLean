@@ -21,9 +21,9 @@ The notation instances `0 1 + - * -` (the operations `sum`, `neg`, `sub`, `mul`)
 `RingOps (AdaptiveFloat F)` has data fields only (the class carries no laws): the `Nat`, `Int`
 casts, `nsmul`, `npow` and `zsmul` are given by Mathlib's recursors (`Nat.binCast`, `nsmulRec`,
 `npowRec'`, `zsmulRec`, `Int.castDef`). `npowRec'` starts at `x`, not at `1 * x`, so `x ^ 2` is `x * x` and `x ^ 3`
-is `x * x * x`, as at the floats (`LawfulSmallPow`). There is no `LawfulRingOps` and no ring identity: the
-sum is exact only on `Within` values, so the identities hold on the image `eval`, not in the type; the
-statements about `AdaptiveFloat` go through `eval` and the specification at `ℝ` (`eval_det` is
+is `x * x * x`, as at the floats (`Lemmas.npow_two`, `Lemmas.npow_three` in `Spec.lean`). There is no
+`LawfulRingOps` and no ring identity: the sum is exact only on `Within` values, so the identities hold on the image
+`eval`, not in the type; the statements about `AdaptiveFloat` go through `eval` and the specification at `ℝ` (`eval_det` is
 `A.det.eval = (matrixEquiv A.toReal).det`, not an equation in the type). Two reasons:
 
 * *The representation is not unique*, so a ring identity cannot hold in the type: the nonoverlapping
@@ -66,11 +66,6 @@ instance instRingOps : RingOps (AdaptiveFloat F) where
   npow := npowRec'
   zsmul := zsmulRec
   intCast := Int.castDef
-
-/-- `x ^ 2 = x * x` and `x ^ 3 = x * x * x`, with the same components. -/
-instance instLawfulSmallPow : LawfulSmallPow (AdaptiveFloat F) where
-  npow_two _ := rfl
-  npow_three _ := rfl
 
 end AdaptiveFloat
 

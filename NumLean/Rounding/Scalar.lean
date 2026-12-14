@@ -47,9 +47,10 @@ by at most `u|ac| + (2u + u²)|bd| + (2 + u) η`. The norm-form constants of the
 named here: a complex product errs by at most `cmulRelErr R * ‖z̃‖ ‖w̃‖ + cmulAbsErr R`, and a loop of
 `N` complex products by the underflow term `cdotAbsErr R N`.
 
-Both classes extend `LawfulSmallPow` (`NumLean/Algebra/Group.lean`): `x ^ 2 = x * x` and `x ^ 3 = x * x * x`, as
-computed. So a generic statement writes `x ^ 2`, and its proof rewrites with `LawfulSmallPow.npow_two` and uses the
-law of the multiplication; the bounds are `npow_two_error_le`, `npow_three_error_le` in
+Both classes state the small powers, `npow_two : x ^ 2 = x * x` and `npow_three : x ^ 3 = x * x * x`: equalities of
+the computed values, in this order of the multiplications, not up to rounding. So a generic statement writes `x ^ 2`,
+and its proof rewrites with `npow_two` and uses the law of the multiplication. There is no law for `n ≥ 4`, where the
+floats call the C library's `pow`. The bounds are `npow_two_error_le`, `npow_three_error_le` in
 `NumLean/Rounding/ScalarLemmas.lean`.
 
 `AddZeroExact R`: a finite sum with an operand of value `0` has the value of the other operand.
@@ -95,7 +96,7 @@ values propagate through `+ - *` (`isFinite_add`, …). `neg`, `abs`, `max`, `mi
 `toReal` is a parameter of the class, not a parent, so that it is shared with the exact laws
 (`LawfulROps`) without a diamond. -/
 @[hierarchy_graph algebra_lawful]
-class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop extends LawfulSmallPow R where
+class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
   /-- The arithmetic laws as the hypothesis structure `Rounding.IsRoundingModel` that the toolkit in
   `NumLean/Mathlib/Rounding/` is stated against: `u = unitRoundoff R` and `η = underflowBound R`
   are nonnegative, non-finite values propagate through `+ - *`, the standard model for `+ - * /`,
@@ -117,6 +118,11 @@ class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop extends LawfulS
   fma_error_le {a b c : R} : ROps.IsFinite (ROps.fma a b c) →
     |toReal (ROps.fma a b c) - (toReal a * toReal b + toReal c)| ≤
       unitRoundoff R * |toReal a * toReal b + toReal c| + underflowBound R
+  -- small powers
+  /-- The square is the product it computes (`Float64.powNat`): one rounding. -/
+  npow_two : ∀ x : R, x ^ 2 = x * x
+  /-- The cube is the products it computes, in this order: two roundings. -/
+  npow_three : ∀ x : R, x ^ 3 = x * x * x
   -- exact operations
   /-- `1` is interpreted as `1`. -/
   toReal_one : toReal (1 : R) = 1
@@ -236,13 +242,17 @@ through `re`/`im`: finiteness of the parts and the error bounds of `re (z * w)` 
 with `z = a + b i`, `w = c + d i`. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRoundingRCOps {R : outParam (Type u)} (K : Type v) [ROps R] [ToReal R]
-    [RCOps R K] : Prop extends LawfulSmallPow K where
+    [RCOps R K] : Prop where
   re_zero : RCOps.re (0 : K) = 0 := by intros; rfl
   im_zero : RCOps.im (0 : K) = 0 := by intros; rfl
   re_add : ∀ z w : K, RCOps.re (z + w) = RCOps.re z + RCOps.re w := by intros; rfl
   im_add : ∀ z w : K, RCOps.im (z + w) = RCOps.im z + RCOps.im w := by intros; rfl
   re_star : ∀ z : K, RCOps.re (star z) = RCOps.re z := by intros; rfl
   im_star : ∀ z : K, RCOps.im (star z) = -RCOps.im z := by intros; rfl
+  /-- The square is the product it computes (`Complex64.powNat`). -/
+  npow_two : ∀ z : K, z ^ 2 = z * z
+  /-- The cube is the products it computes, in this order. -/
+  npow_three : ∀ z : K, z ^ 3 = z * z * z
   isFinite_of_isFinite_re_mul : ∀ z w : K, ROps.IsFinite (RCOps.re (z * w)) →
     RCOps.IsFinite z ∧ RCOps.IsFinite w
   isFinite_of_isFinite_im_mul : ∀ z w : K, ROps.IsFinite (RCOps.im (z * w)) →

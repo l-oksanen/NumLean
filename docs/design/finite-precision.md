@@ -61,9 +61,9 @@ order, with or without FMA. So the library states:
 
 It never states an algebraic identity that would pin the evaluation (associativity,
 `axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
-float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage). The exceptions are the classes whose law is
-the order of evaluation itself, which an implementation chooses to keep: `LawfulSmallPow` (the products of `x ^ 2` and
-`x ^ 3`, [Small powers](#small-powers)), `LawfulTensorKernelOps` and
+float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage). The exceptions are the laws that state
+the order of evaluation itself, which an implementation chooses to keep: `npow_two` and `npow_three` of the scalar
+rounding classes ([Small powers](#small-powers)), and the classes `LawfulTensorKernelOps` and
 `LawfulComplexTensorKernelOps` (the maps and the sequential reductions, on every storage), and
 `LawfulTensorScatterAddOps` (every destination adds its contributions in the order of the indices; the instances
 at `Buffer Float32`, …, `Buffer Complex64`).
@@ -248,11 +248,11 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
 
 ### Small powers
 
-`x ^ 2 = x * x` and `x ^ 3 = x * x * x` as computed values are the class `LawfulSmallPow K`
-(`NumLean/Algebra/Group.lean`), which `LawfulRoundingROps` and `LawfulRoundingRCOps` extend. It is the order of
-evaluation that the implementation of `npow` chooses, so it holds at `Float64`, `Float32`, `Complex64`, `Complex32`,
-`ℝ`, `ℂ` and `AdaptiveFloat F` (which has the instance directly: it has no `ROps`, so no rounding class). A generic
-statement writes `x ^ 2`; its proof rewrites with `LawfulSmallPow.npow_two`, or uses the bounds of
+`x ^ 2 = x * x` and `x ^ 3 = x * x * x`, as computed values, are the fields `npow_two` and `npow_three` of
+`LawfulRoundingROps` and of `LawfulRoundingRCOps`. They state the order of evaluation that the implementation of
+`npow` chooses, and hold at `Float64`, `Float32`, `Complex64`, `Complex32`, `ℝ` and `ℂ`. `AdaptiveFloat F` has no
+`ROps`, so no rounding class: there they are the theorems `AdaptiveFloat.Lemmas.npow_two` and `npow_three`. A generic
+statement writes `x ^ 2`; its proof rewrites with `LawfulRoundingROps.npow_two`, or uses the bounds of
 `NumLean/Rounding/ScalarLemmas.lean`:
 
   - `LawfulRoundingROps.npow_two_error_le`: `|fl(x ^ 2) - x ^ 2| ≤ u x ^ 2 + η`;

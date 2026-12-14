@@ -15,7 +15,7 @@ of `x` (the rule `n * x ^ (n - 1) * dx`) instead of the product rule over two.
 | kernel language | `x ^ n` unsupported by `compile_ofFn` | `RUn.npow n`; the C and OpenCL print the same products / `pow` (`powf` at `Float32`) |
 | `compile_map` | `x ^ n` unsupported | `MapExpr.npow n`, `RealMapExpr.npow n` (real parts of a complex map), lowered to `RUn.npow` |
 | `LawfulRCOps.rnormSq_eq_def` (was `rnorm_sq_eq_def`) | `… = re * re + im * im` (through `toReal`) | `… = re ^ 2 + im ^ 2` |
-| `LawfulRoundingROps R`, `LawfulRoundingRCOps K` | no law of `npow` | extend `LawfulSmallPow`: `npow_two : x ^ 2 = x * x`, `npow_three : x ^ 3 = x * x * x` |
+| `LawfulRoundingROps R`, `LawfulRoundingRCOps K` | no law of `npow` | new fields `npow_two : x ^ 2 = x * x`, `npow_three : x ^ 3 = x * x * x` |
 | `npow` of `AdaptiveFloat` | `npowRec`: `1 * x * x` | `npowRec'`: `x * x` (the same value; the components can differ) |
 | `rnorm` of a pair (`instRNormProd`) | `sqrt (a * a + b * b)` | `sqrt (a ^ 2 + b ^ 2)`; `rnorm_prod_def` the same |
 
@@ -44,10 +44,10 @@ New: `Float64.Lemmas.pow_two : x ^ 2 = x * x` (and `pow_zero`, `pow_one`, `pow_t
 - SciLean's `sq x := x * x` and `powNat` (`FiniteDifferences/Internal/Impl/Reconstruction.lean`), written to avoid
   `pow`, can become `x ^ 2` / `x ^ n`.
 - A proof that bounds the rounding of `x ^ 2` at a generic `R` uses `LawfulRoundingROps.npow_two_error_le`, or rewrites
-  with `LawfulSmallPow.npow_two` and uses the law of the multiplication (`npow_three` for the cube).
+  with `LawfulRoundingROps.npow_two` and uses the law of the multiplication (`npow_three` for the cube).
 - A hand-written instance of `LawfulRoundingROps` or `LawfulRoundingRCOps` needs the two fields `npow_two`,
-  `npow_three` (`fun _ => rfl` where `npow` is the products, `LawfulSmallPow.of_lawfulMonoidOps` in an exact algebra);
-  `LawfulRoundingROps.ofIEEEBinary` takes them as its last argument.
+  `npow_three` (`fun _ => rfl` where `npow` is the products); `LawfulRoundingROps.ofIEEEBinary` takes them as its last
+  two arguments.
 - A proof that used `rnormSq_eq_def` with products: `rw [LawfulRCOps.rnormSq_eq_def, sq, sq]` gives the old form.
 
 ## New constructors: exhaustive matches downstream

@@ -66,6 +66,14 @@ omit [ROps F] [IEEEBinary F] in
 omit [IEEEBinary F] in
 @[simp] theorem Lemmas.one_def : (1 : AdaptiveFloat F) = ofFloat 1 := rfl
 
+omit [IEEEBinary F] in
+/-- The square is the product, with the same components. -/
+theorem Lemmas.npow_two (e : AdaptiveFloat F) : e ^ 2 = e * e := rfl
+
+omit [IEEEBinary F] in
+/-- The cube is the products in this order, with the same components. -/
+theorem Lemmas.npow_three (e : AdaptiveFloat F) : e ^ 3 = e * e * e := rfl
+
 @[simp] theorem Lemmas.eval_zero : (0 : AdaptiveFloat F).eval = 0 := eval_empty
 
 theorem Lemmas.within_zero {U g : ℤ} : Within U g (0 : AdaptiveFloat F) := within_empty

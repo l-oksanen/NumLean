@@ -84,8 +84,8 @@ Consequences, accepted:
 * New scalar functions are added as primitives (`tanh` is `Lib.tanh`), never translated through others, which would
   change the bits.
 * **A power `x ^ n` with a literal `n : Nat` is one node, `runa (.npow n)`**, not the products: at a generic `R`
-  `MonoidOps.npow` is data, and `x ^ 2 = x * x` is a law (`LawfulSmallPow`) that the translation, which assumes only
-  the operations, does not have, so the node keeps the meaning `x ^ n`. The emitters
+  `MonoidOps.npow` is data, and `x ^ 2 = x * x` is a law (`LawfulRoundingROps.npow_two`) that the translation, which
+  assumes only the operations, does not have, so the node keeps the meaning `x ^ n`. The emitters
   print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat` and `Float32.powNat`):
   `1`, `x`, `x * x`, `x * x * x` for `n ≤ 3`, `pow(x, n)` above (`pow` is a built-in of the host dialect, so the
   host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. The trees
@@ -186,7 +186,8 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
 * `copyGather`, `copySliceSelf`, `swapSliceSelf` and the complex `TensorType` run NumLean's loops.
 * **Powers** (`RUn.npow`, `MapExpr.npow`): a power of a complex value `z ^ n` has no node (`ComplexMapExpr`, and
   `compile_ofFn` at a complex scalar): the IR has no complex power, and the translation has no law
-  `z ^ 2 = z * z` (`LawfulSmallPow`, a law of the rounding classes), so it needs a complex node (`Cx` lanes) printed as `Complex64.powNat` computes it. An integer
+  `z ^ 2 = z * z` (`LawfulRoundingRCOps.npow_two`), so it needs a complex node (`Cx` lanes) printed as
+  `Complex64.powNat` computes it. An integer
   exponent `x ^ (k : Int)` is not translated by `compile_ofFn` or `compile_map`. On the host, `x ^ (k : Int)` with a
   negative literal `k` does not fold when Lean compiles it (`Int.neg` of a literal stays a closed constant): a
   branch at run time before `pow`, where `x ^ (-1)` could be `1 / x`.

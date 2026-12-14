@@ -179,18 +179,18 @@ example (x y : R) (h : ROps.IsFinite (x ^ 2 + y)) :
   rw [abs_le] at *
   constructor <;> linarith
 
-example (x : R) : x ^ 2 = x * x := LawfulSmallPow.npow_two x
-example (z : K) : z ^ 2 = z * z := LawfulSmallPow.npow_two z
-example (z : K) : z ^ 3 = z * z * z := LawfulSmallPow.npow_three z
+example (x : R) : x ^ 2 = x * x := LawfulRoundingROps.npow_two x
+example (z : K) : z ^ 2 = z * z := LawfulRoundingRCOps.npow_two z
+example (z : K) : z ^ 3 = z * z * z := LawfulRoundingRCOps.npow_three z
 
 end SmallPow
 
-example (x : Float) : x ^ 2 = x * x := LawfulSmallPow.npow_two x
-example (x : Float32) : x ^ 3 = x * x * x := LawfulSmallPow.npow_three x
-example (z : Complex64) : z ^ 2 = z * z := LawfulSmallPow.npow_two z
-example (z : Complex32) : z ^ 3 = z * z * z := LawfulSmallPow.npow_three z
-example : LawfulSmallPow ℝ := inferInstance
-example : LawfulSmallPow ℂ := inferInstance
+example (x : Float) : x ^ 2 = x * x := LawfulRoundingROps.npow_two x
+example (x : Float32) : x ^ 3 = x * x * x := LawfulRoundingROps.npow_three x
+example (z : Complex64) : z ^ 2 = z * z := LawfulRoundingRCOps.npow_two z
+example (z : Complex32) : z ^ 3 = z * z * z := LawfulRoundingRCOps.npow_three z
+example (x : ℝ) : MonoidOps.npow 2 x = x * x := LawfulRoundingROps.npow_two x
+example (z : ℂ) : MonoidOps.npow 3 z = z * z * z := LawfulRoundingRCOps.npow_three (R := ℝ) z
 
 /-- The cube at `Float` with the constants filled in. -/
 example (x : Float) (h : ROps.IsFinite (x ^ 3)) :

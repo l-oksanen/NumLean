@@ -32,8 +32,8 @@ literals and `π` are per type (the table of exact powers of ten `exactlyReprese
 and the bits of `π`), and as `IEEEBinary` fields their proofs would put non-definitional per-type
 facts into the class, whose fields are `rfl` facts about the model. The two laws are hypotheses
 here, and each type states them once. `natCast_eq` says that `Nat.cast` is the literal
-`ofScientific n false 0` (by `rfl` at the float types), so the `Nat.cast` law is the literal law. `smallPow` is
-about the implementation of `npow`, which the model does not know (by `rfl` too). -/
+`ofScientific n false 0` (by `rfl` at the float types), so the `Nat.cast` law is the literal law. `npow_two` and
+`npow_three` are about the implementation of `npow`, which the model does not know (by `rfl` too). -/
 theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
     (ofScientific_error_le : ∀ {m : ℕ} {s : Bool} {e : ℕ},
       ROps.IsFinite (OfScientific.ofScientific m s e : F) →
@@ -43,9 +43,10 @@ theorem LawfulRoundingROps.ofIEEEBinary {F : Type} [ROps F] [IEEEBinary F]
     (pi_error_le : |toReal (ROps.pi : F) - Real.pi| ≤ unitRoundoff F * Real.pi)
     (star_eq : ∀ x : F, star x = x)
     (natCast_eq : ∀ n : ℕ, (n : F) = OfScientific.ofScientific n false 0)
-    (smallPow : LawfulSmallPow F) :
+    (npow_two : ∀ x : F, x ^ 2 = x * x) (npow_three : ∀ x : F, x ^ 3 = x * x * x) :
     LawfulRoundingROps F where
-  toLawfulSmallPow := smallPow
+  npow_two := npow_two
+  npow_three := npow_three
   star_eq := star_eq
   isRoundingModel :=
     { u_nonneg := IEEEBinary.unitRoundoff_pos.le

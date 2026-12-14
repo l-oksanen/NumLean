@@ -611,8 +611,8 @@ of the `evalRat`s. -/
 
 The values are those of `npowRec`, which starts at `1 * x`. -/
 
-example (x : AdaptiveFloat Float) : x ^ 2 = x * x := rfl
-example (x : AdaptiveFloat Float32) : x ^ 3 = x * x * x := LawfulSmallPow.npow_three x
+example (x : AdaptiveFloat Float) : x ^ 2 = x * x := AdaptiveFloat.Lemmas.npow_two x
+example (x : AdaptiveFloat Float32) : x ^ 3 = x * x * x := AdaptiveFloat.Lemmas.npow_three x
 
 #guard (eF64 ^ 2).evalRat == eF64.evalRat ^ 2 && (eF64 ^ 2).isNonoverlapping
 #guard (fF64 ^ 3).evalRat == fF64.evalRat ^ 3 && (fF64 ^ 3).isNonoverlapping
