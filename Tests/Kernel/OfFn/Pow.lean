@@ -56,6 +56,10 @@ def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 def sqK32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
 def p5K32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
 
+/-- The launches of `agree32` run the compiled code: the constants that `compile_ofFn` declared have it. -/
+example : Host.Code (ElemKernel.toKernel p5K32.ofFnK_1) Float32 := p5K32.ofFnK_1.host32
+example : Host.Code (ElemKernel.toKernel sqK32.ofFnK_1) Float32 := sqK32.ofFnK_1.host32
+
 #guard has (Kernel.toHostC (ElemKernel.toKernel p5K32.ofFnK_1) .f32 .i32) "powf("
 #guard !has (Kernel.toHostC (ElemKernel.toKernel sqK32.ofFnK_1) .f32 .i32) "powf("
 

@@ -20,6 +20,8 @@ Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and
   the tree by the JIT from the floor of the tuning keys `map`, `zip` on);
 * `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, with `@[jit_precompile Float64 (d := 2, 3)]`: no
   compilation at `d = 2, 3`, one at `d = 4` (and `5`: the same generic kernel);
+* `powG`: a `Tensor.ofFnK` with powers: `x ^ 5` calls `pow` at `Float64` and `powf` at `Float32`, through the table
+  of functions of the JIT (`Host.Jit.fnNames`), `x ^ 2` is a product;
 * `runG`: `ElemKernel.run` of a kernel of a user through `KernelOps R` (the host's `KernelOps` of generic code,
   `instKernelOpsHost`).
 
@@ -57,6 +59,9 @@ def mapG {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * v + v
 
 /-- A zip, generic in the scalar. -/
 def zipG {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * b + a) x y
+
+/-- Powers, generic in the scalar: the JIT's `pow` / `powf` for `x ^ 5`, a product for `x ^ 2`. -/
+def powG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 2
 
 /-- The kernel of a user, launched through `KernelOps R` from generic code. -/
 def runG {n : Nat} (x : R^[n]) : R^[n] :=
@@ -123,7 +128,7 @@ meta def noCertificate (env : Environment) (c : Name) : Bool :=
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let env ← getEnv
-  for c in [``sqG, ``sqA, ``mapG, ``zipG, ``runG] do
+  for c in [``sqG, ``sqA, ``mapG, ``zipG, ``powG, ``runG] do
     unless noCertificate env c do throwError "the logical definition of {c} mentions the certificate"
 
 /-! ### The run -/
@@ -172,6 +177,27 @@ def caseSpecials : IO Unit := do
       (bits32 (Tensor.ofFn fun i => x32[i] * y32[i] + x32[i] : Float32^[n]))
   IO.println s!"jit generic: the special values, {specialBits64.size} shifts: the bits of the loops"
 
+/-- `powG` by the JIT at both scalars (two compilations), bit for bit against Lean's loops of `Float.pow` and
+`Float32.pow`: on ordinary values, on the special values, and at `Float32` on 4096 consecutive floats around
+`0x1.ff66f2p+1` (bits `0x407fb379`), where `powf (x, 5)` and `pow` in double rounded to `float` differ. -/
+def casePow : IO Unit := do
+  let base ← counts
+  let n := 5000
+  let ref64 (x : Float^[n]) : Float^[n] := Tensor.ofFn fun i => Float.pow x[i] 5 + x[i] * x[i]
+  let ref32 (x : Float32^[n]) : Float32^[n] := Tensor.ofFn fun i => Float32.pow x[i] 5 + x[i] * x[i]
+  for (what, x) in [("values", (vecF 1 : Float^[n])), ("specials", specials64 0)] do
+    same s!"pow 64, {what}" (bits64 (powG x)) (bits64 (ref64 x))
+  let near : Float32^[n] := Tensor.ofFn fun i => Float32.ofBits (0x407fb379 - 2048 + (i.val % 4096).toUInt32)
+  for (what, x) in [("values", (vecF32 1 : Float32^[n])), ("specials", specials32 0), ("near 0x407fb379", near)] do
+    same s!"pow 32, {what}" (bits32 (powG x)) (bits32 (ref32 x))
+  -- not vacuous: on `near` a `pow` in double gives other bits
+  let dbl : Float32^[n] := Tensor.ofFn fun i => (Float.pow near[i].toFloat 5).toFloat32 + near[i] * near[i]
+  if bits32 dbl == bits32 (ref32 near) then
+    throw <| IO.userError "jit generic: powf and pow in double agree near 0x407fb379: the case tests nothing"
+  let (c, _) ← since base
+  IO.println s!"jit generic: powers, compiled {c}"
+  unless c == 2 do throw <| IO.userError s!"jit generic: powers compiled {c}, expected 2"
+
 /-- At `Float64` and `Float32`, bit for bit against the concrete launches; the kernels compiled. -/
 def caseGeneric : IO Unit := do
   let base ← counts
@@ -215,6 +241,7 @@ def caseGeneric : IO Unit := do
   same "fold d=2 32" (bits32 (foldD 2 y1)) (bits32 (foldRef32 2 y1))
   same "fold d=4 32" (bits32 (foldD 4 y1)) (bits32 (foldRef32 4 y1))
   caseSpecials
+  casePow
 
 /-- **The group**: `caseGeneric` in a child process with a fresh cache. -/
 def run : IO Unit := do
