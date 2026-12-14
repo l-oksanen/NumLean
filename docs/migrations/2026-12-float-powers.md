@@ -59,6 +59,11 @@ New: `Float64.Lemmas.pow_two : x ^ 2 = x * x` (and `pow_zero`, `pow_one`, `pow_t
     `toDevice (toHost z ^ n)`, so the laws are provable, but the code that runs on the device (`devNpow`, kernel
     `scalar_cpow`) is `npowBinRec`, which multiplies by `1` first and differs from `z * z` at signed zeros, infinities
     and NaN. Change the kernel to the products for `n ≤ 3` with the fields, or the law is false of the code that runs.
+  - `zpow` has the same problem (from pow-fast: the host's integer power is now `Float32.powInt` / `Float.powInt`,
+    the products for `0 ≤ k ≤ 3`). `CLFloat32.zpow` and `CLFloat64.zpow` are `pow x (toDevice n.toFloat32)`
+    (`n.toFloat`), so `toHost_zpow` (`Float32Algebra.lean:111`, `Float64Algebra.lean:111`) is no longer `rfl`: define
+    `zpow` with the cases of `powInt` (`npow` for `k ≥ 0`, `pow` below). The complex `devZpow` is
+    `zpowRec npowBinRec` while the host is `zpowRec` over `powNat`; change it together with `devNpow`.
 - A proof that used `rnormSq_eq_def` with products: `rw [LawfulRCOps.rnormSq_eq_def, sq, sq]` gives the old form.
 
 ## New constructors: exhaustive matches downstream
