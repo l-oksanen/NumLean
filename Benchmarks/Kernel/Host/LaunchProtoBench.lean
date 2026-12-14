@@ -203,6 +203,64 @@ def valueRows (reps n : Nat) : IO Unit := do
     go "entry" fun D h => valueEntry D h
   else IO.println "value: a point is not in its block"
 
+/-! ### 32-bit against 64-bit integers in the body (`hostLaunchProtoBench width`) -/
+
+/-- A gather through a buffer of integers: `x[idx[gid]]`. -/
+def gatherIdx : ElemKernel .real := kernel% [x, idx : int] => return x[idx[gid]]
+
+/-- A scatter through a buffer of integers, in place of `y`: `y[idx[gid]] := x[gid]`. -/
+def scatterIdx : StoreKernel where
+  sig := { params := [], bufs := [.real, .real, .int] }
+  count := .ret (.litInt 1)
+  dest := .ret (.load (.there (.there .here)) .gid)
+  val := (kernel% (slot loc : int) [y, x, idx : int] => return x[gid]).body
+
+/-- An update through a buffer of integers, in place of `y`: `y[idx[gid]] := y[idx[gid]] + x[gid]`. -/
+def scatterAddIdx : StoreKernel where
+  sig := { params := [], bufs := [.real, .real, .int] }
+  count := .ret (.litInt 1)
+  dest := .ret (.load (.there (.there .here)) .gid)
+  val := (kernel% (slot loc : int) [y, x, idx : int] => return y[loc] + x[gid]).body
+
+/-- One launch of the entry `e` into the storage `out`, which is no input (`inp` the greatest word) or the input `0`,
+and the verdict of its test. -/
+@[noinline] unsafe def runEntry {α β : Type} (e : USize) (bytes : USize) (params : @& α) (ins : β) (n : Nat) (inp : USize)
+    (out : ByteArray) : ByteArray :=
+  finish (prepare e (newBytes bytes) params ins [n] n.toUSize 0) ins out inp 0
+
+/-- The rows of a kernel: the same launch by the body with 64-bit and with 32-bit integers, at a target of the C
+compiler, in turn (the best of two rounds of `reps`). -/
+unsafe def widthRow {β : Type} (reps n : Nat) (nm : String) (k : Kernel) (ins : β) (inp : USize) (out : ByteArray) : IO Unit := do
+  for t in ["", "avx2,fma"] do
+    let get (w : IntW) : IO USize := Host.Jit.resolve nm .f64 t (Entry.text k .f64 t w)
+    let e64 ← get .i64
+    let e32 ← get .i32
+    if e64 == 0 || e32 == 0 then throw <| IO.userError s!"{nm}: no entry"
+    let bytes := (Entry.ctxBytes k).toUSize
+    let v := verdict (prepare e32 (newBytes bytes) () ins [n] n.toUSize 0)
+    let go (e : USize) : IO Float := time reps n out fun o => runEntry e bytes () ins n inp o
+    let a ← go e64
+    let b ← go e32
+    let a := min a (← go e64)
+    let b := min b (← go e32)
+    let same := runEntry e64 bytes () ins n inp out == runEntry e32 bytes () ins n inp out
+    IO.println s!"| {nm} | {if t.isEmpty then "default" else t} | {n} | {if v == 2 then "no" else "yes"} | {showNs a} | {showNs b} | {fmt2 (a / b)} | {if same then "equal" else "DIFFER"} |"
+
+/-- All rows of `width`. `spread`: the indices are a permutation that jumps through the memory, else neighbours
+swapped in pairs. -/
+unsafe def widthRows (reps n : Nat) (spread : Bool) : IO Unit := do
+  let x : Float^[n] := Host.mk id n 1
+  let y : Float^[n] := Host.mk id n 2
+  let idx : Int32^[n] := Tensor.ofFn fun i => Int32.ofNat (if spread then i.val * 7919 % n else if i.val ^^^ 1 < n then i.val ^^^ 1 else i.val)
+  let at_ := if spread then "spread" else "near"
+  let ub (z : Float^[n]) : ByteArray := unsafeCast z
+  let X : AnyBuf Float .real := AnyBuf.ofTensor x
+  let Y : AnyBuf Float .real := AnyBuf.ofTensor y
+  for (b, I) in [("", AnyBuf.ofInt32Ranged (R := Float) idx), (", any index", AnyBuf.ofInt32 (R := Float) idx)] do
+    widthRow reps n s!"gather {at_}{b}" gatherIdx.toKernel (X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
+    widthRow reps n s!"scatter {at_}{b}" scatterIdx.toKernel (Y, X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
+    widthRow reps n s!"scatter-add {at_}{b}" scatterAddIdx.toKernel (Y, X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
+
 /-- **The registered entries serve the launches** (`hostLaunchProtoBench check`, run with `NUMLEAN_JIT=off`): launches
 so large that the interpreter would stop the program, and the number of kernels that the JIT compiled or loaded. -/
 def check : IO Unit := do
@@ -229,6 +287,10 @@ def main (args : List String) : IO Unit := do
   let reps := (args.tail.head?.bind String.toNat?).getD 10
   if args.head? == some "one" then
     for _ in [0:3] do bzRows reps 1 1; updRows reps 1; valueRows reps 1
+    return
+  if args.head? == some "width" then
+    IO.println "| kernel | target | n | bounds tests | 64-bit | 32-bit | 64 / 32 | bits |\n|---|---|---|---|---|---|---|---|"
+    for n in [1000, 1000000] do for spread in [false, true] do unsafe widthRows reps n spread
     return
   if args.head? == some "check" then
     check
