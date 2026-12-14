@@ -263,9 +263,13 @@ statement writes `x ^ 2`; its proof rewrites with `LawfulRoundingROps.npow_two`,
 **Not covered.**
 
   - Complex division.
-  - Powers `x ^ n` for `n ≥ 4`: libm's `pow` at the floats, repeated squaring (`npowBinRec`, `zpowRec`) at the complex
-    scalars, with no law at a generic scalar and no bound. The square and the cube are covered, see
-    [Small powers](#small-powers).
+  - Powers other than those of [Small powers](#small-powers), which has the laws of `x ^ 2` and `x ^ 3` at real and
+    complex scalars and the bounds of the real `x ^ 2`, `x ^ 3` and the complex `z ^ 2`:
+      - the complex cube `z ^ 3` has the law `npow_three` but no stated bound;
+      - `x ^ n` for `n ≥ 4` has no law at a generic scalar and no bound (libm's `pow` at the floats, repeated squaring,
+        `npowBinRec`, at the complex scalars);
+      - an integer exponent `x ^ (k : Int)` has no law at a generic scalar and no bound for any `k`, also not `k = 2`;
+      - `x ^ 0` and `x ^ 1` have no law at a generic scalar (at the floats `Float64.Lemmas.pow_zero`, `pow_one`).
   - Division and square root have no nearest-float statements in the toolkit, and there is no
     double-double division.
   - FMA contraction by the C compiler: the bounds of the summation folds hold with or without it, but the

@@ -85,13 +85,15 @@ theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
 
 /-! ### Powers -/
 
+/-- A finite square has a finite base. -/
 theorem isFinite_npow_two {x : R} (h : ROps.IsFinite (x ^ 2)) : ROps.IsFinite x := by
   rw [npow_two] at h
   exact (isFinite_mul h).1
 
-theorem isFinite_npow_three {x : R} (h : ROps.IsFinite (x ^ 3)) : ROps.IsFinite (x ^ 2) := by
+/-- A finite cube has a finite square (its first product) and a finite base. -/
+theorem isFinite_npow_three {x : R} (h : ROps.IsFinite (x ^ 3)) : ROps.IsFinite (x ^ 2) ∧ ROps.IsFinite x := by
   rw [npow_three, ← npow_two] at h
-  exact (isFinite_mul h).1
+  exact isFinite_mul h
 
 /-- **Error of the square**: one rounding, `|fl(x ^ 2) - x ^ 2| ≤ u x ^ 2 + η`. -/
 theorem npow_two_error_le {x : R} (h : ROps.IsFinite (x ^ 2)) :
@@ -107,7 +109,7 @@ theorem npow_three_error_le {x : R} (h : ROps.IsFinite (x ^ 3)) (hu2 : Rounding.
     |toReal (x ^ 3) - toReal x ^ 3| ≤ Rounding.gamma u 2 * |toReal x| ^ 3 + ((1 + u) * |toReal x| + 1) * η := by
   intro u η
   have hu : 0 ≤ u := unitRoundoff_nonneg
-  have h2 := npow_two_error_le (isFinite_npow_three h)
+  have h2 := npow_two_error_le (isFinite_npow_three h).1
   rw [npow_three, ← npow_two] at h ⊢
   have h3 := mul_error_le h
   have hγ := Rounding.one_add_pow_sub_one_le_gamma hu hu2

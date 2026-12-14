@@ -47,11 +47,9 @@ by at most `u|ac| + (2u + u²)|bd| + (2 + u) η`. The norm-form constants of the
 named here: a complex product errs by at most `cmulRelErr R * ‖z̃‖ ‖w̃‖ + cmulAbsErr R`, and a loop of
 `N` complex products by the underflow term `cdotAbsErr R N`.
 
-Both classes state the small powers, `npow_two : x ^ 2 = x * x` and `npow_three : x ^ 3 = x * x * x`: equalities of
-the computed values, in this order of the multiplications, not up to rounding. So a generic statement writes `x ^ 2`,
-and its proof rewrites with `npow_two` and uses the law of the multiplication. There is no law for `n ≥ 4`, where the
-floats call the C library's `pow`. The bounds are `npow_two_error_le`, `npow_three_error_le` in
-`NumLean/Rounding/ScalarLemmas.lean`.
+Both classes state the small powers `npow_two`, `npow_three`: equalities of the computed values, not up to rounding.
+The bounds that follow are in `NumLean/Rounding/ScalarLemmas.lean`; what is not covered is in
+`docs/design/finite-precision.md`, "Not covered".
 
 `AddZeroExact R`: a finite sum with an operand of value `0` has the value of the other operand.
 It is not a law of `LawfulRoundingROps` (which has it for the literal `0` on the left only); it
