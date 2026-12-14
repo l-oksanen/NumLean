@@ -139,12 +139,15 @@ def precOf : HostPrec → Prec
   | .f32 => .f32
   | .f64 => .f64
 
-/-- The run-time body of `theTarget`. -/
-unsafe def theTargetImpl : Unit → String := fun _ => unsafeBaseIO cpuTarget
+/-- The run-time body of `theTargets`. -/
+unsafe def theTargetsImpl : Unit → List String := fun _ => unsafeBaseIO cpuTargets
 
-/-- The target of the CPU of this process (`cpuTarget`): a name that only chooses the build of a body (the wide one
-or the portable one), whose values are the same bits either way. -/
-@[implemented_by theTargetImpl] opaque theTarget : Unit → String
+/-- The targets that the CPU of this process runs, the widest first (`cpuTargets`): names that only choose the build of a
+body, whose values are the same bits for every target. -/
+@[implemented_by theTargetsImpl] opaque theTargets : Unit → List String
+
+/-- The widest target of the CPU of this process: the one that the JIT compiles for. -/
+def theTarget (u : Unit) : String := (theTargets u).headD ""
 
 /-- The word kept in the slot of the mark of a precision of a cell (`precSlot p + 4`) whose resolution found no code:
 the cell is not resolved again (a failing compiler is not run at every launch). A slot of its own, apart from the code:
@@ -159,25 +162,29 @@ def noBody : USize := 1
 `Kernel.memoNameOf`. -/
 @[inline] unsafe def givenName (k : Kernel) (name : String) : String := if name.isEmpty then k.memoNameOf else name
 
-/-- **The entry of the kernel `k` at the precision `p`**: the one in the table of the process under the text for the
-target of the CPU, else under the text for the default target, else that of the JIT (compiled, or loaded from the
-disk). `0` when there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of
-a user. -/
-unsafe def findEntry (k : Kernel) (name : String) (p : Prec) : BaseIO USize := do
-  let t := theTarget ()
-  -- the pieces are the same for the two targets
+/-- **The entry that the table of the process holds for a kernel** under its text for the first of the targets `ts` that has
+one, `0` when none has; `body`, `entry` the pieces of the text with their holes bound. -/
+def findAt (body entry : String) : (ts : List String) → BaseIO USize
+  | [] => return 0
+  | t :: ts => do
+    let txt := textOfBound body entry t
+    let e ← find (tableKey (hashText txt) t) txt
+    if e != 0 then return e else findAt body entry ts
+
+/-- **The entry of the kernel `k` at the precision `p`**, `ts` the targets of the CPU, the widest first (`theTargets`): the
+one in the table of the process for the widest target that has one, so that code which a module registered for any of them is
+used before the compiler is asked; else that of the JIT for the first target (compiled, or loaded from the disk). `0` when
+there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user. -/
+unsafe def findEntry (k : Kernel) (name : String) (p : Prec) (ts : List String) : BaseIO USize := do
+  -- the pieces are the same for all targets
   let body := bindHoles (bodyText k p .i64)
   let entry := bindHoles (entryPiece k (Plan.of k) p bodyName)
-  let txt := textOfBound body entry t
-  let e ← find (tableKey (hashText txt) t) txt
+  let e ← findAt body entry ts
   if e != 0 then return e
-  unless t.isEmpty do
-    let txt := textOfBound body entry ""
-    let e ← find (tableKey (hashText txt) "") txt
-    if e != 0 then return e
   -- a primitive of a user (not of the library) has no C: the interpreter runs the kernel
   if (body.splitOn "numlean_not_a_library_primitive").length > 1 then return 0
-  match ← (resolve name p t txt).toBaseIO with
+  let t := ts.headD ""
+  match ← (resolve name p t (textOfBound body entry t)).toBaseIO with
   | .ok e => return e
   | .error _ => return 0
 
@@ -187,7 +194,7 @@ the kernel) and its body. That there is none is kept too (`noBody` in the slot o
 @[noinline] unsafe def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
   let given := givenName c.kern c.name
   let name := if given.isEmpty then "(a kernel without a name)" else given
-  let e ← findEntry c.kern name p
+  let e ← findEntry c.kern name p (theTargets ())
   if e != 0 then
     -- the entry last: who sees it sees the body
     c.cell.set (precSlot p + 2) (bodyOf e)

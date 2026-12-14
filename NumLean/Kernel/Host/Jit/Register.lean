@@ -17,8 +17,8 @@ kernel_precompile k₁ at Float64 (target "avx2,fma")          -- and for wider 
 
 compiles the text of a kernel (`Host.Jit.text k p t`) with the module, and puts the entry into the table of the JIT
 (`Host.Jit.add`) under that text when the module is initialised. A launch does not change: it looks the text of its
-kernel up in the table before the disk and the compiler (`Host.Jit.findEntry`), under the target of the CPU and then
-under the default one, also with `NUMLEAN_JIT=off`. So a program whose kernels are registered needs no compiler where it
+kernel up in the table before the disk and the compiler (`Host.Jit.findEntry`), under every target that the CPU runs, the
+widest first, also with `NUMLEAN_JIT=off`. The targets are those of `Host.Jit.targets`; any other is refused. So a program whose kernels are registered needs no compiler where it
 runs. `Host.Jit.registerEntry` is the same for a kernel term and one precision, for a command that finds the kernels of a
 declaration.
 
@@ -100,7 +100,9 @@ def addUnsafeFunction (name raw : Name) (type : Lean.Expr) (sym doc : String) : 
 added. -/
 def registerEntry (base : Name) (k : Lean.Expr) (p : PrecInfo) (t : String := "") : MetaM Bool := do
   if k.hasFVar || k.hasMVar then throwError "kernel_precompile: the kernel is not closed:{indentExpr k}"
-  let t := targetChars t
+  unless targets.contains t do
+    let known := ", ".intercalate ((targets.filter fun t => !t.isEmpty).map fun t => s!"`{t}`")
+    throwError "kernel_precompile: no launch looks for the target `{t}`; the targets are {known}, and the default one without `(target …)`"
   let bodyN := base ++ `body
   let entryN := base ++ `entry
   let bodySym := "numlean_jb_" ++ bodyN.mangle ""

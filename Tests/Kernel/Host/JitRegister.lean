@@ -80,6 +80,12 @@ def caseRegistered : IO Unit := do
   else throw <| IO.userError "jit register: the precondition does not hold"
   if Host.Jit.theTarget () != "" then
     same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
+  -- `wide` is registered for `avx2,fma` only: a CPU with a wider target finds it (the lookup alone, whatever this CPU has)
+  let piece (f : Kernel → String) : String := Host.Jit.bindHoles (f wide.toKernel)
+  let found (ts : List String) : IO Bool := return (← Host.Jit.findAt (piece (Host.bodyText · .f64 .i64))
+    (piece fun k => Host.Jit.entryPiece k (Host.Plan.of k) .f64 Host.Jit.bodyName) ts) != 0
+  unless (← found (Host.Jit.targetsOf fun _ => true)) && !(← found ["avx512f"]) && !(← found [""]) do
+    throw <| IO.userError "jit register: the code for `avx2,fma` is not the one found for a CPU with `avx512f`"
   -- the launches above are worth several threads, when the process may use them
   let w ← (Host.Par.workers : BaseIO UInt32)
   unless w0 == 0 && (w > 0) == ((Host.Par.cap ()) > 1) do

@@ -44,9 +44,19 @@ def scaleBy (p q : Nat) : ElemKernel .real where
   body := .ret (.rbin .mul (.litNat ((p + 1) * q)) (.load .here .gid))
 
 kernel_precompile stencil at Float64, Float32
-kernel_precompile wide at Float64 (target "avx512f")
 kernel_precompile wide at Float64 (target "avx2,fma")
 kernel_precompile MultiOut.pair, Floor.floorLoad 0 16 at Float64
+
+/--
+error: kernel_precompile: no launch looks for the target `fma,avx2`; the targets are `avx512f`, `avx2,fma`, and the default one without `(target …)`
+-/
+#guard_msgs in
+kernel_precompile bare at Float64 (target "fma,avx2")
+
+-- what a CPU looks up: every target that it runs, the widest first
+#guard Host.Jit.targetsOf (fun _ => true) == ["avx512f", "avx2,fma", ""]
+#guard Host.Jit.targetsOf (· == "avx2,fma") == ["avx2,fma", ""]
+#guard Host.Jit.targetsOf (fun _ => false) == [""]
 
 /-- info: kernel_precompile: `stencil` at NumLean.Float64 is registered already -/
 #guard_msgs in

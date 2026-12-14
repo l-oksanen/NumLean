@@ -40,9 +40,8 @@ The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolch
 `cc`; asked once per process. The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
 loaded at run time: a launch without a body runs as it does without the JIT), `warn` (the messages of the JIT on
 standard error: a line per kernel compiled or loaded, a compilation that failed, a cache refused or compiled again;
-in the default mode the JIT prints nothing, `note`). The target of the CPU (`cpuTarget`): `avx512f` when the CPU has it, else
-`avx2,fma` when it has both, else the default; asked once per process. `NUMLEAN_JIT_TARGET=default` forces the
-default target.
+in the default mode the JIT prints nothing, `note`). The targets of the CPU (`cpuTargets`): of `avx512f`, `avx2,fma` and the default
+one those that it runs; the JIT compiles for the widest. `NUMLEAN_JIT_TARGET=default` leaves the default one only.
 
 **What is trusted here** is part of the assumption of `Host.Jit.launchWith` (`Jit/Launch.lean`): clause (1)
 (the body found for a text is the body of that text) and clause (3) (the compiler). The `extern`s are
@@ -149,14 +148,19 @@ def flags : Array String :=
   #["-O3", "-DNDEBUG", "-mfma", "-ffp-contract=off", "-fPIC", "-shared", "-nostdlib", "-fvisibility=hidden",
     "-fno-stack-protector", "-fstack-clash-protection", "-ffunction-sections", "-fdata-sections", "-w"]
 
-/-- **The target of the CPU** for the texts of the JIT: `avx512f` when the CPU has it, else `avx2,fma`, else the
-default (`""`); `NUMLEAN_JIT_TARGET=default` forces the default. The choice of `@[kernel_extern (wide := …)]` made at
-run time: every target has the bits of the default one (`Host.Jit.text`). -/
-def cpuTarget : BaseIO String := do
-  if (← IO.getEnv "NUMLEAN_JIT_TARGET") == some "default" then return ""
-  if cpuSupports "avx512f" then return "avx512f"
-  if cpuSupports "avx2,fma" then return "avx2,fma"
-  return ""
+/-- **The targets of the texts of the JIT**, the widest first, the default one (`""`) last: the only ones that a launch looks
+up (`Host.Jit.findEntry`), and so the only ones that a module may compile a kernel for (`Host.Jit.registerEntry`). A CPU
+that has a target of the list has those after it. Every target has the bits of the default one (`Host.Jit.text`). -/
+def targets : List String := ["avx512f", "avx2,fma", ""]
+
+/-- The targets that a CPU runs, the widest first; `supports` says whether it has every feature of a target. -/
+def targetsOf (supports : String → Bool) : List String := targets.filter fun t => t.isEmpty || supports t
+
+/-- **The targets of the CPU** of this process, the widest first (never empty); `NUMLEAN_JIT_TARGET=default` leaves the
+default one only. The choice of `@[kernel_extern (wide := …)]` made at run time. -/
+def cpuTargets : BaseIO (List String) := do
+  if (← IO.getEnv "NUMLEAN_JIT_TARGET") == some "default" then return [""]
+  return targetsOf (cpuSupports ·)
 
 /-- The compiler: `NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`; and what identifies it in the key
 of the disk (its path, size and time of modification), separated by a line break. -/

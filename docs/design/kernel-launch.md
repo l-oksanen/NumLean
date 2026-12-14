@@ -19,8 +19,7 @@ after it are the prototype and its measurements; its code is in the history (`Be
   `NUMLEAN_JIT=off`. The kernels are named by hand; collecting them from a declaration is `jit-precompile`.
 * **`Kernel.memo fam a`** (`Run/Memo.lean`): the kernel `fam a`, made once per value of `a`, for a kernel with static arguments.
   It is reducible to `fam a`. The memo compares the whole of `fam` and `a`, so a family that captures a large object (a kernel)
-  pays a walk over it at every launch; give what the kernel depends on as `a`. Two keys never evict each other because their
-  hashes meet; a table holds 16384 entries, then the oldest goes.
+  pays a walk over it at every launch; give what the kernel depends on as `a`. Keys that share a bucket of the memo all stay; a table holds 16384 entries, then the oldest goes.
 * **A launch that stops** says why and which kernel: the family and its argument for `Kernel.memo`, the end of its C otherwise.
 
 Measured with `hostKernelLaunchBench` on one performance core of an i7-1280P, the bits equal in every row. Load 2–4 of 20.
@@ -256,7 +255,8 @@ tuples, `List Nat`).
 * **Equal texts.** An environment extension holds the texts that a module registered; a kernel whose text an import
   registered is not compiled again. Two unrelated modules may both compile it: their names differ, and the first one
   registered serves the launches.
-* **Targets.** A launch looks for the text of the CPU's target, then for the default target, then asks the JIT.
+* **Targets.** A launch looks for the text of every target that the CPU runs, the widest first (`Host.Jit.targets`:
+  `avx512f`, `avx2,fma`, the default one), then asks the JIT. `kernel_precompile` refuses a target outside that list.
 
 ### 4. The attribute
 
