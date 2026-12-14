@@ -371,13 +371,21 @@ def caseExterns : IO Unit := do
   let cc ← Host.Jit.findCompiler
   Host.Jit.ccSet "cc-b"
   unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
-  -- a cell: set, then peek, the six slots (the entries, the bodies, the marks); a slot past them is `0`
+  -- a cell: set, then peek, the ten slots (the entries, the bodies, the marks, the facts); a slot past them is `0`
   let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
   unsafe cell.set 2 7
-  unsafe cell.set 5 9
-  unsafe cell.set 6 11
-  unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 5) == 9 && (unsafe cell.peek 6) == 0 do
+  unsafe cell.set 9 9
+  unsafe cell.set 10 11
+  unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 9) == 9 && (unsafe cell.peek 10) == 0 do
     throw <| IO.userError "jit externs: Cell.set, Cell.peek"
+  -- the number of groups below which a launch does not ask for its team: there the team is one thread, and it is the
+  -- least such number when the process has several
+  for p in [HostPrec.f32, HostPrec.f64] do
+    for ops in [0, 1, 2, 3, 5, 7, 40, 1000, 10 ^ 9] do
+      let f := (Host.Jit.teamFloor p ops).toNat
+      unless f == USize.size - 1 || (Host.Jit.launchTeam p ops (f - 1) == 1 &&
+          ((Host.Par.cap ()) ≤ 1 || Host.Jit.launchTeam p ops f != 1)) do
+        throw <| IO.userError s!"jit externs: teamFloor of {ops} operations is {f}"
   -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)
   let a : Nat := unsafe memoForImpl key 5 fun _ => 1

@@ -37,13 +37,14 @@ target numleanPar pkg : System.FilePath := do
 /-- **The host JIT** (`c/numlean_jit.c`, `NumLean/Kernel/Host/Jit.lean`): the table of the process from keys to the
 compiled code of kernels, the loading of code compiled at run time (`dlopen`, after comparing the C text on disk with
 the text of the kernel), the locks of a key and of a file of the disk cache, the memo of kernels made at run time.
-Built like `numleanPar`. -/
+Built like `numleanPar`, without the assertions of `lean.h` (`-DNDEBUG`, as Lake compiles the C of the library): every launch
+goes through it. -/
 target numleanJit pkg : System.FilePath := do
   let src ← inputTextFile (pkg.dir / "c" / "numlean_jit.c")
   let header := TextFilePath.mk (pkg.dir / "c" / "numlean_par.h")
   let withHeader := do return (← getLeanTrace).mix (← computeTrace header)
   buildO (pkg.buildDir / "c" / "numlean_jit.o") src #["-I", (← getLeanIncludeDir).toString]
-    #["-std=gnu11", "-fPIC", "-O2", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
+    #["-std=gnu11", "-fPIC", "-O2", "-DNDEBUG", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
 
 -- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
 -- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The

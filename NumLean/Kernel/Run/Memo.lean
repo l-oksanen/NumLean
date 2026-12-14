@@ -40,14 +40,14 @@ namespace NumLean.KernelLang
 
 universe u v
 
-/-- **What is computed once per object**: `make ()`, computed once per object `key` and tag, while the entry stays in
+/-- **What is computed once per object**: `make key`, computed once per object `key` and tag, while the entry stays in
 a table of the runtime (`numlean_jit_memo`, `c/numlean_jit.c`, the memo of NumLeanOpenCL: by the address of the
 object, or else by its structure, a hash and a comparison of the object graphs). `unsafe`: the value kept is
 returned at the type of the caller, so two callers with one key and tag and two types would confuse them. Every tag has
 one caller and one type (module documentation). -/
-@[extern "numlean_jit_memo"] unsafe def memoForImpl {α : Type u} {β : Type v} (_key : @& α) (_tag : UInt64)
-    (make : Unit → β) : β :=
-  make ()
+@[extern "numlean_jit_memo"] unsafe def memoForImpl {α : Type u} {β : Type v} (key : @& α) (_tag : UInt64)
+    (make : α → β) : β :=
+  make key
 
 /-- The kernel object `k`, with `name` kept as the value of `memoForImpl k 2` from now on, while the entry stays. `unsafe`
 as `memoForImpl`. -/
@@ -85,7 +85,7 @@ elab "kernel_memo_name" : tactic => do
 /-- The run-time body of `Kernel.memoNamed`: the kernel kept in the memo of the runtime under the key `(fam, a)` and the tag `1`,
 and its name noted under the kernel object. -/
 @[inline] unsafe def Kernel.memoImpl {α : Type u} (fam : α → Kernel) (a : α) (name : Kernel.MemoName fam) : Kernel :=
-  memoForImpl (fam, a) 1 fun _ => memoName (fam a) (name a)
+  memoForImpl (fam, a) 1 fun x => memoName (x.1 x.2) (name x.2)
 
 /-- `Kernel.memo` with the name of the kernels given. Logically `fam a`. Trusted: the memo compares `fam` by its code and
 the values it captures and `a` by its structure, so the kernel it returns was made by an equal function from an equal

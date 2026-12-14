@@ -22,9 +22,9 @@ is computed from the kernel or proved to be: the cell is `Cell.new name k` (`Pre
 kernel of `k` cannot hold the cell of another kernel. `Prepared.ofKernelMemo k` is the prepared kernel of the kernel
 object `k`, made once per object (by the memo of the runtime, `memoForImpl`).
 
-**Where an entry comes from** (`Prepared.resolveCell`): the table of the process under the text for the target of the
-CPU, then under the text for the default target (a kernel that a module registered, `Host/Jit/Register.lean`: found
-before the disk and the compiler, also with `NUMLEAN_JIT=off`), then the JIT (`Host.Jit.resolve`).
+**Where an entry comes from** (`Prepared.resolveCell`): the table of the process under the text for each target that the
+CPU runs (`cpuTargets`), the best first (a kernel that a module registered, `Host/Jit/Register.lean`: found before the
+disk and the compiler, also with `NUMLEAN_JIT=off`), then the JIT (`Host.Jit.resolve`).
 
 **The scalar.** A launch takes the certificate of its host scalar, `hs : HostScalar R Rs` (`Storage/HostScalar.lean`):
 its precision chooses the text, and the entry reads the storages `Rs` and the values `R` as the certificate says. Safe
@@ -53,7 +53,7 @@ opaque CellPointed : NonemptyType
 
 /-- **A cell**: the code of a kernel by precision, `0` until resolved (an external object of `c/numlean_jit.c`):
 slots `0`, `1` the entries of `f32`, `f64`; `2`, `3` their bodies; `4`, `5` the mark `noBody` of a precision whose
-resolution found no code. A prepared kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
+resolution found no code; `6` to `9` what a launch reads of the facts of the kernel (`Prepared.flags`). A prepared kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
 def Cell : Type := CellPointed.type
 
 instance : Nonempty Cell := CellPointed.property
@@ -122,9 +122,10 @@ structure Prepared (k : Kernel) where
   cell_eq := rfl
 
 /-- The run-time body of `Host.Jit.Prepared.ofKernelMemo`: `Prepared.ofKernel` kept in the memo of the runtime under
-the object `k` and the tag `0` (no other caller of `memoForImpl`). -/
+the object `k` and the tag `0` (no other caller of `memoForImpl`). The maker captures nothing, so a launch allocates no
+closure. -/
 @[inline] unsafe def Prepared.ofKernelMemoImpl (k : Kernel) : Prepared k :=
-  memoForImpl k 0 fun _ => Prepared.ofKernel k ""
+  memoForImpl k 0 fun k' => unsafeCast (Prepared.ofKernel k' "")
 
 /-- **The prepared kernel of the kernel object `k`**: logically `Prepared.ofKernel k`; at run time made once per
 object (`ofKernelMemoImpl`): the facts and the cell are made at the first launch of the object, or of an object
@@ -256,6 +257,70 @@ opaque kernelServed {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr 
 /-- The cell of a prepared kernel, as the typed launch passes it to its C (`Host.Jit.trampText`, borrowed). -/
 @[inline] def Prepared.cellOf {k : Kernel} (c : Prepared k) : Cell := c.cell
 
+/-! ### The team -/
+
+/-- The operations that `Kernel.opCount` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
+launches is measured: two loads, two operations, a store. -/
+def axpyOps : Nat := 5
+
+/-- **The team word of a launch** of `groups` groups of `ops` operations: that of an element-wise launch with as many
+operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process, `NUMLEAN_THREADS`). The
+launch has the proof that its groups are independent, so every team gives the same result; this decides the speed
+only. A loop whose length is known at the launch only counts once in `ops`, so a kernel with long rows and few groups
+runs on fewer threads than it could use. -/
+def launchTeam (p : HostPrec) (ops groups : Nat) : Nat :=
+  let work := groups * ops / axpyOps
+  match p with
+  | .f32 => elemTeam32 work
+  | .f64 => elemTeam64 work
+
+/-- The least number of groups for which `launchTeam` may be more than `1`: that with twice the work of a thread
+(`Host.teamPer`); the greatest word when there is none. -/
+def teamFloor (p : HostPrec) (ops : Nat) : USize :=
+  let per := match p with
+    | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory.floor
+    | .f64 => (Tuning.current.f64.schedOf .axpy .fast).memory.floor
+  let g := (2 * per * axpyOps + ops - 1) / ops
+  if per == 0 || ops == 0 || USize.size ≤ g then (0 : USize) - 1 else g.toUSize
+
+/-! ### The facts of a kernel, as words
+
+A launch reads them from the cell. The prepared kernel is shared between the threads, so each object that a launch takes out
+of it costs two atomic operations (about 10 ns); a word of the cell costs a load. -/
+
+/-- The flags of a kernel (`Prepared.flags`): the kernel calls a primitive with a precondition. -/
+def flagPre : USize := 1
+
+/-- The flags of a kernel: a parameter is a small array. -/
+def flagSmall : USize := 2
+
+/-- The flags of a kernel: they are set. -/
+def flagSet : USize := 4
+
+/-- Put the facts of the kernel of `c` into its cell: the words of a context (slot `6`), `teamFloor` by precision (`8`, `9`)
+and the flags (`7`, the last, so that who sees them sees the others). `unsafe` as `Cell.set`. -/
+@[noinline] unsafe def Prepared.setFacts {k : Kernel} (c : Prepared k) : BaseIO USize := do
+  let f := c.facts.get
+  c.cell.set 6 f.words
+  c.cell.set 8 (teamFloor .f32 f.ops)
+  c.cell.set 9 (teamFloor .f64 f.ops)
+  let fl := flagSet ||| (if f.pre then flagPre else 0) ||| (if f.small.isEmpty then 0 else flagSmall)
+  c.cell.set 7 fl
+  return fl
+
+/-- **The flags of a prepared kernel**, from its cell; computed at the first call, with the other facts. -/
+@[inline] unsafe def Prepared.flags {k : Kernel} (c : Prepared k) : USize :=
+  let fl := c.cell.peek 7
+  if fl != 0 then fl else unsafeBaseIO c.setFacts
+
+/-- `launchTeam` of a prepared kernel, for a launch of `teamFloor` groups or more. -/
+@[noinline] def Prepared.teamAbove {k : Kernel} (c : Prepared k) (p : HostPrec) (groups : USize) : USize :=
+  (launchTeam p c.facts.get.ops groups.toNat).toUSize
+
+/-- `launchTeam` of a prepared kernel: the calling thread alone, without any object, below `teamFloor` groups. -/
+@[inline] unsafe def Prepared.team {k : Kernel} (c : Prepared k) (p : HostPrec) (groups : USize) : USize :=
+  if groups < c.cell.peek (precSlot (precOf p) + 8) then 1 else c.teamAbove p groups
+
 /-! ### The calls of an entry (`c/numlean_jit.c`) -/
 
 /-- **The context of a launch**, `words` words: the entry `entry` reads the parameters, the inputs, the grid and the
@@ -347,48 +412,44 @@ kernel object that nothing names, the end of its C, where the formula and the st
 /-- **The launch that does not run compiled code**, from the contents `outs` of the outputs: the interpreter, which
 stops the program above `semanticsSmall` work items (`runSemanticsLarge`), naming the kernel and the reason. -/
 @[noinline, nospecialize] unsafe def Prepared.refused {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
-    (params : Env R c.kern.sig.params) (ins : Ins R c.kern.sig.bufs) (gdims : List Nat) {ms : List Nat}
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat}
     (outs : Outs R ms) (proved : Bool) : Outs R ms :=
+  let params : Env R c.kern.sig.params := unsafeCast params
+  let ins : Ins R c.kern.sig.bufs := unsafeCast ins
   runSemanticsLarge (axesSize gdims * c.kern.groupSize) (fun _ => s!"the kernel {describe c.kern c.name} (host)")
     (fun _ => whyRefused c.kern (c.entry (precOf hs.prec) != 0) params ins gdims ms proved)
     fun _ => c.kern.evalAll params ins gdims outs
 
-/-- The operations that `Kernel.opCount` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
-launches is measured: two loads, two operations, a store. -/
-def axpyOps : Nat := 5
+/-- `Prepared.begin_`, with the words of the small arrays. It borrows everything and has no instance arguments. -/
+@[noinline, nospecialize] unsafe def Prepared.beginWith {k : Kernel} {α β γ : Type} (c : @& Prepared k) (p : Prec)
+    (proved : Bool) (params : @& α) (ins : @& β) (gdims : @& List Nat) (outs : @& γ) (small : @& ByteArray) : ByteArray :=
+  if c.flags &&& flagPre != 0 && !proved then noCtx else
+  let e := c.entry p
+  if e == 0 then noCtx else prepare e (c.cell.peek 6) params ins gdims outs small
 
-/-- **The team word of a launch** of `groups` groups of `ops` operations: that of an element-wise launch with as many
-operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process, `NUMLEAN_THREADS`). The
-launch has the proof that its groups are independent, so every team gives the same result; this decides the speed
-only. A loop whose length is known at the launch only counts once in `ops`, so a kernel with long rows and few groups
-runs on fewer threads than it could use. -/
-@[inline] def launchTeam (p : HostPrec) (ops groups : Nat) : Nat :=
-  let work := groups * ops / axpyOps
-  match p with
-  | .f32 => elemTeam32 work
-  | .f64 => elemTeam64 work
+/-- The words of the small arrays among the parameters of a launch. Not specialized: `hostBits` reads a value of `R` as an
+object. -/
+@[noinline, nospecialize] unsafe def Prepared.smallOf {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
+    (params : Env R c.kern.sig.params) : ByteArray :=
+  smallWords (hostBits hs) c.kern.sig.params c.facts.get.small params
 
 /-- **The test of a launch**: the context that the entry filled, or `noCtx`. -/
-@[noinline, nospecialize] unsafe def Prepared.begin_ {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
-    (params : @& Env R c.kern.sig.params) (ins : @& Ins R c.kern.sig.bufs) (gdims : @& List Nat) {γ : Type}
-    (outs : @& γ) (proved : Bool) : ByteArray :=
-  let f := c.facts.get
-  if f.pre && !proved then noCtx else
-  let e := c.entry (precOf hs.prec)
-  if e == 0 then noCtx else
-  prepare e f.words params ins gdims outs
-    (if f.small.isEmpty then ByteArray.empty else smallWords (hostBits hs) c.kern.sig.params f.small params)
+@[inline] unsafe def Prepared.begin_ {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
+    (params : Env R c.kern.sig.params) (ins : Ins R c.kern.sig.bufs) (gdims : List Nat) {γ : Type}
+    (outs : γ) (proved : Bool) : ByteArray :=
+  c.beginWith (precOf hs.prec) proved params ins gdims outs
+    (if c.flags &&& flagSmall == 0 then ByteArray.empty else c.smallOf hs params)
 
 /-- **A launch through the entry of the kernel** from the contents `outs` of the outputs (`finish`), `refused` when it
 has none or the test refuses the launch. `unsafe`: nothing here asks for what the code relies on (`launchWith`).
-Every use of the kernel is of the one kept in `c`, so that a caller that computes `k` at each launch does not. -/
+Every use of the kernel is of the one kept in `c`, so that a caller that computes `k` at each launch does not; and
+nothing is taken out of `c`, which is shared between the threads, on the path of the compiled code. -/
 @[inline] unsafe def Prepared.launchOuts {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms)
     (shared : List Nat) (proved : Bool) : Outs R ms :=
-  let c' : Prepared c.kern := unsafeCast c
-  let ctx := c'.begin_ hs (unsafeCast params) (unsafeCast ins) gdims outs proved
-  if ctxWord ctx 1 == 0 then c'.refused hs (unsafeCast params) (unsafeCast ins) gdims outs proved
-  else finish ctx ins outs shared (launchTeam hs.prec c'.facts.get.ops (ctxWord ctx 0).toNat).toUSize
+  let ctx := c.begin_ hs (unsafeCast params) (unsafeCast ins) gdims outs proved
+  if ctxWord ctx 1 == 0 then c.refused hs params ins gdims outs proved
+  else finish ctx ins outs shared (c.team hs.prec (ctxWord ctx 0))
 
 /-- Per declared output, the number of the input whose storage it is plus one, or `0` (`finish`). -/
 def aliases {Γ : List Ty} : List (OutDecl Γ) → List Nat

@@ -56,7 +56,8 @@ of what is trusted shows as a change of that file.
   (`Tests/Kernel/Host/JitLayout.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
   `Host.Jit.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
   module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text. A prepared kernel holds the cell of its own kernel
-  (`Prepared.cell_eq`); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
+  (`Prepared.cell_eq`) and the facts of that kernel which a launch reads (`Prepared.setFacts`: whether it calls a primitive with a
+  precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of

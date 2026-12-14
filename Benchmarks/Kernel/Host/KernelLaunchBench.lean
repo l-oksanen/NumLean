@@ -52,6 +52,12 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 @[noinline] def bzHost {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
   bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
 
+/-- `bzHost` by `Kernel.runNewCovered` with the list of the axes given: without the axes of the index type as a list. -/
+@[noinline] def bzHostAxes {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  (bz.ofFnK_1.toKernel.runNewCovered (bzParams nx ny ax ay) (bzIns Ex Ey Bz) [nx, ny] _
+    (ElemKernel.Lemmas.independent_toKernel bz.ofFnK_1 _ _ _ _)
+    (ElemKernel.Lemmas.covers_toKernel bz.ofFnK_1 _ _ _)).reindex (J := Fin nx × Fin ny) (by simp [axesSize, Ty.outWidth])
+
 /-! ### `upd` -/
 
 @[noinline] def updOperands {n : Nat} (a : Float) (o s : Int) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
@@ -155,6 +161,7 @@ def bzRows (reps nx ny : Nat) : IO Unit := do
   go "typed" bzC
   go "typed generic" bzTyped
   go "host" bzHost
+  go "host, axes given" bzHostAxes
   if nx * ny ≤ 1000 then
     let params := bzParams nx ny 0.1 0.2
     let ins := bzIns ex ey bz0

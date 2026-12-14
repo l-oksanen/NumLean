@@ -97,13 +97,18 @@ NumLean/Kernel/Host/Jit/Annotation.lean castTo unsafeCast=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.new extern=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.peek extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.set extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.beginWith unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.begin_ unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.entry unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOuts unsafe=1 unsafeCast=5
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.flags unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOuts unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemo implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemoImpl unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.refused unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemoImpl unsafe=1 unsafeCast=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.refused unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.resolveCell unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.setFacts unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.smallOf unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.team unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean bodyOf extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean ctxWord extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean describe unsafe=1

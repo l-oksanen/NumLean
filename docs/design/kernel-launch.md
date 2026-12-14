@@ -19,29 +19,59 @@ after it are the prototype and its measurements; its code is in the history (`Be
   `NUMLEAN_JIT=off`. The kernels are named by hand; collecting them from a declaration is `jit-precompile`.
 * **`Kernel.memo fam a`** (`Run/Memo.lean`): the kernel `fam a`, made once per value of `a`, for a kernel with static arguments.
   It is reducible to `fam a`. The memo compares the whole of `fam` and `a`, so a family that captures a large object (a kernel)
-  pays a walk over it at every launch; give what the kernel depends on as `a`. Keys that share a bucket of the memo all stay; a table holds 16384 entries, then the oldest goes.
+  pays a walk over it at every launch; give what the kernel depends on as `a`. Keys that share a bucket of the memo all
+  stay; a table holds 16384 entries, then the oldest goes. Only compiled code has the memo: under the interpreter of Lean
+  `Kernel.memo fam a` is `fam a`, built at each launch.
 * **A launch that stops** says why and which kernel: the family and its argument for `Kernel.memo`, the end of its C otherwise.
 
-Measured with `hostKernelLaunchBench` on one performance core of an i7-1280P, the bits equal in every row. Load 2–4 of 20.
+Measured with `hostKernelLaunchBench` on one performance core of an i7-1280P at load 1–2.5 of 20, the bits equal in every
+row. The prototype (its binary at e457cf4e) ran in turns with it, four runs of each; a cell is the range of the runs.
 
-| | extern | host launch | ratio | budget |
-|---|---|---|---|---|
-| `bz`, 1 | 558–568 ns | 486–494 ns | 0.86–0.88 | ≤ 1.3: met |
-| `upd`, 1 | 803–825 ns | 850–975 ns | 1.03–1.21 | met |
-| `value`, 1 | 1.12–1.23 µs | 294–318 ns | 0.24–0.28 | met |
-| `value` by `Kernel.memo`, 1 | | 462–472 ns | 0.38–0.42 | met |
-| `bz`, 1000 | 2.44 µs | 2.27 µs | 0.93 | |
-| `upd`, 1000 | 242 ns | 808 ns | 3.3 | fixed cost: the layouts of `Ops.update` and the launch |
-| `value`, 1000 | 29.1 µs | 24.8 µs | 0.85 | |
-| `bz`, 10⁶ | 2.10 ms | 2.21 ms | 1.05 | |
-| `upd`, 10⁶ | 582 µs | 638 µs | 1.10 | |
-| `value`, 10⁶ | 20.5 ms | 20.9 ms | 1.02 | |
+| | extern | prototype | host launch | ratio to the extern | budget |
+|---|---|---|---|---|---|
+| `bz`, 1 | 440–469 ns | 215–243 ns | 308–330 ns | 0.66–0.75 | ≤ 1.3: met |
+| `upd`, 1 | 633–680 ns | 549–628 ns | 571–623 ns | 0.84–0.98 | met |
+| `value`, 1 | 891–954 ns | 133–147 ns | 177–192 ns | 0.19–0.22 | met |
+| `value` by `Kernel.memo`, 1 | | | 277–304 ns | 0.29–0.34 | met |
+| `bz`, 1000 | 1.54–1.65 µs | 1.28–1.53 µs | 1.43–1.52 µs | 0.87–0.99 | |
+| `upd`, 1000 | 154–162 ns | 348–377 ns | 412–501 ns | 2.5–3.3 | fixed cost, see below |
+| `value`, 1000 | 15.4–16.3 µs | 12.3–13.4 µs | 13.0–13.9 µs | 0.80–0.90 | |
+| `bz`, 10⁶ | 1.19–1.24 ms | 1.14–1.23 ms (covered) | 1.20–1.30 ms | 0.97–1.09 | |
+| `upd`, 10⁶ | 416–443 µs | 401–437 µs | 412–442 µs | 0.93–1.06 | |
+| `value`, 10⁶ | 14.4–15.2 ms | 13.1–14.2 ms | 13.5–14.3 ms | 0.89–0.99 | |
 
-The rows at 1000 and 10⁶ are one run. A team (threads 1, 4, and the default, 6): `bz` at 10⁶ 1.73, 0.48, 0.33 ms; `value` at
+**What the launch costs over the prototype** at `n = 1`: 44 ns for `value`, 80–90 ns for `bz`, about 20 ns for `upd`. The first
+version of this stage cost 130, 170 and 100 ns more than the prototype: it took the kernel, its facts and the list of its
+small arrays out of the prepared kernel at each launch, and the memo keeps that object for all threads, so each reference
+is counted by two atomic operations; it made a closure for the memo; and the C of the JIT had the assertions of `lean.h`.
+Now the facts are words of the cell, and the launch borrows. What is left, by a sampling profile (self time,
+host launch − prototype, in ns, the sum scaled to the quickest run; `bz` is the covered launch with its axes given in both):
+
+| part | `value` | `bz` | why it is there |
+|---|---|---|---|
+| the launch in Lean, its own code | +15 | +24 | choices that the prototype did not make: the sizes of the outputs, covered or not, small arrays, the verdict, the team |
+| the reference to the prepared kernel | +13 | 0 | one atomic pair: the memo of the process may drop the kernel while the launch runs. In `bz` it is in the time of the other releases |
+| objects of the launch: the list of the sizes of the outputs, the tuple of the outputs | +17 | +3 | one launch for any number of outputs; the prototype had one output |
+| `finish`: each output made exclusive, the choice of one thread or a team; it frees the operands | +5 | +55 | outputs in place, teams. In `bz` about 47 of it is the release of the operands, see below |
+| words of the cell and of the context | +6 | +5 | entry, flags, least size of a team: loads behind a call |
+| the memo | +7 | 0 | the same lookup |
+| reading and testing the operands, the body | −18 | −8 | |
+
+The release of the operands of `bz` is work that the prototype does too (22 calls of `free` against 21, 22 allocations against 21),
+and it takes 35–50 ns longer here. Releasing them in Lean in place of C does not change the time, and with the operands built
+beforehand the launch of `bz` is only 25–35 ns over the prototype. Why the same calls are slower is not known.
+
+**`upd` at `n = 1000`** is 250–340 ns over the extern launch. The prototype, which has the same layouts of
+`Ops.update` to build and to test, is 190–220 ns over it: so most is the layouts and what any launch costs, and 60–120 ns is
+this launch against the prototype. The row at `n = 1` says little about a launch: `tensorAxpy`, the extern there,
+goes a direct way at `n = 1000` (35 ns over the launch on bare operands) and a slow one at `n = 1` (600 ns over it).
+
+A team (threads 1, 4, and the default, 6; measured on the first version, the load higher): `bz` at 10⁶ 1.73, 0.48, 0.33 ms; `value` at
 10⁶ 18.4, 5.2, 4.2 ms; `value` at 10⁴ 193, 68, 63 µs; `bz` at 10⁴ stays on one thread (15 µs).
 
-**First launch of a registered kernel** (budget 2 ms, five processes): `upd` 0.39–0.43 ms and `bz` 0.99–1.08 ms are within
-it, **`value` at 2.35–2.50 ms is not**. What is left is the bounds of the launch (`Kernel.boundsWhen`) and the printing of the C
+**First launch of a registered kernel** (budget 2 ms, five processes): `upd` 0.29–0.34 ms, `bz` 0.85–0.88 ms and `value`
+1.84–1.88 ms at load 1–2. In an earlier run with other programs, `value` took 2.35–2.50 ms, over the budget: it meets the
+budget on a quiet machine only. The time is the bounds of the launch (`Kernel.boundsWhen`) and the printing of the C
 (§ First launch). A structural key in place of the text would save the printing; it waits for a program where it matters.
 
 **Limit**: an integer that the kernel reads from a small-array parameter has no bound in the test of a launch, so such a

@@ -371,10 +371,11 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
 /* Cells: the code of a kernel, by precision                                                                    */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-#define JIT_CELL_SLOTS 6
+#define JIT_CELL_SLOTS 10
 
 typedef struct {
-  /* the entries (0, 1), their bodies (2, 3), the mark of a resolution that found no entry (4, 5), by precision */
+  /* the entries (0, 1), their bodies (2, 3), the mark of a resolution that found no entry (4, 5), by precision; the facts
+     of the kernel that a launch reads (6 to 9, `Host.Jit.Prepared.setFacts`) */
   _Atomic size_t body[JIT_CELL_SLOTS];
 } jit_cell;
 
@@ -721,7 +722,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_memo_name(lean_obj_arg k, b_lean_obj_arg na
     return k;
 }
 
-// `memoFor (key : @& α) (tag : UInt64) (make : Unit → β) : β`: `make ()`, computed once per (key, tag) while the
+// `memoFor (key : @& α) (tag : UInt64) (make : α → β) : β`: `make key`, computed once per (key, tag) while the
 // entry stays in a table: the key is found by its address, or else by its structure.
 LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean_obj_arg make) {
     if (lean_is_scalar(key)) return lean_apply_1(make, lean_box(0));
@@ -768,7 +769,8 @@ LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean
             return found;
         }
     }
-    lean_object* v = lean_apply_1(make, lean_box(0));
+    lean_inc(key);
+    lean_object* v = lean_apply_1(make, key);
     if (structural) memo_put(&g_jsmemo, key, tag, h, v);
     if (lasting || !structural) memo_put_addr(key, tag, v);
     return v;
