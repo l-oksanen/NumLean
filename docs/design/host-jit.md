@@ -46,7 +46,9 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
   (`Host.Jit.launchTeam`). See `kernel-launch.md`.
 * **An entry compiled with a module** (`kernel_precompile k at Float64`, `Host/Jit/Register.lean`) is found by the text
-  before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`.
+  before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`. Its body calls the elementary functions
+  through the pointers of the process, as a library of the JIT does (`Host.Jit.withProcessFns`): the C compiler computes
+  `__builtin_cosf(0.85f)` itself, and its bits are not those of `cosf`.
   A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
   of a user: the launch without the body, which is the reference semantics for a launch through `KernelOps` and
   the loop of `f` for the maps of the host scalars (§ Without the JIT). A map whose body exists but whose launch the

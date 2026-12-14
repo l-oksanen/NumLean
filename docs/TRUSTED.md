@@ -55,7 +55,8 @@ of what is trusted shows as a change of that file.
   NumLean prints for the entry of a kernel (`Host.Jit.entryPiece`): it reads Lean's objects by their layout
   (`Tests/Kernel/Host/JitLayout.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
   `Host.Jit.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
-  module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text. A prepared kernel holds the cell of its own kernel
+  module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text, with the elementary functions called through
+  the pointers of the process (`Host.Jit.withProcessFns`; the bits for constants: `JitRegister.lean`, `caseElementary`). A prepared kernel holds the cell of its own kernel
   (`Prepared.cell_eq`) and the facts of that kernel which a launch reads (`Prepared.setFacts`: whether it calls a primitive with a
   precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.

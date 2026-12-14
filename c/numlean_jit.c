@@ -71,6 +71,13 @@ static void* const g_fns[] = {
 };
 #define JIT_NFNS (sizeof g_fns / sizeof g_fns[0])
 
+/* The function `i` of `g_fns`, for the body of a kernel compiled with a module (`Host.Jit.withProcessFns`). Read as
+   `volatile`: no compiler, not even one that sees this file with the kernel, knows which function it is. */
+LEAN_EXPORT void* numlean_jit_fn(size_t i) {
+  if (i >= JIT_NFNS) __builtin_trap();
+  return *(void* const volatile*)&g_fns[i];
+}
+
 /* `Host.Jit.fnCount`: the number of entries the texts expect. */
 LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
   (void)unit;

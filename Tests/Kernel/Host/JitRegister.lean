@@ -23,6 +23,7 @@ public import Tests.Kernel.Host.JitRegister.Kernels
 * `default`: with `NUMLEAN_JIT_TARGET=default` the kernel registered for wider vectors only is not found;
 * `bare`, `pre`, `family`: the launch of a kernel that is not registered, and one without the proof of a precondition, stop
   above `semanticsSmall`; the message has the kernel (its C, or the family and the argument of `Kernel.memo`) and the reason;
+* `elementary`: elementary functions of constants have the bits of the C library, not those that the C compiler folds;
 * `memo`: launches through `Kernel.memo` build each kernel of the family once;
 * `casePlain`: **a file that imports the registered kernels, under `lean` without any native code** (`lake env lean`):
   the registrations are not run by the interpreter (it would end the process asking for the address of a C function);
@@ -94,6 +95,37 @@ def caseRegistered : IO Unit := do
   unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
   IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded; {w} workers"
 
+/-- The six values of `elementary`, computed by Lean at run time: `c` is `1`, and no compiler sees it. -/
+@[noinline] def elementaryWant {R Rs : Type} [RealModelOps R Rs] (c : R) : List R :=
+  [ROps.exp (c * 6.2), ROps.cos (c * 0.85), ROps.sin (c * 0.68), ROps.log (c * 1.7), ROps.tanh (c * 0.43),
+    ROps.cos (c * 2.3)]
+
+/-- **Elementary functions of constants**: the registered code, the code of the JIT and the interpreter compute the
+functions of the C library of the process, at both scalars. -/
+def caseElementary : IO Unit := do
+  let one : Float := (← IO.getEnv "NUMLEAN_TEST_JITREG_CHILD").elim 0 fun _ => 1
+  let n := 6
+  let x : Float^[n] := Tensor.ofFn fun _ => one
+  let y : Float32^[n] := Tensor.ofFn fun _ => one.toFloat32
+  let base ← counts
+  let (a, _) ← timed fun _ => elementaryG x
+  let (b, _) ← timed fun _ => elementaryG y
+  let (c, l) ← since base
+  unless c + l == 0 do throw <| IO.userError "jit elementary: the registered kernel was not found"
+  let (a', _) ← timed fun _ => elementaryJitG x
+  let (b', _) ← timed fun _ => elementaryJitG y
+  let (c, l) ← since base
+  unless c + l == 2 do throw <| IO.userError s!"jit elementary: compiled {c}, loaded {l}, expected 2 kernels"
+  let want := (elementaryWant one).map Float.toBits
+  let want32 := (elementaryWant one.toFloat32).map Float32.toBits
+  let show64 (z : Float^[n]) : List UInt64 := (List.finRange n).map fun i => z[i].toBits
+  let show32 (z : Float32^[n]) : List UInt32 := (List.finRange n).map fun i => z[i].toBits
+  for (what, got) in [("registered", show32 b), ("jit", show32 b')] do
+    unless got == want32 do throw <| IO.userError s!"jit elementary: {what} at Float32: {got}, expected {want32}"
+  for (what, got) in [("registered", show64 a), ("jit", show64 a')] do
+    unless got == want do throw <| IO.userError s!"jit elementary: {what} at Float64: {got}, expected {want}"
+  IO.println "jit elementary: functions of constants have the bits of the C library, registered and by the JIT"
+
 /-- **`Kernel.memo`**: a launch through it does not build the kernel again, whoever computes the argument. -/
 def caseMemo : IO Unit := do
   let built : IO Nat := return (← Host.Jit.count 3).toNat
@@ -115,6 +147,7 @@ def child (c : String) : IO Unit := do
   | "registered" => caseRegistered
   | "wide" => IO.println s!"ran {(wideG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | "memo" => caseMemo
+  | "elementary" => caseElementary
   | "family" => IO.println s!"ran {(scaleByG 2 5 (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | "bare" => IO.println s!"ran {(bareG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | "pre" => IO.println s!"ran {(floorG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
@@ -174,6 +207,7 @@ def run : IO Unit := do
     expectStops "family" (base / "family") off ["semanticsSmall", "scaleBy", "at (2, 5)`"]
     expectStops "pre" (base / "pre") off ["semanticsSmall", "precondition"]
     expectRuns "Kernel.memo" (base / "memo") #[("NUMLEAN_JIT", none)] "memo"
+    expectRuns "elementary functions of constants" (base / "elementary") #[("NUMLEAN_JIT", none)] "elementary"
     casePlain base
   finally
     IO.FS.removeDirAll base

@@ -20,6 +20,7 @@ The kernels of `Tests/Kernel/Host/JitRegister.lean`, and their launches by code 
 * `wide` for the targets `avx512f` and `avx2,fma` only: a CPU with neither has no code for it;
 * `MultiOut.pair`, two outputs;
 * `floorLoad 0 16`, whose primitive has a precondition;
+* `elementary`, elementary functions of constants, and `elementaryJit`, the same not registered;
 * `bare`, which is not registered.
 -/
 
@@ -38,6 +39,27 @@ def wide : ElemKernel .real := kernel% [x] => return x[gid] * x[gid] + 0.5
 /-- A kernel that no module registers. -/
 def bare : ElemKernel .real := kernel% [x] => return x[gid] - 0.25
 
+/-- Elementary functions of constants, the function chosen by the entry: at `Float32` the C compiler of Lean computes a
+built-in such as `__builtin_cosf(0.85f)` in double precision, which is not the value of `cosf`. -/
+def elementary : ElemKernel .real := kernel% [x] =>
+  let mut v := exp(6.2)
+  if gid % 6 == 1 then v := cos(0.85)
+  if gid % 6 == 2 then v := sin(0.68)
+  if gid % 6 == 3 then v := log(1.7)
+  if gid % 6 == 4 then v := tanh(0.43)
+  if gid % 6 == 5 then v := cos(2.3)
+  return x[gid] * v
+
+/-- The function that `elementary` computes; no module registers it, so its launch asks the JIT. -/
+def elementaryJit : ElemKernel .real := kernel% [x] =>
+  let mut v := exp(6.2)
+  if gid % 6 == 1 then v := cos(0.85)
+  if gid % 6 == 2 then v := sin(0.68)
+  if gid % 6 == 3 then v := log(1.7)
+  if gid % 6 == 4 then v := tanh(0.43)
+  if gid % 6 == 5 then v := cos(2.3)
+  return v * x[gid]
+
 /-- `c * x[i]` for `c` the number `(p + 1) q`: a family of kernels with two numbers known at run time. -/
 def scaleBy (p q : Nat) : ElemKernel .real where
   sig := { params := [], bufs := [.real] }
@@ -45,6 +67,7 @@ def scaleBy (p q : Nat) : ElemKernel .real where
 
 kernel_precompile stencil at Float64, Float32
 kernel_precompile wide at Float64 (target "avx2,fma")
+kernel_precompile elementary at Float32, Float64
 kernel_precompile MultiOut.pair, Floor.floorLoad 0 16 at Float64
 
 /--
@@ -80,6 +103,12 @@ variable {R Rs : Type} [RealModelOps R Rs]
 
 /-- The launch of `wide`. -/
 @[noinline] def wideG {n : Nat} (x : R^[n]) : R^[n] := wide.run () (AnyBuf.ofTensor x, ()) (Fin n)
+
+/-- The launch of `elementary`. -/
+@[noinline] def elementaryG {n : Nat} (x : R^[n]) : R^[n] := elementary.run () (AnyBuf.ofTensor x, ()) (Fin n)
+
+/-- The launch of `elementaryJit`. -/
+@[noinline] def elementaryJitG {n : Nat} (x : R^[n]) : R^[n] := elementaryJit.run () (AnyBuf.ofTensor x, ()) (Fin n)
 
 /-- The launch of `bare`. -/
 @[noinline] def bareG {n : Nat} (x : R^[n]) : R^[n] := bare.run () (AnyBuf.ofTensor x, ()) (Fin n)
