@@ -402,7 +402,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Scalar/Float32/Storage.lean`: `Float32` on host storage
   - `Scalar/Float64/`: `Float64`: The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact rounding functions…
     - `Scalar/Float64/Storage.lean`: `Float64` on host storage
-  - `Scalar/Internal/`: tier 3, 10 files
+  - `Scalar/Internal/`: tier 3, 11 files
     - `Scalar/Internal/AdaptiveFloat/`: tier 3, 5 files
     - `Scalar/Internal/DoubleDouble/`: tier 3, 2 files
   - `Scalar/Real/`: The scalars `ℝ` and `ℂ`

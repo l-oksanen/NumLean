@@ -564,7 +564,8 @@ def quietDynlibs (root : System.FilePath) : IO (Array System.FilePath) := do
       out := out ++ sos.qsort (·.toString < ·.toString)
   let lib := root / ".lake" / "build" / "lib"
   return out ++ #[lib / "libNumLean_NumLean_Storage_Internal_Native.so",
-    lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so", lib / "libNumLean_NumLeanTuning.so",
+    lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so",
+    lib / "libNumLean_NumLean_Scalar_Internal_ElementaryCalls.so", lib / "libNumLean_NumLeanTuning.so",
     lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
 
 /-- `lean` on the file `source` (`Quiet<tag>.lean` in `base`), as Lake elaborates a module of a package that imports

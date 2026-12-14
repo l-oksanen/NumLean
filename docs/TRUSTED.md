@@ -217,6 +217,10 @@ No single declaration states this, so it is written here.
   `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
 * The fast float literals and `Nat` conversions (`NumLean/Scalar/Internal/FastLiterals.lean`, `@[extern c inline]`,
   bit-identical to core): `Tests/Scalar/FastLiterals.lean`.
+* The elementary functions of `Float` and `Float32` in compiled code (`NumLean/Scalar/Internal/ElementaryCalls.lean`,
+  `@[extern c inline]`): each calls the function of the C library that core's `extern` names, with its arguments hidden
+  from the C compiler, so a constant has the value that the function has at run time: `Tests/Scalar/ElementaryCalls.lean`.
+  Code that does not import NumLean, and the constants that Lean's own libraries compiled, are not covered.
 * The `USize` loops of `AdaptiveFloat` (`grow`, `foldComps`, `NumLean/Scalar/AdaptiveFloat.lean`):
   `Tests/Scalar/AdaptiveFloat.lean`.
 

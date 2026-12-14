@@ -36,7 +36,7 @@ open NumLean NumLean.CodegenCheck
 /-- No call of `pow`, no test of the exponent, and exactly `muls` multiplications of the type's `mul`, in the
 family of `decl`. -/
 meta def assertProducts (decl : Lean.Name) (mul : String) (muls : Nat) : Lean.CoreM Unit := do
-  assertIRLacks decl ["Float.pow", "Float32.pow", "case", "Nat.decEq"] (family := true) (boxed := false)
+  assertIRLacks decl ["Float.pow", "Float32.pow", "ElementaryCalls.pow", "case", "Nat.decEq"] (family := true) (boxed := false)
   let k ← countIn decl s!"{mul} "
   unless k == muls do
     throwError "{decl}: expected {muls} × `{mul}`, got {k}:\n{← irOfFamily decl (boxed := false)}"
@@ -60,7 +60,7 @@ run_meta do
   -- the complex product: four real multiplications
   assertComplexProducts ``sqC64 "Float.mul" 4
   assertComplexProducts ``sqC32 "Float32.mul" 4
-  assertIRHas ``five64 ["Float.pow"]
+  assertIRHas ``five64 ["ElementaryCalls.pow64"]
   assertHotPath ``sq64
   assertHotPath ``sq32
 

@@ -74,6 +74,9 @@ lean_lib NumLean.Storage.Internal.Native where
 lean_lib NumLean.Scalar.Internal.FastLiterals where
   precompileModules := true
 
+lean_lib NumLean.Scalar.Internal.ElementaryCalls where
+  precompileModules := true
+
 /-! ## The tuning tables of the build
 
 The tuning table of the host (`NumLean/Kernel/TuningFiles.lean`, `NumLean/Kernel/Host/Tuning/Built.lean`) is fixed when
