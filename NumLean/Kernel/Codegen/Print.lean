@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Codegen.Dialect
-public import NumLean.Kernel.Codegen.Lower
+public import NumLean.Kernel.Codegen.Range
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float64
 

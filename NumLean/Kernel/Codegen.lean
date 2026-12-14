@@ -8,6 +8,7 @@ public import NumLean.Kernel.Codegen.C
 public import NumLean.Kernel.Codegen.Dialect
 public import NumLean.Kernel.Codegen.LibCall
 public import NumLean.Kernel.Codegen.Lower
+public import NumLean.Kernel.Codegen.Range
 public import NumLean.Kernel.Codegen.Print
 public import NumLean.Kernel.Codegen.Share
 public import NumLean.Kernel.Codegen.Sig
@@ -24,7 +25,7 @@ calls them.
 2. `Sig`: `Kernel.launchSig k` is the argument list of the generated code as data (`LaunchSig`): the buffers,
    their sizes, the extents, the parameters and the flag `all_in`, with their names and C types.
 3. `Lower`: the kernel as a C tree. `Kernel.lowerHost` is the sequential schedule of the host (loops over the
-   groups and over the work items of a group), `Kernel.lowerHostRange` the same for a range of groups, and
+   groups and over the work items of a group), `Kernel.lowerHostRange` (`Range`) the same for a range of groups, and
    `Kernel.lowerDevice` the code of one work item for a device (from `Kernel.lowerSpmd`; one or two kernels).
    Expressions and statements are lowered once for all of them (`Codegen.expr`, `Codegen.stmt`). `Share`: within
    one statement, `C.share` gives a subexpression that occurs more than once a temporary.

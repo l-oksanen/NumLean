@@ -96,6 +96,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Codegen/LibCall.lean`: Calls of the C library in the C tree
     - `Kernel/Codegen/Lower.lean`: The lowering of a kernel to the C tree
     - `Kernel/Codegen/Print.lean`: The printer: C tree to text, and the entry points of the code generator
+    - `Kernel/Codegen/Range.lean`: The C tree of a range of the groups of a launch on the host
     - `Kernel/Codegen/Share.lean`: Sharing of common subexpressions, on the tree
     - `Kernel/Codegen/Sig.lean`: The arguments of a launch
   - `Kernel/Complex/`: Complex: complex scalars as `real[2]` in kernels
