@@ -20,7 +20,7 @@ loop** (the code argument `MapCode₁.none`: the instance `TensorKernelOps (Buff
 * no `MapExpr` is evaluated anywhere in the family (the function and its `_spec`/`_redArg` copies): the loop
   runs `f`; the tree is a closed constant, made once, that only the branch of the JIT receives;
 * there is no closure application (`app`) and no partial application (`pap`), and no float is boxed
-  or unboxed: `f` is specialized into the loops, which call `Float.sin`/`Float.exp` directly;
+  or unboxed: `f` is specialized into the loops, which call `Float.sin`/`Float.exp` directly (by their twins, `ElementaryCalls.sin64`/`exp64`);
 * the layout test of `Buffer.tensorMap` (`layoutCount`, `layoutContiguous`, offset) is a few `USize`
   comparisons on the constant `Layout.id` once per call, outside the loops;
 * the whole-storage layout runs `Buffer.mapInPlace` (`mapUIdx.loop`, the exclusive input is updated
@@ -70,7 +70,7 @@ run_meta do
     -- once, which the branch of the JIT receives).
     assertIRLacks decl ["MapExpr.eval"] (family := true)
     -- The loops call the scalar `sin` and `exp` directly.
-    assertIRHas decl ["Float.sin", "Float.exp"] (family := true)
+    assertIRHas decl ["ElementaryCalls.sin64", "ElementaryCalls.exp64"] (family := true)
     -- Both paths of `Buffer.mapInPlace` are specialized loops: in place and fresh memory.
     assertIRHas decl ["Buffer.mapUIdx.loop", "Buffer.ofUFn.loop", "isExclusiveUnsafe"]
       (family := true)
@@ -84,7 +84,7 @@ run_meta do
   -- The reduction has nothing cold at all.
   assertHotPath ``mapSumExp
   assertIRLacks ``mapSumExp ["MapExpr.eval"] (family := true)
-  assertIRHas ``mapSumExp ["Float.exp", "Float.sub", "Float.add"] (family := true)
+  assertIRHas ``mapSumExp ["ElementaryCalls.exp64", "Float.sub", "Float.add"] (family := true)
 
 /-- The map as a user writes it: the code of `map_code`. Declared after the checks above: the compiler shares closed
 terms between the families of equal specialisations, and the family of a declaration is found by name. -/
@@ -93,7 +93,7 @@ terms between the families of equal specialisations, and the family of a declara
 
 run_meta do
   -- The user's map: the loop and the launch of the compiled member, and no evaluation of the tree.
-  assertIRHas ``mapUser ["Buffer.mapUIdx.loop", "Float.sin", "Compiled.runInPlace"] (family := true)
+  assertIRHas ``mapUser ["Buffer.mapUIdx.loop", "ElementaryCalls.sin64", "Compiled.runInPlace"] (family := true)
   assertIRLacks ``mapUser ["MapExpr.eval"] (family := true)
 
 /-! ### Below the floor: the loop, and nothing of the JIT

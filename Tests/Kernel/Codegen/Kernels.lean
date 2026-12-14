@@ -17,6 +17,10 @@ pins the text of some, `Tests/Kernel/Codegen/HostCheck.lean` compiles the host t
 interpreter.
 
 * `zooReal`: the real operations, comparisons, `select`, `if`, loads outside their buffers;
+* `expK`, `sinK`, `powK`, `cosLitK`: one elementary function in a loop that a compiler would give to a vector library,
+  a power with a constant exponent, a function of a constant (`Dialect.hostElementary`);
+* `elemVecK`: one elementary function of the four components of an entry, neighbouring calls that a compiler would
+  join into one call of a vector library, loop or not;
 * `zooInt`: the integer operations (a quotient and a remainder by a parameter that is `0` or `-1` in some
   launches, by literals, `min`/`max`), a loop, an integer as a real;
 * `zooVec`: small arrays: a parameter, a buffer and an output of vectors, a component set and read at a computed
@@ -49,6 +53,25 @@ def zooReal : ElemKernel .real := kernel% (a : real) (m : int) [x, y] =>
   if u < v && !(a == u) || v <= 0.0 then
     acc := -acc / 3.0
   return select(u != v, acc, real(gid) + 0.001)
+
+/-- The exponential of every entry. -/
+def expK : ElemKernel .real := kernel% [x] => return exp(x[gid])
+
+/-- The sine of every entry. -/
+def sinK : ElemKernel .real := kernel% [x] => return sin(x[gid])
+
+/-- The seventh power of every entry (`kernel%` has no notation for a power). -/
+def powK : ElemKernel .real where
+  sig := { params := [], bufs := [.real] }
+  body := .ret (.runa (.npow 7) (.load .here .gid))
+
+/-- The cosine of a constant, times every entry. -/
+def cosLitK : ElemKernel .real := kernel% [x] => return cos(0.85) * x[gid]
+
+/-- The function `op` of every component of the vectors `x[gid]`. -/
+def elemVecK (op : RUn) : ElemKernel (.vec 4) where
+  sig := { params := [], bufs := [.vec 4] }
+  body := .ret (.vuna op (.load .here .gid))
 
 /-- Integer operations; `d` is `0` or `-1` in some launches. -/
 def zooInt : ElemKernel .real := kernel% (m d : int) [x] =>

@@ -39,6 +39,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 #include <lean/lean.h>
 
 #include <dlfcn.h>
+#include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -88,7 +89,40 @@ LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
 /* Loading a library                                                                                            */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-/* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, then compare the text that the
+/* The file `so` is a whole library: a 64-bit ELF file that has every byte its tables of segments and of sections speak of
+   (the linkers write the table of sections last). `dlopen` maps the segments without asking: of a file that was cut
+   (a disk that was full, a machine that lost its power) it reads pages that are not there, and the process ends with
+   SIGBUS. */
+static int jit_whole_library(const char* so) {
+  int fd = open(so, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  struct stat st;
+  Elf64_Ehdr h;
+  int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && pread(fd, &h, sizeof h, 0) == (ssize_t)sizeof h &&
+           memcmp(h.e_ident, ELFMAG, SELFMAG) == 0 && h.e_ident[EI_CLASS] == ELFCLASS64 &&
+           h.e_phentsize == sizeof(Elf64_Phdr);
+  uint64_t size = ok ? (uint64_t)st.st_size : 0;
+  ok = ok && h.e_phoff <= size && (uint64_t)h.e_phnum * h.e_phentsize <= size - h.e_phoff &&
+       h.e_shoff <= size && (uint64_t)h.e_shnum * h.e_shentsize <= size - h.e_shoff;
+  for (unsigned i = 0; ok && i < h.e_phnum; i++) {
+    Elf64_Phdr p;
+    ok = pread(fd, &p, sizeof p, (off_t)(h.e_phoff + (uint64_t)i * sizeof p)) == (ssize_t)sizeof p &&
+         p.p_offset <= size && p.p_filesz <= size - p.p_offset;
+  }
+  close(fd);
+  return ok;
+}
+
+/* `Host.Jit.fileSync (path : @& String) : IO Unit`: the contents of the file are on the disk when it returns (`fsync`). */
+LEAN_EXPORT lean_obj_res numlean_jit_file_sync(b_lean_obj_arg path) {
+  int fd = open(lean_string_cstr(path), O_RDONLY | O_CLOEXEC);
+  int ok = fd >= 0 && fsync(fd) == 0;
+  if (fd >= 0) close(fd);
+  if (!ok) return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string("NumLean JIT: fsync failed")));
+  return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, if it is whole, then compare the text that the
    library holds itself (`numlean_jit_text`, `numlean_jit_text_len`, `Host.Jit.textSymbol`) with `text` byte for
    byte; when they are equal, give the library the functions of the process and return the address of its entry;
    otherwise close it and return an error. The comparison is on the library that is open: a file replaced after the
@@ -96,6 +130,9 @@ LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
    same path (glibc does, whatever the file at the path is now) is compared too. The library stays loaded for the
    life of the process. */
 LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_arg text) {
+  if (!jit_whole_library(lean_string_cstr(so)))
+    return lean_io_result_mk_error(lean_mk_io_user_error(
+        lean_mk_string("NumLean JIT: the file is missing, cut short, or no library")));
   void* h = dlopen(lean_string_cstr(so), RTLD_NOW | RTLD_LOCAL);
   if (!h) {
     const char* e = dlerror();
@@ -120,7 +157,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_
   return lean_io_result_mk_ok(lean_box_usize((size_t)entry));
 }
 
-/* `Host.Jit.cpuSupports (t : @& String) : Bool`: the CPU has every feature of the comma-separated list `t`
+/* `Host.Jit.cpuSupports (t : @& String) : BaseIO Bool`: the CPU has every feature of the comma-separated list `t`
    (`__builtin_cpu_supports` takes a literal: the features it is asked for are listed here; another is "no"). */
 static int jit_cpu_feature(const char* f, size_t n) {
 #define JIT_FEATURE(s) if (n == sizeof(s) - 1 && memcmp(f, s, n) == 0) return __builtin_cpu_supports(s);
@@ -346,8 +383,25 @@ LEAN_EXPORT lean_obj_res numlean_jit_cc_set(b_lean_obj_arg cc) {
   return lean_box(0);
 }
 
-/* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` (a directory, not a symbolic link) and every
-   directory above it are owned by the user of the process or by root and are not writable by the group or the
+/* `Host.Jit.createPrivateDir (path : @& String) : BaseIO Unit`: make the directory `path` and those above it that are
+   missing, each `0700` from its first moment (whatever the umask); one that exists stays as it is. */
+LEAN_EXPORT lean_obj_res numlean_jit_create_private_dir(b_lean_obj_arg path) {
+  size_t n = lean_string_size(path) - 1;
+  char buf[4096];
+  if (n == 0 || n >= sizeof buf) return lean_box(0);
+  memcpy(buf, lean_string_cstr(path), n + 1);
+  for (size_t i = 1; i <= n; i++) {
+    if (buf[i] != '/' && buf[i] != 0) continue;
+    char c = buf[i];
+    buf[i] = 0;
+    mkdir(buf, 0700); /* an error shows in `numlean_jit_dir_private` */
+    buf[i] = c;
+  }
+  return lean_box(0);
+}
+
+/* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` is a directory by its own name (absolute, no symbolic
+   link and no `..` on the way: what `realpath` gives), and it and every directory above it are owned by the user of the process or by root and are not writable by the group or the
    others, except a sticky directory (`/tmp`) above a directory that the user owns. A library of the cache is opened
    before its text is compared, so the cache is used only in such a directory (`Host.Jit.cacheDir`). */
 LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
@@ -357,8 +411,12 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
   char buf[4096];
   memcpy(buf, p0, n + 1);
   uid_t me = geteuid();
+  /* the walk below follows the names: through a link it would not see the directories above the target */
+  char* real = realpath(buf, NULL);
+  int resolved = real && strcmp(real, buf) == 0;
+  free(real);
+  if (!resolved) return 0;
   struct stat st;
-  if (lstat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
   int childMine = 0;
   for (;;) {
     if (stat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) return 0;
@@ -369,7 +427,6 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
     childMine = st.st_uid == me;
     if (strcmp(buf, "/") == 0) return 1;
     char* slash = strrchr(buf, '/');
-    if (!slash) return 1; /* a relative path: its first component checked */
     if (slash == buf) slash[1] = 0; else *slash = 0;
   }
 }

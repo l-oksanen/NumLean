@@ -50,9 +50,10 @@ moreLeancArgs = ["-mfma", "-ffp-contract=off"]
 Without `-mfma`, `fma` calls libm; with it clang emits an inline `vfmadd`. `-ffp-contract=off` is mandatory with
 `-mfma`: otherwise clang may fuse an `a * b + c` into an FMA and the rounding bounds no longer describe the code.
 The C of a kernel (`@[kernel_extern]`) checks it: compiled with `-ffast-math` or `-ffinite-math-only` it does not
-compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-optimizations`, or linked into a
+compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-optimizations`, `-fno-signed-zeros`, or linked into a
 program with `-ffast-math` (subnormals flushed), the program stops at the first call of the kernel with a message
-(`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A package that launches compiled kernels can check
+(`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A vector library (`-fveclib=…`) changes nothing: the elementary
+functions of a kernel and of Lean code compiled with NumLean imported are calls of the C library, one by one. A package that launches compiled kernels can check
 that no code of its own makes a certificate of compiled code with `#check_host_certificates` in a module that
 imports all of its own (`NumLean/Kernel/Host/Extern/Attr.lean`).
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also

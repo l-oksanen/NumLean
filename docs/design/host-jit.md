@@ -16,14 +16,18 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
   holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
-  else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the user,
-  `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and, under
+  else `~/.cache/numlean/jit`, made `0700`, with the missing directories above it, and used, by the name that `realpath` gives, only when it and the
+  directories above it are private to the user, `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and, under
   `NUMLEAN_JIT=warn`, one line per process names the directory that is not private and says that compiled kernels are not
   kept between processes (not with `NUMLEAN_JIT=off`, nor when the cache is used; no other directory is tried); a file
   lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library at
   its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so two
-  texts of one key never share a body), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
-  `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
+  texts of one key never share a body; it is on the disk, `fsync`, before it has its name there, and a library that was cut all
+  the same is found by its ELF headers and compiled again, where `dlopen` would end the process with SIGBUS), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
+  `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in; run with the variables `PATH`, `LD_LIBRARY_PATH`, `HOME`, `TMPDIR` only,
+  `compilerOutput`: the key knows nothing of `CPATH`, `GCC_EXEC_PREFIX`, `CCC_OVERRIDE_OPTIONS` and the others that a compiler
+  reads, so a library made under them would be loaded by every later process; `PATH` and `LD_LIBRARY_PATH` are in the key, since
+  they choose the compiler that a script in `NUMLEAN_CC` calls: another value compiles again). A kernel object is
   prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of the
   kernel.
 * **Messages: none by default.** Every message of the JIT (a kernel compiled or loaded, a compilation that failed, a
@@ -36,7 +40,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **The format of the cache** (`Host.Jit.cacheFormat`, part of `diskKey`): **bump it whenever the layout of the
   library or the symbols the load checks change** (`textSymbol`, `loadChecked`, the entry points of
   `c/numlean_jit.c`). An entry of an older format is then never found: nothing is refused, reported or rewritten.
-  `2` since review 2 (the library holds its text).
+  `2` since review 2 (the library holds its text), `3` since it exports the entry, `4` since the compiler has an
+  environment of its own.
 * **`-mfma` at every target**, the default one included: the code needs a CPU with FMA (x86-64 since Haswell);
   without it a JIT kernel stops with SIGILL rather than falling back. This is the policy of the package itself (its
   `moreLeancArgs` have `-mfma`, so NumLean's own compiled code needs FMA too); a fallback would need a target
@@ -213,7 +218,8 @@ Every repository pins NumLean; on moving the pin to the merge of `lane/host-jit`
 runs generic code at a host float now compiles at its first launch (hundreds of ms): warm up, or annotate with
 `@[jit_precompile Float32, Float64]`.
 
-**Every package**, the environment: `NUMLEAN_JIT=on|off|warn` (default `on`), `NUMLEAN_CC` (the compiler),
+**Every package**, the environment: `NUMLEAN_JIT=on|off|warn` (default `on`), `NUMLEAN_CC` (the compiler; a
+script there is the way to give it flags or variables, of which it otherwise sees four),
 `NUMLEAN_JIT_TARGET=default` (no wide build), `XDG_CACHE_HOME` (the cache: `numlean/jit` under it). Where to put
 `@[jit_precompile Float32, Float64]`: on the declarations whose launches run in a program where a
 compiler at run time is unwelcome (benchmarks, programs shipped without a toolchain); with it the module compiles

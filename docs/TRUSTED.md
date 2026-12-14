@@ -24,13 +24,16 @@ of what is trusted shows as a change of that file.
   NumLean's (`Host.Attr.hostInstancesOK`).
   `@[kernel_extern]` (`NumLean/Kernel/Host/Extern/Attr.lean`): the kernels it refuses (`Host.Attr.runtimeHazards`),
   and its helper `evalAs`, which runs in the elaborator only. `Dialect.hostGuards`
-  (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses. `IntStore`, `DevInts`
+  (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses; `Dialect.hostElementary`: what keeps the
+  compiler from computing or replacing a call of the C library. `IntStore`, `DevInts`
   (`NumLean/Kernel/Run/Buffers.lean`): a buffer of integers is its storage. `LibOp`, `Prim.pre?`
   (`NumLean/Kernel/IR/Basic.lean`) and `Lib.floorIn` (`NumLean/Kernel/Lib/Floor.lean`): a backend prints only the
   closed set of library primitives, a primitive with a precondition runs the C only with a proof of
   `Kernel.CallsPre`, and a primitive made by a user runs the semantics.
 * **Tested, not proved:** the code generator (`NumLean/Kernel/Codegen/`), the C compiler, the binding of the
-  arguments.
+  arguments. Of the compiler that stays trusted: that a flag which no macro announces changes the probe of
+  `Dialect.hostGuards` if it changes the kernel, and that an `asm` without instructions hides its operand,
+  so that nothing is computed, replaced or joined into a vector call across it.
 * **Pinned by:** `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for
   bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, `Forged.lean`, `Floor.lean` (no trusted call site outside
   `Compiled.lean`), and `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with
@@ -63,7 +66,7 @@ of what is trusted shows as a change of that file.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
-  `dirPrivate`
+  `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `Compile.addImplementedBy` (`NumLean/Kernel/OfFn/Internal/Host.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
@@ -74,12 +77,16 @@ of what is trusted shows as a change of that file.
   the group or the others (a sticky directory excepted, `dirPrivate`); else (no `HOME`, a directory of another user, a
   parent the group can write) each text is compiled in a temporary directory of the process, removed once the library is
   loaded (`cacheDir`, `resolveKeyed`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of the environment, as the C
-  compiler of the package is. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as the
+  compiler of the package is; it is run with `PATH`, `LD_LIBRARY_PATH`, `HOME` and `TMPDIR` only (`compilerOutput`), since the
+  key of the disk knows no other variable that a compiler reads. The key has the compiler (path, size, time), the flags, `PATH`
+  and `LD_LIBRARY_PATH` (`findCompiler`). Believed: that `HOME` and `TMPDIR` do not change what it makes, and that the
+  programs which `PATH` finds stay the same files. A library is written to the disk before it has its name in the cache (`fileSync`), and one that
+  is shorter than its headers say is compiled again (`loadChecked`); other damage to a file of the cache is not looked for. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as the
   code of the package itself (`moreLeancArgs`).
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
-  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
+  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; libraries that were cut, a missing cache directory, the environment of the compiler; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
   scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses
@@ -216,6 +223,10 @@ No single declaration states this, so it is written here.
   `Tests/Scalar/ExactFloor.lean`, `Tests/Scalar/Fma.lean`.
 * The fast float literals and `Nat` conversions (`NumLean/Scalar/Internal/FastLiterals.lean`, `@[extern c inline]`,
   bit-identical to core): `Tests/Scalar/FastLiterals.lean`.
+* The elementary functions of `Float` and `Float32` in compiled code (`NumLean/Scalar/Internal/ElementaryCalls.lean`,
+  `@[extern c inline]`): each calls the function of the C library that core's `extern` names, with its arguments and its result hidden
+  from the C compiler, so a constant has the value that the function has at run time: `Tests/Scalar/ElementaryCalls.lean`; that
+  it stays a call under the flags of a vector library: `Tests/Kernel/Codegen/HostCheck.lean`. Code that does not import NumLean, and the constants that Lean's own libraries compiled, are not covered.
 * The `USize` loops of `AdaptiveFloat` (`grow`, `foldComps`, `NumLean/Scalar/AdaptiveFloat.lean`):
   `Tests/Scalar/AdaptiveFloat.lean`.
 

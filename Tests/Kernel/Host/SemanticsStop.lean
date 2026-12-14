@@ -29,6 +29,8 @@ The cases, one per reason of `Host.Plan.whySemantics` and per site:
   `Family.run` calls for a member without code);
 * `pre`: `tileK16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `runAt`, which takes no
   proof of `Kernel.CallsPre` (the reason names the launches that do);
+* `overflow`: `prodK` with the offset `2 ^ 40 * 0 * 2 ^ 40`, through the host instance: every integer of the launch is
+  small, the test in C multiplies the factors in another order and meets `2 ^ 80`, and the reason says so (only the stop, as `defaultLarge`);
 * `defaultLarge`: `tensorScal` of `tensorRingOpsByLanes` at `Float64` with the default `KernelOps` named (the
   interpreter, `instKernelOpsDefault`; the instance found at `Float64` is the host's, which runs the kernel compiled
   by the JIT), over `2 ^ 17` entries: more than `semanticsSmall` work items (only
@@ -84,6 +86,9 @@ def famParams : Env Float64 (axpyFam 5).toKernel.sig.params := (0.5, Env.ints (f
 /-- The operands of the member `5`. -/
 def famIns : Ins Float64 (axpyFam 5).toKernel.sig.bufs := (↑(vec 4 (g p64 40)), ↑(vec 4 (g p64 41)), ())
 
+/-- A load at an offset that is a product of three parameters. -/
+def prodK : ElemKernel .real := kernel% (p q r : int) [x] => return x[gid + p * r * q]
+
 /-- `tensorScal` of `n` entries (one work item per entry) by the kernels of the library with the default
 `KernelOps` (the interpreter). -/
 def defaultScal (n : Nat) : UInt64 :=
@@ -118,6 +123,10 @@ def cases : List Case :=
       run := fun _ => digest (tileK16.host64.runAt ((0.25 : Float64), ()) (tileIns 64) [64] 0 (vec 64 fun _ => 0))
       ref := some fun _ => digest ((tileK 16).toKernel.evalTensorAt ((0.25 : Float64), ()) (tileIns 64) [64] 0
         (vec 64 fun _ => 0)) },
+    { name := "overflow", why := "does not fit 64 bits"
+      run := fun _ => digest (prodK.runFlat ((2 ^ 40 : Int), ((2 ^ 40 : Int), ((0 : Int), ()))) (↑(vec (2 ^ 17) (g p64 3)), ()) [2 ^ 17])
+      ref := none
+      optIn := false },
     { name := "defaultLarge", why := "more than 65536 (`semanticsSmall`)"
       run := fun _ => defaultScal (2 ^ 17)
       ref := none

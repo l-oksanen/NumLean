@@ -311,7 +311,9 @@ def Plan.test (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R
   | _ :: Γ, ins, i => if storeOK ins.1 then firstBadStore Γ ins.2 (i + 1) else some i
 
 /-- **Why `Plan.test` gives `semantics`**, in words, for the message of the stop (`Host.Compiled.slowAt`). The
-conditions are those of `Plan.test`, in its order. -/
+conditions are those of `Plan.test`, in its order. The last reason is not one of `Plan.test`: the test in C
+(`Host.Jit.entryPiece`) computes the bound in 64 bits and also refuses a launch whose bound fits and some number on
+the way to it does not (the product `2 ^ 40 * 0 * 2 ^ 40` with its factors in another order). -/
 @[nospecialize] def Plan.whySemantics (p : Plan) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (o m : Nat) (proved : Bool := false) : String :=
   if p.pre && !proved then
@@ -330,7 +332,9 @@ conditions are those of `Plan.test`, in its order. -/
       let wd := p.owidths.getD o 1
       let b := polyVal (atom k params ins gdims (axesSize gdims) o (elemsUp m wd)) q.terms
       if !below m 63 then s!"the output has {m} scalars, not below 2^63"
-      else s!"the integers of this launch are bounded by {b}, not below 2^63 (no integer width fits)"
+      else if !below b 63 then s!"the integers of this launch are bounded by {b}, not below 2^63 (no integer width fits)"
+      else s!"the integers of this launch are bounded by {b}, but a number from which the compiled code computes that " ++
+        "bound does not fit 64 bits"
 
 end Host
 

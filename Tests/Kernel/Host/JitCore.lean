@@ -26,6 +26,8 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
+* `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
+  was cut is compiled again, the compiler gets an environment of its own;
 * `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell; more keys than the memo has buckets: none is made twice;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
   bits, nothing compiled.
@@ -343,7 +345,7 @@ def caseExterns : IO Unit := do
   Host.Jit.countAdd 3
   unless (← Host.Jit.count 3) == c0 + 1 do throw <| IO.userError "jit externs: countAdd"
   -- the CPU: the default target is always supported
-  unless Host.Jit.cpuSupports "sse2" do throw <| IO.userError "jit externs: cpuSupports sse2"
+  unless ← Host.Jit.cpuSupports "sse2" do throw <| IO.userError "jit externs: cpuSupports sse2"
   -- the lock of a key, twice in a row (released between)
   let h ← Host.Jit.keyLock "a key"
   Host.Jit.keyUnlock h
@@ -367,6 +369,34 @@ def caseExterns : IO Unit := do
     if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir the group writes"
     IO.setAccessRights dir { user := rwx, other := rwx }
     if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir others write"
+    IO.setAccessRights dir Host.Jit.ownerOnly
+    -- the missing directories are made `0700`
+    Host.Jit.createPrivateDir (dir / "new" / "sub").toString
+    for d in [dir / "new", dir / "new" / "sub"] do
+      unless ← Host.Jit.dirPrivate d.toString do throw <| IO.userError s!"jit externs: createPrivateDir: {d}"
+    -- a link in a private directory into one below a directory that everybody writes: not private, by neither name;
+    -- a link to a private directory is private by the name of its target only; a relative path is not
+    let open_ := dir / "open"
+    Host.Jit.createPrivateDir (open_ / "mine" / "sub").toString
+    IO.setAccessRights open_ { user := rwx, group := rwx, other := rwx }
+    for (target, link) in [("../open/mine", "bad"), ("sub", "good")] do
+      let o ← IO.Process.output { cmd := "ln", args := #["-s", target, (dir / "new" / link).toString] }
+      unless o.exitCode == 0 do throw <| IO.userError s!"jit externs: ln: {o.stderr}"
+    for (d, want) in [(dir / "new" / "bad" / "sub", false), (← IO.FS.realPath (dir / "new" / "bad" / "sub"), false),
+        (dir / "new" / "good", false), (← IO.FS.realPath (dir / "new" / "good"), true), (("new" : System.FilePath), false)] do
+      unless (← Host.Jit.dirPrivate d.toString) == want do
+        throw <| IO.userError s!"jit externs: dirPrivate of {d} is {!want}"
+    let cwd ← IO.currentDir
+    IO.Process.setCurrentDir dir
+    let relative ← Host.Jit.dirPrivate "new/sub"
+    IO.Process.setCurrentDir cwd
+    if relative then throw <| IO.userError "jit externs: dirPrivate of a relative path"
+    -- the contents of a file on the disk
+    IO.FS.writeFile (dir / "f") "x"
+    Host.Jit.fileSync (dir / "f").toString
+    match ← (Host.Jit.fileSync (dir / "none").toString).toBaseIO with
+    | .ok _ => throw <| IO.userError "jit externs: fileSync of a missing file"
+    | .error _ => pure ()
   finally
     IO.FS.removeDirAll dir
   -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes
@@ -475,13 +505,15 @@ def caseOff : IO Unit := do
   unless c + l == 0 do throw <| IO.userError "jit off: something was compiled"
 
 /-- **The notice of a cache refused**: several texts resolved (each a miss of the table, so each asks `cacheDir`);
-the parent counts the lines on standard error. -/
+the parent counts the lines on standard error. Also the case of what is kept on the disk (`caseCache`). -/
 def caseNotice : IO Unit := do
+  let base ← counts
   for (k, p) in [(axpyKernel 1, Prec.f64), (axpyKernel 1, .f32), (axpyKernel 2, .f64)] do
     let txt := Host.Jit.text k p
     let b ← unsafe Host.Jit.resolve "notice" p "" txt
     unless b != 0 || (← Host.Jit.mode) == .off do throw <| IO.userError "jit notice: no body"
-  IO.println "jit notice: three texts resolved"
+  let (c, l) ← since base
+  IO.println s!"jit notice: three texts resolved, compiled {c}, loaded {l}"
 
 /-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
 def child (c : String) : IO Unit :=
@@ -490,19 +522,24 @@ def child (c : String) : IO Unit :=
   | "second" => caseBits
   | "off" => caseOff
   | "notice" => caseNotice
+  | "which" => Host.Jit.whichCommand "numlean-test-cc" >>= IO.println
   | _ => throw <| IO.userError s!"jit: no case {c}"
 
 /-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its standard output
 and its standard error. `dir` is made private (`0700`, whatever the umask), as `~/.cache` is (else the JIT would not
-share it between processes, `Host.Jit.cacheDir`), or writable by the group when `groupWrites`. -/
+share it between processes, `Host.Jit.cacheDir`), or writable by the group when `groupWrites`; with `missing` it is not
+made, and the child runs under the umask `0002`. -/
 def runCaseErr (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[])
-    (groupWrites : Bool := false) : IO (String × String) := do
+    (groupWrites : Bool := false) (missing : Bool := false) : IO (String × String) := do
   let app ← IO.appPath
-  IO.FS.createDirAll dir
-  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
-  IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
+  unless missing do
+    IO.FS.createDirAll dir
+    let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+    IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
   let env := #[("NUMLEAN_TEST_JIT_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString)] ++ env
-  let out ← IO.Process.output { cmd := app.toString, env := env }
+  let out ← IO.Process.output <|
+    if missing then { cmd := "sh", args := #["-c", "umask 0002; exec \"$0\"", app.toString], env := env }
+    else { cmd := app.toString, env := env }
   IO.eprint out.stderr
   unless out.exitCode == 0 do throw <| IO.userError s!"jit: the case {c} exited with {out.exitCode}:\n{out.stdout}"
   IO.print out.stdout
@@ -524,6 +561,67 @@ def countsIn (out : String) : Nat × Nat :=
     | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat!
     | _ => 0
   (num "compiled ", num "loaded ")
+
+/-- **What is kept on the disk**, by the three texts of `caseNotice`:
+
+* a directory `XDG_CACHE_HOME` that is missing is made `0700`, also under the umask `0002`, and used: a second process
+  loads the three libraries;
+* a library that was cut (to nothing, to a page, to half) is refused and compiled again, where `dlopen` ends the process
+  with SIGBUS; the process after that loads the three again;
+* the compiler sees the variables `Host.Jit.compilerEnv` only (a script in its place writes down its environment);
+* a script that calls a compiler by its name: another `PATH`, with another compiler of that name, compiles again, and the
+  first `PATH` finds its libraries. -/
+def caseCache (base : System.FilePath) : IO Unit := do
+  let expect (what : String) (dir : System.FilePath) (want : Nat × Nat) (missing : Bool := false) : IO Unit := do
+    let (out, err) ← runCaseErr "notice" dir #[("NUMLEAN_JIT", some "warn")] (missing := missing)
+    unless countsIn out == want && noticesIn err == 0 do
+      throw <| IO.userError s!"jit cache: {what}: (compiled, loaded) = {countsIn out}, expected {want}:\n{err}"
+  let dir := base / "missing" / "xdg"
+  expect "a missing directory" dir (3, 0) (missing := true)
+  for d in [base / "missing", dir] do
+    unless ← Host.Jit.dirPrivate (← IO.FS.realPath d).toString do throw <| IO.userError s!"jit cache: {d} is not private"
+  expect "the directory that was made" dir (0, 3)
+  let libs := (← (dir / "numlean" / "jit").readDir).map (·.path) |>.filter (·.extension == some "so")
+  unless libs.size == 3 do throw <| IO.userError s!"jit cache: {libs.size} libraries, expected 3"
+  for (f, i) in libs.zipIdx do
+    let b ← IO.FS.readBinFile f
+    IO.FS.writeBinFile f (b.extract 0 (#[0, 4096, b.size / 2][i]!))
+  expect "three libraries that were cut" dir (3, 0)
+  expect "the libraries compiled again" dir (0, 3)
+  -- the environment of the compiler
+  let cc := ((← Host.Jit.findCompiler).splitOn "\n").headD "cc"
+  let script := base / "cc.sh"
+  let seen := base / "cc-env.txt"
+  IO.FS.writeFile script s!"#!/bin/sh\nenv >> '{seen}'\nexec '{cc}' \"$@\"\n"
+  IO.setAccessRights script Host.Jit.ownerOnly
+  let vars := ["CPATH", "C_INCLUDE_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "CCC_OVERRIDE_OPTIONS", "SOME_OTHER_VARIABLE"]
+  let (out, _) ← runCaseErr "notice" (base / "env")
+    (#[("NUMLEAN_CC", some script.toString)] ++ (vars.map fun v => (v, some "x")).toArray)
+  unless countsIn out == (3, 0) do throw <| IO.userError s!"jit cache: with a script for the compiler: {out}"
+  let names := (← IO.FS.lines seen).toList.map fun l => (l.splitOn "=").headD ""
+  unless names.contains "PATH" && vars.all (!names.contains ·) do
+    throw <| IO.userError s!"jit cache: the compiler was given the variables {names.eraseDups}"
+  -- the `PATH` that chooses the compiler of a script
+  let named := base / "cc-named.sh"
+  IO.FS.writeFile named "#!/bin/sh\nexec numlean-test-cc \"$@\"\n"
+  IO.setAccessRights named Host.Jit.ownerOnly
+  let path := (← IO.getEnv "PATH").getD ""
+  for (d, want) in [("pa", (3, 0)), ("pb", (3, 0)), ("pa", (0, 3))] do
+    IO.FS.createDirAll (base / d)
+    let f := base / d / "numlean-test-cc"
+    unless ← f.pathExists do
+      IO.FS.writeFile f s!"#!/bin/sh\nexec '{cc}' \"$@\"\n"
+      IO.setAccessRights f Host.Jit.ownerOnly
+    let (out, _) ← runCaseErr "notice" (base / "path")
+      #[("NUMLEAN_CC", some named.toString), ("PATH", some s!"{base / d}:{path}")]
+    unless countsIn out == want do throw <| IO.userError s!"jit cache: a compiler by its name in {d}: {out}, expected {want}"
+  -- a directory of the name of a command is no command
+  IO.FS.createDirAll (base / "pd" / "numlean-test-cc")
+  let (out, _) ← runCaseErr "which" (base / "path")
+    #[("PATH", some s!"{base / "pd"}:{base / "pa"}:{path}")]
+  unless out.trimAscii.toString == (base / "pa" / "numlean-test-cc").toString do
+    throw <| IO.userError s!"jit cache: whichCommand: {out}"
+  IO.println "jit cache: made private, cut libraries compiled again, the compiler in an environment of its own"
 
 /-! ### Nothing on standard error by default, under a build-time `#eval`
 
@@ -564,7 +662,8 @@ def quietDynlibs (root : System.FilePath) : IO (Array System.FilePath) := do
       out := out ++ sos.qsort (·.toString < ·.toString)
   let lib := root / ".lake" / "build" / "lib"
   return out ++ #[lib / "libNumLean_NumLean_Storage_Internal_Native.so",
-    lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so", lib / "libNumLean_NumLeanTuning.so",
+    lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so",
+    lib / "libNumLean_NumLean_Scalar_Internal_ElementaryCalls.so", lib / "libNumLean_NumLeanTuning.so",
     lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
 
 /-- `lean` on the file `source` (`Quiet<tag>.lean` in `base`), as Lake elaborates a module of a package that imports
@@ -601,15 +700,14 @@ fails (the map above the floor: the loop), and a foreign library in the cache un
 `#guard_msgs` passes. The same files under `NUMLEAN_JIT=warn`, whose lines are what the default mode printed before
 `Host.Jit.note`, fail on them (so the test sees the lines). -/
 def caseQuiet (base : System.FilePath) : IO Unit := do
-  -- a foreign library under the key of the text of `updN .axpy 1` at the target of the CPU
-  let t := Host.Jit.theTarget ()
-  let txt := Host.Jit.text updN.axpy.m1.kernel .f64 t
-  let dk := Host.Jit.diskKey (Host.Jit.hashText txt) t (← Host.Jit.findCompiler)
+  -- a foreign library under the key of the text of `updN .axpy 1`: the process `lean` makes the library (its `PATH` and
+  -- `LD_LIBRARY_PATH` are in the key), whose contents are then replaced, before each run (which compiles it again)
   let foreign := base / "qf"
-  -- planted before each run (a run that compiles the kernel replaces it)
+  discard <| runQuiet "ForeignP" true base foreign
   let plant : IO Unit := do
-    IO.FS.createDirAll (foreign / "numlean" / "jit")
-    IO.FS.writeFile (foreign / "numlean" / "jit" / (dk ++ ".so")) "not a library"
+    let libs := (← (foreign / "numlean" / "jit").readDir).map (·.path) |>.filter (·.extension == some "so")
+    unless libs.size == 1 do throw <| IO.userError s!"jit quiet: {libs.size} libraries in the cache, expected 1"
+    for f in libs do IO.FS.writeFile f "not a library"
   let expectQuiet (what : String) (r : UInt32 × String) : IO Unit := do
     unless r.1 == 0 && (r.2.splitOn "NumLean JIT").length == 1 do
       throw <| IO.userError s!"jit quiet: {what}: exit {r.1}:\n{r.2}"
@@ -655,6 +753,7 @@ def run : IO Unit := do
     let (_, e3) ← runCaseErr "notice" (base / "o") #[("NUMLEAN_JIT", some "off")] (groupWrites := true)
     unless noticesIn e3 == 0 do throw <| IO.userError "jit notice: a notice with NUMLEAN_JIT=off"
     IO.println "jit notice: once under warn with a refused cache; never by default, with a private cache, or off"
+    caseCache base
     caseQuiet base
     IO.println "jit: done"
   finally

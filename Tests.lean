@@ -73,6 +73,7 @@ public import Tests.Rounding.IEEEExact
 public import Tests.Storage.Float32BufferEval
 public import Tests.Interface.Float64TensorAlgebraEval
 public import Tests.Interface.Float64TensorAlgebraFailures
+public import Tests.Scalar.ElementaryCalls
 public import Tests.Scalar.FastLiterals
 public import Tests.Scalar.FloatLiterals
 public import Tests.Storage.FlatLength
@@ -345,6 +346,7 @@ def groups : List (String × IO Unit) := [
   ("MapCompile.run", NumLean.Tests.MapCompile.run),
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
+  ("Scalar.ElementaryCalls.run", NumLean.Tests.ElementaryCalls.run),
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
   ("KernelLang.Host.JitLayout.run", NumLean.Tests.KernelLang.Host.JitLayout.run),
   ("KernelLang.Host.JitRegister.run", NumLean.Tests.KernelLang.Host.JitRegister.run),

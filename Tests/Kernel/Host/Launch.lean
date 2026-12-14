@@ -46,6 +46,10 @@ structure Codes (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r →
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   zooReal : Host.Code zooReal.toKernel R
   zooVec : Host.Code zooVec.toKernel R
+  cosLitK : Host.Code cosLitK.toKernel R
+  powK : Host.Code powK.toKernel R
+  expVecK : Host.Code expVecK.toKernel R
+  cosVecK : Host.Code cosVecK.toKernel R
   spmv : Host.Code spmv.toKernel R
   hashed : Host.Code hashed.toKernel R
   meshK : Host.Code meshK.toKernel R
@@ -124,6 +128,14 @@ def launches (T : Tally) (X : PrecOps R) (C : Codes R) : IO Unit := do
   -- the real operations, with loads outside, a NaN and a negative zero
   let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
   check T X "zooReal" C.zooReal (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
+  -- elementary functions, of a constant and of neighbouring components: the values of the C library (that the compiler joins no
+  -- calls under the flags of a vector library is checked by `Tests/Kernel/Codegen/HostCheck.lean`, which sets them)
+  let x (i : Nat) : R := X.ofFloat (i.toFloat / 7.3 - 17.0)
+  check T X "cosLitK" C.cosLitK () (↑(vec 256 x), ()) [256] (z 256) true (expect := some .i32In)
+  check T X "powK" C.powK () (↑(vec 256 x), ()) [256] (z 256) true (expect := some .i32In)
+  let xv := vecs 64 h(4) fun i c => x (4 * i + c)
+  check T X "expVecK" C.expVecK () (AnyBuf.ofTensorArr xv, ()) [64] (z 256) true (expect := some .i32In)
+  check T X "cosVecK" C.cosVecK () (AnyBuf.ofTensorArr xv, ()) [64] (z 256) true (expect := some .i32In)
   -- small arrays: a component set at a parameter that is inside, outside, negative
   let s3 : SmallTensor R h(3) := SmallTensor.ofFlat fun c => g X 12 c.val
   let pv := vecs 5 h(3) fun i c => g X 13 (3 * i + c)
@@ -177,6 +189,10 @@ end
 def codes32 : Codes Float32 where
   zooReal := zooReal.host32
   zooVec := zooVec.host32
+  cosLitK := cosLitK.host32
+  powK := powK.host32
+  expVecK := expVecK.host32
+  cosVecK := cosVecK.host32
   spmv := spmv.host32
   hashed := hashed.host32
   meshK := meshK.host32
@@ -204,6 +220,10 @@ def codes32 : Codes Float32 where
 def codes64 : Codes Float64 where
   zooReal := zooReal.host64
   zooVec := zooVec.host64
+  cosLitK := cosLitK.host64
+  powK := powK.host64
+  expVecK := expVecK.host64
+  cosVecK := cosVecK.host64
   spmv := spmv.host64
   hashed := hashed.host64
   meshK := meshK.host64
