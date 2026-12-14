@@ -64,7 +64,7 @@ of what is trusted shows as a change of that file.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
-  `dirPrivate`, `createPrivateDir`, `fileSync`
+  `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
@@ -75,13 +75,15 @@ of what is trusted shows as a change of that file.
   the group or the others (a sticky directory excepted, `dirPrivate`); else (no `HOME`, a directory of another user, a
   parent the group can write) each text is compiled in a temporary directory of the process, removed once the library is
   loaded (`cacheDir`, `resolveKeyed`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of the environment, as the C
-  compiler of the package is. A library is written to the disk before it has its name in the cache (`fileSync`), and one that
+  compiler of the package is; it is run with `PATH`, `LD_LIBRARY_PATH`, `HOME` and `TMPDIR` only (`compilerOutput`), since the
+  key of the disk names the compiler and the flags and no variable that a compiler reads. That these four do not change
+  what it makes is believed. A library is written to the disk before it has its name in the cache (`fileSync`), and one that
   is shorter than its headers say is compiled again (`loadChecked`); other damage to a file of the cache is not looked for. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as the
   code of the package itself (`moreLeancArgs`).
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
-  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; libraries that were cut, a missing cache directory; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
+  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; libraries that were cut, a missing cache directory, the environment of the compiler; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
   scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses

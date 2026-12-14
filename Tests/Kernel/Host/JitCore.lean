@@ -27,7 +27,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
 * `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
-  was cut is compiled again;
+  was cut is compiled again, the compiler gets an environment of its own;
 * `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell; more keys than the memo has buckets: none is made twice;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
   bits, nothing compiled.
@@ -566,7 +566,8 @@ def countsIn (out : String) : Nat × Nat :=
 * a directory `XDG_CACHE_HOME` that is missing is made `0700`, also under the umask `0002`, and used: a second process
   loads the three libraries;
 * a library that was cut (to nothing, to a page, to half) is refused and compiled again, where `dlopen` ends the process
-  with SIGBUS; the process after that loads the three again. -/
+  with SIGBUS; the process after that loads the three again;
+* the compiler sees the variables `Host.Jit.compilerEnv` only (a script in its place writes down its environment). -/
 def caseCache (base : System.FilePath) : IO Unit := do
   let expect (what : String) (dir : System.FilePath) (want : Nat × Nat) (missing : Bool := false) : IO Unit := do
     let (out, err) ← runCaseErr "notice" dir #[("NUMLEAN_JIT", some "warn")] (missing := missing)
@@ -584,7 +585,20 @@ def caseCache (base : System.FilePath) : IO Unit := do
     IO.FS.writeBinFile f (b.extract 0 (#[0, 4096, b.size / 2][i]!))
   expect "three libraries that were cut" dir (3, 0)
   expect "the libraries compiled again" dir (0, 3)
-  IO.println "jit cache: made private, cut libraries compiled again"
+  -- the environment of the compiler
+  let cc := ((← Host.Jit.findCompiler).splitOn "\n").headD "cc"
+  let script := base / "cc.sh"
+  let seen := base / "cc-env.txt"
+  IO.FS.writeFile script s!"#!/bin/sh\nenv >> '{seen}'\nexec '{cc}' \"$@\"\n"
+  IO.setAccessRights script Host.Jit.ownerOnly
+  let vars := ["CPATH", "C_INCLUDE_PATH", "GCC_EXEC_PREFIX", "COMPILER_PATH", "CCC_OVERRIDE_OPTIONS", "SOME_OTHER_VARIABLE"]
+  let (out, _) ← runCaseErr "notice" (base / "env")
+    (#[("NUMLEAN_CC", some script.toString)] ++ (vars.map fun v => (v, some "x")).toArray)
+  unless countsIn out == (3, 0) do throw <| IO.userError s!"jit cache: with a script for the compiler: {out}"
+  let names := (← IO.FS.lines seen).toList.map fun l => (l.splitOn "=").headD ""
+  unless names.contains "PATH" && vars.all (!names.contains ·) do
+    throw <| IO.userError s!"jit cache: the compiler was given the variables {names.eraseDups}"
+  IO.println "jit cache: made private, cut libraries compiled again, the compiler in an environment of its own"
 
 /-! ### Nothing on standard error by default, under a build-time `#eval`
 

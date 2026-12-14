@@ -38,7 +38,8 @@ call sites) calls `resolve` and the `extern`s below.
    the same is refused before the open, `loadChecked`), its source to `D.c`.
 
 The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolchain (`lean --print-prefix`), else
-`cc`; asked once per process. The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
+`cc`; asked once per process, and run in an environment of its own (`compilerOutput`: what the key does not name cannot
+change the library). The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
 loaded at run time: a launch without a body runs as it does without the JIT), `warn` (the messages of the JIT on
 standard error: a line per kernel compiled or loaded, a compilation that failed, a cache refused or compiled again;
 in the default mode the JIT prints nothing, `note`). The targets of the CPU (`cpuTargets`): of `avx512f`, `avx2,fma` and the default
@@ -178,9 +179,31 @@ def cpuTargets : BaseIO (List String) := do
 def theTarget : BaseIO String :=
   return (← cpuTargets).headD ""
 
+/-- The file that the command `cmd` names: itself when it has a `/`, else the first of that name in the directories of
+`PATH`; `cmd` when there is none. -/
+def whichCommand (cmd : String) : IO String := do
+  if cmd.contains '/' then return cmd
+  for d in ((← IO.getEnv "PATH").getD "").splitOn ":" do
+    let f := (d : System.FilePath) / cmd
+    if !d.isEmpty && (← f.pathExists) then return f.toString
+  return cmd
+
+/-- The variables of the environment that the compiler is given (`compilerOutput`): where it finds its programs and its
+shared libraries, the home directory, and the directory of its temporary files. -/
+def compilerEnv : List String := ["PATH", "LD_LIBRARY_PATH", "HOME", "TMPDIR"]
+
+/-- **The output of the compiler `cc`** on `args`, in an environment of the variables `compilerEnv` only. A compiler reads
+many others that change what it makes (`CPATH`, `C_INCLUDE_PATH`, `GCC_EXEC_PREFIX`, `COMPILER_PATH`,
+`CCC_OVERRIDE_OPTIONS`, …), of which the key of the disk (`diskKey`) knows nothing: a library made with them would be
+loaded by every later process. Flags are given by a script named in `NUMLEAN_CC`, which is in the key. -/
+def compilerOutput (cc : String) (args : Array String) : IO IO.Process.Output := do
+  let mut env : Array (String × Option String) := #[]
+  for v in compilerEnv do
+    if let some x ← IO.getEnv v then env := env.push (v, some x)
+  IO.Process.output { cmd := cc, args := args, env := env, inheritEnv := false }
 
 /-- The compiler: `NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`; and what identifies it in the key
-of the disk (its path, size and time of modification), separated by a line break. -/
+of the disk (the path of its file, `whichCommand`, its size and time of modification), separated by a line break. -/
 def findCompiler : IO String := do
   let found ← ccGet
   if found != "" then return found
@@ -189,8 +212,9 @@ def findCompiler : IO String := do
     | some cc => if cc != "" then pure cc else fromLean
     | none => fromLean
   let id ← try
-      let md ← System.FilePath.metadata cc
-      pure s!"{cc} {md.byteSize} {md.modified.sec}"
+      let file ← whichCommand cc
+      let md ← System.FilePath.metadata file
+      pure s!"{file} {md.byteSize} {md.modified.sec}"
     catch _ => pure cc
   ccSet (cc ++ "\n" ++ id)
   ccGet
@@ -249,8 +273,8 @@ def cacheDir : IO (Option System.FilePath) := do
 library or the symbols that the load checks change** (`textSymbol`, `loadChecked`, the entry points of
 `c/numlean_jit.c`), so that an entry of an older format is never found (it would be refused at every load and
 compiled again). `2`: the library holds its text (`numlean_jit_text`, `numlean_jit_text_len`). `3`: it exports the entry
-(`numlean_jit_entry`). -/
-def cacheFormat : String := "3"
+(`numlean_jit_entry`). `4`: the compiler was run in an environment of its own (`compilerOutput`). -/
+def cacheFormat : String := "4"
 
 /-- The key of the cache on disk: the hash of the format (`cacheFormat`), the key of the text, the target, the
 compiler and the flags. -/
@@ -272,7 +296,7 @@ of a clang): a library without the C library (`-nostdlib`) still needs them wher
 and the process that loads the library does not export them. Linked statically into the library; none when the compiler names no such file. -/
 def runtimeLib (cc : String) : IO (Array String) := do
   try
-    let out ← IO.Process.output { cmd := cc, args := #["-print-libgcc-file-name"] }
+    let out ← compilerOutput cc #["-print-libgcc-file-name"]
     let path := out.stdout.trimAscii.toString
     if out.exitCode == 0 && !path.isEmpty && (← (path : System.FilePath).pathExists) then return #[path]
     return #[]
@@ -291,7 +315,7 @@ def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : 
     try IO.FS.removeFile tc catch _ => pure ()
     try IO.FS.removeFile ts catch _ => pure ()
   IO.FS.writeFile tc (txt ++ textSymbol txt)
-  let out ← IO.Process.output { cmd := cc, args := flags ++ #["-o", ts.toString, tc.toString] ++ (← runtimeLib cc) }
+  let out ← compilerOutput cc (flags ++ #["-o", ts.toString, tc.toString] ++ (← runtimeLib cc))
   if out.exitCode != 0 then
     note s!"NumLean JIT: the compilation of `{name}` failed ({cc}):\n{out.stderr}"
     drop
