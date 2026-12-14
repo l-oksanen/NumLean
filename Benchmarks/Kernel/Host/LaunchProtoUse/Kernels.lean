@@ -8,7 +8,7 @@ public import NumLean
 public meta import NumLean
 
 /-!
-# Three launches of generic code: the kernels of the prototype of the kernel launch
+# Launches of generic code: the kernels of the prototype of the kernel launch
 
 The launches that the prototype of `docs/design/kernel-launch.md` is measured on, each of code generic in the
 scalar:
@@ -19,7 +19,9 @@ scalar:
   the field `KernelOps.launchNewPre` with the proof of the precondition;
 * `updLaunch`: `Ops.update`, an update in place through layouts (the launch of the library, its `KernelOps` given);
 * `bz`: the `Tensor.ofFnK` of Lanyon's `bzKernel`, five periodic reads of three fields, and `bzRun`, the same kernel
-  by `ElemKernel.run`.
+  by `ElemKernel.run`;
+* `composed`: three launches in one declaration, two of which make the inputs of the third. It is not measured: the
+  collection of launches must find all three.
 
 `Lemmas.pointValue_callsPre` is the launch obligation of `pointValue`.
 -/
@@ -143,6 +145,23 @@ def updLaunch (ops : KernelOps R) {q : Rank} {shape : Shape q} {n m : Nat} (a : 
     (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (h : ymap.Injective) : R^[m] :=
   letI := ops
   Ops.update .axpy a xs xmap ys ymap h
+
+/-! ### Launches that feed a launch -/
+
+/-- `2 x`. -/
+def doubleK : ElemKernel .real := kernel% [x] => return x[gid] * 2.0
+
+/-- `x + 1`. -/
+def shiftK : ElemKernel .real := kernel% [x] => return x[gid] + 1.0
+
+/-- `x + y`. -/
+def addK : ElemKernel .real := kernel% [x, y] => return x[gid] + y[gid]
+
+/-- **`2 x + (x + 1)` by three launches**: one input of the last is bound by a `let`, the other is written in place. -/
+def composed (ops : KernelOps R) {n : Nat} (x : R^[n]) : R^[n] :=
+  letI := ops
+  let y : R^[n] := doubleK.run () (AnyBuf.ofTensor x, ()) (Fin n)
+  addK.run () (AnyBuf.ofTensor y, AnyBuf.ofTensor (shiftK.run () (AnyBuf.ofTensor x, ()) (Fin n) : R^[n]), ()) (Fin n)
 
 /-! ### An `ofFnK` -/
 

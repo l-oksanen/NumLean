@@ -13,18 +13,18 @@ public meta import NumLean.Kernel.Host.Extern.Attr
 # The entry of a kernel compiled with a module, and registered when the module is initialised
 
 Prototype (`docs/design/kernel-launch.md`). `registerEntry base k p t` adds to the module the two pieces of the text
-`Entry.text k p t` (`LaunchProto/Text.lean`) as inline `extern`s, each in an exported function, and an `[init]`
-declaration that puts the address of the entry into the table of the JIT (`Host.Jit.add`) under that text. The launch
+`Entry.text k p t` (`LaunchProto/Text.lean`) as inline `extern`s, each in an exported function, and a
+constant whose evaluation puts the address of the entry into the table of the JIT (`Host.Jit.add`) under that text. The launch
 does not change: it looks its text up in the table (`resolveEntry`) and finds the address.
 
 **Trusted**, next to what the JIT trusts: the functions of the module are the functions of the text. The pieces are the
 same strings; what differs is the prelude (`lean.h` and the functions of the C library in the place of the pointers
 of `Host.Jit.prelude`) and the name of the function of the body, which is unique to the declaration.
 
-**Native code only.** Lean runs the `[init]` declarations of an imported module that has no native code with the
-interpreter (always in the editor), where the address of an exported function does not exist and asking for it ends
-the process. `registerNative` first looks at the closure of a function of the module: a native one has no captured
-argument, the one of the interpreter has.
+**Native code only.** The registration is a constant without arguments (`base.registered : UInt8`), not an `[init]`
+declaration. The initializer of a compiled module evaluates such a constant; the interpreter evaluates it when it is
+used, and nothing uses it. So a module without native code (always in the editor, and under `lake env lean`) registers
+nothing and runs nothing: asking the interpreter for the address of a C function would end the process.
 
 **The launches of a declaration** (`launch_precompile … in decl`): the declaration at a scalar, the listed values of its
 parameters and variables for the rest, read through the constants tagged by `launch_constants` down to the fields of
@@ -38,21 +38,13 @@ namespace NumLean.Benchmarks.Host.LaunchProto
 
 open NumLean.KernelLang NumLean.KernelLang.Host
 
-/-- The closure is that of a native function (and not of the interpreter). -/
-@[extern c inline "((uint8_t)(!lean_is_scalar(#1) && lean_is_closure(#1) && lean_closure_num_fixed(#1) == 0))"]
-opaque isNativeRaw (f : @& (USize → USize → USize → UInt8)) : Bool
+/-- The run-time body of `registerText`. -/
+@[noinline] unsafe def registerTextImpl (key t txt : String) (b : USize) : UInt8 :=
+  unsafeBaseIO (do Jit.add (Jit.tableKey key t) txt b; pure 1)
 
-/-- `Host.Jit.add`. -/
-@[noinline] unsafe def addTextImpl (key txt : String) (b : USize) : BaseIO Unit := Jit.add key txt b
-
-/-- Put an address into the table of the JIT under its text. -/
-@[implemented_by addTextImpl] opaque addText (key txt : String) (b : USize) : BaseIO Unit
-
-/-- **Register the entry `addr ()` for the text `txt` at the target `t`**, when the module has native code (`body` is a
-function of the module). -/
-@[noinline] def registerNative (key t txt : String) (body : USize → USize → USize → UInt8) (addr : Unit → USize) :
-    BaseIO Unit :=
-  if isNativeRaw body then addText (Jit.tableKey key t) txt (addr ()) else pure ()
+/-- **Register the entry at the address `b` for the text `txt` at the target `t`.** The value has no meaning: a module
+has a constant defined as a call of it, whose evaluation when the module is initialised is the registration. -/
+@[implemented_by registerTextImpl, never_extract] opaque registerText (key t txt : String) (b : USize) : UInt8
 
 end NumLean.Benchmarks.Host.LaunchProto
 
@@ -70,9 +62,6 @@ initialize registered : SimplePersistentEnvExtension String (Std.HashSet String)
     addImportedFn := fun es => es.foldl (fun s e => e.foldl (·.insert ·) s) {} }
 
 register_option launchProto.time : Bool := { defValue := false, descr := "report the time of every registration" }
-
-/-- `setParam` of an attribute, as an action. -/
-def ofEnv (r : Except String Environment) : CoreM Unit := do setEnv (← ofExcept r)
 
 /-- **Add the entry of `k` at `p` for the target `t` to the module**, under the name `base`, and its registration.
 Nothing when the module or an import registered the text. Returns whether it was added. -/
@@ -109,13 +98,10 @@ def registerEntry (base : Name) (k : Lean.Expr) (p : PrecInfo) (t : String := ""
     let unitTo := mkForall `u .default (Lean.mkConst ``Unit) us
     addExtern (base ++ `addr) unitTo (mkLambda `u .default (Lean.mkConst ``Unit) (toExpr (0 : USize)))
       s!"(\{ extern size_t {entrySym}(size_t, size_t, size_t); (size_t)&{entrySym}; })" "The address of the entry."
-    let regV := mkAppN (Lean.mkConst ``registerNative) #[toExpr key, toExpr t, toExpr txt, Lean.mkConst bodyN, Lean.mkConst (base ++ `addr)]
-    let regV ← mkAppOptM ``BaseIO.toIO #[Lean.mkConst ``Unit, regV]
-    let regN := base ++ `register
-    let regTy := mkApp (Lean.mkConst ``IO) (Lean.mkConst ``Unit)
-    addDecl (.defnDecl (mkDefinitionValEx regN [] regTy regV .opaque .safe [regN]))
-    ofEnv (regularInitAttr.setParam (← getEnv) regN .anonymous)
-    compileDecls #[regN]
+    let regV := mkAppN (Lean.mkConst ``registerText)
+      #[toExpr key, toExpr t, toExpr txt, mkApp (Lean.mkConst (base ++ `addr)) (Lean.mkConst ``Unit.unit)]
+    let regN := base ++ `registered
+    addAndCompile (.defnDecl (mkDefinitionValEx regN [] (Lean.mkConst ``UInt8) regV .opaque .safe [regN]))
   modifyEnv fun env => registered.addEntry env tk
   let t2 ← IO.monoNanosNow
   if launchProto.time.get (← getOptions) then
@@ -167,7 +153,7 @@ def kernelArg : MetaM Nat := do
   return (← getConstInfo ``KernelOps.launch).type.getForallBinderNames.idxOf `k
 
 /-- **The kernels that `e` launches**: `e` is read through the tagged constants (`launchConsts`), which are unfolded,
-down to the fields of `KernelOps`. -/
+down to the fields of `KernelOps`. A launch inside a constant that is not tagged is not seen, and nothing says so. -/
 partial def collectLaunches (pos : Nat) (tags : NameSet) (e : Lean.Expr) : StateRefT (Array Lean.Expr × ExprSet) MetaM Unit := do
   if (← get).2.contains e then return
   modify fun (ks, seen) => (ks, seen.insert e)
@@ -186,6 +172,8 @@ partial def collectLaunches (pos : Nat) (tags : NameSet) (e : Lean.Expr) : State
       if let .const n us := f then
         if launchFields.contains n && pos < args.size then
           modify fun (ks, seen) => (ks.push args[pos]!, seen)
+          -- the other arguments launch too: an input tensor may be the result of a launch
+          for a in args.eraseIdx! pos do visit a
           return
         if tags.contains n then
           -- a method of a class (`KernelElem.run`): the method of the instance
@@ -198,10 +186,12 @@ partial def collectLaunches (pos : Nat) (tags : NameSet) (e : Lean.Expr) : State
               collectLaunches pos tags ((v.instantiateLevelParams ci.levelParams us).beta args)
               return
       else collectLaunches pos tags f
-      for a in args do
-        -- types, instances and proofs launch nothing
-        let ty ← inferType a
-        unless ty.isSort || (← isProp ty) || (← isClass? ty).isSome do collectLaunches pos tags a
+      for a in args do visit a
+where
+  /-- An argument; types, instances and proofs launch nothing. -/
+  visit (a : Lean.Expr) : StateRefT (Array Lean.Expr × ExprSet) MetaM Unit := do
+    let ty ← inferType a
+    unless ty.isSort || (← isProp ty) || (← isClass? ty).isSome do collectLaunches pos tags a
 
 /-- The run-time numbers of an open kernel term: its maximal open subterms of type `Nat`, and the open variables
 outside them. -/
@@ -352,7 +342,7 @@ elab_rules : command
         collect := collect + ((← IO.monoNanosNow) - t)
         for k in ks do
           let i := (registered.getEntries (← getEnv)).length
-          let base := (← getCurrNamespace) ++ n ++ Name.mkSimple s!"entry_{i + 1}"
+          let base := (← getCurrNamespace) ++ n.componentsRev.headD `decl ++ Name.mkSimple s!"entry_{i + 1}"
           if ← registerEntry base k p then count := count + 1 else before := before + 1
     let t1 ← IO.monoNanosNow
     if launchProto.time.get (← getOptions) then
