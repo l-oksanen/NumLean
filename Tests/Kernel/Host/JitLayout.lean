@@ -342,8 +342,50 @@ def caseRanges : IO Unit := do
   n := n + (← rangesOf "twoSteps" twoSteps ((3 : Int), (2 : Int), ()) (AnyBuf.ofTensor (vecF 3 : Float^[36]), ()) [3, 2] 6)
   IO.println s!"jit ranges: {n} ranges of groups, each stores its part of the launch"
 
+/-! ### A test of many words -/
+
+open NumLean.KernelLang.Bound in
+/-- The numbers of a launch that the test of a plan reads, each once. -/
+def planAtoms (p : Host.Plan) : List Atom :=
+  let ofTerms (ts : List (Mono × Nat)) : List Atom := ts.flatMap (·.1)
+  let ofCond : InBounds.Cond → List Atom
+    | .any alts => alts.flatMap fun s => ofTerms s.neg.terms ++ ofTerms s.pos.terms
+    | .param j => [.param j]
+    | .elems b => [.erange b]
+  (((p.bound.map (ofTerms ·.terms)).getD []) ++ (p.conds.getD []).flatMap ofCond).eraseDups
+
+/-- The offset `0` and the strides of 32 axes, twice (`updN`): the axes 0, 16 and 31 are those of `2 × 2 × 3` entries. -/
+def manyInts (j : Nat) : Int :=
+  match j % 33 with
+  | 1 => 6
+  | 17 => 3
+  | 32 => 1
+  | _ => 0
+
+/-- **The test of a launch has no limit on its size**: `updN .axpy 32` tests more than 64 conditions on more than 64
+numbers, and its launch runs the compiled code without bounds tests, with the bits of the interpreter. -/
+def caseManyWords : IO Unit := do
+  let k := (updN .axpy 32).toKernel
+  let p := Host.Plan.of k
+  let atoms := (planAtoms p).length
+  let conds := (p.conds.getD []).length
+  need s!"the test of `updN .axpy 32` has {atoms} numbers and {conds} conditions, expected more than 64" (atoms > 64 && conds > 64)
+  let x : Float^[12] := vecF 3
+  let y : Float^[12] := vecF 4
+  let params : Env Float k.sig.params := ((0.75 : Float), Env.ints manyInts _)
+  let ins : Ins Float k.sig.bufs := (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ()))
+  let gdims : List Nat := (List.range 32).map fun a => if a == 0 || a == 16 then 2 else if a == 31 then 3 else 1
+  let c := Host.Jit.Prepared.ofKernel k "updN .axpy 32"
+  let v := JitCore.entryVerdict c hostScalar64 params ins gdims (ms := [12]) (y, ()) false
+  need s!"the verdict of the entry of `updN .axpy 32` is {v}, expected 2" (v == 2)
+  let got := bits64 (JitCore.runBy c hostScalar64 params ins gdims y)
+  same "updN .axpy 32" got (bits64 (k.evalTensorAt params ins gdims 0 y))
+  same "updN .axpy 32 against the loop" got (bits64 (Tensor.ofFn fun i => ROps.fma 0.75 x[i] y[i] : Float^[12]))
+  IO.println s!"jit words: a test of {atoms} numbers and {conds} conditions runs the compiled code"
+
 /-- **The group.** -/
 def run : IO Unit := do
+  caseManyWords
   caseLayout
   caseKinds
   caseOutputs
