@@ -212,14 +212,15 @@ numbers and one object per buffer.
 ### 6. First launch
 
 The first launch of a registered kernel prints its text to find it: 1.1 ms (`upd`), 2.5 ms (`bz`), 5.1 ms (`value`,
-`d = 2`). For `value` a large part is `Host.Plan.of`, which the entry and the size of its arguments each compute.
-Sharing one plan is the first fix and belongs to `launch-table`; its effect was not measured. If that is not enough, the next design is a second key, the structural hash
-that the memo of the JIT computes already, with the kernel object of the module compared in place of the text.
+`d = 2`). For `value` the largest part is `Host.Plan.of`, the bounds analysis that the test of the launch is
+printed from: about 3.2 of the 5.6 ms of the text, measured alone. The next
+design, if the first step of SciLeanAMR needs it, is a second key: the structural hash that the memo of the JIT
+computes already, with the kernel object of the module compared in place of the text. It was not built.
 
 ## Corrections to the stages
 
 * **`launch-table`**: also the nested loops of a range; the overrides of `launchPre` and `launchNewPre`; the covered
-  launch of per-element kernels; one shared plan; the function that reads large integers; the test of the object
+  launch of per-element kernels; the function that reads large integers; the test of the object
   layouts. Parameters that are small arrays depend on the representation `Rt`; until its certificate covers them they
   take the slow path.
 * **`jit-precompile`**: the form `(_ := …)` and the attribute on families are needed for `Ops.update`. Budget the
