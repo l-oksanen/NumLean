@@ -239,7 +239,7 @@ is an argument of `f`, so that the compiler does not compute the value once for 
 
 /-- What the first launch of the kernel `k` at `Float64` computes, part by part. -/
 def parts (reps : Nat) (nm : String) (k : Kernel) : IO Unit := do
-  let t := Host.Jit.theTarget ()
+  let t ← Host.Jit.theTarget
   let pl := Host.Plan.of k
   let body := Host.bodyText k .f64 .i64
   let entry := Host.Jit.entryPiece k pl .f64 Host.Jit.bodyName

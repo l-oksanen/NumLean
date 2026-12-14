@@ -78,7 +78,8 @@ def caseRegistered : IO Unit := do
     same "floorIn with the proof, a fresh output" (bits64 (floorPreG x hp)) want
     same "floorIn with the proof, from initial contents" (bits64 (floorPreFrom x (Tensor.replicate 3.0) hp)) want
   else throw <| IO.userError "jit register: the precondition does not hold"
-  if Host.Jit.theTarget () != "" then
+  let target ← Host.Jit.theTarget
+  if target != "" then
     same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
   -- `wide` is registered for `avx2,fma` only: a CPU with a wider target finds it (the lookup alone, whatever this CPU has)
   let piece (f : Kernel → String) : String := Host.Jit.bindHoles (f wide.toKernel)
@@ -92,7 +93,7 @@ def caseRegistered : IO Unit := do
     throw <| IO.userError s!"jit register: {w0} workers after a small launch, {w} after the large ones, at most {Host.Par.cap ()} threads"
   let (c, l) ← since base
   unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
-  IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded; {w} workers"
+  IO.println s!"jit register: the registered kernels run at {n} entries (target `{target}`), nothing compiled or loaded; {w} workers"
 
 /-- **`Kernel.memo`**: a launch through it does not build the kernel again, whoever computes the argument. -/
 def caseMemo : IO Unit := do

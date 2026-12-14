@@ -343,7 +343,7 @@ def caseExterns : IO Unit := do
   Host.Jit.countAdd 3
   unless (← Host.Jit.count 3) == c0 + 1 do throw <| IO.userError "jit externs: countAdd"
   -- the CPU: the default target is always supported
-  unless Host.Jit.cpuSupports "sse2" do throw <| IO.userError "jit externs: cpuSupports sse2"
+  unless ← Host.Jit.cpuSupports "sse2" do throw <| IO.userError "jit externs: cpuSupports sse2"
   -- the lock of a key, twice in a row (released between)
   let h ← Host.Jit.keyLock "a key"
   Host.Jit.keyUnlock h
@@ -602,7 +602,7 @@ fails (the map above the floor: the loop), and a foreign library in the cache un
 `Host.Jit.note`, fail on them (so the test sees the lines). -/
 def caseQuiet (base : System.FilePath) : IO Unit := do
   -- a foreign library under the key of the text of `updN .axpy 1` at the target of the CPU
-  let t := Host.Jit.theTarget ()
+  let t ← Host.Jit.theTarget
   let txt := Host.Jit.text updN.axpy.m1.kernel .f64 t
   let dk := Host.Jit.diskKey (Host.Jit.hashText txt) t (← Host.Jit.findCompiler)
   let foreign := base / "qf"

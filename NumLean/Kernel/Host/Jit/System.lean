@@ -76,8 +76,8 @@ or root) could change that, and neither is an adversary of the process. -/
 @[extern "numlean_jit_dir_private"] opaque dirPrivate (path : @& String) : BaseIO Bool
 
 /-- The CPU that runs has every feature of the comma-separated list `t` (`avx512f`, `avx2`, `fma`, …; a feature
-that `c/numlean_jit.c` does not know: no). -/
-@[extern "numlean_jit_cpu_supports"] opaque cpuSupports (t : @& String) : Bool
+that `c/numlean_jit.c` does not know: no). An action, not a value: another machine answers otherwise. -/
+@[extern "numlean_jit_cpu_supports"] opaque cpuSupports (t : @& String) : BaseIO Bool
 
 /-- **Take the lock of the key** in the process: a handle, released by `keyUnlock`. Two threads that take the lock
 of one key wait for each other; locks of two keys are independent. -/
@@ -157,10 +157,17 @@ def targets : List String := ["avx512f", "avx2,fma", ""]
 def targetsOf (supports : String → Bool) : List String := targets.filter fun t => t.isEmpty || supports t
 
 /-- **The targets of the CPU** of this process, the widest first (never empty); `NUMLEAN_JIT_TARGET=default` leaves the
-default one only. The choice of `@[kernel_extern (wide := …)]` made at run time. -/
+default one only. The choice of `@[kernel_extern (wide := …)]` made at run time. An action: the list depends on the
+machine and on the environment, so no value of the logic holds it. -/
 def cpuTargets : BaseIO (List String) := do
   if (← IO.getEnv "NUMLEAN_JIT_TARGET") == some "default" then return [""]
-  return targetsOf (cpuSupports ·)
+  let has ← targets.filterM (cpuSupports ·)
+  return targetsOf has.contains
+
+/-- The widest target of the CPU of this process: the one that the JIT compiles for. -/
+def theTarget : BaseIO String :=
+  return (← cpuTargets).headD ""
+
 
 /-- The compiler: `NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`; and what identifies it in the key
 of the disk (its path, size and time of modification), separated by a line break. -/

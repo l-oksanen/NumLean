@@ -113,7 +113,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_
   return lean_io_result_mk_ok(lean_box_usize((size_t)entry));
 }
 
-/* `Host.Jit.cpuSupports (t : @& String) : Bool`: the CPU has every feature of the comma-separated list `t`
+/* `Host.Jit.cpuSupports (t : @& String) : BaseIO Bool`: the CPU has every feature of the comma-separated list `t`
    (`__builtin_cpu_supports` takes a literal: the features it is asked for are listed here; another is "no"). */
 static int jit_cpu_feature(const char* f, size_t n) {
 #define JIT_FEATURE(s) if (n == sizeof(s) - 1 && memcmp(f, s, n) == 0) return __builtin_cpu_supports(s);
