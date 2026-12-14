@@ -26,7 +26,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
-* `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell;
+* `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell; more keys than the memo has buckets: none is made twice;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
   bits, nothing compiled.
 -/
@@ -290,6 +290,30 @@ def caseMemo : IO Unit := do
   let (c, l) ← since base
   IO.println s!"jit memo: one prepared kernel; compiled {c}, loaded {l}"
 
+/-- The values of `memoForImpl` (tag `6`) for `keys`, asked twice: how often each round makes one. -/
+unsafe def memoRounds {α : Type} (keys : Array α) : IO (Nat × Nat) := do
+  let made ← IO.mkRef 0
+  let round : IO Nat := do
+    made.set 0
+    for h : i in [0:keys.size] do
+      let v : Nat := memoForImpl keys[i] 6 fun _ => unsafeBaseIO do made.modify (· + 1); pure i
+      unless v == i do throw <| IO.userError s!"jit memo: the key {i} has the value {v}"
+    made.get
+  let a ← round
+  pure (a, ← round)
+
+/-- **Keys that share a bucket of the memo all stay**: more keys than a table has buckets (`MEMO_BUCKETS`, 4096), so some
+share one whatever the addresses of the process are; none is made again. Once by structure, and once by address (a
+thunk in a key cannot be compared). -/
+def caseMemoCollisions : IO Unit := do
+  let n := 6000
+  let stamp := toString (← IO.monoNanosNow)
+  let a ← unsafe memoRounds (Array.ofFn fun i : Fin n => (stamp, i.val))
+  let b ← unsafe memoRounds (Array.ofFn fun i : Fin n => (i.val, Thunk.mk fun _ => i.val))
+  unless a == (n, 0) && b == (n, 0) do
+    throw <| IO.userError s!"jit memo: {n} keys twice: made {a} by structure, {b} by address"
+  IO.println s!"jit memo: {n} keys in 4096 buckets, none made twice"
+
 /-- **Every `extern` of `Kernel/Host/Jit/` once**, outside a launch, with the value it must give. The ones that a
 launch calls (`numlean_jit_prepare`, `numlean_jit_ctx_word`, `numlean_jit_finish`, `numlean_jit_load_checked`) are called
 by `bits`, the others (`numlean_jit_new_bytes`, `numlean_jit_push64`) by `Tests/Kernel/Host/JitLayout.lean`. -/
@@ -428,7 +452,7 @@ def caseNotice : IO Unit := do
 /-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
 def child (c : String) : IO Unit :=
   match c with
-  | "first" => do caseExterns; caseCollision; caseConcurrent; caseBits; caseMemo
+  | "first" => do caseExterns; caseCollision; caseConcurrent; caseBits; caseMemo; caseMemoCollisions
   | "second" => caseBits
   | "off" => caseOff
   | "notice" => caseNotice

@@ -521,21 +521,32 @@ LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins
 // reference to the key, so that its address is never another object's while the entry is there. An entry of the
 // second is found by the *structure* of the key (a hash of the whole object graph, then a comparison of the whole
 // graphs): a key that is built again for every call (a kernel made from another kernel object by a function) is
-// found there. A slot is overwritten on a collision. A key whose graph is too large to walk, or that contains an
-// object that cannot be compared by its contents (a thunk, a task, a reference, an external object), is in the
-// first table only.
-#define MEMO_SLOTS 4096
-#define SMEMO_SLOTS 1024
+// found there. A key whose graph is too large to walk, or that contains an object that cannot be compared by its
+// contents (a thunk, a task, a reference, an external object), is in the first table only.
+//
+// Entries of one bucket are chained: **two keys never evict each other because their hashes agree**. (The hash of a key
+// with closures has the addresses of their code, so which keys meet changes with every process; with one entry per slot two
+// kernels of a program would in some processes be prepared again at every launch.) A table holds at most MEMO_CAP
+// entries, so that keys made for every call cannot fill the memory; beyond them the oldest entry goes.
+#define MEMO_BUCKETS 4096   // a power of two
+#define MEMO_CAP 16384
+#define MEMO_ALIKE 8        // entries of one structural hash that a lookup compares
 #define MEMO_BUDGET 200000  // objects visited by one hash or one comparison
 #define MEMO_DEPTH 20000    // nesting of one hash or one comparison
 typedef struct {
     lean_object* key;  // owned; NULL: empty
     uint64_t tag;
-    uint64_t hash;     // the structural table only
+    uint64_t hash;     // of the structure, or the address
     lean_object* val;  // owned
+    uint32_t next;     // the next entry of the bucket, plus one; 0: the last
 } memo_entry;
-static memo_entry g_jmemo[MEMO_SLOTS];
-static memo_entry g_jsmemo[SMEMO_SLOTS];
+typedef struct {
+    memo_entry e[MEMO_CAP];
+    uint32_t head[MEMO_BUCKETS];  // the first entry of the bucket, plus one; 0: none
+    size_t puts;                  // entries made so far: the next goes to puts % MEMO_CAP
+} memo_table;
+static memo_table g_jmemo;   // by address
+static memo_table g_jsmemo;  // by structure
 static pthread_mutex_t g_jmemo_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 static inline uint64_t mix64(uint64_t h, uint64_t x) {
@@ -642,34 +653,64 @@ static int deep_eq(lean_object* a, lean_object* b, long* budget, int depth) {
     return 0;
 }
 
-// Puts (key, tag, hash, val) into a slot (references are taken here) and releases what was there.
-static void memo_put(memo_entry* slot, lean_object* key, uint64_t tag, uint64_t hash, lean_object* val) {
+static inline uint32_t* memo_bucket(memo_table* t, uint64_t tag, uint64_t hash) {
+    return &t->head[mix64(hash, tag) >> 52];  // 12 bits: MEMO_BUCKETS
+}
+
+// The entry of the key object `key` under the tag, by its address; NULL: none. Under the lock.
+static memo_entry* memo_at(lean_object* key, uint64_t tag) {
+    for (uint32_t i = *memo_bucket(&g_jmemo, tag, (uint64_t)(size_t)key); i; i = g_jmemo.e[i - 1].next) {
+        memo_entry* e = &g_jmemo.e[i - 1];
+        if (e->key == key && e->tag == tag) return e;
+    }
+    return NULL;
+}
+
+// Puts (key, tag, hash, val) into a table (references are taken here). An object that is in the table by its address
+// gets the new value; otherwise the entry is a new one, and the oldest one goes when the table is full.
+static void memo_put(memo_table* t, lean_object* key, uint64_t tag, uint64_t hash, lean_object* val) {
     lean_mark_mt(key);
     lean_inc(key);
     if (!lean_is_scalar(val)) {
         lean_mark_mt(val);
         lean_inc(val);
     }
+    lean_object *old_key = NULL, *old_val = NULL;
     pthread_mutex_lock(&g_jmemo_mutex);
-    memo_entry old = *slot;
-    *slot = (memo_entry){key, tag, hash, val};
+    memo_entry* e = t == &g_jmemo ? memo_at(key, tag) : NULL;
+    if (e) {
+        old_key = e->key;
+        old_val = e->val;
+        e->val = val;
+    } else {
+        uint32_t i = (uint32_t)(t->puts++ % MEMO_CAP);
+        e = &t->e[i];
+        if (e->key) {
+            uint32_t* p = memo_bucket(t, e->tag, e->hash);
+            while (*p != i + 1) p = &t->e[*p - 1].next;
+            *p = e->next;
+            old_key = e->key;
+            old_val = e->val;
+        }
+        uint32_t* head = memo_bucket(t, tag, hash);
+        *e = (memo_entry){key, tag, hash, val, *head};
+        *head = i + 1;
+    }
     pthread_mutex_unlock(&g_jmemo_mutex);
-    if (old.key) {
-        lean_dec(old.key);
-        if (!lean_is_scalar(old.val)) lean_dec(old.val);
+    if (old_key) {
+        lean_dec(old_key);
+        if (!lean_is_scalar(old_val)) lean_dec(old_val);
     }
 }
 
-// The slot of the first table for a key object and a tag.
-static inline memo_entry* addr_slot(lean_object* key, uint64_t tag) {
-    size_t h = (((size_t)key >> 4) ^ (size_t)(tag * 0xD6E8FEB86659FD93ull)) * 0x9E3779B97F4A7C15ull;
-    return &g_jmemo[(h >> 20) % MEMO_SLOTS];
+static inline void memo_put_addr(lean_object* key, uint64_t tag, lean_object* val) {
+    memo_put(&g_jmemo, key, tag, (uint64_t)(size_t)key, val);
 }
 
 // `memoName (k : Kernel) (name : @& String) : Kernel`: `k`, with `name` as the value of the object under the tag 2
-// (found by the address of the object, until the slot is used by another).
+// (found by the address of the object, while the entry stays).
 LEAN_EXPORT lean_obj_res numlean_jit_memo_name(lean_obj_arg k, b_lean_obj_arg name) {
-    if (!lean_is_scalar(k)) memo_put(addr_slot(k, 2), k, 2, 0, name);
+    if (!lean_is_scalar(k)) memo_put_addr(k, 2, name);
     return k;
 }
 
@@ -677,10 +718,10 @@ LEAN_EXPORT lean_obj_res numlean_jit_memo_name(lean_obj_arg k, b_lean_obj_arg na
 // entry stays in a table: the key is found by its address, or else by its structure.
 LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean_obj_arg make) {
     if (lean_is_scalar(key)) return lean_apply_1(make, lean_box(0));
-    memo_entry* ps = addr_slot(key, tag);
     pthread_mutex_lock(&g_jmemo_mutex);
-    if (ps->key == key && ps->tag == tag) {
-        lean_object* v = ps->val;
+    memo_entry* at = memo_at(key, tag);
+    if (at) {
+        lean_object* v = at->val;
         lean_inc(v);
         pthread_mutex_unlock(&g_jmemo_mutex);
         lean_dec(make);
@@ -693,34 +734,36 @@ LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean
     uint64_t h = 0;
     long budget = MEMO_BUDGET;
     int structural = deep_hash(key, &h, &budget, 0);
-    memo_entry* ss = NULL;
     if (structural) {
-        ss = &g_jsmemo[mix64(h, tag) % SMEMO_SLOTS];
-        lean_object* cand = NULL;
-        lean_object* v = NULL;
+        // the entries of the hash, compared outside the lock
+        lean_object *ck[MEMO_ALIKE], *cv[MEMO_ALIKE], *found = NULL;
+        int n = 0;
         pthread_mutex_lock(&g_jmemo_mutex);
-        if (ss->key && ss->tag == tag && ss->hash == h) {
-            cand = ss->key;
-            v = ss->val;
-            lean_inc(cand);
-            lean_inc(v);
+        for (uint32_t i = *memo_bucket(&g_jsmemo, tag, h); i && n < MEMO_ALIKE; i = g_jsmemo.e[i - 1].next) {
+            memo_entry* e = &g_jsmemo.e[i - 1];
+            if (e->hash != h || e->tag != tag) continue;
+            ck[n] = e->key;
+            cv[n] = e->val;
+            lean_inc(ck[n]);
+            lean_inc(cv[n]);
+            n++;
         }
         pthread_mutex_unlock(&g_jmemo_mutex);
-        if (cand) {
+        for (int i = 0; i < n; i++) {
             budget = MEMO_BUDGET;
-            int eq = deep_eq(cand, key, &budget, 0);
-            lean_dec(cand);
-            if (eq) {
-                if (lasting) memo_put(ps, key, tag, 0, v);
-                lean_dec(make);
-                return v;
-            }
-            lean_dec(v);
+            if (!found && deep_eq(ck[i], key, &budget, 0)) found = cv[i];
+            else lean_dec(cv[i]);
+            lean_dec(ck[i]);
+        }
+        if (found) {
+            if (lasting) memo_put_addr(key, tag, found);
+            lean_dec(make);
+            return found;
         }
     }
     lean_object* v = lean_apply_1(make, lean_box(0));
-    if (structural) memo_put(ss, key, tag, h, v);
-    if (lasting || !structural) memo_put(ps, key, tag, 0, v);
+    if (structural) memo_put(&g_jsmemo, key, tag, h, v);
+    if (lasting || !structural) memo_put_addr(key, tag, v);
     return v;
 }
 
