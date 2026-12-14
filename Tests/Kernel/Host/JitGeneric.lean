@@ -15,11 +15,12 @@ public meta import Tests.Kernel.Host.JitCore
 Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and no other binder:
 
 * `sqG`: a `Tensor.ofFnK` without annotation (its typed launches go to the JIT at both host scalars);
-* `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, the JIT at `Float32`);
+* `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, where it serves `sqG` too: one text; the JIT at
+  `Float32`);
 * `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the instance of `TensorKernelOps` of the scalar: the kernel of
   the tree by the JIT from the floor of the tuning keys `map`, `zip` on);
-* `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, with `@[jit_precompile Float64 (d := 2, 3)]`: no
-  compilation at `d = 2, 3`, one at `d = 4` (and `5`: the same generic kernel);
+* `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, a parameter of the launch, with
+  `@[jit_precompile Float64]`: one kernel for every `d`, no compilation at `Float64`;
 * `powG`: a `Tensor.ofFnK` with powers: `x ^ 5` calls `pow` at `Float64` and `powf` at `Float32`, through the table
   of functions of the JIT (`Host.Jit.fnNames`), `x ^ 2` is a product;
 * `runG`: `ElemKernel.run` of a kernel of a user through `KernelOps R` (the host's `KernelOps` of generic code,
@@ -67,9 +68,8 @@ def powG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] 
 def runG {n : Nat} (x : R^[n]) : R^[n] :=
   JitCore.sq64.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
 
-/-- A kernel whose loop has the length `d`, precompiled at `Float64` for `d = 2, 3` (the site translated again with
-the literal), the generic kernel (`d` a parameter of the launch) by the JIT at the other values. -/
-@[jit_precompile Float64 (d := 2, 3)]
+/-- A kernel whose loop has the length `d`, a parameter of the launch: precompiled at `Float64` for every `d`. -/
+@[jit_precompile Float64]
 def foldD (d : Nat) {n : Nat} (x : R^[n]) : R^[n] :=
   Tensor.ofFnK fun i => Fin.foldl d (fun s _ => s * x[i] + x[i]) 0
 
@@ -220,23 +220,19 @@ def caseGeneric : IO Unit := do
   same "run generic 64" (bits64 (runG x)) (bits64 (JitCore.sq64 x))
   let (c, l) ← since base
   IO.println s!"jit generic: compiled {c}, loaded {l}"
-  -- sqG at both scalars (sqA has the text of sqG: the body of the table), the map and the zip at both, the kernel
-  -- of the user at Float64
-  unless c == 7 do throw <| IO.userError s!"jit generic: compiled {c}, expected 7"
-  -- the dimension: precompiled at `d = 2, 3` (no compilation), the generic kernel by the JIT at `d = 4` (one)
+  -- sqG at Float32 (sqA has the text of sqG: at Float64 the kernel compiled with this module, at Float32 the body of the
+  -- table), the map and the zip at both, the kernel of the user at Float64
+  unless c == 6 do throw <| IO.userError s!"jit generic: compiled {c}, expected 6"
+  -- the length of the loop is a parameter of the launch: one kernel, compiled with this module
   let x1 : Float^[64] := vecF 3
   let base ← counts
   same "fold d=2" (bits64 (foldD 2 x1)) (bits64 (foldRef 2 x1))
   same "fold d=3" (bits64 (foldD 3 x1)) (bits64 (foldRef 3 x1))
-  let (c, _) ← since base
-  IO.println s!"jit generic: d = 2, 3 at Float64 compiled {c}"
-  unless c == 0 do throw <| IO.userError s!"jit generic: d = 2, 3 compiled {c}, expected 0"
-  let base ← counts
   same "fold d=4" (bits64 (foldD 4 x1)) (bits64 (foldRef 4 x1))
   same "fold d=5" (bits64 (foldD 5 x1)) (bits64 (foldRef 5 x1))
   let (c, _) ← since base
-  IO.println s!"jit generic: d = 4, 5 at Float64 compiled {c}"
-  unless c == 1 do throw <| IO.userError s!"jit generic: d = 4, 5 compiled {c}, expected 1"
+  IO.println s!"jit generic: d = 2, 3, 4, 5 at Float64 compiled {c}"
+  unless c == 0 do throw <| IO.userError s!"jit generic: d = 2, 3, 4, 5 compiled {c}, expected 0"
   let y1 : Float32^[64] := vecF32 3
   same "fold d=2 32" (bits32 (foldD 2 y1)) (bits32 (foldRef32 2 y1))
   same "fold d=4 32" (bits32 (foldD 4 y1)) (bits32 (foldRef32 4 y1))

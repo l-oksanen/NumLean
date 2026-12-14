@@ -65,10 +65,12 @@ entry, which is quadratic at the sizes here). -/
 @[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
 
 set_option linter.numlean.jitSites false in
-/-- `x * x`, a generic `Tensor.ofFnK` without the attribute: at `noCertModel` its launch is the interpreter (the
+/-- `x * x - 3 / 8`, a generic `Tensor.ofFnK` without the attribute, whose kernel no module of the program compiles (one with
+an equal text would serve it): at `noCertModel` its launch is the interpreter (the
 default `KernelOps`, silent up to `semanticsSmall` work items), which is what the bound of the times is measured
 with. -/
-def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
+def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
+  Tensor.ofFnK fun i => x[i] * x[i] - 0.375
 
 /-- NumLean's model of `Float` without the certificate of the host scalar (`HasHostScalar` with its default, `none`): its launches
 through `KernelOps` are the interpreter's. -/
@@ -152,10 +154,10 @@ call site into the JIT) without the JIT: the interpreter, silently, on `1000` en
 (review 2, must-fix 2: it stopped at every size). The same at `Float32`. -/
 def caseUnannotated : IO Unit := do
   let x : Float^[1000] := vecF 5
-  same "unannotated ofFnK 64 n=1000" (bits64 (sqPlain x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] : Float^[1000]))
+  same "unannotated ofFnK 64 n=1000" (bits64 (sqPlain x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] - 0.375 : Float^[1000]))
   let y : Float32^[1000] := vec32 5
   same "unannotated ofFnK 32 n=1000" (bits32 (sqPlain y))
-    (bits32 (Tensor.ofFn fun i => y[i] * y[i] : Float32^[1000]))
+    (bits32 (Tensor.ofFn fun i => y[i] * y[i] - 0.375 : Float32^[1000]))
 
 /-- **The same above `semanticsSmall`** (`70000` entries): the stop of the interpreter as a backend, as on `main`
 (the child exits with an error that names `semanticsSmall`). -/

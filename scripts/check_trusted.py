@@ -44,7 +44,7 @@ KINDS = [
 ]
 
 DECL = re.compile(
-    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|public)\s+)*"
+    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|public|meta)\s+)*"
     r"(def|theorem|lemma|instance|abbrev|opaque|structure|class|inductive)\b\s*(?:\([^)]*\)\s*)?([^\s:({\[]*)")
 
 

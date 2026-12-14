@@ -31,6 +31,8 @@ because evaluating an `Expr` (`evalExpr`) is. -/
 unsafe def evalApplyRuleSetsConfigUnsafe (e : Expr) : TermElabM Config :=
   Meta.evalExpr' (safety := .unsafe) Config ``Config e
 
+/-- The `Config` that a closed term of that type denotes, by the interpreter (`evalApplyRuleSetsConfigUnsafe`, which checks
+the type). Elaboration-time code, without a logical definition. -/
 @[implemented_by evalApplyRuleSetsConfigUnsafe]
 meta opaque evalApplyRuleSetsConfigExpr (e : Expr) : TermElabM Config
 

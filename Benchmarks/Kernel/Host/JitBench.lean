@@ -17,8 +17,8 @@ generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; eac
 scalar. Columns:
 
 * `concrete`: the function at `Float64` (`Float32`): `map_code`, `compile_ofFn` compiled at the call site;
-* `generic, annotated`: the generic function with `@[jit_precompile Float64, Float32]`: for `Tensor.ofFnK` the
-  typed site with the precompiled body; for the others the attribute changes nothing (they are not `ofFnK` sites);
+* `generic, annotated`: the generic `Tensor.ofFnK` with `@[jit_precompile Float64, Float32]`, its kernel compiled with the
+  module; in the other rows the column repeats `generic`;
 * `generic`: the generic function without the attribute: `Tensor.ofFnK` by the typed site, its body compiled by
   the JIT at the first launch; `map`/`zipWith` by the instance of `TensorKernelOps` of the scalar (the loop below
   the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on); `mapSum` by the instance
@@ -53,23 +53,11 @@ def updG {n : Nat} (a : R) (x y : R^[n]) : R^[n] := Axpy.axpy a x y
 /-- A map. -/
 def mapG {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
 
-/-- A map, annotated (no effect: not an `ofFnK` site). -/
-@[jit_precompile Float64, Float32]
-def mapA {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
-
 /-- A zip. -/
 def zipG {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
 
-/-- A zip, annotated (no effect). -/
-@[jit_precompile Float64, Float32]
-def zipA {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
-
 /-- A map-reduction. -/
 def sumG {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
-
-/-- A map-reduction, annotated (no effect). -/
-@[jit_precompile Float64, Float32]
-def sumA {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
 
 /-- A max-reduction of a map. -/
 def maxG {n : Nat} (x : R^[n + 1]) : R := x.mapMax fun v => v * v
@@ -77,9 +65,9 @@ def maxG {n : Nat} (x : R^[n + 1]) : R := x.mapMax fun v => v * v
 /-- A per-element kernel. -/
 def ofG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
 
-/-- A per-element kernel, precompiled at both host scalars. -/
+/-- The same, precompiled at both host scalars, the sum in the other order: with the text of `ofG` it would serve `ofG`. -/
 @[jit_precompile Float64, Float32]
-def ofA {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+def ofA {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
 
 end Generic
 
@@ -108,11 +96,8 @@ def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
 
 @[noinline] def updG64 {n : Nat} (a : Float) (x y : Float^[n]) : Float^[n] := updG a x y
 @[noinline] def mapG64 {n : Nat} (x : Float^[n]) : Float^[n] := mapG x
-@[noinline] def mapA64 {n : Nat} (x : Float^[n]) : Float^[n] := mapA x
 @[noinline] def zipG64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipG x y
-@[noinline] def zipA64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipA x y
 @[noinline] def sumG64 {n : Nat} (x : Float^[n]) : Float := sumG x
-@[noinline] def sumA64 {n : Nat} (x : Float^[n]) : Float := sumA x
 @[noinline] def maxG64 {n : Nat} (x : Float^[n + 1]) : Float := maxG x
 @[noinline] def ofG64 {n : Nat} (x : Float^[n]) : Float^[n] := ofG x
 @[noinline] def ofA64 {n : Nat} (x : Float^[n]) : Float^[n] := ofA x
@@ -182,21 +167,18 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
   -- map
   do
     let c ← timeMap reps x mapC
-    let a ← timeMap reps x mapA64
     let g ← timeMap reps x mapG64
-    line "map" n c a g (compare (bits (mapC x)) (bits (mapG64 x))) shown
+    line "map" n c g g (compare (bits (mapC x)) (bits (mapG64 x))) shown
   -- zipWith
   do
     let c ← timeMap reps x (zipC · y)
-    let a ← timeMap reps x (zipA64 · y)
     let g ← timeMap reps x (zipG64 · y)
-    line "zipWith" n c a g (compare (bits (zipC x y)) (bits (zipG64 x y))) shown
+    line "zipWith" n c g g (compare (bits (zipC x y)) (bits (zipG64 x y))) shown
   -- mapSum
   do
     let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumC x)
-    let (a, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumA64 x)
     let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumG64 x)
-    line "mapSum" n c a g (compare #[(sumC x).toBits] #[(sumG64 x).toBits]) shown
+    line "mapSum" n c g g (compare #[(sumC x).toBits] #[(sumG64 x).toBits]) shown
   -- ofFnK
   do
     let c ← timeMap reps x ofC

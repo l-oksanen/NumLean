@@ -16,7 +16,11 @@ after it are the prototype and its measurements; its code is in the history (`Be
   whole launch runs. The team is chosen in the launch (`Host/Team.lean`) from a count of the operations of the kernel.
 * **Registration**: `kernel_precompile k₁, k₂ at Float64` (`Host/Jit/Register.lean`) compiles the texts with the module, whose
   initializer registers the entries. They are found before the disk and the compiler are asked, also with
-  `NUMLEAN_JIT=off`. The kernels are named by hand; collecting them from a declaration is `jit-precompile`.
+  `NUMLEAN_JIT=off`. The kernels are named by hand.
+* **The attribute** `@[jit_precompile Float32, Float64 (d := 2, 3)]` on a declaration (`Host/Jit/Precompile.lean`) finds the
+  kernels that it launches (`Host/Jit/Collect.lean`) and registers them in the same way. It looks through the constants tagged
+  `@[jit_unfold]` (`Run/JitUnfold.lean`), which the launches of `Run/`, `Tensor.ofFnK` and the operations of `Ops/` and
+  `Complex/` are. Which declarations launch is recorded per module, for the warnings (decision 4).
 * **`Kernel.memo fam a`** (`Run/Memo.lean`): the kernel `fam a`, made once per value of `a`, for a kernel with static arguments.
   It is reducible to `fam a`. The memo compares the whole of `fam` and `a`, so a family that captures a large object (a kernel)
   pays a walk over it at every launch; give what the kernel depends on as `a`. Keys that share a bucket of the memo all
@@ -299,14 +303,18 @@ attribute [jit_precompile Float32, Float64 (op := .axpy) (r := 1, 2) (rowMajor :
 @[jit_unfold]                                                     -- a helper: looked through
 ```
 
-The prototype has the first, the third and the fifth form, as a command (`launch_precompile … in decl`); tuples and
-`(B := _)` are designed, not built.
+All forms are built (`Tests/Kernel/Host/JitPrecompile.lean`). A list in the rows of the second form is syntax of the attribute,
+not a tuple of Lean: the macros of an attribute are expanded before it is read.
 
 * The scalar and the listed values are put into the declaration, its instances are found, and the constants tagged
   `@[jit_unfold]` are unfolded down to `KernelOps.launch*`. A method of a class (`KernelElem.run`) is unfolded at its
   instance. The arguments of a launch are read as well, since an input may be the result of another launch.
 * **The linter is a requirement, not an extra.** The collector cannot tell an untagged helper that launches from any
-  other function, so it must warn when a declaration calls one; `jit-precompile` records which declarations launch.
+  other function, so it warns when a declaration calls one. `JitUnfold.launches` is the record: the definitions
+  that reach a field of `KernelOps`, computed when a module is written. The attribute warns at a called declaration that launches and is
+  neither tagged nor precompiled at the scalar. `linter.numlean.jitSites` warns at the definition that launches itself.
+* **Not seen**: a launch behind the method of a class that is not tagged (`x + y` through `TensorRingOps`, `Tensor.map`
+  through `TensorKernelOps`), since which instance runs is not known in generic code. The maps become launches with `thin-map`.
 * **A number computed at run time needs its own form.** The kernel of `updLaunch` depends on
   `(Layout.grid2 xmap ymap).dims.length`, which is no parameter, so listing parameters is not enough. `(_ := …)`
   gives its values. It is accepted only when a kernel depends on one such number; otherwise the attribute goes on the
@@ -315,14 +323,14 @@ The prototype has the first, the third and the fifth form, as a command (`launch
   launches an equal kernel, whose text is the same, so the table finds it. A replacement that launches a *different*
   kernel with the same result is missed; the linter and a run with `NUMLEAN_JIT=off` show it. That run must be a
   program: under `#eval` a large launch without compiled code ends Lean with exit code 1 and no message.
-* **Recursive declarations.** `jit-precompile` either reads them (through the equations of the definition) or refuses
-  them as the prototype does. A time stepper written by recursion on the number of steps is a natural case.
-* **Messages** (those of the prototype):
+* **Recursive declarations are refused**, with a message that says to mark the step. Lean keeps a recursive definition as a
+  recursor, and reading its equations would find the kernels of the step only, which the attribute on the step does too.
+* **Messages**:
   * "`valueLaunch` launches the kernel … which depends on [d]: list the values to compile, (d := …)";
   * "… which depends on the run-time number …: list the values to compile, (_ := …), or give the attribute to the
     family of the kernel";
   * "`updN` is a family of kernels with the open parameters [rowMajor]: list the values to compile, (rowMajor := …)";
-  * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are unfolded";
+  * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are looked through (`@[jit_unfold]`)…";
   * "`f` is recursive, and its launches are not collected: make one step a definition of its own, and give it the
     attribute";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".

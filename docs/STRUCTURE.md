@@ -156,11 +156,12 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
       - `Kernel/Host/Extern/Text.lean`: The text of the inline `extern` of a kernel on the host
     - `Kernel/Host/Internal/`: tier 3, 5 files
     - `Kernel/Host/Jit/`: Jit: kernels compiled on the host at run time
-      - `Kernel/Host/Jit/Annotation.lean`: `@[jit_precompile …]`: the scalars at which the call sites of generic code are compiled with the package
+      - `Kernel/Host/Jit/Collect.lean`: The kernels that a declaration launches
       - `Kernel/Host/Jit/Entry.lean`: The entry of a kernel: C that reads the arguments of a launch from Lean's objects
       - `Kernel/Host/Jit/KernelOps.lean`: The host as a backend of code generic in the scalar
       - `Kernel/Host/Jit/Launch.lean`: The launch of a kernel through its entry
       - `Kernel/Host/Jit/Map.lean`: The element-wise maps of the host scalars by the JIT
+      - `Kernel/Host/Jit/Precompile.lean`: `@[jit_precompile …]`: the kernels that a declaration launches, compiled with the module
       - `Kernel/Host/Jit/Register.lean`: Kernels compiled with a module, and registered when it is initialised
       - `Kernel/Host/Jit/System.lean`: The system side of the host JIT: the compiler, the cache, the locks, the loading
       - `Kernel/Host/Jit/Text.lean`: The text of a JIT kernel, and its key
@@ -298,6 +299,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Run/ElemKernel.lean`: A per-element kernel on tensors: one launch of its kernel
     - `Kernel/Run/InPlace.lean`: Proving that a launch may store into a buffer it reads, step by step
     - `Kernel/Run/Independent.lean`: What a launch demands: independent stores, and loads that an update in place allows
+    - `Kernel/Run/JitUnfold.lean`: Which declarations launch kernels, and `@[jit_unfold]`
     - `Kernel/Run/Launch.lean`: Launches of a kernel on tensors, and the class `KernelOps` of a backend
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
     - `Kernel/Run/Memo.lean`: A kernel made from run-time parameters, built once: `Kernel.memo`

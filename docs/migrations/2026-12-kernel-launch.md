@@ -14,6 +14,22 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
 | the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar Rs R]` | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar Rs R]` too, or a bundle that has it (`RealModelOps`) |
 
+## `@[jit_precompile]` on every launch
+
+`@[jit_precompile Float32, Float64]` compiled the `Tensor.ofFnK` sites of a declaration; it now compiles every kernel that the
+declaration launches, without changing the declaration. Annotations with scalars only, `@[nospecialize, jit_precompile Float64]`,
+stay as they are. What differs:
+
+| Before | After | What to do downstream |
+|---|---|---|
+| a `Tensor.ofFnK` of small tensors was skipped | compiled | Delete the workaround (Lanyon, the face launches of `Euler`, `Euler2D`) |
+| `(d := 2, 3)` made a kernel per value with the literal in place of `d` | lists the values of a parameter on which the **kernel** depends, of any type | At a `Tensor.ofFnK` whose `d` is a parameter of the launch: drop the list (a warning says so) |
+| a kernel that could not be compiled was left to the JIT silently | an error that names what the kernel depends on | List its values, or `(B := _)` for "by the JIT at run time" |
+| an error on a declaration that exists already | `attribute [jit_precompile …] f` | |
+| the attribute was read before the body | it is applied after the code of the declaration is compiled, and evaluates the kernels | A `module` imports the modules of its kernels with `public meta import` too |
+| the linter `linter.numlean.jitSites` looked at `Tensor.ofFnK` | at every definition that launches kernels itself | `@[jit_unfold]` on a helper (it needs `@[expose]`), `@[jit_precompile …]` on the others |
+| `Host.Jit.annotation`, `scalarTags`, `dimValues`, `lint`, `addImplementedBy`, `castTo` (`Jit/Annotation.lean`) | removed | |
+
 New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).
 
 A launch that runs the interpreter for lack of compiled code stops the program above 65536 work items, as before; the

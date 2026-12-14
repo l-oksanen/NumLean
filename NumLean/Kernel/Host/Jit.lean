@@ -4,12 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Jit.Annotation
+public import NumLean.Kernel.Host.Jit.Collect
 public import NumLean.Kernel.Host.Jit.Entry
 public import NumLean.Kernel.Host.Jit.EntryLemmas
 public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Jit.Launch
 public import NumLean.Kernel.Host.Jit.Map
+public import NumLean.Kernel.Host.Jit.Precompile
 public import NumLean.Kernel.Host.Jit.Register
 public import NumLean.Kernel.Host.Jit.System
 public import NumLean.Kernel.Host.Jit.Text
@@ -32,6 +33,9 @@ library kept in a cache on disk, `dlopen`. What a launch must know about its sca
   kernel object, and the launches `launchWith`, `launchNewWith` through the entry.
 * `Jit/Register`: `kernel_precompile k at Float64`: the text of a kernel compiled with a module, its entry put into the
   table of the process when the module is initialised.
+* `Jit/Collect`: the closed kernels that a declaration launches, read from its definition.
+* `Jit/Precompile`: `@[jit_precompile Float64 (d := 2, 3)]`: those kernels compiled with the module of the declaration, and the
+  linter `linter.numlean.jitSites`.
 * `Jit/KernelOps`: the host as the backend of code generic in the scalar: `instKernelOpsHost`, logically the
   interpreter, whose compiled code runs compiled kernels at a host scalar.
 -/

@@ -92,8 +92,6 @@ NumLean/Kernel/Host/Extern/Par.lean l3Bytes extern=1
 NumLean/Kernel/Host/Extern/Par.lean pinCaller extern=1
 NumLean/Kernel/Host/Extern/Par.lean threads extern=1
 NumLean/Kernel/Host/Extern/Par.lean workers extern=1
-NumLean/Kernel/Host/Jit/Annotation.lean addImplementedBy unsafe=1
-NumLean/Kernel/Host/Jit/Annotation.lean castTo unsafeCast=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.new extern=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.peek extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.set extern=1 unsafe=1
@@ -150,6 +148,8 @@ NumLean/Kernel/Host/Jit/System.lean keyUnlock extern=1
 NumLean/Kernel/Host/Jit/System.lean loadChecked extern=1
 NumLean/Kernel/Host/Jit/System.lean resolve unsafe=1
 NumLean/Kernel/Host/Jit/System.lean resolveKeyed unsafe=1
+NumLean/Kernel/OfFn/Internal/Host.lean Compile.addImplementedBy unsafe=1
+NumLean/Kernel/OfFn/Internal/Host.lean Compile.unsafeCastTo unsafeCast=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoImpl unsafe=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoNameOf unsafe=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoNamed implemented_by=1
@@ -157,7 +157,7 @@ NumLean/Kernel/Run/Memo.lean memoForImpl extern=1 unsafe=1
 NumLean/Kernel/Run/Memo.lean memoName extern=1 unsafe=1
 NumLean/Kernel/Run/Semantics.lean runSemantics implemented_by=1
 NumLean/Kernel/Run/Semantics.lean runSemanticsImpl unsafe=1
-NumLean/Meta/Visualize/Command.lean <top> unsafe=2
+NumLean/Meta/Visualize/Command.lean visualizeTerm unsafe=2
 NumLean/Scalar/AdaptiveFloat.lean foldComps implemented_by=1
 NumLean/Scalar/AdaptiveFloat.lean foldCompsImpl lcProof=1 unsafe=1
 NumLean/Scalar/AdaptiveFloat.lean grow implemented_by=1
@@ -176,7 +176,8 @@ NumLean/Scalar/Internal/FastLiterals.lean float32OfNatFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean float32OfScientificFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean floatOfNatFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean floatOfScientificFast extern=1
-NumLean/SmallTensor/Internal/Generate.lean $ lcProof=1 unsafe=1
+NumLean/SmallTensor/Internal/Generate.lean $ unsafe=1
+NumLean/SmallTensor/Internal/Generate.lean genFlatWriter lcProof=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlat implemented_by=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlatImpl lcProof=1 unsafe=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean writeFlat implemented_by=1
@@ -252,8 +253,10 @@ NumLean/Storage/Internal/OfFlatFn.lean writeFlatImpl unsafe=1
 NumLean/Storage/Internal/OfFlatFn.lean writeFlatLoop lcProof=2 unsafe=1
 NumLean/Storage/Uninit.lean withUninit implemented_by=1
 NumLean/Storage/Uninit.lean withUninitImpl lcProof=1 unsafe=1
-NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigUnsafe implemented_by=1 unsafe=2
-NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProc implemented_by=1 unsafe=1
+NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigExpr implemented_by=1
+NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigUnsafe unsafe=2
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean elabRuleProc unsafe=1
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProc implemented_by=1
 NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProcImpl unsafe=2
 NumLean/Tensor/Internal/ReadBlock.lean readBlock implemented_by=1
 NumLean/Tensor/Internal/ReadBlock.lean readBlockImpl lcProof=2 unsafe=1

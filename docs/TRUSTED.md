@@ -65,7 +65,7 @@ of what is trusted shows as a change of that file.
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
-  `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `docs/design/host-jit.md`. Logically
+  `Compile.addImplementedBy` (`NumLean/Kernel/OfFn/Internal/Host.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
   and no logical definition mentions the certificate.
 * **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A library in

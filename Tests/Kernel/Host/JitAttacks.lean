@@ -33,10 +33,7 @@ Elaboration-time checks (no group to run) of the attack list of the host JIT (`d
   `kernel_precompile` generates;
 * **a certificate from `Classical.choice`** (the type is `Nonempty`) is noncomputable: no compiled code can hold it,
   so no instance that runs can carry it;
-* **`@[jit_precompile …]`** names only the host scalars, and on a declaration that exists already it is an error
-  (it would have no effect);
-* **the linter** `linter.numlean.jitSites` warns at a generic `Tensor.ofFnK` without the attribute, and is quiet
-  with it;
+* **`@[jit_precompile …]`** names only the host scalars (what it compiles, and its messages: `JitPrecompile.lean`);
 -/
 
 @[expose] public section
@@ -257,36 +254,12 @@ run_cmd do
 
 variable {R Rs : Type} [RealModelOps R Rs]
 
-/-- A generic per-element kernel, elaborated without the attribute. -/
-def late {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] + x[i]
-
 /--
-error: `@[jit_precompile]` on `NumLean.Tests.KernelLang.Host.JitAttacks.late`, which is elaborated already: the attribute is read while the body is elaborated, so it must be written on the declaration itself
--/
-#guard_msgs in
-attribute [jit_precompile Float64] late
-
-/--
-error: `@[jit_precompile]`: the host scalars are `Float32` and `Float64`, not `UInt8`
+error: `@[jit_precompile]`: the host scalars are `Float32` and `Float64`, not `UInt8` (another attribute goes before `jit_precompile`)
 -/
 #guard_msgs in
 @[jit_precompile UInt8]
 def wrongScalar {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] + x[i]
-
-/-! ### The linter -/
-
-/--
-warning: `Tensor.ofFnK` in `NumLean.Tests.KernelLang.Host.JitAttacks.unannotated` launches the kernel language at a scalar that is a variable without code precompiled at the host scalars: at `Float32` and `Float64` its first launch compiles it (the JIT). Precompile it with `@[jit_precompile Float32, Float64]` on the declaration, or justify it with `set_option linter.numlean.jitSites false in`
--/
-#guard_msgs in
-set_option linter.numlean.jitSites true in
-def unannotated {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
-
-#guard_msgs in
-set_option linter.numlean.jitSites true in
-@[jit_precompile Float64, Float32]
-def annotated {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
-
 
 /-! ### At run time: the logical value
 

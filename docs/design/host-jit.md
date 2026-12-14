@@ -65,15 +65,13 @@ Where generic code meets it:
 | `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
 | `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
 
-`@[jit_precompile Float32, Float64]` on a generic declaration compiles its `Tensor.ofFnK` sites with the module (the
-bodies registered at initialisation: no compiler at run time). With `(d := 2, 3)` (a natural number of the
-context that the function mentions) the site is translated again at each value with the literal in place of `d`
-(`compile_ofFn` otherwise makes `d` a parameter of the launch; with the literal the loops have a known length) and
-compiled at the annotated scalars; the generic kernel gets typed launches into the JIT at every scalar, and the
-compiled code compares `d` with the values (`foldD` in `Tests/Kernel/Host/JitGeneric.lean`: no compilation at
-`d = 2, 3`, one at `d = 4, 5`). On a declaration that exists already the attribute is an error (it is read while
-the body is elaborated). The linter `linter.numlean.jitSites` warns at a generic `ofFnK` without the attribute: on
-inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
+`@[jit_precompile Float32, Float64]` on a declaration compiles the kernels that it launches with the module
+(`Host/Jit/Precompile.lean`): whatever launches them, a `Tensor.ofFnK` (also of small tensors), an `ElemKernel.run`, an operation
+of `Kernel/Ops/`. The declaration is not changed. Values of parameters on which a kernel depends are listed, `(d := 2, 3)`. See
+`kernel-launch.md`, decision 4. A natural number that `compile_ofFn` makes a parameter of the launch needs no list: one kernel
+serves every value (`foldD` in `Tests/Kernel/Host/JitGeneric.lean`).
+The linter `linter.numlean.jitSites` warns at a definition that launches kernels and has neither this attribute nor
+`@[jit_unfold]`: on inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
 
 ## Without the JIT
 
@@ -83,7 +81,7 @@ inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users
 | `Tensor.map`, `Tensor.zipWith` at a concrete float (`map_code`) | its compiled member, as on `main` (the JIT is not involved) | the same |
 | `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
 | `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
-| `Tensor.ofFnK` in generic code with `@[jit_precompile …]`, at an annotated scalar | its precompiled body | (no generic sites) |
+| a launch of a declaration with `@[jit_precompile …]`, at a listed scalar and a listed value | its precompiled body | (no generic sites) |
 | `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the interpreter, silently up to `semanticsSmall` (65536) work items, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` (the typed site's launch without a body, `Host.Jit.slowLarge`, as the default `KernelOps`) | the same (the default `KernelOps`) |
 | `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
 | the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
@@ -101,7 +99,7 @@ entries a stop that names `semanticsSmall`, as on `main`).
 What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
 where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated generic
 `Tensor.ofFnK`, `ElemKernel.run`), silent up to 65536 work items, which stops above. Such a program puts
-`@[jit_precompile Float32, Float64]` on its generic `ofFnK` declarations.
+`@[jit_precompile Float32, Float64]` on the declarations that launch.
 
 ## The certificate, and the logical definitions
 
@@ -215,7 +213,7 @@ runs generic code at a host float now compiles at its first launch (hundreds of 
 
 **Every package**, the environment: `NUMLEAN_JIT=on|off|warn` (default `on`), `NUMLEAN_CC` (the compiler),
 `NUMLEAN_JIT_TARGET=default` (no wide build), `XDG_CACHE_HOME` (the cache: `numlean/jit` under it). Where to put
-`@[jit_precompile Float32, Float64]`: on the generic declarations whose `Tensor.ofFnK` runs in a program where a
+`@[jit_precompile Float32, Float64]`: on the declarations whose launches run in a program where a
 compiler at run time is unwelcome (benchmarks, programs shipped without a toolchain); with it the module compiles
 the kernels at both scalars. Turn the linter on in a package with
 `leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]`.
@@ -228,7 +226,7 @@ added when it was built (the uniform launch among them has been replaced by the 
 `cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
 `runTestAt`; after the review `add`, `Cell.set`, `resolve`, `memoForImpl` are `unsafe`, and the site memo and
 the literal keys of the typed sites are gone: a site holds `Prepared.ofKernel` of its kernel), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
-`castTo` (`Jit/Annotation.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
+`castTo` (now `Compile.addImplementedBy`, `Compile.unsafeCastTo`, `OfFn/Internal/Host.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
 `hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `kernelServed` (round 2 of the merge: whether
 the JIT serves a map, without a closure on the caller's path), `Prepared.launchOr` (the typed sites
 without a second elaborator), `Prepared.body`, `hostBits`, `ofKernelMemo` (the memo of a kernel object), `dirPrivate` (the cache directory is
@@ -236,16 +234,9 @@ private), `theTarget` (the
 target asked once), `keyLock`/`keyUnlock` (a lock per key, not a global one), `fileLock`/`fileUnlock` (the lock
 between processes), `loadChecked` (the library checked at load).
 
-What `addImplementedBy` makes trusted at a site with `(d := …)`: that the site translated with the literal `v` (its
-kernel, its parameters, its buffers) computes what the generic site computes when `d = v` (the compiled code takes it
-only then). The translation is the same `compile_ofFn` with its proofs, on the goal with `v` in place of `d`, so this
-is the assumption of every site (the compiled code is the launch of the kernel the tactic proved), not a new one.
-
 ## Open
 
 * `mapSum` and `mapMax` at a generic scalar do not run the JIT (they are within 1.1× of the concrete code anyway).
 * `ElemKernel.run` from generic code: about 2 µs of fixed cost, the uniform launch (above); a typed launch for a
   constant kernel at a generic scalar would need an elaboration hook at the call of `ElemKernel.run`.
-* `(d := …)` specialises the `Tensor.ofFnK` sites only (not `Tensor.map`/`zipWith`, which have no `d` to
-  specialise), and only the first natural number of the context that the annotation names and the function uses.
 * Complex scalars: no certificate and no JIT text for the `real[2]` launches of `ComplexTensorKernelOps`.
