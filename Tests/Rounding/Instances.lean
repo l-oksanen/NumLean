@@ -164,6 +164,48 @@ example (z w : Complex64) (h : ROps.IsFinite (RCOps.re (R := Float) (z * w))) :
   have := LawfulRoundingRCOps.re_mul_error_le (R := Float) z w h
   rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
 
+/-! ## Small powers -/
+
+section SmallPow
+
+variable {R K : Type} [ROps R] [ToReal R] [LawfulRoundingROps R] [RCOps R K] [LawfulRoundingRCOps (R := R) K]
+
+/-- A generic proof rewrites `x ^ 2` with the law of the class: `fl(x ^ 2 + y)` errs by two roundings. -/
+example (x y : R) (h : ROps.IsFinite (x ^ 2 + y)) :
+    |toReal (x ^ 2 + y) - (toReal x ^ 2 + toReal y)| ≤
+      unitRoundoff R * |toReal (x ^ 2) + toReal y| + (unitRoundoff R * toReal x ^ 2 + underflowBound R) := by
+  have h1 := LawfulRoundingROps.add_error_le h
+  have h2 := LawfulRoundingROps.npow_two_error_le (LawfulRoundingROps.isFinite_add h).1
+  rw [abs_le] at *
+  constructor <;> linarith
+
+example (x : R) : x ^ 2 = x * x := LawfulSmallPow.npow_two x
+example (z : K) : z ^ 2 = z * z := LawfulSmallPow.npow_two z
+example (z : K) : z ^ 3 = z * z * z := LawfulSmallPow.npow_three z
+
+end SmallPow
+
+example (x : Float) : x ^ 2 = x * x := LawfulSmallPow.npow_two x
+example (x : Float32) : x ^ 3 = x * x * x := LawfulSmallPow.npow_three x
+example (z : Complex64) : z ^ 2 = z * z := LawfulSmallPow.npow_two z
+example (z : Complex32) : z ^ 3 = z * z * z := LawfulSmallPow.npow_three z
+example : LawfulSmallPow ℝ := inferInstance
+example : LawfulSmallPow ℂ := inferInstance
+
+/-- The cube at `Float` with the constants filled in. -/
+example (x : Float) (h : ROps.IsFinite (x ^ 3)) :
+    |toReal (x ^ 3) - toReal x ^ 3| ≤ Rounding.gamma (2 ^ (-53 : ℤ)) 2 * |toReal x| ^ 3 +
+      ((1 + 2 ^ (-53 : ℤ)) * |toReal x| + 1) * 2 ^ (-1075 : ℤ) := by
+  have := LawfulRoundingROps.npow_three_error_le h IEEEBinary.gammaValid_two
+  rwa [Float64.Lemmas.unitRoundoff_eq_two_zpow, Float64.Lemmas.underflowBound_eq_two_zpow] at this
+
+/-- The real part of a `Complex64` square. -/
+example (z : Complex64) (h : ROps.IsFinite (RCOps.re (R := Float) (z ^ 2))) :
+    |toReal (RCOps.re (R := Float) (z ^ 2)) - (toReal z.re ^ 2 - toReal z.im ^ 2)| ≤
+      Rounding.gamma (unitRoundoff Float) 2 * (toReal z.re ^ 2 + toReal z.im ^ 2) +
+        2 * (1 + unitRoundoff Float) * underflowBound Float :=
+  LawfulRoundingRCOps.re_npow_two_error_le z h
+
 /-- `Nat.cast` at `Float` (SciLean gap N28): the literal law, with `u = 2⁻⁵³`, `η = 2⁻¹⁰⁷⁵`. -/
 example (n : ℕ) (h : ROps.IsFinite (n : Float)) :
     |toReal (n : Float) - n| ≤ 2 ^ (-53 : ℤ) * n + 2 ^ (-1075 : ℤ) := by

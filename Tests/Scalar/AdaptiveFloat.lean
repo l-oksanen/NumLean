@@ -607,6 +607,18 @@ of the `evalRat`s. -/
 #guard let a := AdaptiveFloat.ofFloat (Float.ofBits 0x1A70000000000000)
   a.evalRat == 1 / 2 ^ 600 && (AdaptiveFloat.mul a a).evalRat != a.evalRat * a.evalRat
 
+/-! ### Small powers: `x ^ 2 = x * x`, `x ^ 3 = x * x * x` with the same components
+
+The values are those of `npowRec`, which starts at `1 * x`. -/
+
+example (x : AdaptiveFloat Float) : x ^ 2 = x * x := rfl
+example (x : AdaptiveFloat Float32) : x ^ 3 = x * x * x := LawfulSmallPow.npow_three x
+
+#guard (eF64 ^ 2).evalRat == eF64.evalRat ^ 2 && (eF64 ^ 2).isNonoverlapping
+#guard (fF64 ^ 3).evalRat == fF64.evalRat ^ 3 && (fF64 ^ 3).isNonoverlapping
+#guard (fF64 ^ 0).evalRat == 1 && (fF64 ^ 1).toList.map Float.toBits == fF64.toList.map Float.toBits
+#guard (List.range 6).all fun n => (fF64 ^ n).evalRat == (npowRec n fF64).evalRat
+
 /-! ### `det` at `(AdaptiveFloat Float)^⟦n, n⟧` (`Scalar/AdaptiveFloat/Ops.lean`, `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`)
 
 Integer matrices, compared through `evalRat` with the determinant at `ℚ`. -/
