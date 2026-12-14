@@ -26,7 +26,7 @@ The launch takes no proof of independence from the caller: `ElemKernel.Lemmas.in
 proved in `Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel.
 
 The output of a launch is fresh: logically `runFlat` is `Kernel.run` from a tensor of zeros, and its compiled
-code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNew`).
+code is `ElemKernel.runFlatNew`, the launch without initial contents (`Kernel.runNewCovered`).
 
 Every launch takes, last, an optional kernel object `K` built once, with the proof `hK` that it is `k.toKernel`
 (by default `k.toKernel` and `rfl`), which the compiled code launches without building a kernel: see
@@ -34,7 +34,7 @@ Every launch takes, last, an optional kernel object `K` built once, with the pro
 
 The width of an element type and its scalars (`Ty.outWidth`, `Ty.scalar`) are in `IR/ElemKernel.lean`; the
 theorems about the result are in `Run/ElemKernelLemmas.lean`. Proof obligations kept here:
-`ElemKernel.Lemmas.independent_toKernel`, `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new`
+`ElemKernel.Lemmas.independent_toKernel`, `covers_toKernel`, `Lemmas.ofFn_zero_eq_replicate`, `ElemKernel.Lemmas.runFlat_eq_new`
 and `runFlat_eq_runFlatNew` (the `@[csimp]` equation), `Lemmas.axesSize_shape`.
 -/
 
@@ -57,6 +57,14 @@ theorem ElemKernel.Lemmas.independent_toKernel (k : ElemKernel out) (params : En
     k.toKernel.Independent params bufs gdims m :=
   ElemKernel.Internal.independent_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims) (m := m)
 
+/-- **A per-element kernel stores to every scalar of its output** (`Kernel.Covers` of its one output): the
+hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`, `Host.Code.runNew`). -/
+theorem ElemKernel.Lemmas.covers_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
+    ∀ d : Fin (axesSize gdims * out.outWidth), ∃ x : R,
+      ((d.val : Int), x) ∈ k.toKernel.outStores params bufs gdims 0 :=
+  ElemKernel.Internal.covers_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims)
+
 end Independent
 
 section Tensor
@@ -75,14 +83,16 @@ def ElemKernel.runFlat [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
 
 /-- **The launch of a per-element kernel, as it is compiled**: `ElemKernel.runFlat` into a fresh output
-(`Kernel.runNew`), without a tensor of zeros to start from. A per-element kernel stores to every scalar of its
-output, so the two are equal (`ElemKernel.Lemmas.runFlat_eq_runFlatNew`, which is `@[csimp]`: every compiled
-`runFlat`, `run`, `runArr` is this function). On device tensors it is one allocation and one launch. -/
+without initial contents (`Kernel.runNewCovered`): a per-element kernel stores to every scalar of its output
+(`ElemKernel.Lemmas.covers_toKernel`), so no backend fills it, and the two are equal
+(`ElemKernel.Lemmas.runFlat_eq_runFlatNew`, which is `@[csimp]`: every compiled `runFlat`, `run`, `runArr` is this
+function). It is one allocation and one launch. -/
 @[inline] def ElemKernel.runFlatNew [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) :
     Tensor R (Fin (axesSize gdims * out.outWidth)) :=
-  (Kernel.built k.toKernel K hK).runNew params ins gdims _
+  (Kernel.built k.toKernel K hK).runNewCovered params ins gdims _
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) gdims _)
+    (ElemKernel.Lemmas.covers_toKernel k params (Ins.views k.sig.bufs ins) gdims)
 
 /-! ### Proof obligations: the compiled `runFlat` -/
 
@@ -97,7 +107,7 @@ theorem ElemKernel.Lemmas.runFlat_eq_new [KernelOps R] (k : ElemKernel out) (par
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (K : Kernel) (hK : K = k.toKernel) :
     k.runFlat params ins gdims K hK = k.runFlatNew params ins gdims K hK := by
   unfold ElemKernel.runFlat ElemKernel.runFlatNew
-  rw [Kernel.Lemmas.runNew_eq_run, Lemmas.ofFn_zero_eq_replicate]
+  rw [Kernel.Lemmas.runNewCovered_eq_runNew, Kernel.Lemmas.runNew_eq_run, Lemmas.ofFn_zero_eq_replicate]
 
 /-- The compiled `ElemKernel.runFlat` launches into a fresh output (`@[csimp]`, for `ElemKernel.runFlat` and
 through it for `ElemKernel.run` and `ElemKernel.runArr`). -/

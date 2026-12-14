@@ -20,11 +20,11 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
 * `externs`: every `extern` of `Kernel/Host/Jit/` called once, outside a launch, with the value it must give;
 * `concurrent`: eight tasks launch `dotChunkN4 1` at `Float32` for the first time at once: one compilation (the
   lock of the key);
-* `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`, `Prepared.runAt`, `Prepared.runInPlace`)
-  against the precompiled launches of the same kernels, bit for bit, at `Float32` and `Float64`: an update
+* `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`), launched through their entries
+  (`runBy`), against the precompiled launches of the same kernels, bit for bit, at `Float32` and `Float64`: an update
   (`updN .axpy 1`, into a fresh output and in place), a reduction (`dotChunkN4 1`), the per-element kernel of a
-  `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the C test of the text against `Plan.test`
-  on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
+  `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
+  `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
 * `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
@@ -70,31 +70,44 @@ def mapP64 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float) 1) := Host.Jit.Prep
 def mapP32 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float32) 1) :=
   Host.Jit.Prepared.ofKernel _ "mapFam treeE 1 (32)"
 
-/-- The map by the JIT at `Float64`, through a contiguous layout. -/
-def mapJit64 {n : Nat} (x : Float^[n]) : Float^[n] :=
-  mapP64.runAt hostScalar64 ((treeE Float).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
-    (AnyBuf.ofTensor x, ()) [n] 0 x
-
-/-- The map by the JIT at `Float32`. -/
-def mapJit32 {n : Nat} (x : Float32^[n]) : Float32^[n] :=
-  mapP32.runAt hostScalar32 ((treeE Float32).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
-    (AnyBuf.ofTensor x, ()) [n] 0 x
-
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
+/-- The run-time body of `runBy`: the launch through the entry of the prepared kernel. -/
+unsafe def runByImpl {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  let outs : Outs R [m] := (init, ())
+  (c.launchOuts hs params ins gdims outs [] false).1
+
+/-- **The launch of a prepared kernel with one output** from the contents `init`, for launches that are independent (as
+those of this file are: no proof is asked). -/
+@[implemented_by runByImpl]
+def runBy {k : Kernel} (_c : Host.Jit.Prepared k) (_hs : HostScalar R Rs) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
+  k.evalTensorAt params ins gdims 0 init
+
+/-- The map by the JIT at `Float64`, through a contiguous layout. -/
+def mapJit64 {n : Nat} (x : Float^[n]) : Float^[n] :=
+  runBy mapP64 hostScalar64 ((treeE Float).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
+    (AnyBuf.ofTensor x, ()) [n] x
+
+/-- The map by the JIT at `Float32`. -/
+def mapJit32 {n : Nat} (x : Float32^[n]) : Float32^[n] :=
+  runBy mapP32 hostScalar32 ((treeE Float32).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
+    (AnyBuf.ofTensor x, ()) [n] x
+
 /-- `y := a x + y` by the JIT, into a fresh output. -/
 def axpyJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
-  axpyP.runAt hs (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] 0 y
+  runBy axpyP hs (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y
 
 /-- The partial sums of `x · y` by the JIT. -/
 def dotJit (hs : HostScalar R Rs) {n : Nat} (x y : R^[n]) : R^[1] :=
-  dotP.runAt hs ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
-    (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] 0 (Tensor.replicate 0)
+  runBy dotP hs ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
+    (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] (Tensor.replicate 0)
 
 /-- The kernel of `sq64` by the JIT on `x`. -/
 def sqJit (hs : HostScalar R Rs) {n : Nat} (x : R^[n]) : R^[n] :=
-  sqP.runAt hs () (AnyBuf.ofTensor x, ()) [n] 0 (Tensor.replicate 0)
+  runBy sqP hs () (AnyBuf.ofTensor x, ()) [n] (Tensor.replicate 0)
 
 /-! ### The cases -/
 
@@ -131,44 +144,74 @@ def since (base : Nat × Nat) : IO (Nat × Nat) := do
   let t1 ← IO.monoNanosNow
   pure (a, (t1 - t0).toFloat / 1000.0)
 
-/-- The verdict of the compiled test of a launch (`Host.Jit.Prepared.test`, the C test of the text once the body
-is loaded) and that of `Host.Plan.test`, interpreted. -/
-@[noinline] def verdicts {k : Kernel} (c : Host.Jit.Prepared k) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (gdims : List Nat) (m : Nat) (proved : Bool) : Host.Verdict × Host.Verdict :=
-  (c.test params ins gdims 0 m proved, (c.plan.get.test k params ins gdims 0 m proved).to64)
+/-- The run-time body of `entryVerdict`: the word `1` of the context that the entry fills. -/
+unsafe def entryVerdictImpl {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs)
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms)
+    (proved : Bool) : Nat :=
+  let c' : Host.Jit.Prepared c.kern := unsafeCast c
+  (Host.Jit.ctxWord (c'.begin_ hs (unsafeCast params) (unsafeCast ins) gdims outs proved) 1).toNat
 
-/-- Fails unless the compiled test and `Plan.test` give the same verdict on each launch of `vs`; the verdicts. -/
-def agree (what : String) (vs : List (Host.Verdict × Host.Verdict)) : IO (List Host.Verdict) := do
+/-- The verdict of the entry of a prepared kernel on a launch: `0`, `1` or `2` (a value of the runtime). -/
+@[implemented_by entryVerdictImpl]
+opaque entryVerdict {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms) (proved : Bool) : Nat
+
+/-- A verdict of `Host.Jit.verdict` as the entry writes it. -/
+def verdictWord : Host.Verdict → Nat
+  | .i64 => 1
+  | .i64In => 2
+  | _ => 0
+
+/-- The verdict of the entry and that of `Host.Jit.verdict`, interpreted. -/
+@[noinline] def verdicts {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms) (proved : Bool) : Nat × Nat :=
+  (entryVerdict c hs params ins gdims outs proved, verdictWord (Host.Jit.verdict k params ins gdims ms proved))
+
+/-- What was seen of a comparison of verdicts: how often each pair (entry, logic) occurred. -/
+abbrev Seen := Std.TreeMap (Nat × Nat) Nat (fun a b => compare (a.1 * 3 + a.2) (b.1 * 3 + b.2))
+
+/-- Counts the pairs `vs`; fails on one where the entry is less safe than `Host.Jit.verdict`. -/
+def agree (what : String) (seen : Seen) (vs : List (Nat × Nat)) : IO Seen := do
+  let mut seen := seen
   for (a, b) in vs do
-    unless a == b do
-      throw <| IO.userError s!"jit test {what}: the C test gives {repr a}, Plan.test {repr b} (all: {repr vs})"
-  pure (vs.map (·.1))
+    unless a ≤ b do
+      throw <| IO.userError s!"jit test {what}: the entry gives {a}, Host.Jit.verdict {b} (all: {repr vs})"
+    seen := seen.insert (a, b) (seen.getD (a, b) 0 + 1)
+  pure seen
 
-/-- **The C test against `Plan.test`** on launches of the kernels whose bodies are loaded: small and large
-operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updN .axpy 1` and the grid), an
-output larger than the operands. -/
+/-- **The test of the entry against `Host.Jit.verdict`** on launches of the kernels whose bodies are loaded: small and
+large operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updN .axpy 1` and the grid), an
+output larger than the operands. The entry may be safer, only where a number passes `2^63`. -/
 def caseTest : IO Unit := do
   let x : Float^[3] := vecF 1
   let y : Float^[3] := vecF 2
   let big : List Int := [0, 1, 2, 3, 2 ^ 20, 2 ^ 31 - 1, 2 ^ 31, 2 ^ 40, 2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 64,
     2 ^ 70, -1, -(2 ^ 31), -(2 ^ 63)]
-  let mut seen : Array Host.Verdict := #[]
+  let mut seen : Seen := {}
+  let mut small : Seen := {}
   for o in big do
     for st in big do
       for e in [0, 3, 4, 2 ^ 31, 2 ^ 40, 2 ^ 63, 2 ^ 64] do
-        let vs ← agree "axpy" [verdicts axpyP ((0.5 : Float), (o, (st, (o, (st, ())))))
-          (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] 3 false]
-        seen := seen ++ vs.toArray
+        let v := verdicts axpyP hostScalar64 ((0.5 : Float), (o, (st, (o, (st, ())))))
+          (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] (ms := [3]) (y, ()) false
+        seen ← agree s!"axpy {o} {st} [{e}]" seen [v]
+        if o.natAbs ≤ 2 ^ 20 && st.natAbs ≤ 2 ^ 20 && e ≤ 2 ^ 40 then
+          small ← agree s!"axpy {o} {st} [{e}]" small [v]
   for n in ([0, 1, 3, 1000, 2 ^ 31, 2 ^ 40] : List Nat) do
     for g in [[1], [3], [2 ^ 32], [2, 3]] do
-      let vs ← agree "dot" [verdicts dotP (((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int),
-          ((1 : Int), ()))))))) : Env Float _) (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) g 1 false,
-        verdicts sqP () (AnyBuf.ofTensor x, ()) g n false,
-        verdicts sqP () (AnyBuf.ofTensor x, ()) g n true]
-      seen := seen ++ vs.toArray
-  let kinds := [Host.Verdict.semantics, .i64, .i64In].filter seen.contains
-  IO.println s!"jit test: {seen.size} launches, the C test is Plan.test; verdicts seen: {repr kinds}"
-  unless kinds.length == 3 do throw <| IO.userError "jit test: not every verdict was seen"
+      seen ← agree s!"dot {n} {g}" seen [verdicts dotP hostScalar64
+        (((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ()))))))) : Env Float _)
+        (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) g (ms := [1]) ((Tensor.replicate 0 : Float^[1]), ()) false]
+  for n in ([0, 1, 3, 1000] : List Nat) do
+    for g in [[], [0], [1], [3], [2 ^ 32], [2 ^ 70], [2 ^ 32, 2 ^ 32], [2, 3]] do
+      for proved in [false, true] do
+        small ← agree s!"sq {n} {g}" small [verdicts sqP hostScalar64 () (AnyBuf.ofTensor x, ()) g (ms := [n])
+          ((Tensor.replicate 0 : Float^[n]), ()) proved]
+  IO.println s!"jit test: (entry, Host.Jit.verdict) and how often: {seen.toList}; of small numbers: {small.toList}"
+  for v in [0, 1, 2] do
+    unless seen.contains (v, v) do throw <| IO.userError s!"jit test: the verdict {v} was not seen"
+  unless small.toList.all fun ((a, b), _) => a == b do
+    throw <| IO.userError "jit test: the entry is safer than Host.Jit.verdict on small numbers"
 
 /-- The first launch of each kernel (timed: it compiles or loads it), then the bits against the precompiled
 launches. `n` above the size from which `Tensor.map` runs its compiled kernel. -/
@@ -248,8 +291,8 @@ def caseMemo : IO Unit := do
   IO.println s!"jit memo: one prepared kernel; compiled {c}, loaded {l}"
 
 /-- **Every `extern` of `Kernel/Host/Jit/` once**, outside a launch, with the value it must give. The ones that a
-launch calls (`numlean_jit_call`, `numlean_jit_run_test_at`, `numlean_jit_push64`, `numlean_jit_load_checked`) are
-called by `bits`. -/
+launch calls (`numlean_jit_prepare`, `numlean_jit_ctx_word`, `numlean_jit_finish`, `numlean_jit_load_checked`) are called
+by `bits`, the others (`numlean_jit_new_bytes`, `numlean_jit_push64`) by `Tests/Kernel/Host/JitLayout.lean`. -/
 def caseExterns : IO Unit := do
   -- the table: a key never added has no body; a body is found only for its own text, and the first body stays
   unless (← Host.Jit.find "no such key" "") == 0 do throw <| IO.userError "jit externs: find of an unknown key"
@@ -296,7 +339,7 @@ def caseExterns : IO Unit := do
   let cc ← Host.Jit.findCompiler
   Host.Jit.ccSet "cc-b"
   unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
-  -- a cell: set, then peek, the six slots (the bodies, the C tests, the marks); a slot past them is `0`
+  -- a cell: set, then peek, the six slots (the entries, the bodies, the marks); a slot past them is `0`
   let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
   unsafe cell.set 2 7
   unsafe cell.set 5 9
@@ -308,18 +351,15 @@ def caseExterns : IO Unit := do
   let a : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 1
   let b : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 2
   unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoForImpl"
-  -- `testOf` of a body not in the table
-  unless (← Host.Jit.testOf 0) == 0 do throw <| IO.userError "jit externs: testOf"
   IO.println "jit externs: every extern answered"
 
-/-- A cell of `updN .axpy 1` whose bodies `caseCollision` sets by hand. -/
+/-- A cell of `updN .axpy 1` whose code `caseCollision` sets by hand. -/
 def collisionP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "collision"
 
-/-- Puts the body `b` (and its C test) into the slot of the precision `p` of `collisionP`. -/
-unsafe def setCollisionBody (p : Prec) (b : USize) : IO Unit := do
-  let t ← Host.Jit.testOf b
-  if t != 0 then collisionP.cellOf.set (Host.Jit.precSlot p + 2) t
-  collisionP.cellOf.set (Host.Jit.precSlot p) b
+/-- Puts the entry `e` and its body into the slots of the precision `p` of `collisionP`. -/
+unsafe def setCollisionCode (p : Prec) (e : USize) : IO Unit := do
+  collisionP.cellOf.set (Host.Jit.precSlot p + 2) (Host.Jit.bodyOf e)
+  collisionP.cellOf.set (Host.Jit.precSlot p) e
 
 /-- **Two texts of one key** (a collision of the hash, forced: `resolveKeyed` with one key for both): each gets the
 body of its own library, and that body computes its own kernel. The texts are those of `updN .axpy 1` at `Float64`
@@ -344,8 +384,8 @@ def caseCollision : IO Unit := do
   unless ba' == ba do throw <| IO.userError "jit collision: A resolved again is another body"
   unless bb' != ba do throw <| IO.userError "jit collision: B resolved again runs the body of A"
   -- each body runs its own kernel
-  (unsafe setCollisionBody .f64 ba : IO Unit)
-  (unsafe setCollisionBody .f32 bb : IO Unit)
+  (unsafe setCollisionCode .f64 ba : IO Unit)
+  (unsafe setCollisionCode .f32 bb : IO Unit)
   let n := 1000
   let x : Float^[n] := vecF 3
   let y : Float^[n] := vecF 4
@@ -353,11 +393,11 @@ def caseCollision : IO Unit := do
   let y32 : Float32^[n] := vecF32 4
   let pa : Float × Int × Int × Int × Int × Unit := (0.75, 0, 1, 0, 1, ())
   let pb : Float32 × Int × Int × Int × Int × Unit := (0.75, 0, 1, 0, 1, ())
-  same "collision: the body of A" (bits64 (collisionP.runAt hostScalar64 pa
-      (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] 0 y))
+  same "collision: the body of A" (bits64 (runBy collisionP hostScalar64 pa
+      (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y))
     (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
-  same "collision: the body of B" (bits32 (collisionP.runAt hostScalar32 pb
-      (AnyBuf.ofTensor y32, (AnyBuf.ofTensor x32, ())) [n] 0 y32))
+  same "collision: the body of B" (bits32 (runBy collisionP hostScalar32 pb
+      (AnyBuf.ofTensor y32, (AnyBuf.ofTensor x32, ())) [n] y32))
     (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
   IO.println "jit collision: each body computes its own kernel"
   -- the cache directory that the JIT made is private (`0700`), whatever the umask (`0002` here makes the group

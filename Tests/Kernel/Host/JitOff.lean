@@ -70,10 +70,11 @@ default `KernelOps`, silent up to `semanticsSmall` work items), which is what th
 with. -/
 def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
 
-/-- NumLean's model of `Float` without the certificate of the host scalar (`hostScalar := none`): its launches
+/-- NumLean's model of `Float` without the certificate of the host scalar (`HasHostScalar` with its default, `none`): its launches
 through `KernelOps` are the interpreter's. -/
 @[instance_reducible] def noCertModel : RealModelOps Float (Buffer Float) :=
-  { (inferInstance : RealModelOps Float (Buffer Float)) with toTensorKernelOps := instTensorKernelOpsBuffer }
+  { (inferInstance : RealModelOps Float (Buffer Float)) with
+    toHasHostScalar := {}, toTensorKernelOps := instTensorKernelOpsBuffer }
 
 /-- The time of the interpreter for one entry (µs): the least of five calls on `4000` entries (after one call not
 timed; below the work at which the semantics stop, `semanticsSmall`). -/

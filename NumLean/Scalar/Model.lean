@@ -35,6 +35,7 @@ public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Platform
+public import NumLean.Storage.HostScalar
 
 /-!
 # Scalar model bundles
@@ -50,9 +51,9 @@ laws that floats break.
 `LawfulTensorKernelOps Rs R` a parent of `LawfulRealModelOps`). Code generic in the scalar,
 `{R Rs : Type} [RealModelOps R Rs]`, maps, zips and reduces with no binder of its own, and at the host scalars
 it reaches compiled code: the instances at `Buffer Float32` and `Buffer Float64` (`Kernel/Host/MapAuto.lean`)
-run the kernel of the tree by the JIT (`Kernel/Host/Jit/Map.lean`), and they carry the certificate of their
-host scalar (`TensorKernelOps.hostScalar`), from which the host's `KernelOps` of generic code
-(`Kernel/Host/Jit/KernelOps.lean`) runs every kernel launch (`Tensor.ofFnK`, `ElemKernel.run`) by the JIT.
+run the kernel of the tree by the JIT (`Kernel/Host/Jit/Map.lean`). **The certificate of a host scalar is in the model
+too** (`HasHostScalar R Rs`, a parent, `Storage/HostScalar.lean`): from it the host's `KernelOps` of generic code
+(`Kernel/Host/Jit/KernelOps.lean`) runs every kernel launch (`Tensor.ofFnK`, `ElemKernel.run`) by compiled code.
 `Tensor.ofFnK` and `Tensor.map` written in a declaration generic in the scalar are also compiled with the package
 at the scalars of `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Annotation.lean`). The instances:
 `Array K` (`Interface/Host/TensorKernel.lean`, at `ℝ`), `Buffer Float32`, `Buffer Float64`. **The complex
@@ -103,6 +104,7 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   -- lawful data structure operations
   ArrayType Rs R,
   HasDefaultFlatRepr R Rs,
+  HasHostScalar R Rs,
   TensorType Rs,
   TensorRingOps Rs R,
   TensorKernelOps Rs R,

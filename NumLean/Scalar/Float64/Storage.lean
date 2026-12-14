@@ -64,4 +64,7 @@ opaque hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64 inferInstance 
 /-- The host scalar `Float64` with the storage `Buffer Float64`: binary64, with its certificate `hostCert64`. -/
 def hostScalar64 : HostScalar Float64 (Buffer Float64) := ⟨.f64, hostCert64⟩
 
+/-- `Float64` with the storage `Buffer Float64` is a host scalar. -/
+instance instHasHostScalarFloat64 : HasHostScalar Float64 (Buffer Float64) := ⟨some hostScalar64⟩
+
 end NumLean

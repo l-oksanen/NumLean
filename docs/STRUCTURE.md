@@ -156,11 +156,11 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Host/Internal/`: tier 3, 5 files
     - `Kernel/Host/Jit/`: Jit: kernels compiled on the host at run time
       - `Kernel/Host/Jit/Annotation.lean`: `@[jit_precompile …]`: the scalars at which the call sites of generic code are compiled with the package
-      - `Kernel/Host/Jit/KernelOps.lean`: The host as a backend of code generic in the scalar: `KernelOps` through the JIT
-      - `Kernel/Host/Jit/Launch.lean`: The launch of a kernel compiled at run time
+      - `Kernel/Host/Jit/Entry.lean`: The entry of a kernel: C that reads the arguments of a launch from Lean's objects
+      - `Kernel/Host/Jit/KernelOps.lean`: The host as a backend of code generic in the scalar
+      - `Kernel/Host/Jit/Launch.lean`: The launch of a kernel through its entry
       - `Kernel/Host/Jit/Map.lean`: The element-wise maps of the host scalars by the JIT
       - `Kernel/Host/Jit/System.lean`: The system side of the host JIT: the compiler, the cache, the locks, the loading
-      - `Kernel/Host/Jit/Test.lean`: The test of a launch, compiled with the JIT text
       - `Kernel/Host/Jit/Text.lean`: The text of a JIT kernel, and its key
     - `Kernel/Host/Lib/`: The kernels of the library, compiled on the host, and the tables of their code
       - `Kernel/Host/Lib/AxpySelf.lean`: The update of a buffer from itself, compiled on the host

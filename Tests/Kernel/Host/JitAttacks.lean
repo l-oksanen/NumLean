@@ -16,9 +16,9 @@ Elaboration-time checks (no group to run) of the attack list of the host JIT (`d
   the certificates of NumLean (`hostCert64`, `hostCert32`) are of one scalar, one storage, one precision and
   NumLean's instances each, so they certify no other (`Float64` at binary32, `Float32` as `Float64`);
 * **a model whose operations are not NumLean's cannot carry it** (the probe of the review,
-  `review-jit-platform.md`: an `ROps Float` whose `mul` adds, with `hostScalar := some hostScalar64`): refused at
-  every reader of the certificate, the field `TensorKernelOps.hostScalar`, `kernelOpsAt`, the launches of a
-  prepared kernel, the maps of the host scalars (`Jit.mapB`, `Jit.zipB`), `kernelServed`, `HostScalar.select`, and
+  `review-jit-platform.md`: an `ROps Float` whose `mul` adds, with the certificate `some hostScalar64`): refused at
+  every reader of the certificate, the class `HasHostScalar`, `kernelOpsAt`, the launches `launchWith` and
+  `launchNewWith`, the maps of the host scalars (`Jit.mapB`, `Jit.zipB`), `kernelServed`, `HostScalar.select`, and
   likewise for `ArrayType`, `HasDefaultFlatRepr` (an `ArrayType` is lawful, `get_eq`, so one that reads other values
   cannot be written; the index is the binding all the same); and at run time (the group
   `KernelLang.Host.JitAttacks.run`) such a model without the certificate computes the logical value through the
@@ -95,12 +95,15 @@ attribute [local instance 100000] weirdROps
 #guard_msgs in
 #refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (hostScalar64 : HostScalar Float (Buffer Float))
 
--- The field of the instance (the review's `weirdTKO`).
+-- The class that carries it to generic code.
 /-- info: refused -/
 #guard_msgs in
-#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer"
-  ({ (instTensorKernelOpsBuffer : TensorKernelOps (Buffer Float) Float) with hostScalar := some hostScalar64 } :
-    TensorKernelOps (Buffer Float) Float)
+#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (⟨some hostScalar64⟩ : HasHostScalar Float (Buffer Float))
+
+-- The instance of `Float64` is not found at these operations.
+/-- info: refused -/
+#guard_msgs in
+#refuse_term "HasHostScalar" (inferInstance : HasHostScalar Float (Buffer Float))
 
 -- The host's `KernelOps` at a given certificate.
 /-- info: refused -/
@@ -112,11 +115,16 @@ attribute [local instance 100000] weirdROps
 #guard_msgs in
 #refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.mapB (K := Float) (Rt := fun s => SmallTensor Float s) hostScalar64)
 
--- The launch of a prepared kernel.
+-- The launches at a certificate.
 /-- info: refused -/
 #guard_msgs in
-#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.Prepared.runAt (R := Float) (Rs := Buffer Float)
-  (Rt := fun s => SmallTensor Float s) hostScalar64)
+#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.launchWith (R := Float) (Rs := Buffer Float)
+  (Rt := fun s => SmallTensor Float s) (some hostScalar64))
+
+/-- info: refused -/
+#guard_msgs in
+#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.launchNewWith (R := Float) (Rs := Buffer Float)
+  (Rt := fun s => SmallTensor Float s) (some hostScalar64))
 
 -- Whether the JIT serves a kernel.
 /-- info: refused -/
@@ -183,6 +191,12 @@ error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelL
 #guard_msgs in
 def memoOther (k : KernelLang.Kernel) : Nat := KernelLang.Host.Jit.memoForImpl k 0 fun _ => 1
 
+/--
+error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.Host.Jit.bodyOf'
+-/
+#guard_msgs in
+def callAny : USize := KernelLang.Host.Jit.bodyOf 4096
+
 /-! ### The attribute -/
 
 variable {R Rs : Type} [RealModelOps R Rs]
@@ -240,7 +254,7 @@ def sqPlain {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
 def sqAnnotated {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
 
 /-- `x * x`, a generic `Tensor.map`: the instance of `TensorKernelOps` of the model (at `Float32`, `Float64`, NumLean's
-reads the certificate, `Host.Jit.mapB`). -/
+holds the certificate, `Host.Jit.mapB`). -/
 def sqMapG {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * v
 
 end Generic
@@ -248,9 +262,10 @@ end Generic
 section WeirdRun
 attribute [local instance 100000] weirdROps
 
-/-- The model of the review's probe without the certificate (`hostScalar := none`: `instTensorKernelOpsBuffer`). -/
+/-- The model of the review's probe without the certificate (`HasHostScalar` with its default, `none`). -/
 @[instance_reducible] def weirdModel : RealModelOps Float (Buffer Float) where
   toTensorRingOps := @instTensorRingOpsOfArrayType _ _ _ _ weirdROps.toRCOps.toRingOps _
+  toHasHostScalar := {}
   toTensorKernelOps := instTensorKernelOpsBuffer
   toAxpy := inferInstance
   SmallRep := fun s => SmallTensor Float s

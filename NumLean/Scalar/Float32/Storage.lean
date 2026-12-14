@@ -65,4 +65,7 @@ opaque hostCert32 : HostScalar.Seal Float32 (Buffer Float32) .f32 inferInstance 
 /-- The host scalar `Float32` with the storage `Buffer Float32`: binary32, with its certificate `hostCert32`. -/
 def hostScalar32 : HostScalar Float32 (Buffer Float32) := ⟨.f32, hostCert32⟩
 
+/-- `Float32` with the storage `Buffer Float32` is a host scalar. -/
+instance instHasHostScalarFloat32 : HasHostScalar Float32 (Buffer Float32) := ⟨some hostScalar32⟩
+
 end NumLean

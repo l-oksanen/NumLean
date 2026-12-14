@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Interface.Host.Internal.TensorKernel
+public import NumLean.Storage.HostScalar
 
 /-!
 # The generic tensor kernels
@@ -31,6 +32,9 @@ a storage declares its instance (`instTensorKernelOpsArray`). -/
     [HasDefaultFlatRepr K Ks] [ROps K] : TensorKernelOps Ks K :=
   NumLean.Internal.instTensorKernelOpsOfArrayType
 
+
+/-- A scalar stored in an `Array` is no host scalar: no C reads an array of objects. -/
+instance instHasHostScalarArray {K : Type} [HasDefaultFlatRepr K (Array K)] [ROps K] : HasHostScalar K (Array K) where
 
 /-- The element-wise maps and map-reductions of the specification storage `Array K`: the generic loops. -/
 instance instTensorKernelOpsArray {K : Type} [HasDefaultFlatRepr K (Array K)] [ROps K] :

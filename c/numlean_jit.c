@@ -3,14 +3,17 @@ Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 */
 /* The host JIT of NumLean's kernel language: `NumLean/Kernel/Host/Jit.lean` for the design, `docs/TRUSTED.md` and
-   the docstring of `Host.Jit.Prepared.trustedRun` for what is trusted of this file. With
+   the docstring of `Host.Jit.launchWith` for what is trusted of this file. With
    `NumLean/Kernel/Host/Jit/System.lean`, the only code of the JIT that depends on the operating system (Linux:
    `dlopen`, `flock`, `pthread`).
 
    **What a JIT kernel is.** A shared library compiled at run time from one C text (`Host.Jit.text`, in Lean) that
    defines two functions and its own text, and refers to no symbol outside itself:
 
-     uint8_t numlean_jit_body(size_t ctx, size_t lo, size_t hi);   the groups lo .. hi-1 of a launch (`Host.bodyText`)
+     size_t  numlean_jit_entry(size_t args, size_t phase, size_t);  the entry of the kernel (`Host.Jit.entryPiece`): it
+                                                                    reads the arguments of a launch from Lean's
+                                                                    objects and knows the address of the body, the
+                                                                    groups lo .. hi-1 of a launch (`Host.bodyText`)
      void    numlean_jit_init(void* const* fns, size_t n);          the functions of the process it may call
      const char numlean_jit_text[]; const size_t numlean_jit_text_len;   the text it was compiled from (the source
                                                                     without these two, `Host.Jit.textSymbol`)
@@ -21,14 +24,15 @@ Released under Apache 2.0 license as described in the file LICENSE.
    precompiled kernels of this process call (the C library linked into it): the same bits.
 
    **What this file does.** `numlean_jit_load_checked` loads such a library, compares the text it holds with the
-   text of the kernel, and returns the address of its body; `numlean_jit_find`, `numlean_jit_add` are the table of
-   the process from keys (strings) to bodies and their texts (a body is found only for its own text);
-   `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in the process, `numlean_jit_file_lock`,
-   `numlean_jit_file_unlock` the lock of a file between processes (`flock`),
-   under which a key is resolved (compiled or loaded) once; a cell (`numlean_jit_cell_*`) is what a call site keeps:
-   the body of each precision, resolved at its first launch; `numlean_jit_memo` keeps what is computed once per
-   kernel object; `numlean_jit_call` binds the arguments of a launch into the context array and runs the body, on the
-   calling thread or on the pool (`numlean_par_for`, `c/numlean_par.c`). */
+   text of the kernel, and returns the address of its entry; `numlean_jit_find`, `numlean_jit_add` are the table of
+   the process from keys (strings) to entries and their texts (an entry is found only for its own text), which holds
+   the entries of the libraries loaded at run time and those that a module registers when it is initialised
+   (`Host/Jit/Register.lean`); `numlean_jit_key_lock`, `numlean_jit_key_unlock` the lock of one key in the process,
+   `numlean_jit_file_lock`, `numlean_jit_file_unlock` the lock of a file between processes (`flock`), under which a
+   key is resolved (compiled or loaded) once; a cell (`numlean_jit_cell_*`) is what is kept of a kernel: the entry and
+   the body of each precision, resolved at its first launch; `numlean_jit_memo` keeps what is computed once per kernel
+   object; `numlean_jit_prepare` and `numlean_jit_finish` are the launch: the entry reads the arguments and tests
+   them, then the body runs on the calling thread or on the pool (`numlean_par_for`, `c/numlean_par.c`). */
 #define _GNU_SOURCE
 /* The ABI of `IO` and `BaseIO` externs of this Lean: no world argument; `BaseIO α` returns the value itself (a
    `size_t` for `USize`, `lean_box(0)` for `Unit`), `IO α` an ok/error object (`lean_io_result_mk_ok`). */
@@ -49,6 +53,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 #include "numlean_par.h"
 
 typedef uint8_t (*jit_body)(size_t, size_t, size_t);
+typedef size_t (*jit_entry_fn)(size_t, size_t, size_t);
 typedef void (*jit_init)(void* const*, size_t);
 
 /* ---------------------------------------------------------------------------------------------------------- */
@@ -76,27 +81,9 @@ LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
 /* Loading a library                                                                                            */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-/* The tests of the loaded libraries, by body (few: one per kernel and precision). */
-typedef struct { size_t body, test; } jit_test_entry;
-static pthread_mutex_t g_tests_mu = PTHREAD_MUTEX_INITIALIZER;
-static jit_test_entry* g_tests = NULL;
-static size_t g_ntests = 0, g_captests = 0;
-static void tests_add(size_t body, size_t test) {
-  pthread_mutex_lock(&g_tests_mu);
-  if (g_ntests == g_captests) {
-    size_t nc = g_captests ? 2 * g_captests : 16;
-    jit_test_entry* t = realloc(g_tests, nc * sizeof(jit_test_entry));
-    if (!t) lean_internal_panic_out_of_memory();
-    g_tests = t;
-    g_captests = nc;
-  }
-  g_tests[g_ntests++] = (jit_test_entry){body, test};
-  pthread_mutex_unlock(&g_tests_mu);
-}
-
 /* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, then compare the text that the
    library holds itself (`numlean_jit_text`, `numlean_jit_text_len`, `Host.Jit.textSymbol`) with `text` byte for
-   byte; when they are equal, give the library the functions of the process and return the address of its body;
+   byte; when they are equal, give the library the functions of the process and return the address of its entry;
    otherwise close it and return an error. The comparison is on the library that is open: a file replaced after the
    open is not the one compared, and a `dlopen` that gives back a library that the process loaded before from the
    same path (glibc does, whatever the file at the path is now) is compared too. The library stays loaded for the
@@ -116,16 +103,14 @@ LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_
         lean_mk_string("NumLean JIT: the library is not the library of the text of the kernel")));
   }
   jit_init init = (jit_init)dlsym(h, "numlean_jit_init");
-  jit_body body = (jit_body)dlsym(h, "numlean_jit_body");
-  if (!init || !body) {
+  void* entry = dlsym(h, "numlean_jit_entry");
+  if (!init || !entry) {
     dlclose(h);
     return lean_io_result_mk_error(lean_mk_io_user_error(
-        lean_mk_string("NumLean JIT: the library has no numlean_jit_init or numlean_jit_body")));
+        lean_mk_string("NumLean JIT: the library has no numlean_jit_init or numlean_jit_entry")));
   }
   init(g_fns, JIT_NFNS);
-  void* test = dlsym(h, "numlean_jit_test");
-  if (test) tests_add((size_t)body, (size_t)test);
-  return lean_io_result_mk_ok(lean_box_usize((size_t)body));
+  return lean_io_result_mk_ok(lean_box_usize((size_t)entry));
 }
 
 /* `Host.Jit.cpuSupports (t : @& String) : Bool`: the CPU has every feature of the comma-separated list `t`
@@ -152,31 +137,6 @@ LEAN_EXPORT uint8_t numlean_jit_cpu_supports(b_lean_obj_arg t) {
     s = e;
   }
   return any;
-}
-
-/* `Host.Jit.testOf (body : USize) : BaseIO USize`: the test of the library whose body is `body`, `0` for a body
-   that came from no library (a precompiled body added by `jit_register`). */
-LEAN_EXPORT size_t numlean_jit_test_of(size_t body) {
-  size_t t = 0;
-  pthread_mutex_lock(&g_tests_mu);
-  for (size_t i = 0; i < g_ntests; i++)
-    if (g_tests[i].body == body) { t = g_tests[i].test; break; }
-  pthread_mutex_unlock(&g_tests_mu);
-  return t;
-}
-
-typedef uint8_t (*jit_test)(const uint64_t*, uint64_t, uint64_t);
-
-/* `Host.Jit.runTestAt`: the C test on the 64-bit words `off, off + 1, …` of the context `vals` (the leaves and the
-   flags of the conditions after the slots, `Host.Jit.Prepared.launchImpl`), `m` and `o` saturated by Lean.
-   At most 64 words; more (or `vals` too short): 0, the semantics. */
-LEAN_EXPORT uint8_t numlean_jit_run_test_at(size_t test, b_lean_obj_arg vals, size_t off, size_t cnt, uint64_t m,
-                                            uint64_t o) {
-  size_t nb = lean_sarray_size(vals);
-  if (cnt > 64 || off > nb / 8 || cnt > nb / 8 - off) return 0;
-  uint64_t buf[64];
-  memcpy(buf, lean_sarray_cptr(vals) + 8 * off, 8 * cnt);
-  return ((jit_test)test)(buf, m, o);
 }
 
 /* `Host.Jit.push64`: `x` as eight bytes, little-endian, after the bytes of `b` (in place when `b` is not shared and
@@ -408,13 +368,13 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* Cells: the bodies of a call site, by precision                                                               */
+/* Cells: the code of a kernel, by precision                                                                    */
 /* ---------------------------------------------------------------------------------------------------------- */
 
 #define JIT_CELL_SLOTS 6
 
 typedef struct {
-  /* the bodies (0, 1), the C tests (2, 3), the mark of a resolution that found no body (4, 5), by precision */
+  /* the entries (0, 1), their bodies (2, 3), the mark of a resolution that found no entry (4, 5), by precision */
   _Atomic size_t body[JIT_CELL_SLOTS];
 } jit_cell;
 
@@ -424,7 +384,7 @@ static lean_external_class* g_cell_class = NULL;
 static pthread_once_t g_cell_once = PTHREAD_ONCE_INIT;
 static void cell_class_init(void) { g_cell_class = lean_register_external_class(cell_finalize, cell_foreach); }
 
-/* `Host.Jit.Cell.new (tag : @& String) (k : @& Kernel) : Cell`: a cell with no body (the kernel is not read). */
+/* `Host.Jit.Cell.new (tag : @& String) (k : @& Kernel) : Cell`: a cell without code (the kernel is not read). */
 LEAN_EXPORT lean_obj_res numlean_jit_cell_new(b_lean_obj_arg tag, b_lean_obj_arg k) {
   (void)tag;
   (void)k;
@@ -441,65 +401,115 @@ LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t
   return lean_box(0);
 }
 
-/* `Host.Jit.Cell.peek (c : @& Cell) (i : USize) : USize`: the body of the precision `i` when it was resolved, `0`
-   otherwise (the fast path of a launch: one load). */
+/* `Host.Jit.Cell.peek (c : @& Cell) (i : USize) : USize`: the slot `i`, `0` when it was not resolved (the fast path
+   of a launch: one load). */
 LEAN_EXPORT size_t numlean_jit_cell_peek(b_lean_obj_arg c, size_t i) {
   jit_cell* p = (jit_cell*)lean_get_external_data(c);
   return i < JIT_CELL_SLOTS ? atomic_load_explicit(&p->body[i], memory_order_acquire) : 0;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* The call                                                                                                    */
+/* The launch                                                                                                  */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-/* The kinds of the slots of the context array (`Host.Jit.Slot` in Lean). */
-enum { SLOT_VALUE = 0, SLOT_INPUT = 1, SLOT_OUTPUT = 2, SLOT_OUTSIZE = 3, SLOT_FLAG = 4 };
+/* The words of the context of a launch before its arguments (`Host.Jit.Entry.ctxHead`): the number of groups, the
+   verdict of the test, the entry. */
+enum { CTX_GROUPS = 0, CTX_VERDICT = 1, CTX_ENTRY = 2, CTX_HEAD = 3 };
 
-/* `Host.Jit.callBody (body : USize) (out : Rs) (osize which alias : USize) (flag : UInt8) (bufs : @& Array Rs')
-   (vals : @& ByteArray) (kinds : @& ByteArray) (ng team : USize) : Rs`.
+/* The integer `o`, a `Nat` or an `Int` that is not a small one, for an entry: its low 64 bits as `Int64.ofInt` gives
+   them, and its magnitude in `*mag`, `2 ^ 64 - 1` (unknown) when it is no `int64_t`. */
+static uint64_t numlean_jit_big(b_lean_obj_arg o, uint64_t* mag) {
+  int64_t v = lean_int64_of_int(o);
+  lean_object* e = lean_int64_to_int(v);
+  *mag = lean_int_eq(o, e) ? (v < 0 ? -(uint64_t)v : (uint64_t)v) : ~(uint64_t)0;
+  lean_dec(e);
+  return (uint64_t)v;
+}
 
-   The context array has one `uint64_t` per argument of the launch (`Kernel.launchSig`), in its order, as the
-   driver of a parallel kernel fills it (`Host.parLaunchText`): `kinds[i]` says what the slot `i` is, `vals[i]` (eight
-   bytes, little-endian) its value or the number it refers to:
-   a value (its bits); the input buffer `vals[i]` (the data of the storage `bufs[vals[i]]`, or of the output when
-   `vals[i] == alias`: an update in place); the output `vals[i]` (the data of `out` when it is the output `which`,
-   else null); the size of the output `vals[i]` (`osize` or 0); the flag `all_in`. The output is made exclusive
-   first (the storage itself when nothing else holds it, a copy otherwise) and is the result. */
-LEAN_EXPORT lean_obj_res numlean_jit_call(size_t body, lean_obj_arg out, size_t osize, size_t which, size_t alias,
-                                          uint8_t flag, b_lean_obj_arg bufs, b_lean_obj_arg vals,
-                                          b_lean_obj_arg kinds, size_t ng, size_t team) {
-  lean_object* o = lean_sarray_ensure_exclusive(out);
-  size_t na = lean_sarray_size(kinds);
-  const uint8_t* kd = lean_sarray_cptr(kinds);
-  const uint8_t* vb = lean_sarray_cptr(vals);
-  uint64_t small[64];
-  uint64_t* ctx = na <= 64 ? small : malloc(na * sizeof(uint64_t));
-  if (!ctx) lean_internal_panic_out_of_memory();
-  for (size_t i = 0; i < na; i++) {
-    uint64_t v;
-    memcpy(&v, vb + 8 * i, 8);
-    switch (kd[i]) {
-      case SLOT_INPUT: {
-        void* p = (v == alias) ? (void*)lean_sarray_cptr(o)
-                : (v < lean_array_size(bufs)) ? (void*)lean_sarray_cptr(lean_array_get_core(bufs, v)) : NULL;
-        memcpy(&ctx[i], &p, sizeof p);
-        break;
-      }
-      case SLOT_OUTPUT: {
-        void* p = (v == which) ? (void*)lean_sarray_cptr(o) : NULL;
-        memcpy(&ctx[i], &p, sizeof p);
-        break;
-      }
-      case SLOT_OUTSIZE: ctx[i] = (v == which) ? (uint64_t)osize : 0; break;
-      case SLOT_FLAG: ctx[i] = flag; break;
-      default: ctx[i] = v; break;
-    }
+/* `Host.Jit.prepare (entry words : USize) (params : @& α) (ins : @& β) (gdims : @& List Nat) (outs : @& γ)
+   (small : @& ByteArray) : ByteArray`: the context of a launch, `words` words: the entry reads the tuples of the launch
+   and writes the arguments of the body, and its verdict is kept in the context (phase 0 of `Host.Jit.entryPiece`).
+   Nothing but the new context is written. */
+LEAN_EXPORT lean_obj_res numlean_jit_prepare(size_t entry, size_t words, b_lean_obj_arg params, b_lean_obj_arg ins,
+                                             b_lean_obj_arg gdims, b_lean_obj_arg outs, b_lean_obj_arg small) {
+  lean_object* ctx = lean_alloc_sarray(1, 8 * words, 8 * words);
+  uint64_t* c = (uint64_t*)lean_sarray_cptr(ctx);
+  uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)outs,
+                   (size_t)lean_sarray_cptr(small), (size_t)&numlean_jit_big};
+  c[CTX_ENTRY] = entry;
+  c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
+  return ctx;
+}
+
+/* `Host.Jit.newBytes (n : USize) : ByteArray`: `n` bytes without contents. */
+LEAN_EXPORT lean_obj_res numlean_jit_new_bytes(size_t n) { return lean_alloc_sarray(1, n, n); }
+
+/* `Host.Jit.ctxWord (ctx : @& ByteArray) (i : USize) : USize`: a word of the head of a context. */
+LEAN_EXPORT size_t numlean_jit_ctx_word(b_lean_obj_arg ctx, size_t i) {
+  return ((const uint64_t*)lean_sarray_cptr(ctx))[i];
+}
+
+/* `Host.Jit.bodyOf (entry : USize) : USize`: the body of an entry (phase 2). */
+LEAN_EXPORT size_t numlean_jit_body_of(size_t entry) {
+  uint64_t a[1] = {0};
+  return ((jit_entry_fn)entry)((size_t)a, 2, 0);
+}
+
+/* Drop the reference that the buffer `i` of the tuple `ins` holds to its storage `o`, when nobody else sees the
+   tuple: so an output that is the storage of that buffer is not copied. The buffer is an `AnyBuf.scalar` or an
+   `AnyBuf.array`. */
+static void release_storage(lean_object* ins, uint64_t i, lean_object* o) {
+  lean_object* t = ins;
+  for (;; i--) {
+    if (lean_is_scalar(t) || !lean_is_exclusive(t)) return;
+    if (i == 0) break;
+    t = lean_ctor_get(t, 1);
   }
-  /* the number of groups is a slot of the context; `ng` is passed separately so that this file does not read it */
-  if (team <= 1 || ng <= 1) ((jit_body)body)((size_t)ctx, 0, ng);
-  else numlean_par_for(ng, (numlean_par_body)body, (size_t)ctx, team);
-  if (ctx != small) free(ctx);
-  return o;
+  lean_object* b = lean_ctor_get(t, 0);
+  if (!lean_is_exclusive(b)) return;
+  unsigned f = lean_ptr_tag(b) == 0 ? 2 : 4;
+  if (lean_ctor_get(b, f) != o) return;
+  lean_ctor_set(b, f, lean_box(0));
+  lean_dec(o);
+}
+
+/* `Host.Jit.finish (ctx : @& ByteArray) (ins : β) (outs : γ) (alias : @& List Nat) (team : USize) : γ`: the run of a launch
+   whose verdict is not `0`. `outs` is the tuple of the storages of the outputs, whose contents are the initial ones;
+   the output `j` is the storage of the input `alias[j] - 1`, or its own when `alias[j]` is `0` or missing. Every
+   storage is made exclusive (the storage itself when nothing else holds it, a copy otherwise), the entry writes the
+   addresses (phase 1), and the body runs all groups, on `team` threads. The result is `outs`. `ins` is held until the
+   body has run. */
+LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins, lean_obj_arg outs,
+                                            b_lean_obj_arg alias, size_t team) {
+  uint64_t* c = (uint64_t*)lean_sarray_cptr(ctx);
+  lean_object** link = &outs;
+  for (lean_object* al = alias; !lean_is_scalar(*link); link = &lean_to_ctor(*link)->m_objs[1]) {
+    lean_object* t = *link;
+    if (!lean_is_exclusive(t)) {
+      lean_object* r = lean_alloc_ctor(0, 2, 0);
+      for (unsigned f = 0; f < 2; f++) {
+        lean_object* x = lean_ctor_get(t, f);
+        lean_inc(x);
+        lean_ctor_set(r, f, x);
+      }
+      lean_dec(t);
+      *link = t = r;
+    }
+    lean_object* o = lean_ctor_get(t, 0);
+    if (!lean_is_scalar(al)) {
+      size_t j = lean_unbox(lean_ctor_get(al, 0));
+      if (j != 0) release_storage(ins, j - 1, o);
+      al = lean_ctor_get(al, 1);
+    }
+    lean_ctor_set(t, 0, lean_sarray_ensure_exclusive(o));
+  }
+  uint64_t a[3] = {(size_t)c, (size_t)outs, (size_t)alias};
+  jit_body body = (jit_body)((jit_entry_fn)c[CTX_ENTRY])((size_t)a, 1, 0);
+  size_t ng = c[CTX_GROUPS];
+  if (team <= 1 || ng <= 1) body((size_t)(c + CTX_HEAD), 0, ng);
+  else numlean_par_for(ng, (numlean_par_body)body, (size_t)(c + CTX_HEAD), team);
+  lean_dec(ins);
+  return outs;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */

@@ -187,6 +187,7 @@ public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitGeneric
+public import Tests.Kernel.Host.JitLayout
 public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.Axioms
@@ -214,6 +215,7 @@ public import Tests.Kernel.Machine.Ends
 public import Tests.Kernel.Machine.CallsPre
 public import Tests.Kernel.Ring.ReduceChunk
 public import Tests.Scalar.FloatTensorRingOpsDiamonds
+public import Tests.Scalar.HostScalar
 public import Tests.Scalar.FloatTensorScatterDiamonds
 public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
@@ -342,7 +344,9 @@ def groups : List (String × IO Unit) := [
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
+  ("KernelLang.Host.JitLayout.run", NumLean.Tests.KernelLang.Host.JitLayout.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
+  ("Scalar.HostScalar.run", NumLean.Tests.Scalar.HostScalar.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
   ("KernelLang.Host.JitAttacks.run", NumLean.Tests.KernelLang.Host.JitAttacks.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),

@@ -31,7 +31,7 @@ payloads and either sign, the infinities, both zeros, subnormals, the extremes o
 **Statements** about them are proved once, from `[LawfulRealModelOps R]`, and apply at `ℝ` (`mapG_getElem`,
 `sqG_eq`, and their instances at `ℝ` below); **the logical definitions do not mention the certificate**: the
 constants that the values of `sqG`, `sqA`, `mapG` and their call sites mention, transitively through the
-definitions of this module and of the call sites, include no `HostScalar` and no `TensorKernelOps.hostScalar`
+definitions of this module and of the call sites, include no `HostScalar` and no `HasHostScalar`
 (`#guard` below).
 
 `run` (the group `KernelLang.Host.JitGeneric`) runs them at `Float64` and `Float32` in a child process with a fresh
@@ -122,7 +122,7 @@ open Lean in
 /-- No constant about the certificate in the logical definitions of the generic functions. -/
 meta def noCertificate (env : Environment) (c : Name) : Bool :=
   (mentions env c).toList.all fun n =>
-    !(`NumLean.HostScalar).isPrefixOf n && n != `NumLean.TensorKernelOps.hostScalar &&
+    !(`NumLean.HostScalar).isPrefixOf n && n != `NumLean.HasHostScalar.hostScalar &&
       n != `NumLean.hostScalar64 && n != `NumLean.hostScalar32
 
 open Lean Elab Command in

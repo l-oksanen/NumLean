@@ -126,13 +126,13 @@ meta def Compile.finSize (ty : Lean.Expr) : MetaM Lean.Expr := do
   return I.appArg!
 
 /-- **At a scalar that is a variable**, in a declaration, for a closed kernel of real outputs, with an instance of
-`TensorKernelOps` of the scalar (every model has one): the kernel declared as a constant `X` and compiled by
+`HasHostScalar` of the scalar (every model has one): the kernel declared as a constant `X` and compiled by
 `@[kernel_extern]` at `Float32` and `Float64`, with the C at the scalars of the annotation `@[jit_precompile …]` of
 the declaration and typed launches into the JIT at the others (`jit`). The result is a definition of its own,
 `decl.jitOfFn_<i>`: logically `KernelElem.run` of the kernel through the goal's `KernelOps` (as without this), its
 compiled code (`implemented_by`, `Host.Jit.Annotation.addImplementedBy`) the launch on the operands of the
 precision of the scalar, `X.launch64` or `X.launch32` with the operands cast, chosen by the certificate of the
-scalar (`TensorKernelOps.hostScalar`, `HostScalar.select`); `KernelElem.run` without a certificate. What the casts
+scalar (`HasHostScalar.hostScalar`, `HostScalar.select`); `KernelElem.run` without a certificate. What the casts
 assume is the certificate's assumption (`Storage/HostScalar.lean`). **A function that mentions a natural number `d`**
 that the annotation names (`@[jit_precompile Float64 (d := 2, 3)]`): the site translated again at each value, the
 literal in the place of `d` (`compile_ofFn` makes `d` a parameter of the launch; with the literal the kernel has
@@ -149,8 +149,8 @@ meta def Compile.jitLaunch? (r : Compile.Result) (goalTy : Lean.Expr) : TermElab
     Host.Jit.lint "`Tensor.ofFnK` (a kernel that depends on a variable)"
     return none
   let some _ ← Compile.extents g.J | return none
-  let tkTy ← mkAppOptM ``TensorKernelOps #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat]
-  let some instTK ← synthInstance? tkTy | return none
+  let hhTy ← mkAppOptM ``HasHostScalar #[g.R, g.Rs, g.instROps, g.instArr, g.instFlat]
+  let some instHH ← synthInstance? hhTy | return none
   let tags ← Host.Jit.scalarTags
   -- the site at the values of a dimension of the annotation (the first natural number of the context that the
   -- function mentions and that the annotation names): the site translated again with the literal in its place
@@ -211,7 +211,7 @@ meta def Compile.jitLaunch? (r : Compile.Result) (goalTy : Lean.Expr) : TermElab
     g.instArr, g.Ks, g.K, g.nX, g.instFlatX, g.instArrX, g.instReprX, g.ke, g.instKernelOps, r.kernel, r.params,
     r.ins] ++ g.indexArgs)
   let thunk (e : Lean.Expr) : Lean.Expr := mkLambda `u .default (mkConst ``Unit) e
-  let hs ← mkAppOptM ``TensorKernelOps.hostScalar #[g.Rs, g.R, g.instROps, g.instArr, g.instFlat, instTK]
+  let hs ← mkAppOptM ``HasHostScalar.hostScalar #[g.R, g.Rs, g.instROps, g.instArr, g.instFlat, instHH]
   -- the launch of the constant `name` at the precision of the certificate, `KernelElem.run` without one
   let selectOf (rr : Compile.Result) (name : Name) : TermElabM Lean.Expr := do
     mkAppM ``HostScalar.select #[hs, thunk logicV, thunk (← typed rr name "32" (mkConst ``Float32)),

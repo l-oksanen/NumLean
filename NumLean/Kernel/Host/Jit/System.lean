@@ -13,12 +13,13 @@ public import NumLean.Kernel.Host.Jit.Text
 port to macOS or Windows changes these two files). The rest of the JIT (`Jit/Text.lean`, `Jit/Launch.lean`, the
 call sites) calls `resolve` and the `extern`s below.
 
-**Resolving a text** (`resolve name p t text`, at the first launch of a cell): the body of the text of a kernel
-(`numlean_jit_body`, `Host.Jit.text`) at the CPU target `t`, as an address, under the key of the text (its hash,
+**Resolving a text** (`resolve name p t text`, at the first launch of a cell): the entry of the text of a kernel
+(`numlean_jit_entry`, `Host.Jit.text`) at the CPU target `t`, as an address, under the key of the text (its hash,
 `hashText`):
 
-1. the table of the process (`find`): keys (with the target) to loaded bodies **and their texts**; a body is found
-   only for the same text (compared byte for byte), so two texts of one key (a collision of the hash) do not meet;
+1. the table of the process (`find`): keys (with the target) to entries **and their texts**, of the libraries loaded
+   at run time and of the kernels that a module registers when it is initialised (`Host/Jit/Register.lean`); an entry
+   is found only for the same text (compared byte for byte), so two texts of one key (a collision of the hash) do not meet;
 2. under the lock of the key in the process (`keyLock`: two threads that miss on the same key wait for each other,
    two keys do not), the table again; then, under a lock of the file `D.lock` (`flock`: two processes do not both
    compile one key), the cache on disk, `$XDG_CACHE_HOME/numlean/jit/` (else `~/.cache/numlean/jit/`): the shared
@@ -43,7 +44,7 @@ in the default mode the JIT prints nothing, `note`). The target of the CPU (`cpu
 `avx2,fma` when it has both, else the default; asked once per process. `NUMLEAN_JIT_TARGET=default` forces the
 default target.
 
-**What is trusted here** is part of the assumption of `Host.Jit.Prepared.trustedRun` (`Jit/Launch.lean`): clause (1)
+**What is trusted here** is part of the assumption of `Host.Jit.launchWith` (`Jit/Launch.lean`): clause (1)
 (the body found for a text is the body of that text) and clause (3) (the compiler). The `extern`s are
 `c/numlean_jit.c`; `Tests/Kernel/Host/JitCore.lean` calls each of them once (the C signature of an `extern` is not
 checked by Lean). **`add` and `resolve` are `unsafe`**: a program could otherwise put any address into the table
@@ -59,13 +60,14 @@ namespace NumLean.KernelLang.Host.Jit
 
 /-! ### The C side (`c/numlean_jit.c`) -/
 
-/-- The body of the key in the table of the process when its text is `text` (compared byte for byte); `0` when the
-table has no body of the key, or one of another text. -/
+/-- The entry of the key in the table of the process when its text is `text` (compared byte for byte); `0` when the
+table has no entry of the key, or one of another text. -/
 @[extern "numlean_jit_find"] opaque find (key : @& String) (text : @& String) : BaseIO USize
 
-/-- The body of the key, whose text is `text`, is `body` from now on (the first body of a key stays: a second `add`
-of the key does nothing). `unsafe`: the body must be the body of the text (only `resolve` adds). -/
-@[extern "numlean_jit_add"] unsafe opaque add (key : @& String) (text : @& String) (body : USize) : BaseIO Unit
+/-- The entry of the key, whose text is `text`, is `entry` from now on (the first entry of a key stays: a second `add`
+of the key does nothing). `unsafe`: the address must be the entry of the text (only `resolve` adds, and
+`registerText`, `Host/Jit/Register.lean`). -/
+@[extern "numlean_jit_add"] unsafe opaque add (key : @& String) (text : @& String) (entry : USize) : BaseIO Unit
 
 /-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
 the user or by root and writable by their owner only, except a sticky directory (as `/tmp`) above a directory of
@@ -73,9 +75,6 @@ the user's (`stat`; no symbolic link is followed at the last component). `false`
 directory that is private when it is checked is assumed to stay private while it is used: only its owner (the user,
 or root) could change that, and neither is an adversary of the process. -/
 @[extern "numlean_jit_dir_private"] opaque dirPrivate (path : @& String) : BaseIO Bool
-
-/-- The C test of the library whose body is `body` (`Host.Jit.testText`); `0` for a body of no library. -/
-@[extern "numlean_jit_test_of"] opaque testOf (body : USize) : BaseIO USize
 
 /-- The CPU that runs has every feature of the comma-separated list `t` (`avx512f`, `avx2`, `fma`, …; a feature
 that `c/numlean_jit.c` does not know: no). -/
@@ -95,7 +94,7 @@ by `fileUnlock`; an error when the file cannot be opened. -/
 /-- Release the lock of a file (the descriptor of `fileLock`). -/
 @[extern "numlean_jit_file_unlock"] opaque fileUnlock (fd : USize) : BaseIO Unit
 
-/-- **Load a shared library of a JIT kernel** whose text is `text`: the library is opened (`dlopen`), and its body
+/-- **Load a shared library of a JIT kernel** whose text is `text`: the library is opened (`dlopen`), and its entry
 returned, given the functions of the process, **only if** the text the library holds itself (`numlean_jit_text`,
 `numlean_jit_text_len`: `textSymbol`, appended to the source that is compiled) is exactly `text`. The comparison is
 on the library that is open, so it holds whatever the files are: a library replaced on disk after the open is not
@@ -226,8 +225,9 @@ def cacheDir : IO (Option System.FilePath) := do
 /-- **The format of a library of the cache**, part of its key (`diskKey`): **bump it whenever the layout of the
 library or the symbols that the load checks change** (`textSymbol`, `loadChecked`, the entry points of
 `c/numlean_jit.c`), so that an entry of an older format is never found (it would be refused at every load and
-compiled again). `2`: the library holds its text (`numlean_jit_text`, `numlean_jit_text_len`). -/
-def cacheFormat : String := "2"
+compiled again). `2`: the library holds its text (`numlean_jit_text`, `numlean_jit_text_len`). `3`: it exports the entry
+(`numlean_jit_entry`). -/
+def cacheFormat : String := "3"
 
 /-- The key of the cache on disk: the hash of the format (`cacheFormat`), the key of the text, the target, the
 compiler and the flags. -/
@@ -245,9 +245,8 @@ def precName : Prec → String
 /-! ### Resolution -/
 
 /-- **The run-time helpers of the compiler** (`cc -print-libgcc-file-name`: `libgcc.a`, or `libclang_rt.builtins.a`
-of a clang): a library without the C library (`-nostdlib`) still needs them where the compiler calls a helper
-(`__udivti3`, the division of 128-bit integers of the tests of the bounds), and the process that loads the
-library does not export them. Linked statically into the library; none when the compiler names no such file. -/
+of a clang): a library without the C library (`-nostdlib`) still needs them where the compiler calls a helper,
+and the process that loads the library does not export them. Linked statically into the library; none when the compiler names no such file. -/
 def runtimeLib (cc : String) : IO (Array String) := do
   try
     let out ← IO.Process.output { cmd := cc, args := #["-print-libgcc-file-name"] }
@@ -259,7 +258,7 @@ def runtimeLib (cc : String) : IO (Array String) := do
 /-- **Compile `txt` in the directory `dir` and load it**: the source (`txt` and its own text, `textSymbol`) into
 a temporary file of a name of its own, compiled into a library of a name of its own, **opened there**
 (`loadChecked`: a path that no library had, so the library opened is the one just compiled), then renamed to `D.so`
-and `D.c` (so a reader never sees half a library). Its body; `0` when the compiler fails (the reason a `note`). Under the lock of the file `D.lock` when `dir` is shared. -/
+and `D.c` (so a reader never sees half a library). Its entry; `0` when the compiler fails (the reason a `note`). Under the lock of the file `D.lock` when `dir` is shared. -/
 def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) : IO USize := do
   let tag := s!"{dk}.{← IO.Process.getPID}.{← IO.rand 0 1000000000}"
   let tc := dir / (tag ++ ".c")
@@ -345,9 +344,9 @@ unsafe def resolveKeyed (name : String) (p : Prec) (t : String) (txt : String) (
   finally
     keyUnlock h
 
-/-- **The body of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
+/-- **The entry of the text `txt` at the target `t`**: from the table of the process, else from the cache on disk,
 else compiled (see the module documentation). `0` with `NUMLEAN_JIT=off`, and when the compilation or the load
-fails (the reason a `note`, under `NUMLEAN_JIT=warn`). `unsafe`: it adds the body to the table under the text (`add`). -/
+fails (the reason a `note`, under `NUMLEAN_JIT=warn`). `unsafe`: it adds the entry to the table under the text (`add`). -/
 unsafe def resolve (name : String) (p : Prec) (t : String) (txt : String) : IO USize :=
   resolveKeyed name p t txt (hashText txt)
 

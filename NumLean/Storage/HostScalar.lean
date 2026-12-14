@@ -33,9 +33,9 @@ it is what a value of `HostScalar R Rs` says:
   instances, and the C computes IEEE arithmetic on the bytes: the index is what makes the two the same
   computation.
 
-The certificate travels in a dictionary that generic code already has: the field `hostScalar` of
-`TensorKernelOps Rs R` (`Interface/TensorKernel.lean`), which `RealModelOps R Rs` extends. Its absence (`none`: `ℝ`,
-a device scalar, a scalar of a user) means "the class method as it is". **No logical definition reads it**: only
+The certificate travels in a dictionary that generic code already has: the class `HasHostScalar R Rs`, a parent of
+`RealModelOps R Rs` (`Scalar/Model.lean`), whose one field is an optional host scalar. Its absence (`none`: `ℝ`,
+a device scalar, a scalar of a user) means "the interpreter, or the class method as it is". **No logical definition reads it**: only
 the implementations (`implemented_by`) of the host's launches do (`Kernel/Host/Jit/`), and the statements about
 generic code are the same at every scalar.
 
@@ -86,6 +86,19 @@ structure HostScalar (R Rs : Type) [ops : ROps R] [arr : ArrayType Rs R] [flat :
   prec : HostPrec
   /-- The certificate, which only NumLean's instances at `Float32` and `Float64` make. -/
   cert : HostScalar.Seal R Rs prec ops arr flat
+
+/-- **The certificate that `R`, stored in `Rs`, is a host scalar**, when it is one: `some` at `Float32` and `Float64`
+with their `Buffer` storage (`Scalar/Float32/Storage.lean`, `Scalar/Float64/Storage.lean`), `none` (the default) at
+every other scalar. A parent of `RealModelOps R Rs`, so code generic in the model has it with no binder of its own. No
+logical definition reads it: the compiled code of the launches of the host does (`Kernel/Host/Jit/KernelOps.lean`).
+
+The field has a default, so a model declared where the instance of its scalar is not in scope gets `none` without an
+error, and its launches run the interpreter: `Tests/Scalar/HostScalar.lean` checks the models of `Float32` and
+`Float64`. -/
+@[hierarchy_graph algebra_ops]
+class HasHostScalar (R : Type) (Rs : outParam Type) [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] where
+  /-- The host scalar, if `R` is one. -/
+  hostScalar : Option (HostScalar R Rs) := none
 
 /-- **The value at the precision of a host scalar**: `f32 ()` or `f64 ()` when `o` is a host scalar of that
 precision, `dflt ()` when it is `none`. The compiled code of the call sites of generic code chooses with it

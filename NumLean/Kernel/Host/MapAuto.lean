@@ -23,8 +23,7 @@ The one instance of `TensorKernelOps (Buffer Float64) Float64` and of `TensorKer
   the trees of `maxEntry` and `minEntry`, from the floor of the tuning key `mapMax` on; the loop otherwise. The
   instance is resolved where the scalar is concrete, so a generic `maxEntry`, `softmax`, `logSumExp` called at
   `Float64` runs the compiled fold;
-* `tensorMapSum`: the loop of the generic instance (`ArrayType.tensorMapSum`);
-* `hostScalar`: the certificate of the host scalar (`hostScalar64`, `hostScalar32`, `TensorKernelOps.hostScalar`).
+* `tensorMapSum`: the loop of the generic instance (`ArrayType.tensorMapSum`).
 
 The instances are lawful with the laws of the generic loops (`instLawfulTensorKernelOpsF64`, `…F32`,
 `Host/MapAutoLemmas.lean`): no bit changes.
@@ -50,15 +49,13 @@ the comparison). Not inlined: a constant, not a lookup at every call. -/
 @[noinline] def zipFloor32 : Nat := Tuning.current.f32.floor .zip
 
 /-- The construction of the instance `TensorKernelOps (Buffer Float64) Float64`: the maps of the `Buffer` instance,
-`tensorMapMax` with the compiled folds of the library (`mapMaxAuto`), and the certificate of the host scalar
-(`hostScalar64`). -/
+and `tensorMapMax` with the compiled folds of the library (`mapMaxAuto`). -/
 @[instance_reducible] def Internal.tensorKernelOpsF64 : TensorKernelOps (Buffer Float64) Float64 where
   tensorMap f k params hk := Jit.mapB hostScalar64 mapFloor64 f k params hk
   tensorZip f k params hk := Jit.zipB hostScalar64 zipFloor64 f k params hk
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar64) (R := Float64))
     (HasFamilyCode.family (fam := maxNeg64) (R := Float64)) (Tuning.current.f64.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-  hostScalar := some hostScalar64
 
 /-- The construction of the instance `TensorKernelOps (Buffer Float32) Float32`. -/
 @[instance_reducible] def Internal.tensorKernelOpsF32 : TensorKernelOps (Buffer Float32) Float32 where
@@ -67,7 +64,6 @@ the comparison). Not inlined: a constant, not a lookup at every call. -/
   tensorMapMax f k _ _ := mapMaxAuto (HasFamilyCode.family (fam := maxVar32) (R := Float32))
     (HasFamilyCode.family (fam := maxNeg32) (R := Float32)) (Tuning.current.f32.floor .mapMax) f k
   tensorMapSum f _ _ _ := ArrayType.tensorMapSum f
-  hostScalar := some hostScalar32
 
 /-- **The element-wise maps of `Float64` on the host, with the compiled folds of the maximum of the library**: the
 one instance of `TensorKernelOps (Buffer Float64) Float64`. -/

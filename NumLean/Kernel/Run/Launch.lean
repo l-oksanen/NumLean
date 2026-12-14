@@ -6,6 +6,7 @@ module
 
 public import NumLean.Kernel.Run.Independent
 public import NumLean.Kernel.Run.Semantics
+public import NumLean.Storage.HostScalar
 
 /-!
 # Launches of a kernel on tensors, and the class `KernelOps` of a backend
@@ -21,8 +22,8 @@ its components.
   the storage of an input buffer, and the in-place proposition for the declared ones.
 * The class `KernelOps R`: the two launches a backend implements, `launch` (every output stored as declared) and
   `launchNew` (into fresh outputs, with or without the proof `Kernel.Covers`), each with the law that it
-  computes the reference. Its one instance in NumLean is the interpreter `instKernelOpsDefault`; who else
-  implements it is said at the class.
+  computes the reference. The instance here is the interpreter `instKernelOpsDefault`; who else implements it is
+  said at the class.
 * The launches, definitions over the class: `Kernel.run` (one output, from `init`), `Kernel.runNew` (one fresh
   output: logically `run` from zeros), `Kernel.runNewCovered` (fresh, with the proof that every position is
   stored, so a backend never fills it), `Kernel.runInPlace` (the output is the storage of an input buffer),
@@ -186,10 +187,11 @@ that it computes the reference (`launch_eq`, `launchNew_eq`). Every launch of a 
 `Kernel.runNewCovered`, `Kernel.runAllNew`) is a definition over these two, and its law is a theorem that holds
 in every instance (`Run/LaunchLemmas.lean`, `Run/InPlaceLemmas.lean`).
 
-Who implements the class. In NumLean the one instance is `instKernelOpsDefault`, the interpreter. The host has
-no instance: its compiled launches (`Host.Code.run` and the others of `Kernel/Host/Compiled/`) are functions of
-their own, each proved equal to the launch defined here, whatever the instance
-(`Host.Code.Lemmas.run_eq_run`). A device backend, outside this repository, supplies an instance.
+Who implements the class: the interpreter (`instKernelOpsDefault`, low priority); the host (`instKernelOpsHost`,
+`Kernel/Host/Jit/KernelOps.lean`), logically the interpreter, whose compiled code runs compiled kernels at `Float32` and
+`Float64`; and a device backend outside this repository. (The kernels of `@[kernel_extern]` at a concrete scalar also have
+launches of their own, the functions of `Kernel/Host/Compiled/`, each proved equal to the launch defined here whatever
+the instance: `Host.Code.Lemmas.run_eq_run`.)
 
 * `launch`: one launch that returns every output, each stored as declared (`OutDecl`): in a tensor of its own,
   given with its initial contents, or in the storage of an input buffer (of reals or of small arrays), which a
@@ -198,11 +200,12 @@ their own, each proved equal to the launch defined here, whatever the instance
   zeros. With `covered = true` the caller proves that the launch stores to every position of every output
   (`Kernel.Covers`), so that a backend may leave them uninitialised; with `covered = false` a backend fills them
   with zeros unless it can tell by itself that the launch stores everywhere;
-* `launchPre`, `launchNewPre`: the two launches with a proof of the launch obligation `Kernel.CallsPre`. They
-  are hooks for a device backend whose compiled primitives are trusted only under their preconditions
-  (`Kernel.hasPre`, `Machine/CallsPre.lean`): such a backend runs no compiled code for a kernel with
-  `Kernel.hasPre` in `launch` and `launchNew`, and runs it in these two. By default they are `launch` and
-  `launchNew`, and no code in NumLean calls them (`docs/design/kernels.md`). -/
+* `launchPre`, `launchNewPre`: the two launches with a proof of the launch obligation `Kernel.CallsPre`, for a
+  backend whose compiled primitives are trusted only under their preconditions (`Kernel.hasPre`,
+  `Machine/CallsPre.lean`): the host and a device run no compiled code for a kernel with `Kernel.hasPre` in `launch` and
+  `launchNew`, and run it in these two. By default they are `launch` and `launchNew`;
+* `hostScalar`, `loopBelow`: what code above the launches may ask the backend. Neither has a law, and no logical
+  definition reads them. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The launch that returns every output, each stored as declared. -/
@@ -224,7 +227,7 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) :
     launchNew k params ins gdims ms covered h hc = k.evalAll params ins gdims (Outs.zeros ms)
   /-- `launch` with a proof of `Kernel.CallsPre` (every call of a primitive with a precondition satisfies it):
-  a hook for a device backend, which overrides it to run its compiled code. By default it is `launch`; the value
+  a backend whose compiled primitives are trusted only under their preconditions overrides it. By default it is `launch`; the value
   is a subtype, so that the default carries the law of `launch`. -/
   launchPre (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
@@ -239,6 +242,11 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (_hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
     { o : Outs R ms // o = k.evalAll params ins gdims (Outs.zeros ms) } :=
     ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
+  /-- The certificate of a host scalar, if this backend is the host. -/
+  hostScalar : Option (HostScalar R Rs) := none
+  /-- Below this many work items a launch of a per-element kernel may run the Lean function it was made from; `0`:
+  never. -/
+  loopBelow : Nat := 0
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
