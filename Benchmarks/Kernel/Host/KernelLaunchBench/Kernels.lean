@@ -8,27 +8,23 @@ public import NumLean
 public meta import NumLean
 
 /-!
-# Launches of generic code: the kernels of the prototype of the kernel launch
+# Launches of generic code: the kernels of the launch benchmark
 
-The launches that the prototype of `docs/design/kernel-launch.md` is measured on, each of code generic in the
-scalar:
+Each a launch of code generic in the scalar:
 
 * `valueLaunch d`: a per-element kernel with static arguments (`pointValue d B`, the dimension `d`), integer and
   real parameters, ten buffers of which four are of integers, and a primitive with a precondition (`floorIn`): a
   smaller kernel of the shape of SciLeanAMR's `blockValue` (linear weights in the place of B-splines), launched by
   the field `KernelOps.launchNewPre` with the proof of the precondition;
-* `updLaunch`: `Ops.update`, an update in place through layouts (the launch of the library, its `KernelOps` given);
-* `bz`: the `Tensor.ofFnK` of Lanyon's `bzKernel`, five periodic reads of three fields, and `bzRun`, the same kernel
-  by `ElemKernel.run`;
-* `composed`: three launches in one declaration, two of which make the inputs of the third. It is not measured: the
-  collection of launches must find all three.
+* `updLaunch`: `Ops.update`, an update in place through layouts (the launch of the library);
+* `bz`: the `Tensor.ofFnK` of Lanyon's `bzKernel`, five periodic reads of three fields.
 
 `Lemmas.pointValue_callsPre` is the launch obligation of `pointValue`.
 -/
 
 @[expose] public section
 
-namespace NumLean.Benchmarks.Host.LaunchProto
+namespace NumLean.Benchmarks.Host.KernelLaunchBench
 
 open NumLean NumLean.KernelLang NumLean.Tensor
 
@@ -129,10 +125,11 @@ end
 variable {R Rs : Type} [RealModelOps R Rs]
 
 /-- **One launch of `pointValue d cellBound`** over `n` sorted positions, generic in the scalar, by the launch with a
-precondition of `ops`, with the proof of the precondition. -/
-def valueLaunch (d : Nat) (ops : KernelOps R) (params : Env R PointParams) (ins : Ins R PointBufs) (n : Nat)
+precondition, with the proof of the precondition. -/
+def valueLaunch (d : Nat) (params : Env R PointParams) (ins : Ins R PointBufs) (n : Nat)
     (hp : (pointValue d cellBound).toKernel.CallsPre params (Ins.views PointBufs ins) [n]) : R^[n] :=
   let K := Kernel.built (pointValue d cellBound).toKernel (pointValue.built d) rfl
+  let ops : KernelOps R := inferInstance
   let y : Outs R [n * 1] := (ops.launchNewPre K params ins [n] [n * 1] false
     (ElemKernel.Lemmas.independent_toKernel (pointValue d cellBound) params (Ins.views PointBufs ins) [n] _)
     nofun hp).val
@@ -140,28 +137,10 @@ def valueLaunch (d : Nat) (ops : KernelOps R) (params : Env R PointParams) (ins 
 
 /-! ### An update in place through a layout -/
 
-/-- **`y := a x + y` through two layouts**, the launch of the library with the `KernelOps` given. -/
-def updLaunch (ops : KernelOps R) {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n])
+/-- **`y := a x + y` through two layouts**, the launch of the library. -/
+def updLaunch {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n])
     (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) (h : ymap.Injective) : R^[m] :=
-  letI := ops
   Ops.update .axpy a xs xmap ys ymap h
-
-/-! ### Launches that feed a launch -/
-
-/-- `2 x`. -/
-def doubleK : ElemKernel .real := kernel% [x] => return x[gid] * 2.0
-
-/-- `x + 1`. -/
-def shiftK : ElemKernel .real := kernel% [x] => return x[gid] + 1.0
-
-/-- `x + y`. -/
-def addK : ElemKernel .real := kernel% [x, y] => return x[gid] + y[gid]
-
-/-- **`2 x + (x + 1)` by three launches**: one input of the last is bound by a `let`, the other is written in place. -/
-def composed (ops : KernelOps R) {n : Nat} (x : R^[n]) : R^[n] :=
-  letI := ops
-  let y : R^[n] := doubleK.run () (AnyBuf.ofTensor x, ()) (Fin n)
-  addK.run () (AnyBuf.ofTensor y, AnyBuf.ofTensor (shiftK.run () (AnyBuf.ofTensor x, ()) (Fin n) : R^[n]), ()) (Fin n)
 
 /-! ### An `ofFnK` -/
 
@@ -188,4 +167,4 @@ def bz {nx ny : Nat} (ax ay : R) (Ex Ey Bz : R^[nx, ny]) : R^[nx, ny] :=
   Tensor.ofFnK fun ij : Fin nx × Fin ny =>
     Bz[ij] - (ax * (getNext0 Ey ij - Ey[ij]) - ay * (getNext1 Ex ij - Ex[ij]))
 
-end NumLean.Benchmarks.Host.LaunchProto
+end NumLean.Benchmarks.Host.KernelLaunchBench

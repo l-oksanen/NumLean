@@ -358,15 +358,9 @@ lean_exe ofFnKBench where
 lean_exe hostJitBench where
   root := `Benchmarks.Kernel.Host.JitBench
 
--- The prototype of the kernel launch (`docs/design/kernel-launch.md`): `LaunchProto` is the entry that reads the
--- tuples of a launch and the attribute that registers a JIT text compiled with a module (precompiled: the elaborator
--- runs it), `LaunchProtoUse` a package that uses them, `hostLaunchProtoBench` the measurements.
-lean_lib Benchmarks.Kernel.Host.LaunchProto where
-  globs := #[.andSubmodules `Benchmarks.Kernel.Host.LaunchProto]
-  precompileModules := true
+-- The launches of `KernelOps` at the host against the code compiled with the package, and their first launches.
+lean_lib Benchmarks.Kernel.Host.KernelLaunchBench where
+  globs := #[.submodules `Benchmarks.Kernel.Host.KernelLaunchBench]
 
-lean_lib Benchmarks.Kernel.Host.LaunchProtoUse where
-  globs := #[.andSubmodules `Benchmarks.Kernel.Host.LaunchProtoUse]
-
-lean_exe hostLaunchProtoBench where
-  root := `Benchmarks.Kernel.Host.LaunchProtoBench
+lean_exe hostKernelLaunchBench where
+  root := `Benchmarks.Kernel.Host.KernelLaunchBench
