@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import Lean
 public import NumLean
 public meta import NumLean
 public import NumLean.Kernel.Codegen.Print
@@ -65,6 +66,10 @@ Tests/Kernel/Codegen/host-check.sh
 
 (from anywhere in the repository), which elaborates this file: the check runs in `#eval main` below and fails the
 build of this module on any difference.
+
+`checkTwins` does the same for the C of the elementary functions of compiled Lean code
+(`NumLean/Scalar/Internal/ElementaryCalls.lean`): its text is taken from the environment, for four neighbouring calls and for a
+loop, and compared with the function that core's `extern` names, called through a `volatile` pointer.
 -/
 
 @[expose] public section
@@ -372,6 +377,23 @@ def vec (n : Nat) (f : Nat → R) : Tensor R (Fin n) := Tensor.ofFn fun i => f i
 def vecs (n : Nat) {r : Rank} (s : Shape r) (f : Nat → Nat → R) : Tensor (SmallTensor R s) (Fin n) :=
   Tensor.ofFn fun i => SmallTensor.ofFlat fun c => f i.val c.val
 
+/-- The launches of the elementary functions, whose values are those of the C library under every compiler: in a loop, of a
+constant, and of neighbouring components, which a vectoriser of straight-line code joins. -/
+def elementaryLaunches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
+  let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
+  let x (i : Nat) : R := X.ofFloat (i.toFloat / 7.3 - 17.0)
+  let xe := vec 256 x
+  check cc X w "expK" expK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "sinK" sinK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "powK" powK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "cosLitK" cosLitK.toKernel () (↑xe, ()) [256] (z 256) true
+  let xv := vecs 64 h(4) fun i c => x (4 * i + c)
+  for (name, op) in [("exp", RUn.exp), ("sin", .sin), ("cos", .cos), ("pow", .npow 7)] do
+    check cc X w s!"elemVecK_{name}" (elemVecK op).toKernel () (AnyBuf.ofTensorArr xv, ()) [64] (z 256) true
+  -- the logarithm, at positive numbers
+  let xl := vecs 64 h(4) fun i c => X.ofFloat ((4 * i + c).toFloat / 7.3 + 0.1)
+  check cc X w "elemVecK_log" (elemVecK .log).toKernel () (AnyBuf.ofTensorArr xl, ()) [64] (z 256) true
+
 /-- **The launches of the check**, at one precision and one integer width. -/
 def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
@@ -428,12 +450,7 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   -- the real operations, with loads outside, a NaN and a negative zero
   let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
   check cc X w "zooReal" zooReal.toKernel (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
-  -- the elementary functions in a loop, and of a constant: the functions of the C library under every compiler
-  let xe := vec 256 fun i => X.ofFloat (i.toFloat / 7.3 - 17.0)
-  check cc X w "expK" expK.toKernel () (↑xe, ()) [256] (z 256) true
-  check cc X w "sinK" sinK.toKernel () (↑xe, ()) [256] (z 256) true
-  check cc X w "powK" powK.toKernel () (↑xe, ()) [256] (z 256) true
-  check cc X w "cosLitK" cosLitK.toKernel () (↑xe, ()) [256] (z 256) true
+  elementaryLaunches cc X w
   -- the integer operations: divisors 2, -3, 0, -1
   for (mm, d) in [((5 : Int), (2 : Int)), (-4, -3), (3, 0), (7, -1)] do
     check cc X w s!"zooInt_{mm.natAbs}" zooInt.toKernel (mm, (d, ())) (↑(vec 6 (g X 11)), ()) [9] (z 9) false
@@ -541,8 +558,9 @@ def main : IO Unit := do
         ("clang_assoc", #["-fassociative-math", "-fno-signed-zeros", "-fno-trapping-math", "-freciprocal-math"])] do
       let fl := base ++ fl
       if ← flagsWork dir "clang" fl then ccs := ccs ++ [(nm, "clang", fl)]
-    -- a vector library for the elementary functions: the text keeps their operands from the vectoriser
-    -- (`Dialect.hostElementary`), so the calls stay those of the C library (`libmvec` is linked all the same)
+    -- a vector library for the elementary functions: the text hides their operands and their results from the vectorisers
+    -- of loops and of straight-line code (`Dialect.hostElementary`), so the calls stay those of the C library (`libmvec` is
+    -- linked all the same)
     let vec := #["-O3", "-mfma", "-ffp-contract=off", "-fveclib=libmvec", "-fno-math-errno", "-Wl,--no-as-needed", "-lmvec"]
     if ← flagsWork dir "clang" vec then ccs := ccs ++ [("clang_veclib", "clang", vec)]
     for (nm, fl, atCompile) in [
@@ -591,5 +609,70 @@ def main : IO Unit := do
   IO.FS.removeDirAll dir
 
 #eval main
+
+/-! ### The elementary functions of compiled Lean code -/
+
+/-- The twins of `NumLean.ElementaryCalls`: the name, the C type, the C function that the `extern` of core names, and the C
+text of the twin, with `#1` (and `#2`) for the arguments. -/
+def twins : Lean.CoreM (List (String × String × String × String)) := do
+  let env ← Lean.getEnv
+  let mut out : List (String × String × String × String) := []
+  for (n, ty) in [("sin", 1), ("cos", 1), ("tan", 1), ("asin", 1), ("acos", 1), ("atan", 1), ("sinh", 1), ("cosh", 1),
+      ("tanh", 1), ("asinh", 1), ("acosh", 1), ("atanh", 1), ("exp", 1), ("exp2", 1), ("log", 1), ("log2", 1),
+      ("log10", 1), ("cbrt", 1), ("atan2", 2), ("pow", 2)] do
+    for (core, bits, cty) in [(`Float, "64", "double"), (`Float32, "32", "float")] do
+      let sep := if (n.toList.getLast?.map Char.isDigit).getD false then "_" else ""
+      let twin := (`NumLean.ElementaryCalls).str (n ++ sep ++ bits)
+      let entry (c : Lean.Name) : Lean.CoreM Lean.ExternEntry := do
+        let some e := (Lean.getExternAttrData? env c).bind (Lean.getExternEntryFor · `c)
+          | throwError "host check: {c} has no C"
+        pure e
+      let .standard _ cfn ← entry (core.str n) | throwError "host check: {core}.{n} is no function of C"
+      let .inline _ text ← entry twin | throwError "host check: {twin} has no inline C"
+      unless (text.splitOn "#").length == ty + 1 do throwError "host check: {twin}: {text}"
+      out := (twin.getString!, cty, cfn, text) :: out
+  return out.reverse
+
+/-- The C program that compares the twins `ts`, as the compiler makes them, with the functions of the C library; it prints
+the number of values that differ, by twin, and its exit code is `1` when there is one. -/
+def twinsProgram (ts : List (String × String × String × String)) : String :=
+  let call (text arg : String) : String := Lean.expandExternPattern text [arg, "0.7"]
+  "#include <math.h>\n#include <stdio.h>\n#include <string.h>\n" ++
+  String.join (ts.map fun (n, ty, _, text) =>
+    s!"__attribute__((noinline)) static void {n}_near({ty}* restrict o, const {ty}* restrict x) \{ " ++
+      String.join ((List.range 4).map fun i => s!"o[{i}] = {call text s!"x[{i}]"}; ") ++ "}\n" ++
+    s!"__attribute__((noinline)) static void {n}_loop({ty}* restrict o, const {ty}* restrict x) \{ " ++
+      s!"for (int i = 0; i < 1024; i++) o[i] = {call text "x[i]"}; }\n") ++
+  "int main(void) {\n  int bad = 0;\n" ++
+  String.join (ts.map fun (n, ty, cfn, text) =>
+    let two := (text.splitOn "#2").length > 1
+    s!"  \{ static {ty} x[1024], a[1024], b[1024]; {ty} (*volatile f)({if two then s!"{ty}, {ty}" else ty}) = {cfn}; int d = 0;\n" ++
+    s!"    for (int i = 0; i < 1024; i++) x[i] = ({ty})(i * 0.00473 + 0.01);\n" ++
+    s!"    for (int i = 0; i < 1024; i += 4) {n}_near(a + i, x + i);\n    {n}_loop(b, x);\n" ++
+    s!"    for (int i = 0; i < 1024; i++) \{ {ty} w = f(x[i]{if two then ", 0.7" else ""}); if (w != w) continue;\n" ++
+    s!"      d += memcmp(a + i, &w, sizeof w) != 0; d += memcmp(b + i, &w, sizeof w) != 0; }\n" ++
+    s!"    if (d) printf(\"{n}: %d of 2048 differ\\n\", d); bad += d; }\n") ++
+  "  return bad != 0;\n}\n"
+
+/-- **The C of the twins** gives the values of the C library, under the flags of a vector library too. -/
+def checkTwins : Lean.CoreM Unit := do
+  let ts ← twins
+  let dir ← IO.FS.createTempDir
+  let c := dir / "twins.c"
+  IO.FS.writeFile c (twinsProgram ts)
+  let mut ran : List String := []
+  for (cmd, flags) in [("cc", #["-O3", "-mfma", "-ffp-contract=off"]), ("clang", #["-O3", "-mfma", "-ffp-contract=off"]),
+      ("clang", #["-O3", "-mfma", "-ffp-contract=off", "-fveclib=libmvec", "-fno-math-errno", "-Wl,--no-as-needed", "-lmvec"])] do
+    unless (← hasCmd cmd) && (← flagsWork dir cmd flags) do continue
+    let exe := dir / "twins.exe"
+    let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString, "-lm"] }
+    unless r.exitCode == 0 do throwError "host check: the twins: {cmd} failed\n{r.stderr}\n(source kept in {c})"
+    let o ← IO.Process.output { cmd := exe.toString }
+    unless o.exitCode == 0 do throwError "host check: the twins with {cmd} {flags}:\n{o.stdout}{o.stderr}\n(source kept in {c})"
+    ran := ran ++ [s!"{cmd}{if flags.contains "-fveclib=libmvec" then " with libmvec" else ""}"]
+  IO.FS.removeDirAll dir
+  IO.println s!"host check: {ts.length} elementary functions of compiled Lean code, in neighbouring calls and in a loop, are those of the C library ({", ".intercalate ran})"
+
+#eval checkTwins
 
 end NumLean.Tests.KernelLang.Codegen.HostCheck

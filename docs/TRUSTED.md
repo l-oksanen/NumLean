@@ -32,7 +32,8 @@ of what is trusted shows as a change of that file.
   `Kernel.CallsPre`, and a primitive made by a user runs the semantics.
 * **Tested, not proved:** the code generator (`NumLean/Kernel/Codegen/`), the C compiler, the binding of the
   arguments. Of the compiler that stays trusted: that a flag which no macro announces changes the probe of
-  `Dialect.hostGuards` if it changes the kernel, and that an `asm` without instructions hides its operand.
+  `Dialect.hostGuards` if it changes the kernel, and that an `asm` without instructions hides its operand,
+  so that nothing is computed, replaced or joined into a vector call across it.
 * **Pinned by:** `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for
   bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, `Forged.lean`, `Floor.lean` (no trusted call site outside
   `Compiled.lean`), and `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with
@@ -221,9 +222,9 @@ No single declaration states this, so it is written here.
 * The fast float literals and `Nat` conversions (`NumLean/Scalar/Internal/FastLiterals.lean`, `@[extern c inline]`,
   bit-identical to core): `Tests/Scalar/FastLiterals.lean`.
 * The elementary functions of `Float` and `Float32` in compiled code (`NumLean/Scalar/Internal/ElementaryCalls.lean`,
-  `@[extern c inline]`): each calls the function of the C library that core's `extern` names, with its arguments hidden
-  from the C compiler, so a constant has the value that the function has at run time: `Tests/Scalar/ElementaryCalls.lean`.
-  Code that does not import NumLean, and the constants that Lean's own libraries compiled, are not covered.
+  `@[extern c inline]`): each calls the function of the C library that core's `extern` names, with its arguments and its result hidden
+  from the C compiler, so a constant has the value that the function has at run time: `Tests/Scalar/ElementaryCalls.lean`; that
+  it stays a call under the flags of a vector library: `Tests/Kernel/Codegen/HostCheck.lean`. Code that does not import NumLean, and the constants that Lean's own libraries compiled, are not covered.
 * The `USize` loops of `AdaptiveFloat` (`grow`, `foldComps`, `NumLean/Scalar/AdaptiveFloat.lean`):
   `Tests/Scalar/AdaptiveFloat.lean`.
 

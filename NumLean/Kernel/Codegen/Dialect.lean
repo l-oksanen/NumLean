@@ -226,16 +226,18 @@ def hostBuiltins : List String := ["fabs", "sqrt", "fma", "exp", "log", "sin", "
 def hostExact : List String := ["fabs", "sqrt", "fma"]
 
 /-- **The call of an elementary function `f` of the C library with `n` arguments** (`exp`, `pow`, …): every argument
-goes through an `asm` without instructions, so the compiler knows nothing of its value. Without that clang computes
-`__builtin_cosf(0.85f)` itself (in double precision, with another last bit than the library), writes `x * x` for
-`pow(x, 2.0)`, and under `-fveclib=… -fno-math-errno` calls a vector library for a loop of calls; the semantics is
-the function of the C library, whose last bit is its own. The `asm` costs nothing at run time (`"x"`: an SSE
-register, where the argument is anyway) and keeps no loop from being vectorised that the call leaves. -/
+and the result go through an `asm` without instructions, so the compiler knows nothing of them. Without the arguments
+hidden clang computes `__builtin_cosf(0.85f)` itself (in double precision, with another last bit than the library)
+and writes `x * x` for `pow(x, 2.0)`. Under `-fveclib=… -fno-math-errno` it also calls a vector library for a loop of calls,
+and for neighbouring calls outside a loop (`vec(exp(v[0]), exp(v[1]), …)`): the vectoriser of straight-line code starts at
+the uses of the results and takes any arguments, so the results are hidden too. The semantics is the function of the
+C library, whose last bit is its own. The `asm` costs nothing at run time (`"x"`: an SSE register, where the numbers are
+anyway). -/
 def hostElementary (f : String) (n : Nat) : List Dialect.Piece :=
   let a (i : Nat) : String := s!"a{i}_"
   (List.range n).flatMap (fun i => [.text (if i = 0 then s!"(\{ T {a i} = " else s!"; T {a i} = "), .arg i]) ++
     [.text (s!"; __asm__(\"\" : " ++ ", ".intercalate ((List.range n).map fun i => s!"\"+x\"({a i})") ++
-      s!"); {f}({", ".intercalate ((List.range n).map a)}); })")]
+      s!"); T r_ = {f}({", ".intercalate ((List.range n).map a)}); __asm__(\"\" : \"+x\"(r_)); r_; })")]
 
 /-- **The checks of the host text that its floating-point operations compute what they say.** The text is
 compiled with the flags of the package that tags the kernel, by the C compiler that Lean is given, and the pragmas of `hostC` (clang's) do not cover everything: GCC ignores them, clang lets
@@ -358,7 +360,7 @@ def hostC : Dialect where
       else callOf name n
     -- the host has no device: the sequential schedule never asks for a position
     | .globalId | .localId | .groupId | .numGroups => [.text "0"]
-    -- nothing to do: the call of an elementary function hides every operand (`hostElementary`)
+    -- nothing to do: the call of an elementary function hides its operands and its result (`hostElementary`)
     | .opaque => [.text "(", .arg 0, .text ")"]
 
 end Dialect
