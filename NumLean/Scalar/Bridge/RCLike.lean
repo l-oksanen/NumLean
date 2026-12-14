@@ -120,7 +120,7 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike : LawfulRCOps K 
   star_add := StarRing.star_add
   conj_im := inst.conj_im_ax
   conj_I := inst.conj_I_ax
-  rnormSq_eq_def := inst.norm_sq_eq_def_ax
+  rnormSq_eq_def z := (inst.norm_sq_eq_def_ax z).trans (by rw [← pow_two, ← pow_two]; rfl)
   mul_im_I := inst.mul_im_I_ax
   le_iff_re_im := inst.le_iff_re_im
   cexp_eq_ofComplex _ := (ofComplex_real_eq _).symm
@@ -285,7 +285,7 @@ noncomputable def rclikeOfRCOps (K : Type v) {R : Type u} [ROps R] [ToReal R] [L
     conj_im_ax z := LawfulRCOps.conj_im (R := R) (K := K) z
     conj_I_ax := LawfulRCOps.conj_I
     norm_sq_eq_def_ax z :=
-      (LawfulNormedAddGroupOps.rnorm_sq z).trans (LawfulRCOps.rnormSq_eq_def z)
+      (LawfulNormedAddGroupOps.rnorm_sq z).trans ((LawfulRCOps.rnormSq_eq_def z).trans (by rw [pow_two, pow_two]; rfl))
     mul_im_I_ax z := LawfulRCOps.mul_im_I (R := R) (K := K) z
     toPartialOrder := partialOrderOfRCOps (R := R) (K := K)
     le_iff_re_im := LawfulRCOps.le_iff_re_im

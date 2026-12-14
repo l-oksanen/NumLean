@@ -249,7 +249,7 @@ instance : FieldOps Complex32 where
   ofScientific := OfScientific.ofScientific
 
 instance : RNorm Complex32 Float32 where
-  rnormSq z := z.re * z.re + z.im * z.im
+  rnormSq z := z.re ^ 2 + z.im ^ 2
   rnorm := Complex32.abs
 
 instance : RCOps Float32 Complex32 where

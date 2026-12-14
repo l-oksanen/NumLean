@@ -23,8 +23,8 @@ open NumLean
 
 example (x : Float64) : ‖x‖₂² = x ^ 2 := rfl
 example (x : Float32) : ‖x‖₂² = x ^ 2 := rfl
-example (z : Complex64) : ‖z‖₂² = z.re * z.re + z.im * z.im := rfl
-example (z : Complex32) : ‖z‖₂² = z.re * z.re + z.im * z.im := rfl
+example (z : Complex64) : ‖z‖₂² = z.re ^ 2 + z.im ^ 2 := rfl
+example (z : Complex32) : ‖z‖₂² = z.re ^ 2 + z.im ^ 2 := rfl
 example (x : ℝ) : ‖x‖₂² = ‖x‖ ^ 2 := rfl
 example (z : ℂ) : ‖z‖₂² = ‖z‖ ^ 2 := rfl
 

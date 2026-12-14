@@ -245,7 +245,7 @@ instance : FieldOps Complex64 where
   ofScientific := OfScientific.ofScientific
 
 instance : RNorm Complex64 Float64 where
-  rnormSq z := z.re * z.re + z.im * z.im
+  rnormSq z := z.re ^ 2 + z.im ^ 2
   rnorm := Complex64.abs
 
 instance : RCOps Float64 Complex64 where
