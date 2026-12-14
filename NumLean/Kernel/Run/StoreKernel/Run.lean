@@ -49,7 +49,7 @@ variable {out : Ty} {P : Option Ty}
 /-- **The store kernel on tensors**: the work items of the launch `n` store into the flat storage of the output,
 `m` scalars that start as `init`. It takes the proof that the launch is independent; nothing is checked when it
 runs. On device tensors this is one launch that stores into the buffer of `init`. -/
-@[inline] def run [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
+@[inline, jit_unfold] def run [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (n : Grid) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) n m)
     (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin m) :=
@@ -60,7 +60,7 @@ runs. On device tensors this is one launch that stores into the buffer of `init`
 (`Kernel.runNew`). Logically it starts as zeros: this is `StoreKernel.run` from `Tensor.replicate 0`
 (`StoreKernel.Lemmas.runNew_eq_run`), and a scalar that no work item stores to is zero. On device tensors it is
 one allocation and one launch, with no contents uploaded. -/
-@[inline] def runNew [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
+@[inline, jit_unfold] def runNew [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (n : Grid) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) n m)
     (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin m) :=
   (Kernel.built k.toKernel K hK).runNew params ins n.dims m
@@ -71,7 +71,7 @@ the output. The work items store into the tensor of that input, and a body may r
 computed from the contents of the tensor before the launch, and on device tensors this is one launch that reads
 and stores into the one buffer, without a copy. It takes the proof of independence and the proof that the launch
 may store into the buffer it reads (`StoreKernel.InPlace`). -/
-@[inline] def runInPlace [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
+@[inline, jit_unfold] def runInPlace [KernelOps R] (k : StoreKernel out P) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx)
@@ -86,7 +86,7 @@ small arrays of the shape of the values, is the output. The work items store int
 a body may read it: logically the stores are computed from the contents of the buffer before the launch, and on
 device tensors this is one launch that reads and stores into the one buffer, without a copy. It takes the proof
 of independence and the proof that the launch may store into the buffer it reads (`StoreKernel.InPlaceW`). -/
-@[inline] def runInPlaceArr [KernelOps R] {r : Rank} {s : Shape r} (k : StoreKernel (.arr s) P)
+@[inline, jit_unfold] def runInPlaceArr [KernelOps R] {r : Rank} {s : Shape r} (k : StoreKernel (.arr s) P)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (n : Grid) (j : Var k.sig.bufs (.arr s))
     (h : k.Independent params (Ins.views k.sig.bufs ins) n ((ins.get j).size * s.numel))
     (hs : k.InPlaceW params (Ins.views k.sig.bufs ins) n ((ins.get j).size * s.numel) s.numel j.idx)

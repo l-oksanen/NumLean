@@ -39,6 +39,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- The launch of `updN op` on the grid `g` and the integers `l` of the two layouts (those of `Layout.grid2`,
 `Layout.ints2`). -/
+@[jit_unfold]
 def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) (g : Grid) (hg : g = Layout.grid2 xmap ymap) (l : List Int)
     (hl : (fun j => l.getD j 0) = Layout.ints2 xmap ymap) : R^[m] :=
@@ -54,6 +55,7 @@ def updateWith {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout 
       exact Update.Lemmas.updN_inPlace op _ c _ _ _ _ m)
 
 /-- The run-time body of `Ops.update`: the axes are normalised once, and not at all for a shape of one axis. -/
+@[jit_unfold]
 def updateImpl {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   match q, shape, xmap, ymap, hymap with
@@ -73,6 +75,7 @@ def updateImpl {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout 
 /-! ### `scal` -/
 
 /-- The launch of `scalN` on the grid `g` and the integers `l` of the layout. -/
+@[jit_unfold]
 def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) (g : Grid)
     (hg : g = Layout.grid1 xmap) (l : List Int) (hl : (fun j => l.getD j 0) = Layout.ints0 xmap) : R^[n] :=
   (scalN g.dims.length).runInPlace (K := scalN.built g.dims.length) (a, Env.ofList l _)
@@ -87,6 +90,7 @@ def scalWith {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xma
       exact Update.Lemmas.scalN_inPlace _ a _ _ _ n)
 
 /-- The run-time body of `Ops.scal`: the axes are normalised once, and not at all for a shape of one axis. -/
+@[jit_unfold]
 def scalImpl {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
   match q, shape, xmap, hx with
   | _, .leaf e, xmap, hx =>

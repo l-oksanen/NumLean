@@ -64,6 +64,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The ordered scatter-add through two layouts as one launch in place**: `dst[dstMap i] += src[srcMap i]` for
 the indices `i` in their row-major order, when the plan applies (`h`). It is `Vector.tensorScatterAdd` on the
 `Vector`s (`Ops.Lemmas.toVector_scatterAdd`). -/
+@[jit_unfold]
 def scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) : R^[m] :=
   (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)

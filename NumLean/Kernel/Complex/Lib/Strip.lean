@@ -189,6 +189,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- The scalars of the strips of the batched product of two row-major operands: one launch of `cgemmStrip` over
 the grid of `Rn x ⌈J / tn⌉` strips (`Rn = nb * I` rows); the strip `(r, gx)` is the `tn * 2` scalars from the
 position `(r ⌈J / tn⌉ + gx) (tn * 2)`. -/
+@[jit_unfold]
 def Cx.strips (conjA conjB : Bool) (tn Rn I J K : Nat) (A B : AnyBuf R (.vec 2)) :
     Tensor R (Fin (axesSize [Rn, (J + tn - 1) / tn] * (tn * 2))) :=
   (cgemmStrip conjA conjB tn).runFlat ((I : Int), ((J : Int), ((K : Int), ()))) (A, (B, ()))
@@ -199,6 +200,7 @@ def Cx.strips (conjA conjB : Bool) (tn Rn I J K : Nat) (A B : AnyBuf R (.vec 2))
 and the `J` columns. Two launches: the strips (`cgemmStrip`), then the matrix read from them (`cuntile`). For
 `0 < tn ≤ J`; its entries are `Cx.Lemmas.getElem_stripped`, and it is the launch of `cgemmK`
 (`Cx.Lemmas.stripped_eq`). -/
+@[jit_unfold]
 def Cx.stripped (conjA conjB : Bool) (tn Rn I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2)) :
     Tensor (SmallTensor R h(2)) (Fin Rn × Fin J) :=
   (cuntile tn).runArr ((((J + tn - 1) / tn : Nat) : Int), (alpha, ()))
@@ -206,6 +208,7 @@ def Cx.stripped (conjA conjB : Bool) (tn Rn I J K : Nat) (alpha : SmallTensor R 
 
 /-- The scalars of the strips of the matrix-vector product: one launch of `cgemvStrip` over `⌈I / tm⌉` strips;
 the strip `gy` is the `tm * 2` scalars from the position `gy (tm * 2)`. -/
+@[jit_unfold]
 def Cx.vstrips (conjA : Bool) (tm I K : Nat) (A x : AnyBuf R (.vec 2)) :
     Tensor R (Fin (axesSize [(I + tm - 1) / tm] * (tm * 2))) :=
   (cgemvStrip conjA tm).runFlat ((I : Int), ((K : Int), ())) (A, (x, ())) [(I + tm - 1) / tm]
@@ -213,6 +216,7 @@ def Cx.vstrips (conjA : Bool) (tm I K : Nat) (A x : AnyBuf R (.vec 2)) :
 /-- `alpha` times the complex matrix-vector product of a row-major `I x K` matrix and a vector, by strips of
 `tm` rows. Two launches: the strips (`cgemvStrip`), then the vector read from them (`cuntileV`). For
 `0 < tm ≤ I`; it is the launch of `cgemvK` (`Cx.Lemmas.vstripped_eq`). -/
+@[jit_unfold]
 def Cx.vstripped (conjA : Bool) (tm I K : Nat) (alpha : SmallTensor R h(2)) (A x : AnyBuf R (.vec 2)) :
     Tensor (SmallTensor R h(2)) (Fin I) :=
   (cuntileV tm).runArr (alpha, ()) (AnyBuf.ofTensor (Cx.vstrips conjA tm I K A x), ()) (Fin I)

@@ -57,6 +57,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`ys[ymap t] := op.eval c ys[ymap t] xs[xmap t]` through two layouts of any shape**, in place: one launch of
 `updN op` over the normalised axes of the shape. -/
+@[jit_unfold]
 def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : R^[m] :=
   (updN op (Layout.grid2 xmap ymap).dims.length).runInPlace (K := updN.built op _)
@@ -71,18 +72,21 @@ def update {n m : Nat} (op : Update.Op) (c : R) (xs : R^[n]) (xmap : Layout shap
 
 /-- **`y := a x + y` through two layouts of any shape**, in place: what NumLean's `tensorAxpy` takes. One launch
 of `updN .axpy` over the normalised axes of the shape (`update`). -/
+@[jit_unfold]
 def axpy {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (hymap : ymap.Injective) : R^[m] :=
   update .axpy a xs xmap ys ymap hymap
 
 /-- **`ys[ymap t] := ys[ymap t] * xs[xmap t]`**: what NumLean's `tensorMul` takes. One launch of `updN .mul` over the
 normalised axes of the shape for both layouts (`update`), the operand read through its layout. -/
+@[jit_unfold]
 def mul {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (hy : ymap.Injective) : R^[m] :=
   update .mul 0 xs xmap ys ymap hy
 
 /-- **`dst[dstMap t] := src[srcMap t]` through two layouts of any shape**, in place: what NumLean's
 `TensorType.copySlice` takes. One launch of `updN .set` over the normalised axes of the shape. -/
+@[jit_unfold]
 def copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (hdst : dstMap.Injective) : R^[m] :=
   update .set 0 src srcMap dst dstMap hdst
@@ -91,6 +95,7 @@ def copySlice {n m : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m
 
 /-- **`data[dst t] := a * data[src t] + data[dst t]` through two disjoint layouts of any shape**, in place: what
 NumLean's `tensorAxpySelf` takes. One launch over the normalised axes of the shape; nothing is gathered. -/
+@[jit_unfold]
 def axpySelf {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective)
     (h : Disjoint srcMap.range dstMap.range) : R^[n] :=
   (axpySelfN (Layout.grid2 srcMap dstMap).dims.length).runInPlace (K := axpySelfN.built _)
@@ -102,6 +107,7 @@ def axpySelf {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)
 
 /-- **`xs[xmap t] := a * xs[xmap t]`**: what NumLean's `tensorScal` takes. One launch of `scalN`, the kernel with
 the one buffer `xs`, over the normalised axes of the layout. -/
+@[jit_unfold]
 def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
   (scalN (Layout.grid1 xmap).dims.length).runInPlace (K := scalN.built _) (a, Env.ints (Layout.ints0 xmap) _)
     (AnyBuf.ofTensor xs, ()) (Layout.grid1 xmap) .here
@@ -115,6 +121,7 @@ def scal {n : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (hx : xmap.In
 
 /-- `y := a * y`, every entry of a tensor, in place: one launch of `scalS`. The products by chunks scale their
 fresh result with it (`gemvNewByChunks`). -/
+@[jit_unfold]
 def scalAll {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] [KernelOps R] {m : Nat} (a : R) (y : R^[m]) : R^[m] :=
   scalS.runInPlace (K := scalS.built) (a, (0, (1, ()))) (AnyBuf.ofTensor y, ()) m .here
@@ -127,6 +134,7 @@ into the destination through its layout. -/
 
 /-- **An update of the entries of a destination layout from a row-major operand**, in place: one launch of
 `updN op r true` over the normalised axes of `cmap`, the operand read at the work item. -/
+@[jit_unfold]
 def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   (updN op (Layout.grid1 cmap).dims.length true).runInPlace (K := updN.built op _ true)
@@ -135,17 +143,20 @@ def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
 
 /-- `C[cmap t] := P[t]`: the destination is not read. -/
+@[jit_unfold]
 def scatterSet {cn : Nat} (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn)) (hc : cmap.Injective) :
     R^[cn] :=
   scatterOp .set 0 P C cmap hc
 
 /-- `C[cmap t] := β * C[cmap t] + P[t]`, fused, in place. -/
+@[jit_unfold]
 def scatterXpby {cn : Nat} (beta : R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   scatterOp .xpby beta P C cmap hc
 
 /-- **A row-major tensor into a destination layout**, overwriting (`none`) or added to `β` times the destination
 (`some β`). -/
+@[jit_unfold]
 def scatterOpt {cn : Nat} (beta : Option R) (P : R^[shape.numel]) (C : R^[cn]) (cmap : Layout shape h(cn))
     (hc : cmap.Injective) : R^[cn] :=
   match beta with

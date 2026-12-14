@@ -102,6 +102,7 @@ def gemvLanesD (rows : Nat) (tune : DeviceTune) : Nat :=
 
 /-- The launch of `gemvNewByLanes` with `2 ^ lg` lanes per row on the axes `da`, `dx` and the integers `l` of the
 two layouts, into a fresh output. -/
+@[jit_unfold]
 def gemvNewByLanesWith (lg : Nat) {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (da : List Nat) (_ha : da = Layout.dims1 amap) (dx : List Nat)
     (_hx : dx = Layout.dims1 xmap) (l : List Int) (_hl : (fun j => l.getD j 0) = gemvInts amap xmap) :
@@ -114,6 +115,7 @@ def gemvNewByLanesWith (lg : Nat) {an xn : Nat} (alpha : R) (A : R^[an]) (amap :
 takes. `A` and `x` are read through their layouts, the rows are scaled in the kernel, and the output is fresh;
 `2 ^ lg` lanes per row, `lg = gemvLanesD rows tune` (`tune`: the device tuning, `DeviceTune`). Every lane is that of
 the rows of `gemvLanesN lg` on the gathered `x`, bit for bit (`Ops.Internal.gemvNewByLanes_eq`). -/
+@[jit_unfold]
 def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (tune : DeviceTune := {}) : R^[rows.numel] :=
   let axa := Layout.axes1 amap
@@ -126,6 +128,7 @@ def gemvNewByLanes {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
 
 /-- **`y := alpha A x + beta y` through layouts of any rank**: what NumLean's `tensorGemv` takes. The fresh
 product by one launch (`gemvNewByLanes`), then one launch that puts it into `y` through `ymap` (`scatterOpt`). -/
+@[jit_unfold]
 def gemvByLanes {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective)
     (tune : DeviceTune := {}) : R^[yn] :=
@@ -135,6 +138,7 @@ def gemvByLanes {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (ama
 
 /-- The rows of `A x`, row-major over `rows`, into `zero`, in the order of the host: one launch, a group per row,
 `16` lanes over consecutive columns. -/
+@[jit_unfold]
 def gemvRowsByChunks {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   (gemvChunkN4 (Layout.dims1 amap).length).run ((cols.numel : Int), Env.ints (Layout.ints1 amap) _)
@@ -152,6 +156,7 @@ def matF (ao ar ac xo xs : Int) : Nat → Int
 
 /-- **The rows of `A x` for a matrix through any layout**, into `zero`: one launch of `gemvMatChunk4`, a group
 per row, `16` lanes over the columns; `x` is read through its layout. -/
+@[jit_unfold]
 def gemvRowsMat {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) (x : R^[xn])
     (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   gemvMatChunk4.run
@@ -163,6 +168,7 @@ def gemvRowsMat {I K an xn : Nat} (A : R^[an]) (amap : Layout (.prod (.leaf I) (
 /-- **The fresh product `alpha * A x` of a matrix through any layout**, into `zero`: one launch of
 `gemvMatSet4`, whose groups store `alpha * row` at their index. The same tensor as the rows of
 `gemvRowsByChunks` scaled by `alpha` (`Ops.Lemmas.gemvNewMat_eq`). -/
+@[jit_unfold]
 def gemvNewMat {I K an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
   gemvMatSet4.run
@@ -175,6 +181,7 @@ def gemvNewMat {I K an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod 
 of `gemvMatSet4` into `y`, whose groups store `alpha * row` at the position of the row in the layout of `y`. The
 same tensor as the rows of `gemvRowsByChunks`, scaled and stored through the layout of `y`
 (`Ops.Lemmas.gemvSetMat_eq`). -/
+@[jit_unfold]
 def gemvSetMat {I K an xn yn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
     (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (y : R^[yn]) (ymap : Layout (.leaf I) h(yn))
     (hy : ymap.Injective) : R^[yn] :=
@@ -187,6 +194,7 @@ def gemvSetMat {I K an xn yn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.pr
 /-- **The rows of `A x`, row-major over `rows`, into `zero`**: for a matrix (`rows` and `cols` one axis each) one
 launch of `gemvMatChunk4` on the strides of the layouts, without a gather of `x`; `Ops.gemvRowsByChunks` for other
 shapes. The same tensor as `Ops.gemvRowsByChunks` (`Ops.Lemmas.gemvRowsByChunksMat_eq`). -/
+@[jit_unfold]
 def gemvRowsByChunksMat {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   match rr, rc, rows, cols, amap, xmap, zero with
@@ -196,6 +204,7 @@ def gemvRowsByChunksMat {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows co
 /-- **The fresh product `alpha * A x`, row-major over `rows`, in the order of the host**: what NumLean's
 `tensorGemvNew` takes. For a matrix one launch (`gemvNewMat`); for other shapes the rows of `gemvRowsByChunks`,
 scaled by `alpha` in place (`scalAll`). -/
+@[jit_unfold]
 def gemvNewByChunks {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) : R^[rows.numel] :=
   match rr, rc, rows, cols, amap, xmap with
@@ -206,6 +215,7 @@ def gemvNewByChunks {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod
 `tensorGemv` takes. For a matrix: without `beta` one launch (`gemvSetMat`), with `beta` the fresh product
 (`gemvNewMat`) and its fused addition to `beta * y` through the layout of `y` (`scatterOpt`): two launches. For
 other shapes the rows of `gemvRowsByChunks`, scaled and stored through the layout of `y`. -/
+@[jit_unfold]
 def gemvByChunks {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
     R^[yn] :=

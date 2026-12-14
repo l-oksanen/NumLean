@@ -39,6 +39,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `NB ⌈J / tn⌉ K tn` scalars (`Lib/Gemm/TileCP.lean`). For `0 < tn ≤ J`; read where the tiles read them
 (`gemmTileC` with `Gemm.Lemmas.readB_panels`, `gemmTileCP`), they are the entries of `B`
 (`Gemm.Lemmas.packB_store_mem`). -/
+@[jit_unfold]
 def Gemm.packB (tn NB J K : Nat) (bo bb br bc : Int) (B : AnyBuf R .real) :
     Tensor R (Fin (NB * ((J + tn - 1) / tn * K * tn))) :=
   (gemmPackB tn).run ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ()) [NB, K, (J + tn - 1) / tn] (Tensor.ofFn fun _ => 0)
@@ -76,6 +77,7 @@ matrix `B` through any strides (the entry `(k, j)` at `bo + k br + j bc`), by ti
 product, `B` read from its panels (`Gemm.packB`), the rows of tiles in blocks of about `mb` (`Gemm.rowBlocks`; `0`:
 one block). Two launches: the panels, then `gemmTileCP` over the grid `[YB, ⌈J / tn⌉, MB]`. For `0 < tm ≤ I` and
 `0 < tn ≤ J` its entries are those of `Gemm.tiledC`, bit for bit, for every `mb` (`Gemm.Lemmas.getElem_tiledCP`). -/
+@[jit_unfold]
 def Gemm.tiledCP (tm tn mb I J K : Nat) (alpha : R) (A : AnyBuf R .real) (bo br bc : Int) (B : AnyBuf R .real) :
     Tensor R (Fin (I * J)) :=
   (gemmTileCP tm tn).run ((I : Int), ((J : Int), ((K : Int), (alpha, ()))))

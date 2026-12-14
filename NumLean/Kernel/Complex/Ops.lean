@@ -53,6 +53,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- `ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on complex entries, in place: one launch of `cupdN op` over
 the normalised axes of the shape for the two layouts. `ys` is the flat storage of `m` complex entries, `P` a
 buffer of `real[2]` (of any length: an entry outside it reads as zero; `scal` does not read it). -/
+@[jit_unfold]
 def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     Tensor R (Fin (m * 2)) :=
@@ -69,24 +70,28 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
 
 /-- `ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on a complex tensor, in place: the storage of `ys` is read
 as pairs, updated by one launch (`cupdFlat`), and read as complex scalars again. -/
+@[jit_unfold]
 def cupd (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   Cx.ofFlatPairs (cupdFlat op (Cx.toPair a) P xmap (Cx.flatPairs ys) ymap hymap)
 
 /-- `y := y + a x` on complex tensors through two layouts of any shape, in place: what NumLean's
 `tensorAxpy` takes. One launch. -/
+@[jit_unfold]
 def caxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   cupd .axpy a (Cx.toPairs xs) xmap ys ymap hymap
 
 /-- `ys[ymap t] := ys[ymap t] * xs[xmap t]` on complex tensors, in place: what NumLean's `tensorMul` takes.
 One launch. -/
+@[jit_unfold]
 def cmul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   cupd .mul (RCOps.make 0 0) (Cx.toPairs xs) xmap ys ymap hymap
 
 /-- `xs[xmap t] := a * xs[xmap t]` on a complex tensor, in place: what NumLean's `tensorScal` takes. One
 launch; the operand of the kernel is a placeholder that is not read. -/
+@[jit_unfold]
 def cscal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n) :=
   cupd .scal a (Tensor.replicate 0 : Tensor (SmallTensor R h(2)) (Fin 1)) xmap xs xmap hxmap

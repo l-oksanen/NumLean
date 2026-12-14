@@ -78,6 +78,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`alpha` times the product of two row-major matrices given flat, one entry per work item**: for the matrices
 smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/
+@[jit_unfold]
 def Gemm.entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
   gemmEntryA.run ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
 
@@ -87,6 +88,7 @@ products**: the product `b` is `A_b B_b` with `A_b[i, k]` at `ao + b ab + i ar +
 in place, `Gemm.Lemmas.readB_inPlace`; the panels of `gemmPackB`, `Gemm.Lemmas.readB_panels`); the entry `(i, j)` of
 the product `b` is at `b (I J) + i J + j`. One launch of `gemmTileC`. For `0 < tm ≤ I` and `0 < tn ≤ J`; its entries
 are `Gemm.Lemmas.getElem_tiledC`. -/
+@[jit_unfold]
 def Gemm.tiledC (tm tn NB I J K : Nat) (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : AnyBuf R .real) :
     Tensor R (Fin (NB * (I * J))) :=
   (gemmTileC tm tn).run

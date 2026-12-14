@@ -48,6 +48,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`data[dst t] := a * data[src t] + data[dst t]` by a gather of the source**, then `scatterOp .axpy` into the
 destination layout: a form of `Ops.axpySelf` for the proofs (the disjointness of the layouts is not an argument).
 `Ops.axpySelf` is equal to it (`Ops.Internal.axpySelf_eq`). -/
+@[jit_unfold]
 def axpySelfRef {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)) (hd : dstMap.Injective) : R^[n] :=
   scatterOp .axpy a (Layout.gather data srcMap) data dstMap hd
 

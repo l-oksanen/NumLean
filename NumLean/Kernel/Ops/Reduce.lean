@@ -67,6 +67,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-! ## By lanes: a device -/
 
 /-- The launch of the partial sums on the axes `d` and the integers `l` of the layout, into a fresh output. -/
+@[jit_unfold]
 def sumPartialsByLanesWith (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (d : List Nat)
     (_hd : d = Layout.dims1 xmap) (l : List Int) (_hl : (fun j => l.getD j 0) = Layout.ints1 xmap) : R^[G] :=
   (sumLanesN8 d.length).runNew ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ofList l _))
@@ -75,6 +76,7 @@ def sumPartialsByLanesWith (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape
 
 /-- **The partial sums of the entries of a layout over `G` groups of `256` lanes, into a fresh output**:
 every group stores its entry (`Kernel.runNew`). -/
+@[jit_unfold]
 def sumPartialsByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[G] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
@@ -84,11 +86,13 @@ def sumPartialsByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n
 /-- **The sum of the entries of a layout of any shape**, into fresh outputs: what NumLean's `tensorSum` takes.
 One launch for one group; else the partial sums of `G` groups, then their sum by one group. The result is the
 entry `0`. -/
+@[jit_unfold]
 def sumByLanes (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
   if G = 1 then sumPartialsByLanes 1 xs xmap else sumPartialsNew 1 (sumPartialsByLanes G xs xmap)
 
 /-- The launch of the partial dot products on the axes `d` and the integers `l` of the two layouts, into a
 fresh output. -/
+@[jit_unfold]
 def dotPartialsByLanesWith (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (d : List Nat) (_hd : d = Layout.dims2 xmap ymap) (l : List Int)
     (_hl : (fun j => l.getD j 0) = dotInts xmap ymap) : R^[G] :=
@@ -98,6 +102,7 @@ def dotPartialsByLanesWith (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout sha
 
 /-- **The partial dot products of the entries of two layouts over `G` groups of `256` lanes, into a fresh
 output**: every group stores its entry (`Kernel.runNew`). -/
+@[jit_unfold]
 def dotPartialsByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) : R^[G] :=
   let ax := Layout.axes2 xmap ymap
@@ -108,6 +113,7 @@ def dotPartialsByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h
 /-- **The dot product of the entries of two layouts of any shape**, into fresh outputs: what NumLean's
 `tensorDot` takes. One launch for one group; else the partial products of `G` groups, then their sum by one
 group. The result is the entry `0`. -/
+@[jit_unfold]
 def dotByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) :
     R^[1] :=
   if G = 1 then dotPartialsByLanes 1 xs xmap ys ymap else sumPartialsNew 1 (dotPartialsByLanes G xs xmap ys ymap)
@@ -117,6 +123,7 @@ def dotByLanes (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys
 /-- **The sum of the entries of a layout of any shape, in the order of the host**: what NumLean's `tensorSum`
 takes. One launch over one group: `16` lanes over consecutive entries and their halving tree; the result is the
 entry `0`. -/
+@[jit_unfold]
 def sumByChunks {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
   (sumChunkN4 (Layout.dims1 xmap).length).run ((shape.numel : Int), Env.ints (Layout.ints1 xmap) _)
     (AnyBuf.ofTensor xs, ()) [1] (Tensor.replicate 0) (Reduce.Lemmas.sumChunkN_independent 4 _ _ _ _ 1 1)
@@ -124,6 +131,7 @@ def sumByChunks {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
 /-- **The dot product of the entries of two layouts of any shape, in the order of the host**: what NumLean's
 `tensorDot` takes. One launch over one group: `16` lanes over consecutive entries, every product added by one
 fused multiply-add, and their halving tree; the result is the entry `0`. -/
+@[jit_unfold]
 def dotByChunks {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m)) :
     R^[1] :=
   (dotChunkN4 (Layout.dims2 xmap ymap).length).run ((shape.numel : Int), Env.ints (dotInts xmap ymap) _)

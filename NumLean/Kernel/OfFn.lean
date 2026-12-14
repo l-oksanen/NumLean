@@ -64,10 +64,13 @@ class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
     {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
     (run k params ins J)[j] = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
 
+attribute [jit_unfold] KernelElem.run
+
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
 /-- Scalars: a kernel of `real`, `ElemKernel.run`. -/
+@[jit_unfold]
 instance KernelElem.instReal : KernelElem R R where
   out := .real
   toX x := x
@@ -75,6 +78,7 @@ instance KernelElem.instReal : KernelElem R R where
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_run ..
 
 /-- Small tensors: a kernel of `real[s]`, `ElemKernel.runArr`. -/
+@[jit_unfold]
 instance KernelElem.instSmall {r : Rank} {s : Shape r} : KernelElem (SmallTensor R s) R where
   out := .arr s
   toX x := x
@@ -116,7 +120,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 `f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J`. Inlined, so that a caller
 builds only what the launch reads (the tuples of the parameters and of the buffers are dead code when the launch
 is the compiled one). -/
-@[inline] def ofFnK [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+@[inline, jit_unfold] def ofFnK [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [KernelElem X R] (f : J → X) (c : OfFnKernel R f := by compile_ofFn) : Tensor X J :=
   c.result
 

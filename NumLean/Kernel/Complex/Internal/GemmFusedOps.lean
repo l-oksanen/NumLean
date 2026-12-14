@@ -125,6 +125,7 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} â†’ Shape r â†
 variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
 
 /-- The gathered pairs of an operand, as a buffer of `real[2]`. -/
+@[jit_unfold]
 abbrev gview {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     BufView R (.vec 2) :=
   (AnyBuf.ofTensorArr (Cx.gather (Cx.toPairs (R := R) xs) xmap)).view

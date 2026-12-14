@@ -41,7 +41,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The partial sums of the tree `k` at the entries of a layout over `G` groups of `256` lanes, into a fresh
 output**: every group stores its entry. -/
-@[inline] def mapSumPartials (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
+@[inline, jit_unfold] def mapSumPartials (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) : R^[G] :=
   let ax := Layout.axes1 xmap
   let d := ax.map (·.1)
@@ -53,7 +53,7 @@ output**: every group stores its entry. -/
 /-- **The sum of the tree `k` at the entries of a layout of any shape**, into fresh outputs: one launch for one
 group; else the partial sums of `G` groups, then their sum by one group. The result is the entry `0`. It is
 `sumByLanes G (gatherMap k params xs xmap) (Layout.id _)` (`Ops.Lemmas.mapSumByLanes_eq`). -/
-@[inline] def mapSumByLanes (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
+@[inline, jit_unfold] def mapSumByLanes (G : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
   if G = 1 then mapSumPartials 1 k params xs xmap else sumPartialsNew 1 (mapSumPartials G k params xs xmap)
 

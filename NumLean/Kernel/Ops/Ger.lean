@@ -100,6 +100,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. The two
 vectors are gathered to row-major tensors, then one launch of `gerN` over the normalised axes of the layout of `A`
 updates the entries. -/
+@[jit_unfold]
 def gerGathered {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   (gerN (Layout.grid1 amap).dims.length).runInPlace (K := gerN.built _) (alpha, Env.ints (gerInts amap) _)
@@ -130,6 +131,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`A := alpha x yᵀ + A` for a matrix, by rows**, in place: one launch of `gerRows` on the grid of the rows,
 with the offsets and the strides of the three layouts. Nothing is gathered. -/
+@[jit_unfold]
 def gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
@@ -142,6 +144,7 @@ def gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.le
 
 /-- **`A := alpha x yᵀ + A` for a matrix, by columns**, in place: one launch of `gerCols` on the grid of the
 columns, with the offsets and the strides of the three layouts. Nothing is gathered. -/
+@[jit_unfold]
 def gerColsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
@@ -155,6 +158,7 @@ def gerColsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.le
 /-- **`A := alpha x yᵀ + A` for a matrix**, in place, by one launch: by rows when the stride of the columns is
 at most the stride of the rows (a row-major matrix), by columns otherwise (a column-major matrix), so that the
 loop of the slots walks the matrix with the smaller stride. -/
+@[jit_unfold]
 def gerByRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
@@ -166,6 +170,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. For a
 matrix (`rows` and `cols` of one axis each) one launch by rows or by columns, without gathers and without a
 division (`gerByRowsMat`); otherwise `gerGathered`. It is `gerGathered` (`Lemmas.gerByRows_eq`). -/
+@[jit_unfold]
 def gerByRows {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
@@ -200,6 +205,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`A := alpha x yᵀ + A` for a matrix, one work item per entry**, in place: one launch of `gerS` over the two
 axes `I x J` (the column fastest), with the offsets and the strides of the three layouts. Nothing is gathered and
 nothing is divided. -/
+@[jit_unfold]
 def gerByEntryMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
@@ -215,6 +221,7 @@ variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 /-- **`A := alpha x yᵀ + A` through layouts of any rank, one work item per entry of a matrix**, in place: the
 arguments of `gerByRows`. For a matrix (`rows` and `cols` of one axis each) one launch of `gerS` over the entries,
 without gathers (`gerByEntryMat`); otherwise `gerGathered`. It is `gerGathered` (`Lemmas.gerByEntry_eq`). -/
+@[jit_unfold]
 def gerByEntry {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn])
     (ymap : Layout cols h(yn)) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) :
     R^[an] :=

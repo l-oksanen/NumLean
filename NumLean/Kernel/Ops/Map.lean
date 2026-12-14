@@ -82,7 +82,7 @@ variable {q : Rank} {shape : Shape q}
 
 /-- **`xs[xmap t] := k(xs[xmap t])` through a layout of any rank**, the other entries unchanged: one launch in place
 of `MapExpr.mapN k` over the normalised axes of the layout. -/
-@[inline] def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline, jit_unfold] def map {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) : R^[n] :=
   -- the integers of the layout, computed once (`Layout.ints0` normalises the axes at every parameter it is read at)
   let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
@@ -95,7 +95,7 @@ of `MapExpr.mapN k` over the normalised axes of the layout. -/
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` through two layouts of any rank**, the other entries of `xs`
 unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of the two layouts. -/
-@[inline] def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline, jit_unfold] def zip {nparam n m : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : R^[m]) (ymap : Layout shape h(m)) : R^[n] :=
   -- the integers of the two layouts, computed once (`Layout.ints2` normalises the axes at every parameter)
   let ax := Layout.axes2 xmap ymap
@@ -108,11 +108,13 @@ unchanged: one launch in place of `MapExpr.mapN k` over the normalised axes of t
     (K := MapExpr.mapFamCached k g.dims.length) (LazyCached.Lemmas.get_table _ _ _)
 
 /-- **`xs[g] := k(xs[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
+@[jit_unfold]
 def mapAll {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n]) : R^[n] :=
   k.elemKernel.runInPlace (k.kernelParams params) (AnyBuf.ofTensor xs, ()) .here
     (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)
 
 /-- **`xs[g] := k(xs[g], ys[g])` for every entry**, one launch in place of the kernel of the tree `k`. -/
+@[jit_unfold]
 def zipAll {nparam n : Nat} (k : MapExpr R 2 nparam) (params : Fin nparam → R) (xs ys : R^[n]) : R^[n] :=
   k.elemKernel.runInPlace (k.kernelParams params) (AnyBuf.ofTensor xs, (AnyBuf.ofTensor ys, ())) .here
     (MapExpr.Lemmas.elemKernel_inPlace _ _ _ _ _ _)

@@ -5,6 +5,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Run.Independent
+public import NumLean.Kernel.Run.JitUnfold
+public meta import NumLean.Kernel.Run.JitUnfold
 public import NumLean.Kernel.Run.Semantics
 public import NumLean.Storage.HostScalar
 
@@ -332,6 +334,7 @@ theorem Kernel.Lemmas.covers_single (k : Kernel) (params : Env R k.sig.params) (
 /-- The work-group program on tensors: a grid of `gdims` groups (one number per axis of the work-group) store
 into the output that starts as `init`. It takes the proof that the launch is independent; nothing is checked when
 it runs. On device tensors this is one launch that stores into the buffer of `init`. -/
+@[jit_unfold]
 def Kernel.run [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
@@ -342,6 +345,7 @@ def Kernel.run [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : I
 zeros, so this is `Kernel.run` from `Tensor.replicate 0` (`Kernel.Lemmas.runNew_eq_run`) and every theorem about
 `Kernel.run` is one about it. On device tensors this is one allocation and one launch: no contents are uploaded,
 and the backend fills the output with zeros only if it cannot tell that the launch stores to every location. -/
+@[jit_unfold]
 def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     Tensor R (Fin m) :=
@@ -351,6 +355,7 @@ def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins 
 proof `hc` that the launch stores to every position of the output. Logically it is `Kernel.runNew`
 (`Kernel.Lemmas.runNewCovered_eq_runNew`); on device tensors the output is allocated and never filled, whatever
 the backend can tell about the kernel by itself. -/
+@[jit_unfold]
 def Kernel.runNewCovered [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
     (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
@@ -361,6 +366,7 @@ def Kernel.runNewCovered [KernelOps R] (k : Kernel) (params : Env R k.sig.params
 /-- The work-group program on tensors, every output, into fresh outputs: one launch stores into outputs of
 `ms[j]` scalars that the launch makes, and returns them all. Logically they start as tensors of zeros: this is
 `Kernel.runAll` from `Outs.zeros ms` (`Kernel.Lemmas.runAllNew_eq_runAll`). -/
+@[jit_unfold]
 def Kernel.runAllNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (ms : List Nat) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
     Outs R ms :=
@@ -372,6 +378,7 @@ before the launch (`Kernel.run` with the tensor as an input and as the initial c
 is one launch that reads and stores into the one buffer, without a copy. It takes the proof of independence and
 the proof that the launch may store into the buffer it reads (`Kernel.InPlace`). Nothing is checked when it
 runs. -/
+@[jit_unfold]
 def Kernel.runInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
@@ -386,6 +393,7 @@ the buffer before the launch: the result is `Kernel.run` from its flat storage, 
 (`Kernel.Lemmas.runInPlaceArr_eq`). On device tensors this is one launch that reads and stores into the one
 buffer, without a copy. It takes the proof of independence and the proof that the launch may store into the
 buffer it reads (`Kernel.InPlaceW` with `w = s.numel`). Nothing is checked when it runs. -/
+@[jit_unfold]
 def Kernel.runInPlaceArr [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
@@ -398,6 +406,7 @@ def Kernel.runInPlaceArr [KernelOps R] (k : Kernel) (params : Env R k.sig.params
 its tensor of `inits` (the outputs may have different sizes), and returns them all. It takes the proof that the
 launch is independent for every output; nothing is checked when it runs. On device tensors this is one launch
 that stores into the buffers of `inits`. -/
+@[jit_unfold]
 def Kernel.runAll [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {ms : List Nat} (inits : Outs R ms)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) : Outs R ms :=
@@ -412,6 +421,7 @@ launch (`Kernel.runAll` with the tensors of these buffers as initial contents); 
 launch that reads and stores into the buffers, without a copy. It takes the proof of independence for every
 output and the proof that the launch may store as declared (`Kernel.InPlaceAll`). Nothing is checked when it
 runs. -/
+@[jit_unfold]
 def Kernel.runAllInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))

@@ -47,7 +47,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`out[t] := k(xs[xmap t])` for every `t` of the shape, into a fresh tensor**: one launch of `MapExpr.gmapN k`
 over the normalised axes of the layout. -/
-@[inline] def gatherMap {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline, jit_unfold] def gatherMap {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) : R^[shape.numel] :=
   let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
   let g := Layout.grid1 xmap
@@ -57,7 +57,7 @@ over the normalised axes of the layout. -/
 
 /-- **The left fold of `ROps.max` over the tree at the entries of a layout**, from the first one: one launch of
 `MapExpr.maxN k` by one work item over the normalised axes of the layout. -/
-@[inline] def mapMax {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline, jit_unfold] def mapMax {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) : R :=
   let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
@@ -69,7 +69,7 @@ over the normalised axes of the layout. -/
 `MapExpr.maxSegN k` over `⌈n / C⌉` work items (the maxima of the segments of `C` entries, in parallel), then the left
 fold of their maxima by one work item (`mapMax` of the tree `var 0`). The fold of the law when `ROps.max` is
 associative (`Ops.Lemmas.mapMaxSeg_eq_foldl`): a device runs it. -/
-@[inline] def mapMaxSeg (C : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
+@[inline, jit_unfold] def mapMaxSeg (C : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R) (xs : R^[n])
     (xmap : Layout shape h(n)) : R :=
   let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length
@@ -84,7 +84,7 @@ associative (`Ops.Lemmas.mapMaxSeg_eq_foldl`): a device runs it. -/
 /-- **The left fold of `ROps.max` by segments, on two levels**: the maxima of the segments of `C₁` entries in
 parallel (`MapExpr.maxSegN`), then the fold of these maxima by segments of `C₂` (`mapMaxSeg`): about `C₁ + C₂ + n / (C₁
 C₂)` steps in a row. The fold of the law when `ROps.max` is associative (`Ops.Lemmas.mapMaxSeg2_eq_foldl`). -/
-@[inline] def mapMaxSeg2 (C₁ C₂ : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
+@[inline, jit_unfold] def mapMaxSeg2 (C₁ C₂ : Nat) {nparam n : Nat} (k : MapExpr R 1 nparam) (params : Fin nparam → R)
     (xs : R^[n]) (xmap : Layout shape h(n)) : R :=
   let L := Layout.ints1List ((Layout.axes1 xmap).map (·.1)) (Layout.offZ xmap) (Axes.strides (Layout.axes1 xmap) 0)
   let r := (Layout.dims1 xmap).length

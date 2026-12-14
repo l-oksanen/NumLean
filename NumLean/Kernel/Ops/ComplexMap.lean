@@ -53,7 +53,7 @@ variable {R K Rs : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → T
 
 /-- **`xs[xmap t] := k(xs[xmap t])` on the flat storage of `n` complex entries**, in place: one launch of
 `ComplexMapExpr.cmapN k` over the normalised axes of the layout. -/
-@[inline] def cmapFlat {nrparam ncparam n : Nat} (k : ComplexMapExpr R K 1 nrparam ncparam)
+@[inline, jit_unfold] def cmapFlat {nrparam ncparam n : Nat} (k : ComplexMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (xs : Tensor R (Fin (n * 2)))
     (xmap : Layout shape h(n)) (hx : xmap.Injective) : Tensor R (Fin (n * 2)) :=
   let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
@@ -67,7 +67,7 @@ variable {R K Rs : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → T
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` on the flat storages of complex entries**, in place in `xs`: one
 launch of `ComplexMapExpr.cmapN k` over the normalised axes of the two layouts. -/
-@[inline] def czipFlat {nrparam ncparam n m : Nat} (k : ComplexMapExpr R K 2 nrparam ncparam)
+@[inline, jit_unfold] def czipFlat {nrparam ncparam n m : Nat} (k : ComplexMapExpr R K 2 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (xs : Tensor R (Fin (n * 2)))
     (xmap : Layout shape h(n)) (hx : xmap.Injective) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) :
     Tensor R (Fin (n * 2)) :=
@@ -82,7 +82,7 @@ launch of `ComplexMapExpr.cmapN k` over the normalised axes of the two layouts. 
 
 /-- **`out[t] := k(xs[xmap t])` for every `t` of the shape, into a fresh real tensor**, on the flat storage of the
 complex entries: one launch of `RealMapExpr.rgmapN k` over the normalised axes of the layout. -/
-@[inline] def rgmapFlat {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
+@[inline, jit_unfold] def rgmapFlat {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam)
     (rparams : Fin nrparam → R) (cparams : Fin ncparam → K) (xs : Tensor R (Fin (n * 2)))
     (xmap : Layout shape h(n)) : R^[shape.numel] :=
   let l := Layout.offZ xmap :: Axes.strides (Layout.axes1 xmap) 0
@@ -100,21 +100,21 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
 
 /-- **`xs[xmap t] := k(xs[xmap t])` on a complex tensor through a layout of any rank**, the other entries
 unchanged: the storage read as its parts, one launch in place, read as complex scalars again. -/
-@[inline] def cmap {nrparam ncparam n : Nat} (k : ComplexMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+@[inline, jit_unfold] def cmap {nrparam ncparam n : Nat} (k : ComplexMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective) :
     Tensor K (Fin n) :=
   Cx.ofFlatPairs (cmapFlat k rparams cparams (Cx.flatPairs xs) xmap hx)
 
 /-- **`xs[xmap t] := k(xs[xmap t], ys[ymap t])` on complex tensors through two layouts of any rank**, in place in
 `xs`. -/
-@[inline] def czip {nrparam ncparam n m : Nat} (k : ComplexMapExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
+@[inline, jit_unfold] def czip {nrparam ncparam n m : Nat} (k : ComplexMapExpr R K 2 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective)
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
   Cx.ofFlatPairs (czipFlat k rparams cparams (Cx.flatPairs xs) xmap hx (Cx.flatPairs ys) ymap)
 
 /-- **The real tree `k` at the entries of a complex tensor through a layout, into a fresh real tensor**:
 `out[t] := k(xs[xmap t])`, `t` in the order of `IndexType.fromFin`. -/
-@[inline] def gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
+@[inline, jit_unfold] def gatherRealMap {nrparam ncparam n : Nat} (k : RealMapExpr R K 1 nrparam ncparam) (rparams : Fin nrparam → R)
     (cparams : Fin ncparam → K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : R^[shape.numel] :=
   rgmapFlat k rparams cparams (Cx.flatPairs xs) xmap
 

@@ -64,6 +64,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The entries a layout selects, as a fresh row-major tensor**: the entry `e` is the entry of `xs` the layout
 sends the index `fromFin e` to (`Layout.Lemmas.getElem_gather`). One launch, of the kernel object
 `gatherN.built`, into a fresh output. -/
+@[jit_unfold]
 def Layout.gather {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
     R^[shape.numel] :=
   (gatherN (Layout.dims1 xmap).length).run (K := gatherN.built (Layout.dims1 xmap).length)

@@ -58,6 +58,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-! ### The forms `…Ref` -/
 
 /-- The rows of `A x`, row-major over `rows`, into `zero`: one launch, a group of `2 ^ lg` lanes per row. -/
+@[jit_unfold]
 def gemvRowsRef (lg : Nat) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   (gemvLanesN lg (Layout.dims1 amap).length).run ((cols.numel : Int), Env.ints (Layout.ints1 amap) _)
@@ -65,11 +66,13 @@ def gemvRowsRef (lg : Nat) {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows
     (Reduce.Lemmas.gemvN_independent lg _ _ _ _ _ rows.numel rows.numel)
 
 /-- The fresh product `alpha * A x`, row-major over `rows`. -/
+@[jit_unfold]
 def gemvNewRef (lg : Nat) {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   scalAll alpha (gemvRowsRef lg A amap x xmap zero)
 
 /-- **`y := alpha A x + beta y` through layouts of any rank**: what NumLean's `tensorGemv` takes. -/
+@[jit_unfold]
 def gemvRef (lg : Nat) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an])
     (amap : Layout (.prod rows cols) h(an)) (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn])
     (ymap : Layout rows h(yn)) (hy : ymap.Injective) (zero : R^[rows.numel]) : R^[yn] :=
@@ -77,12 +80,14 @@ def gemvRef (lg : Nat) {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an
 
 /-- The fresh product `alpha * A x`, row-major over `rows`, in the order of the host: what NumLean's
 `tensorGemvNew` takes. -/
+@[jit_unfold]
 def gemvNewByChunksRef {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   scalAll alpha (gemvRowsByChunks A amap x xmap zero)
 
 /-- **`y := alpha A x + beta y` through layouts of any rank, in the order of the host**: what NumLean's
 `tensorGemv` takes. -/
+@[jit_unfold]
 def gemvByChunksRef {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective)
     (zero : R^[rows.numel]) : R^[yn] :=

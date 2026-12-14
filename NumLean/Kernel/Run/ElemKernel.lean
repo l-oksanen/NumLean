@@ -76,6 +76,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 axes `gdims`, with one work item per position of the axes. The scalars `w g, …, w g + w - 1` of the result are the
 element `k.evalAt … g` of the work item `g` (`ElemKernel.Lemmas.getElem_runFlat`). No proof is asked of the
 caller. The kernel object `K` (by default `k.toKernel`) is what the compiled code launches. -/
+@[jit_unfold]
 def ElemKernel.runFlat [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) :
     Tensor R (Fin (axesSize gdims * out.outWidth)) :=
@@ -87,7 +88,7 @@ without initial contents (`Kernel.runNewCovered`): a per-element kernel stores t
 (`ElemKernel.Lemmas.covers_toKernel`), so no backend fills it, and the two are equal
 (`ElemKernel.Lemmas.runFlat_eq_runFlatNew`, which is `@[csimp]`: every compiled `runFlat`, `run`, `runArr` is this
 function). It is one allocation and one launch. -/
-@[inline] def ElemKernel.runFlatNew [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
+@[inline, jit_unfold] def ElemKernel.runFlatNew [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) :
     Tensor R (Fin (axesSize gdims * out.outWidth)) :=
   (Kernel.built k.toKernel K hK).runNewCovered params ins gdims _
@@ -129,7 +130,7 @@ theorem Lemmas.axesSize_shape (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} 
 /-- **The launch of a per-element kernel of reals over an index type**: one work item per index of `J` (at its
 row-major position, with the axes of `J` as the axes of the launch), and the tensor of their elements, a view of
 the storage that the launch fills. On device tensors this is one launch. -/
-@[inline] def ElemKernel.run [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
+@[inline, jit_unfold] def ElemKernel.run [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q}
     [TensorIndexType J nJ q sh] (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R J :=
   (k.runFlat params ins sh.toList K hK).reindex (J := J) (by
@@ -138,7 +139,7 @@ the storage that the launch fills. On device tensors this is one launch. -/
 
 /-- **The launch of a per-element kernel of small arrays over an index type**: one work item per index of `J`,
 and the tensor of their elements (`(SmallTensor R s)^[J]`), a view of the storage that the launch fills. -/
-@[inline] def ElemKernel.runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+@[inline, jit_unfold] def ElemKernel.runArr [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type) {nJ : Nat} [IndexType J nJ] {q : Rank}
     {sh : Shape q} [TensorIndexType J nJ q sh] (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) :
     Tensor (SmallTensor R s) J :=
@@ -154,7 +155,7 @@ elements are computed from the contents of the buffer before the launch
 (`ElemKernel.Lemmas.getElem_runInPlace`), and on device tensors it is one launch that reads and stores into the
 one buffer, without a copy. It takes the proof that the launch may store into the buffer it reads
 (`Kernel.InPlace` of its kernel); independence holds for every per-element kernel. -/
-@[inline] def ElemKernel.runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
+@[inline, jit_unfold] def ElemKernel.runInPlace [KernelOps R] (k : ElemKernel .real) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
     (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size)
     (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin (ins.get j).size) :=

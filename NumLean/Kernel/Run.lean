@@ -19,6 +19,7 @@ public import NumLean.Kernel.Run.Internal.GroupState
 public import NumLean.Kernel.Run.Internal.Layout
 public import NumLean.Kernel.Run.Internal.StoreKernel
 public import NumLean.Kernel.Run.Internal.Stores
+public import NumLean.Kernel.Run.JitUnfold
 public import NumLean.Kernel.Run.Launch
 public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Kernel.Run.Layout
