@@ -148,6 +148,8 @@ runs the interpreter instead: sound and slow (`docs/design/overview.md`, "Fall-b
   open.
 - [`docs/design/host-jit.md`](design/host-jit.md): the JIT of the host (generic code at `Float32`/`Float64` reaching
   compiled kernels), and [`docs/design/platform.md`](design/platform.md): the platform of a scalar.
+- [`docs/design/kernel-launch.md`](design/kernel-launch.md): the design of the one kernel launch and of kernels
+  precompiled with a module, with the measurements of its prototype.
 - [`docs/design/finite-precision.md`](design/finite-precision.md): the finite-precision chapter of the manual.
 - [`docs/design/algebra.md`](design/algebra.md): the algebra classes and the Mathlib bridges.
 - [`docs/TRUSTED.md`](TRUSTED.md): the trusted run-time code.
