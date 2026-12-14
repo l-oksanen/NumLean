@@ -39,6 +39,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 #include <lean/lean.h>
 
 #include <dlfcn.h>
+#include <elf.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/file.h>
@@ -81,7 +82,40 @@ LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
 /* Loading a library                                                                                            */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-/* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, then compare the text that the
+/* The file `so` is a whole library: a 64-bit ELF file that has every byte its tables of segments and of sections speak of
+   (the linkers write the table of sections last). `dlopen` maps the segments without asking: of a file that was cut
+   (a disk that was full, a machine that lost its power) it reads pages that are not there, and the process ends with
+   SIGBUS. */
+static int jit_whole_library(const char* so) {
+  int fd = open(so, O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  struct stat st;
+  Elf64_Ehdr h;
+  int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && pread(fd, &h, sizeof h, 0) == (ssize_t)sizeof h &&
+           memcmp(h.e_ident, ELFMAG, SELFMAG) == 0 && h.e_ident[EI_CLASS] == ELFCLASS64 &&
+           h.e_phentsize == sizeof(Elf64_Phdr);
+  uint64_t size = ok ? (uint64_t)st.st_size : 0;
+  ok = ok && h.e_phoff <= size && (uint64_t)h.e_phnum * h.e_phentsize <= size - h.e_phoff &&
+       h.e_shoff <= size && (uint64_t)h.e_shnum * h.e_shentsize <= size - h.e_shoff;
+  for (unsigned i = 0; ok && i < h.e_phnum; i++) {
+    Elf64_Phdr p;
+    ok = pread(fd, &p, sizeof p, (off_t)(h.e_phoff + (uint64_t)i * sizeof p)) == (ssize_t)sizeof p &&
+         p.p_offset <= size && p.p_filesz <= size - p.p_offset;
+  }
+  close(fd);
+  return ok;
+}
+
+/* `Host.Jit.fileSync (path : @& String) : IO Unit`: the contents of the file are on the disk when it returns (`fsync`). */
+LEAN_EXPORT lean_obj_res numlean_jit_file_sync(b_lean_obj_arg path) {
+  int fd = open(lean_string_cstr(path), O_RDONLY | O_CLOEXEC);
+  int ok = fd >= 0 && fsync(fd) == 0;
+  if (fd >= 0) close(fd);
+  if (!ok) return lean_io_result_mk_error(lean_mk_io_user_error(lean_mk_string("NumLean JIT: fsync failed")));
+  return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* `Host.Jit.loadChecked (so text : @& String) : IO USize`: open the library `so`, if it is whole, then compare the text that the
    library holds itself (`numlean_jit_text`, `numlean_jit_text_len`, `Host.Jit.textSymbol`) with `text` byte for
    byte; when they are equal, give the library the functions of the process and return the address of its entry;
    otherwise close it and return an error. The comparison is on the library that is open: a file replaced after the
@@ -89,6 +123,9 @@ LEAN_EXPORT size_t numlean_jit_fn_count(lean_obj_arg unit) {
    same path (glibc does, whatever the file at the path is now) is compared too. The library stays loaded for the
    life of the process. */
 LEAN_EXPORT lean_obj_res numlean_jit_load_checked(b_lean_obj_arg so, b_lean_obj_arg text) {
+  if (!jit_whole_library(lean_string_cstr(so)))
+    return lean_io_result_mk_error(lean_mk_io_user_error(
+        lean_mk_string("NumLean JIT: the file is missing, cut short, or no library")));
   void* h = dlopen(lean_string_cstr(so), RTLD_NOW | RTLD_LOCAL);
   if (!h) {
     const char* e = dlerror();

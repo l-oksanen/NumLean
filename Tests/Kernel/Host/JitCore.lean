@@ -26,7 +26,8 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
-* `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private;
+* `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
+  was cut is compiled again;
 * `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell; more keys than the memo has buckets: none is made twice;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
   bits, nothing compiled.
@@ -390,6 +391,12 @@ def caseExterns : IO Unit := do
     let relative ← Host.Jit.dirPrivate "new/sub"
     IO.Process.setCurrentDir cwd
     if relative then throw <| IO.userError "jit externs: dirPrivate of a relative path"
+    -- the contents of a file on the disk
+    IO.FS.writeFile (dir / "f") "x"
+    Host.Jit.fileSync (dir / "f").toString
+    match ← (Host.Jit.fileSync (dir / "none").toString).toBaseIO with
+    | .ok _ => throw <| IO.userError "jit externs: fileSync of a missing file"
+    | .error _ => pure ()
   finally
     IO.FS.removeDirAll dir
   -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes
@@ -557,7 +564,9 @@ def countsIn (out : String) : Nat × Nat :=
 /-- **What is kept on the disk**, by the three texts of `caseNotice`:
 
 * a directory `XDG_CACHE_HOME` that is missing is made `0700`, also under the umask `0002`, and used: a second process
-  loads the three libraries. -/
+  loads the three libraries;
+* a library that was cut (to nothing, to a page, to half) is refused and compiled again, where `dlopen` ends the process
+  with SIGBUS; the process after that loads the three again. -/
 def caseCache (base : System.FilePath) : IO Unit := do
   let expect (what : String) (dir : System.FilePath) (want : Nat × Nat) (missing : Bool := false) : IO Unit := do
     let (out, err) ← runCaseErr "notice" dir #[("NUMLEAN_JIT", some "warn")] (missing := missing)
@@ -568,7 +577,14 @@ def caseCache (base : System.FilePath) : IO Unit := do
   for d in [base / "missing", dir] do
     unless ← Host.Jit.dirPrivate (← IO.FS.realPath d).toString do throw <| IO.userError s!"jit cache: {d} is not private"
   expect "the directory that was made" dir (0, 3)
-  IO.println "jit cache: made private"
+  let libs := (← (dir / "numlean" / "jit").readDir).map (·.path) |>.filter (·.extension == some "so")
+  unless libs.size == 3 do throw <| IO.userError s!"jit cache: {libs.size} libraries, expected 3"
+  for (f, i) in libs.zipIdx do
+    let b ← IO.FS.readBinFile f
+    IO.FS.writeBinFile f (b.extract 0 (#[0, 4096, b.size / 2][i]!))
+  expect "three libraries that were cut" dir (3, 0)
+  expect "the libraries compiled again" dir (0, 3)
+  IO.println "jit cache: made private, cut libraries compiled again"
 
 /-! ### Nothing on standard error by default, under a build-time `#eval`
 

@@ -34,7 +34,8 @@ call sites) calls `resolve` and the `extern`s below.
    library is loaded, and nothing is shared between processes;
 3. else the text is compiled (with `textSymbol`) into a file of a name of its own, **opened there** (`loadChecked`:
    a path no library had, so the library open is the one just compiled, whatever `dlopen` keeps of other paths),
-   then renamed to `D.so` (so a reader never sees half a library), its source to `D.c`.
+   then written to the disk (`fileSync`) and renamed to `D.so` (so a reader never sees half a library; one that was cut all
+   the same is refused before the open, `loadChecked`), its source to `D.c`.
 
 The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolchain (`lean --print-prefix`), else
 `cc`; asked once per process. The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
@@ -72,6 +73,9 @@ of the key does nothing). `unsafe`: the address must be the entry of the text (o
 umask (`mkdir`); a directory that exists stays as it is. An error shows in `dirPrivate`. -/
 @[extern "numlean_jit_create_private_dir"] opaque createPrivateDir (path : @& String) : BaseIO Unit
 
+/-- **The contents of the file are on the disk** when it returns (`fsync`); an error when the file cannot be opened. -/
+@[extern "numlean_jit_file_sync"] opaque fileSync (path : @& String) : IO Unit
+
 /-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
 the user or by root and writable by their owner only, except a sticky directory (as `/tmp`) above a directory of
 the user's. `path` must be the name that `realpath` gives (`IO.FS.realPath`): `false` for a relative path and for one
@@ -98,7 +102,8 @@ by `fileUnlock`; an error when the file cannot be opened. -/
 /-- Release the lock of a file (the descriptor of `fileLock`). -/
 @[extern "numlean_jit_file_unlock"] opaque fileUnlock (fd : USize) : BaseIO Unit
 
-/-- **Load a shared library of a JIT kernel** whose text is `text`: the library is opened (`dlopen`), and its entry
+/-- **Load a shared library of a JIT kernel** whose text is `text`: the file is checked to have every byte that its
+headers speak of (`dlopen` of a library that was cut ends the process with SIGBUS), the library is opened (`dlopen`), and its entry
 returned, given the functions of the process, **only if** the text the library holds itself (`numlean_jit_text`,
 `numlean_jit_text_len`: `textSymbol`, appended to the source that is compiled) is exactly `text`. The comparison is
 on the library that is open, so it holds whatever the files are: a library replaced on disk after the open is not
@@ -276,8 +281,9 @@ def runtimeLib (cc : String) : IO (Array String) := do
 /-- **Compile `txt` in the directory `dir` and load it**: the source (`txt` and its own text, `textSymbol`) into
 a temporary file of a name of its own, compiled into a library of a name of its own, **opened there**
 (`loadChecked`: a path that no library had, so the library opened is the one just compiled), then renamed to `D.so`
-and `D.c` (so a reader never sees half a library). Its entry; `0` when the compiler fails (the reason a `note`). Under the lock of the file `D.lock` when `dir` is shared. -/
-def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) : IO USize := do
+and `D.c` (so a reader never sees half a library), in a directory that stays (`shared`) once it is on the disk (`fileSync`). Its entry; `0` when the compiler fails (the reason a `note`). Under the lock of the file `D.lock` when `dir` is shared. -/
+def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : String) (shared : Bool := true) :
+    IO USize := do
   let tag := s!"{dk}.{← IO.Process.getPID}.{← IO.rand 0 1000000000}"
   let tc := dir / (tag ++ ".c")
   let ts := dir / (tag ++ ".so")
@@ -291,8 +297,10 @@ def compileInto (name : String) (cc : String) (dir : System.FilePath) (dk txt : 
     drop
     return 0
   let b ← try loadChecked ts.toString txt catch e => do drop; throw e
-  -- published under the key: the library first, then its source
+  -- published under the key: the library first (its contents before its name: else a machine that loses its power
+  -- keeps the name of a file without them), then its source
   try
+    if shared then fileSync ts.toString
     IO.FS.rename ts (dir / (dk ++ ".so"))
     IO.FS.rename tc (dir / (dk ++ ".c"))
   catch _ => drop
@@ -319,7 +327,7 @@ unsafe def resolveKeyed (name : String) (p : Prec) (t : String) (txt : String) (
         -- no private cache: a directory of this process, removed once the library is loaded (the library stays
         -- mapped; nothing is left on the disk)
         let d ← IO.FS.createTempDir
-        let b ← try compileInto name cc d "k" txt finally (try IO.FS.removeDirAll d catch _ => pure ())
+        let b ← try compileInto name cc d "k" txt (shared := false) finally (try IO.FS.removeDirAll d catch _ => pure ())
         if b != 0 then countAdd 0
         pure (b, false)
       | some dir => do

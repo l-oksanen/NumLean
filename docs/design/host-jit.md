@@ -22,7 +22,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   kept between processes (not with `NUMLEAN_JIT=off`, nor when the cache is used; no other directory is tried); a file
   lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library at
   its load, and a library just compiled is opened at a path of its own before it is renamed into the cache, so two
-  texts of one key never share a body), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
+  texts of one key never share a body; it is on the disk, `fsync`, before it has its name there, and a library that was cut all
+  the same is found by its ELF headers and compiled again, where `dlopen` would end the process with SIGBUS), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
   `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in). A kernel object is
   prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of the
   kernel.
