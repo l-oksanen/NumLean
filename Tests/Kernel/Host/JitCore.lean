@@ -303,16 +303,24 @@ unsafe def memoRounds {α : Type} (keys : Array α) : IO (Nat × Nat) := do
   pure (a, ← round)
 
 /-- **Keys that share a bucket of the memo all stay**: more keys than a table has buckets (`MEMO_BUCKETS`, 4096), so some
-share one whatever the addresses of the process are; none is made again. Once by structure, and once by address (a
+share one whatever the addresses of the process are; none is made again, nor any of those with large integers. Once by structure, and once by address (a
 thunk in a key cannot be compared). -/
 def caseMemoCollisions : IO Unit := do
   let n := 6000
   let stamp := toString (← IO.monoNanosNow)
   let a ← unsafe memoRounds (Array.ofFn fun i : Fin n => (stamp, i.val))
   let b ← unsafe memoRounds (Array.ofFn fun i : Fin n => (i.val, Thunk.mk fun _ => i.val))
+  -- numbers that are not small objects: one hash for all of them would make more than `MEMO_ALIKE` again at every round
+  let big (f : Nat → Int) : IO (Nat × Nat) := unsafe memoRounds (Array.ofFn fun i : Fin 100 => (stamp, f i.val))
+  let families : List (String × (Nat → Int)) := [("2^31 + i", fun i => (2 : Int) ^ 31 + i), ("-2^40 - i", fun i => -(2 : Int) ^ 40 - i),
+      ("2^63 + i", fun i => (2 : Int) ^ 63 + i), ("2^64 i + 2^70", fun i => (2 : Int) ^ 64 * i + (2 : Int) ^ 70),
+      ("-2^200 i - 2^90", fun i => -(2 : Int) ^ 200 * i - (2 : Int) ^ 90)]
+  for (what, f) in families do
+    let r ← big f
+    unless r == (100, 0) do throw <| IO.userError s!"jit memo: 100 keys {what} twice: made {r}"
   unless a == (n, 0) && b == (n, 0) do
     throw <| IO.userError s!"jit memo: {n} keys twice: made {a} by structure, {b} by address"
-  IO.println s!"jit memo: {n} keys in 4096 buckets, none made twice"
+  IO.println s!"jit memo: {n} keys in 4096 buckets and 500 with large integers, none made twice"
 
 /-- **Every `extern` of `Kernel/Host/Jit/` once**, outside a launch, with the value it must give. The ones that a
 launch calls (`numlean_jit_prepare`, `numlean_jit_ctx_word`, `numlean_jit_finish`, `numlean_jit_load_checked`) are called

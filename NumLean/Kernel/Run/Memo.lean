@@ -21,8 +21,11 @@ by walking the object graph, which for a large kernel takes longer than a small 
 ```
 
 The memo compares `fam` with the values it captures, and `a`, at every launch: what the kernel depends on belongs in `a`, and a
-family that captures a large object pays a walk over it. Keys never evict each other because their hashes meet; of more
-than 16384 the oldest goes (`MEMO_CAP`).
+family that captures a large object pays a walk over it. Keys that share a bucket of the memo all stay; of more than 16384 the
+oldest goes (`MEMO_CAP`).
+
+**Compiled code only.** Where the interpreter of Lean runs the launch (`#eval` in a module without native code, the editor), a
+closure is an object that the memo cannot compare, so the kernel may be built at every launch. The result is the same.
 
 A launch that stops the program names the kernel by the family and the argument (`Kernel.MemoName`).
 

@@ -524,13 +524,13 @@ LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins
 // found there. A key whose graph is too large to walk, or that contains an object that cannot be compared by its
 // contents (a thunk, a task, a reference, an external object), is in the first table only.
 //
-// Entries of one bucket are chained: **two keys never evict each other because their hashes agree**. (The hash of a key
+// Entries of one bucket are chained: **two keys do not evict each other because they share a bucket**. (The hash of a key
 // with closures has the addresses of their code, so which keys meet changes with every process; with one entry per slot two
 // kernels of a program would in some processes be prepared again at every launch.) A table holds at most MEMO_CAP
 // entries, so that keys made for every call cannot fill the memory; beyond them the oldest entry goes.
 #define MEMO_BUCKETS 4096   // a power of two
 #define MEMO_CAP 16384
-#define MEMO_ALIKE 8        // entries of one structural hash that a lookup compares
+#define MEMO_ALIKE 8        // entries of one structural hash (64 bits) that a lookup compares, the newest first
 #define MEMO_BUDGET 200000  // objects visited by one hash or one comparison
 #define MEMO_DEPTH 20000    // nesting of one hash or one comparison
 typedef struct {
@@ -599,7 +599,14 @@ static int deep_hash(lean_object* o, uint64_t* out, long* budget, int depth) {
     } else if (tag == LeanString) {
         h = hash_bytes(mix64(h, lean_string_size(o)), (const uint8_t*)lean_string_cstr(o), lean_string_size(o));
     } else if (tag == LeanMPZ) {
-        // equal big numbers have the same hash: none of their digits is read
+        // by the value: its low 64 bits, and its remainders by two primes below 2^31 (numbers that differ by a multiple
+        // of 2^64). The remainder of a number that is not small by one below 2^31 is small.
+        h = mix64(h, (uint64_t)lean_int64_of_int(o));
+        static const int64_t primes[2] = {2147483647, 2147483629};
+        for (int i = 0; i < 2; i++) {
+            lean_object* r = lean_int_emod(o, lean_int64_to_int(primes[i]));
+            h = mix64(h, (uint64_t)(size_t)r);
+        }
     } else {
         return 0;
     }
