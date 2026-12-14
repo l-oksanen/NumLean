@@ -26,6 +26,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
+* `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private;
 * `memo`: `Prepared.ofKernelMemo` of a kernel made at run time twice, and of a copy of it: one cell; more keys than the memo has buckets: none is made twice;
 * `off`: with `NUMLEAN_JIT=off` and `NUMLEAN_ALLOW_SEMANTICS=1` a launch without code runs the semantics: the same
   bits, nothing compiled.
@@ -367,6 +368,11 @@ def caseExterns : IO Unit := do
     if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir the group writes"
     IO.setAccessRights dir { user := rwx, other := rwx }
     if ← Host.Jit.dirPrivate dir.toString then throw <| IO.userError "jit externs: dirPrivate of a dir others write"
+    IO.setAccessRights dir Host.Jit.ownerOnly
+    -- the missing directories are made `0700`
+    Host.Jit.createPrivateDir (dir / "new" / "sub").toString
+    for d in [dir / "new", dir / "new" / "sub"] do
+      unless ← Host.Jit.dirPrivate d.toString do throw <| IO.userError s!"jit externs: createPrivateDir: {d}"
   finally
     IO.FS.removeDirAll dir
   -- the compiler of the process: the first that is set stays (the real one, found first: a later set changes
@@ -475,13 +481,15 @@ def caseOff : IO Unit := do
   unless c + l == 0 do throw <| IO.userError "jit off: something was compiled"
 
 /-- **The notice of a cache refused**: several texts resolved (each a miss of the table, so each asks `cacheDir`);
-the parent counts the lines on standard error. -/
+the parent counts the lines on standard error. Also the case of what is kept on the disk (`caseCache`). -/
 def caseNotice : IO Unit := do
+  let base ← counts
   for (k, p) in [(axpyKernel 1, Prec.f64), (axpyKernel 1, .f32), (axpyKernel 2, .f64)] do
     let txt := Host.Jit.text k p
     let b ← unsafe Host.Jit.resolve "notice" p "" txt
     unless b != 0 || (← Host.Jit.mode) == .off do throw <| IO.userError "jit notice: no body"
-  IO.println "jit notice: three texts resolved"
+  let (c, l) ← since base
+  IO.println s!"jit notice: three texts resolved, compiled {c}, loaded {l}"
 
 /-- **A case in a child process** (`NUMLEAN_TEST_JIT_CHILD`). -/
 def child (c : String) : IO Unit :=
@@ -494,15 +502,19 @@ def child (c : String) : IO Unit :=
 
 /-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its standard output
 and its standard error. `dir` is made private (`0700`, whatever the umask), as `~/.cache` is (else the JIT would not
-share it between processes, `Host.Jit.cacheDir`), or writable by the group when `groupWrites`. -/
+share it between processes, `Host.Jit.cacheDir`), or writable by the group when `groupWrites`; with `missing` it is not
+made, and the child runs under the umask `0002`. -/
 def runCaseErr (c : String) (dir : System.FilePath) (env : Array (String × Option String) := #[])
-    (groupWrites : Bool := false) : IO (String × String) := do
+    (groupWrites : Bool := false) (missing : Bool := false) : IO (String × String) := do
   let app ← IO.appPath
-  IO.FS.createDirAll dir
-  let rwx : IO.AccessRight := { read := true, write := true, execution := true }
-  IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
+  unless missing do
+    IO.FS.createDirAll dir
+    let rwx : IO.AccessRight := { read := true, write := true, execution := true }
+    IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
   let env := #[("NUMLEAN_TEST_JIT_CHILD", some c), ("XDG_CACHE_HOME", some dir.toString)] ++ env
-  let out ← IO.Process.output { cmd := app.toString, env := env }
+  let out ← IO.Process.output <|
+    if missing then { cmd := "sh", args := #["-c", "umask 0002; exec \"$0\"", app.toString], env := env }
+    else { cmd := app.toString, env := env }
   IO.eprint out.stderr
   unless out.exitCode == 0 do throw <| IO.userError s!"jit: the case {c} exited with {out.exitCode}:\n{out.stdout}"
   IO.print out.stdout
@@ -524,6 +536,22 @@ def countsIn (out : String) : Nat × Nat :=
     | _ :: rest :: _ => (rest.takeWhile Char.isDigit).toString.toNat!
     | _ => 0
   (num "compiled ", num "loaded ")
+
+/-- **What is kept on the disk**, by the three texts of `caseNotice`:
+
+* a directory `XDG_CACHE_HOME` that is missing is made `0700`, also under the umask `0002`, and used: a second process
+  loads the three libraries. -/
+def caseCache (base : System.FilePath) : IO Unit := do
+  let expect (what : String) (dir : System.FilePath) (want : Nat × Nat) (missing : Bool := false) : IO Unit := do
+    let (out, err) ← runCaseErr "notice" dir #[("NUMLEAN_JIT", some "warn")] (missing := missing)
+    unless countsIn out == want && noticesIn err == 0 do
+      throw <| IO.userError s!"jit cache: {what}: (compiled, loaded) = {countsIn out}, expected {want}:\n{err}"
+  let dir := base / "missing" / "xdg"
+  expect "a missing directory" dir (3, 0) (missing := true)
+  for d in [base / "missing", dir] do
+    unless ← Host.Jit.dirPrivate (← IO.FS.realPath d).toString do throw <| IO.userError s!"jit cache: {d} is not private"
+  expect "the directory that was made" dir (0, 3)
+  IO.println "jit cache: made private"
 
 /-! ### Nothing on standard error by default, under a build-time `#eval`
 
@@ -656,6 +684,7 @@ def run : IO Unit := do
     let (_, e3) ← runCaseErr "notice" (base / "o") #[("NUMLEAN_JIT", some "off")] (groupWrites := true)
     unless noticesIn e3 == 0 do throw <| IO.userError "jit notice: a notice with NUMLEAN_JIT=off"
     IO.println "jit notice: once under warn with a refused cache; never by default, with a private cache, or off"
+    caseCache base
     caseQuiet base
     IO.println "jit: done"
   finally

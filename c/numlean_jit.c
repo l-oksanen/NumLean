@@ -339,6 +339,23 @@ LEAN_EXPORT lean_obj_res numlean_jit_cc_set(b_lean_obj_arg cc) {
   return lean_box(0);
 }
 
+/* `Host.Jit.createPrivateDir (path : @& String) : BaseIO Unit`: make the directory `path` and those above it that are
+   missing, each `0700` from its first moment (whatever the umask); one that exists stays as it is. */
+LEAN_EXPORT lean_obj_res numlean_jit_create_private_dir(b_lean_obj_arg path) {
+  size_t n = lean_string_size(path) - 1;
+  char buf[4096];
+  if (n == 0 || n >= sizeof buf) return lean_box(0);
+  memcpy(buf, lean_string_cstr(path), n + 1);
+  for (size_t i = 1; i <= n; i++) {
+    if (buf[i] != '/' && buf[i] != 0) continue;
+    char c = buf[i];
+    buf[i] = 0;
+    mkdir(buf, 0700); /* an error shows in `numlean_jit_dir_private` */
+    buf[i] = c;
+  }
+  return lean_box(0);
+}
+
 /* `Host.Jit.dirPrivate (path : @& String) : BaseIO Bool`: `path` (a directory, not a symbolic link) and every
    directory above it are owned by the user of the process or by root and are not writable by the group or the
    others, except a sticky directory (`/tmp`) above a directory that the user owns. A library of the cache is opened

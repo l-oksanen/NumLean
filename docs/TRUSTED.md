@@ -64,7 +64,7 @@ of what is trusted shows as a change of that file.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
-  `dirPrivate`
+  `dirPrivate`, `createPrivateDir`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
@@ -80,7 +80,7 @@ of what is trusted shows as a change of that file.
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
-  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
+  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; a missing cache directory; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
   scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses

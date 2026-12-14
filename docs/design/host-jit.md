@@ -16,8 +16,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
   holds the text, compared at every lookup; a lock per key), then the cache on disk (`$XDG_CACHE_HOME/numlean/jit`,
-  else `~/.cache/numlean/jit`, made `0700` and used only when it and the directories above it are private to the user,
-  `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and, under
+  else `~/.cache/numlean/jit`, made `0700`, with the missing directories above it, and used only when it and the
+  directories above it are private to the user, `dirPrivate`; else each text is compiled in a temporary directory of the process, removed after the load, and, under
   `NUMLEAN_JIT=warn`, one line per process names the directory that is not private and says that compiled kernels are not
   kept between processes (not with `NUMLEAN_JIT=off`, nor when the cache is used; no other directory is tried); a file
   lock per key between processes; a library holds its own text, `numlean_jit_text`, compared on the open library at

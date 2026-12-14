@@ -139,6 +139,7 @@ NumLean/Kernel/Host/Jit/System.lean ccSet extern=1
 NumLean/Kernel/Host/Jit/System.lean count extern=1
 NumLean/Kernel/Host/Jit/System.lean countAdd extern=1
 NumLean/Kernel/Host/Jit/System.lean cpuSupports extern=1
+NumLean/Kernel/Host/Jit/System.lean createPrivateDir extern=1
 NumLean/Kernel/Host/Jit/System.lean dirPrivate extern=1
 NumLean/Kernel/Host/Jit/System.lean fileLock extern=1
 NumLean/Kernel/Host/Jit/System.lean fileUnlock extern=1

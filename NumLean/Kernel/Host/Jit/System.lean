@@ -68,6 +68,10 @@ of the key does nothing). `unsafe`: the address must be the entry of the text (o
 `registerText`, `Host/Jit/Register.lean`). -/
 @[extern "numlean_jit_add"] unsafe opaque add (key : @& String) (text : @& String) (entry : USize) : BaseIO Unit
 
+/-- Make the directory `path` and those above it that are missing, each `0700` from its first moment, whatever the
+umask (`mkdir`); a directory that exists stays as it is. An error shows in `dirPrivate`. -/
+@[extern "numlean_jit_create_private_dir"] opaque createPrivateDir (path : @& String) : BaseIO Unit
+
 /-- **The directory `path` is private to the user of the process**: it and every directory above it are owned by
 the user or by root and writable by their owner only, except a sticky directory (as `/tmp`) above a directory of
 the user's (`stat`; no symbolic link is followed at the last component). `false` when it does not exist. A
@@ -211,9 +215,9 @@ initialize cacheNotice : IO.Ref Bool ← IO.mkRef false
 /-- `rwx------`: the mode of the directories of the cache. -/
 def ownerOnly : IO.FileRight := { user := { read := true, write := true, execution := true } }
 
-/-- **The shared directory the JIT compiles into and loads from**: the cache (`sharedCacheDir`), created if needed,
-with the mode `0700` given to it and to `numlean` above it when they are the user's (`IO.setAccessRights`; the
-umask `0002` of Debian and Ubuntu would leave them writable by the group), when it is private to the user
+/-- **The shared directory the JIT compiles into and loads from**: the cache (`sharedCacheDir`). It is created if needed, with the missing directories above it (also `$XDG_CACHE_HOME`), each `0700`
+(`createPrivateDir`; the umask `0002` of Debian and Ubuntu would leave them writable by the group); an older `numlean` and
+`jit` of the user's are given that mode (`IO.setAccessRights`). Only when it is private to the user
 (`dirPrivate`); `none` otherwise (a directory of another user, one that the group can write above it, neither
 `XDG_CACHE_HOME` nor `HOME`): the process then compiles each text in a temporary directory of its own, removed once
 its library is loaded (`resolveKeyed`), and keeps nothing between processes. A cache refused because it is not
@@ -223,7 +227,7 @@ process only (never with `NUMLEAN_JIT=off`), so never on the path of a launch. -
 def cacheDir : IO (Option System.FilePath) := do
   let some d ← sharedCacheDir | return none
   try
-    IO.FS.createDirAll d
+    createPrivateDir d.toString
     for p in [d.parent.getD d, d] do
       try IO.setAccessRights p ownerOnly catch _ => pure ()
     if ← dirPrivate d.toString then return some d
