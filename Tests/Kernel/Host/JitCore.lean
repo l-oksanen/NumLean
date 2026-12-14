@@ -303,8 +303,8 @@ unsafe def memoRounds {α : Type} (keys : Array α) : IO (Nat × Nat) := do
   pure (a, ← round)
 
 /-- **Keys that share a bucket of the memo all stay**: more keys than a table has buckets (`MEMO_BUCKETS`, 4096), so some
-share one whatever the addresses of the process are; none is made again, nor any of those with large integers. Once by structure, and once by address (a
-thunk in a key cannot be compared). -/
+share one whatever the addresses of the process are; none is made again, nor any of those with large integers. Once by
+structure, and once by address (a thunk in a key cannot be compared). -/
 def caseMemoCollisions : IO Unit := do
   let n := 6000
   let stamp := toString (← IO.monoNanosNow)
@@ -321,6 +321,9 @@ def caseMemoCollisions : IO Unit := do
   unless a == (n, 0) && b == (n, 0) do
     throw <| IO.userError s!"jit memo: {n} keys twice: made {a} by structure, {b} by address"
   IO.println s!"jit memo: {n} keys in 4096 buckets and 500 with large integers, none made twice"
+
+/-- The value `x`, unknown to the compiler. -/
+@[noinline] def hide {α : Type} (x : α) : α := x
 
 /-- **Every `extern` of `Kernel/Host/Jit/` once**, outside a launch, with the value it must give. The ones that a
 launch calls (`numlean_jit_prepare`, `numlean_jit_ctx_word`, `numlean_jit_finish`, `numlean_jit_load_checked`) are called
@@ -383,6 +386,12 @@ def caseExterns : IO Unit := do
   for p in [HostPrec.f32, HostPrec.f64] do
     for ops in [0, 1, 2, 3, 5, 7, 40, 1000, 10 ^ 9] do
       let f := (Host.Jit.teamFloor p ops).toNat
+      let floor := match p with
+        | .f32 => (Host.Tuning.current.f32.schedOf .axpy .fast).memory.floor
+        | .f64 => (Host.Tuning.current.f64.schedOf .axpy .fast).memory.floor
+      -- no team at any size: only without operations, or without a floor in the tuning table
+      unless (f == USize.size - 1) == (ops == 0 || floor == 0) do
+        throw <| IO.userError s!"jit externs: teamFloor of {ops} operations is {f}, the floor of the table {floor}"
       unless f == USize.size - 1 || (Host.Jit.launchTeam p ops (f - 1) == 1 &&
           ((Host.Par.cap ()) ≤ 1 || Host.Jit.launchTeam p ops f != 1)) do
         throw <| IO.userError s!"jit externs: teamFloor of {ops} operations is {f}"
@@ -391,6 +400,15 @@ def caseExterns : IO Unit := do
   let a : Nat := unsafe memoForImpl key 5 fun _ => 1
   let b : Nat := unsafe memoForImpl key 5 fun _ => 2
   unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoForImpl"
+  -- the value is made from the key: a small object (which the memo does not keep), and objects that it keeps by their
+  -- structure and by their address
+  let n : Nat := unsafe memoForImpl (hide (5 : Nat)) 7 fun x => x + 1
+  let z : Int := unsafe memoForImpl (hide (-3 : Int)) 8 fun x => x + 1
+  let t : Bool := unsafe memoForImpl (hide true) 9 fun x => !x
+  let s : String := unsafe memoForImpl key 10 fun x => x ++ "!"
+  let h : Nat := unsafe memoForImpl (hide (Thunk.mk fun _ => key.length)) 11 fun x => x.get + 1
+  unless n == 6 && z == -2 && t == false && s == key ++ "!" && h == key.length + 1 do
+    throw <| IO.userError s!"jit externs: memoForImpl of a key: {n}, {z}, {t}, {s}, {h}"
   IO.println "jit externs: every extern answered"
 
 /-- A cell of `updN .axpy 1` whose code `caseCollision` sets by hand. -/

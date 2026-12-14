@@ -514,7 +514,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* A memo of pure functions of an object (`Host.Jit.memoFor`): what the JIT computes once per kernel object       */
+/* A memo of pure functions of an object (`memoForImpl`): what the JIT computes once per kernel object            */
 /* (the port of `numleanopencl_memo` of NumLeanOpenCL)                                                          */
 /* ---------------------------------------------------------------------------------------------------------- */
 
@@ -722,10 +722,10 @@ LEAN_EXPORT lean_obj_res numlean_jit_memo_name(lean_obj_arg k, b_lean_obj_arg na
     return k;
 }
 
-// `memoFor (key : @& α) (tag : UInt64) (make : α → β) : β`: `make key`, computed once per (key, tag) while the
+// `memoForImpl (key : @& α) (tag : UInt64) (make : α → β) : β`: `make key`, computed once per (key, tag) while the
 // entry stays in a table: the key is found by its address, or else by its structure.
 LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean_obj_arg make) {
-    if (lean_is_scalar(key)) return lean_apply_1(make, lean_box(0));
+    if (lean_is_scalar(key)) return lean_apply_1(make, key);
     pthread_mutex_lock(&g_jmemo_mutex);
     memo_entry* at = memo_at(key, tag);
     if (at) {
