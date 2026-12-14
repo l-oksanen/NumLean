@@ -134,19 +134,19 @@ example (x : ℝ^[3] × ℝ^[2]) : DifferentiableAt ℝ (fun x : ℝ^[3] × ℝ^
 /-! ## `toReal (rnorm x) = ‖x‖₂` -/
 
 example (x : ℝ^[3]) :
-    toReal (RNorm.rnorm x) = norm₂ ℝ x :=
+    toReal ‖x‖₂ = norm₂ ℝ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
 example (x : ℂ^[3]) :
-    toReal (RNorm.rnorm x) = norm₂ ℂ x :=
+    toReal ‖x‖₂ = norm₂ ℂ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 example (x : ℝ^[3] × ℝ^[2]) :
-    toReal (RNorm.rnorm x) = norm₂ ℝ x :=
+    toReal ‖x‖₂ = norm₂ ℝ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℝ) x
 
 example (x : ℂ^[3] × ℂ^[2]) :
-    toReal (RNorm.rnorm x) = norm₂ ℂ x :=
+    toReal ‖x‖₂ = norm₂ ℂ x :=
   LawfulRNormInner.rnorm_eq_norm₂ (𝕜 := ℂ) x
 
 /-! ## `HasAdjoint` is a `Prop` -/

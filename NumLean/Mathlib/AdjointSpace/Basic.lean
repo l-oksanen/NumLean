@@ -30,8 +30,8 @@ every type keeps its single `Inner` instance. `AdjointSpace.toCore` repackages t
 
 `AdjointSpace 𝕜 (E × F)` (`instAdjointSpaceProd`) is stated for `instInnerProd` with Mathlib's max norm,
 and `AdjointSpace 𝕜 (ι → E)` (`instAdjointSpacePi`) for `instInnerPi` with the sup norm;
-`AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `‖x‖₂` (`norm₂ 𝕜`; local
-notation in sections that fix `𝕜`) with that norm. The inner-product algebra for a bare `AdjointSpace` is a
+`AdjointSpace.inner_top_equiv_norm` is the equivalence of the Hilbert norm `norm₂ 𝕜` with that
+norm. The inner-product algebra for a bare `AdjointSpace` is a
 minimal set of `protected` lemmas in `NumLean.AdjointSpace` (`inner_add_left`, `inner_smul_left`,
 `inner_conj_symm`, `ext_inner_right`, `real_inner_comm`, `isBoundedBilinearMap_inner`, `continuous_inner`,
 `contDiff_inner`, `hasFDerivAt_inner`, `fderiv_inner_apply`, …). They share names with Mathlib's root
@@ -54,8 +54,9 @@ open RCLike ComplexConjugate
 
 /-- L₂ norm `√(re ⟪x, x⟫)` of `x` w.r.t. the given `Inner 𝕜 E`.
 
-The scalar `𝕜` is explicit as it is not determined by `x`. The notation `‖x‖₂` for `norm₂ 𝕜 x` is
-declared locally (like `⟪x, y⟫`) in the sections that fix `𝕜`; there is no global one. -/
+The scalar `𝕜` is explicit as it is not determined by `x`. It has no notation: `‖x‖₂` is NumLean's
+computable norm `‖x‖₂` (`Algebra/Normed.lean`), which equals `norm₂ 𝕜 x` under
+`LawfulRNormInner 𝕜`; state norms through `‖x‖₂` where that instance is available. -/
 noncomputable def norm₂ (𝕜 : Type*) {E : Type*} [RCLike 𝕜] [Inner 𝕜 E] (x : E) : ℝ :=
   √(re (inner 𝕜 x x))
 
@@ -120,15 +121,13 @@ def AdjointSpace.toCore {𝕜 : Type*} {E : Type*} [RCLike 𝕜] [NormedAddCommG
 
 variable {𝕜 : Type*} [RCLike 𝕜] {E : Type*}
 
-local notation "‖" x "‖₂" => norm₂ 𝕜 x
-
-lemma norm₂_nonneg [Inner 𝕜 E] (x : E) : 0 ≤ ‖x‖₂ := Real.sqrt_nonneg _
+lemma norm₂_nonneg [Inner 𝕜 E] (x : E) : 0 ≤ norm₂ 𝕜 x := Real.sqrt_nonneg _
 
 lemma norm₂_sq_eq_re_inner [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E]
-    [AdjointSpace 𝕜 E] (x : E) : ‖x‖₂ ^ 2 = re (inner 𝕜 x x) :=
+    [AdjointSpace 𝕜 E] (x : E) : norm₂ 𝕜 x ^ 2 = re (inner 𝕜 x x) :=
   Real.sq_sqrt (AdjointSpace.re_inner_nonneg x)
 
-lemma norm₂_eq_norm [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] (x : E) : ‖x‖₂ = ‖x‖ := by
+lemma norm₂_eq_norm [NormedAddCommGroup E] [InnerProductSpace 𝕜 E] (x : E) : norm₂ 𝕜 x = ‖x‖ := by
   rw [norm₂, ← norm_sq_eq_re_inner (𝕜 := 𝕜), Real.sqrt_sq (norm_nonneg _)]
 
 set_option backward.isDefEq.respectTransparency false in
@@ -153,8 +152,6 @@ variable
   {E : Type*} [NormedAddCommGroup E] [NormedSpace 𝕜 E] [Inner 𝕜 E] [hE : AdjointSpace 𝕜 E]
 
 local notation "⟪" x ", " y "⟫" => inner 𝕜 x y
-
-local notation "‖" x "‖₂" => norm₂ 𝕜 x
 
 namespace AdjointSpace
 /-!
@@ -215,7 +212,7 @@ scoped instance toInnerProductSpaceWithL2 : InnerProductSpace 𝕜 (WithLp 2 E) 
 variable (𝕜) in
 /-- Continuous linear map from `E` to `WithLp 2 E`.
 
-This map is continuous because we require topological equivalence between `‖·‖` and `‖·‖₂`. -/
+This map is continuous because we require topological equivalence between `‖·‖` and `norm₂ 𝕜`. -/
 noncomputable
 def toL2 : E →L[𝕜] WithLp 2 E where
   toFun := (WithLp.equiv 2 _).symm
@@ -237,7 +234,7 @@ def toL2 : E →L[𝕜] WithLp 2 E where
 variable (𝕜) in
 /-- Continuous linear map from `WithLp 2 E` to `E`.
 
-This map is continuous because we require topological equivalence between `‖·‖` and `‖·‖₂`.
+This map is continuous because we require topological equivalence between `‖·‖` and `norm₂ 𝕜`.
 -/
 noncomputable
 def fromL2 : WithLp 2 E →L[𝕜] E where
@@ -373,8 +370,6 @@ open NumLean.AdjointSpace
 
 local notation "⟪" x ", " y "⟫" => inner ℝ x y
 
-local notation "‖" x "‖₂" => norm₂ ℝ x
-
 namespace AdjointSpace
 
 protected lemma real_inner_comm (x y : F) : ⟪y, x⟫ = ⟪x, y⟫ :=
@@ -409,8 +404,6 @@ open NumLean.AdjointSpace
 
 local notation "⟪" x ", " y "⟫" => inner ℝ x y
 
-local notation "‖" x "‖₂" => norm₂ ℝ x
-
 protected lemma AdjointSpace.isBoundedBilinearMap_inner :
     IsBoundedBilinearMap ℝ fun p : E × E => ⟪p.1, p.2⟫ where
   add_left := AdjointSpace.inner_add_left
@@ -421,16 +414,16 @@ protected lemma AdjointSpace.isBoundedBilinearMap_inner :
     simpa using AdjointSpace.inner_smul_right x y r
   bound := by
     obtain ⟨c, d, hc, hd, h⟩ := AdjointSpace.inner_top_equiv_norm (𝕜 := ℝ) (E := E)
-    have hnorm₂ : ∀ x : E, ‖x‖₂ ≤ √d * ‖x‖ := by
+    have hnorm₂ : ∀ x : E, norm₂ ℝ x ≤ √d * ‖x‖ := by
       intro x
       apply le_of_sq_le_sq _ (by positivity)
       rw [mul_pow, Real.sq_sqrt hd.le, norm₂_sq_eq_re_inner (𝕜 := ℝ)]
       simpa using (h x).2
     refine ⟨d, hd, fun x y => ?_⟩
-    have h1 : ‖⟪x, y⟫‖ ≤ ‖x‖₂ * ‖y‖₂ := by
+    have h1 : ‖⟪x, y⟫‖ ≤ norm₂ ℝ x * norm₂ ℝ y := by
       have := norm_inner_le_norm (𝕜 := ℝ) (E := WithLp 2 E) (WithLp.toLp 2 x) (WithLp.toLp 2 y)
       exact this
-    calc ‖⟪x, y⟫‖ ≤ ‖x‖₂ * ‖y‖₂ := h1
+    calc ‖⟪x, y⟫‖ ≤ norm₂ ℝ x * norm₂ ℝ y := h1
       _ ≤ (√d * ‖x‖) * (√d * ‖y‖) :=
         mul_le_mul (hnorm₂ x) (hnorm₂ y) (norm₂_nonneg _) (by positivity)
       _ = d * ‖x‖ * ‖y‖ := by

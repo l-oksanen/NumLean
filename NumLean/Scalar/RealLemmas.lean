@@ -13,7 +13,8 @@ public import NumLean.Scalar.Real
 Tier 2. The complex functions of the `ℝ` instance are Mathlib's real functions
 (`RCOps.cexp_real`, …, `RCOps.carg_real`), through `complexToRCLike_real` and
 `rclikeToComplex_real`; on `ℂ` over `ℝ` the translations `RCOps.toComplex` and `RCOps.ofComplex` are
-the identity (`RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self`). The instances are in
+the identity (`RCOps.toComplex_eq_self`, `RCOps.ofComplex_eq_self`). The norms of the scalars:
+`‖a‖₂ = |a|`, `‖a‖₂² = a ^ 2` at `ℝ` and `‖z‖₂ = ‖z‖`, `‖z‖₂² = ‖z‖ ^ 2` at `ℂ` (`@[simp]`). The instances are in
 `NumLean/Scalar/Real.lean`, the bridge in `NumLean/Scalar/Bridge/RCLike.lean`.
 -/
 
@@ -97,5 +98,19 @@ end RCOps
 
 /-- On `ℂ` over `ℝ`, `ofComplex` is the identity (`make` is `Complex.mk`, so this is eta). -/
 @[simp] theorem RCOps.ofComplex_eq_self (z : ℂ) : (RCOps.ofComplex z : ℂ) = z := rfl
+
+/-- The norm of a real scalar is its absolute value. -/
+@[simp] theorem RNorm.rnorm_real_eq_abs (a : ℝ) : ‖a‖₂ = |a| := Real.norm_eq_abs a
+
+/-- The squared norm of a real scalar is its square. -/
+@[simp] theorem RNorm.rnormSq_real_eq_sq (a : ℝ) : ‖a‖₂² = a ^ 2 := by
+  show ‖a‖ ^ 2 = a ^ 2
+  rw [Real.norm_eq_abs, sq_abs]
+
+/-- The norm of a complex scalar is Mathlib's norm. -/
+@[simp] theorem RNorm.rnorm_complex_eq_norm (z : ℂ) : ‖z‖₂ = ‖z‖ := rfl
+
+/-- The squared norm of a complex scalar is Mathlib's squared norm. -/
+@[simp] theorem RNorm.rnormSq_complex_eq_norm_sq (z : ℂ) : ‖z‖₂² = ‖z‖ ^ 2 := rfl
 
 end NumLean

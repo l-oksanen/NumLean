@@ -53,6 +53,7 @@ noncomputable instance (priority := 50) instRCOpsOfRCLike : RCOps ℝ K where
   decLt := Classical.decRel RCLike.toPartialOrder.lt
   smul := inst.smul
   algebraMap := algebraMap ℝ K
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   zsmul := inst.zsmul
   intCast := inst.intCast
@@ -119,10 +120,7 @@ noncomputable instance (priority := 50) instLawfulRCOpsOfRCLike : LawfulRCOps K 
   star_add := StarRing.star_add
   conj_im := inst.conj_im_ax
   conj_I := inst.conj_I_ax
-  rnorm_sq_eq_def z := by
-    have h := inst.norm_sq_eq_def_ax z
-    rw [← sq, ← sq] at h
-    exact h
+  rnormSq_eq_def := inst.norm_sq_eq_def_ax
   mul_im_I := inst.mul_im_I_ax
   le_iff_re_im := inst.le_iff_re_im
   cexp_eq_ofComplex _ := (ofComplex_real_eq _).symm
@@ -153,7 +151,7 @@ def partialOrderOfRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToRe
 namespace Bridge
 
 /-- `LawfulRCOps.complete` is completeness of the bridged metric
-`dist x y = toReal (rnorm (x - y))`. -/
+`dist x y = toReal ‖x - y‖₂`. -/
 theorem completeSpace_of_lawfulRCOps {R : Type u} {K : Type v} [FieldOps R] [RCOps R K] [ToReal R]
     [LawfulRCOps (R := R) K] : CompleteSpace K := by
   refine Metric.complete_of_cauchySeq_tendsto fun u hu => ?_
@@ -215,7 +213,7 @@ instance (priority := 50) instLawfulAlgebraOpsOfLawfulROps {R : Type u} [ROps R]
     rw [LawfulROps.smul_eq_mul, LawfulROps.algebraMap_eq]
   smul_commutes r x := by rw [LawfulROps.algebraMap_eq, mul_comm]
   rnorm_smul_le r x := by
-    change toReal (RNorm.rnorm ((AlgebraOps.toSMul (R := R) (A := R)).smul r x)) ≤ _
+    change toReal ‖(AlgebraOps.toSMul (R := R) (A := R)).smul r x‖₂ ≤ _
     rw [LawfulROps.smul_eq_mul, LawfulNormedFieldOps.rnorm_mul]
 
 open scoped Bridge in
@@ -257,7 +255,7 @@ noncomputable def rclikeOfRCOps (K : Type v) {R : Type u} [ROps R] [ToReal R] [L
     smul_def' r x := LawfulAlgebraOps.smul_def (R := R) (A := K) (ToReal.ofReal r) x
     norm_smul_le r x :=
       (LawfulAlgebraOps.rnorm_smul_le (RR := R) (RA := R) (ToReal.ofReal r) x).trans_eq
-        (congrArg (· * toReal (RNorm.rnorm x)) (LawfulROps.rnorm_ofReal r))
+        (congrArg (· * toReal ‖x‖₂) (LawfulROps.rnorm_ofReal r))
     complete := (Bridge.completeSpace_of_lawfulRCOps (R := R) (K := K)).complete
     lt_norm_lt := LawfulRCOps.lt_rnorm_lt
     re :=
@@ -286,10 +284,8 @@ noncomputable def rclikeOfRCOps (K : Type v) {R : Type u} [ROps R] [ToReal R] [L
     conj_re_ax z := LawfulRCOps.conj_re (R := R) (K := K) z
     conj_im_ax z := LawfulRCOps.conj_im (R := R) (K := K) z
     conj_I_ax := LawfulRCOps.conj_I
-    norm_sq_eq_def_ax z := by
-      have h := LawfulRCOps.rnorm_sq_eq_def (R := R) (K := K) z
-      rw [sq (toReal (RCOps.re z)), sq (toReal (RCOps.im z))] at h
-      exact h
+    norm_sq_eq_def_ax z :=
+      (LawfulNormedAddGroupOps.rnorm_sq z).trans (LawfulRCOps.rnormSq_eq_def z)
     mul_im_I_ax z := LawfulRCOps.mul_im_I (R := R) (K := K) z
     toPartialOrder := partialOrderOfRCOps (R := R) (K := K)
     le_iff_re_im := LawfulRCOps.le_iff_re_im

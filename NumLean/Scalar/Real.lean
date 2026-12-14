@@ -15,7 +15,7 @@ public import NumLean.Scalar.Bridge.RCLike
 Tier 1. The operations classes of the scalars of the exact model: `ROps ℝ` and `LawfulROps ℝ`
 (`instROpsReal`, `instLawfulROpsReal`), whose functions are Mathlib's real functions and which are
 the reference semantics of the rounded scalars; `RCOps ℝ ℂ` with `ComplexPairOps ℝ ℂ` and
-`ComplexOf ℝ ℂ`; `Axpy` and `LawfulAxpy` at `ℝ` and `ℂ`; and `LawfulRCOps ℂ`. The `ROps ℝ` instance
+`ComplexOf ℝ ℂ`; `Axpy` and `LawfulAxpy` at `ℝ` and `ℂ`; `LawfulRCOps ℂ`; and `LawfulRNorm` at `ℝ` and `ℂ`. The `ROps ℝ` instance
 is built from the `RCLike` bridge (`instRCOpsOfRCLike`, `Scalar/Bridge/RCLike.lean`), so it comes
 first.
 
@@ -206,5 +206,24 @@ noncomputable instance instLawfulRCOpsRealComplex : LawfulRCOps (R := ℝ) ℂ :
     ctanh_eq_ofComplex _ := rfl
     cabs_eq _ := rfl
     carg_eq _ := rfl }
+
+/-- `ℝ` as a normed space over itself: `‖x‖₂ = ‖x‖` and `‖x‖₂² = ‖x‖ ^ 2` by definition
+(`= |x|` and `= x ^ 2` by the simp lemmas `RNorm.rnorm_real_eq_abs`, `RNorm.rnormSq_real_eq_sq`). -/
+instance instLawfulRNormReal : LawfulRNorm ℝ where
+  rnorm_sq _ := rfl
+  rnorm_add_le := norm_add_le
+  rnorm_smul c v := by
+    change ‖c * v‖ = |c| * ‖v‖
+    rw [norm_mul, Real.norm_eq_abs]
+  continuous_rnorm := continuous_norm
+
+/-- `ℂ` as a normed space over `ℝ`: `‖z‖₂ = ‖z‖`, `‖z‖₂² = ‖z‖ ^ 2`. -/
+instance instLawfulRNormComplex : LawfulRNorm ℂ where
+  rnorm_sq _ := rfl
+  rnorm_add_le := norm_add_le
+  rnorm_smul c v := by
+    change ‖c • v‖ = |c| * ‖v‖
+    rw [norm_smul, Real.norm_eq_abs]
+  continuous_rnorm := continuous_norm
 
 end NumLean

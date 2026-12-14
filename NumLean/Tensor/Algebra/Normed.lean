@@ -18,7 +18,7 @@ public import NumLean.Scalar.ROpsLemmas
 # Normed tensors
 
 `Tensor X I` over a lawful NumLean scalar `K` is a Mathlib normed group (`instNormedAddCommGroup`,
-`norm_def : ‖x‖ = toReal (rnorm x)`), complete (`instCompleteSpace`), and, over a NumLean real
+`norm_def : ‖x‖ = toReal ‖x‖₂`), complete (`instCompleteSpace`), and, over a NumLean real
 scalar, a `NormedSpace` and an `InnerProductSpace` (`instNormedSpace`, `instInnerProductSpace`)
 whose flat coordinates `toRnIsometryEquiv` are an isometry onto `EuclideanSpace ℝ (Fin (nI * nX))`
 (`norm_toRn`, `dist_toRn`). The inner-product laws of `dot` (`star_inner`, `dot_add_left`,
@@ -29,7 +29,7 @@ lemmas in `Tensor/Algebra/NormedLemmas.lean`; the `AddCommGroup` and `Module` in
 
 Instances (here):
 * `instLawfulNormedAddGroupOps`: the laws of the norm `rnorm` (`LawfulNormedAddGroupOps`);
-* `instNormedAddCommGroup`: Mathlib's normed group, with `‖x‖ = toReal (rnorm x)`;
+* `instNormedAddCommGroup`: Mathlib's normed group, with `‖x‖ = toReal ‖x‖₂`;
 * `instCompleteSpace`: `Tensor X I` is complete;
 * `instNormedSpace`, `instInnerProductSpace`: `NormedSpace` and `InnerProductSpace` over a NumLean
   real scalar.
@@ -86,8 +86,9 @@ variable {R : Type} [ROps R] [RCOps R K] [ToReal R] [LawfulROps R] [LawfulRCOps 
 
 omit [LawfulROps R] in
 private theorem Lemmas.reK_star_mul_self (a : K) :
-    toReal (RCOps.re (R := R) (star a * a)) = toReal (RNorm.rnorm (R := R) a) ^ 2 := by
-  rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im, LawfulRCOps.rnorm_sq_eq_def]
+    toReal (RCOps.re (R := R) (star a * a)) = toReal ‖a‖₂[R] ^ 2 := by
+  rw [LawfulRCOps.mul_re, LawfulRCOps.conj_re, LawfulRCOps.conj_im,
+    LawfulNormedAddGroupOps.rnorm_sq, LawfulRCOps.rnormSq_eq_def]
   ring
 
 variable [TensorRingOps Ks K] [LawfulTensorRingOps Ks K]
@@ -129,7 +130,7 @@ omit [LawfulROps R] in
 /-- `re ⟪x, x⟫ = ∑ₖ ‖xₖ‖²` over the flat coordinates. -/
 private theorem Lemmas.toReal_re_inner_self (x : Tensor X I) :
     toReal (RCOps.re (R := R) (inner K x x)) =
-      ∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2 := by
+      ∑ k : Fin (nI * nX), toReal ‖flatEquiv x k‖₂[R] ^ 2 := by
   change toReal (RCOps.re (R := R) (x.dot x)) = _
   rw [dot_eq_sum_data]
   exact (map_sum (LawfulRCOps.reAddMonoidHom (R := R) (K := K)) _ _).trans
@@ -137,8 +138,8 @@ private theorem Lemmas.toReal_re_inner_self (x : Tensor X I) :
 
 /-- The tensor norm in flat coordinates: `‖x‖ = √(∑ₖ ‖xₖ‖²)`. -/
 private theorem Lemmas.toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
-    toReal (RNorm.rnorm (R := R) x) =
-      Real.sqrt (∑ k : Fin (nI * nX), toReal (RNorm.rnorm (R := R) (flatEquiv x k)) ^ 2) := by
+    toReal ‖x‖₂[R] =
+      Real.sqrt (∑ k : Fin (nI * nX), toReal ‖flatEquiv x k‖₂[R] ^ 2) := by
   rw [rnorm_def, LawfulROps.toReal_sqrt]
   exact congrArg Real.sqrt (toReal_re_inner_self x)
 
@@ -146,11 +147,17 @@ private theorem Lemmas.toReal_rnorm_eq_sqrt_sum (x : Tensor X I) :
 `K`) is the tensor norm. -/
 private theorem Lemmas.norm_toLp_flatEquiv (x : Tensor X I) :
     ‖(WithLp.toLp 2 (flatEquiv x) : PiLp 2 fun _ : Fin (nI * nX) => K)‖ =
-      toReal (RNorm.rnorm (R := R) x) := by
+      toReal ‖x‖₂[R] := by
   rw [toReal_rnorm_eq_sqrt_sum, PiLp.norm_eq_of_L2]
   rfl
 
 instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) where
+  rnorm_sq x := by
+    rw [rnorm_def, LawfulROps.toReal_sqrt, Real.sq_sqrt]
+    · rfl
+    · change 0 ≤ toReal (RCOps.re (R := R) (inner K x x))
+      rw [toReal_re_inner_self]
+      exact Finset.sum_nonneg fun _ _ => sq_nonneg _
   rnorm_zero := by
     rw [← norm_toLp_flatEquiv, flatEquiv_zero, WithLp.toLp_zero, norm_zero]
   rnorm_neg x := by
@@ -160,18 +167,18 @@ instance instLawfulNormedAddGroupOps : LawfulNormedAddGroupOps (Tensor X I) wher
       WithLp.toLp_add]
     exact norm_add_le _ _
   eq_zero_of_rnorm_eq_zero x h := by
-    change toReal (RNorm.rnorm (R := R) _) = 0 at h
+    change toReal ‖_‖₂[R] = 0 at h
     rw [← norm_toLp_flatEquiv, norm_eq_zero, ← WithLp.toLp_zero 2, ← flatEquiv_zero (X := X) (I := I),
       (WithLp.toLp_injective 2).eq_iff] at h
     exact flatEquiv.injective h
 
 end BridgeInner
 
-/-- `‖x‖ := toReal (rnorm x)`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
+/-- `‖x‖ := toReal ‖x‖₂`, `dist x y := ‖x - y‖` (`Bridge.instNormedAddCommGroupOfOps`). -/
 noncomputable instance instNormedAddCommGroup : NormedAddCommGroup (Tensor X I) :=
   Bridge.instNormedAddCommGroupOfOps
 
-theorem Lemmas.norm_def (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm (R := R) x) := rfl
+theorem Lemmas.norm_def (x : Tensor X I) : ‖x‖ = toReal ‖x‖₂[R] := rfl
 
 /-- `‖x‖² = re ⟪x, x⟫`. -/
 theorem Lemmas.norm_sq_eq_toReal_re_inner (x : Tensor X I) :
@@ -183,9 +190,9 @@ section BridgeComplete
 
 open scoped Bridge
 
-/-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal (rnorm a)` of `K`. -/
+/-- `‖a • x‖ = ‖a‖ ‖x‖` with the scalar norm `toReal ‖a‖₂` of `K`. -/
 theorem Lemmas.norm_smul_eq (a : K) (x : Tensor X I) :
-    ‖a • x‖ = toReal (RNorm.rnorm (R := R) a) * ‖x‖ := by
+    ‖a • x‖ = toReal ‖a‖₂[R] * ‖x‖ := by
   rw [norm_def, norm_def, ← norm_toLp_flatEquiv, ← norm_toLp_flatEquiv, flatEquiv_smul,
     WithLp.toLp_smul, norm_smul]
   rfl

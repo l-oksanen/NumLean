@@ -26,16 +26,19 @@ namespace NumLean
 
 instance (priority := 50) instNormedAddMonoidOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : NormedAddMonoidOps ℝ E where
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   nsmul := inst.nsmul
 
 instance (priority := 50) instNormedAddGroupOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : NormedAddGroupOps ℝ E where
+  rnormSq x := ‖x‖ ^ 2
   rnorm x := ‖x‖
   zsmul := inst.zsmul
 
 instance (priority := 50) instLawfulNormedAddGroupOpsOfNormedAddCommGroup {E : Type v}
     [inst : NormedAddCommGroup E] : LawfulNormedAddGroupOps E where
+  rnorm_sq _ := rfl
   rnorm_zero := norm_zero (E := E)
   rnorm_neg := norm_neg
   rnorm_add_le := norm_add_le
@@ -53,15 +56,15 @@ instance (priority := 50) instLawfulNormedFieldOpsOfNormedField {K : Type v}
 namespace Bridge
 
 /-! The Mathlib norm and metric of a NumLean normed type are *defined* from `toReal ∘ rnorm`:
-`‖x‖ := toReal (rnorm x)` and `dist x y := toReal (rnorm (x - y))`, the convention of Mathlib's `ℝ`,
+`‖x‖ := toReal ‖x‖₂` and `dist x y := toReal ‖x - y‖₂`, the convention of Mathlib's `ℝ`,
 so that the bridge reproduces `ℝ`'s instance by `rfl`. The metric is only reachable as a projection
 of the bridged normed structures. -/
 
-/-- Metric space of `dist x y := toReal (rnorm (x - y))`; used by the normed bridges. -/
+/-- Metric space of `dist x y := toReal ‖x - y‖₂`; used by the normed bridges. -/
 @[reducible]
 def metricSpaceOfRNorm {R E} [RNorm E R] [AddGroupOps E] [ToReal R]
     [LawfulNormedAddGroupOps E] : MetricSpace E where
-  dist x y := toReal (RNorm.rnorm (x - y))
+  dist x y := toReal ‖x - y‖₂
   dist_self x := by
     rw [sub_self]
     exact LawfulNormedAddGroupOps.rnorm_zero
@@ -75,19 +78,19 @@ def metricSpaceOfRNorm {R E} [RNorm E R] [AddGroupOps E] [ToReal R]
 
 theorem rnorm_sub_eq_rnorm_neg_add {R E} [RNorm E R] [AddGroupOps E] [ToReal R]
     [LawfulNormedAddGroupOps E] (x y : E) :
-    toReal (RNorm.rnorm (x - y)) =
-      toReal (RNorm.rnorm (-x + y)) := by
+    toReal ‖x - y‖₂ =
+      toReal ‖-x + y‖₂ := by
   rw [← LawfulNormedAddGroupOps.rnorm_neg (x - y), neg_sub, sub_eq_neg_add]
 
 scoped instance (priority := 30) instNormedAddCommGroupOfOps {R E} [RNorm E R] [AddGroupOps E]
     [ToReal R] [LawfulNormedAddGroupOps E] : NormedAddCommGroup E where
-  norm x := toReal (RNorm.rnorm x)
+  norm x := toReal ‖x‖₂
   toMetricSpace := metricSpaceOfRNorm
   dist_eq := rnorm_sub_eq_rnorm_neg_add
 
 scoped instance (priority := 30) instNormedCommRingOfOps {R K} [RNorm K R] [RingOps K]
     [ToReal R] [LawfulNormedRingOps K] : NormedCommRing K where
-  norm x := toReal (RNorm.rnorm x)
+  norm x := toReal ‖x‖₂
   toMetricSpace := metricSpaceOfRNorm
   dist_eq := rnorm_sub_eq_rnorm_neg_add
   norm_mul_le := LawfulNormedRingOps.rnorm_mul_le
@@ -96,7 +99,7 @@ scoped instance (priority := 30) instNormedCommRingOfOps {R K} [RNorm K R] [Ring
 @[hierarchy_graph]
 scoped instance (priority := 30) instNormedFieldOfOps {R K} [RNorm K R] [FieldOps K]
     [ToReal R] [LawfulNormedFieldOps K] : NormedField K where
-  norm x := toReal (RNorm.rnorm x)
+  norm x := toReal ‖x‖₂
   toMetricSpace := metricSpaceOfRNorm
   dist_eq := rnorm_sub_eq_rnorm_neg_add
   norm_mul := LawfulNormedFieldOps.rnorm_mul

@@ -44,13 +44,21 @@ and `toReal (RCOps.im z)`.
 
 No Mathlib data class is a parent of anything here: a parent would be a global instance tried on every
 search for that class. The norm laws (`rnorm_add_le`, `rnorm_neg`, `rnorm_mul`, completeness, …) are stated
-in the `Lawful*Ops` classes on `toReal (rnorm x)`, and Mathlib's `Norm`, `MetricSpace` and
+in the `Lawful*Ops` classes on `toReal ‖x‖₂` (`‖x‖₂` is `RNorm.rnorm x`, `‖x‖₂²` the squared norm
+`RNorm.rnormSq x`, with the law `toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂²`), and Mathlib's `Norm`, `MetricSpace` and
 `NormedAddCommGroup`/`NormedField`/… are built from it inside `NumLean.Bridge` with
-`‖x‖ := toReal (rnorm x)` and `dist x y := toReal (rnorm (x - y))` (the convention of Mathlib's `ℝ`, so the
+`‖x‖ := toReal ‖x‖₂` and `dist x y := toReal ‖x - y‖₂` (the convention of Mathlib's `ℝ`, so the
 bridges reproduce `ℝ`'s instances definitionally). The norm and the metric are reachable only as projections
 of the bridged structures; there is no separate `Norm` or `MetricSpace` bridge. The one `RCLike` builder is
 `rclikeOfRCOps K` over a lawful real scalar `R` (`K := R` for real scalars); `rclikeOfRCOps ℝ` is Mathlib's
 `RCLike ℝ` by `with_reducible_and_instances rfl`.
+
+On products and on functions `ι → E` over a finite `ι` the norm is L2, not Mathlib's max or sup norm:
+`‖(x, y)‖₂² = ‖x‖₂² + ‖y‖₂²` (`instRNormProd`, `Algebra/Prod.lean`) and `‖f‖₂² = ∑ i, ‖f i‖₂²`
+(`instRNormPi`, `Algebra/Pi.lean`, for an `R` with `AddCommMonoid R`, today `ℝ`), with `‖·‖₂` the square root
+of `‖·‖₂²`. Their default-priority `NormedAddGroupOps` instances hide the max/sup-norm ones that the
+priority-50 Mathlib bridges would give, so `toReal ‖x‖₂ = ‖x‖` holds on scalars and tensors but not on
+products and functions, where `‖x‖₂ = norm₂ 𝕜 x` (`LawfulRNormInner`).
 
 ### `Lawful*Ops`
 
@@ -95,4 +103,4 @@ How to use them:
 - **Concrete NumLean types apply a bridge as a term**: `instAddCommGroup := Bridge.instAddCommGroupOfOps`.
 - **Round trips are `example … = inst := rfl`** next to each bridge: they show that the split is faithful to
   Mathlib, and they are not meant for global instance search.
-- **Norm and metric come only as projections** of the bridged structures, with `‖x‖ := toReal (rnorm x)`.
+- **Norm and metric come only as projections** of the bridged structures, with `‖x‖ := toReal ‖x‖₂`.

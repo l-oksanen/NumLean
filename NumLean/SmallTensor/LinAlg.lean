@@ -106,6 +106,7 @@ variable [ROps R]
   ROps.sqrt (dot x x)
 
 instance instRNorm : RNorm (R^⟦n⟧) R where
+  rnormSq x := dot x x
   rnorm x := norm x
 
 end Norm

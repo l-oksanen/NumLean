@@ -15,6 +15,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
   - `Algebra/Group.lean`: Group operation classes
   - `Algebra/Module.lean`: Module and fused `axpy` classes
   - `Algebra/Normed.lean`: Normed operation classes
+  - `Algebra/Pi.lean`: Norm on pi types
   - `Algebra/Prod.lean`: Algebra instances on products
   - `Algebra/Ring.lean`: Ring operation classes
   - `Algebra/VMul.lean`: Matrix and vector products

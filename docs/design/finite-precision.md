@@ -70,7 +70,7 @@ at `Buffer Float32`, …, `Buffer Complex64`).
 The laws of the data are literal fields of the `XOps` classes with default proofs `by intros; rfl`,
 and are never hypotheses of a theorem:
 
-  - `RCOps` (`NumLean/Scalar/RCOps.lean`): `rnorm z = cabs z`,
+  - `RCOps` (`NumLean/Scalar/RCOps.lean`): `‖z‖₂ = cabs z`,
     `re (make a b) = a`, `make (re z) (im z) = z`. `RCOps (R : outParam _) K [FieldOps R]` takes the
     arithmetic of `R` as an instance parameter.
   - `ROps` (`ROps R extends FieldOps R, RCOps R R`): `im x = 0`, `make x y = x`, `I = 0`.
@@ -157,12 +157,15 @@ with `u = η = 0` by the generic instance `LawfulROps.toLawfulRoundingROps`.
     `cdotAbsErr R N`). The exact constants are in the
     docstrings of `NumLean/Rounding/ComplexInterface.lean`.
 
-**The norm.** `Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex`
-(`NumLean/Rounding/Tensor.lean`) bound `RNorm.rnorm x = √(x·x)` against the exact
-Euclidean norm of the entries, from the dot-product law: with `N = nI * nX` and `γ = gamma u N`,
-`|toReal (rnorm x) - ‖toRn x‖| ≤ ((1 + u)(1 + 2γ) - 1) ‖toRn x‖ + (1 + u) √D + η`,
-`D = 2 * Rounding.loopUnderflow u η N`; the complex form is against `‖toCn x‖`. Both end in
-`LawfulRoundingROps.toReal_sqrt_sub_sqrt_le`.
+**The norm.** `Tensor.rnormSq_error_le` and `Tensor.rnormSq_error_le_complex`
+(`NumLean/Rounding/Tensor.lean`) bound the squared norm `‖x‖₂² = re (x·x)` against the exact
+squared Euclidean norm of the entries; it is the dot-product law at `x · x`: with `N = nI * nX` and
+`γ = gamma u N`, `|toReal ‖x‖₂² - ‖toRn x‖²| ≤ γ ‖toRn x‖² + Rounding.loopUnderflow u η N`.
+`Tensor.rnorm_error_le` and `Tensor.rnorm_error_le_complex` bound `‖x‖₂ = √‖x‖₂²` from it:
+`|toReal ‖x‖₂ - ‖toRn x‖| ≤ ((1 + u)(1 + 2γ) - 1) ‖toRn x‖ + (1 + u) √D + η`,
+`D = 2 * Rounding.loopUnderflow u η N`; the complex forms are against `‖toCn x‖`. Both end in
+`LawfulRoundingROps.toReal_sqrt_sub_sqrt_le`. Here `‖x‖₂` is the computed norm `RNorm.rnorm x` and
+`‖toRn x‖` Mathlib's norm of the exact entries.
 
 **Derived results.**
 

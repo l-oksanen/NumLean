@@ -33,9 +33,9 @@ variable {X : Type} {I : Type} {Ks : Type} {K : Type} {nX nI : Nat}
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
 
-example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
+example (x : Tensor X I) : ‖x‖₂ = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
 
-example (x : Tensor X I) : ‖x‖ = toReal (RNorm.rnorm x) := rfl
+example (x : Tensor X I) : ‖x‖ = toReal ‖x‖₂ := rfl
 
 example (x y : Tensor X I) : dist x y = ‖x - y‖ := rfl
 
@@ -187,7 +187,7 @@ variable {X : Type} {I : Type} {Ks : Type} {K R : Type} {nX nI : Nat}
 
 example (x y : Tensor X I) : inner K x y = x.dot y := rfl
 
-example (x : Tensor X I) : RNorm.rnorm x = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
+example (x : Tensor X I) : ‖x‖₂ = ROps.sqrt (RCOps.re (K := K) (inner K x x)) := rfl
 
 noncomputable example : NormedAddCommGroup (Tensor X I) := inferInstance
 example : CompleteSpace (Tensor X I) := inferInstance

@@ -44,7 +44,7 @@ example [Mul R] (u : R^⟦m⟧) (v : R^⟦n⟧) : R^⟦m, n⟧ := outer u v
 example (A : R^⟦m, n⟧) : R^⟦n, m⟧ := A.transpose
 
 example [Add R] [Mul R] [Zero R] (x y : R^⟦n⟧) : inner R x y = dot x y := rfl
-example [ROps R] (x : R^⟦n⟧) : RNorm.rnorm x = norm x := rfl
+example [ROps R] (x : R^⟦n⟧) : ‖x‖₂ = norm x := rfl
 
 /-! ### Laws -/
 
@@ -120,7 +120,7 @@ run_meta do
   let x : Float^⟦3⟧ := ⊞ i => i.val.toFloat + 1.0
   let y : Float^⟦3⟧ := ⊞ i => 2.0 * (i.val.toFloat + 1.0)
   dot x y == 28.0 && norm x == Float.sqrt 14.0 && dot3 x y == 28.0 && norm3 x == Float.sqrt 14.0
-    && inner Float x y == 28.0 && RNorm.rnorm x == Float.sqrt 14.0
+    && inner Float x y == 28.0 && ‖x‖₂ == Float.sqrt 14.0
 
 #guard
   let A : Float^⟦3, 3⟧ := ⊞ i j => i.val.toFloat * 3.0 + j.val.toFloat + 1.0
