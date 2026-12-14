@@ -7,9 +7,12 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 |---|---|---|
 | `TensorKernelOps.hostScalar` | the class `HasHostScalar K Ks`, field `hostScalar`, a parent of `RealModelOps` | An instance of `TensorKernelOps` drops the field. A device scalar has no host scalar: the default `none` |
 | `Host.Jit.memoForImpl` | `memoForImpl` (`Run/Memo.lean`); `unsafe` as before | A kernel with static arguments: `Kernel.memo fam a` in place of a memo of one's own |
-| `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace`, `test` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
+| `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
 | a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
+| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.Jit.verdict k params ins gdims [m] proved` (`Host/Jit/Entry.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `verdict`: pure, no prepared kernel |
+| `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
+| the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar Rs R]` | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar Rs R]` too, or a bundle that has it (`RealModelOps`) |
 
 New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).
 

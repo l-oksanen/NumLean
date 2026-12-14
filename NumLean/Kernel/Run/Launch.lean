@@ -245,7 +245,8 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
   /-- The certificate of a host scalar, if this backend is the host. -/
   hostScalar : Option (HostScalar R Rs) := none
   /-- Below this many work items a launch of a per-element kernel may run the Lean function it was made from; `0`:
-  never. -/
+  never. Nothing reads it yet: the launches of the element-wise maps will (the stage `thin-map` of
+  `docs/design/kernel-launch.md`). -/
   loopBelow : Nat := 0
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/

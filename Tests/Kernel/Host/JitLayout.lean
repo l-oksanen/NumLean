@@ -23,7 +23,7 @@ objects, so it depends on the layout of these objects in the runtime and on the 
 * `caseKinds`: launches of kernels with every kind of parameter (`real`, `int`, `bool`, `u32`, `u64`, small arrays of
   reals and of integers) and every kind of buffer, through the host's `KernelOps`, bit for bit against the interpreter,
   with integers that are not small objects among them;
-* `caseOutputs`: several outputs, fresh and in place, and an update in place that keeps the storage;
+* `caseOutputs`: several fresh outputs, and an update in place of one output that keeps the storage;
 * `caseRanges`: **the body on a range of groups** `[lo, hi)`, every one of them, on grids of one to four axes: it stores what
   the whole launch stores at the groups of the range, and nothing else (the team runs the body on such ranges).
 -/
