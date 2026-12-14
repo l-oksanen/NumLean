@@ -14,14 +14,15 @@ C compiler sees, with the same functions at the same number behind a function th
 (`NumLean/Scalar/Internal/ElementaryCalls.lean`). Without the twins of that file clang computes `cosf(0.85f)`,
 `sinf(0.68f)`, `expf(6.2f)`, `tanhf(0.05f)` itself, with another last bit than glibc 2.39, and writes `x * x` for `pow(x, 2.0)`,
 which differs from its `pow` for about one `x` in a thousand. The twins and the instances of `x ^ y` are core's by
-definition, checked at the transparency of instances.
+definition, checked at the transparency of instances. The C of the twins under the flags of a vector library is checked by
+`Tests/Kernel/Codegen/HostCheck.lean`, the same functions in a kernel by the group `KernelLang.Host.run`.
 -/
 
 @[expose] public section
 
 namespace NumLean.Tests.ElementaryCalls
 
-open NumLean NumLean.Tensor
+open NumLean
 
 example : (instHomogeneousPowFloatCall : HomogeneousPow Float) = instHomogeneousPowFloat := by
   with_reducible_and_instances rfl
@@ -60,9 +61,6 @@ example : (instHomogeneousPowFloat32Call : HomogeneousPow Float32) = instHomogen
     ("atan2 1.7 0.3", both64 (Float.atan2 1.7) 0.3), ("pow 1.7 0.3", both64 (Float.pow 1.7) 0.3),
     ("ROps.cos 0.85", both64 ROps.cos 0.85), ("1.7 ^ 0.3", both64 ((1.7 : Float) ^ ·) 0.3) ]
 
-/-- A kernel that the host compiles, with a function of a constant. -/
-def cosLit32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => ROps.cos (0.85 : Float32) * x[i]
-
 /-- The number of the `x = 1.00000123e-3 i`, `i < n`, at which the square by `pow` differs from the one whose exponent the
 compiler does not know, for `Float.pow x 2.0` and for `x ^ 2.0`. -/
 @[noinline] def squares (n : Nat) : Nat × Nat := Id.run do
@@ -82,9 +80,6 @@ def run : IO Unit := do
     unless a == b do throw <| IO.userError s!"ElementaryCalls: Float32, {what}: {a} at the literal, {b} at run time"
   for (what, a, b) in cases64 () do
     unless a == b do throw <| IO.userError s!"ElementaryCalls: Float, {what}: {a} at the literal, {b} at run time"
-  let one : Float32^[8] := Tensor.replicate 1
-  unless (cosLit32 one)[(3 : Fin 8)].toBits == (Float32.cos (hide 0.85)).toBits do
-    throw <| IO.userError "ElementaryCalls: cos 0.85 in a kernel at Float32"
   let (a, b) := squares (hide 200000)
   unless a == 0 && b == 0 do
     throw <| IO.userError s!"ElementaryCalls: pow x 2.0 differs at {a}, x ^ 2.0 at {b} of 200000 numbers"

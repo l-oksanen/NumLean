@@ -38,6 +38,14 @@ attribute [kernel_extern] zooReal zooVec spmv hashed meshK wangHash xorshift edg
 
 attribute [kernel_extern] axpyK outerK axpyS gemvS
 
+attribute [kernel_extern] cosLitK powK
+
+/-- The exponential of the components of a small array: neighbouring calls. -/
+@[kernel_extern] def expVecK : ElemKernel (.vec 4) := elemVecK .exp
+
+/-- The cosine of the components of a small array: neighbouring calls. -/
+@[kernel_extern] def cosVecK : ElemKernel (.vec 4) := elemVecK .cos
+
 /-- The reduction with lanes of `2 ^ 2` entries. -/
 @[kernel_extern] def sumLanes2 : Kernel := sumLanes 2
 
