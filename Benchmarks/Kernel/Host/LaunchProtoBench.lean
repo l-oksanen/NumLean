@@ -299,23 +299,36 @@ def first : IO Unit := do
     run "value" fun a => if a < 0 then valueExtern D h else valueEntry D h
 
 /-- **The registered entries serve the launches** (`hostLaunchProtoBench check`, run with `NUMLEAN_JIT=off`): launches
-so large that the interpreter would stop the program, and the number of kernels that the JIT compiled or loaded. -/
+so large that the interpreter would stop the program, with the bits of other compiled code or of a loop, and no kernel
+that the JIT compiled or loaded. Fails (exit code `1`) otherwise. -/
 def check : IO Unit := do
   let n := 200000
+  let bad ← IO.mkRef false
+  let say (nm : String) (ok : Bool) : IO Unit := do
+    IO.println s!"{nm}: {if ok then "equal" else "DIFFER"}"
+    unless ok do bad.set true
   let t (s : Nat) : Float^[400, 500] := (Host.mk id (h(400, 500).numel) s : Float^[h(400, 500).numel]).reindex rfl
-  let same := bits (flatT (bzEntry 0.1 0.2 (t 1) (t 2) (t 3))) == bits (flatT (bzC 0.1 0.2 (t 1) (t 2) (t 3)))
-  IO.println s!"bz: equal {same}"
+  say "bz" (bits (flatT (bzEntry 0.1 0.2 (t 1) (t 2) (t 3))) == bits (flatT (bzC 0.1 0.2 (t 1) (t 2) (t 3))))
   let x : Float^[n] := Host.mk id n 1
   let y : Float^[n] := Host.mk id n 2
   let l : Layout h(n) h(n) := Layout.rowMajor h(n)
   have hl : l.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap h(n)
-  IO.println s!"upd: equal {bits (updEntry l hl 0.5 x y) == bits (updExtern l hl 0.5 x y)}"
+  say "upd" (bits (updEntry l hl 0.5 x y) == bits (updExtern l hl 0.5 x y))
   let D := ValueData.mk' n
   if hf : D.Fits then
     have h : D.Pre := Lemmas.pointValue_callsPre 2 cellBound D.params (Ins.views PointBufs D.ins) [n]
       (fun g hg a => hf g (by simpa [axesSize] using hg) a)
-    IO.println s!"value: equal {bits (valueEntry D h) == bits (valueExtern D h)}"
-  IO.println s!"compiled {← Host.Jit.count 0}, loaded {← Host.Jit.count 1}"
+    say "value" (bits (valueEntry D h) == bits (valueExtern D h))
+  else
+    IO.println "value: a point is not in its block"
+    bad.set true
+  say "composed" (bits (composed (protoOps Float) x) ==
+    (Array.finRange n).map fun i => (x[i] * 2.0 + (x[i] + 1.0)).toBits)
+  let compiled ← Host.Jit.count 0
+  let loaded ← Host.Jit.count 1
+  IO.println s!"compiled {compiled}, loaded {loaded}"
+  if (← bad.get) || compiled != 0 || loaded != 0 then
+    throw <| IO.userError "check: a launch differs, or an entry was not registered"
 
 end NumLean.Benchmarks.Host.LaunchProto
 
