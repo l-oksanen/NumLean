@@ -26,7 +26,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   the same is found by its ELF headers and compiled again, where `dlopen` would end the process with SIGBUS), then the compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else
   `cc`; `-O3 -DNDEBUG -mfma -ffp-contract=off`, the run-time helpers of the compiler linked in; run with the variables `PATH`, `LD_LIBRARY_PATH`, `HOME`, `TMPDIR` only,
   `compilerOutput`: the key knows nothing of `CPATH`, `GCC_EXEC_PREFIX`, `CCC_OVERRIDE_OPTIONS` and the others that a compiler
-  reads, so a library made under them would be loaded by every later process). A kernel object is
+  reads, so a library made under them would be loaded by every later process; `PATH` and `LD_LIBRARY_PATH` are in the key, since
+  they choose the compiler that a script in `NUMLEAN_CC` calls: another value compiles again). A kernel object is
   prepared once (`Host.Jit.ofKernelMemo`: by address, then by structure), its cell (the loaded body) a function of the
   kernel.
 * **Messages: none by default.** Every message of the JIT (a kernel compiled or loaded, a compilation that failed, a

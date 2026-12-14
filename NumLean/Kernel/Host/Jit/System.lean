@@ -24,7 +24,7 @@ call sites) calls `resolve` and the `extern`s below.
    two keys do not), the table again; then, under a lock of the file `D.lock` (`flock`: two processes do not both
    compile one key), the cache on disk, `$XDG_CACHE_HOME/numlean/jit/` (else `~/.cache/numlean/jit/`): the shared
    library `D.so` (and its source `D.c`, for the reader; not compared), `D` the hash of the key, the target, the
-   compiler and the flags (`diskKey`), loaded when the text that the library holds itself (`numlean_jit_text`,
+   compiler, where it finds its programs, and the flags (`diskKey`), loaded when the text that the library holds itself (`numlean_jit_text`,
    `textSymbol`) is the text of the kernel (compared byte for byte on the open library, `loadChecked`). **The
    directory is used only when it is private** (`cacheDir`: made `0700`; `dirPrivate`: it and its parents are the
    user's or root's and nobody else can write in them, but for a sticky directory such as `/tmp` above one of the
@@ -38,8 +38,8 @@ call sites) calls `resolve` and the `extern`s below.
    the same is refused before the open, `loadChecked`), its source to `D.c`.
 
 The compiler (`findCompiler`): `NUMLEAN_CC`, else the `clang` of the Lean toolchain (`lean --print-prefix`), else
-`cc`; asked once per process, and run in an environment of its own (`compilerOutput`: what the key does not name cannot
-change the library). The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
+`cc`; asked once per process, and run in an environment of its own (`compilerOutput`: four variables, of which `PATH` and
+`LD_LIBRARY_PATH`, that choose the programs which run, are in the key). The setting `NUMLEAN_JIT` (`mode`): `on` (the default), `off` (nothing is compiled or
 loaded at run time: a launch without a body runs as it does without the JIT), `warn` (the messages of the JIT on
 standard error: a line per kernel compiled or loaded, a compilation that failed, a cache refused or compiled again;
 in the default mode the JIT prints nothing, `note`). The targets of the CPU (`cpuTargets`): of `avx512f`, `avx2,fma` and the default
@@ -179,13 +179,13 @@ def cpuTargets : BaseIO (List String) := do
 def theTarget : BaseIO String :=
   return (← cpuTargets).headD ""
 
-/-- The file that the command `cmd` names: itself when it has a `/`, else the first of that name in the directories of
-`PATH`; `cmd` when there is none. -/
+/-- The file that the command `cmd` names: itself when it has a `/`, else the first file of that name in the directories
+of `PATH` (a directory of that name is passed over); `cmd` when there is none. -/
 def whichCommand (cmd : String) : IO String := do
   if cmd.contains '/' then return cmd
   for d in ((← IO.getEnv "PATH").getD "").splitOn ":" do
     let f := (d : System.FilePath) / cmd
-    if !d.isEmpty && (← f.pathExists) then return f.toString
+    if !d.isEmpty && (← f.pathExists) && !(← f.isDir) then return f.toString
   return cmd
 
 /-- The variables of the environment that the compiler is given (`compilerOutput`): where it finds its programs and its
@@ -195,7 +195,10 @@ def compilerEnv : List String := ["PATH", "LD_LIBRARY_PATH", "HOME", "TMPDIR"]
 /-- **The output of the compiler `cc`** on `args`, in an environment of the variables `compilerEnv` only. A compiler reads
 many others that change what it makes (`CPATH`, `C_INCLUDE_PATH`, `GCC_EXEC_PREFIX`, `COMPILER_PATH`,
 `CCC_OVERRIDE_OPTIONS`, …), of which the key of the disk (`diskKey`) knows nothing: a library made with them would be
-loaded by every later process. Flags are given by a script named in `NUMLEAN_CC`, which is in the key. -/
+loaded by every later process. Flags are given by a script named in `NUMLEAN_CC`: the key has its path, size and time. The
+values of `PATH` and `LD_LIBRARY_PATH` are in the key too (`findCompiler`), since they choose the compiler that a script
+calls and the assembler and linker that GCC calls. Not in the key: `HOME` and `TMPDIR`, and a program replaced under its
+path, other than the file that `NUMLEAN_CC` names. -/
 def compilerOutput (cc : String) (args : Array String) : IO IO.Process.Output := do
   let mut env : Array (String × Option String) := #[]
   for v in compilerEnv do
@@ -203,7 +206,8 @@ def compilerOutput (cc : String) (args : Array String) : IO IO.Process.Output :=
   IO.Process.output { cmd := cc, args := args, env := env, inheritEnv := false }
 
 /-- The compiler: `NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`; and what identifies it in the key
-of the disk (the path of its file, `whichCommand`, its size and time of modification), separated by a line break. -/
+of the disk, separated by a line break: the path of its file (`whichCommand`), its size and time of modification, and the
+values of `PATH` and `LD_LIBRARY_PATH`. -/
 def findCompiler : IO String := do
   let found ← ccGet
   if found != "" then return found
@@ -216,7 +220,8 @@ def findCompiler : IO String := do
       let md ← System.FilePath.metadata file
       pure s!"{file} {md.byteSize} {md.modified.sec}"
     catch _ => pure cc
-  ccSet (cc ++ "\n" ++ id)
+  let var (v : String) : IO String := return s!"\n{v}={(← IO.getEnv v).getD ""}"
+  ccSet (cc ++ "\n" ++ id ++ (← var "PATH") ++ (← var "LD_LIBRARY_PATH"))
   ccGet
 where
   fromLean : IO String := do

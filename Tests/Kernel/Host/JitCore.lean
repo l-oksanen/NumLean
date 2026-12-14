@@ -522,6 +522,7 @@ def child (c : String) : IO Unit :=
   | "second" => caseBits
   | "off" => caseOff
   | "notice" => caseNotice
+  | "which" => Host.Jit.whichCommand "numlean-test-cc" >>= IO.println
   | _ => throw <| IO.userError s!"jit: no case {c}"
 
 /-- Runs the case `c` in a child process with the cache in `dir` and the extra environment `env`; its standard output
@@ -567,7 +568,9 @@ def countsIn (out : String) : Nat × Nat :=
   loads the three libraries;
 * a library that was cut (to nothing, to a page, to half) is refused and compiled again, where `dlopen` ends the process
   with SIGBUS; the process after that loads the three again;
-* the compiler sees the variables `Host.Jit.compilerEnv` only (a script in its place writes down its environment). -/
+* the compiler sees the variables `Host.Jit.compilerEnv` only (a script in its place writes down its environment);
+* a script that calls a compiler by its name: another `PATH`, with another compiler of that name, compiles again, and the
+  first `PATH` finds its libraries. -/
 def caseCache (base : System.FilePath) : IO Unit := do
   let expect (what : String) (dir : System.FilePath) (want : Nat × Nat) (missing : Bool := false) : IO Unit := do
     let (out, err) ← runCaseErr "notice" dir #[("NUMLEAN_JIT", some "warn")] (missing := missing)
@@ -598,6 +601,26 @@ def caseCache (base : System.FilePath) : IO Unit := do
   let names := (← IO.FS.lines seen).toList.map fun l => (l.splitOn "=").headD ""
   unless names.contains "PATH" && vars.all (!names.contains ·) do
     throw <| IO.userError s!"jit cache: the compiler was given the variables {names.eraseDups}"
+  -- the `PATH` that chooses the compiler of a script
+  let named := base / "cc-named.sh"
+  IO.FS.writeFile named "#!/bin/sh\nexec numlean-test-cc \"$@\"\n"
+  IO.setAccessRights named Host.Jit.ownerOnly
+  let path := (← IO.getEnv "PATH").getD ""
+  for (d, want) in [("pa", (3, 0)), ("pb", (3, 0)), ("pa", (0, 3))] do
+    IO.FS.createDirAll (base / d)
+    let f := base / d / "numlean-test-cc"
+    unless ← f.pathExists do
+      IO.FS.writeFile f s!"#!/bin/sh\nexec '{cc}' \"$@\"\n"
+      IO.setAccessRights f Host.Jit.ownerOnly
+    let (out, _) ← runCaseErr "notice" (base / "path")
+      #[("NUMLEAN_CC", some named.toString), ("PATH", some s!"{base / d}:{path}")]
+    unless countsIn out == want do throw <| IO.userError s!"jit cache: a compiler by its name in {d}: {out}, expected {want}"
+  -- a directory of the name of a command is no command
+  IO.FS.createDirAll (base / "pd" / "numlean-test-cc")
+  let (out, _) ← runCaseErr "which" (base / "path")
+    #[("PATH", some s!"{base / "pd"}:{base / "pa"}:{path}")]
+  unless out.trimAscii.toString == (base / "pa" / "numlean-test-cc").toString do
+    throw <| IO.userError s!"jit cache: whichCommand: {out}"
   IO.println "jit cache: made private, cut libraries compiled again, the compiler in an environment of its own"
 
 /-! ### Nothing on standard error by default, under a build-time `#eval`
@@ -677,15 +700,14 @@ fails (the map above the floor: the loop), and a foreign library in the cache un
 `#guard_msgs` passes. The same files under `NUMLEAN_JIT=warn`, whose lines are what the default mode printed before
 `Host.Jit.note`, fail on them (so the test sees the lines). -/
 def caseQuiet (base : System.FilePath) : IO Unit := do
-  -- a foreign library under the key of the text of `updN .axpy 1` at the target of the CPU
-  let t ← Host.Jit.theTarget
-  let txt := Host.Jit.text updN.axpy.m1.kernel .f64 t
-  let dk := Host.Jit.diskKey (Host.Jit.hashText txt) t (← Host.Jit.findCompiler)
+  -- a foreign library under the key of the text of `updN .axpy 1`: the process `lean` makes the library (its `PATH` and
+  -- `LD_LIBRARY_PATH` are in the key), whose contents are then replaced, before each run (which compiles it again)
   let foreign := base / "qf"
-  -- planted before each run (a run that compiles the kernel replaces it)
+  discard <| runQuiet "ForeignP" true base foreign
   let plant : IO Unit := do
-    IO.FS.createDirAll (foreign / "numlean" / "jit")
-    IO.FS.writeFile (foreign / "numlean" / "jit" / (dk ++ ".so")) "not a library"
+    let libs := (← (foreign / "numlean" / "jit").readDir).map (·.path) |>.filter (·.extension == some "so")
+    unless libs.size == 1 do throw <| IO.userError s!"jit quiet: {libs.size} libraries in the cache, expected 1"
+    for f in libs do IO.FS.writeFile f "not a library"
   let expectQuiet (what : String) (r : UInt32 × String) : IO Unit := do
     unless r.1 == 0 && (r.2.splitOn "NumLean JIT").length == 1 do
       throw <| IO.userError s!"jit quiet: {what}: exit {r.1}:\n{r.2}"

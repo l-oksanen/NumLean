@@ -77,8 +77,9 @@ of what is trusted shows as a change of that file.
   parent the group can write) each text is compiled in a temporary directory of the process, removed once the library is
   loaded (`cacheDir`, `resolveKeyed`). The compiler (`NUMLEAN_CC`, `ccSet`) is part of the environment, as the C
   compiler of the package is; it is run with `PATH`, `LD_LIBRARY_PATH`, `HOME` and `TMPDIR` only (`compilerOutput`), since the
-  key of the disk names the compiler and the flags and no variable that a compiler reads. That these four do not change
-  what it makes is believed. A library is written to the disk before it has its name in the cache (`fileSync`), and one that
+  key of the disk knows no other variable that a compiler reads. The key has the compiler (path, size, time), the flags, `PATH`
+  and `LD_LIBRARY_PATH` (`findCompiler`). Believed: that `HOME` and `TMPDIR` do not change what it makes, and that the
+  programs which `PATH` finds stay the same files. A library is written to the disk before it has its name in the cache (`fileSync`), and one that
   is shorter than its headers say is compiled again (`loadChecked`); other damage to a file of the cache is not looked for. The flags include `-mfma` at every target: a CPU without FMA stops with SIGILL, as the
   code of the package itself (`moreLeancArgs`).
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
