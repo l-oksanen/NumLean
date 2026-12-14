@@ -24,7 +24,12 @@ open NumLean.KernelLang
 
 set_option launchProto.time true
 
-entry_precompile bz.ofFnK_1.toKernel, updN.built .axpy 1, updN.built .axpy 2, pointValue.built 2 at Float64
-entry_precompile bz.ofFnK_1.toKernel at Float32
+launch_constants Kernel.run Kernel.runNew Kernel.runInPlace ElemKernel.run ElemKernel.runFlat ElemKernel.runArr
+  StoreKernel.run StoreKernel.runNew StoreKernel.runInPlace KernelElem.run NumLean.Tensor.ofFnK bz.jitOfFn_1 Ops.update
+
+launch_precompile Float64, Float32 in bz
+launch_precompile Float64, Float32 (d := 1, 2, 3) in valueLaunch
+launch_precompile Float64 (_ := 1, 2, 3) in updLaunch
+launch_precompile Float64 (op := .mul, .set) (r := 1, 2) (rowMajor := false) in updN
 
 end NumLean.Benchmarks.Host.LaunchProto.Registered
