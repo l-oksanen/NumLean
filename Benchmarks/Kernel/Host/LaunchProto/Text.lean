@@ -280,4 +280,9 @@ def text (k : Kernel) (p : Prec) (t : String := "") (w : IntW := .i64) : String 
   "__attribute__((visibility(\"default\"))) size_t numlean_jit_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
   s!"  (void)hk_a3; return {bindHoles (entryPiece k p b w)};\n}\n"
 
+/-- What a module that compiles the entry needs (`LaunchProto/Precompile.lean`), one evaluation of the kernel: the
+text, its piece of the body, its piece of the entry for the body `sym`, and the reasons why it has none. -/
+@[noinline] def pieces (k : Kernel) (p : Prec) (t sym : String) : List String :=
+  [text k p t, bodyPiece k p, entryPiece k p sym, "; ".intercalate (issues k)]
+
 end NumLean.Benchmarks.Host.LaunchProto.Entry

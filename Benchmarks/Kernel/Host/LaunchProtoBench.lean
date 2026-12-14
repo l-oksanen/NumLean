@@ -8,6 +8,7 @@ public import Benchmarks.Kernel.Host.Common
 public import Benchmarks.Kernel.Host.LaunchProto
 public import Benchmarks.Kernel.Host.LaunchProtoUse.Extern
 public import Benchmarks.Kernel.Host.LaunchProtoUse.Kernels
+public import Benchmarks.Kernel.Host.LaunchProtoUse.Registered
 
 /-!
 # The prototype of the kernel launch: its measurements
@@ -202,6 +203,25 @@ def valueRows (reps n : Nat) : IO Unit := do
     go "entry" fun D h => valueEntry D h
   else IO.println "value: a point is not in its block"
 
+/-- **The registered entries serve the launches** (`hostLaunchProtoBench check`, run with `NUMLEAN_JIT=off`): launches
+so large that the interpreter would stop the program, and the number of kernels that the JIT compiled or loaded. -/
+def check : IO Unit := do
+  let n := 200000
+  let t (s : Nat) : Float^[400, 500] := (Host.mk id (h(400, 500).numel) s : Float^[h(400, 500).numel]).reindex rfl
+  let same := bits (flatT (bzEntry 0.1 0.2 (t 1) (t 2) (t 3))) == bits (flatT (bzC 0.1 0.2 (t 1) (t 2) (t 3)))
+  IO.println s!"bz: equal {same}"
+  let x : Float^[n] := Host.mk id n 1
+  let y : Float^[n] := Host.mk id n 2
+  let l : Layout h(n) h(n) := Layout.rowMajor h(n)
+  have hl : l.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap h(n)
+  IO.println s!"upd: equal {bits (updEntry l hl 0.5 x y) == bits (updExtern l hl 0.5 x y)}"
+  let D := ValueData.mk' n
+  if hf : D.Fits then
+    have h : D.Pre := Lemmas.pointValue_callsPre 2 cellBound D.params (Ins.views PointBufs D.ins) [n]
+      (fun g hg a => hf g (by simpa [axesSize] using hg) a)
+    IO.println s!"value: equal {bits (valueEntry D h) == bits (valueExtern D h)}"
+  IO.println s!"compiled {← Host.Jit.count 0}, loaded {← Host.Jit.count 1}"
+
 end NumLean.Benchmarks.Host.LaunchProto
 
 open NumLean.Benchmarks.Host.LaunchProto in
@@ -209,6 +229,9 @@ def main (args : List String) : IO Unit := do
   let reps := (args.tail.head?.bind String.toNat?).getD 10
   if args.head? == some "one" then
     for _ in [0:3] do bzRows reps 1 1; updRows reps 1; valueRows reps 1
+    return
+  if args.head? == some "check" then
+    check
     return
   if args.head? == some "bz" then
     bzRows reps 10 100; bzRows reps 1000 1000

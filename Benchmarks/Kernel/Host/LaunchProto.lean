@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Benchmarks.Kernel.Host.LaunchProto.Launch
+public import Benchmarks.Kernel.Host.LaunchProto.Precompile
 public import Benchmarks.Kernel.Host.LaunchProto.Text
 
 /-!

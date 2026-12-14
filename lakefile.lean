@@ -366,7 +366,7 @@ lean_lib Benchmarks.Kernel.Host.LaunchProto where
   precompileModules := true
 
 lean_lib Benchmarks.Kernel.Host.LaunchProtoUse where
-  globs := #[.submodules `Benchmarks.Kernel.Host.LaunchProtoUse]
+  globs := #[.andSubmodules `Benchmarks.Kernel.Host.LaunchProtoUse]
 
 lean_exe hostLaunchProtoBench where
   root := `Benchmarks.Kernel.Host.LaunchProtoBench
