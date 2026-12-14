@@ -1,0 +1,220 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import Benchmarks.Kernel.Host.Common
+public import Benchmarks.Kernel.Host.LaunchProto
+public import Benchmarks.Kernel.Host.LaunchProtoUse.Extern
+public import Benchmarks.Kernel.Host.LaunchProtoUse.Kernels
+
+/-!
+# The prototype of the kernel launch: its measurements
+
+Not a test: `lake build hostLaunchProtoBench && taskset -c CPU .lake/build/bin/hostLaunchProtoBench [launch] [REPS]`.
+One thread, `Float64`. The numbers are in `docs/design/kernel-launch.md`.
+
+`launch`: the three launches of `LaunchProtoUse/Kernels.lean` at `n = 1, 1000, 10^6`, today and by the prototype.
+
+* `operands`: `X.launch64`, the launch of `@[kernel_extern]` on the operands themselves (no tuple);
+* `extern`: the launch of `@[kernel_extern]` on the tuples at a concrete scalar (`ElemKernel.runHost`, `Code.runNewPre`);
+* `typed`, `typed generic`: the call site of `Tensor.ofFnK`, concrete, and generic with `@[jit_precompile Float64]`;
+* `jit`: the same launch by the `KernelOps` of the host, today's launch of generic code (for `value` the launch that
+  SciLeanAMR writes by hand: `Host.Jit.Prepared.launchOr` with the proof of the precondition);
+* `entry`: the same launch by the `KernelOps` of the prototype (`LaunchProto/Launch.lean`).
+
+Every row of a kernel has the bits of the first one (`bits`).
+-/
+
+@[expose] public section
+
+namespace NumLean.Benchmarks.Host.LaunchProto
+
+open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
+
+/-! ### `bz` -/
+
+/-- The parameters of the kernel of `bz`. -/
+@[inline] def bzParams (nx ny : Nat) (ax ay : Float) : Env Float bz.ofFnK_1.sig.params := ((ny : Int), ax, (nx : Int), ay, ())
+
+/-- The buffers of the kernel of `bz`. -/
+@[inline] def bzIns {nx ny : Nat} (Ex Ey Bz : Float^[nx, ny]) : Ins Float bz.ofFnK_1.sig.bufs :=
+  (AnyBuf.ofTensor (flatT Bz), AnyBuf.ofTensor (flatT Ey), AnyBuf.ofTensor (flatT Ex), ())
+
+@[noinline] def bzOperands {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  (bzK.launch64 (ny : Int) ax (nx : Int) ay (flatT Bz) (flatT Ey) (flatT Ex) nx ny
+    (Tensor.replicate 0 : Float^[h(nx, ny).numel])).reindex rfl
+@[noinline] def bzExtern {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  bzK.runHost bzK.host64 (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
+@[noinline] def bzTyped {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] := bz ax ay Ex Ey Bz
+@[noinline] def bzJit {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
+@[noinline] def bzEntry {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  letI := protoOps Float
+  bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
+
+/-! ### `upd` -/
+
+@[noinline] def updOperands {n : Nat} (a : Float) (o s : Int) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
+  updN.axpy.m1.launchIn64 a o s o s y x n
+@[noinline] def updExtern {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n])
+    (y : Float^[n]) : Float^[n] := Host.tensorRingOps64.tensorAxpy a x l y l hl
+@[noinline] def updJit {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n])
+    (y : Float^[n]) : Float^[n] := updLaunch inferInstance a x l y l hl
+@[noinline] def updEntry {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n])
+    (y : Float^[n]) : Float^[n] := updLaunch (protoOps Float) a x l y l hl
+
+/-! ### `value` -/
+
+/-- The data of a launch of `pointValue 2`: `n` points in one block of `64 × 64` cells. -/
+structure ValueData (n : Nat) where
+  /-- The parameters. -/
+  params : Env Float PointParams
+  /-- The buffers. -/
+  ins : Ins Float PointBufs
+
+/-- The data. -/
+def ValueData.mk' (n : Nat) : ValueData n :=
+  let x : Float^[n * 2] := Tensor.ofFn fun i => 64.0 * (Float.ofNat ((i.val * 7919 + 13) % 4001)) / 4002.0
+  let perm : Int32^[n] := Tensor.ofFn fun i => Int32.ofNat i.val
+  let blk : Int32^[n] := Tensor.ofFn fun _ => 0
+  let res : Int32^[1] := Tensor.ofFn fun _ => 64
+  let toff : Int32^[1] := Tensor.ofFn fun _ => 0
+  let zero2 : Float^[2] := Tensor.replicate 0
+  let one1 : Float^[1] := Tensor.replicate 1
+  let tiles : Float^[68 * 68] := Host.mk id (68 * 68) 3
+  { params := (0, 1, 3, 1.0, 1.0, ())
+    ins := (AnyBuf.ofTensor x, AnyBuf.ofInt32 perm, AnyBuf.ofInt32 blk, AnyBuf.ofTensor zero2, AnyBuf.ofTensor one1,
+      AnyBuf.ofTensor zero2, AnyBuf.ofInt32 res, AnyBuf.ofInt32 toff, AnyBuf.ofTensor one1, AnyBuf.ofTensor tiles, ()) }
+
+/-- The launch obligation of the data. -/
+abbrev ValueData.Pre {n : Nat} (D : ValueData n) : Prop :=
+  (pointValue 2 cellBound).toKernel.CallsPre D.params (Ins.views PointBufs D.ins) [n]
+
+/-- The fact about the points that gives it, which is decided. -/
+abbrev ValueData.Fits {n : Nat} (D : ValueData n) : Prop :=
+  ∀ g < n, ∀ a : Fin 2, FloorPre 0 cellBound (xiOf 2 (Ins.views PointBufs D.ins).1 (Ins.views PointBufs D.ins).2.1
+    (Ins.views PointBufs D.ins).2.2.1 (Ins.views PointBufs D.ins).2.2.2.1 (Ins.views PointBufs D.ins).2.2.2.2.1
+    (Ins.views PointBufs D.ins).2.2.2.2.2.1 D.params.2.2.2.1 D.params.2.2.2.2.1 D.params.1 g a)
+
+@[noinline] def valueExtern {n : Nat} (D : @& ValueData n) (h : D.Pre) : Float^[n] :=
+  let y := valueK2.host64.runPre D.params D.ins [n] (Tensor.replicate 0 : Float^[n])
+    (ElemKernel.Lemmas.independent_toKernel (pointValue 2 cellBound) D.params (Ins.views PointBufs D.ins) [n] _) h
+  y
+
+/-- The launch that SciLeanAMR writes by hand. -/
+@[noinline] def valueJit {n : Nat} (D : @& ValueData n) (h : D.Pre) : Float^[n] :=
+  match TensorKernelOps.hostScalar (Ks := Buffer Float) (K := Float) with
+  | none => Tensor.replicate 0
+  | some hs =>
+    (Host.Jit.Prepared.ofKernelMemo (pointValue.built 2)).launchOr hs D.params D.ins [n] 0 10 (Tensor.replicate 0 : Float^[n])
+      (fun e => absurd rfl e) true (fun _ => h) 1 (absurd · (Nat.lt_irrefl 1))
+      (fun _ => (pointValue.built 2).evalTensorAt D.params D.ins [n] 0 (Tensor.replicate 0)) rfl
+@[noinline] def valueEntry {n : Nat} (D : @& ValueData n) (h : D.Pre) : Float^[n] :=
+  valueLaunch 2 (protoOps Float) D.params D.ins n h
+
+/-! ### Parts of the launch of `bz` -/
+
+/-- The tuples of a launch of `bz` alone, and the list of the extents. -/
+@[noinline] def bzTuples {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) :
+    Env Float bz.ofFnK_1.sig.params × Ins Float bz.ofFnK_1.sig.bufs × List Nat :=
+  (bzParams nx ny ax ay, bzIns Ex Ey Bz, [nx, ny])
+
+/-- `bzEntry` on tuples that are there. -/
+@[noinline] def bzEntryOn (nx ny : Nat) (params : @& Env Float bz.ofFnK_1.sig.params)
+    (ins : @& Ins Float bz.ofFnK_1.sig.bufs) : Float^[nx, ny] :=
+  letI := protoOps Float
+  bz.ofFnK_1.run params ins (Fin nx × Fin ny)
+
+/-! ### The rows -/
+
+/-- The time of a call: at a small size the best of many short loops, so that a moment without other programs on
+the core is enough; `reps` loops of `25` ms otherwise. -/
+@[specialize] def time {α : Type} (reps n : Nat) (init : α) (f : α → α) : IO Float := do
+  let (t, _, _) ← if n ≤ 1000 then timeCall (reps * 40) init f (calib := 2e5) (budget := 5e5) else timeCall reps init f
+  pure t
+
+/-- The bits of a tensor. -/
+def bits {n : Nat} (x : Float^[n]) : Array UInt64 := (Array.finRange n).map fun i => x[i].toBits
+
+/-- A row: the name, the time, whether the bits are those of the first row of the kernel. -/
+def row (kernel path : String) (n : Nat) (t : Float) (same : Bool) : IO Unit :=
+  IO.println s!"| {kernel} | {path} | {n} | {showNs t} | {if same then "equal" else "DIFFER"} |"
+
+/-- The rows of `bz` on `nx × ny` points. -/
+def bzRows (reps nx ny : Nat) : IO Unit := do
+  let t (s : Nat) : Float^[nx, ny] := (mk id (h(nx, ny).numel) s : Float^[h(nx, ny).numel]).reindex rfl
+  let ex := t 1
+  let ey := t 2
+  let bz0 := t 3
+  let b (f : Float → Float → Float^[nx, ny] → Float^[nx, ny] → Float^[nx, ny] → Float^[nx, ny]) :=
+    bits (flatT (f 0.1 0.2 ex ey bz0))
+  let ref := b bzOperands
+  let go (nm : String) (f : Float → Float → Float^[nx, ny] → Float^[nx, ny] → Float^[nx, ny] → Float^[nx, ny]) : IO Unit := do
+    let tm ← time reps (nx * ny) bz0 (f 0.1 0.2 ex ey)
+    row "bz" nm (nx * ny) tm (b f == ref)
+  go "operands" bzOperands
+  go "extern" bzExtern
+  go "typed" bzC
+  go "typed generic" bzTyped
+  go "jit" bzJit
+  go "entry" bzEntry
+  if nx * ny ≤ 1000 then
+    let params := bzParams nx ny 0.1 0.2
+    let ins := bzIns ex ey bz0
+    let tm ← time reps (nx * ny) (0 : Nat) fun s => s + (bzTuples 0.1 (Float.ofNat s) ex ey bz0).2.2.length
+    row "bz" "the tuples alone" (nx * ny) tm true
+    let tm ← time reps (nx * ny) (params, 0.0) fun (p, s) => (p, s + first id (flatT (bzEntryOn nx ny p ins)))
+    row "bz" "entry, tuples given" (nx * ny) tm true
+
+/-- The rows of `upd` on `n` entries. -/
+def updRows (reps n : Nat) : IO Unit := do
+  let x : Float^[n] := mk id n 1
+  let y : Float^[n] := mk id n 2
+  let l : Layout h(n) h(n) := Layout.rowMajor h(n)
+  have hl : l.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap h(n)
+  let o : Int := (← IO.rand 0 0)
+  let s : Int := 1 + (← IO.rand 0 0)
+  let ref := bits (updOperands 0.5 o s x y)
+  let go (nm : String) (f : Float^[n] → Float^[n]) : IO Unit := do
+    let tm ← time reps n y f
+    row "upd" nm n tm (bits (f y) == ref)
+  go "operands" (updOperands 0.5 o s x)
+  go "extern" (updExtern l hl 0.5 x)
+  go "jit" (updJit l hl 0.5 x)
+  go "entry" (updEntry l hl 0.5 x)
+
+/-- The rows of `value` on `n` points. -/
+def valueRows (reps n : Nat) : IO Unit := do
+  let D := ValueData.mk' n
+  if hf : D.Fits then
+    have h : D.Pre := Lemmas.pointValue_callsPre 2 cellBound D.params (Ins.views PointBufs D.ins) [n]
+      (fun g hg a => hf g (by simpa [axesSize] using hg) a)
+    let D : { D : ValueData n // D.Pre } := ⟨D, h⟩
+    let ref := bits (valueExtern D.1 D.2)
+    let go (nm : String) (f : (D : ValueData n) → D.Pre → Float^[n]) : IO Unit := do
+      -- the data are part of the state, so that the compiler does not take the launch out of the loop
+      let tm ← time reps n (D, (0.0 : Float)) fun (D, s) => (D, s + first id (f D.1 D.2))
+      row "value" nm n tm (bits (f D.1 D.2) == ref)
+    go "extern" fun D h => valueExtern D h
+    go "jit" fun D h => valueJit D h
+    go "entry" fun D h => valueEntry D h
+  else IO.println "value: a point is not in its block"
+
+end NumLean.Benchmarks.Host.LaunchProto
+
+open NumLean.Benchmarks.Host.LaunchProto in
+def main (args : List String) : IO Unit := do
+  let reps := (args.tail.head?.bind String.toNat?).getD 10
+  if args.head? == some "one" then
+    for _ in [0:3] do bzRows reps 1 1; updRows reps 1; valueRows reps 1
+    return
+  if args.head? == some "bz" then
+    bzRows reps 10 100; bzRows reps 1000 1000
+    return
+  let load := (← IO.FS.readFile "/proc/loadavg").trimAscii
+  IO.println s!"load {load}\n| kernel | path | n | time | bits |\n|---|---|---|---|---|"
+  for (nx, ny) in [(1, 1), (10, 100), (1000, 1000)] do bzRows reps nx ny
+  for n in [1, 1000, 1000000] do updRows reps n
+  for n in [1, 1000, 1000000] do valueRows reps n
