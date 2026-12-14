@@ -124,8 +124,8 @@ The map of the folder, from the C upward.
   (`docs/design/host-jit.md`). `Jit/Text` the text of a kernel and its key; `Jit/System` the compiler, the cache,
   the locks, the loading; `Jit/Launch` the launch of a kernel compiled at run time; `Jit/Map` the
   maps of the instances `TensorKernelOps` above their floor; `Jit/KernelOps` the host's `KernelOps` at the float
-  scalars; `Jit/Annotation` `@[jit_precompile]`; `Jit/Entry` the C that reads and tests a launch; `Jit/Register`
-  the kernels compiled with a module.
+  scalars; `Jit/Entry` the C that reads and tests a launch; `Jit/Register` the kernels compiled with a
+  module; `Jit/Precompile` (`@[jit_precompile]`) and `Jit/Collect` those that a declaration launches.
 * **The structures of the classes, and the instances.** `Ring` (`Host.tensorRingOps`: every method a compiled
   operation; `Host.tensorRingOpsSpec`: the launches through `KernelOps` it is equal to), `Tuning` (the tuning
   table; `Tuning/Built`: the table of the build), `Dispatch` (`Host.Choice`, `tensorRingOpsDispatch`: NumLean's

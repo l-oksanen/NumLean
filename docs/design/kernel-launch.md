@@ -335,6 +335,11 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
     attribute";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".
 
+**Cost** (2026-12-14, load 4–10, the 28 kernels of `Tests/Kernel/Host/JitPrecompile/Kernels.lean`, medians of 5 runs): 15 ms of
+elaboration per kernel and scalar (budget 50 ms), and 0.12 s of the C compiler. The record of the declarations that launch takes
+0.1 ms in the median module of NumLean, 59 ms in the largest (2100 definitions; budget 100 ms). The typed site of a generic
+`Tensor.ofFnK` whose kernel is compiled with the module takes 179 ns (`bz`, `n = 1`), 1.70 µs (1000), 2.12 ms (10⁶).
+
 ### 5. Typed sites
 
 **Not for `ofFnK` and the maps; yes for the operations of `Ops/` on operands.**

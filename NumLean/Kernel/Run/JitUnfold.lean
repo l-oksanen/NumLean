@@ -106,6 +106,8 @@ partial def launchesM (env : Environment) (imported : NameSet) (n : Name) : Stat
   let seen := (← get).seen
   modify fun s => { s with known := s.known.insert n false }
   let b ← (values env n).anyM fun v => do
+    -- most definitions mention no constant that launches, which is quicker to see than where they mention one
+    unless ← v.getUsedConstants.anyM (launchesM env imported) do return false
     modify fun s => { s with seen := {} }
     anyConst env (launchesM env imported) v
   modify fun s => { s with known := s.known.insert n b, seen }
