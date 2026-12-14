@@ -368,3 +368,10 @@ lean_lib Benchmarks.Kernel.Host.KernelLaunchBench where
 
 lean_exe hostKernelLaunchBench where
   root := `Benchmarks.Kernel.Host.KernelLaunchBench
+
+-- Time steps with several launches of `Tensor.ofFnK` on small grids (the kernels are those of Lanyon).
+lean_lib Benchmarks.Kernel.Host.StepBench where
+  globs := #[.submodules `Benchmarks.Kernel.Host.StepBench]
+
+lean_exe hostStepBench where
+  root := `Benchmarks.Kernel.Host.StepBench
