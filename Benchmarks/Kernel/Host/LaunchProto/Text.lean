@@ -263,26 +263,34 @@ def ctxBytes (k : Kernel) : Nat := 8 * (k.launchSig.args.length + 3)
 /-- The text with the placeholders bound to the arguments of a C function. -/
 def bindHoles (s : String) : String := ((s.replace "#1" "hk_a1").replace "#2" "hk_a2").replace "#3" "hk_a3"
 
-/-- The C name of the function of the body of a kernel: from the hash of its text. -/
-def bodyName (k : Kernel) (p : Prec) (t : String) (w : IntW := .i64) : String :=
-  "numlean_pb_" ++ Jit.hashText (bodyPiece k p w ++ Jit.targetChars t)
+/-- The C name of the function of the body in the stand-alone text: from the hash of the body and the target. -/
+def bodyName (body t : String) : String := "numlean_pb_" ++ Jit.hashText (body ++ Jit.targetChars t)
 
-/-- **The stand-alone text** of the kernel `k` at the precision `p`, its body compiled for the target `t`: the prelude
-of the JIT, the function of the body, and the entry under the name that the JIT loads. -/
-def text (k : Kernel) (p : Prec) (t : String := "") (w : IntW := .i64) : String :=
-  let b := bodyName k p t w
+/-- The place of the name of the function of the body in a piece of an entry that is made once for two names. -/
+def symHole : String := "@BODY@"
+
+/-- The stand-alone text from its pieces (`entry` with `symHole` for the name of the function of the body). -/
+def textOf (body entry t : String) : String :=
+  let b := bodyName body t
   let t := Jit.targetChars t
   Jit.prelude ++
   (if t.isEmpty then "" else
     s!"#pragma clang attribute push(__attribute__((target(\"{t}\"))), apply_to=function)\n") ++
-  s!"static uint8_t {b}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {bindHoles (bodyPiece k p w)};\n}\n" ++
+  s!"static uint8_t {b}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {bindHoles body};\n}\n" ++
   (if t.isEmpty then "" else "#pragma clang attribute pop\n") ++
   "__attribute__((visibility(\"default\"))) size_t numlean_jit_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
-  s!"  (void)hk_a3; return {bindHoles (entryPiece k p b w)};\n}\n"
+  s!"  (void)hk_a3; return {bindHoles (entry.replace symHole b)};\n}\n"
 
-/-- What a module that compiles the entry needs (`LaunchProto/Precompile.lean`), one evaluation of the kernel: the
-text, its piece of the body, its piece of the entry for the body `sym`, and the reasons why it has none. -/
+/-- **The stand-alone text** of the kernel `k` at the precision `p`, its body compiled for the target `t`: the prelude
+of the JIT, the function of the body, and the entry under the name that the JIT loads. -/
+def text (k : Kernel) (p : Prec) (t : String := "") (w : IntW := .i64) : String :=
+  textOf (bodyPiece k p w) (entryPiece k p symHole w) t
+
+/-- What a module that compiles the entry needs (`LaunchProto/Precompile.lean`), each piece made once: the text, its
+piece of the body, its piece of the entry for the body `sym`, and the reasons why it has none. -/
 @[noinline] def pieces (k : Kernel) (p : Prec) (t sym : String) : List String :=
-  [text k p t, bodyPiece k p, entryPiece k p sym, "; ".intercalate (issues k)]
+  let body := bodyPiece k p
+  let entry := entryPiece k p symHole
+  [textOf body entry t, body, entry.replace symHole sym, "; ".intercalate (issues k)]
 
 end NumLean.Benchmarks.Host.LaunchProto.Entry
