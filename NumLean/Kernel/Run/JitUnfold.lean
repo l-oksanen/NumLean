@@ -29,7 +29,8 @@ launches of a helper also where it does not see the body.
 
 What is not recorded: a launch behind the method of a class that is not tagged (the instance is recorded, not its use),
 one in a function known at run time only, and which values of its parameters a precompiled declaration lists: a call at
-another value counts as compiled.
+another value counts as compiled. An attribute that a later module adds does not change the record of the modules between:
+a declaration there that calls the constant stays uncovered.
 
 **The linter** `linter.numlean.jitSites` warns at a definition that launches kernels itself (`launchesItself`) and has neither
 attribute. It is off by default, and on inside NumLean (`lakefile.lean`). It is here, below the attribute `@[jit_precompile …]`, so
@@ -89,24 +90,42 @@ def isOpen : Option Coverage → Bool
   | some (.at []) => true
   | _ => false
 
-/-- The host scalar that a type is, by the name that the attribute records. -/
+/-- The host scalar that a constant is, by the name that the attribute records. -/
 def hostScalar? : Lean.Expr → Option Name
   | .const ``Float _ | .const `NumLean.Float64 _ => some `NumLean.Float64
   | .const ``Float32 _ => some ``Float32
   | _ => none
 
-/-- The first host scalar among the arguments of a call: the scalar at which a generic declaration is called. -/
-def scalarOf? (args : Array Lean.Expr) : Option Name := args.findSome? (hostScalar? ·.consumeMData)
+/-- The positions of the parameters of a declaration of the type `type` that may be its scalar: the types that are an argument
+of one of its instances, as `R` of `{R Rs : Type} [RealModelOps R Rs]`. -/
+def scalarPositions (type : Lean.Expr) : List Nat := go type 0 [] []
+where
+  /-- `i` binders were passed, of which `types` are types, and `used` of those occur in an instance. -/
+  go (e : Lean.Expr) (i : Nat) (types used : List Nat) : List Nat := match e with
+    | .forallE _ t b bi =>
+      if t.isSort then go b (i + 1) (types ++ [i]) used
+      else if bi.isInstImplicit then
+        go b (i + 1) types (used ++ types.filter fun j => !used.contains j && t.getAppArgs.contains (.bvar (i - 1 - j)))
+      else go b (i + 1) types used
+    | _ => used
 
-/-- The coverage of a call with the arguments `args` of a constant with the coverage `c`. -/
-def call (c : Coverage) (args : Array Lean.Expr) : Coverage := match c, scalarOf? args with
-  | .at ss, some S => if ss.contains S then .everywhere else .at []
-  | c, _ => c
+/-- **The host scalar at which the constant `n` is called with the arguments `args`**: the argument at the scalar of `n`, reduced,
+since it need not be written as the constant (inside the parameters of a launch it is `Ty.denote Float64 .real`). `none` when
+the scalar is a variable, and for a constant without one. -/
+def scalarOf? (env : Environment) (n : Name) (args : Array Lean.Expr) : Option Name := do
+  let c ← env.find? n
+  (scalarPositions c.type).findSome? fun i => do
+    let a ← args[i]?
+    if let some S := hostScalar? a.consumeMData then return S
+    if a.hasLooseBVars || a.hasFVar || a.hasMVar then none
+    else (Kernel.whnf env {} a).toOption.bind hostScalar?
 
-/-- The call with the arguments `args` is covered; with no scalar among them, when the constant is covered at one. -/
-def covers (c : Coverage) (args : Array Lean.Expr) : Bool := match c.call args with
-  | .everywhere => true
-  | .at ss => !ss.isEmpty
+/-- The coverage of the call with the arguments `args` of the constant `n` with the coverage `c`. -/
+def call (env : Environment) (n : Name) (c : Coverage) (args : Array Lean.Expr) : Coverage := match c with
+  | .everywhere | .at [] => c
+  | .at ss => match scalarOf? env n args with
+    | some S => if ss.contains S then .everywhere else .at []
+    | none => c
 
 end Coverage
 
@@ -133,7 +152,7 @@ partial def coverageOf (env : Environment) (p : Name → StateM Search (Option C
     let mut c : Option Coverage := none
     if let .const n _ := f then
       if (env.findAsync? n).any (·.kind matches .thm) || Meta.isInstanceCore env n then return none
-      c := (← p n).map (·.call args)
+      c := (← p n).map (Coverage.call env n · args)
     else c ← coverageOf env p f
     for a in args do
       if Coverage.isOpen c then return c

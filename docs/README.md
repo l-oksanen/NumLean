@@ -72,6 +72,9 @@ kept in `$XDG_CACHE_HOME/numlean/jit` (else `~/.cache/numlean/jit`). `@[jit_prec
 declaration compiles the kernels that it launches with the module instead (`(d := 2, 3)` lists values of a parameter on which they
 depend). It builds each kernel for AVX2 and for the default target of the package; on a CPU with AVX-512 the JIT alone would make a
 wider build, which a kernel compiled with the module does not get unless `(target "avx512f", "avx2,fma", "default")` asks for it.
+A declaration with a generic `Tensor.ofFnK` and an argument of the scalar type needs `@[nospecialize]` too, with this attribute or
+without: `@[nospecialize, jit_precompile Float32, Float64]`. Otherwise a call at `Float32` or `Float64` fails to compile ("compiler
+IR check failed … unexpected type 'float32', object expected").
 `NUMLEAN_JIT=off` compiles nothing at run time: generic code
 runs the reference semantics as it did without the JIT. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
 

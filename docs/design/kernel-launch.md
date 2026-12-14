@@ -314,7 +314,8 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
 * **The linter is a requirement, not an extra.** The collector cannot tell an untagged helper that launches from any
   other function, so it warns when a declaration calls one. `JitUnfold.coverage` is the record: the definitions
   that reach a field of `KernelOps`, each with the scalars at which all its launches are compiled, computed when a module is
-  written. The attribute warns at a called declaration that launches and is neither tagged nor covered at the scalar: one
+  written. The attribute warns at a called declaration that launches and is neither tagged nor covered at the scalar (the argument at the
+  scalar parameter of the called declaration, reduced): one
   precompiled at another scalar, one with a value `_`, and one without the attribute that calls such a declaration. **Values are
   not compared**: a call at a value that the attribute of the called declaration does not list goes unseen.
   `linter.numlean.jitSites` warns at the definition that launches itself.

@@ -29,8 +29,8 @@ public meta import Tests.Kernel.Host.JitPrecompile.Unexposed
 
 * equal texts are compiled once, across modules: `again` has the kernels of `scaleAdd`, and adds no entry;
 * both builds are there, or those of `(target …)`;
-* a called declaration is a warning when it is compiled at another scalar only, when one of its values is `_`, and through a
-  declaration without the attribute; none when it is compiled, also when that call is all that the caller launches;
+* a called declaration is a warning when it is compiled at another scalar only, also where the call is a parameter of a launch,
+  when one of its values is `_`, and through a declaration without the attribute; a family of kernels is no such call; none when it is compiled, also when that call is all that the caller launches;
 * the body of another module that does not expose it is refused, with what to do;
 * the messages: an unlisted parameter, a number computed at run time, a declaration that launches nothing, a recursive one, a `partial` one, an
   unknown parameter, a wrong number of values, a called declaration whose launches are not compiled;
@@ -363,6 +363,73 @@ warning: `concrete64` calls `only32`, which launches kernels that are not compil
 #guard_msgs in
 @[jit_precompile]
 def concrete64 (x : Float^[7]) : Float^[7] := only32 5 1.0 x
+
+/-- A number by a launch, compiled at `Float32` only. -/
+@[jit_precompile Float32]
+def sum32 (s : R) {n : Nat} (x : R^[n]) : R := (launchAdd 5 s x).sum
+
+/--
+warning: `asParameter` calls `sum32`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+-- the scalar of the call is written `Ty.denote Float64 .real` among the parameters of a launch
+@[jit_precompile Float32, Float64]
+def asParameter (s : R) {n : Nat} (x : R^[n]) : R^[n] :=
+  (scaleAdd 13 false).run (by exact (sum32 s x, ())) (by exact (AnyBuf.ofTensor x, ())) (Fin n)
+
+/--
+warning: `callsAsParameter` calls `asParameter`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile Float32, Float64]
+def callsAsParameter (s : R) {n : Nat} (x : R^[n]) : R^[n] := asParameter s x
+
+/-- A launch at `Float64`, a parameter of which is a call at `Float64`. -/
+@[jit_unfold]
+def parameter64 (x : Float^[7]) : Float^[7] :=
+  (scaleAdd 13 false).run (by exact (sum32 (1.0 : Float) x, ())) (by exact (AnyBuf.ofTensor x, ())) (Fin 7)
+
+/-- The same at `Float32`, where the call is compiled, in a declaration without an attribute. -/
+def number32 (x : Float32^[7]) : Float32 := let p : Env Float32 [.real] := (sum32 1.0 x, ()); p.1
+
+/-- The same at `Float64`, where it is not. -/
+def number64 (x : Float^[7]) : Float := let p : Env Float [.real] := (sum32 1.0 x, ()); p.1
+
+/--
+warning: `callsParameter64` calls `sum32`, which launches kernels that are not compiled with a module: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile]
+def callsParameter64 (x : Float^[7]) : Float^[7] := parameter64 x
+
+-- the record has the scalar of such a call too
+#guard_msgs in
+@[jit_precompile]
+def callsNumber32 (x : Float32^[7]) : Float32 := number32 x
+
+/--
+warning: `callsNumber64` calls `number64`, which launches kernels that are not compiled with a module: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile]
+def callsNumber64 (x : Float^[7]) : Float := number64 x
+
+/-- A family of kernels compiled at `Float32` only. -/
+def family32 (c : Nat) : ElemKernel .real := kernel% (s : real) [x] => return real(↑(c)) * x[gid] + 3.0 * s
+
+attribute [jit_precompile Float32 (c := 2)] family32
+
+/-- Mentions a family of kernels, and launches nothing. -/
+def familyParams (s : R) : R := if (family32 2).sig.params.length = 1 then s else s + s
+
+#guard_msgs in
+@[jit_precompile Float64]
+def callsFamilyParams (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 13 (familyParams s) x
+
+/-- error: `onlyFamilyParams` launches no kernel -/
+#guard_msgs (substring := true) in
+@[jit_precompile Float32]
+def onlyFamilyParams (s : R) : R := familyParams s
 
 #guard_msgs in
 @[jit_precompile Float64]

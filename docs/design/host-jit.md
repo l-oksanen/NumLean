@@ -244,7 +244,16 @@ between processes), `loadChecked` (the library checked at load).
 
 ## Open
 
+* **A generic `Tensor.ofFnK` with an argument of type `R` does not compile where it is called at a concrete scalar**, unless it has
+  `@[nospecialize]`: "compiler IR check failed at `….jitOfFn_1.impl…`: unexpected type 'float32', object expected". Example:
+  `def f {n : Nat} (s : R) (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * s`, called at `Float32`. Probably the cast of the
+  argument in the typed site (`Compile.unsafeCastTo`), once the compiler specialises it to a scalar that is not an object (not checked).
+* **`hostJitBench` is over its budget of 1.1× at `n = 10^6` for `update`, `map` and `zipWith`** in some runs
+  (2026-12-14): 1.25 to 1.34, 1.42 to 1.55 and 1.32 to 1.70 in four runs at load 1; 1.00 to 1.05, 0.98 to 1.32 and 1.08 to 1.16 in four
+  others at load 4 to 5. So the load alone, the reason given above for such rows, does not explain them. Not looked into.
+* **`hostJitBench`, row `run` at `n = 1`**: 160 to 220 ns against 45 to 60 ns in every run, over the budget of 10 ns: the fixed cost of a
+  launch on tuples (`kernel-launch.md`, decision 5).
 * `mapSum` and `mapMax` at a generic scalar do not run the JIT (they are within 1.1× of the concrete code anyway).
-* `ElemKernel.run` from generic code: about 2 µs of fixed cost, the uniform launch (above); a typed launch for a
+* `ElemKernel.run` from generic code: a typed launch for a
   constant kernel at a generic scalar would need an elaboration hook at the call of `ElemKernel.run`.
 * Complex scalars: no certificate and no JIT text for the `real[2]` launches of `ComplexTensorKernelOps`.

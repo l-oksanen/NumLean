@@ -60,7 +60,8 @@ def itersFor (work : Nat) (cap : Nat := 200000) (budget : Nat := 20000000) : Nat
   max 1 (min cap (budget / max 1 work))
 
 /-- **The time of one call of `f`**, in nanoseconds. One call that is not timed comes first: the first launch of a kernel
-compiles or loads it, and would end the calibration at one call. The number of calls is doubled until a loop takes `calib` nanoseconds; then the best of `reps` loops of about `budget` nanoseconds (of the calls of the calibration when
+compiles or loads it, and would end the calibration at one call. The number of calls is doubled until a loop takes
+`calib` nanoseconds; then the best of `reps` loops of about `budget` nanoseconds (of the calls of the calibration when
 `budget` is `0`). A call of more than a second is measured once (not at all from five seconds on). Returns the
 time, the state after the last call and the number of calls of a loop. -/
 @[specialize] def timeCall {α : Type} (reps : Nat) (init : α) (f : α → α) (calib : Float := 2e6)

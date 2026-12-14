@@ -62,6 +62,28 @@ def launchPositions : MetaM (Nat × Nat) := do
   let names := (← getConstInfo ``KernelOps.launch).type.getForallBinderNames
   return (names.idxOf `R, names.idxOf `k)
 
+/-- **The scalar of a declaration**: the number of its first parameter that is a type with the operations of a scalar (`ROps`)
+among its instances; `none` at a concrete scalar. -/
+def scalarParam? (type : Lean.Expr) : MetaM (Option Nat) :=
+  forallTelescope type fun xs _ => do
+    for h : i in [0:xs.size] do
+      if (← inferType xs[i]).isSort && (← isDefEq (← inferType xs[i]) (mkSort 1)) then
+        if (← synthInstance? (← mkAppM ``ROps #[xs[i]])).isSome then return some i
+    return none
+
+/-- **The call of `n` with the arguments `args` launches compiled kernels only**, for the coverage `c` of `n`: at the scalar that
+`args` has for the scalar of `n`. Where no host scalar is found, it must be covered at both. -/
+def covers (n : Name) (c : JitUnfold.Coverage) (args : Array Lean.Expr) : MetaM Bool := do
+  let .at ss := c | return true
+  if ss.isEmpty then return false
+  let S ← match (← scalarParam? (← getConstInfo n).type).bind (args[·]?) with
+    | some a => return (JitUnfold.Coverage.hostScalar? (← whnf a)).elim (bothIn ss) ss.contains
+    | none => pure (JitUnfold.Coverage.scalarOf? (← getEnv) n args)
+  return S.elim (bothIn ss) ss.contains
+where
+  /-- Both host scalars are in the list. -/
+  bothIn (ss : List Name) : Bool := ss.contains ``Float32 && ss.contains ``Float64
+
 /-- The term with a decided `if`, a `match` on a constructor or a projection of a structure at its head reduced. -/
 def reduceHead? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   if e.isAppOfArity ``ite 5 || e.isAppOfArity ``dite 5 then
@@ -133,7 +155,7 @@ where
   call (root n : Name) (args : Array Lean.Expr) : CollectM Unit := do
     if n == root then return
     if let some c := JitUnfold.coverage (← getEnv) n then
-      let x := (n, c.covers args)
+      let x := (n, ← covers n c args)
       modify fun s => if s.calls.contains x then s else { s with calls := s.calls.push x }
 
 /-! ### The declaration at given values -/
@@ -145,15 +167,6 @@ def asKernel? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   else if ty.isAppOf ``ElemKernel then return ← mkAppM ``ElemKernel.toKernel #[e]
   else if ty.isAppOf ``StoreKernel then return ← mkAppM ``StoreKernel.toKernel #[e]
   else return none
-
-/-- **The scalar of a declaration**: the number of its first parameter that is a type with the operations of a scalar (`ROps`)
-among its instances; `none` at a concrete scalar. -/
-def scalarParam? (type : Lean.Expr) : MetaM (Option Nat) :=
-  forallTelescope type fun xs _ => do
-    for h : i in [0:xs.size] do
-      if (← inferType xs[i]).isSort && (← isDefEq (← inferType xs[i]) (mkSort 1)) then
-        if (← synthInstance? (← mkAppM ``ROps #[xs[i]])).isSome then return some i
-    return none
 
 /-- **Run `x` on the declaration `n` applied** to the scalar `R` (nothing at a concrete scalar), the values `vals` of its
 parameters, by name, the instances found at them, and variables for the rest, which `x` is given. -/

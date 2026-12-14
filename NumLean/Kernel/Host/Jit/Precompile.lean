@@ -228,8 +228,10 @@ def precompile (n : Name) (scalars : Array Syntax) (values : Array Syntax) : Ter
         | none => m!""
       logWarning m!"`{.ofConstName n}` calls `{.ofConstName m}`, which launches kernels that are not compiled with a module{at'}: give \
         it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here"
+  -- a family of kernels launches nothing: it is not recorded
+  if isFamily then return added
   -- at a concrete scalar the declaration has no scalar to be called at: covered at both, or at none
-  let covered := if generic || isFamily then (precs.map (·.real)).toList.filter fun S => !gaps.contains (some S)
+  let covered := if generic then (precs.map (·.real)).toList.filter fun S => !gaps.contains (some S)
     else if gaps.isEmpty then [``Float32, ``Float64] else []
   modifyEnv fun env => JitUnfold.precompiledExt.addEntry env (n, covered)
   return added
