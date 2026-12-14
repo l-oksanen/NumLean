@@ -21,9 +21,12 @@ does not change: it looks its text up in the table (`resolveEntry`) and finds th
 same strings; what differs is the prelude (`lean.h` and the functions of the C library in the place of the pointers
 of `Host.Jit.prelude`) and the name of the function of the body, which is unique to the declaration.
 
-**Native code only.** The registration is a constant without arguments (`base.registered : UInt8`), not an `[init]`
-declaration. The initializer of a compiled module evaluates such a constant; the interpreter evaluates it when it is
-used, and nothing uses it. So a module without native code (always in the editor, and under `lake env lean`) registers
+**Everything that has or takes an address is `unsafe`**: the functions of the module, the address of the entry, and
+the registration. Nothing that safe code can call fills the table.
+
+**Native code only.** The registration is an `unsafe` constant without arguments (`base.registered : UInt8`), not an
+`[init]` declaration. The initializer of a compiled module evaluates such a constant; the interpreter evaluates it when
+it is used, and nothing uses it. So a module without native code (always in the editor, and under `lake env lean`) registers
 nothing and runs nothing: asking the interpreter for the address of a C function would end the process.
 
 **The launches of a declaration** (`launch_precompile … in decl`): the declaration at a scalar, the listed values of its
@@ -38,13 +41,11 @@ namespace NumLean.Benchmarks.Host.LaunchProto
 
 open NumLean.KernelLang NumLean.KernelLang.Host
 
-/-- The run-time body of `registerText`. -/
-@[noinline] unsafe def registerTextImpl (key t txt : String) (b : USize) : UInt8 :=
-  unsafeBaseIO (do Jit.add (Jit.tableKey key t) txt b; pure 1)
-
 /-- **Register the entry at the address `b` for the text `txt` at the target `t`.** The value has no meaning: a module
-has a constant defined as a call of it, whose evaluation when the module is initialised is the registration. -/
-@[implemented_by registerTextImpl, never_extract] opaque registerText (key t txt : String) (b : USize) : UInt8
+has an `unsafe` constant defined as a call of it, whose evaluation when the module is initialised is the registration.
+`unsafe` as `Host.Jit.add`: safe code could otherwise put any address into the table under the text of a kernel. -/
+@[noinline, never_extract] unsafe def registerText (key t txt : String) (b : USize) : UInt8 :=
+  unsafeBaseIO (do Jit.add (Jit.tableKey key t) txt b; pure 1)
 
 end NumLean.Benchmarks.Host.LaunchProto
 
@@ -62,6 +63,22 @@ initialize registered : SimplePersistentEnvExtension String (Std.HashSet String)
     addImportedFn := fun es => es.foldl (fun s e => e.foldl (·.insert ·) s) {} }
 
 register_option launchProto.time : Bool := { defValue := false, descr := "report the time of every registration" }
+
+/-- `Attr.addExtern`, as an `unsafe` constant: C that reads and writes at the addresses it is given. -/
+def addUnsafeExtern (name : Name) (type value : Lean.Expr) (text doc : String) : MetaM Unit := do
+  addDecl (.opaqueDecl { name, levelParams := [], type, value, isUnsafe := true, all := [name] })
+  addDocStringCore name doc
+  setEnv (← ofExcept (externAttr.setParam (← getEnv) name { entries := [.inline `c text] }))
+  compileDecls #[name]
+
+/-- `Attr.addBodyWrapper`, as an `unsafe` definition: `raw` as the C function `sym` of the module. -/
+def addUnsafeFunction (name raw : Name) (type : Lean.Expr) (sym doc : String) : MetaM Unit := do
+  let value ← forallTelescope type fun xs _ => mkLambdaFVars xs (mkAppN (Lean.mkConst raw) xs)
+  addDecl (.defnDecl (mkDefinitionValEx name [] type value .opaque .unsafe [name]))
+  addDocStringCore name doc
+  setEnv (← ofExcept (Compiler.setInlineAttribute (← getEnv) name .noinline))
+  setEnv (← ofExcept (exportAttr.setParam (← getEnv) name (Name.mkSimple sym)))
+  compileDecls #[name]
 
 /-- **Add the entry of `k` at `p` for the target `t` to the module**, under the name `base`, and its registration.
 Nothing when the module or an import registered the text. Returns whether it was added. -/
@@ -90,18 +107,18 @@ def registerEntry (base : Name) (k : Lean.Expr) (p : PrecInfo) (t : String := ""
       addExtern (n ++ `raw) bodyTy zero8 s "A pragma of the C compiler."
       addWrapper n (n ++ `raw) bodyTy "A pragma of the C compiler."
     unless t.isEmpty do pragma (base ++ `push) (pushTarget t)
-    addExtern (bodyN ++ `raw) bodyTy zero8 bodyC "The text of the body of a kernel."
-    addBodyWrapper bodyN (bodyN ++ `raw) bodyTy bodySym "The body of a kernel."
+    addUnsafeExtern (bodyN ++ `raw) bodyTy zero8 bodyC "The text of the body of a kernel."
+    addUnsafeFunction bodyN (bodyN ++ `raw) bodyTy bodySym "The body of a kernel."
     unless t.isEmpty do pragma (base ++ `pop) popTarget
-    addExtern (entryN ++ `raw) (words us) zeroS entryC "The text of the entry of a kernel."
-    addBodyWrapper entryN (entryN ++ `raw) (words us) entrySym "The entry of a kernel."
+    addUnsafeExtern (entryN ++ `raw) (words us) zeroS entryC "The text of the entry of a kernel."
+    addUnsafeFunction entryN (entryN ++ `raw) (words us) entrySym "The entry of a kernel."
     let unitTo := mkForall `u .default (Lean.mkConst ``Unit) us
-    addExtern (base ++ `addr) unitTo (mkLambda `u .default (Lean.mkConst ``Unit) (toExpr (0 : USize)))
+    addUnsafeExtern (base ++ `addr) unitTo (mkLambda `u .default (Lean.mkConst ``Unit) (toExpr (0 : USize)))
       s!"(\{ extern size_t {entrySym}(size_t, size_t, size_t); (size_t)&{entrySym}; })" "The address of the entry."
     let regV := mkAppN (Lean.mkConst ``registerText)
       #[toExpr key, toExpr t, toExpr txt, mkApp (Lean.mkConst (base ++ `addr)) (Lean.mkConst ``Unit.unit)]
     let regN := base ++ `registered
-    addAndCompile (.defnDecl (mkDefinitionValEx regN [] (Lean.mkConst ``UInt8) regV .opaque .safe [regN]))
+    addAndCompile (.defnDecl (mkDefinitionValEx regN [] (Lean.mkConst ``UInt8) regV .opaque .unsafe [regN]))
   modifyEnv fun env => registered.addEntry env tk
   let t2 ← IO.monoNanosNow
   if launchProto.time.get (← getOptions) then
@@ -139,10 +156,16 @@ initialize launchConsts : SimplePersistentEnvExtension Name NameSet ←
     addEntryFn := fun s n => s.insert n
     addImportedFn := fun es => es.foldl (fun s e => e.foldl (·.insert ·) s) {} }
 
+/-- Fail when `n` is recursive: the collector does not read its definition, and would miss its launches. -/
+def checkNotRecursive (n : Name) : CoreM Unit := do
+  if ← isRecursiveDefinition n then
+    throwError "`{n}` is recursive, and its launches are not collected: make one step a definition of its own, and give it the attribute"
+
 /-- `launch_constants c₁ c₂ …`: the collection of launches unfolds these constants. -/
 elab "launch_constants " cs:ident+ : command => liftCoreM do
   for c in cs do
     let n ← realizeGlobalConstNoOverloadWithInfo c
+    checkNotRecursive n
     modifyEnv fun env => launchConsts.addEntry env n
 
 /-- The fields of `KernelOps` that launch a kernel. -/
@@ -260,6 +283,7 @@ def kernelsOf (n : Name) (R : Lean.Expr) (vals : List (Name × Lean.Expr)) (hole
     let ty ← whnfR (← inferType e)
     let isFamily := ty.isConstOf ``Kernel || ty.isAppOf ``ElemKernel || ty.isAppOf ``StoreKernel
     let ks ← if isFamily then pure #[e] else do
+      checkNotRecursive n
       let some e' ← unfoldDefinition? e | throwError "`{n}` has no definition"
       let ((), ks, _) ← (collectLaunches (← kernelArg) (launchConsts.getState (← getEnv)) e').run (#[], {})
       pure ks

@@ -113,38 +113,34 @@ registered for the default target, else the JIT. `0`: none. -/
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- The run-time body of `launchOr`. -/
-@[inline] unsafe def launchOrImpl (hs : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
+/-- **A launch by the entry of the kernel**, `slow ()` when there is none or the test of the launch refuses it. `unsafe`:
+nothing here asks for what the entry assumes (the proof of the preconditions when `proved`, stores that do not depend
+on their order, an output that is stored to entirely when `out` gives memory without contents). -/
+@[inline] unsafe def launchOr (hs : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (inp : USize) {m : Nat} (out : Unit → Tensor R (Fin m))
     (proved : Bool) (slow : Unit → Tensor R (Fin m)) : Tensor R (Fin m) :=
   let ctx := begin_ k (Jit.precOf hs.prec) params ins gdims m.toUSize 0 proved
   if verdict ctx == 0 then slow () else
   unsafeCast (finish ctx ins (unsafeCast (out ()) : ByteArray) inp 0)
 
-/-- **A launch by the entry of the kernel**, `slow ()` when there is none or the test of the launch refuses it. -/
-@[implemented_by launchOrImpl]
-def launchOr (_hs : HostScalar R Rs) (k : Kernel) (_params : Env R k.sig.params) (_ins : Ins R k.sig.bufs)
-    (_gdims : List Nat) (_inp : USize) {m : Nat} (_out : Unit → Tensor R (Fin m)) (_proved : Bool)
-    (slow : Unit → Tensor R (Fin m)) : Tensor R (Fin m) :=
-  slow ()
-
-/-- The run-time body of `fresh`. -/
-@[inline] unsafe def freshImpl (hs : HostScalar R Rs) (covered : Bool) (m : Nat) : Tensor R (Fin m) :=
-  if covered then
+/-- The storage of a fresh output: without contents when the launch stores to all of it (`covered`). An `m` whose
+number of bytes could wrap around takes the fill, which fails to allocate. -/
+@[inline] unsafe def fresh (hs : HostScalar R Rs) (covered : Bool) (m : Nat) : Tensor R (Fin m) :=
+  if covered && m < 0x1000000000000000 then
     unsafeCast (newBytes (m * (match hs.prec with | .f32 => 4 | .f64 => 8)).toUSize)
   else Tensor.replicate 0
 
-/-- The storage of a fresh output: without contents when the launch stores to all of it. -/
-@[implemented_by freshImpl]
-def fresh (_hs : HostScalar R Rs) (_covered : Bool) (m : Nat) : Tensor R (Fin m) := Tensor.replicate 0
+/-! ### The backend
 
-/-! ### The backend -/
+The two safe functions, `launchP` and `launchNewP`, are by definition the launches of `Host.Jit`, and ask for every
+proof that their compiled code relies on. -/
 
-/-- The launch, with or without the proof of the preconditions. -/
-@[inline] def launchP (o : Option (HostScalar R Rs)) (proved : Bool) (k : Kernel) (params : Env R k.sig.params)
+/-- The run-time body of `launchP`. -/
+@[inline] unsafe def launchPImpl (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds) :=
+    (hs : k.InPlaceAll params ins gdims ds) (proved : Bool)
+    (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R (OutDecl.sizes ins ds) :=
   match o with
   | none => Jit.dfltLaunch k params ins gdims ds inits h hs
   | some hsc =>
@@ -157,11 +153,22 @@ def fresh (_hs : HostScalar R Rs) (_covered : Bool) (m : Nat) : Tensor R (Fin m)
         (fun _ => (Jit.launchWith o k params ins gdims [.buf j] () h hs).1), ())
     | ds, inits, h, hs => Jit.launchWith o k params ins gdims ds inits h hs
 
-/-- The launch into fresh outputs, with or without the proof of the preconditions. -/
-@[inline] def launchNewP (o : Option (HostScalar R Rs)) (proved : Bool) (k : Kernel) (params : Env R k.sig.params)
+/-- **The launch**, with the proof of the preconditions when `proved`. Trusted: its compiled code `launchPImpl`, which
+runs the entry of the kernel, computes it (`docs/design/kernel-launch.md`, decision 3). -/
+@[implemented_by launchPImpl]
+def launchP (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
+    (hs : k.InPlaceAll params ins gdims ds) (proved : Bool)
+    (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R (OutDecl.sizes ins ds) :=
+  Jit.launchWith o k params ins gdims ds inits h hs
+
+/-- The run-time body of `launchNewP`. -/
+@[inline] unsafe def launchNewPImpl (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ms : List Nat) (covered : Bool)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
-    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) : Outs R ms :=
+    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) (proved : Bool)
+    (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R ms :=
   match o with
   | none => Jit.dfltLaunchNew k params ins gdims ms covered h hc
   | some hsc =>
@@ -171,42 +178,45 @@ def fresh (_hs : HostScalar R Rs) (_covered : Bool) (m : Nat) : Tensor R (Fin m)
         (fun _ => (Jit.launchNewWith o k params ins gdims [m] covered h hc).1), ())
     | ms, h, hc => Jit.launchNewWith o k params ins gdims ms covered h hc
 
-theorem Lemmas.launchP_eq (o : Option (HostScalar R Rs)) (proved : Bool) (k : Kernel) (params : Env R k.sig.params)
+/-- **The launch into fresh outputs**, with the proof of the preconditions when `proved`. Trusted as `launchP`. -/
+@[implemented_by launchNewPImpl]
+def launchNewP (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (ms : List Nat) (covered : Bool)
+    (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
+    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) (proved : Bool)
+    (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R ms :=
+  Jit.launchNewWith o k params ins gdims ms covered h hc
+
+theorem Lemmas.launchP_eq (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
-    (hs : k.InPlaceAll params ins gdims ds) :
-    launchP o proved k params ins gdims ds inits h hs = k.evalAll params ins gdims (OutDecl.outs ins ds inits) := by
-  refine Eq.trans ?_ (KernelOps.launch_eq (self := instKernelOpsDefault) k params ins gdims ds inits h hs)
-  refine Eq.trans ?_ (Jit.Lemmas.launchWith_eq o k params ins gdims ds inits h hs)
-  unfold launchP
-  rcases o with _ | hsc
-  · rfl
-  · rcases ds with _ | ⟨d, tl⟩
-    · rfl
-    · cases d <;> rcases tl with _ | _ <;> rfl
+    (hs : k.InPlaceAll params ins gdims ds) (proved : Bool)
+    (hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    launchP o k params ins gdims ds inits h hs proved hp = k.evalAll params ins gdims (OutDecl.outs ins ds inits) :=
+  (Jit.Lemmas.launchWith_eq o k params ins gdims ds inits h hs).trans
+    (KernelOps.launch_eq (self := instKernelOpsDefault) k params ins gdims ds inits h hs)
 
-theorem Lemmas.launchNewP_eq (o : Option (HostScalar R Rs)) (proved : Bool) (k : Kernel)
+theorem Lemmas.launchNewP_eq (o : Option (HostScalar R Rs)) (k : Kernel)
     (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (ms : List Nat) (covered : Bool)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
-    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) :
-    launchNewP o proved k params ins gdims ms covered h hc = k.evalAll params ins gdims (Outs.zeros ms) := by
-  refine Eq.trans ?_ (KernelOps.launchNew_eq (self := instKernelOpsDefault) k params ins gdims ms covered h hc)
-  refine Eq.trans ?_ (Jit.Lemmas.launchNewWith_eq o k params ins gdims ms covered h hc)
-  unfold launchNewP
-  rcases o with _ | hsc
-  · rfl
-  · rcases ms with _ | ⟨m, _ | ⟨m', tl⟩⟩ <;> rfl
+    (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) (proved : Bool)
+    (hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
+    launchNewP o k params ins gdims ms covered h hc proved hp = k.evalAll params ins gdims (Outs.zeros ms) :=
+  (Jit.Lemmas.launchNewWith_eq o k params ins gdims ms covered h hc).trans
+    (KernelOps.launchNew_eq (self := instKernelOpsDefault) k params ins gdims ms covered h hc)
 
 /-- **The backend of the prototype** at the host scalar `o` (not an instance). -/
 @[instance_reducible] def opsAt (o : Option (HostScalar R Rs)) : KernelOps R where
-  launch := launchP o false
-  launch_eq := Lemmas.launchP_eq o false
-  launchNew := launchNewP o false
-  launchNew_eq := Lemmas.launchNewP_eq o false
-  launchPre k params ins gdims ds inits h hs _ :=
-    ⟨launchP o true k params ins gdims ds inits h hs, Lemmas.launchP_eq o true k params ins gdims ds inits h hs⟩
-  launchNewPre k params ins gdims ms covered h hc _ :=
-    ⟨launchNewP o true k params ins gdims ms covered h hc, Lemmas.launchNewP_eq o true k params ins gdims ms covered h hc⟩
+  launch k params ins gdims ds inits h hs := launchP o k params ins gdims ds inits h hs false (absurd · Bool.false_ne_true)
+  launch_eq k params ins gdims ds inits h hs := Lemmas.launchP_eq o k params ins gdims ds inits h hs false _
+  launchNew k params ins gdims ms covered h hc :=
+    launchNewP o k params ins gdims ms covered h hc false (absurd · Bool.false_ne_true)
+  launchNew_eq k params ins gdims ms covered h hc := Lemmas.launchNewP_eq o k params ins gdims ms covered h hc false _
+  launchPre k params ins gdims ds inits h hs hp :=
+    ⟨launchP o k params ins gdims ds inits h hs true fun _ => hp, Lemmas.launchP_eq o k params ins gdims ds inits h hs true _⟩
+  launchNewPre k params ins gdims ms covered h hc hp :=
+    ⟨launchNewP o k params ins gdims ms covered h hc true fun _ => hp,
+      Lemmas.launchNewP_eq o k params ins gdims ms covered h hc true _⟩
 
 /-- The backend of the prototype at the scalar of a model. -/
 @[instance_reducible] def protoOps (R : Type) {Rs : Type} [RealModelOps R Rs] : KernelOps R :=
