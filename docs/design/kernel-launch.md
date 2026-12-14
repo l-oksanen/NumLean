@@ -63,8 +63,8 @@ and what a user gains is that column against *entry*: 2.2–14 times at `n = 1`.
 
 * With tuples that exist already, the launch of `bz` takes 235 ns, close to the typed site. Building the tuples at the
   call site takes the rest (about 250 ns measured alone).
-* The ratios of *entry* to *extern* at `n = 1` change between runs. In runs of the review at load 4–8, `bz` was
-  0.55–0.88 (covered 0.49–0.75) and `upd` 0.85–1.02, always inside the budget.
+* The ratios of *entry* to *extern* at `n = 1` change between runs. Over all runs, at load 4–20, `bz` was 0.44–0.88
+  (covered 0.43–0.76), `upd` 0.61–1.09 and `value` 0.13–0.20, always inside the budget.
 * `value` is cheap because its tuples are given by the caller.
 * Most of `upd` at `n = 1` is the normalization of the layouts in `Ops.update`, not the launch.
 * *Covered* passes the proof `ElemKernel.Lemmas.covers_toKernel`, so the output is not filled with zeros first. On
@@ -111,7 +111,10 @@ collected entries only, and `composed`, a declaration of three launches, two of 
 program exits with `1` otherwise, as it does when the registration of `composed` is removed.
 
 **What is missed.** A launch inside a helper that is not tagged is not seen, and nothing says so when the declaration
-has another launch. Launches in recursive declarations were not tried.
+has another launch. Launches in a loop (`Nat.fold`, `do`), in the branches of a `match` or an `if` and in a pair are
+found. A recursive declaration is refused, and so is the tag on a recursive helper, whose launches would be skipped
+without a message: Lean keeps such a definition as a recursor, which the collector does not read. The message asks
+for the attribute on one step, as a definition of its own.
 
 ## Decisions
 
@@ -175,23 +178,31 @@ elaborate on their own; they are not part of the prototype.
 
 Per kernel, scalar and target the precompiler declares the body and the entry as exported functions with names made
 from the module's declaration, the address of the entry, and a constant `registered : UInt8` whose evaluation puts the
-entry into the table of the JIT under the text.
+entry into the table of the JIT under the text. All four are `unsafe`.
 
 > **Trusted:** the address registered with a text is that of the function which the C compiler of the build made from
 > that text. This is the assumption of a run-time compilation (`Host.Jit.resolve`) with the compiler of the build in
 > the place of the JIT's.
 
-The table compares the whole text at every lookup. The function that fills it is `unsafe`, and only the precompiler
-writes calls of it. The entry adds one assumption to the JIT's: it reads Lean's objects by their layout in `lean.h`
-(constructors, scalar arrays, small numbers), so `launch-table` pins that layout with a test for every constructor it
-reads (`AnyBuf`, the tuples, `List Nat`).
+The table compares the whole text at every lookup. **Safe code cannot fill it:** `Host.Jit.add`, the function of the
+precompiler that calls it, and the generated registration are all `unsafe`, so only the precompiler writes such a call.
+There must be no safe wrapper (an `opaque` with `implemented_by`) around them: a module could then put any address
+under the text of a kernel, and neither `unsafe` nor `#print axioms` would show it. `launch-table` pins this with a test
+that a safe definition calling the registration is refused.
+
+On the side of the launch, only `launchP` and `launchNewP` are safe. They ask for every proof that their compiled code
+relies on (independence, coverage, the preconditions); the steps below them (`launchOr`, `fresh`) are `unsafe`.
+
+The entry adds one assumption to the JIT's: it reads Lean's objects by their layout in `lean.h` (constructors, scalar
+arrays, small numbers), so `launch-table` pins that layout with a test for every constructor it reads (`AnyBuf`, the
+tuples, `List Nat`).
 
 * **The interpreter must not run a registration.** It has no address of a C function, and calling an `extern` without
   native code ends the process. An `[init]` declaration is therefore the wrong form: the interpreter runs those of an
   imported module without native code, and a guard in front, being an `extern` of NumLean, ends the process itself
   when NumLean is not loaded natively, as under `lake env lean`. The registration is a constant without arguments and
-  without `[init]`: the initializer of a compiled module evaluates it, the interpreter only when it is used, and
-  nothing uses it.
+  without `[init]`: the initializer of a compiled module evaluates it, also when it is `unsafe`; the interpreter
+  evaluates it only when it is used, and nothing uses it.
 * **Checked:** registered in a program and in a precompiled library under `#eval`; skipped, without an error, by an
   import without native code (plain `import` and `public meta import`), under `lake lean` and under `lake env lean`,
   also with `Elab.inServer`. That the initializer evaluates such constants is how Lean's C generator works
@@ -229,13 +240,18 @@ The prototype has the first, the third and the fifth form, as a command (`launch
   family.
 * **`@[csimp]` and `@[implemented_by]` are not followed.** The compiled code that they put in place of a definition
   launches an equal kernel, whose text is the same, so the table finds it. A replacement that launches a *different*
-  kernel with the same result is missed; the linter and a run with `NUMLEAN_JIT=off` show it.
+  kernel with the same result is missed; the linter and a run with `NUMLEAN_JIT=off` show it. That run must be a
+  program: under `#eval` a large launch without compiled code ends Lean with exit code 1 and no message.
+* **Recursive declarations.** `jit-precompile` either reads them (through the equations of the definition) or refuses
+  them as the prototype does. A time stepper written by recursion on the number of steps is a natural case.
 * **Messages** (those of the prototype):
   * "`valueLaunch` launches the kernel … which depends on [d]: list the values to compile, (d := …)";
   * "… which depends on the run-time number …: list the values to compile, (_ := …), or give the attribute to the
     family of the kernel";
   * "`updN` is a family of kernels with the open parameters [rowMajor]: list the values to compile, (rowMajor := …)";
   * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are unfolded";
+  * "`f` is recursive, and its launches are not collected: make one step a definition of its own, and give it the
+    attribute";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".
 
 ### 5. Typed sites
@@ -269,8 +285,11 @@ computes already, with the kernel object of the module compared in place of the 
 
 * **`launch-table`**: also the class `HasHostScalar`; launches with several outputs; the nested loops of a range; the
   overrides of `launchPre` and `launchNewPre`; the covered launch of per-element kernels; the function that reads
-  large integers; the test of the object layouts. Parameters that are small arrays depend on the representation `Rt`;
-  until its certificate covers them they take the slow path.
+  large integers; the test of the object layouts; the test that safe code cannot register an address; a test that
+  `HasHostScalar.hostScalar` is `some` at `Float32` and `Float64` when it is reached through `RealModelOps` (the field
+  has a default, so a model declared without the float instance in scope would silently run the interpreter); a covered
+  launch refuses an output whose number of bytes does not fit a machine word. Parameters that are small arrays depend
+  on the representation `Rt`; until its certificate covers them they take the slow path.
 * **`jit-precompile`**: the form `(_ := …)` and the attribute on families are needed for `Ops.update`; the linter
   for untagged helpers, and the check of the registration as a test. Budget the
   elaboration as 50 ms per kernel and scalar plus 100 ms per module.
