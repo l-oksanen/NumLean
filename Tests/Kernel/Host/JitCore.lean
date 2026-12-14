@@ -509,28 +509,34 @@ def quietDynlibs (root : System.FilePath) : IO (Array System.FilePath) := do
     lib / "libNumLean_NumLean_Scalar_Internal_FastLiterals.so", lib / "libNumLean_NumLeanTuning.so",
     lib / "libNumLean_NumLeanTuningBuilt.so", lib / "libNumLean_NumLean.so"]
 
-/-- `lean` on the file of `quietSource axpy`, as Lake elaborates a module of a package that imports NumLean (the
-shared libraries of `quietDynlibs` loaded, the `.olean` files of the build; `lake lean` itself is not used: it checks
-the traces of the whole build first, minutes here), with the cache in `dir` (writable by the group when
-`groupWrites`) and the extra environment `env`: its exit code and its output. -/
-def runQuiet (tag : String) (axpy : Bool) (base dir : System.FilePath) (env : Array (String × Option String) := #[])
-    (groupWrites : Bool := false) : IO (UInt32 × String) := do
+/-- `lean` on the file `source` (`Quiet<tag>.lean` in `base`), as Lake elaborates a module of a package that imports
+NumLean: the `.olean` files of the build, and with `native` the shared libraries of `quietDynlibs` loaded (`lake lean`
+itself is not used: it checks the traces of the whole build first, minutes here), with the cache in `dir` (writable by
+the group when `groupWrites`) and the extra environment `env`: its exit code and its output. -/
+def runLean (tag source : String) (native : Bool) (base dir : System.FilePath)
+    (env : Array (String × Option String) := #[]) (groupWrites : Bool := false) : IO (UInt32 × String) := do
   let root := ((← IO.appPath).parent.bind (·.parent) |>.bind (·.parent) |>.bind (·.parent)).getD "."
   IO.FS.createDirAll dir
   let rwx : IO.AccessRight := { read := true, write := true, execution := true }
   IO.setAccessRights dir (if groupWrites then { user := rwx, group := rwx } else Host.Jit.ownerOnly)
   let file := base / s!"Quiet{tag}.lean"
-  IO.FS.writeFile file (quietSource axpy)
+  IO.FS.writeFile file source
   let pfx := (← IO.Process.output { cmd := "lean", args := #["--print-prefix"], cwd := some root }).stdout.trimAscii.toString
   let mut leanPath := #[(root / ".lake" / "build" / "lib" / "lean").toString]
   for e in ← (root / ".lake" / "packages").readDir do
     leanPath := leanPath.push (e.path / ".lake" / "build" / "lib" / "lean").toString
   let env := #[("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_TEST_JIT_CHILD", none),
     ("LEAN_PATH", some (":".intercalate leanPath.toList)), ("LD_LIBRARY_PATH", some s!"{pfx}/lib/lean")] ++ env
-  let args := (← quietDynlibs root).map (s!"--load-dynlib={·}") |>.push file.toString
+  let libs ← if native then quietDynlibs root else pure #[]
+  let args := libs.map (s!"--load-dynlib={·}") |>.push file.toString
   let sa : IO.Process.SpawnArgs := { cmd := "lean", args := args, cwd := some root, env := env }
   let out ← IO.Process.output sa
   pure (out.exitCode, out.stdout ++ out.stderr)
+
+/-- `runLean` on the file of `quietSource axpy` with NumLean's native code. -/
+def runQuiet (tag : String) (axpy : Bool) (base dir : System.FilePath) (env : Array (String × Option String) := #[])
+    (groupWrites : Bool := false) : IO (UInt32 × String) :=
+  runLean tag (quietSource axpy) true base dir env groupWrites
 
 /-- **The JIT is quiet by default under a build-time `#eval`**: a refused (group-writable) cache with a compiler that
 fails (the map above the floor: the loop), and a foreign library in the cache under the key of the kernel (`axpy`):

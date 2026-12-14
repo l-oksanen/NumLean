@@ -126,6 +126,9 @@ NumLean/Kernel/Host/Jit/Launch.lean theTargetImpl unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean uninit unsafe=1 unsafeCast=1
 NumLean/Kernel/Host/Jit/Launch.lean withBody implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean withBodyImpl unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean addUnsafeFunction unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean registerEntry unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean registerText unsafe=1
 NumLean/Kernel/Host/Jit/System.lean add extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/System.lean ccGet extern=1
 NumLean/Kernel/Host/Jit/System.lean ccSet extern=1

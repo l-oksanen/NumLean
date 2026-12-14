@@ -1,0 +1,142 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import Tests.Kernel.Host.JitCore
+public import Tests.Kernel.Host.JitRegister.Kernels
+
+/-!
+# Kernels compiled with a module: their launches need no compiler
+
+`run` (the group `KernelLang.Host.JitRegister.run`), each case in a child process with an empty cache:
+
+* `off`: with `NUMLEAN_JIT=off` the kernels of `JitRegister/Kernels.lean` launch above `semanticsSmall` work items, where
+  the interpreter stops the program: so their registered code runs, at both scalars, with two outputs, and with the
+  proof of a precondition into a fresh output and from initial contents; the bits are those of Lean's loops, and
+  nothing is compiled or loaded;
+* `on`: the same with the JIT on: the registered code is used before the cache and the compiler are asked (nothing is
+  compiled or loaded), also when the target of the CPU is another than the one registered;
+* `default`: with `NUMLEAN_JIT_TARGET=default` the kernel registered for wider vectors only is not found;
+* `bare`, `pre`: the launch of a kernel that is not registered, and one without the proof of a precondition, stop above
+  `semanticsSmall` with the name of the kernel;
+* `casePlain`: **a file that imports the registered kernels, under `lean` without any native code** (`lake env lean`):
+  the registrations are not run by the interpreter (it would end the process asking for the address of a C function);
+  and with NumLean's native code but not that of the module (the editor): the launches are the JIT's.
+-/
+
+@[expose] public section
+
+namespace NumLean.Tests.KernelLang.Host.JitRegister
+
+open NumLean.KernelLang NumLean NumLean.Tensor
+open NumLean.Tests.KernelLang.Host.JitCore (bits64 bits32 same counts since)
+
+/-- The number of entries of a launch: above `semanticsSmall`. -/
+def size : Nat := 100000
+
+/-- A vector with entries in `[0, 16)`. -/
+def vec {n : Nat} : Float^[n] := Tensor.ofFn fun i => Float.ofNat ((i.val * 7919 + 13) % 4001) * 0.00399
+
+/-- The vector at `Float32`. -/
+def vec32 {n : Nat} : Float32^[n] :=
+  Tensor.ofFn fun i => (Float.ofNat ((i.val * 7919 + 13) % 4001) * 0.00399).toFloat32
+
+/-- The entry `i` of `x`, zero outside. -/
+def at0 {n : Nat} (x : Float^[n]) (i : Int) : Float := if h : 0 ≤ i ∧ i.toNat < n then x[(⟨i.toNat, h.2⟩ : Fin n)] else 0
+
+/-- The launches of the registered kernels against Lean's loops; nothing is compiled or loaded. -/
+def caseRegistered : IO Unit := do
+  let base ← counts
+  let n := size
+  let x : Float^[n] := vec
+  let y : Float32^[n] := vec32
+  same "stencil 64" (bits64 (stencilG 0.3 x))
+    (bits64 (Tensor.ofFn fun i => 0.3 * (at0 x (i.val - 1) + x[i] + at0 x (i.val + 1)) : Float^[n]))
+  let s := stencilG (0.3 : Float32) y
+  let i : Fin n := ⟨17, by decide⟩
+  unless s[i].toBits == ((0.3 : Float32) * (y[(⟨16, by decide⟩ : Fin n)] + y[i] + y[(⟨18, by decide⟩ : Fin n)])).toBits do
+    throw <| IO.userError "jit register: stencil 32"
+  let groups := n / 4
+  let (u, v, ()) := MultiOut.pair.runAllNew () (AnyBuf.ofTensor x, ()) [groups] [n, n]
+    (MultiOut.pair_independentAll _ groups n n)
+  same "pair, the first output" (bits64 u) (bits64 (Tensor.ofFn fun i => x[i] * 2.0 : Float^[n]))
+  same "pair, the second output" (bits64 v) (bits64 (Tensor.ofFn fun i => x[i] + 1.0 : Float^[n]))
+  -- the precondition, decided for every entry that the launch reads
+  if h : ∀ g : Fin n, let v := ((AnyBuf.ofTensor x).view).read (g.val : Int)
+      ROps.IsFinite v ∧ 0 ≤ ROps.floorInt v ∧ ROps.floorInt v < 16 then
+    have hp := Floor.floorLoad_callsPre 0 16 () (Ins.views (Floor.floorLoad 0 16).sig.bufs (AnyBuf.ofTensor x, ())) [n]
+      fun g hg => h ⟨g, by simpa [axesSize] using hg⟩
+    let want := bits64 (Tensor.ofFn fun i => x[i].floor : Float^[n])
+    same "floorIn with the proof, a fresh output" (bits64 (floorPreG x hp)) want
+    same "floorIn with the proof, from initial contents" (bits64 (floorPreFrom x (Tensor.replicate 3.0) hp)) want
+  else throw <| IO.userError "jit register: the precondition does not hold"
+  if Host.Jit.theTarget () != "" then
+    same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
+  let (c, l) ← since base
+  unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
+  IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded"
+
+/-- **A case in a child process** (`NUMLEAN_TEST_JITREG_CHILD`). -/
+def child (c : String) : IO Unit := do
+  match c with
+  | "registered" => caseRegistered
+  | "wide" => IO.println s!"ran {(wideG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
+  | "bare" => IO.println s!"ran {(bareG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
+  | "pre" => IO.println s!"ran {(floorG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
+  | _ => throw <| IO.userError s!"jit register: no case {c}"
+
+/-- Runs the case `c` with the cache in `dir` and the environment `env`. -/
+def runChild (c : String) (dir : System.FilePath) (env : Array (String × Option String)) : IO IO.Process.Output := do
+  IO.Process.output { cmd := (← IO.appPath).toString, env := #[("NUMLEAN_TEST_JITREG_CHILD", some c),
+    ("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_ALLOW_SEMANTICS", none), ("NUMLEAN_JIT_TARGET", none)] ++ env }
+
+/-- The case `registered` in a child that must succeed. -/
+def expectRuns (what : String) (dir : System.FilePath) (env : Array (String × Option String)) : IO Unit := do
+  let out ← runChild "registered" dir env
+  IO.print out.stdout
+  unless out.exitCode == 0 do throw <| IO.userError s!"jit register: {what} exited with {out.exitCode}:\n{out.stderr}"
+
+/-- The case `c` in a child that must stop with a message that contains `needles`. -/
+def expectStops (c : String) (dir : System.FilePath) (env : Array (String × Option String)) (needles : List String) :
+    IO Unit := do
+  let out ← runChild c dir env
+  if out.exitCode == 0 then throw <| IO.userError s!"jit register: the case {c} ran:\n{out.stdout}"
+  unless needles.all fun n => (out.stderr.splitOn n).length > 1 do
+    throw <| IO.userError s!"jit register: the case {c} stopped without naming {needles}:\n{out.stderr}"
+  IO.println s!"jit register: the case {c} stops, naming {needles}"
+
+/-- The file of `casePlain`: the registered kernels are imported, and one is launched when `launch`. -/
+def plainSource (launch : Bool) : String :=
+  "import Tests.Kernel.Host.JitRegister.Kernels\n" ++
+  "open NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.JitRegister\n" ++
+  "/-- info: 5 -/\n#guard_msgs in\n#eval 2 + 3\n" ++
+  (if launch then
+    "/-- info: true -/\n#guard_msgs in\n#eval (wideG (Tensor.ofFn fun i => Float.ofNat i.val : Float^[100000]))[(3 : Fin 100000)] == 9.5\n"
+  else "")
+
+/-- A file that imports registered kernels under `lean`, without native code and with that of NumLean only. -/
+def casePlain (base : System.FilePath) : IO Unit := do
+  for (tag, native) in [("without native code", false), ("with the native code of NumLean", true)] do
+    let (code, out) ← JitCore.runLean (if native then "PlainN" else "Plain") (plainSource native) native base (base / "plain")
+    unless code == 0 && out.isEmpty do
+      throw <| IO.userError s!"jit register: a file that imports registered kernels, {tag}: exit {code}:\n{out}"
+    IO.println s!"jit register: a file that imports registered kernels elaborates {tag}"
+
+/-- **The group.** -/
+def run : IO Unit := do
+  let base ← IO.FS.createTempDir
+  try
+    let off := #[("NUMLEAN_JIT", some "off")]
+    expectRuns "with the JIT off" (base / "off") off
+    expectRuns "with the JIT on" (base / "on") #[("NUMLEAN_JIT", none)]
+    expectRuns "for the default target" (base / "default") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_JIT_TARGET", some "default")]
+    expectStops "wide" (base / "wide") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_JIT_TARGET", some "default")] ["semanticsSmall"]
+    expectStops "bare" (base / "bare") off ["semanticsSmall", "no module of the program registered it"]
+    expectStops "pre" (base / "pre") off ["semanticsSmall", "precondition"]
+    casePlain base
+  finally
+    IO.FS.removeDirAll base
+
+end NumLean.Tests.KernelLang.Host.JitRegister

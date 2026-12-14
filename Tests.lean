@@ -188,6 +188,7 @@ public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitGeneric
 public import Tests.Kernel.Host.JitLayout
+public import Tests.Kernel.Host.JitRegister
 public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.Axioms
@@ -345,6 +346,7 @@ def groups : List (String × IO Unit) := [
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
   ("KernelLang.Host.JitLayout.run", NumLean.Tests.KernelLang.Host.JitLayout.run),
+  ("KernelLang.Host.JitRegister.run", NumLean.Tests.KernelLang.Host.JitRegister.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
   ("Scalar.HostScalar.run", NumLean.Tests.Scalar.HostScalar.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
@@ -459,6 +461,10 @@ def main : IO UInt32 := do
   if let some c ← IO.getEnv "NUMLEAN_TEST_JIT_CHILD" then
     if c == "generic" then NumLean.Tests.KernelLang.Host.JitGeneric.caseGeneric
     else NumLean.Tests.KernelLang.Host.JitCore.child c
+    return 0
+  -- a case of the kernels compiled with a module (`Tests/Kernel/Host/JitRegister.lean`)
+  if let some c ← IO.getEnv "NUMLEAN_TEST_JITREG_CHILD" then
+    NumLean.Tests.KernelLang.Host.JitRegister.child c
     return 0
   -- a child of the group without the JIT (`Tests/Kernel/Host/JitOff.lean`)
   if let some c ← IO.getEnv "NUMLEAN_TEST_JITOFF_CHILD" then

@@ -10,6 +10,7 @@ public import NumLean.Kernel.Host.Jit.EntryLemmas
 public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Jit.Launch
 public import NumLean.Kernel.Host.Jit.Map
+public import NumLean.Kernel.Host.Jit.Register
 public import NumLean.Kernel.Host.Jit.System
 public import NumLean.Kernel.Host.Jit.Text
 
@@ -29,6 +30,8 @@ library kept in a cache on disk, `dlopen`. What a launch must know about its sca
   on disk, the locks of a key (in the process) and of a file (between processes), the load, the resolution of a key.
 * `Jit/Launch`: `Host.Jit.Prepared k` (a kernel with the cell of its code), the memo of the prepared kernel of a
   kernel object, and the launches `launchWith`, `launchNewWith` through the entry.
+* `Jit/Register`: `kernel_precompile k at Float64`: the text of a kernel compiled with a module, its entry put into the
+  table of the process when the module is initialised.
 * `Jit/KernelOps`: the host as the backend of code generic in the scalar: `instKernelOpsHost`, logically the
   interpreter, whose compiled code runs compiled kernels at a host scalar.
 -/
