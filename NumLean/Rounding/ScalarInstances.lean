@@ -45,12 +45,12 @@ namespace NumLean
 /-- `Float64` satisfies the standard model (Higham §2.2) with `u = 2⁻⁵³` and `η = 2⁻¹⁰⁷⁵`. -/
 instance : LawfulRoundingROps Float64 :=
   LawfulRoundingROps.ofIEEEBinary Float64.Lemmas.ofScientific_error_le Float64.Lemmas.isFinite_pi
-    Float64.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
+    Float64.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl) ⟨fun _ => rfl, fun _ => rfl⟩
 
 /-- `Float32` satisfies the standard model (Higham §2.2) with `u = 2⁻²⁴` and `η = 2⁻¹⁵⁰`. -/
 instance : LawfulRoundingROps Float32 :=
   LawfulRoundingROps.ofIEEEBinary Float32.Lemmas.ofScientific_error_le Float32.Lemmas.isFinite_pi
-    Float32.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl)
+    Float32.Lemmas.pi_error_le (fun _ => rfl) (fun _ => rfl) ⟨fun _ => rfl, fun _ => rfl⟩
 
 /-- Rounding laws of `Complex64` over `Float64`, componentwise by `rfl`. -/
 instance : LawfulRoundingRCOps (R := Float64) Complex64 :=

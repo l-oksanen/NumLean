@@ -16,7 +16,8 @@ public import NumLean.Scalar.RCOpsLemmas
 # Lemmas on the rounding laws of scalars
 
 The lemmas derived from the laws of `NumLean/Rounding/Scalar.lean`: nonnegativity of `unitRoundoff`,
-`underflowBound`, `γ`, the gemv underflow term and the complex constants; the floor, cell-index and
+`underflowBound`, `γ`, the gemv underflow term and the complex constants; the bounds of `x ^ 2` and `x ^ 3`
+(`npow_two_error_le`, `npow_three_error_le`, and the parts of a complex `z ^ 2`); the floor, cell-index and
 square-root consequences of the rounding family; adding a zero is exact where every addition is
 (`AddZeroExact.of_unitRoundoff_eq_zero`); the exact model (`LawfulROps`) has `u = η = 0`
 (`LawfulROps.unitRoundoff_eq_zero`, …); the instance `LawfulROps.toLawfulRoundingROps`; and the
@@ -81,6 +82,53 @@ theorem cellIndex_eq_clamp_floor {x : R} {n : ℕ} (hx : ROps.IsFinite x) :
   have h := cellIndex_eq (n := n) hx
   rw [Fin.val_clamp, ← Int.floor_toNat]
   omega
+
+/-! ### Powers -/
+
+theorem isFinite_npow_two {x : R} (h : ROps.IsFinite (x ^ 2)) : ROps.IsFinite x := by
+  rw [LawfulSmallPow.npow_two] at h
+  exact (isFinite_mul h).1
+
+theorem isFinite_npow_three {x : R} (h : ROps.IsFinite (x ^ 3)) : ROps.IsFinite (x ^ 2) := by
+  rw [LawfulSmallPow.npow_three, ← LawfulSmallPow.npow_two] at h
+  exact (isFinite_mul h).1
+
+/-- **Error of the square**: one rounding, `|fl(x ^ 2) - x ^ 2| ≤ u x ^ 2 + η`. -/
+theorem npow_two_error_le {x : R} (h : ROps.IsFinite (x ^ 2)) :
+    |toReal (x ^ 2) - toReal x ^ 2| ≤ unitRoundoff R * toReal x ^ 2 + underflowBound R := by
+  rw [LawfulSmallPow.npow_two] at h ⊢
+  simpa only [← pow_two, abs_sq] using mul_error_le h
+
+/-- **Error of the cube**: two roundings, `|fl(x ^ 3) - x ^ 3| ≤ γ 2 |x| ^ 3 + ((1 + u) |x| + 1) η`. The underflow of
+the square is multiplied by `x`. -/
+theorem npow_three_error_le {x : R} (h : ROps.IsFinite (x ^ 3)) (hu2 : Rounding.GammaValid (unitRoundoff R) 2) :
+    let u := unitRoundoff R
+    let η := underflowBound R
+    |toReal (x ^ 3) - toReal x ^ 3| ≤ Rounding.gamma u 2 * |toReal x| ^ 3 + ((1 + u) * |toReal x| + 1) * η := by
+  intro u η
+  have hu : 0 ≤ u := unitRoundoff_nonneg
+  have h2 := npow_two_error_le (isFinite_npow_three h)
+  rw [LawfulSmallPow.npow_three, ← LawfulSmallPow.npow_two] at h ⊢
+  have h3 := mul_error_le h
+  have hγ := Rounding.one_add_pow_sub_one_le_gamma hu hu2
+  set a := toReal x
+  set p := toReal (x ^ 2)
+  have ha : 0 ≤ |a| := abs_nonneg a
+  have hp : |p| ≤ (1 + u) * a ^ 2 + η := by
+    have := abs_le.mp h2
+    exact abs_le.mpr ⟨by nlinarith [sq_nonneg a], by linarith⟩
+  have e : |p * a - a ^ 3| ≤ (u * a ^ 2 + η) * |a| := by
+    rw [show p * a - a ^ 3 = (p - a ^ 2) * a by ring, abs_mul]
+    exact mul_le_mul_of_nonneg_right h2 ha
+  rw [abs_mul] at h3
+  have h4 : u * (|p| * |a|) ≤ u * (((1 + u) * a ^ 2 + η) * |a|) :=
+    mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_right hp ha) hu
+  have h5 : ((1 + u) ^ 2 - 1) * |a| ^ 3 ≤ Rounding.gamma u 2 * |a| ^ 3 :=
+    mul_le_mul_of_nonneg_right hγ (by positivity)
+  have h6 : |a| ^ 3 = a ^ 2 * |a| := by rw [pow_succ, sq_abs]
+  calc |toReal (x ^ 2 * x) - a ^ 3| ≤ |toReal (x ^ 2 * x) - p * a| + |p * a - a ^ 3| := abs_sub_le _ _ _
+    _ ≤ ((1 + u) ^ 2 - 1) * |a| ^ 3 + ((1 + u) * |a| + 1) * η := by rw [h6]; linarith
+    _ ≤ _ := by linarith
 
 /-- **Square root of a perturbed sum.** If the correctly rounded `√s` is finite and
 `|s̃ - s₀| ≤ γ s₀ + D` (`s̃ = toReal s`), then
@@ -165,6 +213,7 @@ end LawfulROps
 corresponding exact law of `LawfulROps`, every value is finite. -/
 instance (priority := low) LawfulROps.toLawfulRoundingROps {R : Type u} [ROps R] [ToReal R]
     [LawfulROps R] : LawfulRoundingROps R where
+  toLawfulSmallPow := .of_lawfulMonoidOps
   isRoundingModel :=
     { u_nonneg := LawfulROps.unitRoundoff_eq_zero.ge
       η_nonneg := LawfulROps.underflowBound_eq_zero.ge
@@ -268,6 +317,30 @@ theorem im_foldl_add {α : Type*} (l : List α) (t : α → K) :
     (g₂ := fun acc a => acc + RCOps.im (t a)) (l := l) (init := 0) fun x y => (im_add x (t y)).symm
   rw [im_zero] at h
   exact h.symm
+
+/-- **Error of the real part of a square** `z ^ 2`, `z = a + b i`, against `a ^ 2 - b ^ 2`. -/
+theorem re_npow_two_error_le (z : K) (h : ROps.IsFinite (RCOps.re (z ^ 2))) :
+    let a := toReal (RCOps.re z)
+    let b := toReal (RCOps.im z)
+    let u := unitRoundoff R
+    |toReal (RCOps.re (z ^ 2)) - (a ^ 2 - b ^ 2)| ≤
+      Rounding.gamma u 2 * (a ^ 2 + b ^ 2) + 2 * (1 + u) * underflowBound R := by
+  rw [LawfulSmallPow.npow_two] at h ⊢
+  simpa only [← pow_two, abs_sq] using re_mul_error_le z z h
+
+/-- **Error of the imaginary part of a square** `z ^ 2`, `z = a + b i`, against `2 a b`. -/
+theorem im_npow_two_error_le (z : K) (h : ROps.IsFinite (RCOps.im (z ^ 2))) :
+    let a := toReal (RCOps.re z)
+    let b := toReal (RCOps.im z)
+    let u := unitRoundoff R
+    |toReal (RCOps.im (z ^ 2)) - 2 * a * b| ≤
+      Rounding.gamma u 2 * (2 * |a * b|) + 2 * (1 + u) * underflowBound R := by
+  intro a b u
+  rw [LawfulSmallPow.npow_two] at h ⊢
+  have e := im_mul_error_le z z h
+  rw [mul_comm (toReal (RCOps.im z)) (toReal (RCOps.re z)), ← two_mul, ← two_mul] at e
+  rw [mul_assoc]
+  exact e
 
 variable [LawfulRoundingROps R]
 

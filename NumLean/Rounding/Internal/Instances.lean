@@ -29,6 +29,8 @@ toolkit's `mul_sub_mul_error_le` and `mul_add_mul_error_le`, with `2 u < 1`
 namespace NumLean.Internal
 
 theorem instLawfulRoundingRCOpsFloat64Complex64 (_ : LawfulRoundingROps Float64) : LawfulRoundingRCOps (R := Float64) Complex64 where
+  npow_two _ := rfl
+  npow_three _ := rfl
   isFinite_of_isFinite_re_mul z w h := by
     change ROps.IsFinite (z.re * w.re - z.im * w.im) at h
     obtain ⟨h1, h2⟩ := LawfulRoundingROps.isFinite_sub h
@@ -49,6 +51,8 @@ theorem instLawfulRoundingRCOpsFloat64Complex64 (_ : LawfulRoundingROps Float64)
       (p := z.re) (q := w.im) (r := z.im) (s := w.re) h IEEEBinary.gammaValid_two
 
 theorem instLawfulRoundingRCOpsFloat32Complex32 (_ : LawfulRoundingROps Float32) : LawfulRoundingRCOps (R := Float32) Complex32 where
+  npow_two _ := rfl
+  npow_three _ := rfl
   isFinite_of_isFinite_re_mul z w h := by
     change ROps.IsFinite (z.re * w.re - z.im * w.im) at h
     obtain ⟨h1, h2⟩ := LawfulRoundingROps.isFinite_sub h
@@ -69,6 +73,8 @@ theorem instLawfulRoundingRCOpsFloat32Complex32 (_ : LawfulRoundingROps Float32)
       (p := z.re) (q := w.im) (r := z.im) (s := w.re) h IEEEBinary.gammaValid_two
 
 theorem instLawfulRoundingRCOpsRealComplex : LawfulRoundingRCOps (R := ℝ) ℂ where
+  npow_two z := pow_two z
+  npow_three z := pow_three' z
   isFinite_of_isFinite_re_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
   isFinite_of_isFinite_im_mul _ _ _ := ⟨⟨rfl, rfl⟩, rfl, rfl⟩
   re_mul_error_le z w _ := by

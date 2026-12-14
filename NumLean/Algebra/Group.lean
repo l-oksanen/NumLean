@@ -13,6 +13,7 @@ public import NumLean.Meta.HierarchyGraph
 Tier 1. `AddMonoidOps`, `MonoidOps`, `AddGroupOps` and `GroupOps` carry the data and the laws of
 the data that hold for every instance, floats included. `LawfulAddMonoidOps`, `LawfulMonoidOps`,
 `LawfulAddGroupOps`, `LawfulDivInvMonoidOps` and `LawfulGroupOps` carry the laws that floats break.
+`LawfulSmallPow` is a law that floats keep: the order in which `x ^ 2` and `x ^ 3` multiply.
 The connections to Mathlib's group structures are in `NumLean/Algebra/Bridge/Group.lean`.
 -/
 
@@ -55,6 +56,24 @@ class LawfulMonoidOps (K : Type u) [MonoidOps K] : Prop where
   npow_succ : ∀ (n : Nat) (x : K), MonoidOps.npow (n + 1) x =
     MonoidOps.npow n x * x
   mul_comm : ∀ a b : K, a * b = b * a
+
+/-- **The square and the cube are the products they compute**, `x ^ 2 = x * x` and `x ^ 3 = x * x * x`: equalities
+of the computed values, in this order of the multiplications, not up to rounding. They hold at every scalar: at the
+floats because the implementation of `npow` chooses these products (`Float64.powNat`), in an exact algebra by its
+laws (`LawfulSmallPow.of_lawfulMonoidOps`). `LawfulRoundingROps` and `LawfulRoundingRCOps` extend this class, so a
+generic proof about rounding rewrites `x ^ 2` with `LawfulSmallPow.npow_two`. There is no law for `n ≥ 4`, where the
+floats call the C library's `pow`. -/
+@[hierarchy_graph algebra_lawful]
+class LawfulSmallPow (K : Type u) [MonoidOps K] : Prop where
+  npow_two : ∀ x : K, x ^ 2 = x * x
+  npow_three : ∀ x : K, x ^ 3 = x * x * x
+
+/-- The laws of a monoid give the small powers. A theorem, not an instance: the lawful scalars have the instance
+through their rounding classes. -/
+theorem LawfulSmallPow.of_lawfulMonoidOps {K : Type u} [MonoidOps K] [LawfulMonoidOps K] : LawfulSmallPow K := by
+  have h2 (x : K) : MonoidOps.npow 2 x = x * x := by
+    rw [LawfulMonoidOps.npow_succ, LawfulMonoidOps.npow_succ, LawfulMonoidOps.npow_zero, LawfulMonoidOps.one_mul]
+  exact ⟨h2, fun x => (LawfulMonoidOps.npow_succ 2 x).trans (congrArg (· * x) (h2 x))⟩
 
 @[hierarchy_graph algebra_ops]
 class AddGroupOps (K : Type u) extends AddMonoidOps K, Sub K, Neg K where

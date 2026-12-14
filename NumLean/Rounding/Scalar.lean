@@ -47,6 +47,11 @@ by at most `u|ac| + (2u + u²)|bd| + (2 + u) η`. The norm-form constants of the
 named here: a complex product errs by at most `cmulRelErr R * ‖z̃‖ ‖w̃‖ + cmulAbsErr R`, and a loop of
 `N` complex products by the underflow term `cdotAbsErr R N`.
 
+Both classes extend `LawfulSmallPow` (`NumLean/Algebra/Group.lean`): `x ^ 2 = x * x` and `x ^ 3 = x * x * x`, as
+computed. So a generic statement writes `x ^ 2`, and its proof rewrites with `LawfulSmallPow.npow_two` and uses the
+law of the multiplication; the bounds are `npow_two_error_le`, `npow_three_error_le` in
+`NumLean/Rounding/ScalarLemmas.lean`.
+
 `AddZeroExact R`: a finite sum with an operand of value `0` has the value of the other operand.
 It is not a law of `LawfulRoundingROps` (which has it for the literal `0` on the left only); it
 holds for IEEE floats and for the exact models, and the bounds of padded reductions assume it.
@@ -90,7 +95,7 @@ values propagate through `+ - *` (`isFinite_add`, …). `neg`, `abs`, `max`, `mi
 `toReal` is a parameter of the class, not a parent, so that it is shared with the exact laws
 (`LawfulROps`) without a diamond. -/
 @[hierarchy_graph algebra_lawful]
-class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop where
+class LawfulRoundingROps (R : Type u) [ROps R] [ToReal R] : Prop extends LawfulSmallPow R where
   /-- The arithmetic laws as the hypothesis structure `Rounding.IsRoundingModel` that the toolkit in
   `NumLean/Mathlib/Rounding/` is stated against: `u = unitRoundoff R` and `η = underflowBound R`
   are nonnegative, non-finite values propagate through `+ - *`, the standard model for `+ - * /`,
@@ -231,7 +236,7 @@ through `re`/`im`: finiteness of the parts and the error bounds of `re (z * w)` 
 with `z = a + b i`, `w = c + d i`. -/
 @[hierarchy_graph algebra_lawful]
 class LawfulRoundingRCOps {R : outParam (Type u)} (K : Type v) [ROps R] [ToReal R]
-    [RCOps R K] : Prop where
+    [RCOps R K] : Prop extends LawfulSmallPow K where
   re_zero : RCOps.re (0 : K) = 0 := by intros; rfl
   im_zero : RCOps.im (0 : K) = 0 := by intros; rfl
   re_add : ∀ z w : K, RCOps.re (z + w) = RCOps.re z + RCOps.re w := by intros; rfl
