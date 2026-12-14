@@ -318,7 +318,21 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
   precompiled at another scalar, one with a value `_`, and one without the attribute that calls such a declaration. **Values are
   not compared**: a call at a value that the attribute of the called declaration does not list goes unseen.
   `linter.numlean.jitSites` warns at the definition that launches itself.
-* **Two builds.** TWOBUILDS
+* **Two builds.** Every kernel is compiled for `avx2,fma` and for the default target. The flags of the package bring `-mfma`, so
+  floats in 256 bits, but not integers in 256 bits: a kernel whose integer work the compiler makes vectors of was up to twice as
+  slow from the default build as from the JIT, and an annotation would have slowed every launch of an equal kernel in the
+  program, since texts are shared. Time over that of the JIT (`avx2,fma`), one thread, median of 12 rounds, load 3 (2026-12-14):
+
+  | kernel | build | F64 10⁵ | F64 10⁶ | F32 10⁵ | F32 10⁶ |
+  |---|---|---|---|---|---|
+  | `s * x[i] + real(3 i + 1)` | default only | 1.51 | 1.52 | 0.99 | 1.14 |
+  | | both (the attribute) | 0.98 | 0.99 | 0.85 | 1.00 |
+  | `select((i + 5) * 7 < c, …)` | default only | 1.12 | 1.01 | 2.00 | 1.96 |
+  | | both (the attribute) | 1.01 | 0.99 | 1.00 | 1.00 |
+
+  `(target "default")` gives one build and half the time of the C compiler. `kernel_precompile` builds for the default target unless
+  it names one. On a CPU with AVX-512 the JIT alone would build for it, and a registered kernel is used before the JIT is asked:
+  `(target "avx512f", "avx2,fma", "default")` adds that build (its speed was not measured).
 * **Bodies that a module does not expose** are read: the attribute runs in the module of the declaration. `attribute
   [jit_precompile …] f` on an unexposed `f` of another module is refused, with the advice to expose it or to put the attribute there.
 * **Not seen**: a launch behind the method of a class that is not tagged (`x + y` through `TensorRingOps`, `Tensor.map`
@@ -344,10 +358,11 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
     attribute";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".
 
-**Cost** (2026-12-14, load 4–10, the 28 kernels of `Tests/Kernel/Host/JitPrecompile/Kernels.lean`, medians of 5 runs): 15 ms of
-elaboration per kernel and scalar (budget 50 ms), and 0.12 s of the C compiler. The record of the declarations that launch takes
-0.1 ms in the median module of NumLean, 59 ms in the largest (2100 definitions; budget 100 ms). The typed site of a generic
-`Tensor.ofFnK` whose kernel is compiled with the module takes 179 ns (`bz`, `n = 1`), 1.70 µs (1000), 2.12 ms (10⁶).
+**Cost** (2026-12-14, load 3, `Tests/Kernel/Host/JitPrecompile/Kernels.lean`: 16 kernels at two scalars, medians of 7 runs; of the C
+compiler 3): per kernel and scalar 31 ms of elaboration for both builds (18 ms for one; budget 50 ms) and 0.30 s of the C
+compiler (0.13 s for one). The record of the declarations that launch takes 0.1 ms in the median module of NumLean, 70 ms in the largest
+(2100 definitions; budget 100 ms), measured as a search over the finished library. The typed site of a generic `Tensor.ofFnK` whose kernel is compiled with the module took
+179 ns (`bz`, `n = 1`), 1.70 µs (1000) and 2.12 ms (10⁶) in one run, at another load than the tables above.
 
 ### 5. Typed sites
 

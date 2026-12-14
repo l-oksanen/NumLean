@@ -29,9 +29,10 @@ of a name of its own (`base.body`, `base.entry`), the address of the entry (`bas
 **Trusted**, next to what the JIT trusts: the functions of the module are the functions of the text. The pieces are the
 same strings (`Host.bodyText`, `Host.Jit.entryPiece`) compiled with the flags of the package in the place of
 `Host.Jit.flags` (the guards of the text refuse the flags that change its arithmetic); what differs is the prelude
-(`lean.h` in the place of `Host.Jit.prelude`) and the name of the function of the body. The elementary functions are called
-through the same pointers of the process as in a library of the JIT (`Host.Jit.withProcessFns`), so that the C compiler cannot
-compute one of a constant itself, with other bits (`Tests/Kernel/Host/JitRegister.lean`, `caseElementary`).
+(`lean.h` in the place of `Host.Jit.prelude`) and the name of the function of the body. The elementary functions are
+those of the C library that the program is linked with, whose addresses a library of the JIT is handed; the text hides their
+operands and results from the C compiler (`Dialect.hostElementary`), which would compute one of a constant itself, with other
+bits (`Tests/Kernel/Host/JitRegister.lean`, `caseElementary`).
 
 **Everything that has or takes an address is `unsafe`**: the functions of the module, the address, and the
 registration. No safe declaration can fill the table (`Tests/Kernel/Host/JitAttacks.lean`): an address under the text of
@@ -58,25 +59,12 @@ the registration. `unsafe` as `Host.Jit.add`: the address must be that of the en
 @[noinline, never_extract] unsafe def registerText (key t txt : String) (entry : USize) : UInt8 :=
   unsafeBaseIO (do add (tableKey key t) txt entry; pure 1)
 
-/-- **The body `c` with its elementary functions called as the JIT calls them**: through the pointers that the process gives
-(`numlean_jit_fn`, `c/numlean_jit.c`, the table that `loadChecked` hands to a library), which are locals of the names that the
-prelude of the text has. The C compiler does not know what they point to. With the built-ins themselves it computes a call with
-a constant argument, and not as the C library does: clang rounds the `cos` of double precision for `__builtin_cosf(0.85f)`,
-which is not `cosf(0.85f)`. The macros are spelled with the digraph `%:` of `#`, the placeholder of an inline `extern`. -/
-def withProcessFns (c : String) : String :=
-  let used := (fnNames.zipIdx.drop 1).filter fun ((b, _, _), _) => (c.splitOn (b ++ "(")).length > 1
-  if used.isEmpty then c else
-  "({\nextern void* numlean_jit_fn(size_t);\n" ++
-  String.join (used.map fun ((b, v, ty), i) =>
-    s!"{ptrDecl ty v} = ({ty})numlean_jit_fn({i});\n%:define {b}(...) {v}(__VA_ARGS__)\n") ++
-  c ++ ";\n" ++ String.join (used.map fun ((b, _, _), _) => s!"%:undef {b}\n") ++ "})"
-
-/-- What a module that compiles the text of `k` at `p` for `t` needs, each piece made once: the text, its body
-(`withProcessFns`), its entry for a body of the C name `sym`, and the reasons why the kernel has no text (empty: it has one). -/
+/-- What a module that compiles the text of `k` at `p` for `t` needs, each piece made once: the text, its body,
+its entry for a body of the C name `sym`, and the reasons why the kernel has no text (empty: it has one). -/
 @[noinline] def pieces (k : Kernel) (p : Prec) (t sym : String) : List String :=
   let body := bodyText k p .i64
   let pl := Plan.of k
-  [textOf body (entryPiece k pl p bodyName) t, withProcessFns body, entryPiece k pl p sym, "; ".intercalate (textIssues k)]
+  [textOf body (entryPiece k pl p bodyName) t, body, entryPiece k pl p sym, "; ".intercalate (textIssues k)]
 
 end NumLean.KernelLang.Host.Jit
 
