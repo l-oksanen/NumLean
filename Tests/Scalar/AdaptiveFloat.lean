@@ -609,7 +609,8 @@ of the `evalRat`s. -/
 
 /-! ### Small powers: `x ^ 2 = x * x`, `x ^ 3 = x * x * x` with the same components
 
-The values are those of `npowRec`, which starts at `1 * x`. -/
+Where the products are exact, the value is that of `npowRec`, which starts at `1 * x`. Where a partial product
+underflows (`ProductExact` fails) the values can differ: `1 * x` has other components than `x`. -/
 
 example (x : AdaptiveFloat Float) : x ^ 2 = x * x := AdaptiveFloat.Lemmas.npow_two x
 example (x : AdaptiveFloat Float32) : x ^ 3 = x * x * x := AdaptiveFloat.Lemmas.npow_three x
@@ -618,6 +619,14 @@ example (x : AdaptiveFloat Float32) : x ^ 3 = x * x * x := AdaptiveFloat.Lemmas.
 #guard (fF64 ^ 3).evalRat == fF64.evalRat ^ 3 && (fF64 ^ 3).isNonoverlapping
 #guard (fF64 ^ 0).evalRat == 1 && (fF64 ^ 1).toList.map Float.toBits == fF64.toList.map Float.toBits
 #guard (List.range 6).all fun n => (fF64 ^ n).evalRat == (npowRec n fF64).evalRat
+
+-- the components `2^-53 s`, `(2 - 2^-52) s` with `s = 2^-485`: another value than `npowRec`'s, neither is exact
+#guard
+  let s : Float := Float.ofBits 0x21A0000000000000
+  let x : AdaptiveFloat Float :=
+    ⟨Buffer.ofArray #[Float.ofBits 0x3CA0000000000000 * s, Float.ofBits 0x3FFFFFFFFFFFFFFF * s]⟩
+  IEEEBinary.toRat s == 1 / 2 ^ 485 && x.isNonoverlapping && (x ^ 2).evalRat != (npowRec 2 x).evalRat &&
+    (x ^ 2).evalRat != x.evalRat ^ 2 && (npowRec 2 x).evalRat != x.evalRat ^ 2
 
 /-! ### `det` at `(AdaptiveFloat Float)^⟦n, n⟧` (`Scalar/AdaptiveFloat/Ops.lean`, `SmallTensor/Internal/Scalars/AdaptiveFloat.lean`)
 

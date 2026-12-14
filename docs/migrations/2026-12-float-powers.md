@@ -16,7 +16,7 @@ of `x` (the rule `n * x ^ (n - 1) * dx`) instead of the product rule over two.
 | `compile_map` | `x ^ n` unsupported | `MapExpr.npow n`, `RealMapExpr.npow n` (real parts of a complex map), lowered to `RUn.npow` |
 | `LawfulRCOps.rnormSq_eq_def` (was `rnorm_sq_eq_def`) | `… = re * re + im * im` (through `toReal`) | `… = re ^ 2 + im ^ 2` |
 | `LawfulRoundingROps R`, `LawfulRoundingRCOps K` | no law of `npow` | new fields `npow_two : x ^ 2 = x * x`, `npow_three : x ^ 3 = x * x * x` |
-| `npow` of `AdaptiveFloat` | `npowRec`: `1 * x * x` | `npowRec'`: `x * x` (the same value; the components can differ) |
+| `npow` of `AdaptiveFloat` | `npowRec`: `1 * x * x` | `npowRec'`: `x * x`. The same value where the products are exact (`ProductExact`, no overflow), with possibly other components; where a partial product underflows the value can differ |
 | `rnorm` of a pair (`instRNormProd`) | `sqrt (a * a + b * b)` | `sqrt (a ^ 2 + b ^ 2)`; `rnorm_prod_def` the same |
 
 The functions are `@[inline]`: at a literal exponent the match folds away and no branch is left
