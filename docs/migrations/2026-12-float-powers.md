@@ -48,6 +48,17 @@ New: `Float64.Lemmas.pow_two : x ^ 2 = x * x` (and `pow_zero`, `pow_one`, `pow_t
 - A hand-written instance of `LawfulRoundingROps` or `LawfulRoundingRCOps` needs the two fields `npow_two`,
   `npow_three` (`fun _ => rfl` where `npow` is the products); `LawfulRoundingROps.ofIEEEBinary` takes them as its last
   two arguments.
+- **NumLeanOpenCL** (at its next bump; now pinned to NumLean 07e8dc8e) has four such instances,
+  `NumLeanOpenCL/Data/Scalar/Rounding.lean`: `CLFloat32`, `CLFloat64`, `CLComplex32`, `CLComplex64`. The fields alone
+  are not enough, `npow` has to change:
+  - `CLFloat32.npow` and `CLFloat64.npow` (`Float32Algebra.lean`, `Float64Algebra.lean`) are `pow x (toDevice n.toFloat32)`
+    (`n.toFloat`). `Float32.pow` is opaque, so `npow_two` cannot be proved, and `toHost_npow` fails too, since the
+    host's `x ^ n` is no longer `pow`. Define `npow` with the cases of `Float32.powNat`: `1`, `x`, `x * x`, `x * x * x`
+    for `n ≤ 3`, `pow` above.
+  - `CLComplex32.npow` and `CLComplex64.npow` (`Complex32.lean`, `Complex64.lean`) are logically
+    `toDevice (toHost z ^ n)`, so the laws are provable, but the code that runs on the device (`devNpow`, kernel
+    `scalar_cpow`) is `npowBinRec`, which multiplies by `1` first and differs from `z * z` at signed zeros, infinities
+    and NaN. Change the kernel to the products for `n ≤ 3` with the fields, or the law is false of the code that runs.
 - A proof that used `rnormSq_eq_def` with products: `rw [LawfulRCOps.rnormSq_eq_def, sq, sq]` gives the old form.
 
 ## New constructors: exhaustive matches downstream
