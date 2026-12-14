@@ -1,16 +1,16 @@
 # One kernel launch: design and measurements
 
 The design of the kernel launch that the stages `launch-table`, `jit-precompile`, `thin-ofFnK`, `thin-map` and
-`ops-once` build, decided on a prototype (2026-12-14). The prototype is `Benchmarks/Kernel/Host/LaunchProto/` (the entry
-of a kernel, the launch, the precompiler), `Benchmarks/Kernel/Host/LaunchProtoUse/` (three launches that use it) and the
-program `hostLaunchProtoBench`. Nothing in `NumLean/` uses it.
+`ops-once` build, decided on a prototype (2026-12-14). The prototype is `Benchmarks/Kernel/Host/LaunchProto/` (the
+entry of a kernel, the launch, the precompiler), `Benchmarks/Kernel/Host/LaunchProtoUse/` (the launches that use it)
+and the program `hostLaunchProtoBench`. Nothing in `NumLean/` uses it.
 
 ## The design in short
 
 * `KernelOps.launch*` is the only way to run a kernel.
 * The C text of a kernel has two functions: the **body** (a range of work groups) and the **entry**, which reads the
-  Lean objects of a launch (parameters, buffers, grid), runs the test of the launch and fills the arguments of the body.
-  The launch in Lean passes pointers and builds nothing.
+  Lean objects of a launch (parameters, buffers, grid), runs the test of the launch and fills the arguments of the
+  body. The launch in Lean passes pointers and builds nothing.
 * The host finds the entry in the table of the JIT, by the text. The table is filled by the C compiler at run time, or
   by the initializer of a module that was compiled with the same text.
 * `@[jit_precompile …]` collects the kernels that a declaration launches and compiles them into its module. The
@@ -22,11 +22,11 @@ program `hostLaunchProtoBench`. Nothing in `NumLean/` uses it.
 |---|---|---|
 | (a) several texts in one module, registered at its initialization | works; `NUMLEAN_JIT=off` finds them | |
 | (a) elaboration per kernel and scalar | 9–52 ms, and about 90 ms once per module | ≤ 50 ms: met, except 52 ms for the largest kernel |
-| (b) launch at `n = 1` with the marshalling in the text | 371–445 ns; `ElemKernel.run` at a concrete scalar 673 ns | ≤ 1.3×: met (0.55–0.66×) |
+| (b) launch at `n = 1` with the marshalling in the text | `bz` 371–445 ns; the compiled code launched on tuples at a concrete scalar (*extern* below) 673 ns | ≤ 1.3×: met by all three kernels (`value` 0.15×, `bz` 0.55–0.66×, `upd` 0.91×) |
 | (b) the same against "about 200 ns" | a typed `ofFnK` site takes 186 ns | missed (2.0–2.4×), see "Typed sites" |
 | first launch of a registered kernel | 1.1, 2.5, 5.1 ms | ≤ 2 ms: missed for large kernels, see "First launch" |
 | (c) 32-bit integer bodies | no gain | |
-| (d) collecting by unfolding | works on the three declarations, 1–13 ms each | |
+| (d) collecting by unfolding | works on the three measured declarations, 1–13 ms each, and on one whose launches feed a launch; a launch inside an untagged helper is missed without a message | |
 
 The machine is an i7-1280P (20 hardware threads, no AVX-512), each run pinned to one performance core. The launch
 table ran at load 4; elaboration and C compile times at load 7–20, so those are indicative.
@@ -41,7 +41,13 @@ table ran at load 4; elaboration and C compile times at load 7–20, so those ar
 ### (b) Cost of a launch
 
 One run, `hostLaunchProtoBench launch 10`; every row returned the bits of the first row of its kernel. *Operands* is
-`X.launch64`, *extern* is `ElemKernel.run` with `@[kernel_extern]` code on tuples, *JIT* is the generic launch on `main`.
+`X.launch64` (a constant that `@[kernel_extern]` makes), *typed site* is `Tensor.ofFnK` at `Float64`, *JIT* is
+`ElemKernel.run` (for `upd`, `Ops.update`) on `main`.
+
+**The baseline of the budget is *extern*, which no user writes for `bz` and `value`:** the `@[kernel_extern]` code of
+the kernel, passed by hand to its launch on tuples (`ElemKernel.runHost` for `bz`, `runPre` for `value`); for `upd` it
+is the `tensorAxpy` of the library. `ElemKernel.run` takes a `KernelOps`, so at `Float64` too it is the *JIT* column,
+and what a user gains is that column against *entry*: 2.2–14 times at `n = 1`.
 
 | | operands | typed site | typed, generic | extern | JIT | entry | entry, covered |
 |---|---|---|---|---|---|---|---|
@@ -57,6 +63,8 @@ One run, `hostLaunchProtoBench launch 10`; every row returned the bits of the fi
 
 * With tuples that exist already, the launch of `bz` takes 235 ns, close to the typed site. Building the tuples at the
   call site takes the rest (about 250 ns measured alone).
+* The ratios of *entry* to *extern* at `n = 1` change between runs. In runs of the review at load 4–8, `bz` was
+  0.55–0.88 (covered 0.49–0.75) and `upd` 0.85–1.02, always inside the budget.
 * `value` is cheap because its tuples are given by the caller.
 * Most of `upd` at `n = 1` is the normalization of the layouts in `Ops.update`, not the launch.
 * *Covered* passes the proof `ElemKernel.Lemmas.covers_toKernel`, so the output is not filled with zeros first. On
@@ -98,7 +106,12 @@ measured.
 | `updN` (a family of kernels) | `(op := .mul, .set) (r := 1, 2) (rowMajor := false)` | 2 ms for four kernels |
 
 `hostLaunchProtoBench check` under `NUMLEAN_JIT=off` launches the three declarations at 200000 work items with the
-collected entries only: no text was compiled or loaded, and the bits are those of the compiled kernels.
+collected entries only, and `composed`, a declaration of three launches, two of which make the inputs of the third
+(one through a `let`). No text is compiled or loaded, and the bits are those of the compiled kernels or of a loop. The
+program exits with `1` otherwise, as it does when the registration of `composed` is removed.
+
+**What is missed.** A launch inside a helper that is not tagged is not seen, and nothing says so when the declaration
+has another launch. Launches in recursive declarations were not tried.
 
 ## Decisions
 
@@ -118,19 +131,42 @@ Neither has a law: the logic of a launch does not read them, and the loop and th
   precondition (`floorIn`) always runs the interpreter in a generic launch;
 * `ElemKernel.runFlatNew` uses `Kernel.runNewCovered`.
 
+**Where the certificate comes from.** On `main` the host instance is `[TensorKernelOps Rs R] : KernelOps R` and reads
+`TensorKernelOps.hostScalar`, and `thin-map` deletes that class. `KernelOps.hostScalar` cannot be the source: it is
+what the host instance has to fill. So `launch-table` adds a class of its own,
+
+```lean
+/-- The certificate that `R`, stored in `Rs`, is a host scalar; `none` at every other scalar. -/
+class HasHostScalar (R : Type) (Rs : outParam Type) [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] where
+  hostScalar : Option (HostScalar R Rs) := none
+```
+
+a parent of `RealModelOps` as `HasPlatform` is, with instances at `Float32` and `Float64` that hold `hostScalar32` and
+`hostScalar64`. The host instance becomes `[HasHostScalar R Rs] : KernelOps R`, and the field of `TensorKernelOps`
+goes at once, so there is never a second source. Generic code keeps its one binder `[RealModelOps R Rs]`; every other
+model (`ℝ`, the symbolic ones) takes the default. A field of `RealModelOps` itself would do for generic code, but then
+`KernelOps Float64` would need the whole model. The class and its instances
+elaborate on their own; they are not part of the prototype.
+
 ### 2. The text
 
-* **Two functions, body and entry**, as C statement expressions with holes for their arguments. The same pieces make the
-  stand-alone text of the JIT and the inline `extern`s of a module; only the prelude differs.
+* **Two functions, body and entry**, as C statement expressions with holes for their arguments. The same pieces make
+  the stand-alone text of the JIT and the inline `extern`s of a module; only the prelude differs.
 * **Nested loops.** The text of the JIT runs a range of groups in one loop that carries the indices of the axes, and
   clang does not vectorize it on a grid of several axes: `bz` at 10⁶ is 2.3 times slower than the precompiled C. The
   entry prototype uses the nested loops of `Kernel.toHostC` for a whole launch. **A range must be lowered to nested
   loops before precompiled texts replace typed sites**, else Lanyon's kernels get slower. It is also the form that a
   team needs, and the prototype runs a team of one only.
-* **The test** uses 64-bit integers that saturate. It never accepts a launch that the 128-bit test refuses, and it needs no
-  division helper of the C compiler, which a module would not link.
+* **The test** uses 64-bit integers that saturate. It never accepts a launch that the 128-bit test refuses, and it
+  needs no division helper of the C compiler, which a module would not link.
 * **Integers that are not small** (a `Nat` or `Int` that Lean boxes) give the verdict "not run by this code", and the
-  launch takes the slow path of today. `launch-table` adds a function to the table of process functions that reads them.
+  launch takes the slow path of today. `launch-table` adds a function to the table of process functions that reads
+  them.
+* **What the entry does not run.** Besides those integers: a launch with **more than one output**, a grid of **more
+  than 8 axes**, and a parameter that is a small array. They take the slow path too, which is the launch of `main`:
+  for more than one output that is the interpreter, so a large launch stops the program. `KernelOps.launch` as the
+  only way to run a kernel therefore needs the entry to take a list of outputs; `launch-table` does this before
+  another launcher is deleted. The 8 axes are a constant of the text.
 * **64-bit integers only**, by (c). The rows of NumLeanPerf decide again before `Host/Ops` is deleted, since its
   kernels have strided bodies that (c) did not measure. The printer takes the width as an argument, so adding a 32-bit
   body is a local change.
@@ -138,8 +174,8 @@ Neither has a law: the logic of a launch does not read them, and the loop and th
 ### 3. The registration and its trusted statement
 
 Per kernel, scalar and target the precompiler declares the body and the entry as exported functions with names made
-from the module's declaration, the address of the entry, and an `[init]` declaration that puts the entry into the table
-of the JIT under the text.
+from the module's declaration, the address of the entry, and a constant `registered : UInt8` whose evaluation puts the
+entry into the table of the JIT under the text.
 
 > **Trusted:** the address registered with a text is that of the function which the C compiler of the build made from
 > that text. This is the assumption of a run-time compilation (`Host.Jit.resolve`) with the compiler of the build in
@@ -150,10 +186,19 @@ writes calls of it. The entry adds one assumption to the JIT's: it reads Lean's 
 (constructors, scalar arrays, small numbers), so `launch-table` pins that layout with a test for every constructor it
 reads (`AnyBuf`, the tuples, `List Nat`).
 
-* **The interpreter must not take the address.** It runs the `[init]` declarations of a module without native code,
-  and calling an `extern` without native code ends the process with an uncaught exception. The registration therefore
-  first tests whether the body is a native function. Checked: a program; an import without native code, also with
-  `Elab.inServer` (skipped); a precompiled library under `#eval` (registered).
+* **The interpreter must not run a registration.** It has no address of a C function, and calling an `extern` without
+  native code ends the process. An `[init]` declaration is therefore the wrong form: the interpreter runs those of an
+  imported module without native code, and a guard in front, being an `extern` of NumLean, ends the process itself
+  when NumLean is not loaded natively, as under `lake env lean`. The registration is a constant without arguments and
+  without `[init]`: the initializer of a compiled module evaluates it, the interpreter only when it is used, and
+  nothing uses it.
+* **Checked:** registered in a program and in a precompiled library under `#eval`; skipped, without an error, by an
+  import without native code (plain `import` and `public meta import`), under `lake lean` and under `lake env lean`,
+  also with `Elab.inServer`. That the initializer evaluates such constants is how Lean's C generator works
+  (`emitDeclInit`), not a documented promise. If it changed, kernels would be compiled at run time again, with the
+  same results; `hostLaunchProtoBench check` would fail. `jit-precompile` needs that check as a test.
+* **Names.** Two modules that register in one namespace under one declaration name clash; `jit-precompile` puts the
+  name of the module into the generated names.
 * **Equal texts.** An environment extension holds the texts that a module registered; a kernel whose text an import
   registered is not compiled again. Two unrelated modules may both compile it: their names differ, and the first one
   registered serves the launches.
@@ -175,7 +220,9 @@ The prototype has the first, the third and the fifth form, as a command (`launch
 
 * The scalar and the listed values are put into the declaration, its instances are found, and the constants tagged
   `@[jit_unfold]` are unfolded down to `KernelOps.launch*`. A method of a class (`KernelElem.run`) is unfolded at its
-  instance.
+  instance. The arguments of a launch are read as well, since an input may be the result of another launch.
+* **The linter is a requirement, not an extra.** The collector cannot tell an untagged helper that launches from any
+  other function, so it must warn when a declaration calls one; `jit-precompile` records which declarations launch.
 * **A number computed at run time needs its own form.** The kernel of `updLaunch` depends on
   `(Layout.grid2 xmap ymap).dims.length`, which is no parameter, so listing parameters is not enough. `(_ := …)`
   gives its values. It is accepted only when a kernel depends on one such number; otherwise the attribute goes on the
@@ -185,8 +232,8 @@ The prototype has the first, the third and the fifth form, as a command (`launch
   kernel with the same result is missed; the linter and a run with `NUMLEAN_JIT=off` show it.
 * **Messages** (those of the prototype):
   * "`valueLaunch` launches the kernel … which depends on [d]: list the values to compile, (d := …)";
-  * "… which depends on the run-time number …: list the values to compile, (_ := …), or give the attribute to the family
-    of the kernel";
+  * "… which depends on the run-time number …: list the values to compile, (_ := …), or give the attribute to the
+    family of the kernel";
   * "`updN` is a family of kernels with the open parameters [rowMajor]: list the values to compile, (rowMajor := …)";
   * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are unfolded";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".
@@ -196,15 +243,16 @@ The prototype has the first, the third and the fifth form, as a command (`launch
 **Not for `ofFnK` and the maps; yes for the operations of `Ops/` on operands.**
 
 * `ofFnK`: the covered entry costs 185 ns more than the typed site at `n = 1`, 5 % more at 1000 points, and is 19 %
-  faster at 10⁶. That does not pay for a second trusted swap.
-* `Ops/`: `upd` at `n = 1000` takes 550 ns against 205 ns on operands. NumLeanPerf's budget (no row slower by more than
-  5 %) would be missed for short vectors.
+  faster at 10⁶. That does not pay for a second trusted swap. `bz` has 3 buffers and 4
+  parameters; a kernel with fewer, whose tuples cost less, was not measured.
+* `Ops/`: `upd` at `n = 1000` takes 550 ns against 205 ns on operands. NumLeanPerf's budget (no row slower by more
+  than 5 %) would be missed for short vectors.
 
 `ops-once` therefore keeps one typed route: the precompiler adds to the text a second entry that takes the operands as
 arguments (numbers, the storages of the buffers, their sizes), with the same test and body, and declares it as
 `decl.launch_i`. The operation calls it through `implemented_by`, chosen by `KernelOps.hostScalar`, as the typed sites
-of `compile_ofFn` do now. Its cost should be that of *operands* (46–68 ns), as it passes the same arguments; it was not
-built. It is asked for by name (`(typed := true)`), so the trusted swaps stay few and listed.
+of `compile_ofFn` do now. Its cost should be that of *operands* (46–68 ns), as it passes the same arguments; it was
+not built. It is asked for by name (`(typed := true)`), so the trusted swaps stay few and listed.
 
 A cheaper step that helps every launch comes first: 250 of the 445 ns are the tuples of the call site, mostly boxed
 numbers and one object per buffer.
@@ -219,15 +267,17 @@ computes already, with the kernel object of the module compared in place of the 
 
 ## Corrections to the stages
 
-* **`launch-table`**: also the nested loops of a range; the overrides of `launchPre` and `launchNewPre`; the covered
-  launch of per-element kernels; the function that reads large integers; the test of the object
-  layouts. Parameters that are small arrays depend on the representation `Rt`; until its certificate covers them they
-  take the slow path.
-* **`jit-precompile`**: the form `(_ := …)` and the attribute on families are needed for `Ops.update`. Budget the
+* **`launch-table`**: also the class `HasHostScalar`; launches with several outputs; the nested loops of a range; the
+  overrides of `launchPre` and `launchNewPre`; the covered launch of per-element kernels; the function that reads
+  large integers; the test of the object layouts. Parameters that are small arrays depend on the representation `Rt`;
+  until its certificate covers them they take the slow path.
+* **`jit-precompile`**: the form `(_ := …)` and the attribute on families are needed for `Ops.update`; the linter
+  for untagged helpers, and the check of the registration as a test. Budget the
   elaboration as 50 ms per kernel and scalar plus 100 ms per module.
 * **`thin-ofFnK`**: needs the nested loops of `launch-table`, not typed sites. Its gate is `hostJitBench` and Lanyon
-  at 1000 points and more; smaller grids lose up to 200 ns per launch. The constants `decl.jitOfFn_i` go, so the
-  launch is visible in the declaration without a tag on them.
+  at 1000 points and more. Smaller grids lose up to 200 ns per launch; Lanyon confirms that this does not matter
+  before the typed sites go. The constants `decl.jitOfFn_i` go, so the launch is visible in the declaration without a
+  tag on them.
 * **`thin-map`**: `loopBelow` must be set for the entry (about 400 ns), not for the typed launch (30 ns).
 * **`ops-once`**: needs the typed entries of decision 5. The normalization of layouts (about 0.5–1 µs in `Ops.update`)
   costs more than the launch at small `n` and needs its own fix.
