@@ -62,7 +62,8 @@ order, with or without FMA. So the library states:
 It never states an algebraic identity that would pin the evaluation (associativity,
 `axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
 float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage). The exceptions are the classes whose law is
-the order of evaluation itself, which an implementation chooses to keep: `LawfulTensorKernelOps` and
+the order of evaluation itself, which an implementation chooses to keep: `LawfulSmallPow` (the products of `x ^ 2` and
+`x ^ 3`, [Small powers](#small-powers)), `LawfulTensorKernelOps` and
 `LawfulComplexTensorKernelOps` (the maps and the sequential reductions, on every storage), and
 `LawfulTensorScatterAddOps` (every destination adds its contributions in the order of the indices; the instances
 at `Buffer Float32`, …, `Buffer Complex64`).
@@ -245,14 +246,26 @@ their exactness; `IEEE/Model/Pack.lean` has `toNat_one_append` and imports Batte
 `Tests/Rounding/TensorRounding.lean`, `Tests/Rounding/MatrixRounding.lean`, `Tests/Tensor/LogSumExp.lean`,
 `Tests/Tensor/LinearInterp.lean`.
 
+### Small powers
+
+`x ^ 2 = x * x` and `x ^ 3 = x * x * x` as computed values are the class `LawfulSmallPow K`
+(`NumLean/Algebra/Group.lean`), which `LawfulRoundingROps` and `LawfulRoundingRCOps` extend. It is the order of
+evaluation that the implementation of `npow` chooses, so it holds at `Float64`, `Float32`, `Complex64`, `Complex32`,
+`ℝ`, `ℂ` and `AdaptiveFloat F` (which has the instance directly: it has no `ROps`, so no rounding class). A generic
+statement writes `x ^ 2`; its proof rewrites with `LawfulSmallPow.npow_two`, or uses the bounds of
+`NumLean/Rounding/ScalarLemmas.lean`:
+
+  - `LawfulRoundingROps.npow_two_error_le`: `|fl(x ^ 2) - x ^ 2| ≤ u x ^ 2 + η`;
+  - `LawfulRoundingROps.npow_three_error_le`: `|fl(x ^ 3) - x ^ 3| ≤ γ 2 |x| ^ 3 + ((1 + u) |x| + 1) η`;
+  - `LawfulRoundingRCOps.re_npow_two_error_le`, `im_npow_two_error_le`: the parts of `z ^ 2` against `a ^ 2 - b ^ 2`
+    and `2 a b`, with `γ 2` and `2 (1 + u) η`.
+
 **Not covered.**
 
-  - Complex division. Complex powers `z ^ n`, `z ^ k` for `n ≥ 4` (`npowBinRec`, `zpowRec`: repeated
-    squaring) have no stated bound.
-  - Powers at a generic `R`: `MonoidOps.npow` has no rounding law, so a generic proof does not bound `x ^ 2`. At
-    `Float64` and `Float32` a power with a literal `n ≤ 3` is its product by definition (`x ^ 2 = x * x`,
-    `Float64.Lemmas.pow_two`, `Scalar/Float64Lemmas.lean`; at the complex scalars by `rfl`), so a proof at a concrete
-    float rewrites it and uses the rounding of the multiplications; `x ^ n` for `n ≥ 4` is libm's `pow`.
+  - Complex division.
+  - Powers `x ^ n` for `n ≥ 4`: libm's `pow` at the floats, repeated squaring (`npowBinRec`, `zpowRec`) at the complex
+    scalars, with no law at a generic scalar and no bound. The square and the cube are covered, see
+    [Small powers](#small-powers).
   - Division and square root have no nearest-float statements in the toolkit, and there is no
     double-double division.
   - FMA contraction by the C compiler: the bounds of the summation folds hold with or without it, but the

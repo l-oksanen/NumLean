@@ -45,7 +45,7 @@ a squared norm is `‖x‖₂²`: `LawfulRNorm.rnorm_sq : ‖v‖₂ ^ 2 = ‖v�
 | `LawfulRNorm X` | `rnorm_sq : ∀ v, ‖v‖₂ ^ 2 = ‖v‖₂²` |
 | `LawfulRNormInner 𝕜 X` | `rnormSq_eq_re_inner : ∀ v, ‖v‖₂² = RCLike.re ⟪v, v⟫` |
 | `LawfulNormedAddGroupOps E` (so also the ring, field and `LawfulRCOps` tiers) | `rnorm_sq : ∀ x, toReal ‖x‖₂ ^ 2 = toReal ‖x‖₂²` |
-| `LawfulRCOps K` | `rnormSq_eq_def : ∀ z, toReal ‖z‖₂² = re z * re z + im z * im z`, replacing `rnorm_sq_eq_def` |
+| `LawfulRCOps K` | `rnormSq_eq_def : ∀ z, toReal ‖z‖₂² = re z ^ 2 + im z ^ 2` (through `toReal`), replacing `rnorm_sq_eq_def` |
 
 Rounding: `Tensor.Lemmas.rnormSq_error_le` (`|toReal ‖x‖₂² - ‖toRn x‖ ^ 2| ≤ γ_N ‖toRn x‖ ^ 2 +
 loopUnderflow u η N`) and `rnormSq_error_le_complex` (`≤ √2 γ_{N+1} ‖toCn x‖ ^ 2 + cdotAbsErr R N`), next to
