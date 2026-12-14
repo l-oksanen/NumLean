@@ -6,7 +6,7 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | Before | After | What to do downstream |
 |---|---|---|
 | `TensorKernelOps.hostScalar` | the class `HasHostScalar K Ks`, field `hostScalar`, a parent of `RealModelOps` | An instance of `TensorKernelOps` drops the field. A device scalar has no host scalar: the default `none` |
-| `Host.Jit.memoForImpl` | `memoForImpl` (`Run/Memo.lean`); `unsafe` as before | A kernel with static arguments: `Kernel.memo fam a` in place of a memo of one's own |
+| `Host.Jit.memoForImpl` | `memoForImpl` (`Run/Memo.lean`), `unsafe` as before; `make : α → β` takes the key (it was `Unit → β`) | `fun _ => v` stays as it is; better use the argument in place of a captured key, so that a call allocates no closure. A kernel with static arguments: `Kernel.memo fam a` in place of a memo of one's own |
 | `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
 | a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |

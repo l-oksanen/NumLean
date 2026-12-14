@@ -95,7 +95,8 @@ def Kernel.memoNamed {α : Type u} (fam : α → Kernel) (a : α) (_name : Kerne
 
 /-- **The kernel `fam a` of a family, made once per process and per value of `a`** (module documentation). Logically it is
 `fam a`, and it is reducible, so its signature is seen to be that of `fam a` and a launch of it is the launch of
-`fam a` by `rfl`. An argument that cannot be compared (one that holds a thunk or a reference) is not kept. -/
+`fam a` by `rfl`. An argument that cannot be compared (one that holds a thunk or a reference) gains nothing: its kernel is
+made at every call, and each stays in the memo until the table is full (`MEMO_CAP`). -/
 @[reducible, inline]
 def Kernel.memo {α : Type u} (fam : α → Kernel) (a : α) (name : Kernel.MemoName fam := by kernel_memo_name) : Kernel :=
   Kernel.memoNamed fam a name

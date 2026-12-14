@@ -53,7 +53,8 @@ opaque CellPointed : NonemptyType
 
 /-- **A cell**: the code of a kernel by precision, `0` until resolved (an external object of `c/numlean_jit.c`):
 slots `0`, `1` the entries of `f32`, `f64`; `2`, `3` their bodies; `4`, `5` the mark `noBody` of a precision whose
-resolution found no code; `6` to `9` what a launch reads of the facts of the kernel (`Prepared.flags`). A prepared kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
+resolution found no code; `6` to `9` what a launch reads of the facts of the kernel (`Prepared.flags`). A prepared
+kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
 def Cell : Type := CellPointed.type
 
 instance : Nonempty Cell := CellPointed.property
@@ -122,7 +123,7 @@ structure Prepared (k : Kernel) where
   cell_eq := rfl
 
 /-- The run-time body of `Host.Jit.Prepared.ofKernelMemo`: `Prepared.ofKernel` kept in the memo of the runtime under
-the object `k` and the tag `0` (no other caller of `memoForImpl`). The maker captures nothing, so a launch allocates no
+the object `k` and the tag `0` (no other caller of `memoForImpl` has it). The maker captures nothing, so a launch allocates no
 closure. -/
 @[inline] unsafe def Prepared.ofKernelMemoImpl (k : Kernel) : Prepared k :=
   memoForImpl k 0 fun k' => unsafeCast (Prepared.ofKernel k' "")
