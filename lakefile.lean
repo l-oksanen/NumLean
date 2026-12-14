@@ -60,7 +60,7 @@ target numleanJit pkg : System.FilePath := do
 -- a package. The JIT needs `dlopen`, which the C library has (glibc 2.34 and later).
 lean_lib NumLean where
   precompileLibrary := true
-  -- the linter of the JIT's call sites (`Kernel/Host/Jit/Annotation.lean`) is on inside NumLean only (`weak.`: the
+  -- the linter of the JIT's call sites (`Kernel/Run/JitUnfold.lean`) is on inside NumLean only (`weak.`: the
   -- modules that do not import it ignore it); a package that imports NumLean has it off unless it sets it
   leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]
   moreLinkObjs := #[numleanPar, numleanJit]

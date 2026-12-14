@@ -18,6 +18,7 @@ public meta import NumLean.Kernel.Host.Jit.Register
 @[jit_precompile Float64 (_ := 1, 2, 3)]                       -- a number that the launch computes at run time
 @[jit_precompile Float64 (B := _)]                             -- the launches that depend on `B` stay with the JIT
 @[jit_precompile]                                              -- a declaration at a concrete scalar
+@[jit_precompile Float64 (target "default")]                   -- one build only
 attribute [jit_precompile Float32, Float64 (op := .axpy) (r := 1, 2) (rowMajor := false)] updN    -- a family of kernels
 ```
 
@@ -28,12 +29,17 @@ run time. Kernels with equal texts are compiled once, also when they belong to d
 importing the other. The kernels are evaluated when the module is compiled, so it imports the modules they are defined in
 with `public meta import` too.
 
-A declaration that the body calls, which launches kernels and is neither looked through (`@[jit_unfold]`) nor precompiled at
-the scalar, is a warning: its launches are not compiled here.
+**Two builds.** Every kernel is compiled for the default target of the package and for `avx2,fma` (`defaultTargets`), and a launch
+takes the widest that the CPU runs, as the JIT does. The default one alone can be more than twice as slow as the code of the JIT
+where the C compiler makes vectors of integers. `(target "avx2,fma", "default")` gives the builds instead: targets of `Host.Jit.targets`,
+with `default` the name of the default one. A registered build is used before the JIT is asked for a wider one (`avx512f`).
 
-**The linter** `linter.numlean.jitSites` warns at a definition that launches kernels itself (`JitUnfold.launchesItself`) and has
-neither attribute. Off by default; on inside NumLean (`lakefile.lean`). `set_option linter.numlean.jitSites false in` also silences the
-warning of the attribute.
+A declaration that the body calls, which launches kernels and is neither looked through (`@[jit_unfold]`) nor precompiled at
+the scalar, is a warning: its launches are not compiled here. A precompiled one counts as covered at every value of its
+parameters, also at one that its attribute does not list; one with a value `_`, or with such a warning of its own, is not covered.
+
+`set_option linter.numlean.jitSites false in` silences this warning. The linter of that name (`Run/JitUnfold.lean`) warns at the
+declarations that launch and have neither attribute.
 
 There are no theorems, and nothing is trusted here beyond the registration (`Host/Jit/Register.lean`).
 -/
@@ -44,12 +50,6 @@ namespace NumLean.KernelLang.Host.Jit
 
 open Lean Meta Elab Term
 open NumLean.KernelLang
-
-register_option linter.numlean.jitSites : Bool := {
-  defValue := false
-  descr := "warn at the definitions that launch kernels which are not compiled with a module (`@[jit_precompile …]`) and \
-    are not looked through (`@[jit_unfold]`)"
-}
 
 /-- One choice of the values of several parameters. Not a tuple of Lean: the macros of an attribute are expanded before it is
 read, and `(2, 1)` would be `Prod.mk 2 1`. -/
@@ -62,8 +62,11 @@ syntax jitValues := "(" (ident <|> hole) " := " term,+ ")"
 /-- The values of several parameters together. -/
 syntax jitRows := atomic("(" "(") ident,+ ")" " := " jitRow,+ ")"
 
+/-- The targets of the C compiler to build the kernels for. -/
+syntax jitTarget := atomic("(" &"target" ppSpace) str,+ ")"
+
 /-- `@[jit_precompile Float32, Float64 (d := 2, 3)]`: see `NumLean/Kernel/Host/Jit/Precompile.lean`. -/
-syntax (name := jitPrecompileAttr) "jit_precompile" (ppSpace ident),* (ppSpace (jitRows <|> jitValues))* : attr
+syntax (name := jitPrecompileAttr) "jit_precompile" (ppSpace ident),* (ppSpace (jitRows <|> jitTarget <|> jitValues))* : attr
 
 /-- The scalar of a name, at which the kernels are compiled. -/
 def scalarOf (s : Syntax) : MetaM (Attr.PrecInfo) := do
@@ -80,12 +83,18 @@ def hostScalar? (R : Lean.Expr) : MetaM (Option Attr.PrecInfo) := do
   if R.isConstOf ``Float then return some ⟨``Prec.f64, ``Float64, "64"⟩
   return none
 
+/-- The targets that the attribute builds a kernel for when it names none: the widest that the CPUs of the package's flags
+commonly have, and the default one. -/
+def defaultTargets : List String := ["avx2,fma", ""]
+
 /-- The listed values of an attribute. -/
 structure Listed where
   /-- By parameter, or by parameters listed together: the choices, each a value or `none` (`_`) per parameter. -/
   choices : List (List (List (Name × Option Lean.Expr))) := []
   /-- The values of a number computed at run time. -/
   holes : List Nat := []
+  /-- The targets to build for; `none` when none is named. -/
+  targets : Option (List String) := none
 
 /-- All ways to choose one element of every list. -/
 def choices {α : Type} : List (List (List α)) → List (List α)
@@ -121,6 +130,15 @@ def elabListed (n : Name) (stxs : Array Syntax) : TermElabM Listed := do
         | some v => pure v
         | none => throwErrorAt t "a number computed at run time: list natural numbers"
       out := { out with holes := vs }
+    | `(jitTarget| (target $ts,*)) =>
+      if out.targets.isSome then throwErrorAt stx "the targets are listed twice"
+      let names ← ts.getElems.toList.mapM fun (t : TSyntax `str) => do
+        let name := if t.getString == "default" then "" else t.getString
+        unless targets.contains name do
+          throwErrorAt t "no launch looks for the target `{t.getString}`; the targets are \
+            {", ".intercalate (targets.map fun t => s!"`{if t.isEmpty then "default" else t}`")}"
+        return name
+      out := { out with targets := some names.eraseDups }
     | `(jitRows| (($xs,*) := $rows,*)) =>
       let xs := xs.getElems
       let rows ← rows.getElems.toList.mapM fun row => do
@@ -133,7 +151,7 @@ def elabListed (n : Name) (stxs : Array Syntax) : TermElabM Listed := do
   return out
 
 /-- **Compile the kernels that the declaration `n` launches with the module** (see the module documentation), at the scalars
-named by `scalars`, for every choice of the listed values. Returns the number of kernels added. -/
+named by `scalars`, for every choice of the listed values. Returns the number of builds added. -/
 def precompile (n : Name) (scalars : Array Syntax) (values : Array Syntax) : TermElabM Nat := do
   let ci ← getConstInfo n
   let type := ci.type
@@ -151,21 +169,27 @@ def precompile (n : Name) (scalars : Array Syntax) (values : Array Syntax) : Ter
   let runs : List (Option Lean.Expr) := if generic then precs.toList.map fun p => some (mkConst p.real) else [none]
   let all := choices listed.choices
   let mut added := 0
-  let mut missed : Array Name := #[]
+  let mut called := false
+  -- the declarations called whose launches are not compiled at a scalar
+  let mut missed : Array (Name × Option Name) := #[]
+  -- the scalars at which some launch is left to the JIT
+  let mut gaps : Array (Option Name) := #[]
+  let builds := listed.targets.getD defaultTargets
   let mut texts : Array (Array Lean.Expr) := #[]
   let mut i := 0
   for R in runs do
     for vals in all do
       let skip := vals.filterMap fun (x, v) => if v.isNone then some x else none
       let vals := vals.filterMap fun (x, v) => v.map (x, ·)
-      let (ks, ms) ← kernelsOf n R vals skip listed.holes
+      let S := R.map (·.constName!)
+      let (ks, calls) ← kernelsOf n R vals skip listed.holes
       texts := texts.push (ks.map (·.2))
-      for m in ms do
-        let covers := match JitUnfold.precompiled? (← getEnv) m, R with
-          | some ss, some R => ss.isEmpty || ss.contains R.constName!
-          | some _, none => true
-          | none, _ => false
-        unless covers || missed.contains m do missed := missed.push m
+      called := called || !calls.isEmpty
+      unless skip.isEmpty do gaps := gaps.push S
+      for (m, covered) in calls do
+        unless covered do
+          gaps := gaps.push S
+          unless missed.contains (m, S) do missed := missed.push (m, S)
       for (S, k) in ks do
         let at' ← match S with
           | none => pure precs
@@ -178,26 +202,36 @@ def precompile (n : Name) (scalars : Array Syntax) (values : Array Syntax) : Ter
                 scalar (`Float32`, `Float64`): no code can be compiled for it"
         for p in at' do
           -- a name of the module: two modules may compile kernels of declarations of one name
-          let mut base := (← getMainModule) ++ privateToUserName n ++ Name.mkSimple s!"jitEntry_{i + 1}"
-          while (← getEnv).contains (base ++ `registered) do
+          let named (i : Nat) (t : String) : MetaM Name := do
+            let base := (← getMainModule) ++ privateToUserName n ++ Name.mkSimple s!"jitEntry_{i + 1}"
+            return if t.isEmpty then base else base ++ Name.mkSimple (t.map fun c => if c.isAlphanum then c else '_')
+          while ← targets.anyM fun t => return (← getEnv).contains ((← named i t) ++ `registered) do
             i := i + 1
-            base := (← getMainModule) ++ privateToUserName n ++ Name.mkSimple s!"jitEntry_{i + 1}"
-          let isNew ← withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do registerEntry base k p
-          if isNew then
-            i := i + 1
-            added := added + 1
-  if texts.all (·.isEmpty) && listed.choices.all (·.all (·.all (·.2.isSome))) && missed.isEmpty then
+          let mut isNew := false
+          for t in builds do
+            let base ← named i t
+            if ← withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 0 }) do registerEntry base k p t then
+              isNew := true
+              added := added + 1
+          if isNew then i := i + 1
+  if texts.all (·.isEmpty) && listed.choices.all (·.all (·.all (·.2.isSome))) && !called then
     throwError "`{.ofConstName n}` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are \
-      looked through (`@[jit_unfold]`), and no call of a declaration whose launches are not compiled yet"
-  let quiet := (← getOptions).get? linter.numlean.jitSites.name == some false
+      looked through (`@[jit_unfold]`), and no declaration that launches is called"
+  let quiet := (← getOptions).get? JitUnfold.linter.numlean.jitSites.name == some false
   unless quiet do
-    if all.length > 1 && texts.size > 1 && (texts.toList.take all.length).all (· == texts[0]!) then
+    if all.length > 1 && texts.size > 1 && !texts[0]!.isEmpty && (texts.toList.take all.length).all (· == texts[0]!) then
       logWarning m!"every choice of the listed values gives the same kernels of `{.ofConstName n}`: the parameters that are listed \
         are parameters of the launches, not of the kernels"
-    for m in missed do
-      logWarning m!"`{.ofConstName n}` calls `{.ofConstName m}`, which launches kernels that are not compiled with a module: give \
+    for (m, S) in missed do
+      let at' := match S with
+        | some S => m!" at `{.ofConstName S}`"
+        | none => m!""
+      logWarning m!"`{.ofConstName n}` calls `{.ofConstName m}`, which launches kernels that are not compiled with a module{at'}: give \
         it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here"
-  modifyEnv fun env => JitUnfold.precompiledExt.addEntry env (n, (precs.map (·.real)).toList)
+  -- at a concrete scalar the declaration has no scalar to be called at: covered at both, or at none
+  let covered := if generic || isFamily then (precs.map (·.real)).toList.filter fun S => !gaps.contains (some S)
+    else if gaps.isEmpty then [``Float32, ``Float64] else []
+  modifyEnv fun env => JitUnfold.precompiledExt.addEntry env (n, covered)
   return added
 
 initialize registerBuiltinAttribute {
@@ -207,33 +241,7 @@ initialize registerBuiltinAttribute {
   add := fun n stx kind => do
     unless kind == .global do throwError "`@[jit_precompile]` is a global attribute"
     unless stx.isOfKind ``jitPrecompileAttr do throwUnsupportedSyntax
-    discard <| (precompile n stx[1].getSepArgs stx[2].getArgs).run'.run' }
-
-/-- The declarations that a command made, each with its name in the source. -/
-def newDecls (t : InfoTree) : List (Name × Syntax) :=
-  t.collectNodesBottomUp fun _ i _ acc => match i with
-    | .ofTermInfo ti => if ti.isBinder && ti.expr.isConst then (ti.expr.constName!, ti.stx) :: acc else acc
-    | _ => acc
-
-/-- **The linter** `linter.numlean.jitSites` (see the module documentation). -/
-def jitSitesLinter : Linter where
-  run := withSetOptionIn fun _ => do
-    unless linter.numlean.jitSites.get (← getOptions) && (← getInfoState).enabled do return
-    if (← get).messages.hasErrors then return
-    let env ← getEnv
-    let mut news : Array (Name × Syntax) := #[]
-    for t in ← getInfoTrees do
-      for (n, ref) in newDecls t do
-        unless news.any (·.1 == n) do news := news.push (n, ref)
-    for (n, ref) in news do
-      -- a function local to another definition of the command is a part of that definition
-      if news.any (fun (m, _) => m != n && m.isPrefixOf n) then continue
-      if JitUnfold.isUnfolded env n || (JitUnfold.precompiled? env n).isSome then continue
-      if JitUnfold.launchesItself env n then
-        Linter.logLint linter.numlean.jitSites ref m!"`{.ofConstName n}` launches kernels that are not compiled with the module: at \
-          `Float32` and `Float64` the first launch compiles them (the JIT). Compile them with `@[jit_precompile Float32, Float64]`, \
-          or leave them to its callers with `@[jit_unfold]`"
-
-initialize addLinter jitSitesLinter
+    -- the body may be one that the module does not expose
+    discard <| withoutExporting <| (precompile n stx[1].getSepArgs stx[2].getArgs).run'.run' }
 
 end NumLean.KernelLang.Host.Jit

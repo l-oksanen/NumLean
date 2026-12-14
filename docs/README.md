@@ -69,7 +69,9 @@ Code generic in the scalar (`{R Rs : Type} [RealModelOps R Rs]`) that launches k
 run time: at the first launch with a C compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`),
 kept in `$XDG_CACHE_HOME/numlean/jit` (else `~/.cache/numlean/jit`). `@[jit_precompile Float32, Float64]` on such a
 declaration compiles the kernels that it launches with the module instead (`(d := 2, 3)` lists values of a parameter on which they
-depend). `NUMLEAN_JIT=off` compiles nothing at run time: generic code
+depend). It builds each kernel for AVX2 and for the default target of the package; on a CPU with AVX-512 the JIT alone would make a
+wider build, which a kernel compiled with the module does not get unless `(target "avx512f", "avx2,fma", "default")` asks for it.
+`NUMLEAN_JIT=off` compiles nothing at run time: generic code
 runs the reference semantics as it did without the JIT. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
 
 The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads

@@ -81,6 +81,8 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} â†’ Shape r â†
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
   [KernelOps R]
 
+-- an instance of a class: the attribute does not see its launches behind the methods
+set_option linter.numlean.jitSites false in
 /-- The complex kernels as NumLean's `TensorRingOps` at the complex scalar `K`, in the order of the
 specification: every method is an operation of `Complex/Ops.lean` or `Complex/Ops/Products.lean` (the first table
 of the module docstring). -/
@@ -98,6 +100,8 @@ of the module docstring). -/
   tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNew conjA alpha A amap x xmap
   tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNew conjA conjB alpha A amap B bmap
 
+-- an instance of a class: the attribute does not see its launches behind the methods
+set_option linter.numlean.jitSites false in
 /-- The complex kernels as NumLean's `TensorRingOps` for a device backend (the second table of the module
 docstring): the sum, the dot product and the matrix-vector products by lanes (`Complex/Ops/Lanes.lean`), the
 matrix products by tiles or register-blocked (`Complex/Ops/GemmTiled.lean`) or, with `fused`, by four chains of

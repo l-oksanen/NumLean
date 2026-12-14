@@ -373,6 +373,8 @@ def smallWords (bits : R → UInt64) (ps : List Ty) (slots : List (Bool × Nat �
     push64 b (if real then bits (Host.paramReal ps params i c) else (Host.paramInt ps params i c).toUInt64))
     (ByteArray.emptyWithCapacity (8 * slots.length))
 
+-- the interpreter, which the JIT falls back to
+set_option linter.numlean.jitSites false in
 /-- The launch of the interpreter (`instKernelOpsDefault`). -/
 @[reducible] def dfltLaunch (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
@@ -380,6 +382,8 @@ def smallWords (bits : R → UInt64) (ps : List Ty) (slots : List (Bool × Nat �
     (hs : k.InPlaceAll params ins gdims ds) : Outs R (OutDecl.sizes ins ds) :=
   KernelOps.launch (self := instKernelOpsDefault) k params ins gdims ds inits h hs
 
+-- the interpreter, which the JIT falls back to
+set_option linter.numlean.jitSites false in
 /-- The launch into fresh outputs of the interpreter (`instKernelOpsDefault`). -/
 @[reducible] def dfltLaunchNew (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (ms : List Nat) (covered : Bool)

@@ -28,6 +28,8 @@ stay as they are. What differs:
 | an error on a declaration that exists already | `attribute [jit_precompile …] f` | |
 | the attribute was read before the body | it is applied after the code of the declaration is compiled, and evaluates the kernels | A `module` imports the modules of its kernels with `public meta import` too |
 | the linter `linter.numlean.jitSites` looked at `Tensor.ofFnK` | at every definition that launches kernels itself | `@[jit_unfold]` on a helper (it needs `@[expose]`), `@[jit_precompile …]` on the others |
+| one build, for the default target | also one for `avx2,fma`: about twice the time of the C compiler | `(target "default")` for one build |
+| a called declaration that launches was not looked at | a warning when its kernels are not compiled at the scalar | the attribute there, or `set_option linter.numlean.jitSites false in` |
 | `Host.Jit.annotation`, `scalarTags`, `dimValues`, `lint`, `addImplementedBy`, `castTo` (`Jit/Annotation.lean`) | removed | |
 
 New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).

@@ -67,6 +67,8 @@ def reduceGroups (tune : DeviceTune) (n : Nat) : Nat :=
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+-- an instance of a class: the attribute does not see its launches behind the methods
+set_option linter.numlean.jitSites false in
 /-- **The tensor algebra interface of a real scalar by kernels, for a device**: every method is the operation
 of `NumLean/Kernel/Ops/` with the same arguments (the table of the module docstring). The device tuning `tune`
 (`DeviceTune`) chooses the tiles of the matrix products (`Ops.gemmTileD`), the lanes of a row of the

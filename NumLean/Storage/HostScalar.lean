@@ -102,7 +102,7 @@ class HasHostScalar (R : Type) (Rs : outParam Type) [ROps R] [ArrayType Rs R] [H
 
 /-- **The value at the precision of a host scalar**: `f32 ()` or `f64 ()` when `o` is a host scalar of that
 precision, `dflt ()` when it is `none`. The compiled code of the call sites of generic code chooses with it
-(`Kernel/Host/Jit/Annotation.lean`, `Kernel/OfFn/Internal/Host.lean`); no logical definition does. -/
+(`Kernel/OfFn/Internal/Host.lean`); no logical definition does. -/
 @[inline] def HostScalar.select {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {α : Sort u}
     (o : Option (HostScalar R Rs)) (dflt f32 f64 : Unit → α) : α :=
   match o with

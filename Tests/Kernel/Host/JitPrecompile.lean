@@ -9,6 +9,8 @@ public meta import NumLean
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitPrecompile.Kernels
 public meta import Tests.Kernel.Host.JitPrecompile.Kernels
+public import Tests.Kernel.Host.JitPrecompile.Unexposed
+public meta import Tests.Kernel.Host.JitPrecompile.Unexposed
 
 /-!
 # `@[jit_precompile]` and `@[jit_unfold]`
@@ -16,15 +18,21 @@ public meta import Tests.Kernel.Host.JitPrecompile.Kernels
 **At run time** (`run`, the group `KernelLang.Host.JitPrecompile`), in child processes with a fresh cache, at `Float32` and
 `Float64`, each launch above the size up to which the semantics run silently (`semanticsSmall`):
 
-* `off`: with `NUMLEAN_JIT=off` and no C compiler every declaration of `JitPrecompile/Kernels.lean` runs, nothing is compiled or
-  loaded, and where a plain loop computes the same, the bits are those of the loop;
+* `off`: with `NUMLEAN_JIT=off` and no C compiler every declaration of `JitPrecompile/Kernels.lean` and
+  `JitPrecompile/Unexposed.lean` runs, nothing is compiled or loaded, and where a plain loop computes the same, the bits are those
+  of the loop;
+* `narrow`: the same with `NUMLEAN_JIT_TARGET=default`, so by the other one of the two builds;
 * `jit`: the same bits with the JIT on; and the twins that no module compiled, by the JIT, have the bits of the precompiled ones;
 * `other`: a member that is not listed stops under `NUMLEAN_JIT=off`.
 
 **When this module is elaborated**:
 
 * equal texts are compiled once, across modules: `again` has the kernels of `scaleAdd`, and adds no entry;
-* the messages: an unlisted parameter, a number computed at run time, a declaration that launches nothing, a recursive one, an
+* both builds are there, or those of `(target …)`;
+* a called declaration is a warning when it is compiled at another scalar only, when one of its values is `_`, and through a
+  declaration without the attribute; none when it is compiled, also when that call is all that the caller launches;
+* the body of another module that does not expose it is refused, with what to do;
+* the messages: an unlisted parameter, a number computed at run time, a declaration that launches nothing, a recursive one, a `partial` one, an
   unknown parameter, a wrong number of values, a called declaration whose launches are not compiled;
 * `(d := _)` leaves the launches that depend on `d` to the JIT and compiles the others;
 * the linter `linter.numlean.jitSites`: a warning at a definition that launches, also through a helper that is looked
@@ -91,6 +99,7 @@ def loops (conv : Float → R) (bits : {n : Nat} → R^[n] → Array UInt64) : L
   let n := size
   let x : R^[n] := vec conv n 1
   let y : R^[n] := vec conv n 2
+  let ones : R^[n] := Tensor.ofFn fun _ => conv 1
   let a := conv 0.75
   let (I, J, K) := (270, 271, 4)
   let A : R^[I * K] := vec conv _ 3
@@ -109,6 +118,11 @@ def loops (conv : Float → R) (bits : {n : Nat} → R^[n] → Array UInt64) : L
     ("fluxes", bits (flat f), bits (flat fRef)),
     ("mulLayout 1", bits (mulLayout a x row y row (FinHTupleMap.Lemmas.injective_contiguous1D _ _)),
       bits (Tensor.ofFn fun i => y[i] * x[i] : R^[n])),
+    ("xpbyVec", bits (xpbyVec a x y), bits (Tensor.ofFn fun i => ROps.fma a y[i] x[i] : R^[n])),
+    ("sumVec", bits (sumVec ones), #[(conv (Float.ofNat n))].flatMap fun v => bits (Tensor.ofFn fun _ => v : R^[1])),
+    ("hiddenRun", bits (hiddenRun 3 a x), bits (Tensor.ofFn fun i => conv 3 * x[i] - conv 2 * a : R^[n])),
+    ("hiddenOfFn", bits (hiddenOfFn a x), bits (Tensor.ofFn fun i => x[i] * x[i] * a - conv 5 : R^[n])),
+    ("hiddenPrivate", bits (hiddenPrivate a x), bits (Tensor.ofFn fun i => x[i] / conv 4 + a : R^[n])),
     ("scaleAddTwice", bits (scaleAddTwice 7 a x), bits (s3 (s2 (s2 x)))),
     ("scaleAdd 5", bits (scaleAddLaunch 5 a x), bits (Tensor.ofFn fun i => conv 5 * x[i] + a : R^[n]))]
 
@@ -135,7 +149,7 @@ def caseAll (jit : Bool) : IO Unit := do
 /-- What a child process runs. -/
 def child (c : String) : IO Unit := do
   match c with
-  | "off" => caseAll false
+  | "off" | "narrow" => caseAll false
   | "jit" => caseAll true
   | "other" => IO.println s!"ran {hash (bits64 (balls (fun v : Float => v) 4 0))}"
   | _ => throw <| IO.userError s!"jit precompile: no case {c}"
@@ -143,21 +157,24 @@ def child (c : String) : IO Unit := do
 /-- The case `c` in a child process. -/
 def runChild (c : String) (dir : System.FilePath) (env : Array (String × Option String)) : IO IO.Process.Output := do
   IO.Process.output { cmd := (← IO.appPath).toString, env := #[("NUMLEAN_TEST_JITPRE_CHILD", some c),
-    ("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_ALLOW_SEMANTICS", none), ("NUMLEAN_JIT_TARGET", none)] ++ env }
+    ("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_ALLOW_SEMANTICS", none)] ++ env }
 
 /-- **The group.** -/
 def run : IO Unit := do
   let base ← IO.FS.createTempDir
   try
-    let off := #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_CC", some "/nonexistent/cc"), ("PATH", some "")]
-    let a ← runChild "off" (base / "off") off
+    let off (target : Option String) := #[("NUMLEAN_JIT_TARGET", target), ("NUMLEAN_JIT", some "off"), ("NUMLEAN_CC", some "/nonexistent/cc"), ("PATH", some "")]
+    let a ← runChild "off" (base / "off") (off none)
     unless a.exitCode == 0 do throw <| IO.userError s!"jit precompile: without a compiler, exit {a.exitCode}:\n{a.stderr}"
-    let b ← runChild "jit" (base / "jit") #[("NUMLEAN_JIT", none)]
+    let a' ← runChild "narrow" (base / "narrow") (off "default")
+    unless a'.exitCode == 0 do throw <| IO.userError s!"jit precompile: the default target, exit {a'.exitCode}:\n{a'.stderr}"
+    unless a.stdout == a'.stdout do throw <| IO.userError s!"jit precompile: the targets differ:\n{a.stdout}\n{a'.stdout}"
+    let b ← runChild "jit" (base / "jit") #[("NUMLEAN_JIT_TARGET", none), ("NUMLEAN_JIT", none)]
     unless b.exitCode == 0 do throw <| IO.userError s!"jit precompile: with the JIT, exit {b.exitCode}:\n{b.stderr}"
     unless a.stdout == b.stdout do throw <| IO.userError s!"jit precompile: the results differ:\n{a.stdout}\n{b.stdout}"
     IO.print a.stdout
-    IO.println "jit precompile: every declaration runs without a compiler, with the bits of the loops and of the JIT"
-    let o ← runChild "other" (base / "other") off
+    IO.println "jit precompile: every declaration runs without a compiler, at both targets, with the bits of the loops and of the JIT"
+    let o ← runChild "other" (base / "other") (off none)
     if o.exitCode == 0 || (o.stderr.splitOn "semanticsSmall").length < 2 then
       throw <| IO.userError s!"jit precompile: a member that is not listed, exit {o.exitCode}:\n{o.stdout}{o.stderr}"
     IO.println "jit precompile: a member that is not listed stops without a compiler"
@@ -173,6 +190,10 @@ meta def entries (env : Lean.Environment) (n : Lean.Name) : Nat :=
   let base := env.mainModule ++ `NumLean.Tests.KernelLang.Host.JitPrecompile ++ n
   ((List.range 20).filter fun i => env.contains (base ++ Lean.Name.mkSimple s!"jitEntry_{i + 1}" ++ `registered)).length
 
+/-- The launch of `scaleAdd c false`, read by the attribute of the declaration that calls it. -/
+@[jit_unfold]
+def launchAdd (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchOn (scaleAdd c false) rfl rfl s x
+
 /-- The kernels of `scaleAdd 5 false`, `scaleAdd 6 false`, which another module compiled. -/
 @[jit_precompile Float32, Float64 (c := 5, 6)]
 def again (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchOn (scaleAdd c false) rfl rfl s x
@@ -187,6 +208,29 @@ run_meta do
   let env ← Lean.getEnv
   unless entries env `again == 0 do throwError "an equal text was compiled again"
   unless entries env `partly == 1 do throwError "(c := _): {entries env `partly} kernels, expected 1"
+
+/-- The target `avx2,fma` only. -/
+@[jit_precompile Float64 (target "avx2,fma")]
+def wideOnly (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 15 s x
+
+/-- The default target only. -/
+@[jit_precompile Float64 (target "default")]
+def defaultOnly (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 16 s x
+
+#guard_msgs in
+run_meta do
+  let env ← Lean.getEnv
+  let has (n t : Lean.Name) : Bool :=
+    env.contains (env.mainModule ++ `NumLean.Tests.KernelLang.Host.JitPrecompile ++ n ++ `jitEntry_1 ++ t ++ `registered)
+  for (n, narrow, wide) in [(`partly, true, true), (`wideOnly, false, true), (`defaultOnly, true, false)] do
+    unless has n .anonymous == narrow && has n `avx2_fma == wide do throwError "{n}: the builds are not those named"
+
+/--
+error: no launch looks for the target `avx2`; the targets are `avx512f`, `avx2,fma`, `default`
+-/
+#guard_msgs in
+@[jit_precompile Float64 (target "avx2")]
+def wrongTarget (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 16 s x
 
 /--
 error: `noValue` launches the kernel
@@ -210,6 +254,16 @@ def steps (k : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] :=
   | 0 => x
   | k + 1 => steps k s (launchOn (scaleAdd 12 false) rfl rfl s x)
 
+/-- error: `stepsPartial` is `partial` (or `opaque`), and its launches are not collected: make one step a definition of its own, and give it the attribute -/
+#guard_msgs in
+@[jit_precompile Float64]
+partial def stepsPartial (k : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] :=
+  if k = 0 then x else stepsPartial (k - 1) s (launchAdd 12 s x)
+
+/-- error: `hiddenPlain` has no definition to read its launches from: `Tests.Kernel.Host.JitPrecompile.Unexposed` does not expose the body. Add `@[expose]` there, or give it the attribute in that module -/
+#guard_msgs in
+attribute [jit_precompile Float64] hiddenPlain
+
 /-- error: `unknown` has no parameter `q` -/
 #guard_msgs in
 @[jit_precompile Float64 (q := 1)]
@@ -228,11 +282,92 @@ def axpyRank {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n]) (xmap
   Ops.update .axpy a xs xmap ys ymap h
 
 /--
-warning: `caller` calls `scaleAddLaunch`, which launches kernels that are not compiled with a module: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+error: `setVec` launches the kernel
+  (updN Update.Op.set
+      (Layout.grid2 (FinHTupleMap.contiguous1D 0 ⋯) (FinHTupleMap.contiguous1D 0 ⋯)).dims.length).toKernel
+which depends on [n] through the number
+  (Layout.grid2 (FinHTupleMap.contiguous1D 0 ⋯) (FinHTupleMap.contiguous1D 0 ⋯)).dims.length
+list the values of this number, (_ := …), or those of the parameters, (n := …), or `_` as the value to leave the launch to the JIT at run time
 -/
 #guard_msgs in
 @[jit_precompile Float64]
-def caller (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchOn (scaleAdd 13 false) rfl rfl s (scaleAddLaunch 5 s x)
+def setVec {n : Nat} (a : R) (x y : R^[n]) : R^[n] :=
+  let row : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  Ops.update .set a x row y row (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
+
+/-- error: `bareNumber` launches the kernel -/
+#guard_msgs (substring := true) in
+-- a parameter is listed by its name, and `(_ := …)` does not stand for it
+@[jit_precompile Float64 (_ := 1)]
+def bareNumber (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd c s x
+
+/-! ### Calls of other declarations that launch -/
+
+/--
+warning: `caller` calls `scaleAddLaunch`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile Float64]
+def caller (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 13 s (scaleAddLaunch 5 s x)
+
+/-- Compiled at `Float32` only. -/
+@[jit_precompile Float32 (c := 5)]
+def only32 (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd c s x
+
+/--
+warning: `callerOf32` calls `only32`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile Float32, Float64]
+def callerOf32 (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd 13 s (only32 5 s x)
+
+/-- Nothing compiled. -/
+@[jit_precompile Float64 (c := _)]
+def leftToJit (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchAdd c s x
+
+/--
+warning: `callerOfLeft` calls `leftToJit`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile Float64]
+def callerOfLeft (s : R) {n : Nat} (x : R^[n]) : R^[n] := leftToJit 9 s x
+
+/-- A declaration without the attribute, all of whose launches are those of `only32`. -/
+def between (s : R) {n : Nat} (x : R^[n]) : R^[n] := only32 5 s x
+
+-- the calls are compiled, and are all that is launched: neither an error nor a warning
+#guard_msgs in
+@[jit_precompile Float32]
+def onlyCalls (s : R) {n : Nat} (x : R^[n]) : R^[n] := between s (only32 5 s x)
+
+/--
+warning: `throughBetween` calls `between`, which launches kernels that are not compiled with a module at `Float64`: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile Float64]
+def throughBetween (s : R) {n : Nat} (x : R^[n]) : R^[n] := between s x
+
+-- a value that is not listed is not seen (the documentation of the attribute)
+#guard_msgs in
+@[jit_precompile Float32]
+def atAnotherValue (s : R) {n : Nat} (x : R^[n]) : R^[n] := only32 9 s x
+
+-- at concrete scalars the call names the scalar
+#guard_msgs in
+@[jit_precompile]
+def concrete32 (x : Float32^[7]) : Float32^[7] := only32 5 1.0 x
+
+/--
+warning: `concrete64` calls `only32`, which launches kernels that are not compiled with a module: give it `@[jit_precompile …]`, or `@[jit_unfold]` to compile its kernels here
+-/
+#guard_msgs in
+@[jit_precompile]
+def concrete64 (x : Float^[7]) : Float^[7] := only32 5 1.0 x
+
+#guard_msgs in
+@[jit_precompile Float64]
+def callsConcrete (s : R) {n : Nat} (x : R^[n]) (y : Float32^[7]) : R^[n] :=
+  if (concrete32 y).sum < 0 then x else launchAdd 13 s x
 
 /-! ### The linter -/
 

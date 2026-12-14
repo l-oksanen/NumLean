@@ -58,6 +58,8 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
+-- an instance of a class: the attribute does not see its launches behind the methods
+set_option linter.numlean.jitSites false in
 /-- **The specification of the tensor algebra of the host**: every method an operation of `Kernel/Ops/`, a launch
 through `KernelOps`. The updates and `tensorGer` are those of `tensorRingOpsByLanes` (`Ops.axpy`, `axpySelf`,
 `scal`, `mul`, `gerByEntry`); `tensorSum`, `tensorDot`, `tensorGemv` and `tensorGemvNew` are the reductions in

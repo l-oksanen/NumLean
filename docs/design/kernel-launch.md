@@ -291,6 +291,7 @@ tuples, `List Nat`).
   registered serves the launches.
 * **Targets.** A launch looks for the text of every target that the CPU runs, the widest first (`Host.Jit.targets`:
   `avx512f`, `avx2,fma`, the default one), then asks the JIT. `kernel_precompile` refuses a target outside that list.
+  `@[jit_precompile]` builds for `avx2,fma` and the default one unless it names the targets: see *Two builds* in decision 4.
 
 ### 4. The attribute
 
@@ -299,6 +300,7 @@ tuples, `List Nat`).
 @[jit_precompile Float64 ((d, p) := (2, 1), (3, 2))]              -- tuples: these combinations
 @[jit_precompile Float64 (_ := 0, 1, 2, 3)]                       -- a number computed at run time
 @[jit_precompile Float64 (B := _)]                                -- accepted: compiled at run time
+@[jit_precompile Float64 (target "default")]                      -- these builds only
 attribute [jit_precompile Float32, Float64 (op := .axpy) (r := 1, 2) (rowMajor := false)] updN   -- a family
 @[jit_unfold]                                                     -- a helper: looked through
 ```
@@ -310,15 +312,22 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
   `@[jit_unfold]` are unfolded down to `KernelOps.launch*`. A method of a class (`KernelElem.run`) is unfolded at its
   instance. The arguments of a launch are read as well, since an input may be the result of another launch.
 * **The linter is a requirement, not an extra.** The collector cannot tell an untagged helper that launches from any
-  other function, so it warns when a declaration calls one. `JitUnfold.launches` is the record: the definitions
-  that reach a field of `KernelOps`, computed when a module is written. The attribute warns at a called declaration that launches and is
-  neither tagged nor precompiled at the scalar. `linter.numlean.jitSites` warns at the definition that launches itself.
+  other function, so it warns when a declaration calls one. `JitUnfold.coverage` is the record: the definitions
+  that reach a field of `KernelOps`, each with the scalars at which all its launches are compiled, computed when a module is
+  written. The attribute warns at a called declaration that launches and is neither tagged nor covered at the scalar: one
+  precompiled at another scalar, one with a value `_`, and one without the attribute that calls such a declaration. **Values are
+  not compared**: a call at a value that the attribute of the called declaration does not list goes unseen.
+  `linter.numlean.jitSites` warns at the definition that launches itself.
+* **Two builds.** TWOBUILDS
+* **Bodies that a module does not expose** are read: the attribute runs in the module of the declaration. `attribute
+  [jit_precompile …] f` on an unexposed `f` of another module is refused, with the advice to expose it or to put the attribute there.
 * **Not seen**: a launch behind the method of a class that is not tagged (`x + y` through `TensorRingOps`, `Tensor.map`
   through `TensorKernelOps`), since which instance runs is not known in generic code. The maps become launches with `thin-map`.
 * **A number computed at run time needs its own form.** The kernel of `updLaunch` depends on
   `(Layout.grid2 xmap ymap).dims.length`, which is no parameter, so listing parameters is not enough. `(_ := …)`
   gives its values. It is accepted only when a kernel depends on one such number; otherwise the attribute goes on the
-  family.
+  family. The number may be written with the parameters (the rank of `contiguous1D 0 …` on `n` entries is written with
+  `n`); a parameter itself is listed by its name.
 * **`@[csimp]` and `@[implemented_by]` are not followed.** The compiled code that they put in place of a definition
   launches an equal kernel, whose text is the same, so the table finds it. A replacement that launches a *different*
   kernel with the same result is missed; the linter and a run with `NUMLEAN_JIT=off` show it. That run must be a
@@ -330,7 +339,7 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
   * "… which depends on the run-time number …: list the values to compile, (_ := …), or give the attribute to the
     family of the kernel";
   * "`updN` is a family of kernels with the open parameters [rowMajor]: list the values to compile, (rowMajor := …)";
-  * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are looked through (`@[jit_unfold]`)…";
+  * "`f` launches no kernel: no call of a field of `KernelOps` is reached through the constants that are looked through (`@[jit_unfold]`), and no declaration that launches is called";
   * "`f` is recursive, and its launches are not collected: make one step a definition of its own, and give it the
     attribute";
   * "`valueLaunch` has no parameter `e`"; "the host scalars are `Float32` and `Float64`, not `Float16`".

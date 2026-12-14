@@ -20,7 +20,8 @@ attribute that compile them with a module (`Host/Jit/Precompile.lean`):
 2. `collect`: its definition is read through the constants that are looked through (`@[jit_unfold]`, the functions local to
    the declaration, the call sites of `compile_ofFn`) down to the fields of `KernelOps`. The arguments of a launch are read
    too, since an input may be the result of another launch, and so is every branch of an `if` or a `match` that the listed
-   values do not decide. A call of another declaration that launches (`JitUnfold.launches`) is reported;
+   values do not decide. A call of another declaration that launches (`JitUnfold.coverage`) is reported, with whether its kernels
+   are compiled at the scalar of the call;
 3. `closeKernel`: the kernel of a launch must be closed now. What it depends on otherwise is named in the message, or is the one
    number computed at run time whose values are listed (`holes`).
 
@@ -47,8 +48,9 @@ structure Launch where
 structure Found where
   /-- The launches. -/
   launches : Array Launch := #[]
-  /-- The declarations that launch, and are neither looked through nor precompiled at the scalar. -/
-  missed : Array Name := #[]
+  /-- The calls of other declarations that launch and are not looked through: the declaration, and whether the kernels that it
+  launches are compiled at the scalar of the call. -/
+  calls : Array (Name × Bool) := #[]
   /-- The terms that were read. -/
   seen : ExprSet := {}
 
@@ -110,15 +112,15 @@ partial def collect (root : Name) (pos : Nat × Nat) (e : Lean.Expr) : CollectM 
           unless e' == e || e'.getAppFn.isProj do return ← collect root pos e'
         if info.fromClass then
           -- a method that is not looked through, of an instance that launches
-          if let .const i _ := args[info.numParams].getAppFn then miss root i
+          if let .const i _ := args[info.numParams].getAppFn then call root i args[info.numParams].getAppArgs
     if JitUnfold.isUnfolded env n || (root != n && root.isPrefixOf n) then
-      if ← pure (JitUnfold.isUnfolded env n) <||> pure (JitUnfold.launches env n) then
+      if ← pure (JitUnfold.isUnfolded env n) <||> pure (JitUnfold.coverage env n).isSome then
         unless env.isProjectionFn n do
           JitUnfold.checkReadable n
           let some v := ((env.find? n).bind (·.value?)) | throwError "`{.ofConstName n}` has no definition"
           let ci ← getConstInfo n
           return ← collect root pos ((v.instantiateLevelParams ci.levelParams us).beta args)
-    else miss root n
+    else call root n args
     for a in args do visit a
   | _ => return
 where
@@ -127,10 +129,12 @@ where
     unless a.isApp || a.isLambda || a.isLet || a.isConst || a.isMData || a.isProj do return
     let ty ← inferType a
     unless ty.isSort || (← isProp ty) || (← isClass? ty).isSome do collect root pos a
-  /-- Report the constant `n` when it launches kernels that no module compiled. -/
-  miss (root n : Name) : CollectM Unit := do
-    if n != root && JitUnfold.launches (← getEnv) n then
-      modify fun s => if s.missed.contains n then s else { s with missed := s.missed.push n }
+  /-- Report the call of the constant `n` with the arguments `args` when it launches. -/
+  call (root n : Name) (args : Array Lean.Expr) : CollectM Unit := do
+    if n == root then return
+    if let some c := JitUnfold.coverage (← getEnv) n then
+      let x := (n, c.covers args)
+      modify fun s => if s.calls.contains x then s else { s with calls := s.calls.push x }
 
 /-! ### The declaration at given values -/
 
@@ -214,7 +218,7 @@ def listHint (xs : Array Lean.Expr) : MetaM MessageData := do
   return MessageData.joinSep (← xs.toList.mapM fun x => do return m!"({← x.fvarId!.getUserName} := …)") m!" "
 
 /-- **The closed kernels of the launch of `k`** in the declaration `n`, whose parameters without a value are `params`: the kernel
-itself, or one per value of `holes` when it depends on a number computed at run time; none when it depends on a parameter
+itself, or one per value of `holes` when it depends on one number computed at run time, also one computed from the parameters; none when it depends on a parameter
 of `skip` (listed as `(B := _)`). Fails with what it depends on otherwise. -/
 def closeKernel (n : Name) (params : Array Lean.Expr) (skip : List Name) (holes : List Nat) (k : Lean.Expr) :
     MetaM (Array Lean.Expr) := do
@@ -234,11 +238,18 @@ def closeKernel (n : Name) (params : Array Lean.Expr) (skip : List Name) (holes 
   let (named, rest) := nats.partition isListed
   let (namedVars, vars) := vars.partition isListed
   let toList := listable.filter fun p => (named ++ namedVars).any (·.containsFVar p.fvarId!)
-  unless toList.isEmpty do
+  -- a parameter itself has its values listed by name; a number computed from the parameters may have them listed as `(_ := …)`
+  let computed := named.filter (!·.isFVar)
+  let byHole := !holes.isEmpty && nats.size == 1 && computed.size == 1 && namedVars.isEmpty && vars.isEmpty
+  unless toList.isEmpty || byHole do
+    if computed.size == 1 && nats.size == 1 && namedVars.isEmpty then
+      throwError "{what}which depends on {toList.toList} through the number{indentExpr computed[0]!}\nlist the values of this number, \
+        (_ := …), or those of the parameters, {← listHint toList}, or `_` as the value to leave the launch to the JIT at run time"
     throwError "{what}which depends on {toList.toList}: list the values to compile, {← listHint toList}, or `_` as the value to \
       leave the launch to the JIT at run time"
   unless vars.isEmpty do
     throwError "{what}which depends on {vars.toList}, known at run time only: give the attribute to the family of the kernel"
+  let rest := if byHole then computed else rest
   let some num := rest[0]? | throwError "{what}which is not closed"
   if holes.isEmpty then
     throwError "{what}which depends on the run-time number{indentExpr num}\nlist the values to compile, (_ := …), or give \
@@ -252,10 +263,10 @@ def closeKernel (n : Name) (params : Array Lean.Expr) (skip : List Name) (holes 
     return k'
 
 /-- **The closed kernels of the declaration `n`** at the scalar `R` with the values `vals` (see the module documentation), each with
-its scalar (`none` for a family of kernels, which has none), and the declarations that it calls whose launches no module
-compiled: the kernels it launches, or the kernel itself when `n` is a family of kernels. -/
+its scalar (`none` for a family of kernels, which has none), and the calls of other declarations that launch (`Found.calls`):
+the kernels it launches, or the kernel itself when `n` is a family of kernels. -/
 def kernelsOf (n : Name) (R : Option Lean.Expr) (vals : List (Name × Lean.Expr)) (skip : List Name) (holes : List Nat) :
-    MetaM (Array (Option Lean.Expr × Lean.Expr) × Array Name) :=
+    MetaM (Array (Option Lean.Expr × Lean.Expr) × Array (Name × Bool)) :=
   withApplied n R vals fun params e => do
     if let some k ← asKernel? e then
       unless params.isEmpty do
@@ -269,6 +280,6 @@ def kernelsOf (n : Name) (R : Option Lean.Expr) (vals : List (Name × Lean.Expr)
     for l in found.launches do
       for k in ← closeKernel n params skip holes l.kernel do
         out := out.push (some l.scalar, k)
-    return (out, found.missed)
+    return (out, found.calls)
 
 end NumLean.KernelLang.Host.Jit

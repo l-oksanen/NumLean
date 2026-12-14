@@ -70,7 +70,9 @@ Where generic code meets it:
 of `Kernel/Ops/`. The declaration is not changed. Values of parameters on which a kernel depends are listed, `(d := 2, 3)`. See
 `kernel-launch.md`, decision 4. A natural number that `compile_ofFn` makes a parameter of the launch needs no list: one kernel
 serves every value (`foldD` in `Tests/Kernel/Host/JitGeneric.lean`).
-The linter `linter.numlean.jitSites` warns at a definition that launches kernels and has neither this attribute nor
+Each kernel is compiled twice, for `avx2,fma` and for the default target, and a launch takes the widest that the CPU runs;
+`(target "default")` gives one build (`kernel-launch.md`, *Two builds*).
+The linter `linter.numlean.jitSites` (`Kernel/Run/JitUnfold.lean`) warns at a definition that launches kernels and has neither this attribute nor
 `@[jit_unfold]`: on inside NumLean (`weak.` option of the library in `lakefile.lean`), off for users.
 
 ## Without the JIT

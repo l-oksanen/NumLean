@@ -45,6 +45,8 @@ def mapB {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (_hs : Hos
     (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hx : xmap.Injective) : Tensor K (Fin n) :=
   Buffer.tensorMap f xs xmap hx
 
+-- the kernel is that of the tree of the map, known at run time only
+set_option linter.numlean.jitSites false in
 /-- The map by the kernel of the tree, launched by the host at the host scalar `hs` (the JIT). Neither inlined nor
 specialized: a caller of `mapBImpl` keeps the loop of `f` specialized and calls this function for the rest (one
 copy of the launch, not one per call site). -/
@@ -101,6 +103,8 @@ def zipB {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (_hs : Hos
     (ymap : Layout shape h(m)) : Tensor K (Fin n) :=
   Buffer.tensorZip f xs xmap hx ys ymap
 
+-- the kernel is that of the tree of the map, known at run time only
+set_option linter.numlean.jitSites false in
 /-- The zip by the kernel of the tree, launched by the host at the host scalar `hs` (the JIT); see `mapJit`. -/
 @[noinline, nospecialize] def zipJit {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] (hs : HostScalar K (Buffer K)) {nparam : Nat} (k : MapExpr K 2 nparam)
     (params : Fin nparam → K) {r : Rank} {m n : Nat} {shape : Shape r} (xs : Tensor K (Fin n))

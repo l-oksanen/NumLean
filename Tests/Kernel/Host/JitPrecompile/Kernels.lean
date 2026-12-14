@@ -18,7 +18,8 @@ The shapes of the kernels of downstream projects, each launched by a declaration
 * `cellSums` (`cellRegion2`): a kernel of small arrays, its result read as a flat tensor, in an `if`;
 * `ballUnion` (the same name): the dimension static, the parameters and the buffers cast along the proofs of the signature;
 * `fluxes` (the face launches of Lanyon's `Euler`): a `Tensor.ofFnK` of small tensors;
-* `mulLayout`: an operation of NumLean whose kernel has a number computed at run time, the rank;
+* `mulLayout`: an operation of NumLean whose kernel has a number computed at run time, the rank; `xpbyVec` and `sumVec`: the same
+  with the number written with a parameter of the declaration;
 * `scaleAdd`: a family of kernels with the attribute on the family; `scaleAddTwice` two launches of it, one the operand of
   the other, through a helper with `@[jit_unfold]`.
 
@@ -184,6 +185,18 @@ def fluxes {n : Nat} (a : R) (x : R^[n, 3]) : (R^⟦3⟧)^[n] :=
 def mulLayout {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (h : ymap.Injective) : R^[m] :=
   Ops.update .mul a xs xmap ys ymap h
+
+/-- `y := a y + x` on tensors of one axis: the rank that the launch computes is written with the parameter `n`. -/
+@[jit_precompile Float32, Float64 (_ := 1)]
+def xpbyVec {n : Nat} (a : R) (x y : R^[n]) : R^[n] :=
+  let row : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  Ops.update .xpby a x row y row (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
+
+/-- The sum by chunks, whose kernel depends on the rank too. -/
+@[jit_precompile Float32, Float64 (_ := 1)]
+def sumVec {n : Nat} (x : R^[n]) : R^[1] :=
+  let row : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  Ops.sumByChunks x row
 
 /-! ### A family of kernels, a helper, launches in launches -/
 

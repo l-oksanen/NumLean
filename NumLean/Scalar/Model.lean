@@ -54,8 +54,8 @@ it reaches compiled code: the instances at `Buffer Float32` and `Buffer Float64`
 run the kernel of the tree by the JIT (`Kernel/Host/Jit/Map.lean`). **The certificate of a host scalar is in the model
 too** (`HasHostScalar R Rs`, a parent, `Storage/HostScalar.lean`): from it the host's `KernelOps` of generic code
 (`Kernel/Host/Jit/KernelOps.lean`) runs every kernel launch (`Tensor.ofFnK`, `ElemKernel.run`) by compiled code.
-`Tensor.ofFnK` and `Tensor.map` written in a declaration generic in the scalar are also compiled with the package
-at the scalars of `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Annotation.lean`). The instances:
+The kernel launches of a declaration generic in the scalar (not its `Tensor.map`) are also compiled with the package
+at the scalars of `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Precompile.lean`). The instances:
 `Array K` (`Interface/Host/TensorKernel.lean`, at `ℝ`), `Buffer Float32`, `Buffer Float64`. **The complex
 kernels are not in the complex model** (`ComplexTensorKernelOps`): code that wants them takes
 `[ComplexTensorKernelOps Ks K]` as an instance argument of its own (`docs/design/host-jit.md` says what the JIT does
