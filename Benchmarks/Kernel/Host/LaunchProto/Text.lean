@@ -260,14 +260,33 @@ def entryPiece (k : Kernel) (p : Prec) (b : String) (w : IntW := .i64) : String 
 /-- The number of bytes of the context of a launch. -/
 def ctxBytes (k : Kernel) : Nat := 8 * (k.launchSig.args.length + 3)
 
-/-- The text with the placeholders bound to the arguments of a C function. -/
-def bindHoles (s : String) : String := ((s.replace "#1" "hk_a1").replace "#2" "hk_a2").replace "#3" "hk_a3"
+/-- The bytes of `s` from `i` on, appended to `out`, with `#1`, `#2`, `#3` replaced by the arguments of a C function and
+`@` (no other use in a text) by `sym`. -/
+def bindFrom (s sym : ByteArray) (i : Nat) (out : ByteArray) : ByteArray :=
+  if h : i < s.size then
+    let c := s[i]
+    let d := if h' : i + 1 < s.size then s[i + 1] else 0
+    if c == 35 && 49 ≤ d && d ≤ 51 then
+      bindFrom s sym (i + 2) (((((out.push 104).push 107).push 95).push 97).push d)
+    else if c == 64 then bindFrom s sym (i + 1) (out ++ sym)
+    else bindFrom s sym (i + 1) (out.push c)
+  else out
+termination_by s.size - i
+
+/-- The text with the placeholders bound to the arguments of a C function, and `symHole` to the name `sym`, in one
+pass: `String.replace` takes about 100 ns a byte and was most of the time of a first launch. -/
+def bindHoles (s : String) (sym : String := "") : String :=
+  let out := bindFrom s.toUTF8 sym.toUTF8 0 (ByteArray.emptyWithCapacity (s.utf8ByteSize + s.utf8ByteSize / 8))
+  (String.fromUTF8? out).getD ""
+
+/-- A piece of an entry for the function `sym` of the body; the arguments stay `#1`, `#2`, `#3`. -/
+def bindSym (s sym : String) : String := sym.intercalate (s.splitToList (· == '@'))
 
 /-- The C name of the function of the body in the stand-alone text: from the hash of the body and the target. -/
 def bodyName (body t : String) : String := "numlean_pb_" ++ Jit.hashText (body ++ Jit.targetChars t)
 
-/-- The place of the name of the function of the body in a piece of an entry that is made once for two names. -/
-def symHole : String := "@BODY@"
+/-- The place (one character) of the name of the function of the body in a piece of an entry that is made once for two names. -/
+def symHole : String := "@"
 
 /-- The stand-alone text from its pieces (`entry` with `symHole` for the name of the function of the body). -/
 def textOf (body entry t : String) : String :=
@@ -279,7 +298,7 @@ def textOf (body entry t : String) : String :=
   s!"static uint8_t {b}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {bindHoles body};\n}\n" ++
   (if t.isEmpty then "" else "#pragma clang attribute pop\n") ++
   "__attribute__((visibility(\"default\"))) size_t numlean_jit_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
-  s!"  (void)hk_a3; return {bindHoles (entry.replace symHole b)};\n}\n"
+  s!"  (void)hk_a3; return {bindHoles entry b};\n}\n"
 
 /-- **The stand-alone text** of the kernel `k` at the precision `p`, its body compiled for the target `t`: the prelude
 of the JIT, the function of the body, and the entry under the name that the JIT loads. -/
@@ -291,6 +310,6 @@ piece of the body, its piece of the entry for the body `sym`, and the reasons wh
 @[noinline] def pieces (k : Kernel) (p : Prec) (t sym : String) : List String :=
   let body := bodyPiece k p
   let entry := entryPiece k p symHole
-  [textOf body entry t, body, entry.replace symHole sym, "; ".intercalate (issues k)]
+  [textOf body entry t, body, bindSym entry sym, "; ".intercalate (issues k)]
 
 end NumLean.Benchmarks.Host.LaunchProto.Entry

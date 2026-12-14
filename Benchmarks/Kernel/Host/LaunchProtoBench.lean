@@ -55,6 +55,14 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
   letI := protoOps Float
   bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
 
+/-- `bzEntry` with the proof that a per-element kernel stores to all of its output: no zeros are written first. -/
+@[noinline] def bzEntryCovered {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+  letI := protoOps Float
+  (bz.ofFnK_1.toKernel.runNewCovered (bzParams nx ny ax ay) (bzIns Ex Ey Bz) [nx, ny] _
+    (ElemKernel.Lemmas.independent_toKernel bz.ofFnK_1 _ _ _ _)
+    (ElemKernel.Lemmas.covers_toKernel bz.ofFnK_1 _ _ _)).reindex (J := Fin nx × Fin ny) (by
+      simp [axesSize, Ty.outWidth])
+
 /-! ### `upd` -/
 
 @[noinline] def updOperands {n : Nat} (a : Float) (o s : Int) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
@@ -161,6 +169,7 @@ def bzRows (reps nx ny : Nat) : IO Unit := do
   go "typed generic" bzTyped
   go "jit" bzJit
   go "entry" bzEntry
+  go "entry, covered" bzEntryCovered
   if nx * ny ≤ 1000 then
     let params := bzParams nx ny 0.1 0.2
     let ins := bzIns ex ey bz0
@@ -230,9 +239,9 @@ and the verdict of its test. -/
 
 /-- The rows of a kernel: the same launch by the body with 64-bit and with 32-bit integers, at a target of the C
 compiler, in turn (the best of two rounds of `reps`). -/
-unsafe def widthRow {β : Type} (reps n : Nat) (nm : String) (k : Kernel) (ins : β) (inp : USize) (out : ByteArray) : IO Unit := do
+unsafe def widthRow {β : Type} (p : KernelLang.Prec) (reps n : Nat) (nm : String) (k : Kernel) (ins : β) (inp : USize) (out : ByteArray) : IO Unit := do
   for t in ["", "avx2,fma"] do
-    let get (w : IntW) : IO USize := Host.Jit.resolve nm .f64 t (Entry.text k .f64 t w)
+    let get (w : IntW) : IO USize := Host.Jit.resolve nm p t (Entry.text k p t w)
     let e64 ← get .i64
     let e32 ← get .i32
     if e64 == 0 || e32 == 0 then throw <| IO.userError s!"{nm}: no entry"
@@ -249,17 +258,45 @@ unsafe def widthRow {β : Type} (reps n : Nat) (nm : String) (k : Kernel) (ins :
 /-- All rows of `width`. `spread`: the indices are a permutation that jumps through the memory, else neighbours
 swapped in pairs. -/
 unsafe def widthRows (reps n : Nat) (spread : Bool) : IO Unit := do
-  let x : Float^[n] := Host.mk id n 1
-  let y : Float^[n] := Host.mk id n 2
   let idx : Int32^[n] := Tensor.ofFn fun i => Int32.ofNat (if spread then i.val * 7919 % n else if i.val ^^^ 1 < n then i.val ^^^ 1 else i.val)
   let at_ := if spread then "spread" else "near"
-  let ub (z : Float^[n]) : ByteArray := unsafeCast z
-  let X : AnyBuf Float .real := AnyBuf.ofTensor x
-  let Y : AnyBuf Float .real := AnyBuf.ofTensor y
-  for (b, I) in [("", AnyBuf.ofInt32Ranged (R := Float) idx), (", any index", AnyBuf.ofInt32 (R := Float) idx)] do
-    widthRow reps n s!"gather {at_}{b}" gatherIdx.toKernel (X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
-    widthRow reps n s!"scatter {at_}{b}" scatterIdx.toKernel (Y, X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
-    widthRow reps n s!"scatter-add {at_}{b}" scatterAddIdx.toKernel (Y, X, I, ()) 0xFFFFFFFFFFFFFFFF (ub y)
+  let none_ : USize := 0xFFFFFFFFFFFFFFFF
+  do
+    let y : Float^[n] := Host.mk id n 2
+    let X : AnyBuf Float .real := AnyBuf.ofTensor (Host.mk id n 1 : Float^[n])
+    let Y : AnyBuf Float .real := AnyBuf.ofTensor y
+    for (b, I) in [("", AnyBuf.ofInt32Ranged (R := Float) idx), (", any index", AnyBuf.ofInt32 (R := Float) idx)] do
+      widthRow .f64 reps n s!"f64 gather {at_}{b}" gatherIdx.toKernel (X, I, ()) none_ (unsafeCast y)
+      widthRow .f64 reps n s!"f64 scatter {at_}{b}" scatterIdx.toKernel (Y, X, I, ()) none_ (unsafeCast y)
+      widthRow .f64 reps n s!"f64 scatter-add {at_}{b}" scatterAddIdx.toKernel (Y, X, I, ()) none_ (unsafeCast y)
+  let y : Float32^[n] := Host.mk Float.toFloat32 n 2
+  let X : AnyBuf Float32 .real := AnyBuf.ofTensor (Host.mk Float.toFloat32 n 1 : Float32^[n])
+  let Y : AnyBuf Float32 .real := AnyBuf.ofTensor y
+  for (b, I) in [("", AnyBuf.ofInt32Ranged (R := Float32) idx), (", any index", AnyBuf.ofInt32 (R := Float32) idx)] do
+    widthRow .f32 reps n s!"f32 gather {at_}{b}" gatherIdx.toKernel (X, I, ()) none_ (unsafeCast y)
+    widthRow .f32 reps n s!"f32 scatter {at_}{b}" scatterIdx.toKernel (Y, X, I, ()) none_ (unsafeCast y)
+    widthRow .f32 reps n s!"f32 scatter-add {at_}{b}" scatterAddIdx.toKernel (Y, X, I, ()) none_ (unsafeCast y)
+
+/-- The time of the first and of the second launch of each kernel in this process (`hostLaunchProtoBench first`): the
+first prints the text of the kernel and looks it up. -/
+def first : IO Unit := do
+  let t (s : Nat) : Float^[2, 2] := (Host.mk id (h(2, 2).numel) s : Float^[h(2, 2).numel]).reindex rfl
+  let x : Float^[4] := Host.mk id 4 1
+  let l : Layout h(4) h(4) := Layout.rowMajor h(4)
+  have hl : l.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap h(4)
+  let run {n : Nat} (nm : String) (f : Float → Float^[n]) : IO Unit := do
+    for i in [0:2] do
+      let t0 ← IO.monoNanosNow
+      let s := (bits (f (0.5 + i.toFloat))).size
+      let t1 ← IO.monoNanosNow
+      IO.println s!"{nm}, launch {i + 1}: {(t1 - t0) / 1000} us ({s})"
+  run "bz" fun a => flatT (bzEntry a 0.2 (t 1) (t 2) (t 3))
+  run "upd" fun a => updEntry l hl a x x
+  let D := ValueData.mk' 4
+  if hf : D.Fits then
+    have h : D.Pre := Lemmas.pointValue_callsPre 2 cellBound D.params (Ins.views PointBufs D.ins) [4]
+      (fun g hg a => hf g (by simpa [axesSize] using hg) a)
+    run "value" fun a => if a < 0 then valueExtern D h else valueEntry D h
 
 /-- **The registered entries serve the launches** (`hostLaunchProtoBench check`, run with `NUMLEAN_JIT=off`): launches
 so large that the interpreter would stop the program, and the number of kernels that the JIT compiled or loaded. -/
@@ -291,6 +328,9 @@ def main (args : List String) : IO Unit := do
   if args.head? == some "width" then
     IO.println "| kernel | target | n | bounds tests | 64-bit | 32-bit | 64 / 32 | bits |\n|---|---|---|---|---|---|---|---|"
     for n in [1000, 1000000] do for spread in [false, true] do unsafe widthRows reps n spread
+    return
+  if args.head? == some "first" then
+    first
     return
   if args.head? == some "check" then
     check

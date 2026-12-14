@@ -74,13 +74,18 @@ structure Prepared where
 registered for the default target, else the JIT. `0`: none. -/
 @[noinline] unsafe def resolveEntry (c : Prepared) (p : Prec) : BaseIO USize := do
   let t := Jit.theTarget ()
-  let b ← if !(Entry.issues c.kern).isEmpty then pure 0 else do
-    let txt0 := Entry.text c.kern p
-    let b0 ← Jit.find (Jit.hashText txt0) txt0
-    let txt := Entry.text c.kern p t
-    let b ← Jit.find (Jit.tableKey (Jit.hashText txt) t) txt
-    if b != 0 then pure b
-    else if b0 != 0 then pure b0
+  -- the pieces once for the two targets; the reasons against an entry only on a miss (a registration has none)
+  let body := Entry.bodyPiece c.kern p
+  let entry := Entry.entryPiece c.kern p Entry.symHole
+  let find (t : String) : BaseIO (String × USize) := do
+    let txt := Entry.textOf body entry t
+    return (txt, ← Jit.find (Jit.tableKey (Jit.hashText txt) t) txt)
+  let b ← do
+    let (txt, b) ← find t
+    if b != 0 then pure b else
+    let b0 ← if t.isEmpty then pure 0 else do pure (← find "").2
+    if b0 != 0 then pure b0
+    else if !(Entry.issues c.kern).isEmpty then pure 0
     else match ← (Jit.resolve "(the entry of a kernel)" p t txt).toBaseIO with
       | .ok b => pure b
       | .error _ => pure 0
