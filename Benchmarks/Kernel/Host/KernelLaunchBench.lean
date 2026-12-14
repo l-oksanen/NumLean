@@ -52,11 +52,6 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 @[noinline] def bzHost {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
   bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
 
-/-- `bzHost` of a kernel that `Kernel.memo` gives. -/
-@[noinline] def bzMemo {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
-  bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
-    (K := Kernel.memo (fun _ : Nat => bz.ofFnK_1.toKernel) ny) (hK := rfl)
-
 /-! ### `upd` -/
 
 @[noinline] def updOperands {n : Nat} (a : Float) (o s : Int) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
@@ -107,6 +102,15 @@ abbrev ValueData.Fits {n : Nat} (D : ValueData n) : Prop :=
 @[noinline] def valueHost {n : Nat} (D : @& ValueData n) (h : D.Pre) : Float^[n] :=
   valueLaunch 2 D.params D.ins n h
 
+/-- `valueHost` of a kernel that `Kernel.memo` gives, the dimension and the bound an argument of the family. -/
+@[noinline] def valueMemo {n : Nat} (d B : Nat) (D : @& ValueData n)
+    (h : (pointValue d B).toKernel.CallsPre D.params (Ins.views PointBufs D.ins) [n]) : Float^[n] :=
+  let K := Kernel.memo (fun p : Nat × Nat => (pointValue p.1 p.2).toKernel) (d, B)
+  let ops : KernelOps Float := inferInstance
+  let y : Outs Float [n * 1] := (ops.launchNewPre K D.params D.ins [n] [n * 1] false
+    (ElemKernel.Lemmas.independent_toKernel (pointValue d B) D.params (Ins.views PointBufs D.ins) [n] _) nofun h).val
+  y.1.reindex (J := Fin n) (by omega)
+
 /-! ### Parts of the launch of `bz` -/
 
 /-- The tuples of a launch of `bz` alone, and the list of the extents. -/
@@ -151,7 +155,6 @@ def bzRows (reps nx ny : Nat) : IO Unit := do
   go "typed" bzC
   go "typed generic" bzTyped
   go "host" bzHost
-  go "memo" bzMemo
   if nx * ny ≤ 1000 then
     let params := bzParams nx ny 0.1 0.2
     let ins := bzIns ex ey bz0
@@ -190,6 +193,7 @@ def valueRows (reps n : Nat) : IO Unit := do
       row "value" nm n tm (bits (f D.1 D.2) == ref)
     go "extern" fun D h => valueExtern D h
     go "host" fun D h => valueHost D h
+    go "memo" fun D h => valueMemo 2 cellBound D h
   else IO.println "value: a point is not in its block"
 
 /-! ### A launch by a team -/

@@ -41,8 +41,12 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   without it a JIT kernel stops with SIGILL rather than falling back. This is the policy of the package itself (its
   `moreLeancArgs` have `-mfma`, so NumLean's own compiled code needs FMA too); a fallback would need a target
   without `-mfma` and a check of the CPU (`cpuSupports "fma"`) before it, and `fma` then the C library's.
-* **The launch** is uniform (`Prepared.launch`): the arguments into one context, the C test of the launch (printed
-  with the kernel, `Jit/Test.lean`; the same test as `Plan.test`, which `JitCore` checks on 1864 launches), the body.
+* **The launch** (`Host.Jit.launchWith`, `launchNewWith`) passes the Lean objects of the launch to the **entry** of the
+  kernel (`Host/Jit/Entry.lean`), C printed with the body: it reads them, decides the launch (the same decision as
+  `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
+  (`Host.Jit.launchTeam`). See `kernel-launch.md`.
+* **An entry compiled with a module** (`kernel_precompile k at Float64`, `Host/Jit/Register.lean`) is found by the text
+  before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`.
   A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
   of a user: the launch without the body, which is the reference semantics for a launch through `KernelOps` and
   the loop of `f` for the maps of the host scalars (§ Without the JIT). A map whose body exists but whose launch the
@@ -55,7 +59,7 @@ Where generic code meets it:
 | launch | at a generic scalar | at `Float32`/`Float64` |
 |---|---|---|
 | `Tensor.ofFnK` | the typed site of `compile_ofFn` (`@[kernel_extern (jit := …)]`, a `Prepared` of its kernel) under `implemented_by` | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
-| `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `TensorKernelOps.hostScalar` is `some` |
+| `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `HasHostScalar.hostScalar` is `some` |
 | `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
 | `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
 
@@ -100,15 +104,15 @@ where it meets the interpreter is the one `main` had too: a launch through `Kern
 ## The certificate, and the logical definitions
 
 The compiled code must know that the scalar is a C `float`/`double` and its storage the array the C reads. That
-fact travels in a dictionary generic code already has: the field `hostScalar : Option (HostScalar K Ks) := none` of
-`TensorKernelOps`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p ops arr flat`, an opaque type with
+fact travels in a dictionary generic code already has: the class `HasHostScalar K Ks`, a parent of `RealModelOps`, with the one
+field `hostScalar : Option (HostScalar K Ks) := none`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p ops arr flat`, an opaque type with
 no constructor, indexed by the scalar, its storage, the precision **and the instances `ROps R`, `ArrayType Rs R`,
 `HasDefaultFlatRepr R Rs` of the context**; NumLean makes two values, `hostCert64` and `hostCert32` (trusted,
 `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`, at its own
 instances. A certificate from `Classical.choice` is noncomputable, so no running instance holds one, and a model whose
 instances are not definitionally NumLean's (an `ROps Float` whose `mul` adds: the probe of
-`review-jit-platform.md`) cannot hold NumLean's: every reader (`TensorKernelOps.hostScalar`, `kernelOpsAt`,
-`Prepared.runAt`, `mapB`/`zipB`, `kernelServed`, `HostScalar.select`) takes the instances of its context
+`review-jit-platform.md`) cannot hold NumLean's: every reader (`HasHostScalar.hostScalar`, `kernelOpsAt`,
+`launchWith`, `mapB`/`zipB`, `kernelServed`, `HostScalar.select`) takes the instances of its context
 (`Tests/Kernel/Host/JitAttacks.lean`). The precompiled code is bound the same way: `Host.Cert` is indexed by
 `ROps`, and `@[kernel_extern]` issues one only where the instances at the scalar are NumLean's
 (`Host.Attr.hostInstancesOK`; `compile_ofFn`, `map_code` fall back otherwise).
@@ -154,9 +158,8 @@ every row.
   1.04 to 1.16× at 10^6 (round 2, load 9 to 10; 3.0 µs in round 1). The memo is not the cause (5 ns for a constant
   kernel object; the same time with the object given, `hostJitBench parts`); the round-1 cost of the interpreted
   `Plan.test` is gone (a body of the table without a C test is replaced by the JIT text with its test). What is left
-  is the fixed cost of the uniform launch (`Prepared.launchCore`: the slots and the inputs of the test written into
-  a fresh buffer by walking the tuples, the C test, the call). Within the budget it needs a typed launch, as the
-  sites of `compile_ofFn` have: open.
+  was the fixed cost of walking the tuples in Lean; the entry of the kernel does it in C since (`kernel-launch.md`, the
+  measurements there).
 * `mapSum`, `mapMax` at a generic scalar (`hostJitBench reduce`, two runs, load 9): mapSum 1.00 / 0.99 at 1000, 1.00 /
   1.07 at 10^6; mapMax 0.88 / 0.97 at 1000, 0.81 / 1.00 at 10^6: within 1.1×.
 * At `n = 1000` and `10^6` some rows of one of the two runs exceed 1.1× (map 1.24, zipWith 1.51, ofFnK Float32 1.36)
@@ -217,7 +220,8 @@ the kernels at both scalars. Turn the linter on in a package with
 
 ## Trusted
 
-New trusted declarations (`docs/TRUSTED.md`, "The host JIT"; `scripts/trusted_sites.txt`). As in the prototype
+The list of today is in `docs/TRUSTED.md`, "The host JIT", and `scripts/trusted_sites.txt`. The declarations that the JIT
+added when it was built (the uniform launch among them has been replaced by the entry since): as in the prototype
 `lane/jit-proto`: `c/numlean_jit.c`, the externs of `Jit/System.lean` (`add`, `ccGet`, `ccSet`, `count`, `countAdd`,
 `cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
 `runTestAt`; after the review `add`, `Cell.set`, `resolve`, `memoForImpl` are `unsafe`, and the site memo and

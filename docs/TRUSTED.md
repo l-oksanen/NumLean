@@ -51,11 +51,16 @@ of what is trusted shows as a change of that file.
   `HostScalar.Seal R Rs p ops arr flat`, and that type is indexed by these instances: a model whose instances are
   not definitionally NumLean's cannot carry them (`Tests/Kernel/Host/JitAttacks.lean`). The C of
   `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the comparison of the text a library
-  holds at its load, the uniform call with the C test of the launch). A prepared kernel holds the cell of its own kernel
+  holds at its load, the context of a launch and the run of its body by a team, the memo of objects) and the C that
+  NumLean prints for the entry of a kernel (`Host.Jit.entryPiece`): it reads Lean's objects by their layout
+  (`Tests/Kernel/Host/JitLayout.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
+  `Host.Jit.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
+  module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text. A prepared kernel holds the cell of its own kernel
   (`Prepared.cell_eq`); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
-  `Jit.resolve`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
-* **Read:** the docstrings of `Host.Jit.Prepared.launchImpl`, `Prepared.launchOr`, `withBody`, `kernelServed`,
-  `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
+  `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
+* **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
+  `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
+  `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
   `addImplementedBy` (`NumLean/Kernel/Host/Jit/Annotation.lean`); the design: `docs/design/host-jit.md`. Logically
@@ -72,7 +77,7 @@ of what is trusted shows as a change of that file.
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
-  body; tasks on one key; the bits against the precompiled launches; the C test against `Plan.test`; a second process loads from the disk; `NUMLEAN_JIT=off`),
+  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
   scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses

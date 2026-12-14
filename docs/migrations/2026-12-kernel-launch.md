@@ -1,0 +1,17 @@
+# The kernel launch of December 2026 (for downstream packages)
+
+The launch of the host passes the Lean objects of a launch to an entry that is compiled with the kernel
+(`docs/design/kernel-launch.md`). What changes for a package that uses the kernel language (NumLeanOpenCL, SciLeanAMR):
+
+| Before | After | What to do downstream |
+|---|---|---|
+| `TensorKernelOps.hostScalar` | the class `HasHostScalar K Ks`, field `hostScalar`, a parent of `RealModelOps` | An instance of `TensorKernelOps` drops the field. A device scalar has no host scalar: the default `none` |
+| `Host.Jit.memoForImpl` | `memoForImpl` (`Run/Memo.lean`); `unsafe` as before | A kernel with static arguments: `Kernel.memo fam a` in place of a memo of one's own |
+| `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace`, `test` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
+| a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
+| `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
+
+New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).
+
+A launch that runs the interpreter for lack of compiled code stops the program above 65536 work items, as before; the
+message now identifies the kernel.

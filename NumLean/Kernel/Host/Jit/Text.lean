@@ -33,9 +33,9 @@ precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` a
 The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
 integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
 
-**The key** (`hashText` of the text: the hash of strings of the runtime and the length, 32 hexadecimal digits) indexes the text: the table of
-the process maps keys to entries, the cache on disk is keyed by the hash of the key, the target, the flags and
-the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (FNV
+**The key** (`hashText` of the text: the hash of strings of the runtime and the length, 32 hexadecimal digits) indexes the
+text: the table of the process maps keys to entries, the cache on disk is keyed by the hash of the key, the target, the flags and
+the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (its
 collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and a
 library holds its own text (`textSymbol`), which the load compares on the open library (`Host.Jit.loadChecked`). A
 colliding text finds no entry in the table (the first entry stays), finds on disk the library of the other text

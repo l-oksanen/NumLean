@@ -20,6 +20,10 @@ by walking the object graph, which for a large kernel takes longer than a small 
 (blockValue d p).runFlat params ins gdims (K := Kernel.memo (fun (d, p) => (blockValue d p).toKernel) (d, p))
 ```
 
+The memo compares `fam` with the values it captures, and `a`, at every launch: what the kernel depends on belongs in `a`, and a
+family that captures a large object pays a walk over it. Keys never evict each other because their hashes meet; of more
+than 16384 the oldest goes (`MEMO_CAP`).
+
 A launch that stops the program names the kernel by the family and the argument (`Kernel.MemoName`).
 
 `memoForImpl` is the memo of the runtime (`c/numlean_jit.c`), used here and by `Host.Jit.Prepared.ofKernelMemo`. Its tags:

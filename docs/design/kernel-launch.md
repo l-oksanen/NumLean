@@ -1,9 +1,52 @@
 # One kernel launch: design and measurements
 
 The design of the kernel launch that the stages `launch-table`, `jit-precompile`, `thin-ofFnK`, `thin-map` and
-`ops-once` build, decided on a prototype (2026-12-14). The prototype is `Benchmarks/Kernel/Host/LaunchProto/` (the
-entry of a kernel, the launch, the precompiler), `Benchmarks/Kernel/Host/LaunchProtoUse/` (the launches that use it)
-and the program `hostLaunchProtoBench`. Nothing in `NumLean/` uses it.
+`ops-once` build, decided on a prototype (2026-12-14). The stage `launch-table` is built: "As built", next. The sections
+after it are the prototype and its measurements; its code is in the history (`Benchmarks/Kernel/Host/LaunchProto*` at
+90001f0e, with the collector `launch_precompile` that `jit-precompile` starts from).
+
+## As built (`launch-table`)
+
+* **The launch**: `Host.Jit.launchWith`, `launchNewWith` (`Host/Jit/Launch.lean`), logically the interpreter, behind the
+  `KernelOps` of the host. They find the prepared kernel by the kernel object (a memo) and call its entry.
+* **The entry** (`Host/Jit/Entry.lean`): C in the text of the kernel. It reads the Lean objects of the launch
+  (`Tests/Kernel/Host/JitLayout.lean` pins their layout), decides the launch (`Host.Jit.verdict`, proved to imply the
+  conditions: `Lemmas.verdict_sound`) and fills the arguments of the body. Integers of the generated code have 64 bits.
+* **A range of work groups** runs as nested loops (`Codegen/Range.lean`), so a thread of a team runs the loops that a
+  whole launch runs. The team is chosen in the launch (`Host/Team.lean`) from a count of the operations of the kernel.
+* **Registration**: `kernel_precompile k₁, k₂ at Float64` (`Host/Jit/Register.lean`) compiles the texts with the module, whose
+  initializer registers the entries. They are found before the disk and the compiler are asked, also with
+  `NUMLEAN_JIT=off`. The kernels are named by hand; collecting them from a declaration is `jit-precompile`.
+* **`Kernel.memo fam a`** (`Run/Memo.lean`): the kernel `fam a`, made once per value of `a`, for a kernel with static arguments.
+  It is reducible to `fam a`. The memo compares the whole of `fam` and `a`, so a family that captures a large object (a kernel)
+  pays a walk over it at every launch; give what the kernel depends on as `a`. Two keys never evict each other because their
+  hashes meet; a table holds 16384 entries, then the oldest goes.
+* **A launch that stops** says why and which kernel: the family and its argument for `Kernel.memo`, the end of its C otherwise.
+
+Measured with `hostKernelLaunchBench` on one performance core of an i7-1280P, the bits equal in every row. Load 2–4 of 20.
+
+| | extern | host launch | ratio | budget |
+|---|---|---|---|---|
+| `bz`, 1 | 558–568 ns | 486–494 ns | 0.86–0.88 | ≤ 1.3: met |
+| `upd`, 1 | 803–825 ns | 850–975 ns | 1.03–1.21 | met |
+| `value`, 1 | 1.12–1.23 µs | 294–318 ns | 0.24–0.28 | met |
+| `value` by `Kernel.memo`, 1 | | 462–472 ns | 0.38–0.42 | met |
+| `bz`, 1000 | 2.44 µs | 2.27 µs | 0.93 | |
+| `upd`, 1000 | 242 ns | 808 ns | 3.3 | fixed cost: the layouts of `Ops.update` and the launch |
+| `value`, 1000 | 29.1 µs | 24.8 µs | 0.85 | |
+| `bz`, 10⁶ | 2.10 ms | 2.21 ms | 1.05 | |
+| `upd`, 10⁶ | 582 µs | 638 µs | 1.10 | |
+| `value`, 10⁶ | 20.5 ms | 20.9 ms | 1.02 | |
+
+The rows at 1000 and 10⁶ are one run. A team (threads 1, 4, and the default, 6): `bz` at 10⁶ 1.73, 0.48, 0.33 ms; `value` at
+10⁶ 18.4, 5.2, 4.2 ms; `value` at 10⁴ 193, 68, 63 µs; `bz` at 10⁴ stays on one thread (15 µs).
+
+**First launch of a registered kernel** (budget 2 ms, five processes): `upd` 0.39–0.43 ms and `bz` 0.99–1.08 ms are within
+it, **`value` at 2.35–2.50 ms is not**. What is left is the bounds of the launch (`Kernel.boundsWhen`) and the printing of the C
+(§ First launch). A structural key in place of the text would save the printing; it waits for a program where it matters.
+
+**Limit**: an integer that the kernel reads from a small-array parameter has no bound in the test of a launch, so such a
+launch is refused: it runs the interpreter up to `semanticsSmall` work items and stops the program above.
 
 ## The design in short
 
@@ -304,9 +347,9 @@ computes already, with the kernel object of the module compared in place of the 
 ## Reproduce
 
 ```
-lake build hostLaunchProtoBench
-taskset -c 6 .lake/build/bin/hostLaunchProtoBench launch 10     # the table of (b)
-taskset -c 6 .lake/build/bin/hostLaunchProtoBench width 3       # (c)
-NUMLEAN_JIT=off .lake/build/bin/hostLaunchProtoBench first      # first launches
-NUMLEAN_JIT=off .lake/build/bin/hostLaunchProtoBench check      # the registered entries serve the launches
+lake build hostKernelLaunchBench
+taskset -c 6 .lake/build/bin/hostKernelLaunchBench launch 10       # launches on one core
+NUMLEAN_THREADS=1 .lake/build/bin/hostKernelLaunchBench large 10   # and without NUMLEAN_THREADS: the team
+NUMLEAN_JIT=off taskset -c 6 .lake/build/bin/hostKernelLaunchBench first 30   # first launches, part by part
+NUMLEAN_JIT=off .lake/build/bin/hostKernelLaunchBench check        # the registered entries serve the launches
 ```
