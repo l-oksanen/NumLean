@@ -10,6 +10,7 @@ public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Extern.Args
 public import NumLean.Kernel.Host.Team
 public import NumLean.Kernel.Machine.OpCount
+public import NumLean.Kernel.Run.Memo
 
 /-!
 # The launch of a kernel through its entry
@@ -70,17 +71,6 @@ cell, which holds the code of their (one) text. -/
 run by its launches; only `Prepared.resolveCell` sets a slot. -/
 @[extern "numlean_jit_cell_set"] unsafe opaque Cell.set (c : @& Cell) (i code : USize) : BaseIO Unit
 
-universe u v
-
-/-- **What is computed once per object**: `make ()`, computed once per object `key` and tag, while the entry stays in
-a table of the runtime (`numlean_jit_memo`, `c/numlean_jit.c`, the memo of NumLeanOpenCL: by the address of the
-object, or else by its structure, a hash and a comparison of the object graphs). `unsafe`: the value kept is
-returned at the type of the caller, so two callers with one key and tag and two types would confuse them. Its only
-caller is `Prepared.ofKernelMemoImpl`, at one type and one tag. -/
-@[extern "numlean_jit_memo"] unsafe def memoForImpl {α : Type u} {β : Type v} (_key : @& α) (_tag : UInt64)
-    (make : Unit → β) : β :=
-  make ()
-
 /-! ### Prepared kernels -/
 
 /-- **What a launch must know of a kernel**, besides its code. -/
@@ -112,7 +102,7 @@ structure Prepared (k : Kernel) where
   facts : Thunk Facts
   /-- They are those of the kernel. -/
   facts_eq : facts.get = Facts.of k
-  /-- The name of the kernel, for the messages. -/
+  /-- The name of the kernel, for the messages; `""` for a kernel object that a launch was given (`describe`). -/
   name : String
   /-- The code by precision. -/
   cell : Cell
@@ -134,7 +124,7 @@ structure Prepared (k : Kernel) where
 /-- The run-time body of `Host.Jit.Prepared.ofKernelMemo`: `Prepared.ofKernel` kept in the memo of the runtime under
 the object `k` and the tag `0` (no other caller of `memoForImpl`). -/
 @[inline] unsafe def Prepared.ofKernelMemoImpl (k : Kernel) : Prepared k :=
-  memoForImpl k 0 fun _ => Prepared.ofKernel k "(a kernel made at run time)"
+  memoForImpl k 0 fun _ => Prepared.ofKernel k ""
 
 /-- **The prepared kernel of the kernel object `k`**: logically `Prepared.ofKernel k`; at run time made once per
 object (`ofKernelMemoImpl`): the facts and the cell are made at the first launch of the object, or of an object
@@ -142,7 +132,7 @@ of the same structure, and kept. Trusted: an object of the same structure as `k`
 compares the object graphs), so the value kept is `Prepared.ofKernel` of an equal kernel. -/
 @[implemented_by Prepared.ofKernelMemoImpl]
 def Prepared.ofKernelMemo (k : Kernel) : Prepared k :=
-  Prepared.ofKernel k "(a kernel made at run time)"
+  Prepared.ofKernel k ""
 
 /-- The precision of the text of a host scalar. -/
 def precOf : HostPrec → Prec
@@ -165,6 +155,10 @@ def noBody : USize := 1
 /-- The address of the body of an entry (phase `2` of `Host.Jit.entryPiece`). `unsafe`: it calls the address. -/
 @[extern "numlean_jit_body_of"] unsafe opaque bodyOf (entry : USize) : USize
 
+/-- The name of the kernel `k` in the program: `name`, or the one of `Kernel.memo`; `""` when nothing names it. `unsafe` as
+`Kernel.memoNameOf`. -/
+@[inline] unsafe def givenName (k : Kernel) (name : String) : String := if name.isEmpty then k.memoNameOf else name
+
 /-- **The entry of the kernel `k` at the precision `p`**: the one in the table of the process under the text for the
 target of the CPU, else under the text for the default target, else that of the JIT (compiled, or loaded from the
 disk). `0` when there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of
@@ -172,13 +166,13 @@ a user. -/
 unsafe def findEntry (k : Kernel) (name : String) (p : Prec) : BaseIO USize := do
   let t := theTarget ()
   -- the pieces are the same for the two targets
-  let body := bodyText k p .i64
-  let entry := entryPiece k (Plan.of k) p bodyName
-  let txt := textOf body entry t
+  let body := bindHoles (bodyText k p .i64)
+  let entry := bindHoles (entryPiece k (Plan.of k) p bodyName)
+  let txt := textOfBound body entry t
   let e ← find (tableKey (hashText txt) t) txt
   if e != 0 then return e
   unless t.isEmpty do
-    let txt := textOf body entry ""
+    let txt := textOfBound body entry ""
     let e ← find (tableKey (hashText txt) "") txt
     if e != 0 then return e
   -- a primitive of a user (not of the library) has no C: the interpreter runs the kernel
@@ -191,14 +185,16 @@ unsafe def findEntry (k : Kernel) (name : String) (p : Prec) : BaseIO USize := d
 the kernel) and its body. That there is none is kept too (`noBody` in the slot of the mark), and reported once under
 `NUMLEAN_JIT=warn`. `unsafe`: it sets the slots of the cell (`Cell.set`). -/
 @[noinline] unsafe def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
-  let e ← findEntry c.kern c.name p
+  let given := givenName c.kern c.name
+  let name := if given.isEmpty then "(a kernel without a name)" else given
+  let e ← findEntry c.kern name p
   if e != 0 then
     -- the entry last: who sees it sees the body
     c.cell.set (precSlot p + 2) (bodyOf e)
     c.cell.set (precSlot p) e
   else
     c.cell.set (precSlot p + 4) noBody
-    note s!"NumLean JIT: no compiled code for `{c.name}` at {precName p}: its launches run without the JIT"
+    note s!"NumLean JIT: no compiled code for `{name}` at {precName p}: its launches run without the JIT"
   return e
 
 /-- **The entry of the precision `p` of a prepared kernel**: one load once resolved (`Prepared.resolveCell` at the
@@ -329,12 +325,24 @@ def smallWords (bits : R → UInt64) (ps : List Ty) (slots : List (Bool × Nat �
   s!"; and the launch has {axesSize gdims * k.groupSize} work items, more than {semanticsSmall} (`semanticsSmall`), " ++
     "which the interpreter runs silently"
 
+/-- **The kernel `k` in a message**: the name it has in the program (`name`, or the one of `Kernel.memo`), or else, for a
+kernel object that nothing names, the end of its C, where the formula and the stores are. `unsafe`: it reads
+`Kernel.memoNameOf`. -/
+@[noinline, nospecialize] unsafe def describe (k : Kernel) (name : String) : String :=
+  let given := givenName k name
+  if !given.isEmpty then s!"`{given}`"
+  else
+    let words := ((k.toHostCRange .f64 .i64 []).split Char.isWhitespace).toStringList.filter (!·.isEmpty)
+    let c := " ".intercalate words
+    s!"with {k.sig.bufs.length} buffers, {k.sig.params.length} parameters and the C `" ++
+      (if c.length > 400 then "… " else "") ++ s!"{c.takeEnd 400}`"
+
 /-- **The launch that does not run compiled code**, from the contents `outs` of the outputs: the interpreter, which
 stops the program above `semanticsSmall` work items (`runSemanticsLarge`), naming the kernel and the reason. -/
 @[noinline, nospecialize] unsafe def Prepared.refused {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
     (params : Env R c.kern.sig.params) (ins : Ins R c.kern.sig.bufs) (gdims : List Nat) {ms : List Nat}
     (outs : Outs R ms) (proved : Bool) : Outs R ms :=
-  runSemanticsLarge (axesSize gdims * c.kern.groupSize) (fun _ => s!"the kernel `{c.name}` (host)")
+  runSemanticsLarge (axesSize gdims * c.kern.groupSize) (fun _ => s!"the kernel {describe c.kern c.name} (host)")
     (fun _ => whyRefused c.kern (c.entry (precOf hs.prec) != 0) params ins gdims ms proved)
     fun _ => c.kern.evalAll params ins gdims outs
 

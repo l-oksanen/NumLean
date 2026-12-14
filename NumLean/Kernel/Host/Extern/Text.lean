@@ -132,7 +132,7 @@ def argOf (k : Kernel) (a : LaunchArg) : Option Arg :=
 
 /-- **The arguments of the `extern` of the kernel** after the head arguments, in the order of
 `Kernel.launchSig k`. -/
-def args (k : Kernel) : List Arg := k.launchSig.args.filterMap (argOf k)
+def args (k : Kernel) : List Arg := k.launchArgs.filterMap (argOf k)
 
 /-- **The kernel can be launched on its operands themselves** (`X.launch<p>`, `Host/Extern/Attr.lean`): every parameter
 is a `real` or an `int`, every buffer is a buffer of reals, its first output is of reals or of small arrays of
@@ -185,7 +185,7 @@ def externText (k : Kernel) (p : Prec) (w : IntW) : String :=
   s!"lean_dec({hole 6}); " ++
   s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
   s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
-  String.join ((bindings x k.launchSig.args (headArgs + 1)).map (· ++ "\n")) ++
+  String.join ((bindings x k.launchArgs (headArgs + 1)).map (· ++ "\n")) ++
   k.toHostC p w ++ "hk_o;\n})"
 
 /-- The C declaration of the pool's entry point (`c/numlean_par.h`), in the block that calls it: an inline
@@ -200,7 +200,7 @@ declared (`Kernel.launchSig k`): their values copied into a context array on the
 the groups `0, …, ng - 1` by calls of `body` (a C function of the type `numlean_par_body`, `Host.bodyText`) on ranges
 of them and returns when all have run. -/
 def parLaunchText (k : Kernel) (body team : String) : String :=
-  let sig := k.launchSig.args
+  let sig := k.launchArgs
   s!"uint64_t hk_ctx[{sig.length}];\n" ++
   String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
   s!"\{ {parForDecl} extern uint8_t {body}(size_t, size_t, size_t); size_t hk_team = (size_t){team};\n" ++
@@ -219,7 +219,7 @@ def driverText (k : Kernel) (p : Prec) (w : IntW) (body : String) : String :=
   s!"lean_dec({hole 6}); " ++
   s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
   s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
-  String.join ((bindings x k.launchSig.args (headArgs + 1)).map (· ++ "\n")) ++
+  String.join ((bindings x k.launchArgs (headArgs + 1)).map (· ++ "\n")) ++
   parLaunchText k body (hole (headArgs + (args k).length + 1)) ++
   "hk_o;\n})"
 
@@ -230,7 +230,7 @@ does, and copies its value back from the context; its value is `0` (an `UInt8`).
 buffers of integers (`Ins.istore`; the default of the library's texts). -/
 def bodyText (k : Kernel) (p : Prec) (w : IntW) (istore : List (Nat × Bool) := []) : String :=
   let x : PrintCfg := { d := .hostC, prec := p, w := w }
-  let sig := (k.launchSig istore).args
+  let sig := k.launchArgs istore
   "({\n" ++
   s!"const uint64_t* hk_ctx = (const uint64_t*){hole 1}; size_t {Codegen.rangeLoName} = {hole 2}; " ++
   s!"size_t {Codegen.rangeHiName} = {hole 3};\n" ++

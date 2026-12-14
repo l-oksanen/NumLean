@@ -300,6 +300,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Run/Independent.lean`: What a launch demands: independent stores, and loads that an update in place allows
     - `Kernel/Run/Launch.lean`: Launches of a kernel on tensors, and the class `KernelOps` of a backend
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
+    - `Kernel/Run/Memo.lean`: A kernel made from run-time parameters, built once: `Kernel.memo`
     - `Kernel/Run/Semantics.lean`: The reference semantics at run time: a stop, or an opt-in
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores

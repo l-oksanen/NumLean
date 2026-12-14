@@ -660,12 +660,24 @@ static void memo_put(memo_entry* slot, lean_object* key, uint64_t tag, uint64_t 
     }
 }
 
+// The slot of the first table for a key object and a tag.
+static inline memo_entry* addr_slot(lean_object* key, uint64_t tag) {
+    size_t h = (((size_t)key >> 4) ^ (size_t)(tag * 0xD6E8FEB86659FD93ull)) * 0x9E3779B97F4A7C15ull;
+    return &g_jmemo[(h >> 20) % MEMO_SLOTS];
+}
+
+// `memoName (k : Kernel) (name : @& String) : Kernel`: `k`, with `name` as the value of the object under the tag 2
+// (found by the address of the object, until the slot is used by another).
+LEAN_EXPORT lean_obj_res numlean_jit_memo_name(lean_obj_arg k, b_lean_obj_arg name) {
+    if (!lean_is_scalar(k)) memo_put(addr_slot(k, 2), k, 2, 0, name);
+    return k;
+}
+
 // `memoFor (key : @& α) (tag : UInt64) (make : Unit → β) : β`: `make ()`, computed once per (key, tag) while the
 // entry stays in a table: the key is found by its address, or else by its structure.
 LEAN_EXPORT lean_obj_res numlean_jit_memo(b_lean_obj_arg key, uint64_t tag, lean_obj_arg make) {
     if (lean_is_scalar(key)) return lean_apply_1(make, lean_box(0));
-    size_t hp = ((((size_t)key >> 4) ^ (size_t)(tag * 0xD6E8FEB86659FD93ull)) * 0x9E3779B97F4A7C15ull >> 20) % MEMO_SLOTS;
-    memo_entry* ps = &g_jmemo[hp];
+    memo_entry* ps = addr_slot(key, tag);
     pthread_mutex_lock(&g_jmemo_mutex);
     if (ps->key == key && ps->tag == tag) {
         lean_object* v = ps->val;

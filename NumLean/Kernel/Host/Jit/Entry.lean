@@ -298,8 +298,8 @@ def slot (k : Kernel) (a : LaunchArg) : M String :=
     if smallWidth (k.sig.params.getD i .real) = 0 then return s!"hk_v{i}"
     else return s!"((const uint64_t*)hk_a[5])[{smallPos k i + c}]"
 
-/-- The phase `0`. -/
-def prepare (k : Kernel) (pl : Plan) (p : Prec) : M Unit := do
+/-- The phase `0`; `args` the arguments of a launch (`Kernel.launchSig`). -/
+def prepare (k : Kernel) (args : List LaunchArg) (pl : Plan) (p : Prec) : M Unit := do
   say <| "uint64_t (*hk_big)(const char*, uint64_t*) = (uint64_t (*)(const char*, uint64_t*))(size_t)hk_a[6]; (void)hk_big;\n" ++
     "const char* hk_pt = (const char*)hk_a[1]; const char* hk_bt = (const char*)hk_a[2]; (void)hk_pt; (void)hk_bt;\n" ++
     "const char* hk_g = (const char*)hk_a[3]; const char* hk_y0 = (const char*)hk_a[4];\n" ++
@@ -317,15 +317,13 @@ def prepare (k : Kernel) (pl : Plan) (p : Prec) : M Unit := do
     s!"const char* hk_e = {field "hk_i" 0}; hk_gn++; " ++
     s!"if (!{isSmall "hk_e"} || __builtin_mul_overflow(hk_ng, {smallNat "hk_e"}, &hk_ng)) \{ hk_ok = 0; hk_ng = 0; break; } } (void)hk_gn;\n"
   say "hk_c[0] = hk_ng;\n"
-  let args := k.launchSig.args
   (args.zipIdx).forM fun (a, i) => do say s!"hk_c[{i + ctxHead}] = {← slot k a};\n"
   test pl
   (args.zipIdx).forM fun (a, i) => do if a.role matches .inBounds then say s!"hk_c[{i + ctxHead}] = hk_res == 2;\n"
 
 /-- The phase `1`. The inputs are the first arguments of a launch (`Kernel.launchSig`). -/
-def finish (k : Kernel) : M Unit := do
+def finish (k : Kernel) (args : List LaunchArg) : M Unit := do
   say "const char* hk_y0 = (const char*)hk_a[1]; const char* hk_i0 = (const char*)hk_a[2];\n"
-  let args := k.launchSig.args
   (List.range k.sig.outs.length).forM fun j => do
     say <| s!"uint64_t hk_o{j} = 0; const char* hk_y{j + 1} = hk_y{j}; const char* hk_i{j + 1} = hk_i{j}; (void)hk_i{j + 1};\n" ++
       s!"if (!{isSmall s!"hk_y{j}"}) \{ hk_o{j} = (uint64_t)(size_t)({field s!"hk_y{j}" 0} + 24); hk_y{j + 1} = {field s!"hk_y{j}" 1};\n" ++
@@ -343,13 +341,14 @@ open Entry
 /-- **The entry of the kernel `k` at the precision `p`** (see the module documentation), `pl` the plan of `k`
 (`Host.Plan.of k`), `b` the C name of the function of the body. -/
 def entryPiece (k : Kernel) (pl : Plan) (p : Prec) (b : String) : String :=
+  let args := k.launchArgs
   "({\nconst uint64_t* hk_a = (const uint64_t*)#1; uint64_t* hk_c = (uint64_t*)(size_t)hk_a[0]; size_t hk_res = 0; (void)#3;\n" ++
-  "if (#2 == 0) {\n" ++ write (prepare k pl p) ++
-  "} else {\nif (#2 == 1) {\n" ++ write (finish k) ++
+  "if (#2 == 0) {\n" ++ write (prepare k args pl p) ++
+  "} else {\nif (#2 == 1) {\n" ++ write (finish k args) ++
   s!"}\nextern uint8_t {b}(size_t, size_t, size_t); hk_res = (size_t)&{b};\n}\nhk_res;\n})"
 
 /-- The number of words of the context of a launch of `k`. -/
-def ctxWords (k : Kernel) : Nat := k.launchSig.args.length + ctxHead
+def ctxWords (k : Kernel) : Nat := k.launchArgs.length + ctxHead
 
 /-- **The components of the parameters that are small arrays**, in the order in which the entry reads them from `small`:
 whether it is a real, the number of the parameter, the component. -/

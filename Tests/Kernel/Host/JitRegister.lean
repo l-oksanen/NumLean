@@ -21,8 +21,9 @@ public import Tests.Kernel.Host.JitRegister.Kernels
 * `one`, `three`: the same with `NUMLEAN_THREADS` `1` and `3`: the same bits; a large launch uses the pool of threads
   (`Host.Jit.launchTeam`) unless the process may use one thread only, a small one never;
 * `default`: with `NUMLEAN_JIT_TARGET=default` the kernel registered for wider vectors only is not found;
-* `bare`, `pre`: the launch of a kernel that is not registered, and one without the proof of a precondition, stop above
-  `semanticsSmall` with the name of the kernel;
+* `bare`, `pre`, `family`: the launch of a kernel that is not registered, and one without the proof of a precondition, stop
+  above `semanticsSmall`; the message has the kernel (its C, or the family and the argument of `Kernel.memo`) and the reason;
+* `memo`: launches through `Kernel.memo` build each kernel of the family once;
 * `casePlain`: **a file that imports the registered kernels, under `lean` without any native code** (`lake env lean`):
   the registrations are not run by the interpreter (it would end the process asking for the address of a C function);
   and with NumLean's native code but not that of the module (the editor): the launches are the JIT's.
@@ -87,11 +88,28 @@ def caseRegistered : IO Unit := do
   unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
   IO.println s!"jit register: the registered kernels run at {n} entries (target `{Host.Jit.theTarget ()}`), nothing compiled or loaded; {w} workers"
 
+/-- **`Kernel.memo`**: a launch through it does not build the kernel again, whoever computes the argument. -/
+def caseMemo : IO Unit := do
+  let built : IO Nat := return (← Host.Jit.count 3).toNat
+  let x : Float^[100] := vec
+  let b0 ← built
+  for i in List.range 50 do
+    for (p, q) in [(1, 3), (2, 3), (1, 4)] do
+      -- the argument is computed anew
+      let p' := (toString (p + i)).toNat! - i
+      let (y, _) ← timed fun _ => scaleByG p' q x
+      same s!"scaleBy {p} {q}" (bits64 y) (bits64 (Tensor.ofFn fun j => Float.ofNat ((p + 1) * q) * x[j] : Float^[100]))
+  let b ← built
+  unless b - b0 == 3 do throw <| IO.userError s!"jit memo: 150 launches of 3 kernels built {b - b0}"
+  IO.println "jit memo: 150 launches of 3 kernels of a family build 3 kernels"
+
 /-- **A case in a child process** (`NUMLEAN_TEST_JITREG_CHILD`). -/
 def child (c : String) : IO Unit := do
   match c with
   | "registered" => caseRegistered
   | "wide" => IO.println s!"ran {(wideG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
+  | "memo" => caseMemo
+  | "family" => IO.println s!"ran {(scaleByG 2 5 (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | "bare" => IO.println s!"ran {(bareG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | "pre" => IO.println s!"ran {(floorG (vec : Float^[size]))[(⟨0, by decide⟩ : Fin size)]}"
   | _ => throw <| IO.userError s!"jit register: no case {c}"
@@ -101,9 +119,10 @@ def runChild (c : String) (dir : System.FilePath) (env : Array (String × Option
   IO.Process.output { cmd := (← IO.appPath).toString, env := #[("NUMLEAN_TEST_JITREG_CHILD", some c),
     ("XDG_CACHE_HOME", some dir.toString), ("NUMLEAN_ALLOW_SEMANTICS", none), ("NUMLEAN_JIT_TARGET", none)] ++ env }
 
-/-- The case `registered` in a child that must succeed. -/
-def expectRuns (what : String) (dir : System.FilePath) (env : Array (String × Option String)) : IO Unit := do
-  let out ← runChild "registered" dir env
+/-- The case `c` in a child that must succeed. -/
+def expectRuns (what : String) (dir : System.FilePath) (env : Array (String × Option String))
+    (c : String := "registered") : IO Unit := do
+  let out ← runChild c dir env
   IO.print out.stdout
   unless out.exitCode == 0 do throw <| IO.userError s!"jit register: {what} exited with {out.exitCode}:\n{out.stderr}"
 
@@ -144,8 +163,11 @@ def run : IO Unit := do
     expectRuns "on one thread" (base / "one") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_THREADS", some "1")]
     expectRuns "on three threads" (base / "three") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_THREADS", some "3")]
     expectStops "wide" (base / "wide") #[("NUMLEAN_JIT", some "off"), ("NUMLEAN_JIT_TARGET", some "default")] ["semanticsSmall"]
-    expectStops "bare" (base / "bare") off ["semanticsSmall", "no module of the program registered it"]
+    expectStops "bare" (base / "bare") off
+      ["semanticsSmall", "no module of the program registered it", "with 1 buffers, 0 parameters and the C `"]
+    expectStops "family" (base / "family") off ["semanticsSmall", "scaleBy", "at (2, 5)`"]
     expectStops "pre" (base / "pre") off ["semanticsSmall", "precondition"]
+    expectRuns "Kernel.memo" (base / "memo") #[("NUMLEAN_JIT", none)] "memo"
     casePlain base
   finally
     IO.FS.removeDirAll base

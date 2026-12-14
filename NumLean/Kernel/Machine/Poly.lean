@@ -236,8 +236,9 @@ def nonneg (p : SPoly) : Bool := p.neg.terms.isEmpty
 /-- The same lists of terms. -/
 def beq (p q : SPoly) : Bool := p.pos.terms == q.pos.terms && p.neg.terms == q.neg.terms
 
-/-- `p ≤ q` evidently: `q - p` has no subtracted term. -/
-def le (p q : SPoly) : Bool := (q.sub p).nonneg
+/-- `p ≤ q` evidently: `q - p` has no subtracted term, tested as `p.pos + q.neg ≤ q.pos + p.neg` term by term, without the
+difference (the analysis compares polynomials far more often than it computes with them). -/
+def le (p q : SPoly) : Bool := (p.pos.add q.neg).le (q.pos.add p.neg)
 
 /-- Both parts are of bounded size (`Bound.Poly.small`). -/
 def small (p : SPoly) : Bool := p.pos.small && p.neg.small

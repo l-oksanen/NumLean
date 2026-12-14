@@ -27,7 +27,10 @@ Elaboration-time checks (no group to run) of the attack list of the host JIT (`d
   refuses to certify a kernel where the instances at the scalar are not NumLean's, and the registry finds no code
   for them;
 * **a prepared kernel holds the cell of its kernel** (`Prepared.cell_eq`), and the `extern`s that put a code
-  address or a value of any type somewhere (`Cell.set`, `Jit.add`, `Jit.resolve`, `memoForImpl`) are `unsafe`;
+  address or a value of any type somewhere (`Cell.set`, `Jit.add`, `Jit.resolve`, `memoForImpl`,
+  `memoName`) are `unsafe`, and so is the reader of a name (`Kernel.memoNameOf`), which depends on what ran before;
+* **a safe declaration cannot register an address** for the text of a kernel (`registerText`), nor use what
+  `kernel_precompile` generates;
 * **a certificate from `Classical.choice`** (the type is `Nonempty`) is noncomputable: no compiled code can hold it,
   so no instance that runs can carry it;
 * **`@[jit_precompile …]`** names only the host scalars, and on a declaration that exists already it is an error
@@ -186,10 +189,23 @@ error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelL
 def resolveOther : IO USize := KernelLang.Host.Jit.resolve "x" .f64 "" "a text"
 
 /--
-error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.Host.Jit.memoForImpl'
+error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.memoForImpl'
 -/
 #guard_msgs in
-def memoOther (k : KernelLang.Kernel) : Nat := KernelLang.Host.Jit.memoForImpl k 0 fun _ => 1
+def memoOther (k : KernelLang.Kernel) : Nat := KernelLang.memoForImpl k 0 fun _ => 1
+
+/--
+error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.memoName'
+-/
+#guard_msgs in
+def nameOther (k : KernelLang.Kernel) : KernelLang.Kernel := KernelLang.memoName k "x"
+
+-- the name depends on what ran before: a safe constant that read it would have two values
+/--
+error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.Kernel.memoNameOf'
+-/
+#guard_msgs in
+def readName (k : KernelLang.Kernel) : String := k.memoNameOf
 
 /--
 error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.Host.Jit.bodyOf'

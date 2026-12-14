@@ -250,24 +250,28 @@ def Codegen.paramArgs (i : Nat) : Ty → List (String × C.Ty)
   | .arr s => (List.range s.numel).map fun c => (Codegen.paramArgName i (some c), .real)
   | .iarr s => (List.range s.numel).map fun c => (Codegen.paramArgName i (some c), .int)
 
-/-- **The arguments of the generated code of the kernel** (see the module documentation). `istore`: for every
+/-- **The arguments of the generated code of the kernel**, in order (see the module documentation). `istore`: for every
 input buffer of integers, the width in bytes and the signedness of its storage (`Ins.istore`). -/
+def Kernel.launchArgs (k : Kernel) (istore : List (Nat × Bool) := []) : List LaunchArg :=
+  (k.sig.bufs.zipIdx.map fun (τ, i) =>
+    { name := Codegen.bufName i, ty := .ptr .global true (Codegen.bufElem (istore.getD i (4, true)) τ)
+      role := .input i }) ++
+  (k.sig.outs.zipIdx.map fun (_, j) =>
+    { name := Codegen.outName j, ty := .ptr .global false .real, role := .output j }) ++
+  (k.sig.bufs.zipIdx.map fun (_, i) => { name := Codegen.sizeName i, ty := .int, role := .inputSize i }) ++
+  (k.sig.outs.zipIdx.map fun (_, j) => { name := Codegen.outSizeName j, ty := .int, role := .outputSize j }) ++
+  ((Codegen.dimArgs k).map fun (i, a) => { name := Codegen.dimName i a, ty := .int, role := .inputDim i a }) ++
+  [{ name := Codegen.groupsName, ty := .int, role := .groups }] ++
+  ((Codegen.gdimArgs k).map fun a => { name := Codegen.gdimName a, ty := .int, role := .gridDim a }) ++
+  (k.sig.params.zipIdx.flatMap fun (τ, i) =>
+    (Codegen.paramArgs i τ).zipIdx.map fun ((name, ty), c) => { name := name, ty := ty, role := .param i c }) ++
+  [{ name := Codegen.flagName, ty := .cint, role := .inBounds }]
+
+/-- **The signature of the generated code of the kernel**: its arguments (`Kernel.launchArgs`; who needs only them takes them
+from there, the other fields walk the program) and how it is launched. -/
 def Kernel.launchSig (k : Kernel) (istore : List (Nat × Bool) := []) : LaunchSig where
   name := Codegen.fnName
-  args :=
-    (k.sig.bufs.zipIdx.map fun (τ, i) =>
-      { name := Codegen.bufName i, ty := .ptr .global true (Codegen.bufElem (istore.getD i (4, true)) τ)
-        role := .input i }) ++
-    (k.sig.outs.zipIdx.map fun (_, j) =>
-      { name := Codegen.outName j, ty := .ptr .global false .real, role := .output j }) ++
-    (k.sig.bufs.zipIdx.map fun (_, i) => { name := Codegen.sizeName i, ty := .int, role := .inputSize i }) ++
-    (k.sig.outs.zipIdx.map fun (_, j) => { name := Codegen.outSizeName j, ty := .int, role := .outputSize j }) ++
-    ((Codegen.dimArgs k).map fun (i, a) => { name := Codegen.dimName i a, ty := .int, role := .inputDim i a }) ++
-    [{ name := Codegen.groupsName, ty := .int, role := .groups }] ++
-    ((Codegen.gdimArgs k).map fun a => { name := Codegen.gdimName a, ty := .int, role := .gridDim a }) ++
-    (k.sig.params.zipIdx.flatMap fun (τ, i) =>
-      (Codegen.paramArgs i τ).zipIdx.map fun ((name, ty), c) => { name := name, ty := ty, role := .param i c }) ++
-    [{ name := Codegen.flagName, ty := .cint, role := .inBounds }]
+  args := k.launchArgs istore
   hostGrid := Codegen.gridRank k
   deviceRank := Codegen.deviceRank k
   deviceGrid := Codegen.deviceGrid k

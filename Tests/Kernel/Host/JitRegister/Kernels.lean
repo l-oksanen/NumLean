@@ -38,6 +38,11 @@ def wide : ElemKernel .real := kernel% [x] => return x[gid] * x[gid] + 0.5
 /-- A kernel that no module registers. -/
 def bare : ElemKernel .real := kernel% [x] => return x[gid] - 0.25
 
+/-- `c * x[i]` for `c` the number `(p + 1) q`: a family of kernels with two numbers known at run time. -/
+def scaleBy (p q : Nat) : ElemKernel .real where
+  sig := { params := [], bufs := [.real] }
+  body := .ret (.rbin .mul (.litNat ((p + 1) * q)) (.load .here .gid))
+
 kernel_precompile stencil at Float64, Float32
 kernel_precompile wide at Float64 (target "avx512f")
 kernel_precompile wide at Float64 (target "avx2,fma")
@@ -68,6 +73,17 @@ variable {R Rs : Type} [RealModelOps R Rs]
 
 /-- The launch of `bare`. -/
 @[noinline] def bareG {n : Nat} (x : R^[n]) : R^[n] := bare.run () (AnyBuf.ofTensor x, ()) (Fin n)
+
+/-- Counts a call (the counter `3` of the JIT, which nothing else uses) and gives `x`. -/
+unsafe def countedImpl {α : Type} (n : α) : α := unsafeBaseIO do Host.Jit.countAdd 3; pure n
+
+/-- `n`; at run time the call is counted: how often a family of kernels is built. -/
+@[implemented_by countedImpl, noinline] def counted {α : Type} (n : α) : α := n
+
+/-- The launch of `scaleBy p q` through `Kernel.memo`. -/
+@[noinline] def scaleByG (p q : Nat) {n : Nat} (x : R^[n]) : R^[n] :=
+  (scaleBy p q).run () (AnyBuf.ofTensor x, ()) (Fin n)
+    (K := Kernel.memo (fun (p, q) => (scaleBy (counted p) q).toKernel) (p, q)) (hK := rfl)
 
 /-- The launch of `floorLoad 0 16` without a proof of the precondition of its primitive. -/
 @[noinline] def floorG {n : Nat} (x : R^[n]) : R^[n] := (Floor.floorLoad 0 16).run () (AnyBuf.ofTensor x, ()) (Fin n)

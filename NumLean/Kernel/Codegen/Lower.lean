@@ -811,7 +811,7 @@ def paramLocals (k : Kernel) : List C.Stmt :=
 /-- The parameters of the generated function: the arguments of the launch (`Kernel.launchSig`). `noAlias`: the
 outputs are buffers that nothing else points into. -/
 def fnParams (k : Kernel) (istore : List (Nat × Bool)) (noAlias : Bool) : List C.Param :=
-  (k.launchSig istore).args.map fun a =>
+  (k.launchArgs istore).map fun a =>
     { ty := a.ty, name := a.name
       restrict := noAlias && (match a.role with
         | .output _ => true

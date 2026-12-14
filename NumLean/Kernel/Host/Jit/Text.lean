@@ -33,7 +33,7 @@ precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` a
 The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
 integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
 
-**The key** (`hashText` of the text: two FNV-1a of 64 bits, 32 hexadecimal digits) indexes the text: the table of
+**The key** (`hashText` of the text: the hash of strings of the runtime and the length, 32 hexadecimal digits) indexes the text: the table of
 the process maps keys to entries, the cache on disk is keyed by the hash of the key, the target, the flags and
 the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (FNV
 collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and a
@@ -89,35 +89,42 @@ build for wider vectors may contain. -/
 def targetChars (t : String) : String :=
   String.ofList (t.toList.filter fun c => c.isAlphanum || c == ',' || c == '.' || c == '_')
 
-/-- The bytes of `s` from `i` on after `out`, with the holes `#1`, `#2`, `#3` replaced by `hk_a1`, `hk_a2`, `hk_a3`. -/
-def bindFrom (s : ByteArray) (i : Nat) (out : ByteArray) : ByteArray :=
+/-- The bytes of `s` from `start` on after `out`, with the holes `#1`, `#2`, `#3` replaced by `hk_a1`, `hk_a2`, `hk_a3`; the
+bytes from `start` to `i` have no hole. The bytes between two holes are copied at once. -/
+def bindFrom (s : ByteArray) (start i : Nat) (out : ByteArray) : ByteArray :=
   if h : i < s.size then
-    let c := s[i]
-    let d := if h' : i + 1 < s.size then s[i + 1] else 0
-    if c == 35 && 49 ≤ d && d ≤ 51 then
-      bindFrom s (i + 2) (((((out.push 104).push 107).push 95).push 97).push d)
-    else bindFrom s (i + 1) (out.push c)
-  else out
+    if s[i] == 35 then
+      let d := if h' : i + 1 < s.size then s[i + 1] else 0
+      if 49 ≤ d && d ≤ 51 then
+        let out := s.copySlice start out out.size (i - start) false
+        bindFrom s (i + 2) (i + 2) (((((out.push 104).push 107).push 95).push 97).push d)
+      else bindFrom s start (i + 1) out
+    else bindFrom s start (i + 1) out
+  else s.copySlice start out out.size (s.size - start) false
 termination_by s.size - i
 
 /-- A piece with its holes bound to the arguments `hk_a1`, `hk_a2`, `hk_a3` of a C function, in one pass
 (`String.replace` takes about 100 ns a byte, most of the time of a first launch of a registered kernel). -/
 def bindHoles (s : String) : String :=
-  (String.fromUTF8? (bindFrom s.toUTF8 0 (ByteArray.emptyWithCapacity (s.utf8ByteSize + s.utf8ByteSize / 8)))).getD ""
+  (String.fromUTF8? (bindFrom s.toUTF8 0 0 (ByteArray.emptyWithCapacity (s.utf8ByteSize + s.utf8ByteSize / 8)))).getD ""
 
 /-- The name of the function of the body in the text of the JIT. -/
 def bodyName : String := "numlean_jit_body"
 
-/-- The text of a kernel for the target `t` from its pieces: the body, and the entry for the body `bodyName`. -/
-def textOf (body entry t : String) : String :=
+/-- The text of a kernel for the target `t` from its pieces with their holes bound (`bindHoles`): the body, and the entry
+for the body `bodyName`. -/
+def textOfBound (body entry t : String) : String :=
   let t := targetChars t
   prelude ++
   (if t.isEmpty then "" else
     s!"#pragma clang attribute push(__attribute__((target(\"{t}\"))), apply_to=function)\n") ++
-  s!"static uint8_t {bodyName}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {bindHoles body};\n}\n" ++
+  s!"static uint8_t {bodyName}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {body};\n}\n" ++
   (if t.isEmpty then "" else "#pragma clang attribute pop\n") ++
   "__attribute__((visibility(\"default\"))) size_t numlean_jit_entry(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
-  s!"  return {bindHoles entry};\n}\n"
+  s!"  return {entry};\n}\n"
+
+/-- The text of a kernel for the target `t` from its pieces: the body, and the entry for the body `bodyName`. -/
+def textOf (body entry t : String) : String := textOfBound (bindHoles body) (bindHoles entry) t
 
 /-- **The stand-alone C text of the kernel `k` at the precision `p`**, compiled for the target `t` of the C compiler
 (empty: the default target of the package's build; otherwise a list of features, `avx512f` or `avx2,fma`, the
@@ -181,21 +188,13 @@ def textSymbol (txt : String) : String :=
   s!"__attribute__((visibility(\"default\"))) const char numlean_jit_text[] = \"{body}\";\n" ++
   s!"__attribute__((visibility(\"default\"))) const size_t numlean_jit_text_len = {b.size};\n"
 
-/-- FNV-1a of 64 bits of the bytes `b`, from the offset `h`. -/
-def fnv (h : UInt64) (b : ByteArray) : UInt64 := Id.run do
-  let mut h := h
-  for i in [0:b.size] do
-    h := (h ^^^ (b.get! i).toUInt64) * 1099511628211
-  return h
-
 /-- The 16 hexadecimal digits of `x`. -/
 def hex64 (x : UInt64) : String :=
   String.ofList ((List.range 16).reverse.map fun i => Nat.digitChar ((x >>> (4 * i).toUInt64) &&& 15).toNat)
 
-/-- **The hash of a text**: two FNV-1a of 64 bits from two offsets, 32 hexadecimal digits. -/
-def hashText (s : String) : String :=
-  let b := s.toUTF8
-  hex64 (fnv 14695981039346656037 b) ++ hex64 (fnv 0x84222325cbf29ce4 b)
+/-- **The hash of a text**: the 64 bits of the hash of strings of the runtime and the number of bytes, 32 hexadecimal
+digits. Not a proof of anything: who finds an entry by it compares the whole text. -/
+def hashText (s : String) : String := hex64 s.hash ++ hex64 s.utf8ByteSize.toUInt64
 
 /-- The slot of a cell that holds the entry of a precision (`Host.Jit.Cell`); the body is two slots further. -/
 def precSlot : Prec → USize

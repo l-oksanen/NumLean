@@ -348,8 +348,8 @@ def caseExterns : IO Unit := do
     throw <| IO.userError "jit externs: Cell.set, Cell.peek"
   -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)
-  let a : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 1
-  let b : Nat := unsafe Host.Jit.memoForImpl key 5 fun _ => 2
+  let a : Nat := unsafe memoForImpl key 5 fun _ => 1
+  let b : Nat := unsafe memoForImpl key 5 fun _ => 2
   unless a == 1 && b == 1 do throw <| IO.userError "jit externs: memoForImpl"
   IO.println "jit externs: every extern answered"
 
