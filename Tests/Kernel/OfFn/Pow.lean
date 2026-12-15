@@ -35,10 +35,12 @@ def sqDists {n k d : Nat} (P : R^[n, d]) (C : R^[k, d]) : R^[n, k] :=
 
 end Generic
 
-/-! ### At `Float64` -/
+/-! ### At `Float64`
 
-def sqK {n : Nat} (x : Float64^[n]) : Float64^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
-def p5K {n : Nat} (x : Float64^[n]) : Float64^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
+The kernels are compiled with the module: `agree` and `agree32` are constants, whose launches run when the program starts. -/
+
+@[jit_precompile Float64] def sqK {n : Nat} (x : Float64^[n]) : Float64^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
+@[jit_precompile Float64] def p5K {n : Nat} (x : Float64^[n]) : Float64^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
 
 /-- `true` iff `needle` occurs in `s`. -/
 def has (s needle : String) : Bool := (s.splitOn needle).length > 1
@@ -51,8 +53,8 @@ def has (s needle : String) : Bool := (s.splitOn needle).length > 1
 
 /-! ### At `Float32`: `x ^ 5` is `powf`, as `Float32.powNat`, not `pow` in double -/
 
-def sqK32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
-def p5K32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
+@[jit_precompile Float32] def sqK32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => (x[i] + 1) ^ 2
+@[jit_precompile Float32] def p5K32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] ^ 0
 
 #guard has (Kernel.toHostC (ElemKernel.toKernel p5K32.ofFnK_1) .f32 .i32) "powf("
 #guard !has (Kernel.toHostC (ElemKernel.toKernel sqK32.ofFnK_1) .f32 .i32) "powf("
