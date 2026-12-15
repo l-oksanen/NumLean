@@ -204,7 +204,8 @@ error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelL
 #guard_msgs in
 def registerOther : UInt8 := KernelLang.Host.Jit.registerText "a key" "" "a text" 4096
 
-kernel_precompile KernelLang.updN .mul 1 at Float64
+-- a kernel that the library does not register (`Kernel/Host/Precompiled.lean` has the ranks `0` to `6`)
+kernel_precompile KernelLang.updN .mul 7 at Float64
 
 open Lean Elab Command in
 /-- The declarations that `kernel_precompile` added to this module, and whether each that takes or has an address is

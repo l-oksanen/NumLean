@@ -59,8 +59,6 @@ public import NumLean.Kernel.Host.Model
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Ops.AxpySelf
 public import NumLean.Kernel.Host.Ops.AxpySelfLemmas
-public import NumLean.Kernel.Host.Ops.Copy
-public import NumLean.Kernel.Host.Ops.CopyLemmas
 public import NumLean.Kernel.Host.Ops.Direct
 public import NumLean.Kernel.Host.Ops.DirectLemmas
 public import NumLean.Kernel.Host.Ops.Gemm

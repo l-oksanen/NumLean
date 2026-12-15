@@ -58,7 +58,7 @@ theorem lawfulRoundingTensorRingOpsAutoSpec [KernelOps R] (h0 : AddZeroExact R) 
 
 /-- **The rounding laws of the size-aware tensor algebra of the host**, for any decisions and codes:
 `LawfulRoundingTensorRingOps Rs R` for `Host.tensorRingOpsAuto ch K`. -/
-theorem lawfulRoundingTensorRingOpsAuto [Direct R] (h0 : AddZeroExact R) (ch : Choice) (K : RealCodes R) :
+theorem lawfulRoundingTensorRingOpsAuto [KernelOps R] [Direct R] (h0 : AddZeroExact R) (ch : Choice) (K : RealCodes R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsAuto ch K) := by
   unfold tensorRingOpsAuto
   rw [leafSplit_eq]
@@ -67,16 +67,14 @@ theorem lawfulRoundingTensorRingOpsAuto [Direct R] (h0 : AddZeroExact R) (ch : C
 
 end
 
-/-- **`Host.tensorRingOpsAuto32` is the dispatch over the specification on `Float32`**, for every `KernelOps Float32`.
--/
-theorem tensorRingOpsAuto32_eq (ops : KernelOps Float32) :
-    tensorRingOpsAuto32 = @tensorRingOpsAutoSpec Float32 (Buffer Float32) _ _ _ _ _ ops choice32 :=
+/-- **`Host.tensorRingOpsAuto32` is the dispatch over the specification on `Float32`**. -/
+theorem tensorRingOpsAuto32_eq :
+    tensorRingOpsAuto32 = (tensorRingOpsAutoSpec choice32 : TensorRingOps (Buffer Float32) Float32) :=
   tensorRingOpsAuto_eq choice32 realCodes32
 
-/-- **`Host.tensorRingOpsAuto64` is the dispatch over the specification on `Float64`**, for every `KernelOps Float64`.
--/
-theorem tensorRingOpsAuto64_eq (ops : KernelOps Float64) :
-    tensorRingOpsAuto64 = @tensorRingOpsAutoSpec Float64 (Buffer Float64) _ _ _ _ _ ops choice64 :=
+/-- **`Host.tensorRingOpsAuto64` is the dispatch over the specification on `Float64`**. -/
+theorem tensorRingOpsAuto64_eq :
+    tensorRingOpsAuto64 = (tensorRingOpsAutoSpec choice64 : TensorRingOps (Buffer Float64) Float64) :=
   tensorRingOpsAuto_eq choice64 realCodes64
 
 section Real

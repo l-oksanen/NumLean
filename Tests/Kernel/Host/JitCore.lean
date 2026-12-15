@@ -18,13 +18,13 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
 (`Host.Jit.count`):
 
 * `externs`: every `extern` of `Kernel/Host/Jit/` called once, outside a launch, with the value it must give;
-* `concurrent`: eight tasks launch `dotChunkN4 1` at `Float32` for the first time at once: one compilation (the
+* `concurrent`: eight tasks launch `dotChunkN 3 1` at `Float32` for the first time at once: one compilation (the
   lock of the key);
 * `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`), launched through their entries
   (`runBy`), against the precompiled launches of the same kernels (that of a `Tensor.ofFnK`: against the loop), bit for bit, at `Float32` and `Float64`: an update
-  (`updN .axpy 1`, into a fresh output and in place), a reduction (`dotChunkN4 1`), the per-element kernel of a
+  (`updS 1`, into a fresh output and in place), a reduction (`dotChunkN 3 1`), the per-element kernel of a
   `Tensor.ofFnK`, and that of a `Tensor.map`; then the test of the entries against
-  `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
+  `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN 3 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
 * `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
   was cut is compiled again, the compiler gets an environment of its own;
@@ -47,11 +47,25 @@ def sq64 {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x
 /-- A map at `Float64`. -/
 def mapE64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => ROps.exp v * v - 1.0
 
-/-- `updN .axpy 1`, prepared at run time. -/
-def axpyP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "updN.axpy.m1"
+/-- The update `y := (a y + x) x` through layouts of `r` axes. The kernels of this file are none that a module registers (the
+library in `Kernel/Host/Precompiled.lean`): the cases count compilations, and a registered kernel is never compiled. -/
+def updS (r : Nat) : StoreKernel where
+  sig := updN.sig r
+  count := .ret (.litInt 1)
+  dest := .ret (updN.yPos false r)
+  val := .ret (.rbin .mul (Update.Op.expr .xpby r false (updN.xPos false r)) (.load (.there .here) (updN.xPos false r)))
 
-/-- `dotChunkN4 1`, prepared at run time. -/
-def dotP : Host.Jit.Prepared dotChunkN4.m1.kernel := Host.Jit.Prepared.ofKernel _ "dotChunkN4.m1"
+/-- `updS 1` as a kernel. -/
+def updK : Kernel := (updS 1).toKernel
+
+/-- The partial sums of a dot product over one axis, by `8` lanes. -/
+def dotK : Kernel := dotChunkN 3 1
+
+/-- `updK`, prepared at run time. -/
+def updP : Host.Jit.Prepared updK := Host.Jit.Prepared.ofKernel _ "updK"
+
+/-- `dotK`, prepared at run time. -/
+def dotP : Host.Jit.Prepared dotK := Host.Jit.Prepared.ofKernel _ "dotK"
 
 /-- The kernel of `sq64`, prepared at run time (the kernel does not depend on the scalar). -/
 def sqP : Host.Jit.Prepared sq64.ofFnK_1.toKernel := Host.Jit.Prepared.ofKernel _ "sq64.ofFnK_1"
@@ -75,14 +89,36 @@ def runBy {k : Kernel} (_c : Host.Jit.Prepared k) (_hs : HostScalar R Rs) (param
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   k.evalTensorAt params ins gdims 0 init
 
-/-- `y := a x + y` by the JIT, into a fresh output. -/
-def axpyJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
-  runBy axpyP hs (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y
+/-- A launch with one output: the kernel, the parameters, the inputs, the grid, the initial contents. -/
+def LaunchOf (R : Type) [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R] : Type _ :=
+  (k : Kernel) → Host.Jit.Prepared k → Env R k.sig.params → Ins R k.sig.bufs → List Nat → {m : Nat} →
+    Tensor R (Fin m) → Tensor R (Fin m)
+
+/-- `y := (a y + x) x` by the launch `run`, into a fresh output. -/
+def updBy (run : LaunchOf (Rt := Rt) (Rs := Rs) R) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
+  run updK updP (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y
+
+/-- The partial sums of `x · y` by the launch `run`. -/
+def dotBy (run : LaunchOf (Rt := Rt) (Rs := Rs) R) {n : Nat} (x y : R^[n]) : R^[1] :=
+  run dotK dotP ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
+    (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] (Tensor.replicate 0)
+
+/-- The launch by the interpreter: the reference. -/
+def interp : LaunchOf (Rt := Rt) (Rs := Rs) R := fun k _ params ins gdims _ init => k.evalTensorAt params ins gdims 0 init
+
+/-- `y := (a y + x) x` by the JIT. -/
+def updJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
+  updBy (fun _ c params ins gdims _ init => runBy c hs params ins gdims init) a o s x y
+
+/-- `y := (a y + x) x` by the interpreter. -/
+def updRef {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] := updBy interp a o s x y
 
 /-- The partial sums of `x · y` by the JIT. -/
 def dotJit (hs : HostScalar R Rs) {n : Nat} (x y : R^[n]) : R^[1] :=
-  runBy dotP hs ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
-    (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] (Tensor.replicate 0)
+  dotBy (fun _ c params ins gdims _ init => runBy c hs params ins gdims init) x y
+
+/-- The partial sums of `x · y` by the interpreter. -/
+def dotRef {n : Nat} (x y : R^[n]) : R^[1] := dotBy interp x y
 
 /-- The map by the JIT, into its input. -/
 def mapJit (hs : HostScalar R Rs) {n : Nat} (x : R^[n]) : R^[n] := runBy mapP hs () (AnyBuf.ofTensor x, ()) [n] x
@@ -162,7 +198,7 @@ def agree (what : String) (seen : Seen) (vs : List (Nat × Nat)) : IO Seen := do
   pure seen
 
 /-- **The test of the entry against `Host.Jit.verdict`** on launches of the kernels whose bodies are loaded: small and
-large operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updN .axpy 1` and the grid), an
+large operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updS 1` and the grid), an
 output larger than the operands. The entry may be safer, only where a number passes `2^63`. -/
 def caseTest : IO Unit := do
   let x : Float^[3] := vecF 1
@@ -174,11 +210,11 @@ def caseTest : IO Unit := do
   for o in big do
     for st in big do
       for e in [0, 3, 4, 2 ^ 31, 2 ^ 40, 2 ^ 63, 2 ^ 64] do
-        let v := verdicts axpyP hostScalar64 ((0.5 : Float), (o, (st, (o, (st, ())))))
+        let v := verdicts updP hostScalar64 ((0.5 : Float), (o, (st, (o, (st, ())))))
           (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [e] (ms := [3]) (y, ()) false
-        seen ← agree s!"axpy {o} {st} [{e}]" seen [v]
+        seen ← agree s!"upd {o} {st} [{e}]" seen [v]
         if o.natAbs ≤ 2 ^ 20 && st.natAbs ≤ 2 ^ 20 && e ≤ 2 ^ 40 then
-          small ← agree s!"axpy {o} {st} [{e}]" small [v]
+          small ← agree s!"upd {o} {st} [{e}]" small [v]
   for n in ([0, 1, 3, 1000, 2 ^ 31, 2 ^ 40] : List Nat) do
     for g in [[1], [3], [2 ^ 32], [2, 3]] do
       seen ← agree s!"dot {n} {g}" seen [verdicts dotP hostScalar64
@@ -195,8 +231,7 @@ def caseTest : IO Unit := do
   unless small.toList.all fun ((a, b), _) => a == b do
     throw <| IO.userError "jit test: the entry is safer than Host.Jit.verdict on small numbers"
 
-/-- The first launch of each kernel (timed: it compiles or loads it), then the bits against the precompiled
-launches. `n` above the size from which `Tensor.map` runs its compiled kernel. -/
+/-- The first launch of each kernel (timed: it compiles or loads it), then the bits against the interpreter. `n` above the size from which `Tensor.map` runs its compiled kernel. -/
 def caseBits : IO Unit := do
   let base ← counts
   let n := 3000
@@ -206,26 +241,26 @@ def caseBits : IO Unit := do
   let y32 : Float32^[n] := vecF32 2
   let mut firsts : Array Float := #[]
   -- the first launches, one per kernel and precision
-  let (a64, t) ← timed (fun _ => axpyJit hostScalar64 (0.75 : Float) 0 1 x y); firsts := firsts.push t
-  let (a32, t) ← timed (fun _ => axpyJit hostScalar32 (0.75 : Float32) 0 1 x32 y32); firsts := firsts.push t
+  let (a64, t) ← timed (fun _ => updJit hostScalar64 (0.75 : Float) 0 1 x y); firsts := firsts.push t
+  let (a32, t) ← timed (fun _ => updJit hostScalar32 (0.75 : Float32) 0 1 x32 y32); firsts := firsts.push t
   let (d64, t) ← timed (fun _ => dotJit hostScalar64 x y); firsts := firsts.push t
   let (d32, t) ← timed (fun _ => dotJit hostScalar32 x32 y32); firsts := firsts.push t
   let (s64, t) ← timed (fun _ => sqJit hostScalar64 x); firsts := firsts.push t
   let (s32, t) ← timed (fun _ => sqJit hostScalar32 x32); firsts := firsts.push t
   let (m64, t) ← timed (fun _ => mapJit hostScalar64 x); firsts := firsts.push t
   let (m32, t) ← timed (fun _ => mapJit hostScalar32 x32); firsts := firsts.push t
-  same "axpy 64" (bits64 a64) (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
-  same "axpy 32" (bits32 a32) (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
+  same "upd 64" (bits64 a64) (bits64 (updRef (0.75 : Float) 0 1 x y))
+  same "upd 32" (bits32 a32) (bits32 (updRef (0.75 : Float32) 0 1 x32 y32))
   same "dot 64" (bits64 d64)
-    (bits64 (dotChunkN4.m1.launch64 (n : Int) 1 (n : Int) 0 1 0 1 x y 1 (Tensor.replicate 0 : Float^[1])))
+    (bits64 (dotRef x y))
   same "dot 32" (bits32 d32)
-    (bits32 (dotChunkN4.m1.launch32 (n : Int) 1 (n : Int) 0 1 0 1 x32 y32 1 (Tensor.replicate 0 : Float32^[1])))
+    (bits32 (dotRef x32 y32))
   same "ofFnK 64" (bits64 s64) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + x[i] / 3.0 : Float^[n]))
   same "ofFnK 32" (bits32 s32) (bits32 (Tensor.ofFn fun i => x32[i] * x32[i] + x32[i] / 3.0 : Float32^[n]))
   same "map 64" (bits64 m64) (bits64 (Tensor.ofFn fun i => ROps.exp x[i] * x[i] - 1.0 : Float^[n]))
   same "map 32" (bits32 m32) (bits32 (Tensor.ofFn fun i => ROps.exp x32[i] * x32[i] - 1.0 : Float32^[n]))
   -- a later launch: from the cell of the kernel
-  let (_, later) ← timed (fun _ => axpyJit hostScalar64 (0.5 : Float) 0 1 x y)
+  let (_, later) ← timed (fun _ => updJit hostScalar64 (0.5 : Float) 0 1 x y)
   let (c, l) ← since base
   IO.println s!"jit bits: compiled {c}, loaded {l}; first launches (us): {firsts.toList.map (·.round)}; a later one: {later} us"
   caseTest
@@ -239,16 +274,15 @@ def caseConcurrent : IO Unit := do
   let mut i := 0
   for t in tasks do
     let r ← IO.ofExcept t.get
-    unless r == bits32 (dotChunkN4.m1.launch32 1000 1 1000 0 1 0 1 x (vecF32 (n := 1000) i) 1
-        (Tensor.replicate 0 : Float32^[1])) do
+    unless r == bits32 (dotRef x (vecF32 (n := 1000) i)) do
       throw <| IO.userError s!"jit concurrent: task {i}: the bits differ"
     i := i + 1
   let (c, l) ← since base
   IO.println s!"jit concurrent: compiled {c}, loaded {l}"
   unless c + l == 1 do throw <| IO.userError s!"jit concurrent: {c + l} compilations or loads, expected 1"
 
-/-- The kernel of `updN .axpy r`, made at run time from `r` (a new object at each call). -/
-@[noinline] def axpyKernel (r : Nat) : Kernel := (updN .axpy r).toKernel
+/-- The kernel of `updS r`, made at run time from `r` (a new object at each call). -/
+@[noinline] def updKernel (r : Nat) : Kernel := (updS r).toKernel
 
 universe u in
 /-- The run-time body of `sameObject`. -/
@@ -262,8 +296,8 @@ universe u in
 object), and the copy's launch needs no compilation of its own. -/
 def caseMemo : IO Unit := do
   let base ← counts
-  let k1 := axpyKernel 1
-  let k2 := axpyKernel 1
+  let k1 := updKernel 1
+  let k2 := updKernel 1
   let p1 := Host.Jit.Prepared.ofKernelMemo k1
   let p1' := Host.Jit.Prepared.ofKernelMemo k1
   let p2 := Host.Jit.Prepared.ofKernelMemo k2
@@ -385,7 +419,7 @@ def caseExterns : IO Unit := do
   Host.Jit.ccSet "cc-b"
   unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
   -- a cell: set, then peek, the eight slots (the entries, the marks, the facts); a slot past them is `0`
-  let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
+  let cell := Host.Jit.Cell.new "a cell" (updKernel 1)
   unsafe cell.set 2 7
   unsafe cell.set 7 9
   unsafe cell.set 8 11
@@ -421,15 +455,15 @@ def caseExterns : IO Unit := do
     throw <| IO.userError s!"jit externs: memoForImpl of a key: {n}, {z}, {t}, {s}, {h}"
   IO.println "jit externs: every extern answered"
 
-/-- A cell of `updN .axpy 1` whose code `caseCollision` sets by hand. -/
-def collisionP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "collision"
+/-- A cell of `updS 1` whose code `caseCollision` sets by hand. -/
+def collisionP : Host.Jit.Prepared updK := Host.Jit.Prepared.ofKernel _ "collision"
 
 /-- Puts the entry `e` into the slot of the precision `p` of `collisionP`. -/
 unsafe def setCollisionCode (p : Prec) (e : USize) : IO Unit := do
   collisionP.cell.set (Host.Jit.precSlot p) e
 
 /-- **Two texts of one key** (a collision of the hash, forced: `resolveKeyed` with one key for both): each gets the
-body of its own library, and that body computes its own kernel. The texts are those of `updN .axpy 1` at `Float64`
+body of its own library, and that body computes its own kernel. The texts are those of `updS 1` at `Float64`
 (`A`) and at `Float32` (`B`). `A` is resolved (compiled into `D.so` and loaded), then `B` under the same key: the
 table finds no body for `B` (the texts differ), the library `D.so` on disk is `A`'s (refused), `B` is compiled.
 Before the fix of review 2 the second `dlopen` of `D.so` gave the library already loaded, `A`'s, and `B`'s launches
@@ -438,8 +472,8 @@ ran `A`'s body. Then each is resolved again (the table), and the bodies stay apa
 (`A`'s body on `Float32` data would read them as doubles). -/
 def caseCollision : IO Unit := do
   let key := "collision " ++ toString (← IO.monoNanosNow)
-  let ta := Host.Jit.text updN.axpy.m1.kernel .f64
-  let tb := Host.Jit.text updN.axpy.m1.kernel .f32
+  let ta := Host.Jit.text updK .f64
+  let tb := Host.Jit.text updK .f32
   unless ta != tb do throw <| IO.userError "jit collision: the two texts are equal"
   let ba ← unsafe Host.Jit.resolveKeyed "A" .f64 "" ta key
   let bb ← unsafe Host.Jit.resolveKeyed "B" .f32 "" tb key
@@ -462,10 +496,10 @@ def caseCollision : IO Unit := do
   let pb : Float32 × Int × Int × Int × Int × Unit := (0.75, 0, 1, 0, 1, ())
   same "collision: the body of A" (bits64 (runBy collisionP hostScalar64 pa
       (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y))
-    (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
+    (bits64 (updRef (0.75 : Float) 0 1 x y))
   same "collision: the body of B" (bits32 (runBy collisionP hostScalar32 pb
       (AnyBuf.ofTensor y32, (AnyBuf.ofTensor x32, ())) [n] y32))
-    (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
+    (bits32 (updRef (0.75 : Float32) 0 1 x32 y32))
   IO.println "jit collision: each body computes its own kernel"
   -- the cache directory that the JIT made is private (`0700`), whatever the umask (`0002` here makes the group
   -- writable): `runCase` made the directory above it private
@@ -478,7 +512,7 @@ def caseOff : IO Unit := do
   let x : Float^[100] := vecF 1
   let y : Float^[100] := vecF 2
   same "off dot 64" (bits64 (dotJit hostScalar64 x y))
-    (bits64 (dotChunkN4.m1.launch64 100 1 100 0 1 0 1 x y 1 (Tensor.replicate 0 : Float^[1])))
+    (bits64 (dotRef x y))
   let (c, l) ← since base
   IO.println s!"jit off: compiled {c}, loaded {l}"
   unless c + l == 0 do throw <| IO.userError "jit off: something was compiled"
@@ -487,7 +521,7 @@ def caseOff : IO Unit := do
 the parent counts the lines on standard error. Also the case of what is kept on the disk (`caseCache`). -/
 def caseNotice : IO Unit := do
   let base ← counts
-  for (k, p) in [(axpyKernel 1, Prec.f64), (axpyKernel 1, .f32), (axpyKernel 2, .f64)] do
+  for (k, p) in [(updKernel 1, Prec.f64), (updKernel 1, .f32), (updKernel 2, .f64)] do
     let txt := Host.Jit.text k p
     let b ← unsafe Host.Jit.resolve "notice" p "" txt
     unless b != 0 || (← Host.Jit.mode) == .off do throw <| IO.userError "jit notice: no body"
@@ -610,16 +644,16 @@ library of the cache compiled again). `caseQuiet` writes a small file whose `#gu
 launches a JIT kernel expects its value only, and elaborates it with `lean` (the shared libraries of NumLean and its dependencies
 loaded, as in a build) in a child with the environment of the case. -/
 
-/-- The source of the file of `caseQuiet`: a `#guard_msgs` over an `#eval` that launches `updN .axpy 1` by the JIT
-(`axpy`) or a map above the floor through the instance (`map`), and expects `true` only. -/
-def quietSource (axpy : Bool) : String :=
+/-- The source of the file of `caseQuiet`: a `#guard_msgs` over an `#eval` that launches `updS 1` by the JIT
+(`upd`) or a map above the floor through the instance (`map`), and expects `true` only. -/
+def quietSource (upd : Bool) : String :=
   "import Tests.Kernel.Host.JitCore\n" ++
   "open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Host.JitCore\n" ++
   "/-- info: true -/\n#guard_msgs in\n#eval show IO Bool from do\n" ++
-  (if axpy then
+  (if upd then
     "  let x : Float^[3000] := vecF 1\n  let y : Float^[3000] := vecF 2\n" ++
-    "  pure (bits64 (axpyJit hostScalar64 0.75 0 1 x y) == " ++
-    "bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x 3000 y))\n"
+    "  pure (bits64 (updJit hostScalar64 0.75 0 1 x y) == " ++
+    "bits64 (updRef (0.75 : Float) 0 1 x y))\n"
   else
     "  let x : Float^[20000] := vecF 1\n" ++
     "  pure (bits64 (x.map fun v => v * 0.5 + 0.25) == " ++
@@ -669,17 +703,17 @@ def runLean (tag source : String) (native : Bool) (base dir : System.FilePath)
   let out ← IO.Process.output sa
   pure (out.exitCode, out.stdout ++ out.stderr)
 
-/-- `runLean` on the file of `quietSource axpy` with NumLean's native code. -/
-def runQuiet (tag : String) (axpy : Bool) (base dir : System.FilePath) (env : Array (String × Option String) := #[])
+/-- `runLean` on the file of `quietSource upd` with NumLean's native code. -/
+def runQuiet (tag : String) (upd : Bool) (base dir : System.FilePath) (env : Array (String × Option String) := #[])
     (groupWrites : Bool := false) : IO (UInt32 × String) :=
-  runLean tag (quietSource axpy) true base dir env groupWrites
+  runLean tag (quietSource upd) true base dir env groupWrites
 
 /-- **The JIT is quiet by default under a build-time `#eval`**: a refused (group-writable) cache with a compiler that
-fails (the map above the floor: the loop), and a foreign library in the cache under the key of the kernel (`axpy`):
+fails (the map above the floor: the loop), and a foreign library in the cache under the key of the kernel (`upd`):
 `#guard_msgs` passes. The same files under `NUMLEAN_JIT=warn`, whose lines are what the default mode printed before
 `Host.Jit.note`, fail on them (so the test sees the lines). -/
 def caseQuiet (base : System.FilePath) : IO Unit := do
-  -- a foreign library under the key of the text of `updN .axpy 1`: the process `lean` makes the library (its `PATH` and
+  -- a foreign library under the key of the text of `updS 1`: the process `lean` makes the library (its `PATH` and
   -- `LD_LIBRARY_PATH` are in the key), whose contents are then replaced, before each run (which compiles it again)
   let foreign := base / "qf"
   discard <| runQuiet "ForeignP" true base foreign

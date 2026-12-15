@@ -122,8 +122,9 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Host/Lib.lean`: The kernels of the library, compiled on the host, and the tables of their code
     - `Kernel/Host/Model.lean`: The scalar models of the float scalars
     - `Kernel/Host/Ops.lean`: The updates, scatters and gathers of `Ops/` with compiled launches
+    - `Kernel/Host/Precompiled.lean`: The kernels of the tensor algebra, compiled with the library
     - `Kernel/Host/Ring.lean`: `TensorRingOps` of the host: the compiled structure `Host.tensorRingOps` and its specification
-    - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the compiled launch
+    - `Kernel/Host/ScatterAdd.lean`: The ordered scatter-add of the host: a dispatch between NumLean's loop and the launch
     - `Kernel/Host/Team.lean`: How many threads a launch gets
     - `Kernel/Host/Test.lean`: The test of a launch of a compiled kernel
     - `Kernel/Host/Tuning.lean`: Tuning: the table that chooses between the generic loops and the compiled kernels
@@ -169,7 +170,6 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
       - `Kernel/Host/Lib/Update.lean`: The update kernels of the library, compiled on the host
     - `Kernel/Host/Ops/`: The updates, scatters and gathers of `Ops/` with compiled launches
       - `Kernel/Host/Ops/AxpySelf.lean`: `tensorAxpySelf` as one compiled launch in place
-      - `Kernel/Host/Ops/Copy.lean`: `TensorType` of the host: `copySlice` by the compiled launch
       - `Kernel/Host/Ops/Direct.lean`: Launches on the operands themselves: the kernels of the vector operations
       - `Kernel/Host/Ops/Gemm.lean`: The matrix product of the host, by tiles: `Host.gemmNewByTiles`, `Host.gemmByTiles`
       - `Kernel/Host/Ops/Gemv.lean`: The matrix-vector product of a matrix through any layout, with compiled launches

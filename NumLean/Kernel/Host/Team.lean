@@ -40,6 +40,11 @@ table and the thread count only; any value gives the same result. -/
     else if k < cap then k
     else team
 
+/-- **Whether a launch of work `work` may be worth several threads** by the point `p` of a schedule: each of two threads has the
+work from which it pays. A function of the size and of the tuning table, not of the process. -/
+@[inline] def teamWorth (p : Tuning.ParPoint) (work : Nat) : Bool :=
+  p.floor != 0 && 2 * p.floor ≤ work && 2 ≤ p.max.word
+
 /-- **The schedule of the launches of a table whose team grows with the work** (`Host.teamPer`): any values give
 the same result, they decide the speed only. The tables take them from the tuning table of the build
 (`Host.Tuning.Sched`) and from the process (`Host.Par.cap`). -/

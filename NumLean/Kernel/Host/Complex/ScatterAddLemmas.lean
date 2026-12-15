@@ -50,11 +50,11 @@ open NumLean.Tensor
 /-- **The complex dispatch of the host is NumLean's loop.** -/
 theorem Lemmas.scatterAddAuto_eq {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
     [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
-    [PairStorage R K Rs Ks] [ComplexPairArith R K] {q : Rank} {shape : Shape q}
-    (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+    [PairStorage R K Rs Ks] [ComplexPairArith R K] [KernelOps R] {q : Rank} {shape : Shape q}
+    (thr : Nat) {m n : Nat}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
-    scatterAddAuto (Rs := Rs) F thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap :=
-  Internal.scatterAddAuto_eq F thr src srcMap dst dstMap
+    scatterAddAuto (Rs := Rs) thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap :=
+  Internal.scatterAddAuto_eq thr src srcMap dst dstMap
 
 /-- The ordered scatter-add of `Complex32` of the host is the instance of `Complex32`. -/
 theorem Lemmas.tensorScatterAddOpsAuto32_eq : tensorScatterAddOpsAuto32 = instTensorScatterAddOpsBufferComplex32 :=

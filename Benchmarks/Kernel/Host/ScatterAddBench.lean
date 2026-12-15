@@ -41,29 +41,29 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R]
 
 /-- One row: the compiled launch against the generic loop, from `dst`, with the source `src`. -/
-@[specialize] def row {m n : Nat} {q : Rank} {shape : Shape q} (op name : String) (reps : Nat)
-    (F : Host.Family (fun p => (scatterRedN p).toKernel) R) (toFloat : R → Float)
+@[specialize] def row [KernelOps R] {m n : Nat} {q : Rank} {shape : Shape q} (op name : String) (reps : Nat)
+    (toFloat : R → Float)
     (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m)) : IO Unit := do
   let it := itersFor (2 * shape.numel)
   let sink (y : R^[m]) : Float := if h : 0 < m then toFloat y[(⟨m - 1, by omega⟩ : Fin m)] else 0
-  let (tk, s1) ← timeLoop reps it dst (fun d => Host.scatterAddAuto F 0 src srcMap d dstMap) sink
+  let (tk, s1) ← timeLoop reps it dst (fun d => Host.scatterAddAuto 0 src srcMap d dstMap) sink
   let (tg, s2) ← timeLoop reps it dst (fun d => ArrayType.tensorScatterAdd src srcMap d dstMap) sink
-  let same := (Host.scatterAddAuto F 0 src srcMap dst dstMap).toVector.toArray ==
+  let same := (Host.scatterAddAuto 0 src srcMap dst dstMap).toVector.toArray ==
     (ArrayType.tensorScatterAdd src srcMap dst dstMap).toVector.toArray
   IO.println s!"{op} {name} {shape.numel}: compiled {showNs tk}, NumLean {showNs tg}, NumLean/compiled {fmt2 (tg / tk)}, equal {same}   ({s1} {s2})"
 
 /-- The five patterns on the shape `a x b`. -/
-@[specialize] def shapes (name : String) (ofFloat : Float → R) (toFloat : R → Float)
-    (F : Host.Family (fun p => (scatterRedN p).toKernel) R) (reps a b : Nat) : IO Unit := do
+@[specialize] def shapes [KernelOps R] (name : String) (ofFloat : Float → R) (toFloat : R → Float)
+    (reps a b : Nat) : IO Unit := do
   let a := a + (← IO.rand 0 0)
   let src : R^[(h(a, b)).numel] := mk ofFloat _ 3
   let rm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.rowMajorMap h(a, b)
   let cm : Layout h(a, b) h((h(a, b)).numel) := FinHTupleMap.colMajorMap h(a, b)
-  row "rowSums" name reps F toFloat src rm (mk ofFloat a 5) (FinHTupleMap.fstMap h(a) h(b))
-  row "colSums" name reps F toFloat src rm (mk ofFloat b 5) (FinHTupleMap.sndMap h(a) h(b))
-  row "colSumsT" name reps F toFloat src cm (mk ofFloat b 5) (FinHTupleMap.sndMap h(a) h(b))
-  row "total" name reps F toFloat src rm (mk ofFloat 1 5) (FinHTupleMap.const h(a, b) h(1) h(0) (by simp))
-  row "inject" name reps F toFloat src rm (mk ofFloat _ 5) rm
+  row "rowSums" name reps toFloat src rm (mk ofFloat a 5) (FinHTupleMap.fstMap h(a) h(b))
+  row "colSums" name reps toFloat src rm (mk ofFloat b 5) (FinHTupleMap.sndMap h(a) h(b))
+  row "colSumsT" name reps toFloat src cm (mk ofFloat b 5) (FinHTupleMap.sndMap h(a) h(b))
+  row "total" name reps toFloat src rm (mk ofFloat 1 5) (FinHTupleMap.const h(a, b) h(1) h(0) (by simp))
+  row "inject" name reps toFloat src rm (mk ofFloat _ 5) rm
 
 /-- The complex dispatch (`Host.Cx.tensorScatterAddOpsAuto64`: the real dispatch on the parts) against NumLean's
 loop, on the sums of the rows and of the columns of a row-major matrix of `Complex64`. -/
@@ -98,7 +98,7 @@ def small (reps : Nat) : IO Unit := do
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
   let (t5, _) ← timeLoop reps it (mk id a 5) (fun d => (NumLean.Internal.instTensorScatterAddOpsOfArrayType
     (Ks := Buffer Float64)).tensorScatterAdd s64 rm d (FinHTupleMap.fstMap h(a) h(b))) sinkR
-  let (t6, _) ← timeLoop reps it (mk id a 5) (fun d => Host.scatterAddAuto scatterRedN.host64 256 s64 rm d
+  let (t6, _) ← timeLoop reps it (mk id a 5) (fun d => Host.scatterAddAuto 256 s64 rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
   let (t7, _) ← timeLoop reps it (mk id a 5) (fun d => (Host.tensorScatterAddOpsAuto64).tensorScatterAdd s64 rm d
     (FinHTupleMap.fstMap h(a) h(b))) sinkR
@@ -124,8 +124,8 @@ def main (args : List String) : IO Unit := do
   for (a, b) in [(10, 10), (100, 100), (1000, 100), (100, 1000), (1000, 1000)] do
     complexShapes reps a b
   for (a, b) in [(10, 10), (100, 10), (10, 100), (100, 100), (1000, 100), (100, 1000), (1000, 1000), (3000, 3000)] do
-    shapes "f32" Float.toFloat32 Float32.toFloat scatterRedN.host32 reps a b
-    shapes "f64" id id scatterRedN.host64 reps a b
+    shapes "f32" Float.toFloat32 Float32.toFloat reps a b
+    shapes "f64" id id reps a b
 
 end NumLean.Benchmarks.Host.ScatterAddBench
 

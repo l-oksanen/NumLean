@@ -70,7 +70,7 @@ specification `Host.tensorRingOpsSpec` (the launches through `KernelOps`) otherw
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
 so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vectors split on the shape
 (`Host.leafSplit`). Not an instance. -/
-@[instance_reducible, inline] def tensorRingOpsAuto [Direct R] (ch : Choice) (K : RealCodes R) :
+@[instance_reducible, inline, jit_unfold] def tensorRingOpsAuto [KernelOps R] [Direct R] (ch : Choice) (K : RealCodes R) :
     TensorRingOps Rs R :=
   leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps K))
 
@@ -84,6 +84,8 @@ so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vec
 @[inline] def choice64 : Choice :=
   Choice.ofTable Tuning.current.f64 fun I J => (realCodes64.gemm.pick I J).isSome
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The size-aware tensor algebra of `Float32` on `Buffer Float32`**: NumLean's loops below
 the tuning of `Host.choice32`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float32) Float32`** (below). Its rounding laws:
@@ -91,6 +93,8 @@ the tuning of `Host.choice32`, the compiled kernels from them on. **The instance
 @[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32 :=
   tensorRingOpsAuto choice32 realCodes32
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The size-aware tensor algebra of `Float64` on `Buffer Float64`**: NumLean's loops below
 the tuning of `Host.choice64`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float64) Float64`** (below). Its rounding laws:

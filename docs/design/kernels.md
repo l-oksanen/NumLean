@@ -135,7 +135,8 @@ loads) comes from a proof the caller gives at the launch.
   parking, `pthread_atfork`, topology from sysfs. Cache affinity: a fixed range per participant and the same worker
   per index (an update of 17–67 MB on 16 threads ran 3 times faster than with one shared counter).
 * The team of a memory-bound launch grows with its work (`Host.teamPer`); compute-bound kernels use the end point of
-  `gemm`. The dispatch takes the compiled kernel when several threads run a call (`Host.parWorth`).
+  `gemm`. The dispatch takes the compiled kernel when a call is large enough for several threads (`Host.parWorth`), whatever the
+  threads of the process: loop and kernel round differently, and the bits must not depend on the process.
 * The matrix product chooses by regime: packed panels of `B` while `B` fits in a share of the L3 cache of a domain,
   row blocks beyond.
 * A worker spins about twice the average of its own idle times below 200 µs, else 2 µs: a fixed 50 µs had the same

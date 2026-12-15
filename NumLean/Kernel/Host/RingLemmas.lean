@@ -45,9 +45,8 @@ namespace NumLean.KernelLang.Host.Lemmas
 
 open NumLean.Tensor
 
-/-- **The tensor algebra by compiled kernels is its specification** `Host.tensorRingOpsSpec`, for any codes and
-through any instance of
-`KernelOps R`. -/
+/-- **The tensor algebra by compiled kernels is its specification** `Host.tensorRingOpsSpec`, for any codes and through any
+instance of `KernelOps R`. -/
 theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] [Direct R] (K : RealCodes R) :
     (tensorRingOps K : TensorRingOps Rs R) = tensorRingOpsSpec := by
@@ -58,22 +57,16 @@ theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r →
       gemmByTiles K.gemm alpha beta A amap B bmap Cm cmap hc
         = KernelLang.Ops.gemm alpha beta A amap B bmap Cm cmap hc :=
     fun alpha beta A amap B bmap Cm cmap hc => Lemmas.gemmByTiles_eq K.gemm alpha beta A amap B bmap Cm cmap hc
-  simp only [tensorRingOps, tensorRingOpsSpec, Ops.Lemmas.sumByChunksDirect_eq, Ops.Lemmas.dotByChunksDirect_eq,
-    Ops.Lemmas.axpyDirect_eq, Ops.Lemmas.scalDirect_eq, Ops.Lemmas.mulDirect_eq, Ops.Lemmas.axpySelfDirect_eq,
-    Ops.Lemmas.gerByRowsDirect_eq, ← KernelLang.Ops.Lemmas.gerByEntry_eq_gerByRows, Ops.Lemmas.gemvByChunks_eq,
+  simp only [tensorRingOps, tensorRingOpsSpec, Ops.Lemmas.gerByRowsDirect_eq, ← KernelLang.Ops.Lemmas.gerByEntry_eq_gerByRows, Ops.Lemmas.gemvByChunks_eq,
     Ops.Lemmas.gemvNewByChunks_eq, hg, Lemmas.gemmNewByTiles_eq]
   rfl
 
-/-- **`Host.tensorRingOps32` is the specification on `Float32`**, for every `KernelOps Float32` (the interpreter, a
-backend). -/
-theorem tensorRingOps32_eq (ops : KernelOps Float32) :
-    tensorRingOps32 = @tensorRingOpsSpec Float32 (Buffer Float32) _ _ _ _ _ ops :=
+/-- **`Host.tensorRingOps32` is the specification on `Float32`**, through the `KernelOps Float32` of the host. -/
+theorem tensorRingOps32_eq : tensorRingOps32 = (tensorRingOpsSpec : TensorRingOps (Buffer Float32) Float32) :=
   tensorRingOps_eq realCodes32
 
-/-- **`Host.tensorRingOps64` is the specification on `Float64`**, for every `KernelOps Float64` (the interpreter, a
-backend). -/
-theorem tensorRingOps64_eq (ops : KernelOps Float64) :
-    tensorRingOps64 = @tensorRingOpsSpec Float64 (Buffer Float64) _ _ _ _ _ ops :=
+/-- **`Host.tensorRingOps64` is the specification on `Float64`**, through the `KernelOps Float64` of the host. -/
+theorem tensorRingOps64_eq : tensorRingOps64 = (tensorRingOpsSpec : TensorRingOps (Buffer Float64) Float64) :=
   tensorRingOps_eq realCodes64
 
 section Real
@@ -138,9 +131,9 @@ theorem lawfulRoundingTensorRingOpsSpec [KernelOps R] (h0 : AddZeroExact R) :
 
 /-- **The rounding laws of the tensor algebra by compiled kernels**: `LawfulRoundingTensorRingOps Rs R` for
 `Host.tensorRingOps K`, for a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/
-theorem lawfulRoundingTensorRingOps [Direct R] (h0 : AddZeroExact R) (K : RealCodes R) :
+theorem lawfulRoundingTensorRingOps [KernelOps R] [Direct R] (h0 : AddZeroExact R) (K : RealCodes R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOps K) :=
-  tensorRingOps_eq (ops := instKernelOpsDefault) K ▸ lawfulRoundingTensorRingOpsSpec h0
+  tensorRingOps_eq K ▸ lawfulRoundingTensorRingOpsSpec h0
 
 end Rounding
 

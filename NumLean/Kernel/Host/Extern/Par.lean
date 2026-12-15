@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Init.System.IO
+public import Mathlib.Data.Quot
 
 /-!
 # The threads of the compiled host kernels
@@ -80,6 +81,15 @@ whether its tiles may run on several threads at all (`Host.Ops.tiledAuto`, the r
 speed only. -/
 @[extern "numlean_par_lean_cap"]
 opaque cap : Unit → UInt32
+
+/-- The run-time body of `many`. -/
+unsafe def manyImpl (_ : Unit) : Trunc Bool := Trunc.mk (unsafeBaseIO (do return 1 < (← threads)))
+
+/-- **Whether several threads may work on one launch in this process** (`threads`). **Trusted:** that the compiled code returns a
+`Bool`, which is all that its type says: every process has its own answer, and all values of `Trunc Bool` are equal, so no statement
+depends on it. A caller gives the proof that its result is the same for both. -/
+@[implemented_by manyImpl]
+opaque many (_ : Unit) : Trunc Bool
 
 /-- **The L3 cache of a domain**, in bytes, as a constant: logically an unspecified number, in a process the L3 cache
 of the smallest L3 domain of the CPUs it may run on (`numlean_par_l3_min`; `0` when sysfs does not say). The matrix

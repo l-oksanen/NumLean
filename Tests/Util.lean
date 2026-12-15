@@ -55,4 +55,12 @@ def offsets {r : Rank} {shape : Shape r} {n : Nat} (map : Layout shape h(n)) : L
 def check (name : String) (ok : Bool) : IO Unit := do
   unless ok do throw <| IO.userError s!"test failed: {name}"
 
+/-- The run-time body of `hasCode`. -/
+unsafe def hasCodeImpl (t : Trunc KernelLang.HasCode) : BaseIO Bool :=
+  return match t.unquot with | .yes => true | .no => false
+
+/-- The answer of `KernelOps.compiled`, which depends on the process: an action. -/
+@[implemented_by hasCodeImpl]
+opaque hasCode (t : Trunc KernelLang.HasCode) : BaseIO Bool
+
 end NumLean.Tests.Util

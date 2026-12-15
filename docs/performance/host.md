@@ -1919,7 +1919,7 @@ load of other processes 3-4. Time per call in µs, one thread → 16 threads (th
   is too much for them (`Float32` `10^5`: 2.1 times with 32768, 1.0 with 65536). A share per thread in time rather than
   entries (the cost per entry of the kernel) is left for later.
 * The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
-  whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
+  whatever the table says for one thread (`Host.parWorth`; by the size only, so also in a process with one thread): the generic loop of strided `mul` at `10^6` `double`s
   is 480 µs, the compiled kernel on 16 threads 41-47.
 
 ## The matrix product through strides (2026-12-08)

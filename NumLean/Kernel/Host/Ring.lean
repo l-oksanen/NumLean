@@ -5,7 +5,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Host.Ops.Direct
+public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Ops.Gemm
+public import NumLean.Kernel.Host.Precompiled
 public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Lib.Direct
 public import NumLean.Kernel.Host.Ops.Reduce
@@ -26,8 +28,8 @@ method the two sides of the host:
 
 | method | `Host.tensorRingOpsSpec` | `Host.tensorRingOps K` |
 |---|---|---|
-| `tensorSum`, `tensorDot` | `Ops.sumByChunksDense`, `Ops.dotByChunksDense`, entry `0` | `Host.Ops.sumByChunksDirect`, `dotByChunksDirect` |
-| `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorMul` | `Ops.axpy`, `axpySelf`, `scal`, `mul` | `Host.Ops.axpyDirect`, `axpySelfDirect`, `scalDirect`, `mulDirect` |
+| `tensorSum`, `tensorDot` | `Ops.sumByChunksDense`, `Ops.dotByChunksDense`, entry `0` | the same |
+| `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorMul` | `Ops.axpy`, `axpySelf`, `scal`, `mul` | the same |
 | `tensorGemvNew`, `tensorGemv` | `Ops.gemvNewByChunks`, `Ops.gemvByChunks` | `Host.Ops.gemvNewByChunks`, `gemvByChunks` |
 | `tensorGer` | `Ops.gerByEntry` | `Host.Ops.gerByRowsDirect` (the same tensor: `Ops.Lemmas.gerByEntry_eq_gerByRows`) |
 | `tensorGemmNew`, `tensorGemm` | `Ops.gemmNew`, `Ops.gemm` (the plain product) | `Host.gemmNewByTiles`, `Host.gemmByTiles` |
@@ -79,18 +81,17 @@ product is the plain one (`Ops.gemm`, `Ops.gemmNew`). What `Host.tensorRingOps` 
 
 /-- **The tensor algebra interface of a real scalar, by compiled kernels**: every method a compiled operation
 over the codes `K` (the table of the module docstring). Not an instance. -/
-@[instance_reducible, inline] def tensorRingOps [Direct R] (K : RealCodes R) : TensorRingOps Rs R :=
+@[instance_reducible, inline, jit_unfold] def tensorRingOps [KernelOps R] [Direct R] (K : RealCodes R) : TensorRingOps Rs R :=
   let T := K.gemm
   let C := K.chunk
   let X := K
   let L := T.lib
-  { tensorSum := fun xs xmap => (Ops.sumByChunksDirect C xs xmap)[(0 : Fin 1)]
-    tensorAxpy := fun a xs xmap ys ymap hymap => Ops.axpyDirect L a xs xmap ys ymap hymap
-    tensorAxpySelf := fun a data srcMap dstMap hdst h =>
-      Ops.axpySelfDirect X.axpySelfN a data srcMap dstMap hdst h L.team
-    tensorScal := fun a xs xmap hxmap => Ops.scalDirect L a xs xmap hxmap
-    tensorDot := fun xs xmap ys ymap => (Ops.dotByChunksDirect C xs xmap ys ymap)[(0 : Fin 1)]
-    tensorMul := fun xs xmap ys ymap hymap => Ops.mulDirect L xs xmap ys ymap hymap
+  { tensorSum := fun xs xmap => (KernelLang.Ops.sumByChunksDense xs xmap)[(0 : Fin 1)]
+    tensorAxpy := fun a xs xmap ys ymap hymap => KernelLang.Ops.axpy a xs xmap ys ymap hymap
+    tensorAxpySelf := fun a data srcMap dstMap hdst h => KernelLang.Ops.axpySelf a data srcMap dstMap hdst h
+    tensorScal := fun a xs xmap hxmap => KernelLang.Ops.scal a xs xmap hxmap
+    tensorDot := fun xs xmap ys ymap => (KernelLang.Ops.dotByChunksDense xs xmap ys ymap)[(0 : Fin 1)]
+    tensorMul := fun xs xmap ys ymap hymap => KernelLang.Ops.mul xs xmap ys ymap hymap
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>
       Ops.gemvByChunks X.mat L C alpha beta A amap x xmap y ymap hymap
     tensorGer := fun alpha x xmap y ymap A amap hamap => Ops.gerByRowsDirect X.ger L alpha x xmap y ymap A amap hamap
@@ -99,10 +100,14 @@ over the codes `K` (the table of the module docstring). Not an instance. -/
     tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewByChunks X.mat L C alpha A amap x xmap
     tensorGemmNew := fun _ _ alpha A amap B bmap => gemmNewByTiles T alpha A amap B bmap }
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The tensor algebra interface of `Float32` on `Buffer Float32`, by compiled kernels.** Not an instance. -/
 @[instance_reducible] def tensorRingOps32 : TensorRingOps (Buffer Float32) Float32 :=
   tensorRingOps realCodes32
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The tensor algebra interface of `Float64` on `Buffer Float64`, by compiled kernels.** Not an instance. -/
 @[instance_reducible] def tensorRingOps64 : TensorRingOps (Buffer Float64) Float64 :=
   tensorRingOps realCodes64

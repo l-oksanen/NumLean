@@ -1,0 +1,60 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import NumLean.Kernel.Host.Jit.Register
+public import NumLean.Kernel.Lib.Reduce.Chunk
+public import NumLean.Kernel.Lib.ScatterRed
+public import NumLean.Kernel.Lib.Update
+public import NumLean.Kernel.Lib.Update.Layout
+public meta import NumLean.Kernel.Host.Jit.Precompile
+public meta import NumLean.Kernel.Lib.Reduce.Chunk
+public meta import NumLean.Kernel.Lib.ScatterRed
+public meta import NumLean.Kernel.Lib.Update
+public meta import NumLean.Kernel.Lib.Update.Layout
+
+/-!
+# The kernels of the tensor algebra, compiled with the library
+
+The operations of `Kernel/Ops/` launch through `KernelOps`, on the host the JIT. The kernels that the tensor algebra of the host
+launches are compiled here, when the library is built, at `Float32` and `Float64` (`@[jit_precompile]`,
+`Host/Jit/Precompile.lean`): a program needs no C compiler for them, and their first launch compiles nothing. The text is the one
+the JIT would compile, so nothing but the time of the first launch depends on this list: a kernel that is missing here (a layout of
+more than six normalised axes) is compiled at run time.
+
+Every kernel is built for the default target and for `avx2,fma`; those whose loops gain from vectors of 512 bits also for
+`avx512f` (`docs/performance/host.md`). The families are listed for the ranks `0` to `6`, the number of axes after the
+normalisation.
+
+There are no definitions and no theorems.
+-/
+
+@[expose] public section
+
+namespace NumLean.KernelLang
+
+/-! ### The updates (`Ops/Update.lean`) -/
+
+attribute [jit_precompile Float32, Float64 (op := .axpy) (r := 0, 1, 2, 3, 4, 5, 6) (rowMajor := false)
+  (target "avx512f", "avx2,fma", "default")] updN
+attribute [jit_precompile Float32, Float64 (op := .set, .mul) (r := 0, 1, 2, 3, 4, 5, 6) (rowMajor := false)] updN
+attribute [jit_precompile Float32, Float64 (op := .set, .xpby) (r := 0, 1, 2, 3, 4, 5, 6) (rowMajor := true)] updN
+
+attribute [jit_precompile Float32, Float64 (r := 0, 1, 2, 3, 4, 5, 6)] scalN
+
+attribute [jit_precompile Float32, Float64 (r := 0, 1, 2, 3, 4, 5, 6) (target "avx512f", "avx2,fma", "default")] axpySelfN
+
+attribute [jit_precompile Float32, Float64 (target "avx512f", "avx2,fma", "default")] scalS
+
+/-! ### The ordered scatter-add (`Ops/ScatterAdd.lean`) -/
+
+attribute [jit_precompile Float32, Float64 (p := 0, 1, 2, 3, 4, 5, 6)] scatterRedN
+
+/-! ### The reductions (`Ops/Reduce.lean`) -/
+
+attribute [jit_precompile Float32, Float64 (r := 0, 1, 2, 3, 4, 5, 6) (target "avx512f", "avx2,fma", "default")] sumChunkN4
+attribute [jit_precompile Float32, Float64 (r := 0, 1, 2, 3, 4, 5, 6) (target "avx512f", "avx2,fma", "default")] dotChunkN4
+
+end NumLean.KernelLang

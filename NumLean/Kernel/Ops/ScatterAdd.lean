@@ -75,4 +75,20 @@ def scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[
       (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
     (Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
 
+/-- `scatterAdd` on the axes `A` of the two layouts, which the caller has computed (`h`: the plan applies to them). It is
+`scatterAdd` for `A = Layout.axes2 srcMap dstMap` (`Ops.Lemmas.scatterAddWith_eq`). -/
+@[jit_unfold]
+def scatterAddWith {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+    (A : List (Nat × List Int)) (h : ScatterAdd.ok A = true) : R^[m] :=
+  (scatterRedN (scatterGrid A).dims.length).runInPlace (K := scatterRedN.built _)
+    (Env.ofList (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
+    (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid A) .here
+    (by
+      rw [KernelLang.Lemmas.ofList_eq]
+      exact Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
+        (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
+    (by
+      rw [KernelLang.Lemmas.ofList_eq]
+      exact Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
+
 end NumLean.KernelLang.Ops

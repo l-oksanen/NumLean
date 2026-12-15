@@ -218,16 +218,16 @@ def narrowBatchOK : Bool :=
     c.gemmNew (r3 8 64 64) (r3 8 64 64) == false && c.gemm (r3 8 64 64) (r3 8 64 64) (r3 8 64 64) == false
 
 /-- The default table of `Float32` makes the decisions of the thresholds measured before the tables, on one
-thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
-kernel whatever the thresholds, `Host.parWorth`). -/
+thread: the schedule of the element-wise kernels serial (with it, a call that may be worth several threads takes the
+compiled kernel whatever the thresholds, `Host.parWorth`). -/
 def default32_same : Bool :=
   let a := Choice.ofTable (Tuning.Tables.default.f32.setSched .axpy .fast .serial) tile32
   let b := old.choice tile32 oldOne oldStrided oldMany
   vecAll a b && matAll a b
 
 /-- The default table of `Float64` makes the decisions of the thresholds measured before the tables, on one
-thread: the schedule of the element-wise kernels serial (with it, a call that several threads run takes the compiled
-kernel whatever the thresholds, `Host.parWorth`). -/
+thread: the schedule of the element-wise kernels serial (with it, a call that may be worth several threads takes the
+compiled kernel whatever the thresholds, `Host.parWorth`). -/
 def default64_same : Bool :=
   let a := Choice.ofTable (Tuning.Tables.default.f64.setSched .axpy .fast .serial) tile64
   let b := old.choice tile64 oldOne oldStrided oldMany

@@ -108,7 +108,8 @@ of what is trusted shows as a change of that file.
   The team of a launch is a function of its shape and the tuning table (`Host.Tuning.Sched`, `Host.teamPer`),
   capped at run time by `NUMLEAN_THREADS`, the allowed CPUs and the threads that are free: concurrent launches
   share them, a launch from inside a launch runs serially, more than 256 concurrent launches run serially, and
-  `fork()` resets the pool of the child. `Host.Par.cap` and `Host.Par.l3Bytes` are opaque constants of the logic
+  `fork()` resets the pool of the child. `Host.Par.many` (several threads?) is a `Trunc Bool`: no statement depends on the process it answers for.
+  `Host.Par.cap` and `Host.Par.l3Bytes` are opaque constants of the logic
   whose run-time value is the thread count of the process and the L3 cache of a domain of the machine; the matrix
   product reads them to choose its regime (`Host.Ops.tiledAuto`), a choice proved not to change the tensor for any
   value (`Host.Ops.Lemmas.getElem_tiledAuto`).
