@@ -200,16 +200,16 @@ first call). `0` when there is none: two loads once the resolution found none (`
 would make the compiler share the loop of `KernelOps.loopOr` as a closure, built before the test of the size. A call site that
 names its kernel asks once: the answer is a constant to the compiler. -/
 @[noinline, nospecialize] unsafe def kernelCompiledImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-    (hs : HostScalar R Rs) (k : Kernel) : Trunc Bool :=
-  Trunc.mk ((Prepared.ofKernelMemo k).entry (match hs.prec with | .f32 => .f32 | .f64 => .f64) != 0)
+    (hs : HostScalar R Rs) (k : Kernel) : Trunc HasCode :=
+  Trunc.mk (if (Prepared.ofKernelMemo k).entry (match hs.prec with | .f32 => .f32 | .f64 => .f64) == 0 then .no else .yes)
 
 /-- **Whether the host has compiled code for the kernel `k` at the host scalar `hs`**: the JIT compiles or loads it at the
 first question. For `KernelOps.compiled`. **Trusted:** that the compiled code returns, which is all that its type says: the
-answer is a setting of the process (`NUMLEAN_JIT`, a C compiler that fails), and all values of `Trunc Bool` are equal, so no
-statement depends on it (an `opaque` `Bool` here would let `native_decide` prove `False` from two answers). -/
+answer is a setting of the process (`NUMLEAN_JIT`, a C compiler that fails), and all values of `Trunc HasCode` are equal, so no
+statement depends on it (an `opaque` `HasCode` here would let `native_decide` prove `False` from two answers). -/
 @[implemented_by kernelCompiledImpl]
 opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
-  (k : Kernel) : Trunc Bool
+  (k : Kernel) : Trunc HasCode
 
 /-! ### The team -/
 

@@ -29,6 +29,9 @@ The same holds for several maps in a row (`inARow`): no loop is a closure, built
 **Constant data**: a map or a sum of constant data that a later loop uses is computed once, not once per iteration (`constSum`,
 `constMap`).
 
+**Start-up**: no other constant waits for the answer whether the kernel is compiled (`complexLiteral`, `realLiteral`). Boxed constants are
+computed when the program starts, so one that did would compile the kernel then.
+
 At a size known when the code is compiled only one side is left: `mapSmall` (16 entries) has no launch, `mapLarge` (1024) no test.
 -/
 
@@ -47,6 +50,14 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 
 /-- A complex map with a captured scalar: the storage is launched as that of the parts, which must not cost a small map. -/
 @[noinline] def complexSized {n : Nat} (a : Complex64) (x : Complex64^[n]) : Complex64^[n] := x.map fun z => a * z + z
+
+/-- A complex map with a literal, `OfScientific.ofScientific 15 true 1`: the `true` is not the answer about the kernel. -/
+@[noinline] def complexLiteral {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.map fun z => z / (z + (1.5 : Complex64))
+
+/-- The same at a real scalar, the literal captured from outside the function. -/
+@[noinline] def realLiteral {n : Nat} (x : Float64^[n]) : Float64^[n] :=
+  let m : Float64 := ROps.exp 1.5
+  x.map fun v => v * m
 
 /-- Three in a row, each with the result of the one before (the shape of `Tensor.softmax`). -/
 @[noinline] def inARow {n : Nat} (x : Float64^[n + 1]) : Float64^[n + 1] :=
@@ -192,5 +203,15 @@ run_meta do
         if calls.any (containsStr l) && !containsStr l "_closed_" && !containsStr l "def " then
           throwError "{decl}: computed again in the loop {d.name}:\n{l}"
     unless loops > 0 do throwError "{decl}: no loop of `Tensor.ofFn`"
+
+run_meta do
+  for decl in [``complexLiteral, ``realLiteral, ``complexSized, ``mapSized] do
+    let ds ← irDeclsOfFamily decl (boxed := false) (closed := true)
+    let isConst (d : Lean.IR.Decl) : Bool := containsStr d.name.toString "_closed_" || containsStr d.name.toString "_boxed_const"
+    let answers := ds.filter fun d => isConst d && containsStr (toString d) "Host.Jit.kernelCompiled"
+    unless answers.size == 1 do throwError "{decl}: {answers.size} constants ask for the kernel, expected 1"
+    for d in ds do
+      if isConst d && answers.any fun a => a.name != d.name && containsStr (toString d) s!"{a.name};" then
+        throwError "{decl}: a constant waits for the kernel:\n{toString d}"
 
 end NumLean.Tests.MapIR

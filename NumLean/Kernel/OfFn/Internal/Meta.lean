@@ -763,9 +763,8 @@ partial def compileComplex (cx : Complex) (z : Lean.Expr) (im : Bool) : CM Emit 
         if let some z' ← unfoldProjInst? z then return ← compileComplex cx z'.headBeta im
       let x := args[5]!
       unless ← isClosed x do unsupported "read of a tensor that the body computes" z
-      let flat ← try applyNamed ``Cx.flatPairs [(`R, i.R), (`Rs, i.Rs), (`Ks, coll.getArg! 2), (`K, cx.K), (`Rt, i.Rt)] [← mkAppM ``flatT #[x]]
+      let any ← try applyNamed ``AnyBuf.ofComplex [(`R, i.R), (`Rs, i.Rs), (`Ks, coll.getArg! 2), (`K, cx.K), (`Rt, i.Rt)] [x]
         catch ex => throwError "compile_ofFn: the storage of a complex tensor needs `PairStorage`{indentExpr z}\n{ex.toMessageData}"
-      let any ← applyNamed ``AnyBuf.ofTensor [(`R, i.R), (`Rs, i.Rs), (`Rt, i.Rt)] [flat]
       let b ← addBufWith x any tyReal
       let off ← linearize (← compileIdx args[6]!)
       return fun ec => do

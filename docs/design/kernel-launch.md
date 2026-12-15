@@ -466,8 +466,8 @@ own in a backend. Each is a Lean loop and a launch of equal value, and the choic
   to the tensor and the loop would copy it. The value must reach the compiler as a branch and not as a call that becomes one: Lean
   copies a call on constants into the loops that use its value, so a sum of constant data was computed once per iteration while the
   choice went through `Trunc.lift`, which is not inlined (`Tests/IR/MapIR.lean`).
-* **`KernelOps.compiled` is a `Trunc Bool`.** The answer depends on the process (is there a compiler, is the JIT off), so a `Bool`
-  would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc Bool` can only be used by a
+* **`KernelOps.compiled` is a `Trunc HasCode`.** The answer depends on the process (is there a compiler, is the JIT off), so a plain `HasCode`
+  would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc HasCode` can only be used by a
   function that gives the same on both, which is what `h` proves.
 
 The device has no Lean loop worth running, so a backend keeps the defaults of the two fields and always launches.

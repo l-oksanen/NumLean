@@ -184,6 +184,15 @@ def OutDecl.ofFresh {Γ : List Ty} (ins : Ins R Γ) :
   | [], _ => ()
   | _ :: _, (t, ts) => (t, OutDecl.ofFresh ins ts)
 
+/-- Whether a backend has compiled code for a kernel (`KernelOps.compiled`). Not a `Bool`: in the branch where a `Bool` is `true` the
+compiler writes that variable for every other `true` of the branch, and the literal `1.5`, which is `OfScientific.ofScientific 15 true 1`,
+would be a constant whose value waits for the answer. Such constants are computed when the program starts, and the kernel would be
+compiled then. -/
+inductive HasCode where
+  | no
+  | yes
+  deriving Inhabited
+
 /-- The launches that a backend implements for the tensors of `R`: `launch` and `launchNew`, each with the law
 that it computes the reference (`launch_eq`, `launchNew_eq`). Every launch of a kernel (`Kernel.run`,
 `Kernel.runInPlace`, `Kernel.runInPlaceArr`, `Kernel.runAll`, `Kernel.runAllInPlace`, `Kernel.runNew`,
@@ -252,7 +261,7 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
   /-- Whether a launch of `k` runs compiled code; otherwise the Lean loop of the launch is faster than the launch
   (`KernelOps.loopOr`). The answer may depend on the process (a setting, a C compiler that fails), so it is a `Trunc`: it
   can be used only where it does not matter for the value. -/
-  compiled (k : Kernel) : Trunc Bool := Trunc.mk true
+  compiled (k : Kernel) : Trunc HasCode := Trunc.mk .yes
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
@@ -272,7 +281,7 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
     runSemanticsLarge (axesSize gdims * k.groupSize) (fun _ => "a launch of a kernel by the default `KernelOps`")
       (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (Outs.zeros ms)
   launchNew_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
-  compiled _ := Trunc.mk false
+  compiled _ := Trunc.mk .no
 
 /-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
 the number of work items of the launch and `k` its kernel. The loop runs below `KernelOps.loopBelow` work items, and at
@@ -285,12 +294,14 @@ The form is for the compiler (`Tests/IR/MapIR.lean`):
   reference to the tensor that the loop updates in place;
 * `Quot.lift` and not `Trunc.lift`, which is not inlined. Lean copies a call on constants into the loops that use its value and
   relies on making it a constant afterwards. It cannot once the call is inlined to this branch, and `let s := x.mapSum f` of a
-  constant `x` would be computed again for every `i` of `Tensor.ofFn fun i => x[i] / s`. -/
+  constant `x` would be computed again for every `i` of `Tensor.ofFn fun i => x[i] / s`;
+* the answer is a `HasCode` and not a `Bool` (see there). -/
 @[inline] def KernelOps.loopOr (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
     (h : loop () = launch ()) : α :=
   if n < ops.loopBelow then loop ()
-  else Quot.lift (fun c => bif c then launch () else loop ()) (fun a b _ => by cases a <;> cases b <;> simp [h]) (ops.compiled k)
+  else Quot.lift (fun c => match c with | .no => loop () | .yes => launch ()) (fun a b _ => by cases a <;> cases b <;> simp [h])
+    (ops.compiled k)
 
 /-- `KernelOps.loopOr` is the loop. -/
 theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
@@ -301,7 +312,7 @@ theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → S
   · rfl
   induction ops.compiled k using Trunc.ind with
   | _ c =>
-    show (bif c then launch () else loop ()) = loop ()
+    show (match c with | .no => loop () | .yes => launch ()) = loop ()
     cases c
     · rfl
     · exact h.symm

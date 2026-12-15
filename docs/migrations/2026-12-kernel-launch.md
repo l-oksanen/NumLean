@@ -81,6 +81,6 @@ values and their bits are the same, and so are the laws `Tensor.Lemmas.getElem_m
 | `import NumLean.Interface.MapExpr` for `compile_map` | `import NumLean.Kernel.Map.Compile` | In a `module` also `public meta import NumLean.Kernel.Map.Compile` |
 | `Tensor.maxEntry`, `minEntry`, `sumExpSub`, `logSumExp`, `softmax` in `Tensor/Operations.lean` | in `Kernel/Softmax.lean`, the laws in `Kernel/SoftmaxLemmas.lean`; same names | An import of `NumLean.Tensor.Operations` alone no longer has them |
 | the tuning keys `map`, `zip`, `mapMax` | removed; a file that has them is read, the lines are skipped | |
-| `Host.Jit.kernelServed`, `mapServed`, `zipServed` : `Bool` | `Host.Jit.kernelCompiled : Trunc Bool`, read through `KernelOps.compiled` | The answer is a setting of the process: as a `Bool` it let `native_decide` prove `False` (NumLeanNativeFalse `Host/Maps`) |
+| `Host.Jit.kernelServed`, `mapServed`, `zipServed` : `Bool` | `Host.Jit.kernelCompiled : Trunc HasCode`, read through `KernelOps.compiled` | The answer is a setting of the process: as a `Bool` it let `native_decide` prove `False` (NumLeanNativeFalse `Host/Maps`) |
 
 A module that writes maps generically gets the warning of `linter.numlean.jitSites` at them, as at a `Tensor.ofFnK`.

@@ -70,7 +70,7 @@ of what is trusted shows as a change of that file.
   `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`), whether a kernel is compiled
-  (`kernelCompiled`) is a `Trunc Bool`, whose values are all equal, and no logical definition mentions the certificate.
+  (`kernelCompiled`) is a `Trunc HasCode`, whose values are all equal, and no logical definition mentions the certificate.
 * **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A library in
   the cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler is. The shared
   cache is made `0700` and used only when it and every directory above it are the user's or root's and not writable by

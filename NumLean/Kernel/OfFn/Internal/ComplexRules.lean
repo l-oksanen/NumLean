@@ -196,10 +196,18 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
   {S : Sig} {Γ : List Ty} {c : Ctx R S} {ρ : Env R Γ}
 
+/-- A complex tensor over any index type as an input buffer: the flat storage of its parts (`Cx.flatPairs`), no copy on packed
+buffers. A call and not inlined: the storage of the parts comes from a branch (`Internal.bufferToPairs`), which the compiler would
+leave before the test of the size in `KernelOps.loopOr`, and a small map would pay for it. The call holds its tensor (it puts the
+storage into the `AnyBuf`), so a launch in place finds the storage unshared. -/
+@[reducible, specialize] def AnyBuf.ofComplex {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI]
+    [TensorIndexType I nI q sh] (x : Tensor K I) : AnyBuf R .real :=
+  AnyBuf.ofTensor (Cx.flatPairs (R := R) (flatT x))
+
 /-- A load of the flat storage of a complex tensor: the scalar `2 * toFin t + k`. -/
 theorem Lemmas.cxLoad {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (b : Var S.bufs .real) (x : Tensor K I)
-    (hb : c.bufs.get b = (AnyBuf.ofTensor (Cx.flatPairs (R := R) (flatT x))).view) {e : Expr S Γ .int} {t : I}
+    (hb : c.bufs.get b = (AnyBuf.ofComplex (R := R) x).view) {e : Expr S Γ .int} {t : I}
     (he : e.eval c ρ = ((toFin t).val : Int)) (k : Nat) (hk : k < 2) :
     (Expr.load b (.ibin .add (.ibin .mul (.litInt 2) e) (.litInt (k : Int)))).eval c ρ
       = (Cx.flatPairs (R := R) (flatT x))[(⟨2 * (toFin t).val + k, by have := (toFin t).isLt; omega⟩ : Fin (nI * 2))] := by
@@ -216,7 +224,7 @@ theorem Lemmas.cxLoad {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType
 /-- **The real part of an entry of a captured complex tensor** `x[t]`. -/
 theorem Lemmas.cxReLoad {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (b : Var S.bufs .real) (x : Tensor K I)
-    (hb : c.bufs.get b = (AnyBuf.ofTensor (Cx.flatPairs (R := R) (flatT x))).view) {e : Expr S Γ .int} {t : I}
+    (hb : c.bufs.get b = (AnyBuf.ofComplex (R := R) x).view) {e : Expr S Γ .int} {t : I}
     (he : e.eval c ρ = ((toFin t).val : Int)) :
     (Expr.load b (.ibin .add (.ibin .mul (.litInt 2) e) (.litInt 0))).eval c ρ = RCOps.re x[t] :=
   (cxLoad b x hb he 0 (by decide)).trans (Cx.Lemmas.getElem_flatPairs_re (flatT x) (toFin t))
@@ -224,7 +232,7 @@ theorem Lemmas.cxReLoad {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexTy
 /-- **The imaginary part of an entry of a captured complex tensor** `x[t]`. -/
 theorem Lemmas.cxImLoad {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (b : Var S.bufs .real) (x : Tensor K I)
-    (hb : c.bufs.get b = (AnyBuf.ofTensor (Cx.flatPairs (R := R) (flatT x))).view) {e : Expr S Γ .int} {t : I}
+    (hb : c.bufs.get b = (AnyBuf.ofComplex (R := R) x).view) {e : Expr S Γ .int} {t : I}
     (he : e.eval c ρ = ((toFin t).val : Int)) :
     (Expr.load b (.ibin .add (.ibin .mul (.litInt 2) e) (.litInt 1))).eval c ρ = RCOps.im x[t] :=
   (cxLoad b x hb he 1 (by decide)).trans (Cx.Lemmas.getElem_flatPairs_im (flatT x) (toFin t))

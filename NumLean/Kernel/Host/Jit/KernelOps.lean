@@ -135,6 +135,6 @@ instance (priority := 100) instKernelOpsHost [HasHostScalar R Rs] : KernelOps R 
   loopBelow := loopFloor
   compiled k := match HasHostScalar.hostScalar (R := R) with
     | some hs => kernelCompiled hs k
-    | none => Trunc.mk false
+    | none => Trunc.mk .no
 
 end NumLean.KernelLang.Host.Jit
