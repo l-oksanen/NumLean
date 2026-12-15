@@ -571,6 +571,91 @@ LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
+/* The launch into one fresh output that it stores entirely                                                     */
+/* ---------------------------------------------------------------------------------------------------------- */
+
+/* The cells of the kernel objects that live as long as the process (the constants of a program), by the address of the
+   object: found with one load, without a lock and without counting a reference. An entry is never changed or freed, and
+   holds a reference to its cell; a slot belongs to the first object that takes it, and the launches of an object that
+   finds it taken go the general way (the memo). */
+#define KEPT_SLOTS 4096 /* a power of two */
+typedef struct {
+  lean_object* key;
+  jit_cell* cell;
+} kept_cell;
+static _Atomic(kept_cell*) g_kept[KEPT_SLOTS];
+
+static inline _Atomic(kept_cell*)* kept_slot(lean_object* k) {
+  return &g_kept[((uint64_t)(size_t)k * 0x9E3779B97F4A7C15ull) >> 52]; /* 12 bits: KEPT_SLOTS */
+}
+
+/* `Host.Jit.keptCell (k : @& Kernel) : USize`: the address of the cell kept for the object `k`; `0` when there is none yet;
+   `1` when none can be kept. */
+LEAN_EXPORT size_t numlean_jit_kept_cell(b_lean_obj_arg k) {
+  if (lean_is_scalar(k)) return 1;
+  kept_cell* e = atomic_load_explicit(kept_slot(k), memory_order_acquire);
+  if (e) return e->key == k ? (size_t)e->cell : 1;
+  return lean_is_persistent(k) ? 0 : 1;
+}
+
+/* `Host.Jit.Cell.keep (c : Cell) (k : @& Kernel) : USize`: keep `c` as the cell of the object `k`, and `keptCell k`. */
+LEAN_EXPORT size_t numlean_jit_cell_keep(lean_obj_arg c, b_lean_obj_arg k) {
+  if (!lean_is_scalar(k) && lean_is_persistent(k)) {
+    kept_cell* e = malloc(sizeof(kept_cell));
+    if (!e) lean_internal_panic_out_of_memory();
+    *e = (kept_cell){k, (jit_cell*)lean_get_external_data(c)};
+    lean_mark_mt(c);
+    kept_cell* none = NULL;
+    /* the entry has the reference of `c` */
+    if (atomic_compare_exchange_strong_explicit(kept_slot(k), &none, e, memory_order_release, memory_order_relaxed))
+      return (size_t)e->cell;
+    free(e);
+  }
+  lean_dec(c);
+  return numlean_jit_kept_cell(k);
+}
+
+/* The flags of a kernel in the slot 7 of its cell (`Host.Jit.flagPre`, `flagSmall`, `flagSet`). */
+enum { FLAG_PRE = 1, FLAG_SMALL = 2, FLAG_SET = 4 };
+#define ONE_WORDS 64 /* the words of the largest context that is kept on the stack */
+
+/* `Host.Jit.launchOne (cell slot : USize) (proved : Bool) (params : @& α) (ins : @& β) (gdims : @& List Nat) (m : @& Nat)
+   : One`: the launch into one fresh output of `m` scalars without contents, on the calling thread; the storage of the
+   output, or `box(0)` when this launch is for the general way (`numlean_jit_prepare`, `numlean_jit_finish`), and then
+   nothing has run: the cell is not complete, the kernel has a precondition without a proof, a parameter that is a small array
+   or a long context, the output has `2 ^ 60` scalars or more, the launch is worth a team, or the entry refuses it. The
+   phases and the verdict of the entry are those of the general way; the context and the tuple of the output are on the
+   stack. */
+LEAN_EXPORT lean_obj_res numlean_jit_launch_one(size_t cell, size_t slot, uint8_t proved, b_lean_obj_arg params,
+                                                b_lean_obj_arg ins, b_lean_obj_arg gdims, b_lean_obj_arg m) {
+  if (cell <= 1 || slot > 1 || !lean_is_scalar(m)) return lean_box(0);
+  jit_cell* p = (jit_cell*)cell;
+  size_t fl = atomic_load_explicit(&p->body[7], memory_order_acquire);
+  size_t entry = atomic_load_explicit(&p->body[slot], memory_order_acquire);
+  size_t words = atomic_load_explicit(&p->body[6], memory_order_relaxed);
+  size_t n = lean_unbox(m);
+  if (!(fl & FLAG_SET) || (fl & FLAG_SMALL) || ((fl & FLAG_PRE) && !proved) || entry == 0 || words > ONE_WORDS || n >> 60)
+    return lean_box(0);
+  n *= slot == 0 ? 4 : 8;
+  lean_object* o = lean_alloc_sarray(1, n, n);
+  struct {
+    lean_object head;
+    lean_object* field[2];
+  } outs = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 0}, {o, lean_box(0)}};
+  uint64_t c[ONE_WORDS];
+  uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
+  c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
+  size_t ng = c[CTX_GROUPS];
+  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->body[8 + slot], memory_order_relaxed)) {
+    lean_dec(o);
+    return lean_box(0);
+  }
+  uint64_t b[3] = {(size_t)c, (size_t)&outs, (size_t)lean_box(0)};
+  ((jit_body)((jit_entry_fn)entry)((size_t)b, 1, 0))((size_t)(c + CTX_HEAD), 0, ng);
+  return o;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
 /* A memo of pure functions of an object (`memoForImpl`): what the JIT computes once per kernel object            */
 /* (the port of `numleanopencl_memo` of NumLeanOpenCL)                                                          */
 /* ---------------------------------------------------------------------------------------------------------- */

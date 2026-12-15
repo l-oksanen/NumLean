@@ -13,7 +13,7 @@ public import Benchmarks.Kernel.Host.StepBench.Kernels
 Not a test: `lake build hostStepBench && NUMLEAN_THREADS=1 taskset -c CPU .lake/build/bin/hostStepBench [FILTER] [REPS]`, at
 `Float64`. One line per row: the case, the number of points, the nanoseconds of a step (the best of many short loops) and
 a hash of the bits of the state after the same number of steps from the same data. Two builds of the library are compared by
-running their binaries in turns; the hashes must agree. `FILTER`: only the cases whose name contains it.
+running their binaries in turns; the hashes must agree. `FILTER`: only the rows whose `CASE N ` contains it (`burgers`, `"burgers 100 "`).
 
 * `axpb`, `bz`: one launch at `1, 16, 100, 1000, 10^6` points;
 * `burgers` (2 launches), `maxwell` (6), `vlasov` (2), `euler` (4): a time step of `StepBench/Kernels.lean`, on the small grids of
@@ -33,7 +33,7 @@ open NumLean NumLean.Tensor NumLean.Benchmarks.Host
 /-- The time of a step from `init`, and the hash of the state after five steps. -/
 @[specialize] def row {α : Type} (filter case : String) (reps n : Nat) (init : Unit → α) (f : α → α)
     (hash : α → UInt64) : IO Unit := do
-  if !filter.isEmpty && (case.splitOn filter).length ≤ 1 then return
+  if !filter.isEmpty && (s!"{case} {n} ".splitOn filter).length ≤ 1 then return
   let (t, _, _) ← if n ≤ 20000 then timeCall (reps * 40) (init ()) f (calib := 2e5) (budget := 5e5)
     else timeCall reps (init ()) f
   IO.println s!"{case} {n} {fmt2 t} {hash (iterate f 5 (init ()))}"

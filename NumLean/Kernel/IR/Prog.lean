@@ -125,6 +125,18 @@ def axesSize : List Nat → Nat
   | [a] => a
   | a :: rest => a * axesSize rest
 
+/-- `axesSize` as it is compiled: no call for one or two axes where the list is known. -/
+@[inline] def axesSizeImpl : List Nat → Nat
+  | [a] => a
+  | [a, b] => a * b
+  | l => axesSize l
+
+/-- The compiled code of `axesSize` is `axesSize`. -/
+@[csimp] theorem Lemmas.axesSize_eq_impl : @axesSize = @axesSizeImpl := by
+  funext l
+  unfold axesSizeImpl
+  split <;> rfl
+
 /-- A kernel: the program of one work item of a group.
 
 **The launch.** A launch is a grid of groups, with any number of axes. The position of a group in the grid is
