@@ -2065,7 +2065,7 @@ loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load
 
 ## Element-wise maps as launches (2026-12-15, branch `thin-map`)
 
-`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (on the host 400 for the maps, 1000 for
+`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (on the host 400 for the maps and
 `mapSum`, 128 for `mapMax`) and one plain launch of a JIT kernel from there on (`docs/design/kernel-launch.md`, "The maps"). Before, `map_code` compiled them into the library.
 
 `Float64`, one efficiency core of an i7-1280P (no sibling thread), the binary of before (9c58453c, `map_code`) and the new one (533634e7, whose floor was 400 for all) in turn, 8
@@ -2092,8 +2092,31 @@ launch is faster:
 | `mapMax`, `v²` | 1.47 | 2.15 | 3.56 | 4.46 | 5.06 | 5.20 | 4.58 |
 
 A sum in order is one addition after the other, so the kernel gains nothing on a loop that is specialised to its function, at any size. It is launched
-from 1000 entries on all the same, for code generic in the scalar that is not specialised; the cost there is at most about 10 %. With the floor of
-the maps `mapSum` at 400 entries took 1.2 times its loop, now 1.0. `mapMax` at 128 to 399 entries takes 0.45 to 0.3 of the time it took with that floor.
+from 400 entries on all the same, for code generic in the scalar that is not specialised (the next table): that costs specialised code about 0.15 µs at 400
+entries. `mapMax` at 128 to 399 entries takes 0.45 to 0.3 of the time it took with the floor of the maps.
+
+**Generic code that is not specialised** (`hostMapBench 5 generic`, three runs on the efficiency core, load 10 to 18; minima). `x.map fun v => v * v` and
+`x.mapSum fun v => v * v` in a `@[nospecialize]` definition over `[RealModelOps R Rs]`, run at `Float64`; "launch" is the launch of the generic code at every
+size, "at `Float64`" the function in a definition at `Float64`. The loop runs below 400 entries:
+
+| n | `map`, generic | its launch | at `Float64` | `mapSum`, generic | its launch | at `Float64` |
+|---|---|---|---|---|---|---|
+| 1 | 141 ns | 285 ns | 6 ns | 123 ns | 196 ns | 8 ns |
+| 2 | 277 ns | 285 ns | 7 ns | 234 ns | 198 ns | 8 ns |
+| 3 | 422 ns | 288 ns | 10 ns | 355 ns | 202 ns | 9 ns |
+| 16 | 2.00 µs | 271 ns | 23 ns | 1.65 µs | 195 ns | 16 ns |
+| 64 | 7.93 µs | 280 ns | 72 ns | 6.54 µs | 260 ns | 64 ns |
+| 200 | 25.0 µs | 313 ns | 231 ns | 20.1 µs | 450 ns | 255 ns |
+| 399 | 49.0 µs | 431 ns | 468 ns | 40.1 µs | 749 ns | 554 ns |
+| 400 | 444 ns | 394 ns | 385 ns | 807 ns | 752 ns | 698 ns |
+| 1000 | 877 ns | 827 ns | 816 ns | 1.71 µs | 1.65 µs | 1.60 µs |
+
+The launch overtakes such a loop at 2 or 3 entries, and the loop specialised to its function at about 400, so one floor cannot suit both; the floors are those
+of the specialised loop. Below 400 entries a generic `map` is also **slower than before this branch, 1.2 to 1.7 times** (the review's probe, old → new, three
+rounds each): 2.6–2.9 → 3.4–3.7 µs at 16 entries, 8.8–10.1 → 11.1–13.6 µs at 64, 26–30 → 36–43 µs at 200. By the generated code, the dictionary of `TensorKernelOps`
+carried a loop compiled for the storage, which made one indirect call per entry, that of `f`. The loop is now generic in the storage too: it reads, computes and writes
+each entry through the dictionary and boxes the index twice. Such a loop in the dictionary again would be the class that this branch removed. The
+remedy is to specialise the definition (`@[inline]` or `@[specialize]`), which takes the columns "at `Float64`".
 
 Complex maps against their Lean loop (`hostComplexMapBench`, one run; the old complex maps were not timed beside them). At 16 entries both sides are the
 loop (0.91 to 1.05). Loop / map:
@@ -2115,4 +2138,4 @@ again at each launch: 384 → 1750 ns at 1000), and a `Bool` as the answer (a pr
 place since f1dd5e03. The table of the maps was run again there (load 7 to 13): `map` 0.83 / 0.92 / 0.51 / 1.26 of the old time at 1 / 16 / 1000 / 10⁶ entries (the
 medians at 10⁶: 0.87), `zipWith` 0.68 / 0.69 / 0.67 / 0.97.
 
-Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostComplexMapBench`.
+Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostMapBench 5 generic`, `hostComplexMapBench`.

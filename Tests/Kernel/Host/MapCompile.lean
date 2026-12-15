@@ -183,7 +183,7 @@ def checkOwn (n : Nat) : Bool :=
 public def run : IO Unit := do
   let counts : IO Nat := return (← KernelLang.Host.Jit.count 0).toNat + (← KernelLang.Host.Jit.count 1).toNat
   let base ← counts
-  -- the floors of the three kinds of loops are 128, 400, 1000; 100003 and 1000003 entries run on several threads
+  -- the floors of the three kinds of loops are 128 (`max`) and 400; 100003 and 1000003 entries run on several threads
   for n in [0, 1, 3, 100, 127, 128, 399, 400, 999, 1000, 5000, 100003, 1000003] do
     unless checkAt n do throw (IO.userError s!"MapCompile: a map of {n} entries differs from the Lean function")
     unless checkOwn n do throw (IO.userError s!"MapCompile: the storage of a map's input at {n} entries")

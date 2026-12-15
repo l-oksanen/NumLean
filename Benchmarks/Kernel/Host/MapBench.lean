@@ -21,6 +21,9 @@ The results are compared bit for bit (`NaN`s aside).
 
 **The reductions** (`mapSum`, `mapMax`, `maxEntry`, `minEntry`) likewise: the Lean loop of the fold (`Tensor.foldLoop`,
 `foldTailLoop`) against the function, whose launch is one work item that runs the fold in the same order.
+
+**Generic code** (`hostMapBench REPS generic`, only these rows): a map and a sum in a definition that is generic in the scalar and
+not specialised, against the same at `Float64`, and the launch of the generic one at every size.
 -/
 
 @[expose] public section
@@ -62,16 +65,16 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 /-! ### The launch alone -/
 
 /-- The launch of a map, at every size. -/
-@[inline, jit_unfold] def mapLaunch {n : Nat} (f : Float → Float) (x : Float^[n])
-    (c : ∀ x : Float^[n], MapKernel Float (fun i : Fin n => f x[i]) x := by compile_map) : Float^[n] := (c x).run
+@[inline, jit_unfold] def mapLaunch {R Rs : Type} [RealModelOps R Rs] {n : Nat} (f : R → R) (x : R^[n])
+    (c : ∀ x : R^[n], MapKernel R (fun i : Fin n => f x[i]) x := by compile_map) : R^[n] := (c x).run
 
 @[noinline] def launch64 {n : Nat} (x : Float^[n]) : Float^[n] := mapLaunch (fun v => v * 2.5 + 1.0) x
 
 /-! ### The reductions -/
 
 /-- The launch of a sum, at every size. -/
-@[inline, jit_unfold] def sumLaunch {n : Nat} (f : Float → Float) (x : Float^[n])
-    (c : ∀ x : Float^[n], ReduceKernel Float (Fin.foldl n (fun s i => s + f x[i]) 0) := by compile_map) : Float := (c x).run
+@[inline, jit_unfold] def sumLaunch {R Rs : Type} [RealModelOps R Rs] {n : Nat} (f : R → R) (x : R^[n])
+    (c : ∀ x : R^[n], ReduceKernel R (Fin.foldl n (fun s i => s + f x[i]) 0) := by compile_map) : R := (c x).run
 
 /-- The launch of a maximum, at every size. -/
 @[inline, jit_unfold] def maxLaunch {n : Nat} (f : Float → Float) (x : Float^[n + 1])
@@ -105,6 +108,38 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 @[noinline] def maxE32L {n : Nat} (x : @& Float32^[n + 1]) : Float32 :=
   foldTailLoop (fun m v => ROps.max m v) x[(0 : Fin (n + 1))] x
 
+/-! ### Generic code that is not specialised -/
+
+section
+
+variable {R Rs : Type} [RealModelOps R Rs]
+
+set_option linter.numlean.jitSites false
+
+@[noinline, nospecialize] def mapGen {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * v
+@[noinline, nospecialize] def sumGen {n : Nat} (x : @& R^[n]) : R := x.mapSum fun v => v * v
+/-- The launch of `mapGen`, at every size. -/
+@[noinline, nospecialize] def mapGenLaunch {n : Nat} (x : R^[n]) : R^[n] := mapLaunch (fun v => v * v) x
+/-- The launch of `sumGen`, at every size. -/
+@[noinline, nospecialize] def sumGenLaunch {n : Nat} (x : @& R^[n]) : R := sumLaunch (fun v => v * v) x
+
+end
+
+@[noinline] def sq64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => v * v
+
+/-- The rows of the generic code at one size. -/
+def rowGen (reps n : Nat) : IO Unit := do
+  let x : Float^[n] := Tensor.ofFn fun i => 1.0 - Float.ofNat (i.val % 7) * 1e-9
+  let it := itersFor n 20000 400000
+  let sink (y : Float^[n]) : Float := if h : 0 < n then y[(⟨n - 1, by omega⟩ : Fin n)] else 0
+  let (mg, s1) ← timeLoop reps it x mapGen sink
+  let (ml, s2) ← timeLoop reps it x mapGenLaunch sink
+  let (ms, s3) ← timeLoop reps it x sq64 sink
+  let (sg, s4) ← timeLoop reps it 0.0 (fun a => a + sumGen x) id
+  let (sl, s5) ← timeLoop reps it 0.0 (fun a => a + sumGenLaunch x) id
+  let (ss, s6) ← timeLoop reps it 0.0 (fun a => a + sumSq64 x) id
+  IO.println s!"generic f64 {n}: map {showNs mg}, its launch {showNs ml}, at Float {showNs ms}; sum {showNs sg}, its launch {showNs sl}, at Float {showNs ss}   ({s1} {s2} {s3} {s4} {s5} {s6})"
+
 /-- One row of a reduction: the Lean loop and the function. -/
 def rowRed (op : String) (reps n : Nat) (fl fk : Unit → Float) : IO Unit := do
   let it := itersFor n
@@ -132,6 +167,9 @@ end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
+  for n in [1, 2, 3, 4, 8, 16, 64, 200, 399, 400, 500, 999, 1000, 4000] do
+    rowGen reps (n + (← IO.rand 0 0))
+  if args.contains "generic" then return
   for n in [1, 16, 64, 128, 256, 400, 500, 1000, 2000, 4000, 10000, 100000, 1000000] do
     let n := n + (← IO.rand 0 0)
     let x : Float^[n + 1] := mk id (n + 1) 3

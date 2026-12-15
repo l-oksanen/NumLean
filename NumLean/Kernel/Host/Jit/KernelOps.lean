@@ -114,17 +114,21 @@ def launchNewPre [HasHostScalar R Rs] (k : Kernel) (params : Env R k.sig.params)
 /-- The compiled code of `launchNewPre` is `launchNewPre` (`@[csimp]`). -/
 @[csimp] theorem Lemmas.launchNewPre_eq_impl : @launchNewPre = @launchNewPreImpl := rfl
 
-/-- Below this many entries the host runs the Lean loop of an element-wise operation (`KernelOps.loopOr`). A launch costs about 150
-to 400 ns before its first entry; the numbers are in `docs/performance/host.md`, "Element-wise maps as launches":
+/-- Below this many entries the host runs the Lean loop of an element-wise operation (`KernelOps.loopOr`). A launch costs
+about 150 to 400 ns before its first entry. The numbers are in `docs/performance/host.md`, "Element-wise maps as launches":
 
 * `entries`: the loop costs about 1 ns per entry of a short function, and the launch overtakes it between 256 and 500;
-* `sum`: the launch never overtakes a specialised loop, and costs about 10 % more at 1000 entries and
-  a few per cent beyond. It is taken from there on for code
-  that is generic in the scalar and not specialised, whose loop is much slower;
-* `max`: the loop costs about 8 ns per entry, and the launch overtakes it at about 50. -/
+* `sum`: the launch never overtakes a loop that is specialised to its function, and costs about 0.15 µs (a fifth) more at 400
+  entries. It is taken from there on all the same, for code generic in the scalar that is not specialised: at 399 entries its
+  loop takes 40 µs, at 400 its launch 0.8 µs;
+* `max`: the loop costs about 8 ns per entry, and the launch overtakes it at about 50.
+
+One number cannot suit both kinds of code, and the backend does not see which one calls it. The floors are those of a specialised
+loop. A loop that is not specialised costs 100 to 150 ns per entry, reads and writes through the dictionary included, and the
+launch overtakes it at 2 or 3 entries. -/
 @[inline] def loopFloor : LoopKind → Nat
   | .entries => 400
-  | .sum => 1000
+  | .sum => 400
   | .max => 128
 
 /-- **The host as the backend of generic code** (see the module documentation): logically the interpreter

@@ -293,8 +293,8 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   compiled _ := Trunc.mk .no
 
 /-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
-the number of entries, `kind` the kind of the loop and `k` the kernel of the launch. The loop runs below `KernelOps.loopBelow kind`
-entries, and at every size when the backend has no compiled code for `k` (`KernelOps.compiled`). So an operation that has a Lean loop
+the number of entries (one less for `Tensor.mapMax`, the steps of its fold), `kind` the kind of the loop and `k` the kernel of
+the launch. The loop runs below `KernelOps.loopBelow kind` entries, and at every size when the backend has no compiled code for `k` (`KernelOps.compiled`). So an operation that has a Lean loop
 runs the interpreter only for a kernel that has code whose launch the test of the host refuses (`docs/design/host-jit.md`). It is the
 loop (`KernelOps.Lemmas.loopOr_eq`).
 

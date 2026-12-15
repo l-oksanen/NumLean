@@ -470,8 +470,10 @@ own in a backend. Each is a Lean loop and a launch of equal value, and the choic
   to the tensor and the loop would copy it. The value must reach the compiler as a branch and not as a call that becomes one: Lean
   copies a call on constants into the loops that use its value, so a sum of constant data was computed once per iteration while the
   choice went through `Trunc.lift`, which is not inlined (`Tests/IR/MapIR.lean`).
-* **A floor for each kind of loop.** `loopBelow` takes a `LoopKind`: `entries`, `sum`, `max`. On the host 400, 1000, 128: a kernel
-  vectorizes a map and a maximum, and cannot speed up a sum in order (`docs/performance/host.md`, the last section).
+* **A floor for each kind of loop.** `loopBelow` takes a `LoopKind`: `entries`, `sum`, `max`. On the host 400, 400, 128: a kernel
+  vectorizes a map and a maximum, and cannot speed up a sum in order; a sum is launched for the code that is not specialised, whose
+  loop is 50 times slower (`docs/performance/host.md`, the last section). The floors are those of a specialised loop: the backend
+  does not see which code calls it.
 * **`KernelOps.compiled` is a `Trunc HasCode`.** The answer depends on the process (is there a compiler, is the JIT off), so a plain
   `HasCode` would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc HasCode` can only be used by a
   function that gives the same on both, which is what `h` proves.

@@ -31,7 +31,9 @@ skill is the practical side: what to write, and how to check it.
 - **Use the tensor operations, not entry-wise `ofFn`.** Prefer the class operations (`axpy`, the matrix product,
   …) and `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`, `Tensor.mapMax` (`NumLean/Kernel/Map.lean`) over
   `Tensor.ofFn fun i => f x[i]`. `compile_map` translates `f` to a kernel, launched from `KernelOps.loopBelow` entries on (400 for
-  a map, 1000 for `mapSum`, 128 for `mapMax`); below it runs the Lean loop. `@[jit_precompile Float32, Float64]` on the declaration compiles the kernel with the module, else the
+  a map and `mapSum`, 128 for `mapMax`); below it runs the Lean loop, which is fast only where it is specialised: in a definition
+  generic in the scalar that is not (`@[inline]`, `@[specialize]` or a caller that specialises it), it costs 100 to 150 ns per
+  entry. A reduction inside `f` is computed once per entry by the loop: bind it with `have` first. `@[jit_precompile Float32, Float64]` on the declaration compiles the kernel with the module, else the
   first launch compiles it. The caller must import `NumLean.Kernel.Map.Compile`, also as `public meta import` (or `NumLean`).
   `mapSum` and `mapMax` never build the mapped tensor.
 - **`Tensor.ofFnK` for larger element-wise kernels.** `ofFnK f = ofFn f`, translated by `compile_ofFn`. Its code is

@@ -37,8 +37,8 @@ namespace NumLean.KernelLang
 
 open NumLean.Tensor
 
-/-- `compile_map`: the default argument of `Tensor.map`, `Tensor.zipWith` (`MapKernel R f x`), `Tensor.mapSum` and
-`Tensor.mapMax` (`ReduceKernel R v`). The elaborator is in `Kernel/Map/Compile.lean`. -/
+/-- `compile_map`: the default argument of `Tensor.map`, `Tensor.zipWith` (a `MapKernel` for every
+tensor), `Tensor.mapSum` and `Tensor.mapMax` (a `ReduceKernel` for every tensor). The elaborator is in `Kernel/Map/Compile.lean`. -/
 syntax (name := compileMap) "compile_map" : tactic
 
 section
@@ -112,7 +112,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **`f` applied to every entry of `x`**, written into the storage of `x` (in place when nothing else holds `x`). Use it
 instead of `Tensor.ofFn fun i => f x[i]`. The kernel `c` is translated from `f` by `compile_map`; what `f` may use is listed at
 `compile_ofFn` (`Kernel/OfFn/Compile.lean`). It is a kernel for every tensor, so that neither its type nor its term mentions `x`: in
-`(x.map f).map g` each copy of the argument would copy the maps inside it, and elaboration would be exponential in their number. -/
+`(x.map f).map g` each copy of the argument would copy the maps inside it, and elaboration would be exponential in their number.
+
+Bind a reduction that `f` uses outside of `f`: `have s := x.sum; x.map fun v => v - s`. The Lean loop evaluates `f` at every entry,
+so it computes a reduction written inside `f` once per entry. -/
 @[inline, jit_unfold] def map (f : X → X) (x : Tensor X I)
     (c : ∀ x : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i]) x := by compile_map) : Tensor X I :=
   have c := c (flatT x)
