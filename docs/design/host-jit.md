@@ -102,11 +102,11 @@ not timed the least of three timings below half the interpreter's, measured in t
 compiled; an unannotated generic `ofFnK` at both floats on `1000` entries: the bits of the loop, and on `70000`
 entries a stop that names `semanticsSmall`, as on `main`).
 
-**A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
-What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
-where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated
-`Tensor.ofFnK`, on `main` a generic one only; `ElemKernel.run`), silent up to 65536 work items, which stops above. Such a program puts
-`@[jit_precompile Float32, Float64]` on the declarations that launch.
+**A deployed program on a machine without a compiler**: a launch through `KernelOps` whose kernel was not compiled with a
+module (a `Tensor.ofFnK` or an `ElemKernel.run`, at a concrete scalar too, in a declaration without
+`@[jit_precompile Float32, Float64]`) runs the interpreter, silently up to 65536 work items, and stops the program above.
+Such a program puts the attribute on the declarations that launch (the linter `linter.numlean.jitSites` finds them). The
+rest, the tensor algebra and its loops, runs its precompiled kernels.
 
 ## The certificate, and the logical definitions
 

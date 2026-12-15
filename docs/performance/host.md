@@ -2012,3 +2012,54 @@ and one by one (`vgatherdps`) from the text with 32-bit integers, whose wrapping
 are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s).
 On the kernels of the library at both precisions, the reductions over consecutive memory are 4 to 11 times slower
 with the 32-bit text, and the updates are equal or up to 20 % slower.
+
+## The plain launch of `Tensor.ofFnK` against its typed sites (2026-12-14, moved from `docs/design/kernel-launch.md`)
+
+The runs behind decision 5 of that note, which keeps the one that counts (as built against `370bfa7e`).
+
+**The plain launch with `launchOne` against the typed sites of `370bfa7e`**, for which the budget was stated. The binaries in turns
+on one performance core, bits equal in every row. Every number is the median over the rounds of the ratio of two adjacent runs, so
+that the clock of the machine, which moves by a factor of two, is in both. One number per run of the comparison; quiet runs only
+(load 1.6 to 2.8, 6 to 14 rounds):
+
+| row | plain / typed |
+|---|---|
+| `axpb`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.43 / 1.22 / 0.86 / 0.65 / 0.65 |
+| `bz`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.36 / 1.24 / 1.00 / 0.96 / 0.84 |
+| Burgers, 100 cells | 1.034, 1.031, 1.052, 1.056, 1.033, 1.029 (the last two by the reviewer): **median 1.03** |
+| Burgers, 400 cells | 1.01, 1.00 |
+| Burgers, 10⁴ / 10⁶ cells | 1.02, 0.99 / 0.98, 0.97 |
+| Maxwell, 32² / 64² / 100² / 400² | 0.91 / 0.92 / 0.89 / 0.81 |
+| Vlasov, 32² / 64² / 256² | 1.00 / 1.03 / 0.86 |
+| Euler, 100 / 400 / 10⁴ / 10⁵ cells | 0.92, 0.91 / 0.98, 0.96 / 0.98, 0.96 / 0.95, 0.96 |
+
+In time, the difference of the minima of a run at `n = 1` is 24 and 33 ns for `axpb`, 49 and 89 ns for `bz` (two runs each), at
+`n = 16` 46 and 75 ns for `bz`. So the budget holds in every row: 200 ns for a launch, 5 % for a step.
+
+Of two earlier quiet runs only the first two numbers of Burgers at 100 cells and the range of Vlasov at 64², 0.98 to 1.03, were
+kept. Two more runs were made on a loaded machine and are not in the table, since the load moves them both ways: at load 11 to
+12 (8 rounds) the plain launch was slower in most steps, Burgers 1.15 / 1.18 / 1.24 / 1.02 (100 / 400 / 10⁴ / 10⁶ cells), Maxwell 0.94 /
+0.98 / 1.01 / 0.91, Vlasov 1.17 / 1.11 / 1.02, Euler 0.91 / 0.96 / 0.96 / 0.96, `bz` 1.48 / 1.35 / 0.97 / 0.94 / 0.92; at load 11 to 15 (20
+rounds, Burgers alone) 1.02 / 0.99 / 0.99 / 0.93.
+
+**Against the typed sites as `launchOne` left them.** The inlined extents (`toList`, `axesSize`) made the typed sites faster too, so
+against them the plain launch loses more (quiet, the same runs): the minima at `n = 1` 76 → 190 ns for `bz` (+113 ns) and 47 → 90 ns
+for `axpb` (+43 ns), both below the budget of 200 ns; Burgers at 100 cells 1.06 and 1.07, **above** 5 %. Those faster typed sites
+themselves against the ones of `370bfa7e`, Burgers at 100 / 400 / 10⁴ / 10⁶ cells: 0.96 to 1.00 in the quiet runs (the reviewer's); in
+loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load 15 to 17) and 1.08 / 1.19 / 1.24 / 1.15 (load 11 to 12).
+
+**As built, a third run** began at load
+1.9 and ended at 4.5, and its times vary by a factor of three; it decides nothing: Burgers 1.02 / 0.98 / 0.92 / 1.14, Maxwell 0.85 / 1.05 / 0.83 / 0.72, Vlasov
+0.96 / 0.91 / 0.91, Euler 0.99 / 1.00 / 1.04 / 1.04, `axpb` 1.10 / 0.92 / 0.73 / 0.51 / 0.64, `bz` 1.27 / 1.17 / 0.91 / 0.89 / 0.79.
+
+`hostJitBench` ran under load only, 2 batches of 10 pairs (load 6 to 10, and 7 to 24). The rows that the change does not touch (`update`, `map`,
+`zipWith`, `mapSum`) have medians of 0.91 to 1.20 over the 20 pairs, so only larger differences count:
+
+| row | as built / typed, batch 1, batch 2 | holds under load |
+|---|---|---|
+| concrete `ofFnK`, n = 1 | 1.24, 1.34 (minima 85 → 109 ns) | yes, slower |
+| concrete `ofFnK`, n = 16 | 1.30, 1.05 | no |
+| concrete `ofFnK`, n = 1000 / 10⁶ | 0.56, 0.38 / 0.59, 0.65 | yes, faster |
+| concrete `ofFnK` at `Float32`, n = 1000 | 0.59, 0.51 | yes, faster |
+| generic `ofFnK`, n = 1 / 16 | 1.08, 1.23 / 1.14, 0.99 | no |
+| generic `ofFnK`, n = 1000 / 10⁶ | 0.60, 0.62 / 0.64, 0.64 | yes, faster |

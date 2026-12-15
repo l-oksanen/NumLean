@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.OfFn.Internal.Meta
 public meta import NumLean.Kernel.OfFn.Internal.Meta
 
@@ -13,7 +14,8 @@ public meta import NumLean.Kernel.OfFn.Internal.Meta
 `compile_ofFn` proves `OfFnKernel R f` (`Kernel/OfFn.lean`): it translates the body of `f : J → R` to the IR of a
 per-element kernel, collects what the body captures as the parameters and the input buffers of the kernel, and
 proves that the work item `j` of a launch over the axes of `J` computes `f j`. It is the default argument of
-`Tensor.ofFnK`.
+`Tensor.ofFnK`. The import of the host (`Kernel/Host/Jit/KernelOps.lean`) is for its instance of `KernelOps`: without it a module that
+imports only this file would launch on the interpreter, without an error.
 
 **What the body may use** (anything else is an error that names the term):
 

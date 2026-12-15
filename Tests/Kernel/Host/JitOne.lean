@@ -8,6 +8,7 @@ public import NumLean
 public import Tests.Kernel.Codegen.Kernels
 public import Tests.Kernel.Host.JitLayout
 public import Tests.Kernel.Host.Floor
+public meta import NumLean.Meta.CodegenCheck
 
 /-!
 # The launch of a constant kernel into one fresh output, by one call of C
@@ -23,7 +24,9 @@ not see whether the code ran at all. `run` (the group `KernelLang.Host.JitOne.ru
   without a proof, a context of more than 64 words, a verdict that refuses, a launch worth a team, and a kernel that is not a
   constant;
 * `caseThreads`: the first launches of one kernel by several threads at the same time leave a complete prepared kernel;
-* `caseSlots`: kernels that share a slot of the table are all kept.
+* `caseSlots`: kernels that share a slot of the table are all kept;
+* the call site of a `Tensor.ofFnK` (`site`) launches a constant of the program, by `launchOne` (checked on its code, when this
+  file is compiled), and `caseSite` compares its elements with the Lean loop.
 -/
 
 @[expose] public section
@@ -248,11 +251,33 @@ def caseSlots : IO Unit := do
   need s!"one: {n} kernels of 600 are kept" (n == 600)
   IO.println "jit one: 600 constant kernels are kept, those that share a slot too"
 
+/-! ### A call site -/
+
+/-- A `Tensor.ofFnK` at a known scalar. -/
+@[noinline] def site (a : Float) {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => a * x[i] + 0.25
+
+-- the kernel object is a constant of the program, and the launch specialized to the site calls `launchOne`
+open NumLean.CodegenCheck in
+run_meta do
+  assertIRHas ``site ["site._closed_0"]
+  assertIRHas ``site ["launchOne"] (family := true)
+  assertIRLacks ``site ["ElemKernel.mk", "Kernel.mk"]
+
+/-- The elements of `site`, twice: the first launch and one by `launchOne`. -/
+def caseSite : IO Unit := do
+  let x : Float^[11] := Tensor.ofFn fun i => Float.ofNat (i.val * 7 % 5) * 0.37 - 0.6
+  for _ in [0:2] do
+    let y := site 1.5 x
+    need "one: the elements of a `Tensor.ofFnK`"
+      ((List.finRange 11).all fun i => y[i].toBits == ((1.5 : Float) * x[i] + 0.25).toBits)
+  IO.println "jit one: a `Tensor.ofFnK` launches a constant kernel, with the bits of the Lean loop"
+
 /-- **The group.** -/
 def run : IO Unit := do
   caseRuns
   caseDeclined
   caseThreads
   caseSlots
+  caseSite
 
 end NumLean.Tests.KernelLang.Host.JitOne

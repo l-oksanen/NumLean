@@ -18,7 +18,7 @@ Elaboration-time checks (no group to run) of the attack list of the host JIT (`d
 * **a model whose operations are not NumLean's cannot carry it** (the probe of the review,
   `review-jit-platform.md`: an `ROps Float` whose `mul` adds, with the certificate `some hostScalar64`): refused at
   every reader of the certificate, the class `HasHostScalar`, `kernelOpsAt`, the launches `launchWith` and
-  `launchNewWith`, the maps of the host scalars (`Jit.mapB`, `Jit.zipB`), `kernelServed`, `HostScalar.select`, and
+  `launchNewWith`, the maps of the host scalars (`Jit.mapB`, `Jit.zipB`), `kernelServed`, and
   likewise for `ArrayType`, `HasDefaultFlatRepr` (an `ArrayType` is lawful, `get_eq`, so one that reads other values
   cannot be written; the index is the binding all the same); and at run time (the group
   `KernelLang.Host.JitAttacks.run`) such a model without the certificate computes the logical value through the
@@ -255,7 +255,8 @@ A model whose `mul` adds (`weirdModel`, without the certificate, the only one sa
 the host that read the certificate and gets the value of the logic, `3 + 3`: the launch through the host's
 `KernelOps` (a generic `Tensor.ofFnK` without the attribute), a generic call site of `@[jit_precompile]`, and a
 generic `Tensor.map` (above the floor of the maps). The same functions at NumLean's instances give `3 * 3`, by the
-compiled code. A concrete `Tensor.ofFnK` in a context whose `ROps Float` is that one is refused (`sqConcreteW`); a concrete `Tensor.map` there has no `TensorKernelOps` to run with but the model's. -/
+compiled code. A concrete `Tensor.ofFnK` in a context whose `ROps Float` is that one is refused
+(`sqConcreteW`); a concrete `Tensor.map` there has no `TensorKernelOps` to run with but the model's. -/
 
 section Generic
 

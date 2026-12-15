@@ -261,7 +261,7 @@ def flagSmall : USize := 2
 def flagSet : USize := 4
 
 /-- Put the facts of the kernel of `c` into its cell: the words of a context (slot `4`), `teamFloor` by precision (`6`, `7`)
-and the flags (`7`, the last, so that who sees them sees the others). `unsafe` as `Cell.set`. -/
+and the flags (`5`, written last, so that who sees them sees the others). `unsafe` as `Cell.set`. -/
 @[noinline] unsafe def Prepared.setFacts {k : Kernel} (c : Prepared k) : BaseIO USize := do
   let f := c.facts.get
   c.cell.set 4 f.words

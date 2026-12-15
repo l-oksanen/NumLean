@@ -28,7 +28,7 @@ dictionary and a branch to the code of both. Checked on the final IR (`NumLean.C
   declaration.)
 * `ofSel64` (`ofSelG` at `Float64`: code generic in the model, `@[jit_precompile Float64]`, a `Tensor.ofFnK` in each
   branch) has one launch (`Host.Jit.launchOne`), that of one branch, and no test of the platform (the kernels
-  are closed terms of `ofSelG`, so their names are not in its code);
+  are closed terms of `ofSelG`, so their names are not in its code); which branch it is, `run` checks by the value;
 * `mapSel64` (`mapSelG` at `Float64`: a `Tensor.map` in each branch, generic in the model) runs the map of the
   `cpu` branch by the instance of the scalar: the loop below the floor of the tuning key `map`, the JIT's
   `Host.Jit.mapJit` above it (a map is not a site of `@[jit_precompile]`: its kernel is compiled at its first
@@ -93,9 +93,17 @@ run_meta do
   assertIRHas ``mapKnown ["mapKnown.map_1.host64"]
   assertIRLacks ``mapKnown ["mapKnown.map_2", "Float.cos", "ElementaryCalls.cos64", "NumLean.Platform."] (family := true)
   let launches ← countIn ``ofSel64 "Host.Jit.launchOne "
-  unless launches == 1 do throwError "`ofSel64` has {launches} launches, expected that of the `cpu` branch"
+  unless launches == 1 do throwError "`ofSel64` has {launches} launches, expected that of one branch"
   assertIRLacks ``ofSel64 ["NumLean.Platform."] (family := true)
   assertIRHas ``mapSel64 ["Buffer.mapUIdx.loop", "Host.Jit.mapJit"] (family := true)
   assertIRLacks ``mapSel64 ["NumLean.Platform."] (family := true)
+
+/-- **The group**: `ofSel64` and `mapSel64` run the `cpu` branch, `2 * 2 + 2` at `2` (the `gpu` branch gives `2 + 2`). -/
+public def run : IO Unit := do
+  let x : Float64^[1024] := Tensor.ofFn fun _ => 2
+  for (what, y) in [("ofSel64", ofSel64 x), ("mapSel64", mapSel64 x)] do
+    for i in List.finRange 1024 do
+      unless y[i] == 6 do throw <| IO.userError s!"platform: {what} at {i}: {y[i]}, expected 6, the `cpu` branch"
+  IO.println "platform: a selection at Float64 runs its cpu branch"
 
 end NumLean.Tests.PlatformIR
