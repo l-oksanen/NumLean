@@ -229,7 +229,7 @@ laws, not the bits.
 ### A map: `x.map f` at `Float64`
 
 1. `Kernel/Map.lean`: `Tensor.map f x` has one argument that a tactic fills: `compile_map` translates `f` to a per-element
-   kernel `c : MapKernel R …`, a constant of the module, and finds the input buffer that is the storage of `x`.
+   kernel `c : ∀ x, MapKernel R … x`, a constant of the module, and finds the input buffer that is the storage of `x`.
 2. `KernelOps.loopOr` (`Kernel/Run/Launch.lean`) compares the number of entries with `loopBelow` (`Jit.loopFloor`; one number
    for the maps, one for the sum, one for the maximum): below it the
    Lean loop of `f` runs (`Tensor.updateLoop`), and so it does when there is no compiled code (`KernelOps.compiled`).

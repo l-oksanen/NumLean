@@ -97,8 +97,9 @@ functions only), in the `…Lemmas` file next to its API file.
 
 * `Basic.lean`: the structure, access (`xs[i]`, `set`), construction (`ofFn`, `replicate`), conversion
   (`ofVector`/`toVector`, `ofArray`/`toArray`, `atLayout`), `reindex` and `reshape`.
-* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, the kernel maps and
-  reductions (`map`, `zipWith`, `mapMax`, `mapSum`, `cmap`, …), `maxEntry`/`minEntry`, `re`/`im`/`ofReal`.
+* `Operations.lean`: `curry`/`uncurry`, `push`/`append`/`appendRows`, `transpose`/`transposeBlocks`, `re`/`im`/`ofReal`.
+  The element-wise maps and their reductions (`map`, `zipWith`, `mapMax`, `mapSum`) are in `Kernel/Map.lean`, `maxEntry`, `minEntry`
+  and `softmax` in `Kernel/Softmax.lean`.
 * `Indirect.lean`: `gather` and `scatterAdd` (through a `LookupMap`), `View.scatterAdd` (through the layouts of two
   views), `countOffsets`, ragged tensors `Ragged X nSegments nValues` (on `Offsets`) and their segmented reductions
   (`segmentFold`, `segmentGatherDot`, `scatterAddScaled` and their row-block forms), `Offsets.positions` (the segment of each value), stable bucketing
