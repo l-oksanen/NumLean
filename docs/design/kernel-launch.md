@@ -397,8 +397,8 @@ the cell of a kernel that is a constant of the program found with one load, with
 verdict and its phases are those of `prepare` and `finish`; the general way takes a kernel with a small array among its
 parameters, a precondition without a proof, a launch worth a team, and a launch that the entry refuses. Also
 `HTuple.toList` and `axesSize` are compiled without a call for one to three axes. `axpb` (2 parameters, 1 buffer) at
-`n = 1` through the plain launch: 400 → 78 ns; the launch itself is about 15 ns; the rest is the tuples of the call site,
-about 8 ns per cell (an allocation and a free).
+`n = 1` through the plain launch: 156 → 90 ns (the minima of two comparisons). In a profile of 78 ns the launch itself was about
+15 ns; the rest is mostly the tuples of the call site, about 8 ns per cell (an allocation and a free).
 
 Typed site (at `370bfa7e`) against the plain launch with `launchOne`, the binaries in turns on one performance core, bits equal in
 every row. The ratio is the median over adjacent runs, 6 to 20 rounds, load 1.6 to 2.8 (the last run of Burgers: 11 to 15). The
