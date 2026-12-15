@@ -21,8 +21,9 @@ Each is **a Lean loop and a launch of equal value**, and `KernelOps.loopOr` (`Ke
 (`Kernel/MapLemmas.lean`) are about `f` only.
 
 * `MapKernel R f x`: an `OfFnKernel R f` and, when the kernel loads the storage of `x` at its own element only, that input
-  buffer (`OfFnKernel.OwnBuf`): the launch then stores into it, in place when nothing else holds `x`. A map that does not
-  read `x`, or reads it elsewhere too (`f` captures `x`), is launched into a fresh tensor;
+  buffer (`OfFnKernel.OwnBuf`): the launch then stores into it, in place when nothing else holds `x`. When `f` captures `x`, or in
+  `x.zipWith f x`, the launch itself holds `x` a second time and the storage is copied first. A map that does not read `x` is
+  launched into a fresh tensor;
 * `ReduceKernel R v`: a per-element kernel whose one work item computes the number `v`, a fold;
 
 The Lean loops are `Tensor.updateLoop`, `foldLoop` and `foldTailLoop` (`Tensor/Internal/EntryLoop.lean`).
@@ -50,7 +51,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 at its own element only. -/
 structure OfFnKernel.OwnBuf {f : J → X} (c : OfFnKernel R f) : Type 2 where
   /-- The buffer. -/
-  buf : Var c.kernel.sig.bufs ke.bufTy
+  buf : Var c.kernel.sig.bufs .real
   /-- It is loaded at the own element only. -/
   own : c.kernel.body.ownLoads buf.idx ke.out.outWidth = true
   /-- It has the size of the result. -/
@@ -110,18 +111,21 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`f` applied to every entry of `x`**, written into the storage of `x` (in place when nothing else holds `x`). Use it
 instead of `Tensor.ofFn fun i => f x[i]`. The kernel `c` is translated from `f` by `compile_map`; what `f` may use is listed at
-`compile_ofFn` (`Kernel/OfFn/Compile.lean`). -/
+`compile_ofFn` (`Kernel/OfFn/Compile.lean`). It is a kernel for every tensor, so that neither its type nor its term mentions `x`: in
+`(x.map f).map g` each copy of the argument would copy the maps inside it, and elaboration would be exponential in their number. -/
 @[inline, jit_unfold] def map (f : X → X) (x : Tensor X I)
-    (c : MapKernel R (fun i : Fin nI => f (flatT x)[i]) (flatT x) := by compile_map) : Tensor X I :=
-  (KernelOps.loopOr R nI c.toOfFn.kernel.toKernel
+    (c : ∀ x : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i]) x := by compile_map) : Tensor X I :=
+  have c := c (flatT x)
+  (KernelOps.loopOr R .entries nI c.toOfFn.kernel.toKernel
     (fun _ => updateLoop (fun _ v => f v) (fun _ _ _ v => f v) (fun _ _ _ => rfl) (flatT x)) (fun _ => c.run)
     (Lemmas.ext fun i => by rw [Lemmas.getElem_updateLoop, MapKernel.Lemmas.getElem_run])).reindex rfl
 
 /-- **`f x[i] y[i]` for every entry `i`**, written into the storage of `x` (in place when nothing else holds `x`). Use it
 instead of `Tensor.ofFn fun i => f x[i] y[i]`. The kernel as for `Tensor.map`. -/
 @[inline, jit_unfold] def zipWith (f : X → X → X) (x y : Tensor X I)
-    (c : MapKernel R (fun i : Fin nI => f (flatT x)[i] (flatT y)[i]) (flatT x) := by compile_map) : Tensor X I :=
-  (KernelOps.loopOr R nI c.toOfFn.kernel.toKernel
+    (c : ∀ x y : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i] y[i]) x := by compile_map) : Tensor X I :=
+  have c := c (flatT x) (flatT y)
+  (KernelOps.loopOr R .entries nI c.toOfFn.kernel.toKernel
     (fun _ => updateLoop (fun i v => f v (flatT y)[i]) (fun hf i hi v => f v (ugetEntry (flatT y) i hi hf))
       (fun hf i hi => by funext v; rw [Lemmas.ugetEntry_eq]) (flatT x))
     (fun _ => c.run) (Lemmas.ext fun i => by rw [Lemmas.getElem_updateLoop, MapKernel.Lemmas.getElem_run])).reindex rfl
@@ -129,17 +133,19 @@ instead of `Tensor.ofFn fun i => f x[i] y[i]`. The kernel as for `Tensor.map`. -
 /-- **The sum of `f x[i]`**, from `0`, in the order of the entries (`Lemmas.mapSum_eq_foldl`). No mapped tensor is built. The
 kernel `c` is one work item that runs the fold. -/
 @[inline, jit_unfold] def mapSum (f : X → R) (x : Tensor X I)
-    (c : ReduceKernel R (Fin.foldl nI (fun s i => s + f (flatT x)[i]) 0) := by compile_map) : R :=
-  KernelOps.loopOr R nI c.toOfFn.kernel.toKernel (fun _ => foldLoop (fun s v => s + f v) 0 (flatT x))
+    (c : ∀ x : Tensor X (Fin nI), ReduceKernel R (Fin.foldl nI (fun s i => s + f x[i]) 0) := by compile_map) : R :=
+  have c := c (flatT x)
+  KernelOps.loopOr R .sum nI c.toOfFn.kernel.toKernel (fun _ => foldLoop (fun s v => s + f v) 0 (flatT x))
     (fun _ => c.run) (by rw [Lemmas.foldLoop_eq, ReduceKernel.Lemmas.run_eq])
 
 /-- **The maximum of `f x[i]`** over the entries of a nonempty `x`: the left fold of `ROps.max` from `f x[0]`
 (`Lemmas.mapMax_eq_foldl`), `NaN`-propagating as `ROps.max` is. No mapped tensor is built. The kernel as for
 `Tensor.mapSum`. -/
 @[inline, jit_unfold] def mapMax (f : X → R) {n : Nat} (x : Tensor X (Fin (n + 1)))
-    (c : ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))])) := by compile_map) :
-    R :=
-  KernelOps.loopOr R n c.toOfFn.kernel.toKernel
+    (c : ∀ x : Tensor X (Fin (n + 1)),
+      ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))])) := by compile_map) : R :=
+  have c := c x
+  KernelOps.loopOr R .max n c.toOfFn.kernel.toKernel
     (fun _ => foldTailLoop (fun m v => ROps.max m (f v)) (f x[(0 : Fin (n + 1))]) x)
     (fun _ => c.run) (by rw [Lemmas.foldTailLoop_eq, ReduceKernel.Lemmas.run_eq])
 

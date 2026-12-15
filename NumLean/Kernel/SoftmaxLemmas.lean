@@ -44,8 +44,9 @@ theorem minEntry_eq_neg_foldl :
 
 /-- `mapMax f` is `maxEntry` of the mapped tensor, so the bounds of `maxEntry` apply to it. -/
 theorem mapMax_eq_maxEntry_map (f : R → R)
-    (c : ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))])))
-    (c' : MapKernel R (fun i : Fin (n + 1) => f (flatT x)[i]) (flatT x)) : x.mapMax f c = (x.map f c').maxEntry := by
+    (c : ∀ x : Tensor R (Fin (n + 1)),
+      ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))])))
+    (c' : ∀ x : Tensor R (Fin (n + 1)), MapKernel R (fun i : Fin (n + 1) => f x[i]) x) : x.mapMax f c = (x.map f c').maxEntry := by
   rw [maxEntry_eq_foldl, mapMax_eq_foldl]
   simp only [getElem_map]
 

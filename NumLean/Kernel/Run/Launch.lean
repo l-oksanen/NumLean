@@ -193,6 +193,15 @@ inductive HasCode where
   | yes
   deriving Inhabited
 
+/-- The Lean loops that a launch competes with (`KernelOps.loopBelow`): a compiled kernel gains differently on each. -/
+inductive LoopKind where
+  /-- A function of every entry, which a compiled kernel vectorizes. -/
+  | entries
+  /-- A sum in the order of the entries: neither side can be faster than one addition after the other. -/
+  | sum
+  /-- A maximum, which a compiled kernel vectorizes and for which the Lean loop calls `ROps.max` at every entry. -/
+  | max
+
 /-- The launches that a backend implements for the tensors of `R`: `launch` and `launchNew`, each with the law
 that it computes the reference (`launch_eq`, `launchNew_eq`). Every launch of a kernel (`Kernel.run`,
 `Kernel.runInPlace`, `Kernel.runInPlaceArr`, `Kernel.runAll`, `Kernel.runAllInPlace`, `Kernel.runNew`,
@@ -256,8 +265,8 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
   /-- The certificate of a host scalar, if this backend is the host. -/
   hostScalar : Option (HostScalar R Rs) := none
-  /-- Below this many work items the Lean loop of a launch is faster than the launch (`KernelOps.loopOr`); `0`: never. -/
-  loopBelow : Nat := 0
+  /-- Below this many entries the Lean loop, of the given kind, is faster than the launch (`KernelOps.loopOr`); `0`: never. -/
+  loopBelow (loop : LoopKind) : Nat := 0
   /-- Whether a launch of `k` runs compiled code; otherwise the Lean loop of the launch is faster than the launch
   (`KernelOps.loopOr`). The answer may depend on the process (a setting, a C compiler that fails), so it is a `Trunc`: it
   can be used only where it does not matter for the value. -/
@@ -284,9 +293,10 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
   compiled _ := Trunc.mk .no
 
 /-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
-the number of work items of the launch and `k` its kernel. The loop runs below `KernelOps.loopBelow` work items, and at
-every size when the backend has no compiled code for `k` (`KernelOps.compiled`): an operation that has a Lean loop never
-runs the interpreter. It is the loop (`KernelOps.Lemmas.loopOr_eq`).
+the number of entries, `kind` the kind of the loop and `k` the kernel of the launch. The loop runs below `KernelOps.loopBelow kind`
+entries, and at every size when the backend has no compiled code for `k` (`KernelOps.compiled`). So an operation that has a Lean loop
+runs the interpreter only for a kernel that has code whose launch the test of the host refuses (`docs/design/host-jit.md`). It is the
+loop (`KernelOps.Lemmas.loopOr_eq`).
 
 The form is for the compiler (`Tests/IR/MapIR.lean`):
 
@@ -297,16 +307,16 @@ The form is for the compiler (`Tests/IR/MapIR.lean`):
   constant `x` would be computed again for every `i` of `Tensor.ofFn fun i => x[i] / s`;
 * the answer is a `HasCode` and not a `Bool` (see there). -/
 @[inline] def KernelOps.loopOr (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (kind : LoopKind) (n : Nat) (k : Kernel) (loop launch : Unit → α)
     (h : loop () = launch ()) : α :=
-  if n < ops.loopBelow then loop ()
+  if n < ops.loopBelow kind then loop ()
   else Quot.lift (fun c => match c with | .no => loop () | .yes => launch ()) (fun a b _ => by cases a <;> cases b <;> simp [h])
     (ops.compiled k)
 
 /-- `KernelOps.loopOr` is the loop. -/
 theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
-    (h : loop () = launch ()) : KernelOps.loopOr R n k loop launch h = loop () := by
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (kind : LoopKind) (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    (h : loop () = launch ()) : KernelOps.loopOr R kind n k loop launch h = loop () := by
   unfold KernelOps.loopOr
   split
   · rfl

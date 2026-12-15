@@ -24,6 +24,8 @@ A map is a choice between a Lean loop and a launch (`KernelOps.loopOr`). Checked
 * **from the floor on** the site asks, once, whether the kernel is compiled (`Host.Jit.kernelCompiled`) and launches
   it in place (`Kernel.runInPlace`), a reduction into one fresh entry (`Kernel.runNewCovered`). No closure is built there either.
 
+A map of small tensors (`smallTensorSized`), of a map (`nested`), of a zip (`ofZip`) and of a launch (`ofLaunch`) is in place too.
+
 The same holds for several maps in a row (`inARow`): no loop is a closure, built before the tests.
 
 **Constant data**: a map or a sum of constant data that a later loop uses is computed once, not once per iteration (`constSum`,
@@ -58,6 +60,19 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 @[noinline] def realLiteral {n : Nat} (x : Float64^[n]) : Float64^[n] :=
   let m : Float64 := ROps.exp 1.5
   x.map fun v => v * m
+
+/-- A map of small tensors. -/
+@[noinline] def smallTensorSized {n : Nat} (x : (Float64^⟦3⟧)^[n]) : (Float64^⟦3⟧)^[n] := x.map fun v => (2.0 : Float64) • v + v
+
+/-- A map of a map. -/
+@[noinline] def nested {n : Nat} (x : Float64^[n]) : Float64^[n] := (x.map fun v => v * 2 + 1).map fun v => v * 3 + 1
+
+/-- A map of a zip. -/
+@[noinline] def ofZip {n : Nat} (x y : Float64^[n]) : Float64^[n] := (x.zipWith (fun u v => u * v + 1) y).map fun v => v * 3 + 1
+
+/-- A map of a launch. -/
+@[noinline] def ofLaunch {n : Nat} (x : Float64^[n]) : Float64^[n] :=
+  (Tensor.ofFnK fun i : Fin n => x[i] * 0.5 : Float64^[n]).map fun v => v * 3 + 1
 
 /-- Three in a row, each with the result of the one before (the shape of `Tensor.softmax`). -/
 @[noinline] def inARow {n : Nat} (x : Float64^[n + 1]) : Float64^[n + 1] :=
@@ -185,6 +200,11 @@ run_meta do
     -- the question is a constant of the call site, asked once
     assertIRHas decl ["Host.Jit.kernelCompiled"] (family := true)
   for decl in [``mapSized, ``zipSized, ``mapLarge, ``complexSized] do assertIRHas decl ["Kernel.runInPlace"]
+  -- in place, and nothing of it into a fresh tensor: each of the maps of a chain
+  for (decl, maps) in [(``mapSized, 1), (``complexSized, 1), (``smallTensorSized, 1), (``nested, 2), (``ofZip, 2), (``ofLaunch, 1)] do
+    let inPlace ← countIn decl ":= NumLean.KernelLang.Kernel.runInPlace" (family := false)
+    unless inPlace == maps do throwError "{decl}: {inPlace} launches in place, expected {maps}:\n{← irOf decl}"
+    unless decl == ``ofLaunch do assertIRLacks decl ["Kernel.runNew"]
   assertIRHas ``sumSized ["Kernel.runNewCovered"]
   for decl in [``mapSized, ``zipSized, ``sumSized, ``complexSized, ``inARow] do assertIRLacks decl ["pap ", ":= app "]
   assertIRLacks ``mapSmall ["kernelCompiled", "Kernel.run"]

@@ -202,14 +202,38 @@ def checkMaxAt (n : Nat) : Bool :=
 public def run : IO Unit := do
   let counts : IO Nat := return (← KernelLang.Host.Jit.count 0).toNat + (← KernelLang.Host.Jit.count 1).toNat
   let base ← counts
-  unless [0, 1, 3, 100, 399, 400, 5000, 100003].all checkAt do
+  unless [0, 1, 3, 100, 399, 400, 999, 1000, 5000, 100003].all checkAt do
     throw (IO.userError "ComplexMapCompile: a compiled complex map differs from the Lean function")
-  unless [0, 1, 30, 399, 400, 1000, 100003].all checkMaxAt do
+  unless [0, 1, 30, 127, 128, 399, 400, 1000, 100003].all checkMaxAt do
     throw (IO.userError "ComplexMapCompile: a fold of the maximum differs from the left fold")
   let k := (← counts) - base
   IO.println s!"complex maps: the launches have the bits of the Lean functions, {k} kernels by the JIT"
   -- eight call sites; `maxEntry` and `minEntry` are compiled with NumLean; `NUMLEAN_JIT=off` runs the loops
   unless k == 8 || (← IO.getEnv "NUMLEAN_JIT") == some "off" do
     throw (IO.userError s!"ComplexMapCompile: {k} kernels launched by the JIT, expected 8")
+
+/-! ### Code generic in the complex scalar
+
+It needs the storage of the pairs and the arithmetic of the parts besides the model (`Scalar/Model.lean`); a caller at `Complex64`
+gives nothing. -/
+
+section Generic
+
+open NumLean.KernelLang
+
+set_option linter.numlean.jitSites false
+
+variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks] [PairStorage R K Rs Ks] [ComplexPairMapArith R K]
+
+/-- A map of complex scalars of a model. -/
+def squares {n : Nat} (x : K^[n]) : K^[n] := x.map fun z => z * z
+
+/-- A sum over them. -/
+def sumRe {n : Nat} (x : K^[n]) : R := x.mapSum fun z => RCOps.re z
+
+example {n : Nat} (x : Complex64^[n]) : Complex64^[n] := squares x
+example {n : Nat} (x : Complex64^[n]) : Float := sumRe x
+
+end Generic
 
 end NumLean.Tests.ComplexMapCompile

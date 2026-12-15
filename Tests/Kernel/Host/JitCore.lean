@@ -622,7 +622,7 @@ def quietSource (axpy : Bool) : String :=
     "bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x 3000 y))\n"
   else
     "  let x : Float^[20000] := vecF 1\n" ++
-    "  pure (bits64 (x.map (fun v => v * 0.5 + 0.25) ) == " ++
+    "  pure (bits64 (x.map fun v => v * 0.5 + 0.25) == " ++
     "bits64 (Tensor.ofFn fun i => x[i] * 0.5 + 0.25 : Float^[20000]))\n")
 
 /-- The shared libraries that Lake loads into `lean` for a module that imports NumLean (`precompileLibrary`), in

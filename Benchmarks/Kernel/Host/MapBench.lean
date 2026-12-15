@@ -63,11 +63,24 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 
 /-- The launch of a map, at every size. -/
 @[inline, jit_unfold] def mapLaunch {n : Nat} (f : Float → Float) (x : Float^[n])
-    (c : MapKernel Float (fun i : Fin n => f (flatT x)[i]) (flatT x) := by compile_map) : Float^[n] := c.run
+    (c : ∀ x : Float^[n], MapKernel Float (fun i : Fin n => f x[i]) x := by compile_map) : Float^[n] := (c x).run
 
 @[noinline] def launch64 {n : Nat} (x : Float^[n]) : Float^[n] := mapLaunch (fun v => v * 2.5 + 1.0) x
 
 /-! ### The reductions -/
+
+/-- The launch of a sum, at every size. -/
+@[inline, jit_unfold] def sumLaunch {n : Nat} (f : Float → Float) (x : Float^[n])
+    (c : ∀ x : Float^[n], ReduceKernel Float (Fin.foldl n (fun s i => s + f x[i]) 0) := by compile_map) : Float := (c x).run
+
+/-- The launch of a maximum, at every size. -/
+@[inline, jit_unfold] def maxLaunch {n : Nat} (f : Float → Float) (x : Float^[n + 1])
+    (c : ∀ x : Float^[n + 1], ReduceKernel Float
+      (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))])) := by compile_map) : Float := (c x).run
+
+@[noinline] def sumSqLaunch {n : Nat} (x : @& Float^[n]) : Float := sumLaunch (fun v => v * v) x
+@[noinline] def sumExpLaunch {n : Nat} (m : Float) (x : @& Float^[n]) : Float := sumLaunch (fun v => ROps.exp (v - m)) x
+@[noinline] def maxLaunch64 {n : Nat} (x : @& Float^[n + 1]) : Float := maxLaunch (fun v => v * v) x
 
 @[noinline] def sumExp64 {n : Nat} (m : Float) (x : @& Float^[n]) : Float := x.mapSum fun v => ROps.exp (v - m)
 @[noinline] def sumExp64L {n : Nat} (m : Float) (x : @& Float^[n]) : Float := foldLoop (fun s v => s + ROps.exp (v - m)) 0 x
@@ -119,12 +132,15 @@ end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
-  for n in [1, 16, 64, 256, 500, 1000, 1000000] do
+  for n in [1, 16, 64, 128, 256, 400, 500, 1000, 2000, 4000, 10000, 100000, 1000000] do
     let n := n + (← IO.rand 0 0)
     let x : Float^[n + 1] := mk id (n + 1) 3
     let y : Float^[n] := mk id n 3
     rowRed "sumExp" reps n (fun _ => sumExp64L 0.25 y) (fun _ => sumExp64 0.25 y)
     rowRed "sumSq" reps n (fun _ => sumSq64L y) (fun _ => sumSq64 y)
+    rowRed "sumExp (the launch)" reps n (fun _ => sumExp64L 0.25 y) (fun _ => sumExpLaunch 0.25 y)
+    rowRed "sumSq (the launch)" reps n (fun _ => sumSq64L y) (fun _ => sumSqLaunch y)
+    rowRed "max (the launch)" reps n (fun _ => max64L x) (fun _ => maxLaunch64 x)
     rowRed "max" reps n (fun _ => max64L x) (fun _ => max64 x)
     rowRed "maxEntry" reps n (fun _ => maxE64L x) (fun _ => maxE64 x)
     rowRed "minEntry" reps n (fun _ => minE64L x) (fun _ => minE64 x)

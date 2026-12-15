@@ -15,6 +15,9 @@ public meta import NumLean.Kernel.Map
 `compile_map` proves the kernels of `Kernel/Map.lean`, with the translator of `compile_ofFn` (what a function may use is listed
 there, `Kernel/OfFn/Compile.lean`):
 
+The goal is a kernel for every tensor, `∀ x, MapKernel R f x` (`Tensor.map`): the tactic translates for a variable `x`. So the translation
+does not depend on the tensor that is mapped, and the input buffer of that tensor is the one that mentions the variable.
+
 * `MapKernel R f x`: the per-element kernel of `f`, and its input buffer that is the storage of `x`, when the kernel loads it
   at its own element only (`Body.ownLoads`, computed on the kernel) and it has the size of the result; none otherwise;
 * `ReduceKernel R v`: the kernel of the one work item that computes the fold `v`.
@@ -34,17 +37,16 @@ meta def Compile.Result.toTerm (r : Compile.Result) : TermElabM (Lean.Expr × Le
   return (kernel, mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[kernel, r.params, r.ins, r.evalAtEq]))
 
 /-- **The buffer that the launch of `c : OfFnKernel R f` stores into**, a term of `OfFnKernel.OwnBuf c`: the first input buffer
-of the element type of a result that is the storage of `x`, if the kernel loads it at its own element only. -/
+of reals that is the storage of `x`, if the kernel loads it at its own element only. -/
 meta def Compile.ownBuf? (r : Compile.Result) (kernel c x : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let args := r.goal.toArray
   let g := r.goal
   let keArgs := #[g.X, g.R, g.Rs, g.Rt, g.instROps, g.instST, g.instFlat, g.instArr, g.Ks, g.K, g.nX, g.instFlatX,
     g.instArrX, g.instReprX, g.ke]
-  let bufTy := mkAppN (mkConst ``KernelElem.bufTy) keArgs
   let outWidth := mkApp (mkConst ``Ty.outWidth) (mkAppN (mkConst ``KernelElem.out) keArgs)
   let tys := r.bufs.map (·.2)
   for ((any, τ), i) in r.bufs.zipIdx do
-    unless contains any x && (← isDefEq τ bufTy) do continue
+    unless contains any x && τ.isConstOf ``Ty.real do continue
     let v ← Compile.mkVar tys i
     let own := mkAppN (mkConst ``Body.ownLoads) #[← mkAppM ``ElemKernel.sig #[kernel], ← mkAppM ``Var.idx #[v], outWidth,
       mkApp (mkConst ``List.nil [0]) (mkConst ``Ty), mkAppN (mkConst ``KernelElem.out) keArgs, ← mkAppM ``ElemKernel.body #[kernel]]
@@ -60,9 +62,9 @@ where
   /-- `x` is a subterm of `e`. -/
   contains (e x : Lean.Expr) : Bool := (e.find? (· == x)).isSome
 
-/-- **`compile_map`** on the main goal `MapKernel R f x` or `ReduceKernel R v`. -/
+/-- **`compile_map`** on the main goal `MapKernel R f x` or `ReduceKernel R v`, or one of them for every tensor. -/
 @[tactic compileMap] meta def evalCompileMap : Tactic := fun _ => do
-  let goal ← getMainGoal
+  let (_, goal) ← (← getMainGoal).intros
   goal.withContext do
     let ty ← whnfR (← instantiateMVars (← goal.getType))
     let args := ty.getAppArgs

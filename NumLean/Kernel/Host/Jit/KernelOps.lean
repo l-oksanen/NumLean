@@ -114,9 +114,17 @@ def launchNewPre [HasHostScalar R Rs] (k : Kernel) (params : Env R k.sig.params)
 /-- The compiled code of `launchNewPre` is `launchNewPre` (`@[csimp]`). -/
 @[csimp] theorem Lemmas.launchNewPre_eq_impl : @launchNewPre = @launchNewPreImpl := rfl
 
-/-- Below this many work items the host runs the Lean loop of an element-wise operation (`KernelOps.loopOr`): a launch costs
-about 400 ns before its first element, the loop about 1 ns per element of a short body. -/
-def loopFloor : Nat := 400
+/-- Below this many entries the host runs the Lean loop of an element-wise operation (`KernelOps.loopOr`). A launch costs about 150
+to 400 ns before its first entry; the numbers are in `docs/performance/host.md`, "Element-wise maps as launches":
+
+* `entries`: the loop costs about 1 ns per entry of a short function, and the launch overtakes it between 256 and 500;
+* `sum`: the launch never overtakes a specialised loop, and costs 10 % more at 1000 entries, 2 % at 4000. It is taken from there on for code
+  that is generic in the scalar and not specialised, whose loop is much slower;
+* `max`: the loop costs about 8 ns per entry, and the launch overtakes it at about 50. -/
+@[inline] def loopFloor : LoopKind → Nat
+  | .entries => 400
+  | .sum => 1000
+  | .max => 128
 
 /-- **The host as the backend of generic code** (see the module documentation): logically the interpreter
 (`instKernelOpsDefault`), its compiled code compiled kernels at a host scalar. -/

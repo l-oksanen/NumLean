@@ -181,6 +181,7 @@ public import Tests.Kernel.Host.Errors
 public import Tests.Kernel.Host.HazardHidden
 public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
+public import Tests.Kernel.OfFn.MapChain
 public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
@@ -335,6 +336,7 @@ public import Tests.Sparse.SubmatrixRun
 def groups : List (String × IO Unit) := [
   ("KernelLang.Host.Forged.run", NumLean.Tests.KernelLang.Host.Forged.run),
   ("MapCompile.run", NumLean.Tests.MapCompile.run),
+  ("MapCompile.runInPlace", unsafe NumLean.Tests.MapCompile.runInPlace),
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
   ("Scalar.ElementaryCalls.run", NumLean.Tests.ElementaryCalls.run),

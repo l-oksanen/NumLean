@@ -13,8 +13,9 @@ The functions below are written as a user writes them, in a module that is not p
 each lambda to a per-element kernel at the call site, and a call on at least `KernelOps.loopBelow` entries launches it. Checked
 **bit for bit against the Lean function** (`Tensor.ofFn` of the same lambda, `Fin.foldl` for the reductions; two `NaN`s count as
 equal: the payload of a `NaN` is not specified), at sizes below and above the floor, for every real primitive, for zips, for
-elements of three numbers, and for reductions, at `Float64` and `Float32`. A map of a tensor that nothing else holds stores into
-it, a map of a shared tensor leaves it as it was (`checkOwn`).
+elements of three numbers, and for reductions, at `Float64` and `Float32`. A map of a shared tensor leaves it as it was (`checkOwn`,
+on the values). A map of a tensor that nothing else holds stores into it: `runInPlace` compares the address of the storage before and
+after, for a map, a map of a map, of a zip, of small tensors and of complex scalars (and `Tests/IR/MapIR.lean` has the launches).
 
 `run` (called from the `main` of `Tests.lean`) checks the launches in the compiled program, and that they were launches: the
 kernels compiled or loaded by the JIT are counted.
@@ -118,8 +119,8 @@ def points {n : Nat} (a : Float) (x : (Float^⟦3⟧)^[n]) : (Float^⟦3⟧)^[n]
 def pointsRef {n : Nat} (a : Float) (x : (Float^⟦3⟧)^[n]) : (Float^⟦3⟧)^[n] := Tensor.ofFn fun i => a • x[i] + x[i]
 
 /-- Points of data. -/
-def pointData (n : Nat) : (Float^⟦3⟧)^[n] :=
-  Tensor.ofFn fun i => SmallTensor.ofFn fun j => (Float.ofNat (((3 * i.val + j.val) * 7919 + 13) % 601) - 300.0) * 0.01
+def pointData (n : Nat) (seed : Nat := 0) : (Float^⟦3⟧)^[n] :=
+  Tensor.ofFn fun i => SmallTensor.ofFn fun j => (Float.ofNat (((3 * i.val + j.val + seed) * 7919 + 13) % 601) - 300.0) * 0.01
 
 /-- Equal bits of the stored numbers, or both `NaN`. -/
 def sameData {X I J : Type} {nX nI nJ : Nat} [HasDefaultFlatRepr X (Buffer Float)] [HasFlatRepr X (Buffer Float) nX]
@@ -182,8 +183,8 @@ def checkOwn (n : Nat) : Bool :=
 public def run : IO Unit := do
   let counts : IO Nat := return (← KernelLang.Host.Jit.count 0).toNat + (← KernelLang.Host.Jit.count 1).toNat
   let base ← counts
-  -- 100003 and 1000003 entries run on several threads
-  for n in [0, 1, 3, 100, 399, 400, 5000, 100003, 1000003] do
+  -- the floors of the three kinds of loops are 128, 400, 1000; 100003 and 1000003 entries run on several threads
+  for n in [0, 1, 3, 100, 127, 128, 399, 400, 999, 1000, 5000, 100003, 1000003] do
     unless checkAt n do throw (IO.userError s!"MapCompile: a map of {n} entries differs from the Lean function")
     unless checkOwn n do throw (IO.userError s!"MapCompile: the storage of a map's input at {n} entries")
   let k := (← counts) - base
@@ -191,5 +192,58 @@ public def run : IO Unit := do
   -- eleven call sites, each at one scalar; `NUMLEAN_JIT=off` runs the loops
   unless k == 11 || (← IO.getEnv "NUMLEAN_JIT") == some "off" do
     throw (IO.userError s!"MapCompile: {k} kernels launched by the JIT, expected 11")
+
+/-! ### In place -/
+
+/-- A map of a map. -/
+@[noinline] def nested {n : Nat} (x : Float^[n]) : Float^[n] := (x.map fun v => v * 2.0 + 1.0).map fun v => v * 3.0 - 1.0
+
+/-- A map of a zip. -/
+@[noinline] def ofZip {n : Nat} (y : @& Float^[n]) (x : Float^[n]) : Float^[n] := (x.zipWith (fun u v => u * v - u) y).map fun v => v * 5.0 + 1.0
+
+/-- A map of points. -/
+@[noinline] def pointsSized {n : Nat} (x : (Float^⟦3⟧)^[n]) : (Float^⟦3⟧)^[n] := x.map fun v => (2.5 : Float) • v + v
+
+/-- A map of complex scalars. -/
+@[noinline] def complexSized {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.map fun z => z * z + z
+
+/-- A map whose function reads the tensor that is mapped, at another entry: correct, and not in place. -/
+@[noinline] def capturesSelf {n : Nat} (x : Float^[n + 1]) : Float^[n + 1] := x.map fun v => v + x[(0 : Fin (n + 1))]
+
+/-- The same on points, which captures the tensor itself and not a number read from it. -/
+@[noinline] def zipSelf {n : Nat} (x : (Float^⟦3⟧)^[n]) : (Float^⟦3⟧)^[n] := x.zipWith (fun u v => u - (2.0 : Float) • v) x
+
+/-- The storage of `f x` is that of `x`, when nothing else holds `x`. -/
+@[noinline] unsafe def keepsStorage {X Ks K : Type} {nX n : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+    [HasFlatRepr X Ks nX] (f : X^[n] → X^[n]) (x : X^[n]) : Bool :=
+  let a := ptrAddrUnsafe x.data
+  ptrAddrUnsafe (f x).data == a
+
+/-- **In place**: below and above the floor of the maps, and on several threads. -/
+public unsafe def runInPlace : IO Unit := do
+  for n in [100, 399, 400, 5000, 100003] do
+    -- a size that the compiler does not know: a tensor of constants is held by the program
+    let n := n + (← IO.rand 0 0)
+    let y := data64 n 7
+    -- data of its own for each case: the compiler shares equal expressions, and a shared tensor is held
+    let cases : List (String × Bool) := [
+      ("a map of a map", keepsStorage nested (data64 n 11)),
+      ("a map of a zip", keepsStorage (ofZip y) (data64 n 12)),
+      ("a map of points", keepsStorage pointsSized (pointData n 11)),
+      ("a map of complex scalars", keepsStorage complexSized (Tensor.ofFn fun i : Fin n => (⟨i.val.toFloat, 1.0⟩ : Complex64)))]
+    for (name, ok) in cases do
+      unless ok do throw (IO.userError s!"MapCompile: {name} of {n} entries did not keep the storage")
+    let z := data64 n 13
+    unless same64 (nested z) (Tensor.ofFn fun i => (z[i] * 2.0 + 1.0) * 3.0 - 1.0) do
+      throw (IO.userError s!"MapCompile: the values of a map of a map at {n} entries")
+    let x := data64 (n + 1) 14
+    let x0 := x[(0 : Fin (n + 1))]
+    unless same64 (capturesSelf (data64 (n + 1) 14)) (Tensor.ofFn fun i => x[i] + x0) do
+      throw (IO.userError s!"MapCompile: a map that captures its tensor at {n} entries")
+    let p : (Float^⟦3⟧)^[n] := pointData n 12
+    let q : (Float^⟦3⟧)^[n] := Tensor.ofFn fun i => p[i] - (2.0 : Float) • p[i]
+    unless sameData (zipSelf p) q do
+      throw (IO.userError s!"MapCompile: a zip of a tensor with itself at {n} entries")
+  IO.println "maps: a map of a map, of a zip, of small tensors and of complex scalars keeps the storage"
 
 end NumLean.Tests.MapCompile

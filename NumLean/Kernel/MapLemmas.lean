@@ -28,53 +28,58 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [HasFlatRepr X Ks nX] [ke : KernelElem X R] {I : Type} {nI : Nat} [IndexType I nI]
 
 /-- An entry of a map. -/
-@[simp] theorem getElem_map (f : X → X) (x : Tensor X I) (c : MapKernel R (fun i : Fin nI => f (flatT x)[i]) (flatT x))
+@[simp] theorem getElem_map (f : X → X) (x : Tensor X I) (c : ∀ x : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i]) x)
     (i : I) : (x.map f c)[i] = f x[i] := by
   unfold Tensor.map
+  dsimp only
   rw [KernelOps.Lemmas.loopOr_eq, getElem_reindex_of_fin, getElem_updateLoop]
   simp [flatT, getElem_reindex_to_fin]
 
 /-- `map` is `Tensor.ofFn` of the function applied to the entries. -/
-theorem map_eq_ofFn (f : X → X) (x : Tensor X I) (c : MapKernel R (fun i : Fin nI => f (flatT x)[i]) (flatT x)) :
+theorem map_eq_ofFn (f : X → X) (x : Tensor X I) (c : ∀ x : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i]) x) :
     x.map f c = Tensor.ofFn fun i => f x[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 /-- An entry of `zipWith`. -/
 @[simp] theorem getElem_zipWith (f : X → X → X) (x y : Tensor X I)
-    (c : MapKernel R (fun i : Fin nI => f (flatT x)[i] (flatT y)[i]) (flatT x)) (i : I) :
+    (c : ∀ x y : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i] y[i]) x) (i : I) :
     (x.zipWith f y c)[i] = f x[i] y[i] := by
   unfold Tensor.zipWith
+  dsimp only
   rw [KernelOps.Lemmas.loopOr_eq, getElem_reindex_of_fin, getElem_updateLoop]
   simp [flatT, getElem_reindex_to_fin]
 
 /-- `zipWith` is `Tensor.ofFn` of the function applied to the entries. -/
 theorem zipWith_eq_ofFn (f : X → X → X) (x y : Tensor X I)
-    (c : MapKernel R (fun i : Fin nI => f (flatT x)[i] (flatT y)[i]) (flatT x)) :
+    (c : ∀ x y : Tensor X (Fin nI), MapKernel R (fun i : Fin nI => f x[i] y[i]) x) :
     x.zipWith f y c = Tensor.ofFn fun i => f x[i] y[i] :=
   Tensor.Lemmas.ext fun i => by simp
 
 omit ke in
 /-- `mapSum` is the left fold of `+` over `f` of the entries, from `0`, in the order of `IndexType.fromFin`. -/
 theorem mapSum_eq_foldl (f : X → R) (x : Tensor X I)
-    (c : ReduceKernel R (Fin.foldl nI (fun s i => s + f (flatT x)[i]) 0)) :
+    (c : ∀ x : Tensor X (Fin nI), ReduceKernel R (Fin.foldl nI (fun s i => s + f x[i]) 0)) :
     x.mapSum f c = Fin.foldl nI (fun s j => s + f x[(IndexType.fromFin j : I)]) 0 := by
   unfold Tensor.mapSum
+  dsimp only
   rw [KernelOps.Lemmas.loopOr_eq, foldLoop_eq]
   simp [flatT, getElem_reindex_to_fin]
 
 omit ke in
 /-- `mapSum` over `Fin n` is the left fold of `+` over `f` of the entries, from `0`. -/
 theorem mapSum_eq_foldl_fin (f : X → R) {n : Nat} (x : Tensor X (Fin n))
-    (c : ReduceKernel R (Fin.foldl n (fun s i => s + f (flatT x)[i]) 0)) :
+    (c : ∀ x : Tensor X (Fin n), ReduceKernel R (Fin.foldl n (fun s i => s + f x[i]) 0)) :
     x.mapSum f c = Fin.foldl n (fun s i => s + f x[i]) 0 :=
   mapSum_eq_foldl f x c
 
 omit ke in
 /-- `mapMax` is the left fold of `ROps.max` over `f` of the entries, starting at the first entry. -/
 theorem mapMax_eq_foldl (f : X → R) {n : Nat} (x : Tensor X (Fin (n + 1)))
-    (c : ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]))) :
+    (c : ∀ x : Tensor X (Fin (n + 1)),
+      ReduceKernel R (Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]))) :
     x.mapMax f c = Fin.foldl n (fun m i => ROps.max m (f x[i.succ])) (f x[(0 : Fin (n + 1))]) := by
   unfold Tensor.mapMax
+  dsimp only
   rw [KernelOps.Lemmas.loopOr_eq, foldTailLoop_eq]
 
 end NumLean.Tensor.Lemmas

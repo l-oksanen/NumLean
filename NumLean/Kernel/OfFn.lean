@@ -51,9 +51,9 @@ syntax (name := compileOfFn) "compile_ofFn" : tactic
 value as an `X` (the identity at the first two, `Cx.ofPair` at a complex scalar), `run` is the launch over the axes of `J`
 (`ElemKernel.run`, `ElemKernel.runArr`), and `getElem_run` says that its entry `j` is the element of the work item `j`.
 
-**In place**: a tensor of `X` is a buffer of `bufTy` (`real`, `real[s]`, and for a complex scalar the flat storage of the
-parts, `real`) with `bufSize n` elements for `n` entries, and `runOn` is the launch that stores into such an input buffer `b`
-of the kernel. It takes the check that the kernel loads `b` at its own element only (`Body.ownLoads`, `IR/OwnLoads.lean`).
+**In place**: a tensor of `X` is a buffer of reals, its flat storage, with `bufSize n` scalars for `n` entries (`n`, and `n` times
+the number of components of a small tensor or a complex scalar), and `runOn` is the launch that stores into such an input
+buffer `b` of the kernel. It takes the check that the kernel loads `b` at its own element only (`Body.ownLoads`, `IR/OwnLoads.lean`).
 Logically it is the launch `run` (`getElem_runOn`). -/
 class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
     {Rt : outParam ({r : Rank} → Shape r → Type)} [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -69,19 +69,17 @@ class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
   getElem_run [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type)
     {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
     (run k params ins J)[j] = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
-  /-- The IR type of the elements of the buffer that is the storage of a tensor of `X`. -/
-  bufTy : Ty
-  /-- The number of its elements, for a tensor of `n` entries. -/
+  /-- The number of scalars of the flat storage of a tensor of `n` entries. -/
   bufSize : Nat → Nat
   /-- The launch over the axes of `J` that stores into the input buffer `b`. -/
   runOn [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (b : Var k.sig.bufs bufTy) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
+    (b : Var k.sig.bufs .real) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
     [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (size : (ins.get b).size = bufSize nJ) :
     Tensor X J
   /-- The entry `j` of the launch in place is the element of the work item `j`, from the contents of the buffers before the
   launch. -/
   getElem_runOn [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
-    (b : Var k.sig.bufs bufTy) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
+    (b : Var k.sig.bufs .real) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
     [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (size : (ins.get b).size = bufSize nJ) (j : J) :
     (runOn k params ins b own J size)[j]
       = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
@@ -98,7 +96,6 @@ instance KernelElem.instReal : KernelElem R R where
   toX x := x
   run k params ins J := k.run params ins J
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_run ..
-  bufTy := .real
   bufSize n := n
   runOn k params ins b own J _ _ _ sh _ size :=
     (k.runFlatInPlace params ins sh.toList b (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own)).reindex size
@@ -121,17 +118,27 @@ instance KernelElem.instSmall {r : Rank} {s : Shape r} : KernelElem (SmallTensor
   toX x := x
   run k params ins J := k.runArr params ins J
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_runArr ..
-  bufTy := .arr s
-  bufSize n := n
-  runOn k params ins b own J _ _ _ sh _ size :=
-    (k.runArrInPlace params ins sh.toList b (ElemKernel.Lemmas.inPlaceW_arr_of_ownLoads k _ _ _ b _ own)).reindex size
+  bufSize n := n * s.numel
+  runOn k params ins b own J nJ _ _ sh _ size :=
+    (Tensor.ofFlat (I := Fin nJ) ((k.runFlatInPlace params ins sh.toList b
+      (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own)).reindex size)).reindex rfl
   getElem_runOn := by
     intro _ k params ins b own J _ _ _ sh _ size j
-    have hj := (IndexType.toFin j).isLt
-    rw [Tensor.Lemmas.getElem_reindex]
-    exact ElemKernel.Lemmas.getElem_runArrInPlace k params ins sh.toList b _
-      ⟨(IndexType.toFin j).val, by rw [size]; exact hj⟩ (by
-        show (IndexType.toFin j).val < _; rw [Lemmas.axesSize_shape J]; exact hj)
+    have hg : (IndexType.toFin j).val < axesSize sh.toList := by rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
+    apply Lemmas.SmallTensor.ext_flat
+    intro c
+    rw [Tensor.Lemmas.getElem_reindex, Lemmas.getFlat_getElem_ofFlat, Tensor.Lemmas.getElem_reindex]
+    have hd : s.numel * (IndexType.toFin j).val + c.val < (ins.get b).size := by
+      rw [size]
+      calc s.numel * (IndexType.toFin j).val + c.val
+        _ < s.numel * (IndexType.toFin j).val + s.numel := by have := c.isLt; omega
+        _ = s.numel * ((IndexType.toFin j).val + 1) := (Nat.mul_succ ..).symm
+        _ ≤ s.numel * _ := Nat.mul_le_mul_left _ (IndexType.toFin j).isLt
+        _ = _ := Nat.mul_comm ..
+    refine Eq.trans ?_ ((ElemKernel.Lemmas.getElem_runFlatInPlace k params ins sh.toList b
+      (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own) (K := k.toKernel) (hK := rfl) _ c.val hg c.isLt hd).trans
+        (by simp [Ty.scalar]))
+    congr 1
 
 /-- Complex scalars: a kernel of `real[2]`, `ElemKernel.runArr`, whose result is read as complex scalars (the same storage
 on packed buffers, `PairStorage`). `ComplexPairOps R K` keeps the instance off the real scalars. -/
@@ -144,7 +151,6 @@ instance KernelElem.instComplex {K Ks : Type} [RCOps R K] [ComplexPairOps R K] [
   getElem_run := by
     intro _ k params ins J _ _ _ _ _ j
     rw [Cx.Lemmas.getElem_ofPairs, ElemKernel.Lemmas.getElem_runArr]
-  bufTy := .real
   bufSize n := n * 2
   runOn k params ins b own J _ _ _ sh _ size :=
     (Cx.ofFlatPairs ((k.runFlatInPlace params ins sh.toList b

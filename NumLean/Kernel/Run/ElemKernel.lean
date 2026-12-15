@@ -20,9 +20,8 @@ per-element kernels: a launch is `Kernel.run`, so a backend that runs kernels ru
 * `ElemKernel.runArr k params ins J`: the same for a kernel of small arrays, as a tensor of small arrays over
   `J`;
 * `ElemKernel.runFlatInPlace k params ins gdims j h`: the launch that stores into its input buffer `j` of reals
-  (`Kernel.runInPlace` of `k.toKernel`), for elements of any width; `ElemKernel.runArrInPlace`: the same for a kernel of
-  small arrays and a buffer of them; `ElemKernel.runInPlace`: a kernel of reals with one work item per entry of the
-  buffer, an update `y[i] := f(y[i], …)` written as a per-element kernel.
+  (`Kernel.runInPlace` of `k.toKernel`), for elements of any width; `ElemKernel.runInPlace`: a kernel of reals with one work item per entry of
+  the buffer, an update `y[i] := f(y[i], …)` written as a per-element kernel.
 
 The launch takes no proof of independence from the caller: `ElemKernel.Lemmas.independent_toKernel` (kept here,
 proved in `Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel.
@@ -160,15 +159,6 @@ before the launch (`ElemKernel.Lemmas.getElem_runFlatInPlace`). -/
     (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size)
     (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin (ins.get j).size) :=
   (Kernel.built k.toKernel K hK).runInPlace params ins gdims j
-    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
-
-/-- **A per-element kernel of small arrays in place, over the axes `gdims`**: the input buffer `j` of small arrays is the
-output. The work item `g` stores its element at the entry `g`, and it may read the buffer there. -/
-@[inline, jit_unfold] def ElemKernel.runArrInPlace [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
-    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs (.arr s))
-    (h : k.toKernel.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel))
-    (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor (SmallTensor R s) (Fin (ins.get j).size) :=
-  (Kernel.built k.toKernel K hK).runInPlaceArr params ins gdims j
     (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
 
 /-- **A per-element kernel in place**: the input buffer `j` of the kernel is the output. One work item per
