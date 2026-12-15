@@ -134,7 +134,8 @@ partial def collect (root : Name) (pos : Nat × Nat) (e : Lean.Expr) : CollectM 
           unless e' == e || e'.getAppFn.isProj do return ← collect root pos e'
         if info.fromClass then
           -- a method that is not looked through, of an instance that launches
-          if let .const i _ := args[info.numParams].getAppFn then call root i args[info.numParams].getAppArgs
+          if let .const i _ := args[info.numParams].getAppFn then
+            unless ← isPlainMethod e do call root i args[info.numParams].getAppArgs
     if JitUnfold.isUnfolded env n || (root != n && root.isPrefixOf n) then
       if ← pure (JitUnfold.isUnfolded env n) <||> pure (JitUnfold.coverage env n).isSome then
         unless env.isProjectionFn n do
@@ -151,6 +152,14 @@ where
     unless a.isApp || a.isLambda || a.isLet || a.isConst || a.isMData || a.isProj do return
     let ty ← inferType a
     unless ty.isSort || (← isProp ty) || (← isClass? ty).isSome do collect root pos a
+  /-- The method `e` of an instance has, in that instance, a value that mentions no launch (`KernelElem.bufSize`). -/
+  isPlainMethod (e : Lean.Expr) : CollectM Bool := do
+    let e' ← withReducibleAndInstances do
+      let some e' ← unfoldDefinition? e | return e
+      withConfig (fun c => { c with proj := .yes }) (whnfCore e')
+    if e' == e || e'.getAppFn.isProj then return false
+    let env ← getEnv
+    return e'.getUsedConstants.all fun n => !JitUnfold.launchFields.contains n && (JitUnfold.coverage env n).isNone
   /-- Report the call of the constant `n` with the arguments `args` when it launches. -/
   call (root n : Name) (args : Array Lean.Expr) : CollectM Unit := do
     if n == root then return

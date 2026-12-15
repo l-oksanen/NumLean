@@ -52,6 +52,7 @@ public import NumLean.Kernel.Complex.Ops.ProductsLemmas
 public import NumLean.Kernel.Complex.OpsLemmas
 public import NumLean.Kernel.Complex.Pair
 public import NumLean.Kernel.Complex.PairLemmas
+public import NumLean.Kernel.Complex.PairMap
 public import NumLean.Kernel.Complex.Repr
 public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Complex.TensorRingOps

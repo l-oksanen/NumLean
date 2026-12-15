@@ -220,6 +220,19 @@ no value, since both branches of a caller are proved equal. -/
 opaque kernelServed {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
   (k : Kernel) : Bool
 
+/-- The run-time body of `Host.Jit.kernelCompiled`. -/
+@[inline] unsafe def kernelCompiledImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+    (hs : HostScalar R Rs) (k : Kernel) : Trunc Bool :=
+  Trunc.mk (kernelServedCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k)
+
+/-- **Whether the host has compiled code for the kernel `k` at the host scalar `hs`**: the JIT compiles or loads it at the
+first question. For `KernelOps.compiled`. **Trusted:** that the compiled code returns, which is all that its type says: the
+answer is a setting of the process (`NUMLEAN_JIT`, a C compiler that fails), and all values of `Trunc Bool` are equal, so no
+statement depends on it (an `opaque` `Bool` here would let `native_decide` prove `False` from two answers). -/
+@[implemented_by kernelCompiledImpl]
+opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
+  (k : Kernel) : Trunc Bool
+
 /-! ### The team -/
 
 /-- The operations that `Kernel.opCount` counts for an entry of `y := a x + y`, in which the schedule of the element-wise

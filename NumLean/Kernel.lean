@@ -10,9 +10,12 @@ public import NumLean.Kernel.Host
 public import NumLean.Kernel.IR
 public import NumLean.Kernel.Lib
 public import NumLean.Kernel.Machine
+public import NumLean.Kernel.Map
+public import NumLean.Kernel.Map.Compile
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Compile
+public import NumLean.Kernel.OfFn.Internal.ComplexRules
 public import NumLean.Kernel.OfFn.Internal.Lookup
 public import NumLean.Kernel.OfFn.Internal.Meta
 public import NumLean.Kernel.OfFn.Internal.Rules

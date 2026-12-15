@@ -19,8 +19,10 @@ per-element kernels: a launch is `Kernel.run`, so a backend that runs kernels ru
 * `ElemKernel.run k params ins J`: the same for a kernel of reals, as a tensor over the index type `J`;
 * `ElemKernel.runArr k params ins J`: the same for a kernel of small arrays, as a tensor of small arrays over
   `J`;
-* `ElemKernel.runInPlace k params ins j h`: the launch of a kernel of reals that stores into its input buffer
-  `j` (`Kernel.runInPlace` of `k.toKernel`): an update `y[i] := f(y[i], …)` written as a per-element kernel.
+* `ElemKernel.runFlatInPlace k params ins gdims j h`: the launch that stores into its input buffer `j` of reals
+  (`Kernel.runInPlace` of `k.toKernel`), for elements of any width; `ElemKernel.runArrInPlace`: the same for a kernel of
+  small arrays and a buffer of them; `ElemKernel.runInPlace`: a kernel of reals with one work item per entry of the
+  buffer, an update `y[i] := f(y[i], …)` written as a per-element kernel.
 
 The launch takes no proof of independence from the caller: `ElemKernel.Lemmas.independent_toKernel` (kept here,
 proved in `Run/Internal/ElemKernel.lean`) is the proof, once for every per-element kernel.
@@ -148,6 +150,27 @@ and the tensor of their elements (`(SmallTensor R s)^[J]`), a view of the storag
     show axesSize sh.toList * s.numel = nJ * s.numel
     rw [Lemmas.axesSize_shape J]))
 
+/-- **A per-element kernel in place, over the axes `gdims`**: the input buffer `j` of reals is the output, its flat storage
+(`out.outWidth` scalars per work item). The work item `g` stores the scalars of its element at `w g, …, w g + w - 1`, and it
+may read the buffer there (`ElemKernel.Lemmas.inPlaceW_of_ownLoads`). It takes the proof that the launch may store into the
+buffer it reads (`Kernel.InPlace` of its kernel). Logically the elements are computed from the contents of the buffer
+before the launch (`ElemKernel.Lemmas.getElem_runFlatInPlace`). -/
+@[inline, jit_unfold] def ElemKernel.runFlatInPlace [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size)
+    (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin (ins.get j).size) :=
+  (Kernel.built k.toKernel K hK).runInPlace params ins gdims j
+    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
+
+/-- **A per-element kernel of small arrays in place, over the axes `gdims`**: the input buffer `j` of small arrays is the
+output. The work item `g` stores its element at the entry `g`, and it may read the buffer there. -/
+@[inline, jit_unfold] def ElemKernel.runArrInPlace [KernelOps R] {r : Rank} {s : Shape r} (k : ElemKernel (.arr s))
+    (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs (.arr s))
+    (h : k.toKernel.InPlaceW params (Ins.views k.sig.bufs ins) gdims s.numel j.idx ((ins.get j).size * s.numel))
+    (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor (SmallTensor R s) (Fin (ins.get j).size) :=
+  (Kernel.built k.toKernel K hK).runInPlaceArr params ins gdims j
+    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
+
 /-- **A per-element kernel in place**: the input buffer `j` of the kernel is the output. One work item per
 entry of the buffer; the work item `g` stores its element at the entry `g`, and it may read the buffer (at `g`:
 `ElemKernel.Lemmas.inPlace_of_own`). This is `Kernel.runInPlace` of `k.toKernel` over one axis: logically the
@@ -159,8 +182,7 @@ one buffer, without a copy. It takes the proof that the launch may store into th
     (ins : Ins R k.sig.bufs) (j : Var k.sig.bufs .real)
     (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) [(ins.get j).size] j.idx (ins.get j).size)
     (K : Kernel := k.toKernel) (hK : K = k.toKernel := by rfl) : Tensor R (Fin (ins.get j).size) :=
-  (Kernel.built k.toKernel K hK).runInPlace params ins [(ins.get j).size] j
-    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) _ _) h
+  k.runFlatInPlace params ins [(ins.get j).size] j h K hK
 
 end Tensor
 

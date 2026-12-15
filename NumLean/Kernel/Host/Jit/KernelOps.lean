@@ -114,6 +114,10 @@ def launchNewPre [HasHostScalar R Rs] (k : Kernel) (params : Env R k.sig.params)
 /-- The compiled code of `launchNewPre` is `launchNewPre` (`@[csimp]`). -/
 @[csimp] theorem Lemmas.launchNewPre_eq_impl : @launchNewPre = @launchNewPreImpl := rfl
 
+/-- Below this many work items the host runs the Lean loop of an element-wise operation (`KernelOps.loopOr`): a launch costs
+about 400 ns before its first element, the loop about 1 ns per element of a short body. -/
+def loopFloor : Nat := 400
+
 /-- **The host as the backend of generic code** (see the module documentation): logically the interpreter
 (`instKernelOpsDefault`), its compiled code compiled kernels at a host scalar. -/
 instance (priority := 100) instKernelOpsHost [HasHostScalar R Rs] : KernelOps R where
@@ -128,6 +132,10 @@ instance (priority := 100) instKernelOpsHost [HasHostScalar R Rs] : KernelOps R 
   launchNewPre k params ins gdims ms covered h hc hp := ⟨launchNewPre k params ins gdims ms covered h hc hp,
     KernelOps.launchNew_eq (self := instKernelOpsDefault) k params ins gdims ms covered h hc⟩
   hostScalar := HasHostScalar.hostScalar
+  loopBelow := loopFloor
+  compiled k := match HasHostScalar.hostScalar (R := R) with
+    | some hs => kernelCompiled hs k
+    | none => Trunc.mk false
 
 /-- **The host at a given host scalar**, as a `KernelOps` (not an instance): for the compiled code of NumLean's own
 instances at the host scalars (`Kernel/Host/Jit/Map.lean`), which know their certificate. -/

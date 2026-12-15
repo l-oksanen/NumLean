@@ -79,7 +79,8 @@ meta def Compile.kernelConst (k : Lean.Expr) : TermElabM Lean.Expr := do
 /-- **`compile_ofFn`** on the main goal `OfFnKernel R f`: the translation (`Compile.compileOfFn`), its kernel a constant. -/
 @[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => do
   let goal ← getMainGoal
-  let r ← Compile.compileOfFn goal
+  goal.withContext do
+  let r ← Compile.compileOfFn (← goal.getType)
   let kernel ← Compile.kernelConst r.kernel
   goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[kernel, r.params, r.ins, r.evalAtEq]))
   replaceMainGoal []

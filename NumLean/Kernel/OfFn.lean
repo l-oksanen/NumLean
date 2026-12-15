@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.ElemKernelLemmas
 
@@ -45,10 +46,15 @@ open NumLean.Tensor
 is in `Kernel/OfFn/Compile.lean`; the syntax is declared here so that `Tensor.ofFnK` can name it as its default. -/
 syntax (name := compileOfFn) "compile_ofFn" : tactic
 
-/-- **The elements a per-element kernel computes**: the scalar `R` (IR `real`) and the small tensors
-`SmallTensor R s` (IR `real[s]`). `out` is the IR type, `toX` reads its value as an `X` (the identity at both
-instances), `run` is the launch over the axes of `J` (`ElemKernel.run`, `ElemKernel.runArr`), and `getElem_run`
-says that its entry `j` is the element of the work item `j`. -/
+/-- **The elements a per-element kernel computes**: the scalar `R` (IR `real`), the small tensors
+`SmallTensor R s` (IR `real[s]`) and a complex scalar over `R` (IR `real[2]`, its parts). `out` is the IR type, `toX` reads its
+value as an `X` (the identity at the first two, `Cx.ofPair` at a complex scalar), `run` is the launch over the axes of `J`
+(`ElemKernel.run`, `ElemKernel.runArr`), and `getElem_run` says that its entry `j` is the element of the work item `j`.
+
+**In place**: a tensor of `X` is a buffer of `bufTy` (`real`, `real[s]`, and for a complex scalar the flat storage of the
+parts, `real`) with `bufSize n` elements for `n` entries, and `runOn` is the launch that stores into such an input buffer `b`
+of the kernel. It takes the check that the kernel loads `b` at its own element only (`Body.ownLoads`, `IR/OwnLoads.lean`).
+Logically it is the launch `run` (`getElem_runOn`). -/
 class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
     {Rt : outParam ({r : Rank} → Shape r → Type)} [ROps R] [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
     [ArrayType Rs R] {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] where
@@ -63,8 +69,24 @@ class KernelElem (X : Type) (R : outParam Type) {Rs : outParam Type}
   getElem_run [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (J : Type)
     {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (j : J) :
     (run k params ins J)[j] = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
+  /-- The IR type of the elements of the buffer that is the storage of a tensor of `X`. -/
+  bufTy : Ty
+  /-- The number of its elements, for a tensor of `n` entries. -/
+  bufSize : Nat → Nat
+  /-- The launch over the axes of `J` that stores into the input buffer `b`. -/
+  runOn [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (b : Var k.sig.bufs bufTy) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
+    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (size : (ins.get b).size = bufSize nJ) :
+    Tensor X J
+  /-- The entry `j` of the launch in place is the element of the work item `j`, from the contents of the buffers before the
+  launch. -/
+  getElem_runOn [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (b : Var k.sig.bufs bufTy) (own : k.body.ownLoads b.idx out.outWidth = true) (J : Type) {nJ : Nat}
+    [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (size : (ins.get b).size = bufSize nJ) (j : J) :
+    (runOn k params ins b own J size)[j]
+      = toX (k.evalAt params (Ins.views k.sig.bufs ins) (IndexType.toFin j).val sh.toList)
 
-attribute [jit_unfold] KernelElem.run
+attribute [jit_unfold] KernelElem.run KernelElem.runOn
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
@@ -76,6 +98,21 @@ instance KernelElem.instReal : KernelElem R R where
   toX x := x
   run k params ins J := k.run params ins J
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_run ..
+  bufTy := .real
+  bufSize n := n
+  runOn k params ins b own J _ _ _ sh _ size :=
+    (k.runFlatInPlace params ins sh.toList b (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own)).reindex size
+  getElem_runOn := by
+    intro _ k params ins b own J _ _ _ sh _ size j
+    have hg : (IndexType.toFin j).val < axesSize sh.toList := by rw [Lemmas.axesSize_shape J]; exact (IndexType.toFin j).isLt
+    have hd : Ty.outWidth .real * (IndexType.toFin j).val + 0 < (ins.get b).size := by
+      rw [size]; have := (IndexType.toFin j).isLt; simp only [Ty.outWidth]; omega
+    have h := ElemKernel.Lemmas.getElem_runFlatInPlace k params ins sh.toList b
+      (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own) (K := k.toKernel) (hK := rfl) _ 0 hg Nat.one_pos hd
+    rw [Tensor.Lemmas.getElem_reindex]
+    refine Eq.trans ?_ h
+    congr 1
+    exact Fin.ext (by simp [IndexType.fromFin, Ty.outWidth])
 
 /-- Small tensors: a kernel of `real[s]`, `ElemKernel.runArr`. -/
 @[jit_unfold]
@@ -84,6 +121,48 @@ instance KernelElem.instSmall {r : Rank} {s : Shape r} : KernelElem (SmallTensor
   toX x := x
   run k params ins J := k.runArr params ins J
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_runArr ..
+  bufTy := .arr s
+  bufSize n := n
+  runOn k params ins b own J _ _ _ sh _ size :=
+    (k.runArrInPlace params ins sh.toList b (ElemKernel.Lemmas.inPlaceW_arr_of_ownLoads k _ _ _ b _ own)).reindex size
+  getElem_runOn := by
+    intro _ k params ins b own J _ _ _ sh _ size j
+    have hj := (IndexType.toFin j).isLt
+    rw [Tensor.Lemmas.getElem_reindex]
+    exact ElemKernel.Lemmas.getElem_runArrInPlace k params ins sh.toList b _
+      ⟨(IndexType.toFin j).val, by rw [size]; exact hj⟩ (by
+        show (IndexType.toFin j).val < _; rw [Lemmas.axesSize_shape J]; exact hj)
+
+/-- Complex scalars: a kernel of `real[2]`, `ElemKernel.runArr`, whose result is read as complex scalars (the same storage
+on packed buffers, `PairStorage`). `ComplexPairOps R K` keeps the instance off the real scalars. -/
+@[jit_unfold]
+instance KernelElem.instComplex {K Ks : Type} [RCOps R K] [ComplexPairOps R K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
+    [PairStorage R K Rs Ks] : KernelElem K R where
+  out := .arr h(2)
+  toX p := Cx.ofPair p
+  run k params ins J := Cx.ofPairs (k.runArr params ins J)
+  getElem_run := by
+    intro _ k params ins J _ _ _ _ _ j
+    rw [Cx.Lemmas.getElem_ofPairs, ElemKernel.Lemmas.getElem_runArr]
+  bufTy := .real
+  bufSize n := n * 2
+  runOn k params ins b own J _ _ _ sh _ size :=
+    (Cx.ofFlatPairs ((k.runFlatInPlace params ins sh.toList b
+      (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own)).reindex size)).reindex rfl
+  getElem_runOn := by
+    intro _ k params ins b own J _ _ _ sh _ size j
+    have hj := (IndexType.toFin j).isLt
+    have hg : (IndexType.toFin j).val < axesSize sh.toList := by rw [Lemmas.axesSize_shape J]; exact hj
+    have h : ∀ c : Nat, (hc : c < 2) → _ := fun c hc => ElemKernel.Lemmas.getElem_runFlatInPlace k params ins sh.toList b
+      (ElemKernel.Lemmas.inPlace_of_ownLoads k _ _ _ b _ own) (K := k.toKernel) (hK := rfl) _ c hg hc
+      (by rw [size]; show 2 * _ + c < _; omega)
+    rw [Tensor.Lemmas.getElem_reindex, Cx.Lemmas.getElem_ofFlatPairs]
+    congr 1
+    refine Cx.Lemmas.ext ?_ ?_
+    · rw [Cx.Lemmas.re_mk, Tensor.Lemmas.getElem_reindex]
+      exact h 0 Nat.two_pos
+    · rw [Cx.Lemmas.im_mk, Tensor.Lemmas.getElem_reindex]
+      exact h 1 Nat.one_lt_two
 
 /-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, and the proof
 that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`. -/

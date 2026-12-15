@@ -83,6 +83,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
   - `Kernel/IR.lean`: IR: the kernel language and its semantics
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
+  - `Kernel/Map.lean`: Element-wise maps and their reductions, each as one launch
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
   - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
@@ -105,6 +106,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Complex/Lib.lean`: Complex kernels on buffers of `real[2]`: updates in place through layouts
     - `Kernel/Complex/Ops.lean`: Complex operations through NumLean's layouts of any rank: updates in place
     - `Kernel/Complex/Pair.lean`: Complex numbers as pairs of reals
+    - `Kernel/Complex/PairMap.lean`: Complex division and modulus on pairs of reals
     - `Kernel/Complex/Repr.lean`: Complex tensors as tensors of `real[2]`
     - `Kernel/Complex/TensorRingOps.lean`: The complex kernels as `TensorRingOps`
     - `Kernel/Complex/Internal/`: tier 3, 19 files
@@ -204,6 +206,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/IR/KFun.lean`: Kernel functions and primitives
     - `Kernel/IR/Loads.lean`: The loads of an expression and of a statement
     - `Kernel/IR/Matrix.lean`: Vectors and matrices: the terms the kernel notation is made of
+    - `Kernel/IR/OwnLoads.lean`: A buffer that a kernel reads at its own element only
     - `Kernel/IR/Prim.lean`: Primitives: the functions a kernel calls that the language does not define
     - `Kernel/IR/Prog.lean`: `Kernel`: the program of a work item of a work-group
     - `Kernel/IR/Steps.lean`: The steps of a work-group kernel, as definitions of their own
@@ -261,13 +264,15 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Machine/OpCount.lean`: How much work a work item of a kernel does: a count of the operations of its tree
     - `Kernel/Machine/Poly.lean`: Polynomials in the numbers of a launch
     - `Kernel/Machine/Internal/`: tier 3, 13 files
+  - `Kernel/Map/`: Element-wise maps and their reductions, each as one launch
+    - `Kernel/Map/Compile.lean`: The `compile_map` tactic
   - `Kernel/Notation/`: Notation: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Kernel.lean`: `kernel%` and `kernel_fn`
     - `Kernel/Notation/Syntax.lean`: The `kernel%` syntax
     - `Kernel/Notation/Internal/`: tier 3, 2 files
   - `Kernel/OfFn/`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
     - `Kernel/OfFn/Compile.lean`: The `compile_ofFn` tactic
-    - `Kernel/OfFn/Internal/`: tier 3, 3 files
+    - `Kernel/OfFn/Internal/`: tier 3, 4 files
   - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
     - `Kernel/Ops/ComplexMap.lean`: Element-wise maps of complex tensors: `cmap`, `czip`, `gatherRealMap`
     - `Kernel/Ops/DeviceTune.lean`: The tuning of the device kernels

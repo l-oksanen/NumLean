@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import Mathlib.Data.Quot
 public import NumLean.Kernel.Run.Independent
 public import NumLean.Kernel.Run.JitUnfold
 public meta import NumLean.Kernel.Run.JitUnfold
@@ -206,8 +207,8 @@ the instance: `Host.Code.Lemmas.run_eq_run`.)
   backend whose compiled primitives are trusted only under their preconditions (`Kernel.hasPre`,
   `Machine/CallsPre.lean`): the host and a device run no compiled code for a kernel with `Kernel.hasPre` in `launch` and
   `launchNew`, and run it in these two. By default they are `launch` and `launchNew`;
-* `hostScalar`, `loopBelow`: what code above the launches may ask the backend. Neither has a law, and no logical
-  definition reads them. -/
+* `hostScalar`, `loopBelow`, `compiled`: what code above the launches may ask the backend. They have no law; the only logical
+  definition that reads them is `KernelOps.loopOr`, whose value does not depend on the answers. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The launch that returns every output, each stored as declared. -/
@@ -246,10 +247,12 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
   /-- The certificate of a host scalar, if this backend is the host. -/
   hostScalar : Option (HostScalar R Rs) := none
-  /-- Below this many work items a launch of a per-element kernel may run the Lean function it was made from; `0`:
-  never. Nothing reads it yet: the launches of the element-wise maps will (the stage `thin-map` of
-  `docs/design/kernel-launch.md`). -/
+  /-- Below this many work items the Lean loop of a launch is faster than the launch (`KernelOps.loopOr`); `0`: never. -/
   loopBelow : Nat := 0
+  /-- Whether a launch of `k` runs compiled code; otherwise the Lean loop of the launch is faster than the launch
+  (`KernelOps.loopOr`). The answer may depend on the process (a setting, a C compiler that fails), so it is a `Trunc`: it
+  can be used only where it does not matter for the value. -/
+  compiled (k : Kernel) : Trunc Bool := Trunc.mk true
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
@@ -269,6 +272,34 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
     runSemanticsLarge (axesSize gdims * k.groupSize) (fun _ => "a launch of a kernel by the default `KernelOps`")
       (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (Outs.zeros ms)
   launchNew_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
+  compiled _ := Trunc.mk false
+
+/-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
+the number of work items of the launch and `k` its kernel. The loop runs below `KernelOps.loopBelow` work items, and at
+every size when the backend has no compiled code for `k` (`KernelOps.compiled`): an operation that has a Lean loop never
+runs the interpreter. It is the loop (`KernelOps.Lemmas.loopOr_eq`). -/
+@[inline] def KernelOps.loopOr (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    (h : loop () = launch ()) : α :=
+  -- the test of the size outermost: the arguments of the launch are then built in its branch only, and while the loop runs
+  -- they hold no second reference to the tensor that it updates in place
+  if n < ops.loopBelow then loop ()
+  else (ops.compiled k).lift (fun c => bif c then launch () else loop ())
+    (fun a b => by cases a <;> cases b <;> simp [h])
+
+/-- `KernelOps.loopOr` is the loop. -/
+theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    (h : loop () = launch ()) : KernelOps.loopOr R n k loop launch h = loop () := by
+  unfold KernelOps.loopOr
+  split
+  · rfl
+  induction ops.compiled k using Trunc.ind with
+  | _ c =>
+    show (bif c then launch () else loop ()) = loop ()
+    cases c
+    · rfl
+    · exact h.symm
 
 /-! ### A kernel that is built once
 
