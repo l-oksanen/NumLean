@@ -2065,10 +2065,10 @@ loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load
 
 ## Element-wise maps as launches (2026-12-15, branch `thin-map`)
 
-`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (400 on the host) and one plain launch of
-a JIT kernel from there on (`docs/design/kernel-launch.md`, "The maps"). Before, `map_code` compiled them into the library.
+`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (on the host 400 for the maps, 1000 for
+`mapSum`, 128 for `mapMax`) and one plain launch of a JIT kernel from there on (`docs/design/kernel-launch.md`, "The maps"). Before, `map_code` compiled them into the library.
 
-`Float64`, one efficiency core of an i7-1280P (no sibling thread), the binary of before (9c58453c, `map_code`) and the new one (533634e7) in turn, 8
+`Float64`, one efficiency core of an i7-1280P (no sibling thread), the binary of before (9c58453c, `map_code`) and the new one (533634e7, whose floor was 400 for all) in turn, 8
 rounds (10 for `softmax`), load 7 to 10 of 20 threads. Minima; they say which side is faster, not what a quiet machine gives.
 
 | n | `map`, `v / 2 + 1/4` | `zipWith`, `a / 2 + b / 4` | `mapSum`, `v²` | `mapMax`, `v²` |
@@ -2080,7 +2080,20 @@ rounds (10 for `softmax`), load 7 to 10 of 20 threads. Minima; they say which si
 
 `softmax`: 117 → 99 ns at 4 entries, 477 → 354 ns at 16. `zipWith` at 10⁶ is bound by memory: 0.86 to 1.24 of the old time over the runs, without a
 trend. `mapSum` at 1 entry was 1.13 to 1.35 of the old time (3 to 6 ns). A launch costs about 400 ns, which shows in `mapSum` at 1000; it
-overtakes the Lean loop of the `map` between 256 and 500 entries, hence the floor.
+overtakes the Lean loop of the `map` between 256 and 500 entries, hence the floor of the maps.
+
+**The floors of the reductions** (`hostMapBench`, the rows "the launch", one run on the efficiency core, load 5 to 11). Loop / launch, so above 1 the
+launch is faster:
+
+| n | 64 | 128 | 400 | 1000 | 4000 | 10⁴ | 10⁶ |
+|---|---|---|---|---|---|---|---|
+| `mapSum`, `v²` | 0.42 | 0.59 | 0.84 | 0.92 | 0.96 | 0.99 | 1.00 |
+| `mapSum`, `exp (v - m)` | 0.87 | 0.85 | 0.87 | 0.93 | 1.00 | 0.92 | 0.96 |
+| `mapMax`, `v²` | 1.47 | 2.15 | 3.56 | 4.46 | 5.06 | 5.20 | 4.58 |
+
+A sum in order is one addition after the other, so the kernel gains nothing on a loop that is specialised to its function, at any size. It is launched
+from 1000 entries on all the same, for code generic in the scalar that is not specialised; the cost there is at most about 10 %. With the floor of
+the maps `mapSum` at 400 entries took 1.2 times its loop, now 1.0. `mapMax` at 128 to 399 entries takes 0.45 to 0.3 of the time it took with that floor.
 
 Complex maps against their Lean loop (`hostComplexMapBench`, one run; the old complex maps were not timed beside them). At 16 entries both sides are the
 loop (0.91 to 1.05). Loop / map:
@@ -2097,5 +2110,9 @@ loop (0.91 to 1.05). Loop / map:
 **What the form of `KernelOps.loopOr` is worth.** Three other forms were measured or run and dropped: the operands of the launch built before the test of
 the size (the loop then copies the tensor: 90 ns more at any size), the choice as one call with the loop and the launch as closures (the kernel is built
 again at each launch: 384 → 1750 ns at 1000), and a `Bool` as the answer (a program compiles a kernel when it starts). `Tests/IR/MapIR.lean` pins the form.
+
+**Small tensors, maps in a row.** At 533634e7 a map of small tensors and the outer map of `(x.map f).map g` were launched into a fresh tensor; they are in
+place since f1dd5e03. The table of the maps was run again there (load 7 to 13): `map` 0.83 / 0.92 / 0.51 / 1.26 of the old time at 1 / 16 / 1000 / 10⁶ entries (the
+medians at 10⁶: 0.87), `zipWith` 0.68 / 0.69 / 0.67 / 0.97.
 
 Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostComplexMapBench`.
