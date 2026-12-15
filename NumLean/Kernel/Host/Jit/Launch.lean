@@ -195,15 +195,13 @@ first call). `0` when there is none: two loads once the resolution found none (`
   if e != 0 then e else
   if c.cell.peek (precSlot p + 2) == noCode then 0 else unsafeBaseIO (c.resolveCell p)
 
-/-- The work of `kernelCompiledImpl`: whether the prepared kernel of the object `k` has a body at the precision `p`.
-Not inlined, and without instance arguments (not specialized). -/
-@[noinline] unsafe def kernelCompiledCore (p : Prec) (k : Kernel) : Bool :=
-  (Prepared.ofKernelMemo k).entry p != 0
-
-/-- The run-time body of `Host.Jit.kernelCompiled`. -/
-@[inline] unsafe def kernelCompiledImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
+/-- The run-time body of `Host.Jit.kernelCompiled`: whether the prepared kernel of the object `k` has a body at the precision of
+`hs`. A call with the certificate as its argument, not inlined and not specialized: the cases of the precision at the call site
+would make the compiler share the loop of `KernelOps.loopOr` as a closure, built before the test of the size. A call site that
+names its kernel asks once: the answer is a constant to the compiler. -/
+@[noinline, nospecialize] unsafe def kernelCompiledImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
     (hs : HostScalar R Rs) (k : Kernel) : Trunc Bool :=
-  Trunc.mk (kernelCompiledCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k)
+  Trunc.mk ((Prepared.ofKernelMemo k).entry (match hs.prec with | .f32 => .f32 | .f64 => .f64) != 0)
 
 /-- **Whether the host has compiled code for the kernel `k` at the host scalar `hs`**: the JIT compiles or loads it at the
 first question. For `KernelOps.compiled`. **Trusted:** that the compiled code returns, which is all that its type says: the

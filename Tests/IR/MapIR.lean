@@ -21,8 +21,13 @@ A map is a choice between a Lean loop and a launch (`KernelOps.loopOr`). Checked
   `KernelOps.loopBelow`, a constant at a host scalar, and in the instructions before it and in the branch below the floor no object is
   built and nothing of the launch is called. An operand of the launch built there would hold a second reference to the tensor,
   and the loop would copy it;
-* **from the floor on** the site asks whether the kernel is compiled (`Host.Jit.kernelCompiledCore`) and launches it in place
-  (`Kernel.runInPlace`), a reduction into one fresh entry (`Kernel.runNewCovered`).
+* **from the floor on** the site asks, once, whether the kernel is compiled (`Host.Jit.kernelCompiled`) and launches
+  it in place (`Kernel.runInPlace`), a reduction into one fresh entry (`Kernel.runNewCovered`). No closure is built there either.
+
+The same holds for several maps in a row (`inARow`): no loop is a closure, built before the tests.
+
+**Constant data**: a map or a sum of constant data that a later loop uses is computed once, not once per iteration (`constSum`,
+`constMap`).
 
 At a size known when the code is compiled only one side is left: `mapSmall` (16 entries) has no launch, `mapLarge` (1024) no test.
 -/
@@ -40,6 +45,28 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 /-- A sum with a captured scalar. -/
 @[noinline] def sumSized {n : Nat} (x : @& Float64^[n]) (m : Float64) : Float64 := x.mapSum fun v => ROps.exp (v - m) * 2
 
+/-- A complex map with a captured scalar: the storage is launched as that of the parts, which must not cost a small map. -/
+@[noinline] def complexSized {n : Nat} (a : Complex64) (x : Complex64^[n]) : Complex64^[n] := x.map fun z => a * z + z
+
+/-- Three in a row, each with the result of the one before (the shape of `Tensor.softmax`). -/
+@[noinline] def inARow {n : Nat} (x : Float64^[n + 1]) : Float64^[n + 1] :=
+  have m := x.mapMax fun v => v
+  have s := x.mapSum fun v => ROps.exp (v - m)
+  x.map fun v => ROps.exp (v - m) / s
+
+/-- Constant data. -/
+def constData : Float64^[1024] := Tensor.ofFn fun i => i.val.toFloat
+
+/-- A sum of constant data, used by a loop. -/
+@[noinline] def constSum (_ : Unit) : Float64^[1024] :=
+  let s := constData.mapSum fun v => v * v
+  Tensor.ofFn fun i => constData[i] / s
+
+/-- A map of constant data, used by a loop. -/
+@[noinline] def constMap (_ : Unit) : Float64^[1024] :=
+  let y := constData.map fun v => v * v + 1
+  Tensor.ofFn fun i => constData[i] / y[i]
+
 /-- A map of few entries. -/
 @[noinline] def mapSmall (x : Float64^[16]) : Float64^[16] := x.map fun v => ROps.sin v + 3
 
@@ -49,7 +76,7 @@ open NumLean NumLean.Tensor NumLean.CodegenCheck
 section
 open Lean
 
-/-- What a launch calls. -/
+/-- What a launch calls. (A constant, `…_closed_i`, is not a call: the `0` of a sum has the name of the function that first used it.) -/
 meta def launchNames : List String := ["Host.Jit.", "Kernel.run", "KernelOps."]
 
 /-- The offending instructions of `b` (following the jumps to the join points of `jps`, each once). -/
@@ -64,7 +91,7 @@ meta partial def belowViolations (jps : Std.HashMap Nat IR.FnBody) (b : IR.FnBod
     | .vdecl _ _ e k =>
       match e with
       | .fap c _ =>
-        if launchNames.any (containsStr c.toString) then out := out.push s!"a call of `{c}`"
+        if launchNames.any (containsStr c.toString) && !containsStr c.toString "_closed_" then out := out.push s!"a call of `{c}`"
       | .pap c _ => out := out.push s!"a closure (pap) of `{c}`"
       | .ap .. => out := out.push "a closure application (app)"
       | .ctor i _ => if i.isRef then out := out.push s!"an object built, `{i.name}`"
@@ -140,14 +167,30 @@ run_meta do
   assertIRHas ``sumSized ["ElementaryCalls.exp64", "ureadFloat"] (family := true)
 
 run_meta do
-  for decl in [``mapSized, ``zipSized, ``sumSized] do
+  for decl in [``mapSized, ``zipSized, ``sumSized, ``complexSized] do
     assertBelowFloorPlain decl
     unless (← countIn decl "Nat.decLt" (family := false)) == 1 do
       throwError "{decl}: expected one comparison with the floor:\n{← irOf decl}"
-    assertIRHas decl ["kernelCompiledCore"]
-  for decl in [``mapSized, ``zipSized, ``mapLarge] do assertIRHas decl ["Kernel.runInPlace"]
+    -- the question is a constant of the call site, asked once
+    assertIRHas decl ["Host.Jit.kernelCompiled"] (family := true)
+  for decl in [``mapSized, ``zipSized, ``mapLarge, ``complexSized] do assertIRHas decl ["Kernel.runInPlace"]
   assertIRHas ``sumSized ["Kernel.runNewCovered"]
+  for decl in [``mapSized, ``zipSized, ``sumSized, ``complexSized, ``inARow] do assertIRLacks decl ["pap ", ":= app "]
   assertIRLacks ``mapSmall ["kernelCompiled", "Kernel.run"]
   assertIRLacks ``mapLarge ["Nat.decLt"]
+
+run_meta do
+  for decl in [``constSum, ``constMap] do
+    -- a constant of the module is not a call: it has no argument
+    let calls := ["Host.Jit.kernelCompiled", "Kernel.run", "foldLoop.go", "updateLoop.go"]
+    let mut loops := 0
+    for d in ← irDeclsOfFamily decl (boxed := false) (closed := false) do
+      -- the loop itself, not the functions that the specializer made of the loop and the launch of the map (`_lam_`)
+      unless containsStr d.name.toString "ofUFn.loop._at_" && !containsStr d.name.toString "_lam_" do continue
+      loops := loops + 1
+      for l in (toString d).splitOn "\n" do
+        if calls.any (containsStr l) && !containsStr l "_closed_" && !containsStr l "def " then
+          throwError "{decl}: computed again in the loop {d.name}:\n{l}"
+    unless loops > 0 do throwError "{decl}: no loop of `Tensor.ofFn`"
 
 end NumLean.Tests.MapIR

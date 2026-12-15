@@ -102,7 +102,6 @@ NumLean/Kernel/Host/Jit/Launch.lean hostBits unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean keep extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean keptPrepared extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean kernelCompiled implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledCore unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledImpl unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewOuts unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewWith implemented_by=1

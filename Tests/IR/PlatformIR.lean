@@ -82,8 +82,11 @@ run_meta do
   unless launches == 1 do throwError "`ofSel64` has {launches} launches, expected that of one branch"
   assertIRLacks ``ofSel64 ["NumLean.Platform."] (family := true)
   for decl in [``mapKnown, ``mapSel64] do
-    -- a map of a large known size asks once whether its kernel is compiled
-    let launches ← countIn decl "Host.Jit.kernelCompiledCore " (family := true)
+    -- in the function and its specializations, without those of the launch itself
+    let ds := (← irDeclsOfFamily decl (boxed := false) (closed := false)).filter fun d =>
+      !containsStr d.name.toString "Kernel.runInPlace"
+    let launches := ds.foldl (init := 0) fun n d =>
+      n + ((toString d).splitOn ":= NumLean.KernelLang.Kernel.runInPlace").length - 1
     unless launches == 1 do throwError "`{decl}` has {launches} maps, expected that of one branch"
   assertIRLacks ``mapSel64 ["NumLean.Platform."] (family := true)
 

@@ -119,7 +119,7 @@ end
 
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
-  for n in [16, 64, 256, 500, 1000, 1000000] do
+  for n in [1, 16, 64, 256, 500, 1000, 1000000] do
     let n := n + (← IO.rand 0 0)
     let x : Float^[n + 1] := mk id (n + 1) 3
     let y : Float^[n] := mk id n 3
@@ -130,7 +130,7 @@ def main (args : List String) : IO Unit := do
     rowRed "minEntry" reps n (fun _ => minE64L x) (fun _ => minE64 x)
     let x32 : Float32^[n + 1] := mk Float.toFloat32 (n + 1) 3
     rowRed "maxEntry f32" reps n (fun _ => (maxE32L x32).toFloat) (fun _ => (maxE32 x32).toFloat)
-  for n in [16, 64, 128, 256, 500, 1000, 4096, 1000000] do
+  for n in [1, 16, 64, 128, 256, 500, 1000, 4096, 1000000] do
     let n := n + (← IO.rand 0 0)
     let x64 : Float^[n] := mk id n 3
     let y64 : Float^[n] := mk id n 5

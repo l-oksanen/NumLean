@@ -146,8 +146,9 @@ theorem bytesToPairs_eq (bs : ByteArray) :
   · rfl
 
 /-- **A buffer of complex scalars as the buffer of their parts, on the same bytes** (when the bytes are whole
-elements; see the module documentation). -/
-@[inline] def bufferToPairs : Buffer K → Buffer R :=
+elements; see the module documentation). Not inlined: as a call the compiler moves it into the branch that launches, and a small
+complex map (`KernelOps.loopOr`) does not pay for it. -/
+@[specialize] def bufferToPairs : Buffer K → Buffer R :=
   Quot.lift (bytesToPairs (R := R) (K := K)) fun a b hab => by
     rw [bytesToPairs_eq, bytesToPairs_eq]
     exact congrArg _ (Quot.sound hab)

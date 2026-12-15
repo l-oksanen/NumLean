@@ -277,15 +277,20 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
 /-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
 the number of work items of the launch and `k` its kernel. The loop runs below `KernelOps.loopBelow` work items, and at
 every size when the backend has no compiled code for `k` (`KernelOps.compiled`): an operation that has a Lean loop never
-runs the interpreter. It is the loop (`KernelOps.Lemmas.loopOr_eq`). -/
+runs the interpreter. It is the loop (`KernelOps.Lemmas.loopOr_eq`).
+
+The form is for the compiler (`Tests/IR/MapIR.lean`):
+
+* the test of the size is outermost, so that below it nothing of the launch is built: an operand of the launch would hold a second
+  reference to the tensor that the loop updates in place;
+* `Quot.lift` and not `Trunc.lift`, which is not inlined. Lean copies a call on constants into the loops that use its value and
+  relies on making it a constant afterwards. It cannot once the call is inlined to this branch, and `let s := x.mapSum f` of a
+  constant `x` would be computed again for every `i` of `Tensor.ofFn fun i => x[i] / s`. -/
 @[inline] def KernelOps.loopOr (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (n : Nat) (k : Kernel) (loop launch : Unit → α)
     (h : loop () = launch ()) : α :=
-  -- the test of the size outermost: the arguments of the launch are then built in its branch only, and while the loop runs
-  -- they hold no second reference to the tensor that it updates in place
   if n < ops.loopBelow then loop ()
-  else (ops.compiled k).lift (fun c => bif c then launch () else loop ())
-    (fun a b => by cases a <;> cases b <;> simp [h])
+  else Quot.lift (fun c => bif c then launch () else loop ()) (fun a b _ => by cases a <;> cases b <;> simp [h]) (ops.compiled k)
 
 /-- `KernelOps.loopOr` is the loop. -/
 theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]

@@ -463,7 +463,9 @@ own in a backend. Each is a Lean loop and a launch of equal value, and the choic
 * **`KernelOps.loopOr R n k loop launch h`** takes the loop below `KernelOps.loopBelow` entries and where the backend has no
   compiled code for `k` (`KernelOps.compiled`), the launch otherwise; `h` is the proof that the two are equal. The test of the size
   comes first, and nothing of the launch is built in the branch of the loop: an operand of the launch would hold a second reference
-  to the tensor and the loop would copy it (`Tests/IR/MapIR.lean`).
+  to the tensor and the loop would copy it. The value must reach the compiler as a branch and not as a call that becomes one: Lean
+  copies a call on constants into the loops that use its value, so a sum of constant data was computed once per iteration while the
+  choice went through `Trunc.lift`, which is not inlined (`Tests/IR/MapIR.lean`).
 * **`KernelOps.compiled` is a `Trunc Bool`.** The answer depends on the process (is there a compiler, is the JIT off), so a `Bool`
   would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc Bool` can only be used by a
   function that gives the same on both, which is what `h` proves.
