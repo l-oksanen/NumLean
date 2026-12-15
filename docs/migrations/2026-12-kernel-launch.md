@@ -22,7 +22,8 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 
 `@[jit_precompile Float32, Float64]` compiled the `Tensor.ofFnK` sites of a declaration; it now compiles every kernel that the
 declaration launches, without changing the declaration. Annotations with scalars only, `@[nospecialize, jit_precompile Float64]`,
-stay as they are. What differs:
+stay as they are. `@[nospecialize]` is no longer needed there: a generic `Tensor.ofFnK` with an argument of the scalar type compiles
+where it is called at `Float32` or `Float64`. What differs:
 
 | Before | After | What to do downstream |
 |---|---|---|

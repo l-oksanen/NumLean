@@ -50,7 +50,7 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   kernel (`Host/Jit/Entry.lean`), C printed with the body: it reads them, decides the launch (the same decision as
   `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
   (`Host.Jit.launchTeam`). One fresh output that the launch stores entirely, of a kernel that is a constant of the program, is
-  one call of C (`Host.Jit.launchOne`: the context on the stack, the cell found without a lock). See `kernel-launch.md`.
+  one call of C (`Host.Jit.launchOne`: the context on the stack, the prepared kernel found without a lock). See `kernel-launch.md`.
 * **An entry compiled with a module** (`kernel_precompile k at Float64`, `Host/Jit/Register.lean`) is found by the text
   before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`. Its body calls the elementary functions
   of the C library that the program is linked with, the ones whose addresses a library of the JIT is handed. That the C compiler
@@ -245,10 +245,6 @@ between processes), `loadChecked` (the library checked at load).
 
 ## Open
 
-* **A generic `Tensor.ofFnK` with an argument of type `R` does not compile where it is called at a concrete scalar**, unless it has
-  `@[nospecialize]`: "compiler IR check failed at `….jitOfFn_1.impl…`: unexpected type 'float32', object expected". Example:
-  `def f {n : Nat} (s : R) (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * s`, called at `Float32`. Probably the cast of the
-  argument in the typed site (`Compile.unsafeCastTo`), once the compiler specialises it to a scalar that is not an object (not checked).
 * **`hostJitBench` is over its budget of 1.1× at `n = 10^6` for `update`, `map` and `zipWith`** in some runs
   (2026-12-14): 1.25 to 1.34, 1.42 to 1.55 and 1.32 to 1.70 in four runs at load 1; 1.00 to 1.05, 0.98 to 1.32 and 1.08 to 1.16 in four
   others at load 4 to 5. So the load alone, the reason given above for such rows, does not explain them. Not looked into.
