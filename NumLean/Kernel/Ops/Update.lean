@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Lib.UpdateLemmas
+public import NumLean.Kernel.Ops.Internal.AxpySelfImpl
 public import NumLean.Kernel.Ops.Internal.UpdateImpl
 
 /-!
@@ -28,13 +29,14 @@ shape (`Axes.normOf`: axes of extent 1 dropped, chained axes merged), in place i
   (the first for `none`, the second for `some β`); `scatterOptValue` is the value a destination gets.
 
 Each definition is the plain launch: its grid and its integers are functions of the layouts (`Layout.grid2`,
-`Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update` and `scal` (and so
-`axpy`, `mul`, `copySlice`) are replaced by bodies that normalise the axes once (`Internal.updateImpl`,
-`Internal.scalImpl`, `Ops/Internal/UpdateImpl.lean`).
+`Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update`, `scal` and `axpySelf`
+(and so `axpy`, `mul`, `copySlice`) are replaced by bodies that normalise the axes once, and that launch on the operands
+themselves for a shape of one axis (`Internal.updateImpl`, `Internal.scalImpl`, `Ops/Internal/UpdateImpl.lean`;
+`Internal.axpySelfImpl`, `Ops/Internal/AxpySelfImpl.lean`).
 
 The theorems are in `Ops/UpdateLemmas.lean`, proved in `Ops/Internal/Update.lean`: every entry of each result in
 every model, and over `ℝ` the equalities with the methods of the classes. Proof obligations kept here: the
-`@[csimp]` equations `Lemmas.update_eq_updateImpl` and `Lemmas.scal_eq_scalImpl`.
+`@[csimp]` equations `Lemmas.update_eq_updateImpl`, `Lemmas.scal_eq_scalImpl` and `Lemmas.axpySelf_eq_axpySelfImpl`.
 
 Compiled counterpart: `Host.Ops.update`, `axpy`, `mul`, `scal`, `scalAll`, `scatterOp`, `scatterSet`,
 `scatterXpby`, `scatterOpt` (`Host/Ops.lean`; `Host.Ops.Lemmas.update_eq`, `axpy_eq`, …, `Host/OpsLemmas.lean`),
@@ -102,6 +104,11 @@ def axpySelf {n : Nat} (a : R) (data : R^[n]) (srcMap dstMap : Layout shape h(n)
     (a, Env.ints (Layout.ints2 srcMap dstMap) _) (AnyBuf.ofTensor data, ()) (Layout.grid2 srcMap dstMap) .here
     (Update.Lemmas.axpySelfN_independent _ a _ _ _ n (Layout.Lemmas.posN_ints2_y_inj srcMap dstMap hd))
     (Update.Lemmas.axpySelfN_inPlace _ a _ _ _ n (Layout.Lemmas.posN_ints2_disj srcMap dstMap h))
+
+/-- The compiled code of `axpySelf` is `Internal.axpySelfImpl`: the same launch, the axes normalised once. -/
+@[csimp] theorem Lemmas.axpySelf_eq_axpySelfImpl : @axpySelf = @Internal.axpySelfImpl := by
+  funext q shape R Rs _ Rt _ _ _ _ n a data srcMap dstMap hd h
+  exact (Internal.axpySelfImpl_eq a data srcMap dstMap hd h).symm
 
 /-! ## `scal` and `scalAll`: an update of one tensor -/
 

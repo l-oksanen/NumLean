@@ -31,6 +31,12 @@ and defines nothing at the level of the file.
 * Phase `1` (`numlean_jit_finish`), the words `ctx, outs, alias`: writes the addresses of the outputs, and of the
   inputs whose storage they are (`alias`: per output, `0` or the number of the input plus one), and returns the address
   of the function of the body. The outputs are exclusive now, so their addresses are not those of the phase `0`.
+* Phase `2` (`numlean_jit_launch_on`), a launch on operands (`KernelOps.launchOperands`, `Run/Operands.lean`): what the phase `0`
+  reads from the tuples is given as words, `ctx, big, y, axes, groups, c, i0, …, i7, n0, x0, n1, x1, n2, x2`: the storage `y` of the
+  output, exclusive already; the number of the axes of the grid, `0` or `1`, and of its groups; the bits of the real; the integers,
+  objects of Lean; the number of scalars and the storage of every buffer. It writes the arguments and runs the test of the phase
+  `0`, and returns the address of the body, `0` when this launch is not run by compiled code (and for a kernel whose signature is
+  not of that kind, `Entry.operandsOK`).
 
 **The layout of the objects** is that of the runtime of Lean on a 64-bit machine (`lean.h`): a constructor object has
 its tag at the byte `7`, its fields from the byte `8` on and its scalars after them; an array of scalars has its size
@@ -141,6 +147,7 @@ def cell (l : String) : Nat → M String
 
 /-- The element `a` of the list `l`, `1` beyond the last. An element that is not small fails the test. -/
 def elem (l : String) (a : Nat) : M String := do
+  if let some n := (← get).names.get? s!"{l}[{a}]" then return n
   let c ← cell l a
   named s!"{l}[{a}]" fun n =>
     say s!"uint64_t {n} = 1; if (!{isSmall c}) \{ const char* hk_e = {field c 0}; hk_ok &= {isSmall "hk_e"}; {n} = {smallNat "hk_e"}; }\n"
@@ -330,6 +337,51 @@ def finish (k : Kernel) (args : List LaunchArg) : M Unit := do
       s!"if (hk_e - 1 < {k.sig.bufs.length}u) hk_c[hk_e + {ctxHead - 1}] = hk_o{j}; } } (void)hk_y{j + 1};\n"
     (args.zipIdx).forM fun (a, i) => do if a.role == .output j then say s!"hk_c[{i + ctxHead}] = hk_o{j};\n"
 
+/-- The number of integers that a launch on operands can pass (`NumLean.KernelLang.Operands.ints`). -/
+def maxInts : Nat := 8
+
+/-- The number of buffers that a launch on operands can pass (`NumLean.KernelLang.Operands.ins`). -/
+def maxBufs : Nat := 3
+
+/-- **The kernel can be launched on operands** (`KernelOps.launchOperands`, `Run/Operands.lean`): its parameters are a real or none,
+then integers, its buffers are of reals, and it has one output of reals. -/
+def operandsOK (k : Kernel) : Bool :=
+  let ints := match k.sig.params with
+    | .real :: ps => ps
+    | ps => ps
+  ints.length ≤ maxInts && ints.all (fun | .int => true | _ => false) &&
+    k.sig.bufs.length ≤ maxBufs && k.sig.bufs.all (fun | .real => true | _ => false) &&
+    (match k.sig.outs with | [] | [.real] => true | _ => false)
+
+/-- The phase `2`: the launch on the operands `hk_a`, for a kernel with `operandsOK`; `args` and `pl` as in `prepare`, `b` the name
+of the body. What `prepare` reads from the tuples is a word here, under the same names. The result is the address of the body,
+`0` when this launch is not run by compiled code. -/
+def operands (k : Kernel) (args : List LaunchArg) (pl : Plan) (p : Prec) (b : String) : M Unit := do
+  say <| "uint64_t (*hk_big)(const char*, uint64_t*) = (uint64_t (*)(const char*, uint64_t*))(size_t)hk_a[1]; (void)hk_big;\n" ++
+    "const char* hk_y = (const char*)hk_a[2]; size_t hk_ok = 1, hk_ov = 0;\n"
+  -- the lists of extents have one element, whose value is a word
+  let one (l e : String) : M Unit := do
+    say s!"const char* {l} = (const char*)(size_t)1; (void){l};\n"
+    modify fun c => { c with names := c.names.insert s!"{l}[0]" e }
+  let reals := match k.sig.params with | .real :: _ => 1 | _ => 0
+  (k.sig.params.zipIdx).forM fun (ty, i) => match ty with
+    | .real => say s!"uint64_t hk_v{i} = hk_a[5];\n"
+    | _ => do
+      say s!"const char* hk_q{i} = (const char*)hk_a[{6 + (i - reals)}];\n"
+      int s!"hk_q{i}" s!"hk_v{i}" s!"hk_m{i}"
+  (List.range k.sig.bufs.length).forM fun i => do
+    say s!"uint64_t hk_z{i} = hk_a[{6 + maxInts + 2 * i}]; const char* hk_x{i} = (const char*)hk_a[{7 + maxInts + 2 * i}];\n"
+    one s!"hk_d{i}" s!"hk_z{i}"
+  say <| s!"uint64_t hk_o0 = *(const size_t*)(hk_y + 8) / {(cReal p).2}; " ++
+    "uint64_t hk_gn = hk_a[3], hk_ng = hk_a[4]; (void)hk_gn; hk_c[0] = hk_ng;\n"
+  one "hk_g" "hk_ng"
+  (args.zipIdx).forM fun (a, i) => do
+    let v ← if a.role matches .output _ then pure "(uint64_t)(size_t)(hk_y + 24)" else slot k a
+    say s!"hk_c[{i + ctxHead}] = {v};\n"
+  test pl
+  (args.zipIdx).forM fun (a, i) => do if a.role matches .inBounds then say s!"hk_c[{i + ctxHead}] = hk_res == 2;\n"
+  say s!"extern uint8_t {b}(size_t, size_t, size_t); hk_res = hk_res ? (size_t)&{b} : 0;\n"
+
 /-- The statements of a program. -/
 def write (x : M Unit) : String := String.join (x.run {}).2.lines.reverse
 
@@ -342,7 +394,8 @@ open Entry
 def entryPiece (k : Kernel) (pl : Plan) (p : Prec) (b : String) : String :=
   let args := k.launchArgs
   "({\nconst uint64_t* hk_a = (const uint64_t*)#1; uint64_t* hk_c = (uint64_t*)(size_t)hk_a[0]; size_t hk_res = 0; (void)#3;\n" ++
-  "if (#2 == 0) {\n" ++ write (prepare k args pl p) ++
+  "if (#2 == 2) {\n" ++ (if operandsOK k then write (operands k args pl p b) else "") ++
+  "} else if (#2 == 0) {\n" ++ write (prepare k args pl p) ++
   "} else {\n" ++ write (finish k args) ++
   s!"extern uint8_t {b}(size_t, size_t, size_t); hk_res = (size_t)&{b};\n}\nhk_res;\n})"
 

@@ -51,7 +51,7 @@ of what is trusted shows as a change of that file.
   `Float32`/`Float64` and its `Buffer` are what the C of that precision reads, **and the operations and the storage
   the logic computes with are NumLean's** (`ROps`, `ArrayType (Buffer R) R`, `HasDefaultFlatRepr`: the C computes
   IEEE arithmetic on the bytes). The certificates `hostCert32`, `hostCert64` are the only values of
-  `HostScalar.Seal R Rs p ops arr flat`, and that type is indexed by these instances: a model whose instances are
+  `HostScalar.Seal R Rs p bits ops arr flat`, and that type is indexed by these instances and by the function that reads the bits of a scalar: a model whose instances are
   not definitionally NumLean's cannot carry them (`Tests/Kernel/Host/JitAttacks.lean`). The C of
   `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the comparison of the text a library
   holds at its load, the context of a launch and the run of its body by a team, the memo of objects) and the C that
@@ -64,7 +64,8 @@ of what is trusted shows as a change of that file.
   precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `launchOne` (one
-  fresh output, the context on the stack; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process),
+  fresh output, the context on the stack), `launchOneIn` (one output that is the storage of an input), `launchOn` (numbers and
+  tensors as arguments, no tuple: the phase `2` of the entry, compared with the interpreter by `JitOperands.lean`; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process),
   `kernelCompiled`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`

@@ -46,7 +46,8 @@ open Lean
 /-- The fields of `KernelOps` that launch a kernel. -/
 def launchFields : List Name :=
   [`NumLean.KernelLang.KernelOps.launch, `NumLean.KernelLang.KernelOps.launchNew,
-    `NumLean.KernelLang.KernelOps.launchPre, `NumLean.KernelLang.KernelOps.launchNewPre]
+    `NumLean.KernelLang.KernelOps.launchPre, `NumLean.KernelLang.KernelOps.launchNewPre,
+    `NumLean.KernelLang.KernelOps.launchOperands]
 
 /-- The constants tagged `@[jit_unfold]`, and the call sites that `compile_ofFn` declares. -/
 initialize unfoldExt : SimplePersistentEnvExtension Name NameSet ←

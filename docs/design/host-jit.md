@@ -50,7 +50,9 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   kernel (`Host/Jit/Entry.lean`), C printed with the body: it reads them, decides the launch (the same decision as
   `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
   (`Host.Jit.launchTeam`). One fresh output that the launch stores entirely, of a kernel that is a constant of the program, is
-  one call of C (`Host.Jit.launchOne`: the context on the stack, the prepared kernel found without a lock). See `kernel-launch.md`.
+  one call of C (`Host.Jit.launchOne`: the context on the stack, the prepared kernel found without a lock). So is a launch whose
+  numbers and tensors are arguments (`KernelOps.launchOperands`, `Host.Jit.launchOn`), for which no tuple is built: the operations
+  on vectors. See `kernel-launch.md`.
 * **An entry compiled with a module** (`kernel_precompile k at Float64`, `Host/Jit/Register.lean`) is found by the text
   before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`. Its body calls the elementary functions
   of the C library that the program is linked with, the ones whose addresses a library of the JIT is handed. That the C compiler
@@ -109,8 +111,8 @@ rest, the tensor algebra and its loops, runs its precompiled kernels.
 
 The compiled code must know that the scalar is a C `float`/`double` and its storage the array the C reads. That
 fact travels in a dictionary generic code already has: the class `HasHostScalar K Ks`, a parent of `RealModelOps`, with the one
-field `hostScalar : Option (HostScalar K Ks) := none`. `HostScalar R Rs` is a precision and a `HostScalar.Seal R Rs p ops arr flat`, an opaque type with
-no constructor, indexed by the scalar, its storage, the precision **and the instances `ROps R`, `ArrayType Rs R`,
+field `hostScalar : Option (HostScalar K Ks) := none`. `HostScalar R Rs` is a precision, the function `bits : R → UInt64` by which a launch passes a real, and a
+`HostScalar.Seal R Rs p bits ops arr flat`, an opaque type with no constructor, indexed by the scalar, its storage, the precision, `bits` **and the instances `ROps R`, `ArrayType Rs R`,
 `HasDefaultFlatRepr R Rs` of the context**; NumLean makes two values, `hostCert64` and `hostCert32` (trusted,
 `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`, at its own
 instances. A certificate from `Classical.choice` is noncomputable, so no running instance holds one, and a model whose

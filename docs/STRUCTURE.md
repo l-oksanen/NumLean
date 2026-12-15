@@ -261,7 +261,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Ops/ReduceDense.lean`: The sum and the dot product of the host: `sumByChunksDense`, `dotByChunksDense`
     - `Kernel/Ops/ScatterAdd.lean`: The ordered scatter-add as one launch: `scatterAdd`
     - `Kernel/Ops/Update.lean`: Updates in place through layouts: `update`, `axpy`, `mul`, `copySlice`, `axpySelf`, `scal`, `scatterOp`
-    - `Kernel/Ops/Internal/`: tier 3, 8 files
+    - `Kernel/Ops/Internal/`: tier 3, 10 files
       - `Kernel/Ops/Internal/ScatterAdd/`: The ordered scatter-add through NumLean's layouts as one launch: the proofs
     - `Kernel/Ops/ScatterAdd/`: The ordered scatter-add as one launch: `scatterAdd`
       - `Kernel/Ops/ScatterAdd/Plan.lean`: The plan of the ordered scatter-add: which entries add into which destination
@@ -282,6 +282,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Run/Launch.lean`: Launches of a kernel on tensors, and the class `KernelOps` of a backend
     - `Kernel/Run/Layout.lean`: NumLean's layouts as launches over axes
     - `Kernel/Run/Memo.lean`: A kernel made from run-time parameters, built once: `Kernel.memo`
+    - `Kernel/Run/Operands.lean`: The operands of a launch as arguments
     - `Kernel/Run/Semantics.lean`: The reference semantics at run time: a stop, or an opt-in
     - `Kernel/Run/StoreKernel.lean`: Store kernels: work items that store to computed locations
     - `Kernel/Run/Stores.lean`: Lists of stores

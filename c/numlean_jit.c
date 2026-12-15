@@ -635,8 +635,8 @@ LEAN_EXPORT lean_obj_res numlean_jit_keep(b_lean_obj_arg k, lean_obj_arg c, b_le
 enum { FLAG_PRE = 1, FLAG_SMALL = 2, FLAG_SET = 4 };
 #define ONE_WORDS 64 /* the words of the largest context that is kept on the stack */
 
-/* The tuple of one output, on the stack, as the entry reads it (`Host.Jit.Entry`): a constructor object of two fields, the
-   first one 8 bytes from its start. */
+/* The tuple of one output, or the list of one number, on the stack, as the entry reads it (`Host.Jit.Entry`): a constructor
+   object of two fields, the first one 8 bytes from its start. */
 typedef struct {
   lean_object head;
   lean_object* field[2];
@@ -679,6 +679,102 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, u
   uint64_t b[3] = {(size_t)c, (size_t)&outs, (size_t)lean_box(0)};
   ((jit_body)((jit_entry_fn)entry)((size_t)b, 1, 0))((size_t)(c + CTX_HEAD), 0, ng);
   return o;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* The launch whose one output is the storage of an input                                                       */
+/* ---------------------------------------------------------------------------------------------------------- */
+
+/* `Host.Jit.launchOneIn (k : @& Kernel) (slot : USize) (proved : Bool) (params : @& α) (ins : β) (gdims : @& List Nat)
+   (j : USize) : Stored`: the launch of the kept kernel of the object `k` whose one output is the storage of the input `j`, on
+   the calling thread. The result is the storage, updated in place (a copy, when someone else holds it), or `ins` itself,
+   unchanged, when this launch is for the general way; and then nothing has run. The cases are those of `numlean_jit_launch_one`.
+   The phases and the verdict of the entry are those of the general way, and so is the order: the test reads the inputs
+   before anything is taken out of them. `ins` is held until the body has run. */
+LEAN_EXPORT lean_obj_res numlean_jit_launch_one_in(b_lean_obj_arg k, size_t slot, uint8_t proved, b_lean_obj_arg params,
+                                                   lean_obj_arg ins, b_lean_obj_arg gdims, size_t j) {
+  kept_kernel* kept = kept_find(k);
+  if (!kept || slot > 1) return ins;
+  jit_cell* p = kept->cell;
+  size_t fl = atomic_load_explicit(&p->slot[5], memory_order_acquire);
+  size_t entry = atomic_load_explicit(&p->slot[slot], memory_order_acquire);
+  size_t words = atomic_load_explicit(&p->slot[4], memory_order_relaxed);
+  if (!(fl & FLAG_SET) || (fl & FLAG_SMALL) || ((fl & FLAG_PRE) && !proved) || entry == 0 || words > ONE_WORDS) return ins;
+  lean_object* t = ins;
+  for (size_t i = 0; i < j && !lean_is_scalar(t); i++) t = lean_ctor_get(t, 1);
+  if (lean_is_scalar(t)) return ins;
+  /* the buffer, an `AnyBuf.scalar` or an `AnyBuf.array`, as in `release_storage` */
+  lean_object* b = lean_ctor_get(t, 0);
+  lean_object* o = lean_ctor_get(b, lean_ptr_tag(b) == 0 ? 2 : 4);
+  one_output outs = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 0}, {o, lean_box(0)}};
+  one_output alias = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 1}, {lean_box(j + 1), lean_box(0)}};
+  uint64_t c[ONE_WORDS];
+  uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
+  c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
+  size_t ng = c[CTX_GROUPS];
+  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) return ins;
+  lean_inc(o);
+  release_storage(ins, j, o);
+  o = lean_sarray_ensure_exclusive(o);
+  outs.field[0] = o;
+  uint64_t d[3] = {(size_t)c, (size_t)&outs, (size_t)&alias};
+  ((jit_body)((jit_entry_fn)entry)((size_t)d, 1, 0))((size_t)(c + CTX_HEAD), 0, ng);
+  lean_dec(ins);
+  return o;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* The launch on operands                                                                                      */
+/* ---------------------------------------------------------------------------------------------------------- */
+
+enum { OPERAND_INTS = 8, OPERAND_BUFS = 3 }; /* `Host.Jit.Entry.maxInts`, `maxBufs` */
+
+/* `Host.Jit.launchOn`: the launch of the kept kernel of the object `k` on the operands of `KernelOps.launchOperands`
+   (`Run/Operands.lean`), on the calling thread, by the phase 2 of its entry (`Host.Jit.Entry.operands`), which takes them as words.
+   `bits` are those of the real. The result is the storage of `y`, updated in place (a copy, when someone else holds it), or the
+   pair `(y, ())` when this launch is for the general way, and then nothing has run: the cases of `numlean_jit_launch_one`, a size
+   that is no machine word, and a kernel that has no such phase. `y` is made exclusive before the test, so that its address is
+   known: a copy that the test then refuses has the same contents. Everything but `y` is borrowed, so it lives until the body has
+   run. */
+LEAN_EXPORT lean_obj_res numlean_jit_launch_on(b_lean_obj_arg k, size_t slot, uint8_t own, uint64_t bits, b_lean_obj_arg i0,
+                                               b_lean_obj_arg i1, b_lean_obj_arg i2, b_lean_obj_arg i3, b_lean_obj_arg i4,
+                                               b_lean_obj_arg i5, b_lean_obj_arg i6, b_lean_obj_arg i7, b_lean_obj_arg m,
+                                               lean_obj_arg y, b_lean_obj_arg n, b_lean_obj_arg x, b_lean_obj_arg p,
+                                               b_lean_obj_arg z, uint8_t axis, b_lean_obj_arg e) {
+  kept_kernel* kept = kept_find(k);
+  if (!kept || slot > 1 || !lean_is_scalar(m) || !lean_is_scalar(n) || !lean_is_scalar(p) || !lean_is_scalar(e)) goto general;
+  jit_cell* cell = kept->cell;
+  size_t fl = atomic_load_explicit(&cell->slot[5], memory_order_acquire);
+  size_t entry = atomic_load_explicit(&cell->slot[slot], memory_order_acquire);
+  size_t words = atomic_load_explicit(&cell->slot[4], memory_order_relaxed);
+  size_t ng = axis ? lean_unbox(e) : 1;
+  if (!(fl & FLAG_SET) || (fl & (FLAG_SMALL | FLAG_PRE)) || entry == 0 || words > ONE_WORDS ||
+      ng >= atomic_load_explicit(&cell->slot[6 + slot], memory_order_relaxed))
+    goto general;
+  y = lean_sarray_ensure_exclusive(y);
+  uint64_t c[ONE_WORDS];
+  uint64_t a[6 + OPERAND_INTS + 2 * OPERAND_BUFS + 2] = {
+      (size_t)c, (size_t)&numlean_jit_big, (size_t)y, axis, ng, bits,
+      (size_t)i0, (size_t)i1, (size_t)i2, (size_t)i3, (size_t)i4, (size_t)i5, (size_t)i6, (size_t)i7};
+  uint64_t* b = a + 6 + OPERAND_INTS;
+  if (own) {
+    b[0] = lean_unbox(m);
+    b[1] = (size_t)y;
+    b += 2;
+  }
+  b[0] = lean_unbox(n);
+  b[1] = (size_t)x;
+  b[2] = lean_unbox(p);
+  b[3] = (size_t)z;
+  jit_body body = (jit_body)((jit_entry_fn)entry)((size_t)a, 2, 0);
+  if (!body) goto general;
+  body((size_t)(c + CTX_HEAD), 0, ng);
+  return y;
+general:;
+  lean_object* r = lean_alloc_ctor(0, 2, 0);
+  lean_ctor_set(r, 0, y);
+  lean_ctor_set(r, 1, lean_box(0));
+  return r;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */

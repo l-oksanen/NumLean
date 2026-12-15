@@ -23,7 +23,8 @@ and `Float64` the entry and the body of the kernel, registered by a module or co
 outputs, each fresh or the storage of an input; the interpreter at another scalar (`ℝ`, a scalar of a user), for a
 launch that the test refuses, and without compiled code (`NUMLEAN_JIT=off`, no C compiler). `launchPre` and
 `launchNewPre` hand over the proof of the preconditions, so a kernel that calls a primitive with one (`floorIn`) runs
-its compiled code there, and the interpreter in `launch` and `launchNew`.
+its compiled code there, and the interpreter in `launch` and `launchNew`. `launchOperands` is `Host.Jit.launchOperandsWith`, whose
+definition takes the host scalar for the compiled code only: its value is that of the interpreter (its type says so).
 
 The instance has the priority `100`: below the instances of a backend (default priority), above the interpreter
 (`low`). It is imported by the root `NumLean` and not by the modules of the host's own tensor algebra
@@ -144,6 +145,7 @@ instance (priority := 100) instKernelOpsHost [HasHostScalar R Rs] : KernelOps R 
     KernelOps.launch_eq (self := instKernelOpsDefault) k params ins gdims ds inits h hs⟩
   launchNewPre k params ins gdims ms covered h hc hp := ⟨launchNewPre k params ins gdims ms covered h hc hp,
     KernelOps.launchNew_eq (self := instKernelOpsDefault) k params ins gdims ms covered h hc⟩
+  launchOperands := launchOperandsWith HasHostScalar.hostScalar
   hostScalar := HasHostScalar.hostScalar
   loopBelow := loopFloor
   compiled k := match HasHostScalar.hostScalar (R := R) with

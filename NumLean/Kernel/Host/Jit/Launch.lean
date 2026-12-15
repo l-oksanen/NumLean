@@ -304,14 +304,6 @@ unsafe def noCtx : ByteArray := ByteArray.mk (Array.replicate (8 * Entry.ctxHead
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-/-- **The bits of a scalar** of a host scalar, zero-extended to 64 bits: what a `real` parameter of a kernel reads
-from its slot of the context array. Reads the value of `R` as the float of the precision of the certificate
-(`unsafeCast`), which is what the certificate says it is. -/
-@[inline] unsafe def hostBits (hs : HostScalar R Rs) (x : R) : UInt64 :=
-  match hs.prec with
-  | .f64 => (unsafeCast x : Float).toBits
-  | .f32 => (unsafeCast x : Float32).toBits.toUInt64
-
 /-- Eight bytes of `x`, little-endian, after `b`. Its compiled code is `numlean_jit_push64` (`c/numlean_jit.c`: the
 eight bytes written at once, in place when `b` is not shared; a little-endian host). -/
 @[extern "numlean_jit_push64"]
@@ -319,7 +311,7 @@ def push64 (b : ByteArray) (x : UInt64) : ByteArray :=
   (List.range 8).foldl (fun b i => b.push (x >>> (8 * i).toUInt64).toUInt8) b
 
 /-- **The components of the small arrays among the parameters** (`slots`, `Host.Jit.smallSlots`), eight bytes each; `bits`
-the bits of a scalar (`hostBits`). How a small array is stored is the choice of the scalar's `SmallTensor`, so Lean
+the bits of a scalar (`HostScalar.bits`). How a small array is stored is the choice of the scalar's `SmallTensor`, so Lean
 reads it; the entry reads every other parameter itself. -/
 def smallWords (bits : R → UInt64) (ps : List Ty) (slots : List (Bool × Nat × Nat)) (params : Env R ps) : ByteArray :=
   slots.foldl (fun b (real, i, c) =>
@@ -385,11 +377,11 @@ stops the program above `semanticsSmall` work items (`runSemanticsLarge`), namin
   let e := c.entry p
   if e == 0 then noCtx else prepare e (c.cell.peek 4) params ins gdims outs small
 
-/-- The words of the small arrays among the parameters of a launch. Not specialized: `hostBits` reads a value of `R` as an
-object. -/
+/-- The words of the small arrays among the parameters of a launch. Not specialized: the values of `R` are
+objects in the tuple. -/
 @[noinline, nospecialize] unsafe def Prepared.smallOf {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
     (params : Env R c.kern.sig.params) : ByteArray :=
-  smallWords (hostBits hs) c.kern.sig.params c.facts.get.small params
+  smallWords hs.bits c.kern.sig.params c.facts.get.small params
 
 /-- **The test of a launch**: the context that the entry filled, or `noCtx`. -/
 @[inline] unsafe def Prepared.begin_ {k : Kernel} (c : Prepared k) (hs : HostScalar R Rs)
@@ -421,7 +413,79 @@ unsafe def uninit (bytes : USize) : (ms : List Nat) → Outs R ms
   | [] => ()
   | m :: ms => (unsafeCast (newBytes (m.toUSize * bytes)), uninit bytes ms)
 
-/-- The run-time body of `launchWith`: `Prepared.launchOuts` of the kernel object at a host scalar. -/
+/-! ### The prepared kernels of the constants of a program -/
+
+/-- The type of `Maybe`. -/
+opaque MaybePointed : NonemptyType
+
+/-- **An object of the runtime, or nothing** (`Maybe.isNone`): what `keptPrepared` and `launchOne` give. -/
+def Maybe : Type := MaybePointed.type
+
+instance : Nonempty Maybe := MaybePointed.property
+
+/-- There is no object. -/
+@[extern c inline "lean_is_scalar(#1)"] unsafe opaque Maybe.isNone (x : @& Maybe) : Bool
+
+/-- **The prepared kernel kept for the kernel object `k`** (`keep`), or nothing: a `Prepared k`. -/
+@[extern "numlean_jit_kept"] unsafe opaque keptPrepared (k : @& Kernel) : Maybe
+
+/-- Keep the prepared kernel `c`, whose cell is `cell`, for the object `k`, for as long as the process runs, when `k` lives as
+long (a constant of the program). The result is the one that is kept: that of another thread when it was first, `c` when none
+is. `unsafe`: `cell` must be the cell of `c`. -/
+@[extern "numlean_jit_keep"] unsafe def keep (k : @& Kernel) (c : Prepared k) (_cell : @& Cell) : Prepared k := c
+
+/-- **The prepared kernel that the launches of the object `k` share**: the kept one, kept here at the first launch of a constant;
+`Prepared.ofKernelMemo k` for another object. A launch that `launchOne` gives back fills the cell of *this* one, which is the one
+that `launchOne` reads, so the next launch finds it complete, whatever the memo holds. -/
+@[noinline, nospecialize] unsafe def Prepared.ofKernelKept (k : Kernel) : Prepared k :=
+  let x := keptPrepared k
+  if x.isNone then
+    let c := Prepared.ofKernelMemo k
+    keep k c c.cell
+  else unsafeCast x
+
+/-! ### One output that is the storage of an input
+
+The launch of an update in place (`Kernel.runInPlace`). As for one fresh output below, when its kernel is a constant of the
+program it is one call of C: no lock, and no object but the operands. -/
+
+/-- The type of `Stored`. -/
+opaque StoredPointed : NonemptyType
+
+/-- **The storage of the output of a launch in place, or the inputs of the launch unchanged** (`Stored.done`): what
+`launchOneIn` gives. -/
+def Stored : Type := StoredPointed.type
+
+instance : Nonempty Stored := StoredPointed.property
+
+/-- It is the storage: an array of scalars. The inputs are a tuple of one buffer or more. -/
+@[extern c inline "lean_is_sarray(#1)"] unsafe opaque Stored.done (x : @& Stored) : Bool
+
+/-- **The launch whose one output is the storage of the input `j`**, on the calling thread, by the prepared kernel kept for the
+object `k` and its entry of the slot `slot` (`precSlot`): the storage, updated in place, a copy when someone else holds it. The
+phases and the verdict of the entry are those of `prepare` and `finish`. The inputs `ins`, unchanged, when the launch is for
+`Prepared.launchOuts` (`c/numlean_jit.c` has the cases), which then decides. `unsafe`, and trusted as `launchWith`, with the
+two beliefs of `launchOne`. -/
+@[extern "numlean_jit_launch_one_in"] unsafe opaque launchOneIn {α β : Type} (k : @& Kernel) (slot : USize) (proved : Bool)
+  (params : @& α) (ins : β) (gdims : @& List Nat) (j : USize) : Stored
+
+/-- The launch whose outputs `ds` are the storage of the input `j` alone, the general way. A call, not inlined: the path of
+`launchOneIn` builds nothing for it. -/
+@[noinline] unsafe def launchInBufSlow (hsc : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
+    (proved : Bool) : Outs R (OutDecl.sizes ins ds) :=
+  (Prepared.ofKernelKept k).launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved
+
+/-- The launch whose outputs `ds` are the storage of the input `j` alone: `launchOneIn`, and where that gives the inputs back,
+`launchInBufSlow`. -/
+@[inline] unsafe def launchInBuf (hsc : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (j : Nat) (proved : Bool) :
+    Outs R (OutDecl.sizes ins ds) :=
+  let x := launchOneIn k (precSlot (precOf hsc.prec)) proved params ins gdims j.toUSize
+  if x.done then unsafeCast (x, ()) else unsafeCast (launchInBufSlow hsc k params (unsafeCast x) gdims ds (unsafeCast ()) proved)
+
+/-- The run-time body of `launchWith` at a host scalar: `launchInBuf` for one output that is the storage of an input,
+`Prepared.launchOuts` of the kernel object otherwise. -/
 @[inline] unsafe def launchWithImpl (o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))
@@ -429,7 +493,11 @@ unsafe def uninit (bytes : USize) : (ms : List Nat) → Outs R ms
     (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R (OutDecl.sizes ins ds) :=
   match o with
   | none => dfltLaunch k params ins gdims ds inits h hs
-  | some hsc => (Prepared.ofKernelMemo k).launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved
+  | some hsc =>
+    match ds, inits with
+    | [.buf v], _ => launchInBuf hsc k params ins gdims [.buf v] v.idx proved
+    | [.bufArr v], _ => launchInBuf hsc k params ins gdims [.bufArr v] v.idx proved
+    | ds, inits => (Prepared.ofKernelKept k).launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved
 
 /-- **The launch at an optional host scalar**: one launch that returns every output, each stored as declared.
 Logically the launch of the interpreter (`instKernelOpsDefault`), so `Kernel.evalAll`. Its compiled code
@@ -472,40 +540,69 @@ def launchWith (_o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.si
     (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R (OutDecl.sizes ins ds) :=
   dfltLaunch k params ins gdims ds inits h hs
 
+/-! ### The launch on operands
+
+`KernelOps.launchOperands` of the host: for a kernel that is a constant of the program, one call of C that gets the numbers and the
+tensors; no object is built for the tuples. -/
+
+/-- **The launch on operands** (`Run/Operands.lean`) on the calling thread, by the prepared kernel kept for the object `k` and the
+phase `2` of its entry of the slot `slot` (`precSlot`): the storage of `y`, updated in place, a copy when someone else holds it; or
+the pair `(y, ())` when the launch is for the launch on tuples (`c/numlean_jit.c` has the cases), which then decides. `c` is the
+bits of the real. `unsafe`, and trusted as `launchWith`, with the belief of `launchOne` about kept objects: the words that the phase
+`2` takes are what the phase `0` reads from the tuples of the operands (the launches of `Tests/Kernel/Host/JitOperands.lean`). -/
+@[extern "numlean_jit_launch_on"] unsafe opaque launchOn {β γ δ : Type} (k : @& Kernel) (slot : USize) (own : Bool)
+  (c : UInt64) (i0 i1 i2 i3 i4 i5 i6 i7 : @& Int) (m : @& Nat) (y : β) (n : @& Nat) (x : @& γ) (p : @& Nat) (z : @& δ)
+  (axis : Bool) (e : @& Nat) : Stored
+
+section
+
+variable (o : Option (HostScalar R Rs)) (k : Kernel) (real : Bool) (N : Nat) (own : Bool) (B : Nat)
+  (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs own B = k.sig.bufs) (c : R)
+  (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
+  (axis : Bool) (e : Nat)
+  (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+    (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) m)
+  (hs : own = true → k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+    (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) 0 m)
+
+/-- The launch on operands at an optional host scalar, through `launchWith`. A call, not inlined: the path of `launchOn` builds
+nothing for it. -/
+@[noinline] def launchOperandsSlow : { r : Tensor R (Fin m) // r = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+  k.operandsVia real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs fun k params ins gdims ds inits h hs =>
+    ⟨launchWith o k params ins gdims ds inits h hs false nofun,
+      KernelOps.launch_eq (self := instKernelOpsDefault) k params ins gdims ds inits h hs⟩
+
+/-- The run-time body of `launchOperandsWith`: `launchOn` at a host scalar, and where that gives `y` back,
+`launchOperandsSlow`. -/
+@[inline] unsafe def launchOperandsImpl : { r : Tensor R (Fin m) // r = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+  match o with
+  | none => launchOperandsSlow o k real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs
+  | some hsc =>
+    let r := launchOn k (precSlot (precOf hsc.prec)) own (hsc.bits c) i0 i1 i2 i3 i4 i5 i6 i7 m y n x p z axis e
+    if r.done then unsafeCast r
+    else
+      let y' : Tensor R (Fin m) := (unsafeCast r : Tensor R (Fin m) × Unit).1
+      unsafeCast (launchOperandsSlow o k real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y' x z axis e lcProof lcProof)
+
+/-- **The launch on operands at an optional host scalar.** Logically the launch of the interpreter on the tuples of the operands
+(`Run/Operands.lean`). Trusted as `launchWith` (`launchOn`). -/
+@[implemented_by launchOperandsImpl]
+def launchOperandsWith : { r : Tensor R (Fin m) // r = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+  launchOperandsSlow o k real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs
+
+end
+
 /-! ### One fresh output that the launch stores entirely
 
 The launch of a per-element kernel (`ElemKernel.run`, `Tensor.ofFnK`). When its kernel is a constant of the program, it is one
 call of C: no lock, no object but the output. Under `#eval` the constants that the interpreter of Lean made are not kept, so a
 time measured there is that of the general way. -/
-
-/-- The type of `Maybe`. -/
-opaque MaybePointed : NonemptyType
-
-/-- **An object of the runtime, or nothing** (`Maybe.isNone`): what `keptPrepared` and `launchOne` give. -/
-def Maybe : Type := MaybePointed.type
-
-instance : Nonempty Maybe := MaybePointed.property
-
-/-- There is no object. -/
-@[extern c inline "lean_is_scalar(#1)"] unsafe opaque Maybe.isNone (x : @& Maybe) : Bool
-
-/-- **The prepared kernel kept for the kernel object `k`** (`keep`), or nothing: a `Prepared k`. -/
-@[extern "numlean_jit_kept"] unsafe opaque keptPrepared (k : @& Kernel) : Maybe
-
-/-- Keep the prepared kernel `c`, whose cell is `cell`, for the object `k`, for as long as the process runs, when `k` lives as
-long (a constant of the program). The result is the one that is kept: that of another thread when it was first, `c` when none
-is. `unsafe`: `cell` must be the cell of `c`. -/
-@[extern "numlean_jit_keep"] unsafe def keep (k : @& Kernel) (c : Prepared k) (_cell : @& Cell) : Prepared k := c
-
-/-- **The prepared kernel that the launches of the object `k` share**: the kept one, kept here at the first launch of a constant;
-`Prepared.ofKernelMemo k` for another object. A launch that `launchOne` gives back fills the cell of *this* one, which is the one
-that `launchOne` reads, so the next launch finds it complete, whatever the memo holds. -/
-@[noinline, nospecialize] unsafe def Prepared.ofKernelKept (k : Kernel) : Prepared k :=
-  let x := keptPrepared k
-  if x.isNone then
-    let c := Prepared.ofKernelMemo k
-    keep k c c.cell
-  else unsafeCast x
 
 /-- **The launch into one fresh output of `m` scalars**, which the launch stores entirely, on the calling thread, by the
 prepared kernel kept for the object `k` and its entry of the slot `slot` (`precSlot`): the storage of the output. The phases

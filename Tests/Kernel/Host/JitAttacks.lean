@@ -12,7 +12,7 @@ public meta import NumLean
 
 Elaboration-time checks (no group to run) of the attack list of the host JIT (`docs/design/host-jit.md`):
 
-* **the certificate of a host scalar cannot be made**: `HostScalar.Seal R Rs p ops arr flat` has no constructor;
+* **the certificate of a host scalar cannot be made**: `HostScalar.Seal R Rs p bits ops arr flat` has no constructor;
   the certificates of NumLean (`hostCert64`, `hostCert32`) are of one scalar, one storage, one precision and
   NumLean's instances each, so they certify no other (`Float64` at binary32, `Float32` as `Float64`);
 * **a model whose operations are not NumLean's cannot carry it** (the probe of the review,
@@ -65,7 +65,12 @@ elab "#refuse_term " s:str t:term : command => do
 
 /-- info: refused -/
 #guard_msgs in
-#refuse_term "Seal" (hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f32 inferInstance inferInstance inferInstance)
+#refuse_term "Seal" (hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f32 hostBits64 inferInstance inferInstance inferInstance)
+
+/-- info: refused -/
+#guard_msgs in
+-- a certificate is of one reading of the bits of the scalar
+#refuse_term "Seal" (hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64 (fun _ => 0) inferInstance inferInstance inferInstance)
 
 /-- info: refused -/
 #guard_msgs in
@@ -75,7 +80,7 @@ elab "#refuse_term " s:str t:term : command => do
 error: `Classical.choice` not supported by code generator; consider marking definition as `noncomputable`
 -/
 #guard_msgs in
-def forged : HostScalar Float64 (Buffer Float64) := ⟨.f64, Classical.choice inferInstance⟩
+def forged : HostScalar Float64 (Buffer Float64) := ⟨.f64, fun _ => 0, Classical.choice inferInstance⟩
 
 /-! ### A model whose operations are not NumLean's cannot carry the certificate
 

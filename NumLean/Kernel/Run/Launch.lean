@@ -7,6 +7,7 @@ module
 public import Mathlib.Data.Quot
 public import NumLean.Kernel.Run.Independent
 public import NumLean.Kernel.Run.JitUnfold
+public import NumLean.Kernel.Run.Operands
 public meta import NumLean.Kernel.Run.JitUnfold
 public import NumLean.Kernel.Run.Semantics
 public import NumLean.Storage.HostScalar
@@ -27,6 +28,8 @@ its components.
   `launchNew` (into fresh outputs, with or without the proof `Kernel.Covers`), each with the law that it
   computes the reference. The instance here is the interpreter `instKernelOpsDefault`; who else implements it is
   said at the class.
+* `KernelOps.launchOperands`: a launch on one axis whose numbers and tensors are arguments (`Run/Operands.lean`), by default
+  `launch`; `Kernel.operandsVia` is that default over any launch.
 * The launches, definitions over the class: `Kernel.run` (one output, from `init`), `Kernel.runNew` (one fresh
   output: logically `run` from zeros), `Kernel.runNewCovered` (fresh, with the proof that every position is
   stored, so a backend never fills it), `Kernel.runInPlace` (the output is the storage of an input buffer),
@@ -202,6 +205,77 @@ inductive LoopKind where
   /-- A maximum, which a compiled kernel vectorizes and for which the Lean loop calls `ROps.max` at every entry. -/
   | max
 
+/-! ### A launch on operands through a launch on tuples
+
+For the default of `KernelOps.launchOperands`. Proof obligation kept here: `Kernel.Lemmas.evalTensorAt_cast`. -/
+
+/-- The reference from equal contents of equal sizes. -/
+theorem Kernel.Lemmas.evalTensorAt_cast (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    {a b : Nat} (h : a = b) (t : R^[a]) (y : R^[b]) (ht : HEq t y) :
+    h ▸ k.evalTensorAt params ins gdims 0 t = k.evalTensorAt params ins gdims 0 y := by
+  subst h
+  cases ht
+  rfl
+
+/-- The launch into the first input buffer `y`, through a given launch `L` of a backend: the tensor. -/
+@[inline] def Kernel.updateVia (k : Kernel) {ps bs : List Ty} (hp : ps = k.sig.params) (hb : .real :: bs = k.sig.bufs)
+    (params : Env R ps) (reads : Ins R bs) (gdims : List Nat) {m : Nat} (y : R^[m])
+    (h : k.Independent (params.cast hp) (Ins.views _ (Ins.cast hb (AnyBuf.ofTensor y, reads))) gdims m)
+    (hs : k.InPlace (params.cast hp) (Ins.views _ (Ins.cast hb (AnyBuf.ofTensor y, reads))) gdims 0 m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : R^[m] // o = k.evalTensorAt (params.cast hp) (Ins.cast hb (AnyBuf.ofTensor y, reads)) gdims 0 y } :=
+  let v : Var k.sig.bufs .real := hb ▸ Var.here
+  have hv : (Ins.cast hb (AnyBuf.ofTensor y, reads)).get v = AnyBuf.ofTensor y ∧ v.idx = 0 := by
+    obtain ⟨⟨ps', bs', os⟩, _⟩ := k
+    dsimp only at hb
+    subst hb
+    exact ⟨rfl, rfl⟩
+  have hm : ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size = m := by rw [hv.1]; rfl
+  let o := L k (params.cast hp) (Ins.cast hb (AnyBuf.ofTensor y, reads)) gdims [.buf v] ()
+    (by show k.Independent _ _ _ ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size; rw [hm]; exact h)
+    ⟨⟨by show k.InPlace _ _ _ v.idx ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size; rw [hm, hv.2]; exact hs, trivial⟩,
+      List.nodup_singleton _⟩
+  ⟨hm ▸ o.1.1, by
+    rw [o.2]
+    exact Kernel.Lemmas.evalTensorAt_cast k _ _ _ hm _ _ (by rw [hv.1]; rfl)⟩
+
+/-- The launch from the contents `y`, through a given launch `L` of a backend: the tensor. -/
+@[inline] def Kernel.freshVia (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (y : R^[m]) (h : k.Independent params (Ins.views _ ins) gdims m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : R^[m] // o = k.evalTensorAt params ins gdims 0 y } :=
+  let o := L k params ins gdims [.fresh m] (y, ()) h ⟨trivial, List.nodup_nil⟩
+  ⟨o.1.1, by rw [o.2]; rfl⟩
+
+/-- The launch on operands (`KernelOps.launchOperands`) through a given launch `L` of a backend, with its tuples. -/
+def Kernel.operandsVia (k : Kernel) (real : Bool) (N : Nat) (own : Bool) (B : Nat)
+    (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs own B = k.sig.bufs) (c : R)
+    (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
+    (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) m)
+    (hs : own = true → k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) 0 m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : Tensor R (Fin m) // o = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+  match own, hb, h, hs with
+  | true, hb, h, hs => k.updateVia hp hb _ (Operands.insReads x z B) _ y h (hs rfl) L
+  | false, _, h, _ => k.freshVia _ _ _ y h L
+
 /-- The launches that a backend implements for the tensors of `R`: `launch` and `launchNew`, each with the law
 that it computes the reference (`launch_eq`, `launchNew_eq`). Every launch of a kernel (`Kernel.run`,
 `Kernel.runInPlace`, `Kernel.runInPlaceArr`, `Kernel.runAll`, `Kernel.runAllInPlace`, `Kernel.runNew`,
@@ -263,6 +337,22 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (_hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
     { o : Outs R ms // o = k.evalAll params ins gdims (Outs.zeros ms) } :=
     ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
+  /-- **The launch on operands**: an update of the tensor `y` by a kernel whose tuples are those of `Run/Operands.lean`, given as
+  numbers and tensors; nothing is built for it when the backend can do without. `own`: `y` is the first input buffer of the
+  kernel, and its storage is the output; else `y` is the initial contents of the output. By default it is `launch`; the value is
+  a subtype, so that the default carries the law of `launch`. -/
+  launchOperands (k : Kernel) (real : Bool) (N : Nat) (own : Bool) (B : Nat) (hp : Operands.params real N = k.sig.params)
+    (hb : Operands.bufs own B = k.sig.bufs) (c : R) (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat}
+    (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p)) (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) m)
+    (hs : own = true → k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) 0 m) :
+    { o : Tensor R (Fin m) // o = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+    k.operandsVia real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs fun k params ins gdims ds inits h hs =>
+      ⟨launch k params ins gdims ds inits h hs, launch_eq k params ins gdims ds inits h hs⟩
   /-- The certificate of a host scalar, if this backend is the host. -/
   hostScalar : Option (HostScalar R Rs) := none
   /-- Below this many entries the Lean loop, of the given kind, is faster than the launch (`KernelOps.loopOr`); `0`: never. -/

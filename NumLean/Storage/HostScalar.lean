@@ -19,8 +19,9 @@ storage is the array the C reads, and that the operations the logic computes wit
 it is what a value of `HostScalar R Rs` says:
 
 * `prec : HostPrec`: binary32 (`f32`) or binary64 (`f64`);
-* `cert : HostScalar.Seal R Rs prec ops arr flat`: the certificate, of an opaque type without a constructor that is
-  indexed by `R`, `Rs`, the precision **and the instances** `ops : ROps R`, `arr : ArrayType Rs R`,
+* `bits : R → UInt64`: the bits of a value, zero-extended, which is how a launch passes a real to the C;
+* `cert : HostScalar.Seal R Rs prec bits ops arr flat`: the certificate, of an opaque type without a constructor that is
+  indexed by `R`, `Rs`, the precision, the function `bits` **and the instances** `ops : ROps R`, `arr : ArrayType Rs R`,
   `flat : HasDefaultFlatRepr R Rs` (the instance arguments of `HostScalar`). **Safe Lean has no value of it**: a
   value exists only where trusted code makes one (an `@[extern]`, `@[implemented_by]` or `unsafe` declaration).
   NumLean makes two, at `Float32` with `Buffer Float32` (`f32`) and at `Float64` with `Buffer Float64` (`f64`), each
@@ -63,19 +64,20 @@ inductive HostPrec where
   deriving DecidableEq, Repr, Inhabited
 
 /-- The type of the certificate that the scalar `R` with the storage `Rs` and the instances `ops`, `arr`, `flat` is
-a host float of the precision `p` (see the module documentation). An opaque type without a constructor. -/
-opaque HostScalar.SealPointed (R Rs : Type) (p : HostPrec) (ops : ROps R) (arr : ArrayType Rs R)
+a host float of the precision `p` whose bits are `bits` (see the module documentation). An opaque type without a constructor. -/
+opaque HostScalar.SealPointed (R Rs : Type) (p : HostPrec) (bits : R → UInt64) (ops : ROps R) (arr : ArrayType Rs R)
   (flat : HasDefaultFlatRepr R Rs) : NonemptyType
 
 /-- **The certificate that the scalar `R` with the storage `Rs`, computed with the instances `ops`, `arr`, `flat`,
-is a host float of the precision `p`**: safe Lean has no value of it (see the module documentation). -/
-def HostScalar.Seal (R Rs : Type) (p : HostPrec) (ops : ROps R) (arr : ArrayType Rs R)
+is a host float of the precision `p` whose bits are `bits`**: safe Lean has no value of it (see the module documentation). -/
+def HostScalar.Seal (R Rs : Type) (p : HostPrec) (bits : R → UInt64) (ops : ROps R) (arr : ArrayType Rs R)
     (flat : HasDefaultFlatRepr R Rs) : Type :=
-  (HostScalar.SealPointed R Rs p ops arr flat).type
+  (HostScalar.SealPointed R Rs p bits ops arr flat).type
 
-instance (R Rs : Type) (p : HostPrec) (ops : ROps R) (arr : ArrayType Rs R) (flat : HasDefaultFlatRepr R Rs) :
-    Nonempty (HostScalar.Seal R Rs p ops arr flat) :=
-  (HostScalar.SealPointed R Rs p ops arr flat).property
+instance (R Rs : Type) (p : HostPrec) (bits : R → UInt64) (ops : ROps R) (arr : ArrayType Rs R)
+    (flat : HasDefaultFlatRepr R Rs) :
+    Nonempty (HostScalar.Seal R Rs p bits ops arr flat) :=
+  (HostScalar.SealPointed R Rs p bits ops arr flat).property
 
 /-- **A host scalar**: the precision of `R` and the certificate that its storage `Rs` is the array of numbers of
 that precision that the C of a kernel reads, and that its instances (`ROps R`, `ArrayType Rs R`,
@@ -84,8 +86,11 @@ documentation). -/
 structure HostScalar (R Rs : Type) [ops : ROps R] [arr : ArrayType Rs R] [flat : HasDefaultFlatRepr R Rs] where
   /-- The precision. -/
   prec : HostPrec
+  /-- The bits of a value, zero-extended to 64 bits: what the C of a kernel reads for a real parameter. A field, so that code
+  specialized at a scalar has it as one instruction, without a box. -/
+  bits : R → UInt64
   /-- The certificate, which only NumLean's instances at `Float32` and `Float64` make. -/
-  cert : HostScalar.Seal R Rs prec ops arr flat
+  cert : HostScalar.Seal R Rs prec bits ops arr flat
 
 /-- **The certificate that `R`, stored in `Rs`, is a host scalar**, when it is one: `some` at `Float32` and `Float64`
 with their `Buffer` storage (`Scalar/Float32/Storage.lean`, `Scalar/Float64/Storage.lean`), `none` (the default) at

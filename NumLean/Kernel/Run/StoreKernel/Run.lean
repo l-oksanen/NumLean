@@ -30,7 +30,11 @@ Every launch takes, last, an optional kernel object `K` built once, with the pro
 (by default `k.toKernel` and `rfl`), which the compiled code launches without building a kernel: see
 `Kernel.built` (`Run/Launch.lean`).
 
-The theorems are in `Run/StoreKernel/RunLemmas.lean`.
+* `StoreKernel.runOperands`: an update in place whose parameters and tensors are arguments (`Run/Operands.lean`), for the small
+  operations on vectors.
+
+The theorems are in `Run/StoreKernel/RunLemmas.lean`. Kept here, for the run-time bodies of the operations that are equal to
+their launches (`Ops/Internal/`): `Lemmas.runOperands_eq`, `Lemmas.runInPlace_eq_eval`.
 -/
 
 @[expose] public section
@@ -41,6 +45,11 @@ open NumLean.Tensor
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
+
+/-- The launch of a store kernel on operands: `e` work items along one axis, or one without an axis. -/
+@[inline] def Operands.launch : (axis : Bool) → (e : Nat) → Grid
+  | true, e => ⟨e, [e], rfl⟩
+  | false, _ => ⟨1, [], rfl⟩
 
 namespace StoreKernel
 
@@ -95,6 +104,47 @@ of independence and the proof that the launch may store into the buffer it reads
   (Kernel.built k.toKernel K hK).runInPlaceArr params ins n.dims j
     (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n _ h)
     (StoreKernel.Lemmas.inPlace_toKernel k params (Ins.views k.sig.bufs ins) n _ _ _ h hs)
+
+/-- **An update in place by a launch on operands** (`KernelOps.launchOperands`, `Run/Operands.lean`): `StoreKernel.runInPlace` of a
+kernel whose first buffer is the output, with the parameters and the tensors as arguments; on the host nothing is built for them.
+It is the reference (`StoreKernel.Lemmas.runOperands_eq`). The kernel object `K` is what the compiled code launches. -/
+@[inline, jit_unfold] def runOperands [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
+    (N B : Nat) (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs true B = k.sig.bufs) (c : R)
+    (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
+    (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z true B))) (Operands.launch axis e) m)
+    (hs : k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z true B))) (Operands.launch axis e) m 0) : Tensor R (Fin m) :=
+  (KernelOps.launchOperands (Rt := Rt) K real N true B (by subst hK; exact hp) (by subst hK; exact hb)
+    c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e
+    (by subst hK; cases axis <;> exact StoreKernel.Lemmas.independent_toKernel k _ _ _ _ h)
+    (fun _ => by subst hK; cases axis <;> exact StoreKernel.Lemmas.inPlace_toKernel k _ _ _ _ 1 _ h hs)).1
+
+/-- **A launch on operands is the reference** on the tuples of the operands. -/
+theorem Lemmas.runOperands_eq [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
+    (N B : Nat) (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs true B = k.sig.bufs) (c : R)
+    (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
+    (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z true B))) (Operands.launch axis e) m)
+    (hs : k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z true B))) (Operands.launch axis e) m 0) :
+    k.runOperands K hK real N B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs
+      = k.toKernel.evalTensorAt (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+        (Ins.cast hb (Operands.ins y x z true B)) (Operands.launch axis e).dims 0 y := by
+  subst hK
+  cases axis <;> exact (KernelOps.launchOperands (Rt := Rt) k.toKernel real N true B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z _ e _ _).2
+
+/-- An update in place is the reference from the contents of its buffer. -/
+theorem Lemmas.runInPlace_eq_eval [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (n : Grid) (j : Var k.sig.bufs .real) (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
+    (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) (K : Kernel) (hK : K = k.toKernel) :
+    k.runInPlace params ins n j h hs K hK = k.toKernel.evalTensorAt params ins n.dims 0 (ins.get j).tensor :=
+  congrArg Prod.fst (KernelOps.launch_eq (Rt := Rt) k.toKernel params ins n.dims [.buf j] ()
+    (StoreKernel.Lemmas.independent_toKernel k params (Ins.views k.sig.bufs ins) n _ h)
+    ⟨⟨StoreKernel.Lemmas.inPlace_toKernel k params (Ins.views k.sig.bufs ins) n _ 1 _ h hs, trivial⟩,
+      List.nodup_singleton _⟩)
 
 end StoreKernel
 

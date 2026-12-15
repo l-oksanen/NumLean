@@ -342,6 +342,44 @@ theorem one_ints0 {e n : Nat} (l : Layout (.leaf e) h(n)) (he : e ≠ 1) :
   rw [one_axes1 l he]
   rfl
 
+/-- Two layouts of one index have no normalised axis. -/
+theorem unit_axes2 {n m : Nat} (xmap : Layout (.leaf 1) h(n)) (ymap : Layout (.leaf 1) h(m)) :
+    Layout.axes2 xmap ymap = [] := by
+  obtain ⟨⟨ox, sx⟩, hx⟩ := xmap
+  obtain ⟨⟨oy, sy⟩, hy⟩ := ymap
+  cases sx with | leaf sx =>
+  cases sy with | leaf sy =>
+  simp [Layout.axes2, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm]
+
+/-- A layout of one index has no normalised axis. -/
+theorem unit_axes1 {n : Nat} (l : Layout (.leaf 1) h(n)) : Layout.axes1 l = [] := by
+  obtain ⟨⟨ox, sx⟩, hx⟩ := l
+  cases sx with | leaf sx =>
+  simp [Layout.axes1, Axes.normOf, Axes.ofLayouts, Layout.strsZ, HTuple.toList, Axes.norm]
+
+/-- The grid of two layouts of one index. -/
+theorem unit_grid2 {n m : Nat} (xmap : Layout (.leaf 1) h(n)) (ymap : Layout (.leaf 1) h(m)) :
+    (⟨1, [], rfl⟩ : Grid) = Layout.grid2 xmap ymap := by
+  simp [Layout.grid2, unit_axes2 xmap ymap, HTuple.numel]
+
+/-- The integers of two layouts of one index: the two offsets. -/
+theorem unit_ints2 {n m : Nat} (xmap : Layout (.leaf 1) h(n)) (ymap : Layout (.leaf 1) h(m)) :
+    (fun j => [Layout.offZ xmap, Layout.offZ ymap].getD j 0) = Layout.ints2 xmap ymap := by
+  unfold Layout.ints2
+  rw [unit_axes2 xmap ymap]
+  rfl
+
+/-- The grid of a layout of one index. -/
+theorem unit_grid1 {n : Nat} (l : Layout (.leaf 1) h(n)) : (⟨1, [], rfl⟩ : Grid) = Layout.grid1 l := by
+  simp [Layout.grid1, Layout.dims1, unit_axes1 l, HTuple.numel]
+
+/-- The integers of a layout of one index: the offset. -/
+theorem unit_ints0 {n : Nat} (l : Layout (.leaf 1) h(n)) :
+    (fun j => [Layout.offZ l].getD j 0) = Layout.ints0 l := by
+  unfold Layout.ints0
+  rw [unit_axes1 l]
+  rfl
+
 end Layout.Lemmas
 
 /-- The parameters from a list are the parameters from its entries: the theorems about the kernels are stated

@@ -402,6 +402,26 @@ to three axes. `axpb` (2 parameters, 1 buffer) at `n = 1` through the plain laun
 In a profile of 78 ns the launch itself was about 15 ns; the rest is mostly the tuples of the call site, about 8 ns per cell (an
 allocation and a free).
 
+**The launch on operands** (`KernelOps.launchOperands`, `Run/Operands.lean`; on the host `Host.Jit.launchOn`,
+`numlean_jit_launch_on`). The tuples of a launch are about 20 objects of Lean, 300 ns, which an operation on a vector of 16 entries
+cannot pay. An operation whose kernel has a real or none, at most 8 integers, at most 3 buffers of reals and one output hands
+these over as arguments. Logically it is the launch on the tuples (`Kernel.operandsVia`, the default, which every other backend
+runs). On the host it is one call of one C function, the same for every kernel: the phase `2` of the entry (`Entry.operands`)
+takes the words in the place of the tuples and runs the test of the phase `0`. The real is passed as its bits (`HostScalar.bits`),
+so a caller specialised at its scalar boxes nothing. `Ops.update`, `scal`, `axpySelf`, `sumByChunks` and `dotByChunks` use it for a
+shape of one axis, in the bodies that replace them in compiled code (`Ops/Internal/`, `@[csimp]`). There is no typed entry per
+kernel. `hostLaunchBench`, `Float64`, one thread, ns, the operations of `Ops/` (`spec`) against the precompiled launches on
+operands of `Host/Ops/Direct.lean` (`ops64`), best of 5 alternating runs, load 9–17 (indicative):
+
+| n | `axpy` ops64 / spec | `scal` | `dot` |
+|---|---|---|---|
+| 1 | 832 / 59 | 577 / 38 | 818 / 82 |
+| 16 | 89 / 89 | 53 / 50 | 105 / 114 |
+| 100 | 108 / 107 | 65 / 63 | 132 / 139 |
+| 1000 | 399 / 403 | 266 / 265 | 403 / 410 |
+
+At `n = 1` the old form normalised the axis of extent `1` away, with lists and big integers; the new one reads the offsets.
+
 **As built, without the typed sites, against those of `370bfa7e`** (bits equal in every row; medians of paired ratios).
 `hostStepBench`, two quiet runs (load 2.2; 6 rounds of all rows, then 14 rounds of Burgers):
 

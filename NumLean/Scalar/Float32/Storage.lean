@@ -43,10 +43,13 @@ namespace NumLean
 generic `ArrayType` instances. -/
 instance : HasDefaultFlatRepr Float32 (Buffer Float32) where
 
+/-- The bits of a `Float32`, zero-extended to 64 bits. -/
+@[inline] def hostBits32 (x : Float32) : UInt64 := x.toBits.toUInt64
+
 /-- The value of `hostCert32` at run time: the unit, which nothing reads (the certificate is erased in every
 use but its presence). -/
 unsafe def hostCert32Impl :
-    HostScalar.Seal Float32 (Buffer Float32) .f32 inferInstance inferInstance inferInstance :=
+    HostScalar.Seal Float32 (Buffer Float32) .f32 hostBits32 inferInstance inferInstance inferInstance :=
   unsafeCast ()
 
 /-- **The certificate that `Float32` with the storage `Buffer Float32` is a host float of binary32**
@@ -60,10 +63,10 @@ of the entries in order) and `HasDefaultFlatRepr Float32 (Buffer Float32)`, so a
 definitionally these (an `ROps Float32` whose `mul` adds) cannot carry it, and the C, which computes IEEE arithmetic
 on the bytes, computes what the logic computes with these instances. -/
 @[implemented_by hostCert32Impl]
-opaque hostCert32 : HostScalar.Seal Float32 (Buffer Float32) .f32 inferInstance inferInstance inferInstance
+opaque hostCert32 : HostScalar.Seal Float32 (Buffer Float32) .f32 hostBits32 inferInstance inferInstance inferInstance
 
 /-- The host scalar `Float32` with the storage `Buffer Float32`: binary32, with its certificate `hostCert32`. -/
-def hostScalar32 : HostScalar Float32 (Buffer Float32) := ⟨.f32, hostCert32⟩
+@[inline] def hostScalar32 : HostScalar Float32 (Buffer Float32) := ⟨.f32, hostBits32, hostCert32⟩
 
 /-- `Float32` with the storage `Buffer Float32` is a host scalar. -/
 instance instHasHostScalarFloat32 : HasHostScalar Float32 (Buffer Float32) := ⟨some hostScalar32⟩
