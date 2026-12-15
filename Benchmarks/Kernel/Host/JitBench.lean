@@ -10,7 +10,7 @@ public import Benchmarks.Kernel.Host.Common
 /-!
 # Code generic in the scalar against concrete code at the host scalars
 
-Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce | model] [REPS]` (`run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`;
+Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce | model | large] [REPS]` (`large [REPS] [N]`: the in-place rows at `N = 10^6` in turn; `run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`;
 `model`: calls through the model's dictionary, not specialised). One thread. The
 generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; each row runs them at `Float64`
 (`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
@@ -196,6 +196,24 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
     let g ← timeMap reps x runG64
     line "run" n c g g (compare (bits (ofC x)) (bits (runG64 x))) shown
 
+/-- The in-place rows at `n` entries in turn (`hostJitBench large`): `rounds` times the concrete function and the generic one,
+each on the same storage, so that a difference is one of the code and not of the pages that a row got. A line per round:
+both times and their ratio, and the one that ran first. -/
+def largeRows (rounds reps n : Nat) : IO Unit := do
+  let y : Float^[n] := mk id n 2
+  let turn (row : String) (c g : Float^[n] → Float^[n]) : IO Unit := do
+    let mut x : Float^[n] := mk id n 1
+    for r in [0:rounds] do
+      let first := r % 2 == 0
+      let (t1, x1, _) ← timeCall reps x (if first then c else g)
+      let (t2, x2, _) ← timeCall reps x1 (if first then g else c)
+      x := x2
+      let (tc, tg) := if first then (t1, t2) else (t2, t1)
+      IO.println s!"| {row} | {n} | {showNs tc} | {showNs tg} | {fmt2 (tg / tc)} | {if first then "concrete" else "generic"} |"
+  turn "update" (updC 0.5 y) (updG64 0.5 y)
+  turn "map" mapC mapG64
+  turn "zipWith" (zipC · y) (zipG64 · y)
+
 /-- The kernel of `runG`, a constant. -/
 def kRun : Kernel := runK.toKernel
 
@@ -364,6 +382,11 @@ def main (args : List String) : IO Unit := do
   if mode == "small" then
     let reps := (args.tail.head?.bind String.toNat?).getD 15
     for n in [3, 15] do smallRows reps n
+    return
+  if mode == "large" then
+    let reps := (args.tail.head?.bind String.toNat?).getD 5
+    IO.println "| row | n | concrete | generic | ratio | first |\n|---|---|---|---|---|---|"
+    largeRows 6 reps ((args.tail.tail.head?.bind String.toNat?).getD 1000000)
     return
   if mode == "run" then
     IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"
