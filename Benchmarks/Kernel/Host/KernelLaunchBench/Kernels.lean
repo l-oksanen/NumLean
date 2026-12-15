@@ -156,14 +156,14 @@ def updLaunch {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n])
   if h : ij.2.val + 1 < ny then u[ij.1, (⟨ij.2.val + 1, h⟩ : Fin ny)]
   else u[ij.1, (⟨0, by have := ij.2.isLt; omega⟩ : Fin ny)]
 
-/-- `Bz - (ax ∂₀ Ey - ay ∂₁ Ex)`, the typed call site of `Tensor.ofFnK`, its code precompiled at `Float64`. -/
-@[nospecialize, jit_precompile Float64]
+/-- `Bz - (ax ∂₀ Ey - ay ∂₁ Ex)`, a `Tensor.ofFnK`, its kernel compiled with the module at `Float64`. -/
+@[jit_precompile Float64]
 def bz {nx ny : Nat} (ax ay : R) (Ex Ey Bz : R^[nx, ny]) : R^[nx, ny] :=
   Tensor.ofFnK fun ij : Fin nx × Fin ny =>
     Bz[ij] - (ax * (getNext0 Ey ij - Ey[ij]) - ay * (getNext1 Ex ij - Ex[ij]))
 
-/-- The same at `Float64`, the code compiled with the package. -/
-@[noinline] def bzC {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
+/-- The same at `Float64`. -/
+@[noinline, jit_precompile Float64] def bzC {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
   Tensor.ofFnK fun ij : Fin nx × Fin ny =>
     Bz[ij] - (ax * (getNext0 Ey ij - Ey[ij]) - ay * (getNext1 Ex ij - Ex[ij]))
 

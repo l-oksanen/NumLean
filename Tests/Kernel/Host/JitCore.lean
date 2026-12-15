@@ -21,7 +21,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
 * `concurrent`: eight tasks launch `dotChunkN4 1` at `Float32` for the first time at once: one compilation (the
   lock of the key);
 * `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`), launched through their entries
-  (`runBy`), against the precompiled launches of the same kernels, bit for bit, at `Float32` and `Float64`: an update
+  (`runBy`), against the precompiled launches of the same kernels (that of a `Tensor.ofFnK`: against the loop), bit for bit, at `Float32` and `Float64`: an update
   (`updN .axpy 1`, into a fresh output and in place), a reduction (`dotChunkN4 1`), the per-element kernel of a
   `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
@@ -41,11 +41,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor
 
 /-! ### The kernels, compiled at a concrete scalar (the references), and prepared at run time -/
 
-/-- A per-element kernel, compiled at `Float64` by `compile_ofFn`. -/
+/-- A per-element kernel, translated by `compile_ofFn`. -/
 def sq64 {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i] / 3.0
-
-/-- A per-element kernel, compiled at `Float32` by `compile_ofFn`. -/
-def sq32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i] / 3.0
 
 /-- A map, compiled at `Float64` by `map_code`. -/
 def mapE64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => ROps.exp v * v - 1.0
@@ -240,8 +237,8 @@ def caseBits : IO Unit := do
     (bits64 (dotChunkN4.m1.launch64 (n : Int) 1 (n : Int) 0 1 0 1 x y 1 (Tensor.replicate 0 : Float^[1])))
   same "dot 32" (bits32 d32)
     (bits32 (dotChunkN4.m1.launch32 (n : Int) 1 (n : Int) 0 1 0 1 x32 y32 1 (Tensor.replicate 0 : Float32^[1])))
-  same "ofFnK 64" (bits64 s64) (bits64 (sq64 x))
-  same "ofFnK 32" (bits32 s32) (bits32 (sq32 x32))
+  same "ofFnK 64" (bits64 s64) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + x[i] / 3.0 : Float^[n]))
+  same "ofFnK 32" (bits32 s32) (bits32 (Tensor.ofFn fun i => x32[i] * x32[i] + x32[i] / 3.0 : Float32^[n]))
   same "map 64" (bits64 m64) (bits64 (mapE64 x))
   same "map 32" (bits32 m32) (bits32 (mapE32 x32))
   -- a later launch: from the cell of the kernel
@@ -404,12 +401,12 @@ def caseExterns : IO Unit := do
   let cc ← Host.Jit.findCompiler
   Host.Jit.ccSet "cc-b"
   unless (← Host.Jit.ccGet) == cc do throw <| IO.userError "jit externs: ccSet"
-  -- a cell: set, then peek, the ten slots (the entries, the bodies, the marks, the facts); a slot past them is `0`
+  -- a cell: set, then peek, the eight slots (the entries, the marks, the facts); a slot past them is `0`
   let cell := Host.Jit.Cell.new "a cell" (axpyKernel 1)
   unsafe cell.set 2 7
-  unsafe cell.set 9 9
-  unsafe cell.set 10 11
-  unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 9) == 9 && (unsafe cell.peek 10) == 0 do
+  unsafe cell.set 7 9
+  unsafe cell.set 8 11
+  unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 7) == 9 && (unsafe cell.peek 8) == 0 do
     throw <| IO.userError "jit externs: Cell.set, Cell.peek"
   -- the number of groups below which a launch does not ask for its team: there the team is one thread, and it is the
   -- least such number when the process has several
@@ -444,10 +441,9 @@ def caseExterns : IO Unit := do
 /-- A cell of `updN .axpy 1` whose code `caseCollision` sets by hand. -/
 def collisionP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "collision"
 
-/-- Puts the entry `e` and its body into the slots of the precision `p` of `collisionP`. -/
+/-- Puts the entry `e` into the slot of the precision `p` of `collisionP`. -/
 unsafe def setCollisionCode (p : Prec) (e : USize) : IO Unit := do
-  collisionP.cellOf.set (Host.Jit.precSlot p + 2) (Host.Jit.bodyOf e)
-  collisionP.cellOf.set (Host.Jit.precSlot p) e
+  collisionP.cell.set (Host.Jit.precSlot p) e
 
 /-- **Two texts of one key** (a collision of the hash, forced: `resolveKeyed` with one key for both): each gets the
 body of its own library, and that body computes its own kernel. The texts are those of `updN .axpy 1` at `Float64`

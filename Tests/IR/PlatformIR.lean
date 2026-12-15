@@ -27,8 +27,8 @@ dictionary and a branch to the code of both. Checked on the final IR (`NumLean.C
   compared needle by needle: the compiler shares the specialisations of equal terms and names them after the first
   declaration.)
 * `ofSel64` (`ofSelG` at `Float64`: code generic in the model, `@[jit_precompile Float64]`, a `Tensor.ofFnK` in each
-  branch) calls the typed launch of the `cpu` site (`ofSelG.ofFnK_1.launch64`, which finds the body compiled with the module),
-  and has no code of the `gpu` site (`ofSelG.ofFnK_2`, `ofSelG.jitOfFn_2`) and no test of the platform;
+  branch) has one launch (`Host.Jit.launchOne`), that of one branch, and no test of the platform (the kernels
+  are closed terms of `ofSelG`, so their names are not in its code);
 * `mapSel64` (`mapSelG` at `Float64`: a `Tensor.map` in each branch, generic in the model) runs the map of the
   `cpu` branch by the instance of the scalar: the loop below the floor of the tuning key `map`, the JIT's
   `Host.Jit.mapJit` above it (a map is not a site of `@[jit_precompile]`: its kernel is compiled at its first
@@ -92,8 +92,9 @@ run_meta do
   assertIRHas ``mapOutside ["mapOutside.map_1.host64", "Buffer.mapUIdx.loop"] (family := true)
   assertIRHas ``mapKnown ["mapKnown.map_1.host64"]
   assertIRLacks ``mapKnown ["mapKnown.map_2", "Float.cos", "ElementaryCalls.cos64", "NumLean.Platform."] (family := true)
-  assertIRHas ``ofSel64 ["ofSelG.jitOfFn_1", "ofSelG.ofFnK_1.launch64"] (family := true)
-  assertIRLacks ``ofSel64 ["ofSelG.ofFnK_2", "ofSelG.jitOfFn_2", "NumLean.Platform."] (family := true)
+  let launches ← countIn ``ofSel64 "Host.Jit.launchOne "
+  unless launches == 1 do throwError "`ofSel64` has {launches} launches, expected that of the `cpu` branch"
+  assertIRLacks ``ofSel64 ["NumLean.Platform."] (family := true)
   assertIRHas ``mapSel64 ["Buffer.mapUIdx.loop", "Host.Jit.mapJit"] (family := true)
   assertIRLacks ``mapSel64 ["NumLean.Platform."] (family := true)
 

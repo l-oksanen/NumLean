@@ -22,14 +22,14 @@ def cell (input hidden cell : R^[b]) (W : R^[l, 2, 4, b]) (i : Fin l) : R^[b] :=
 ```
 
 The translation is a meta-program; it proves what it produces, so `Tensor.ofFnK f` is `Tensor.ofFn f` in every
-model, with no trusted step. At `Float32` and `Float64` the kernel is compiled to C
-when the term is elaborated (`@[kernel_extern]`, `Kernel/Host/Extern/Attr.lean`) and a launch runs that C; at other
-scalars it runs through `KernelOps R` (the interpreter by default, the device on device tensors).
+model, with no trusted step. The launch is `ElemKernel.run` (`Kernel/Run/ElemKernel.lean`), so it goes through `KernelOps R`
+as that of every kernel: the host at `Float32` and `Float64` (its JIT, or the code that `@[jit_precompile]` on the declaration
+compiled with the module), the device on device tensors, the interpreter by default.
 
 * `OfFnKernel R f`: a per-element kernel with its parameters and input buffers, and the proof that the element of
   the work item `j` is `f j`. `compile_ofFn` builds one from `f`: the captured scalars and numbers become the
   parameters of the kernel, the captured tensors its input buffers, and the work item reads its index from the
-  axes of the launch;
+  axes of the launch. It knows no backend and has no code;
 * `Tensor.ofFnK f (c := by compile_ofFn)`: the launch.
 
 What the body of `f` may use is listed at `compile_ofFn` (`Kernel/OfFn/Compile.lean`).
@@ -85,11 +85,10 @@ instance KernelElem.instSmall {r : Rank} {s : Shape r} : KernelElem (SmallTensor
   run k params ins J := k.runArr params ins J
   getElem_run := by intros; exact ElemKernel.Lemmas.getElem_runArr ..
 
-/-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, the proof
-that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`, and the launch
-itself. -/
+/-- **A per-element kernel that computes `f`**: the kernel, its parameters and its input buffers, and the proof
+that the work item at the position of `j : J`, in a launch over the axes of `J`, computes `f j`. -/
 structure OfFnKernel (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat}
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] {X : Type} {Ks K : Type} {nX : Nat}
     [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX] [ke : KernelElem X R] {J : Type} {nJ : Nat}
     [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh] (f : J → X) : Type 2 where
   /-- The kernel. -/
@@ -101,11 +100,6 @@ structure OfFnKernel (R : Type) {Rs : Type} [ROps R] {Rt : {r : Rank} → Shape 
   /-- The work item `j` computes `f j`. -/
   evalAt_eq : ∀ j : J,
     ke.toX (kernel.evalAt params (Ins.views kernel.sig.bufs ins) (IndexType.toFin j).val sh.toList) = f j
-  /-- **The launch**: by default `KernelElem.run` (through `KernelOps R`). At `Float32` and `Float64`,
-  `compile_ofFn` writes here the launch of the compiled C (`@[kernel_extern]`). -/
-  result : Tensor X J := ke.run kernel params ins J
-  /-- The launch is the launch of the kernel. -/
-  result_eq : result = ke.run kernel params ins J := by rfl
 
 end NumLean.KernelLang
 
@@ -117,11 +111,10 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] {J : Type} {nJ : Nat} [IndexType J nJ] {q : Rank} {sh : Shape q} [TensorIndexType J nJ q sh]
 
 /-- **`Tensor.ofFn f` as one kernel launch** (`Tensor.Lemmas.ofFnK_eq`): the kernel is translated from the body of
-`f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J`. Inlined, so that a caller
-builds only what the launch reads (the tuples of the parameters and of the buffers are dead code when the launch
-is the compiled one). -/
+`f` by `compile_ofFn` when the term is elaborated, and launched over the axes of `J` (`ElemKernel.run`, or `ElemKernel.runArr`
+for small tensors). -/
 @[inline, jit_unfold] def ofFnK [KernelOps R] {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
-    [HasFlatRepr X Ks nX] [KernelElem X R] (f : J → X) (c : OfFnKernel R f := by compile_ofFn) : Tensor X J :=
-  c.result
+    [HasFlatRepr X Ks nX] [ke : KernelElem X R] (f : J → X) (c : OfFnKernel R f := by compile_ofFn) : Tensor X J :=
+  ke.run c.kernel c.params c.ins J
 
 end NumLean.Tensor

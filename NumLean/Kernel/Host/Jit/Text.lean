@@ -135,40 +135,6 @@ arithmetic or its order: every target has the bits of the default one (nothing i
 def text (k : Kernel) (p : Prec) (t : String := "") : String :=
   textOf (bodyText k p .i64) (entryPiece k (Plan.of k) p bodyName) t
 
-/-- **The text of a typed launch into the JIT** (`@[kernel_extern (jit := …)]`, `Host/Extern/Attr.lean`): the inline
-`extern` of a launch of the kernel `k` at the precision `p` on its arguments, as `Host.driverText` reads them (the
-same head arguments, the same binding of one C variable per argument of the launch, with 64-bit integers), then
-the team word and the cell of the call site (borrowed, `Host.Jit.Cell`): the values of the arguments copied into a
-context array, and the body in the cell at the precision `p` (`numlean_jit_cell_peek`; that of the entry of the JIT
-text of `k`, `Host.Jit.text`, resolved before the launch by `Host.Jit.withBody`) run on the groups of the launch, on the
-calling thread or on the pool, as the driver of a parallel kernel runs its exported body. The value is the output
-buffer. A cell without a body (a launch that `Host.Jit.withBody` did not guard) stops the program with a message
-(`lean_internal_panic`) naming `name`. -/
-def trampText (k : Kernel) (p : Prec) (name : String) : String :=
-  let x : PrintCfg := { d := .hostC, prec := p, w := .i64 }
-  let na := (args k).length
-  let sig := k.launchSig.args
-  let slot := match p with
-    | .f32 => 2
-    | .f64 => 3
-  let msg := s!"NumLean JIT: a launch of `{name}` has no compiled code (NUMLEAN_JIT=off, no C compiler, or a failed compilation)"
-  let msg := String.ofList (msg.toList.filter fun c => c != '"' && c != '\\' && c != '#')
-  "({\n" ++
-  s!"lean_dec({hole 6}); " ++
-  s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
-  s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
-  String.join ((bindings x sig (headArgs + 1)).map (· ++ "\n")) ++
-  s!"uint64_t hk_ctx[{sig.length}];\n" ++
-  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
-  s!"\{ {parForDecl} extern size_t numlean_jit_cell_peek(lean_object*, size_t);\n" ++
-  s!"  uint8_t (*hk_body)(size_t, size_t, size_t) = (uint8_t (*)(size_t, size_t, size_t))" ++
-    s!"numlean_jit_cell_peek({hole (headArgs + na + 2)}, {slot});\n" ++
-  s!"  size_t hk_team = (size_t){hole (headArgs + na + 1)};\n" ++
-  s!"  if (!hk_body) lean_internal_panic(\"{msg}\");\n" ++
-  s!"  if (hk_team <= 1) hk_body((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
-  s!"  else numlean_par_for((size_t){Codegen.groupsName}, hk_body, (size_t)hk_ctx, hk_team); }\n" ++
-  "hk_o;\n})"
-
 /-- A byte of a text as it is written in a C string literal: printable ASCII as itself, except `"`, `\\` and `?`
 (which could begin a trigraph); every other byte as three octal digits. -/
 def cByte (b : UInt8) : String :=

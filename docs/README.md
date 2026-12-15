@@ -65,15 +65,15 @@ compiles them with the system C compiler (`cc`, with the headers of the C librar
 library of NumLean and into every program that imports NumLean, also in a package that requires NumLean; nothing is
 needed in that package's lakefile.
 
-Code generic in the scalar (`{R Rs : Type} [RealModelOps R Rs]`) that launches kernels (`Tensor.ofFnK`,
-`ElemKernel.run`, `Tensor.map` above the floor of the tuning) runs, at `Float32` and `Float64`, kernels compiled at
+Code that launches kernels (`Tensor.ofFnK`, `ElemKernel.run`; in code generic in the scalar, `{R Rs : Type} [RealModelOps R Rs]`,
+also `Tensor.map` above the floor of the tuning) runs, at `Float32` and `Float64`, kernels compiled at
 run time: at the first launch with a C compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`),
 kept in `$XDG_CACHE_HOME/numlean/jit` (else `~/.cache/numlean/jit`). `@[jit_precompile Float32, Float64]` on such a
 declaration compiles the kernels that it launches with the module instead (`(d := 2, 3)` lists values of a parameter on which they
 depend). It builds each kernel for AVX2 and for the default target of the package; on a CPU with AVX-512 the JIT alone would make a
 wider build, which a kernel compiled with the module does not get unless `(target "avx512f", "avx2,fma", "default")` asks for it.
-`NUMLEAN_JIT=off` compiles nothing at run time: generic code
-runs the reference semantics as it did without the JIT. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
+`NUMLEAN_JIT=off` compiles nothing at run time: a launch without code that was compiled with a module
+runs the reference semantics, and stops above 65536 work items; a generic map runs its loop. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
 
 The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads
 it for every module that imports NumLean, so that `#eval` runs the same compiled kernels as a program. The first

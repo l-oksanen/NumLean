@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.OfFn.Internal.Host
-public meta import NumLean.Kernel.OfFn.Internal.Host
+public import NumLean.Kernel.OfFn.Internal.Meta
+public meta import NumLean.Kernel.OfFn.Internal.Meta
 
 /-!
 # The `compile_ofFn` tactic
@@ -41,14 +41,13 @@ elements are scalars, or small tensors of a literal shape (`KernelElem`, a kerne
 
 The user's definitions in the body are inlined first (`prepare`), so that their `let`s are shared by the kernel.
 
-**Compiled code.** When the scalar is `Float32` or `Float64` and the term is part of a declaration `d`, the kernel
-is declared as the constant `d.ofFnK_<i>` and compiled to C by `@[kernel_extern]`
-(`Kernel/Host/Extern/Attr.lean`); the field `result` of the `OfFnKernel` is the launch of its compiled code, so
-`Tensor.ofFnK` runs the C. The kernel does not depend on the
-values the body captures (they are its parameters and buffers), so one compiled kernel serves every call.
+**The kernel of a site.** In a declaration `d` the kernel is declared as the constant `d.ofFnK_<i>`: one object for every launch,
+and a name for `kernel_precompile` and for tests. It does not depend on the values that the body captures, which are its
+parameters and buffers, so one kernel serves every call. No code is made for it here: it is launched as every kernel
+(`Tensor.ofFnK`), and compiled with the module by `@[jit_precompile …]` on `d` (`Kernel/Host/Jit/Precompile.lean`), or at its
+first launch.
 
-The translator is in `Kernel/OfFn/Internal/Meta.lean`, its step lemmas in `Kernel/OfFn/Internal/Rules.lean`, the
-launch of the compiled code and the tactic in `Kernel/OfFn/Internal/Host.lean`.
+The translator is in `Kernel/OfFn/Internal/Meta.lean`, its step lemmas in `Kernel/OfFn/Internal/Rules.lean`.
 -/
 
 public section
@@ -57,6 +56,30 @@ namespace NumLean.KernelLang
 
 open Lean Meta Elab Lean.Elab.Tactic
 
-@[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => Compile.evalOfFn
+/-- The closed kernel `k` as the constant `d.ofFnK_<i>` of the declaration `d` that is elaborated; `k` itself outside a
+declaration. -/
+meta def Compile.kernelConst (k : Lean.Expr) : TermElabM Lean.Expr := do
+  let some decl ← Term.getDeclName? | return k
+  -- a name that a module may use, also of a private declaration
+  let decl := privateToUserName decl
+  let env ← getEnv
+  let mut i := 1
+  while env.contains (decl ++ Name.mkSimple s!"ofFnK_{i}") do i := i + 1
+  let name := decl ++ Name.mkSimple s!"ofFnK_{i}"
+  let type ← inferType k
+  -- exported with its body, whatever the visibility of the declaration: `@[jit_precompile]` reads it, and a caller in another
+  -- module that inlines the declaration launches it
+  withExporting <| addAndCompile <|
+    .defnDecl (mkDefinitionValEx name [] type k (.regular 0) .safe [name])
+  enableRealizationsForConst name
+  return mkConst name
+
+/-- **`compile_ofFn`** on the main goal `OfFnKernel R f`: the translation (`Compile.compileOfFn`), its kernel a constant. -/
+@[tactic compileOfFn] meta def evalCompileOfFn : Tactic := fun _ => do
+  let goal ← getMainGoal
+  let r ← Compile.compileOfFn goal
+  let kernel ← Compile.kernelConst r.kernel
+  goal.assign (mkAppN (mkConst ``OfFnKernel.mk) (r.goal.toArray ++ #[kernel, r.params, r.ins, r.evalAtEq]))
+  replaceMainGoal []
 
 end NumLean.KernelLang

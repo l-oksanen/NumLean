@@ -109,7 +109,6 @@ NumLean/Kernel/Host/Jit/Launch.lean Prepared.resolveCell unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.setFacts unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.smallOf unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.team unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean bodyOf extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean ctxWord extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean describe unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean findEntry unsafe=1
@@ -132,8 +131,6 @@ NumLean/Kernel/Host/Jit/Launch.lean noCtx unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean prepare extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean push64 extern=1
 NumLean/Kernel/Host/Jit/Launch.lean uninit unsafe=1 unsafeCast=1
-NumLean/Kernel/Host/Jit/Launch.lean withBody implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean withBodyImpl unsafe=1
 NumLean/Kernel/Host/Jit/Register.lean addUnsafeFunction unsafe=1
 NumLean/Kernel/Host/Jit/Register.lean registerEntry unsafe=1
 NumLean/Kernel/Host/Jit/Register.lean registerText unsafe=1
@@ -154,8 +151,6 @@ NumLean/Kernel/Host/Jit/System.lean keyUnlock extern=1
 NumLean/Kernel/Host/Jit/System.lean loadChecked extern=1
 NumLean/Kernel/Host/Jit/System.lean resolve unsafe=1
 NumLean/Kernel/Host/Jit/System.lean resolveKeyed unsafe=1
-NumLean/Kernel/OfFn/Internal/Host.lean Compile.addImplementedBy unsafe=1
-NumLean/Kernel/OfFn/Internal/Host.lean Compile.unsafeCastTo unsafeCast=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoImpl unsafe=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoNameOf unsafe=1
 NumLean/Kernel/Run/Memo.lean Kernel.memoNamed implemented_by=1

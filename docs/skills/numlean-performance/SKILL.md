@@ -33,8 +33,8 @@ skill is the practical side: what to write, and how to check it.
   `Tensor.ofFn fun i => f x[i]`. `compile_map` turns `f` into a kernel tree, and `map_code` compiles it at
   `Float32`/`Float64` inside the declaration. The caller must import `NumLean.Interface.MapExpr` (or `NumLean`).
   `mapSum` and `mapMax` never build the mapped tensor.
-- **`Tensor.ofFnK` for larger element-wise kernels.** `ofFnK f = ofFn f`, compiled by `compile_ofFn`. A launch has a
-  fixed cost (break-even around 10 to 15 elements), so small `ofFn`s should stay plain loops.
+- **`Tensor.ofFnK` for larger element-wise kernels.** `ofFnK f = ofFn f`, translated by `compile_ofFn`. Its code is
+  made at the first launch, or with the module by `@[jit_precompile Float32, Float64]` on the declaration. A launch has a fixed cost (break-even around 10 to 15 elements), so small `ofFn`s should stay plain loops.
 - **Small fixed shapes: `SmallTensor`** (`R^[[n₁, …]]`). It is optimised for small sizes and ranks: no launch, and
   entries are unrolled.
 - **Update in place.** `map`, `zipWith` and the updates write into the storage of their first argument when it is

@@ -57,12 +57,12 @@ meaning as a function). Three ways were considered:
 
 Consequences, accepted:
 
-* **No sharing between call sites.** Two call sites that make equal kernels (`compile_map`, `compile_ofFn`) declare
-  two constants and compile twice.
+* **No sharing between call sites.** Two call sites that make equal kernels (`compile_map`) declare two constants and
+  compile twice.
 * **Code generic in the scalar gets no compiled code from the registry.** At a generic `R` instance search finds no
   `HasCode k R`, and Lean's specialiser does not search instances again at `Float32`/`Float64`. Compiled code is
-  found where the scalar is concrete at the call site; for `Tensor.ofFnK`, `ElemKernel.run` and the maps above
-  their floor, the JIT of way 2 closes the gap (or `@[jit_precompile]` compiles them with the module).
+  found where the scalar is concrete at the call site (the maps); for `Tensor.ofFnK` and `ElemKernel.run` at any scalar, and
+  the generic maps above their floor, the JIT of way 2 closes the gap (or `@[jit_precompile]` compiles them with the module).
 * A kernel compiled at a call site exists only in the C of that module: `#eval` of it in the same module fails with
   "could not find native implementation".
 * **`TensorKernelOps` stays** as the backend's dispatch: on the host the generic loops at a generic scalar (the
@@ -77,6 +77,8 @@ Consequences, accepted:
   hands its own loops to the translator.
 * `Tensor.ofFn` is unchanged; **`Tensor.ofFnK`** is the kernel version (`ofFnK f = ofFn f`), chosen explicitly by the
   caller. A launch has a fixed cost (break-even around 10–15 elements), so small `ofFn`s keep the plain loop.
+* `compile_ofFn` makes the kernel, its operands and the proof, and no code: the launch is that of every kernel (`ElemKernel.run`
+  through `KernelOps R`), so its code comes from `@[jit_precompile]` on the declaration or from the JIT.
 * Encodings: a scalar is itself; a natural `n` is `(n : Int)`; an index `t` is `((toFin t).val : Int)`; a decidable
   `p` is `decide p`. A pair index is kept as its components until a load needs its position. Small tensors of a
   literal shape are scalarized (one node per component), `let`s of them are one local `real[s]`, and sums keep

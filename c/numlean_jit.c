@@ -428,12 +428,12 @@ LEAN_EXPORT uint8_t numlean_jit_dir_private(b_lean_obj_arg path) {
 /* Cells: the code of a kernel, by precision                                                                    */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-#define JIT_CELL_SLOTS 10
+#define JIT_CELL_SLOTS 8
 
 typedef struct {
-  /* the entries (0, 1), their bodies (2, 3), the mark of a resolution that found no entry (4, 5), by precision; the facts
-     of the kernel that a launch reads (6 to 9, `Host.Jit.Prepared.setFacts`) */
-  _Atomic size_t body[JIT_CELL_SLOTS];
+  /* the entries (0, 1), the mark of a resolution that found no entry (2, 3), by precision; the facts of the kernel
+     that a launch reads (4 to 7, `Host.Jit.Prepared.setFacts`) */
+  _Atomic size_t slot[JIT_CELL_SLOTS];
 } jit_cell;
 
 static void cell_finalize(void* p) { free(p); }
@@ -452,10 +452,10 @@ LEAN_EXPORT lean_obj_res numlean_jit_cell_new(b_lean_obj_arg tag, b_lean_obj_arg
   return lean_alloc_external(g_cell_class, c);
 }
 
-/* `Host.Jit.Cell.set (c : @& Cell) (i body : USize) : BaseIO Unit` (unsafe in Lean). */
-LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t body) {
+/* `Host.Jit.Cell.set (c : @& Cell) (i code : USize) : BaseIO Unit` (unsafe in Lean). */
+LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t code) {
   jit_cell* p = (jit_cell*)lean_get_external_data(c);
-  if (i < JIT_CELL_SLOTS) atomic_store_explicit(&p->body[i], body, memory_order_release);
+  if (i < JIT_CELL_SLOTS) atomic_store_explicit(&p->slot[i], code, memory_order_release);
   return lean_box(0);
 }
 
@@ -463,7 +463,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_cell_set(b_lean_obj_arg c, size_t i, size_t
    of a launch: one load). */
 LEAN_EXPORT size_t numlean_jit_cell_peek(b_lean_obj_arg c, size_t i) {
   jit_cell* p = (jit_cell*)lean_get_external_data(c);
-  return i < JIT_CELL_SLOTS ? atomic_load_explicit(&p->body[i], memory_order_acquire) : 0;
+  return i < JIT_CELL_SLOTS ? atomic_load_explicit(&p->slot[i], memory_order_acquire) : 0;
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
@@ -505,12 +505,6 @@ LEAN_EXPORT lean_obj_res numlean_jit_new_bytes(size_t n) { return lean_alloc_sar
 /* `Host.Jit.ctxWord (ctx : @& ByteArray) (i : USize) : USize`: a word of the head of a context. */
 LEAN_EXPORT size_t numlean_jit_ctx_word(b_lean_obj_arg ctx, size_t i) {
   return ((const uint64_t*)lean_sarray_cptr(ctx))[i];
-}
-
-/* `Host.Jit.bodyOf (entry : USize) : USize`: the body of an entry (phase 2). */
-LEAN_EXPORT size_t numlean_jit_body_of(size_t entry) {
-  uint64_t a[1] = {0};
-  return ((jit_entry_fn)entry)((size_t)a, 2, 0);
 }
 
 /* Drop the reference that the buffer `i` of the tuple `ins` holds to its storage `o`, when nobody else sees the
@@ -637,7 +631,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_keep(b_lean_obj_arg k, lean_obj_arg c, b_le
   return c;
 }
 
-/* The flags of a kernel in the slot 7 of its cell (`Host.Jit.flagPre`, `flagSmall`, `flagSet`). */
+/* The flags of a kernel in the slot 5 of its cell (`Host.Jit.flagPre`, `flagSmall`, `flagSet`). */
 enum { FLAG_PRE = 1, FLAG_SMALL = 2, FLAG_SET = 4 };
 #define ONE_WORDS 64 /* the words of the largest context that is kept on the stack */
 
@@ -665,9 +659,9 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, u
   kept_kernel* kept = kept_find(k);
   if (!kept || slot > 1 || !lean_is_scalar(m)) return lean_box(0);
   jit_cell* p = kept->cell;
-  size_t fl = atomic_load_explicit(&p->body[7], memory_order_acquire);
-  size_t entry = atomic_load_explicit(&p->body[slot], memory_order_acquire);
-  size_t words = atomic_load_explicit(&p->body[6], memory_order_relaxed);
+  size_t fl = atomic_load_explicit(&p->slot[5], memory_order_acquire);
+  size_t entry = atomic_load_explicit(&p->slot[slot], memory_order_acquire);
+  size_t words = atomic_load_explicit(&p->slot[4], memory_order_relaxed);
   size_t n = lean_unbox(m);
   if (!(fl & FLAG_SET) || (fl & FLAG_SMALL) || ((fl & FLAG_PRE) && !proved) || entry == 0 || words > ONE_WORDS || n >> 60)
     return lean_box(0);
@@ -678,7 +672,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, u
   uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
   c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
   size_t ng = c[CTX_GROUPS];
-  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->body[8 + slot], memory_order_relaxed)) {
+  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) {
     lean_dec(o);
     return lean_box(0);
   }

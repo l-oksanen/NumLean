@@ -23,7 +23,7 @@ In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the tu
 `semanticsSmall`, where the interpreter stops a launch) and on `50000` (between them, where the interpreter would
 run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (the instances' `tensorMap`/`tensorZip`,
 `Host.Jit.mapB`/`zipB`), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
-scalar (its precompiled member). Each runs (no stop), its bits are those of the loop of its function, and it is not
+scalar with `@[jit_precompile Float64]` (compiled with its module). Each runs (no stop), its bits are those of the loop of its function, and it is not
 the interpreter: after one call that is not timed (the first call resolves the kernel once: with a failing compiler
 that is a process started and failed: must-fix 2 of `review-jit-platform.md`), the least of three timings is below
 half the time the interpreter takes for as many entries (the interpreter is two orders slower than the loop),
@@ -61,8 +61,8 @@ entry, which is quadratic at the sizes here). -/
   let x : Float^[n] := vecF seed
   Tensor.ofFn fun i => x[i].toFloat32
 
-/-- A `Tensor.ofFnK` at `Float64`: the precompiled member of its call site. -/
-@[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
+/-- A `Tensor.ofFnK` at `Float64`, its kernel compiled with this module. -/
+@[noinline, jit_precompile Float64] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
 
 set_option linter.numlean.jitSites false in
 /-- `x * x - 3 / 8`, a generic `Tensor.ofFnK` without the attribute, whose kernel no module of the program compiles (one with

@@ -28,7 +28,6 @@ variable {X : Type} {Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayTyp
 
 /-- **`Tensor.ofFnK f` is `Tensor.ofFn f`.** -/
 theorem Lemmas.ofFnK_eq [KernelOps R] (f : J → X) (c : OfFnKernel R f) : ofFnK f c = ofFn f := by
-  rw [show ofFnK f c = ke.run c.kernel c.params c.ins J from c.result_eq]
   ext j
   rw [Lemmas.getElem_ofFn, ← c.evalAt_eq j]
   exact ke.getElem_run c.kernel c.params c.ins J j

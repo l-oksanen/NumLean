@@ -35,9 +35,6 @@ an optional host scalar. Logically both are the interpreter (`dfltLaunch`, `dflt
 functions here that run compiled code, and they ask for every proof that the code relies on: the independence of the
 stores (a team runs the groups in any order), the updates in place, the coverage of outputs without contents, and the
 preconditions of the primitives. What is trusted is said at `launchWith`.
-
-**The typed launches** of `@[kernel_extern (jit := …)]` (`Host/Extern/Attr.lean`) bind the operands of a call site
-themselves (`Host.Jit.trampText`) and take only the body from the cell; `withBody` runs them when there is one.
 -/
 
 @[expose] public section
@@ -52,8 +49,8 @@ open NumLean.Tensor
 opaque CellPointed : NonemptyType
 
 /-- **A cell**: the code of a kernel by precision, `0` until resolved (an external object of `c/numlean_jit.c`):
-slots `0`, `1` the entries of `f32`, `f64`; `2`, `3` their bodies; `4`, `5` the mark `noBody` of a precision whose
-resolution found no code; `6` to `9` what a launch reads of the facts of the kernel (`Prepared.flags`). A prepared
+slots `0`, `1` the entries of `f32`, `f64`; `2`, `3` the mark `noCode` of a precision whose resolution found no
+code; `4` to `7` what a launch reads of the facts of the kernel (`Prepared.flags`). A prepared
 kernel holds the cell `Cell.new name k` of its kernel (`Prepared.cell_eq`). -/
 def Cell : Type := CellPointed.type
 
@@ -141,14 +138,11 @@ def precOf : HostPrec → Prec
   | .f32 => .f32
   | .f64 => .f64
 
-/-- The word kept in the slot of the mark of a precision of a cell (`precSlot p + 4`) whose resolution found no code:
+/-- The word kept in the slot of the mark of a precision of a cell (`precSlot p + 2`) whose resolution found no code:
 the cell is not resolved again (a failing compiler is not run at every launch). A slot of its own, apart from the code:
 a resolution that fails beside one that succeeds (two threads) leaves the code, and the mark is read only where the
 entry is `0`. -/
-def noBody : USize := 1
-
-/-- The address of the body of an entry (phase `2` of `Host.Jit.entryPiece`). `unsafe`: it calls the address. -/
-@[extern "numlean_jit_body_of"] unsafe opaque bodyOf (entry : USize) : USize
+def noCode : USize := 1
 
 /-- The name of the kernel `k` in the program: `name`, or the one of `Kernel.memo`; `""` when nothing names it. `unsafe` as
 `Kernel.memoNameOf`. -/
@@ -181,44 +175,25 @@ unsafe def findEntry (k : Kernel) (name : String) (p : Prec) (ts : List String) 
   | .error _ => return 0
 
 /-- **Resolve the code of the precision `p` of a prepared kernel** and keep it in its cell: the entry (`findEntry` of
-the kernel) and its body. That there is none is kept too (`noBody` in the slot of the mark), and reported once under
+the kernel). That there is none is kept too (`noCode` in the slot of the mark), and reported once under
 `NUMLEAN_JIT=warn`. `unsafe`: it sets the slots of the cell (`Cell.set`). -/
 @[noinline] unsafe def Prepared.resolveCell {k : Kernel} (c : Prepared k) (p : Prec) : BaseIO USize := do
   let given := givenName c.kern c.name
   let name := if given.isEmpty then "(a kernel without a name)" else given
   let e ← findEntry c.kern name p (← cpuTargets)
   if e != 0 then
-    -- the entry last: who sees it sees the body
-    c.cell.set (precSlot p + 2) (bodyOf e)
     c.cell.set (precSlot p) e
   else
-    c.cell.set (precSlot p + 4) noBody
+    c.cell.set (precSlot p + 2) noCode
     note s!"NumLean JIT: no compiled code for `{name}` at {precName p}: its launches run without the JIT"
   return e
 
 /-- **The entry of the precision `p` of a prepared kernel**: one load once resolved (`Prepared.resolveCell` at the
-first call). `0` when there is none: two loads once the resolution found none (`noBody`). -/
+first call). `0` when there is none: two loads once the resolution found none (`noCode`). -/
 @[inline] unsafe def Prepared.entry {k : Kernel} (c : Prepared k) (p : Prec) : USize :=
   let e := c.cell.peek (precSlot p)
   if e != 0 then e else
-  if c.cell.peek (precSlot p + 4) == noBody then 0 else unsafeBaseIO (c.resolveCell p)
-
-/-- The run-time body of `Host.Jit.withBody`: `fast ()` when the cell of `c` has a body at `p` (resolved here at the
-first call), `slow ()` otherwise. -/
-@[inline] unsafe def withBodyImpl {α : Type u} {k : Kernel} (c : Prepared k) (p : Prec) (fast slow : Unit → α)
-    (_h : fast () = slow ()) : α :=
-  if c.entry p != 0 then fast () else slow ()
-
-/-- **A launch that needs the body of a call site**: logically `fast ()`, which is `slow ()` (`_h`); at run time
-`fast ()` when the cell of `c` has a body at the precision `p` (resolved at the first call: the JIT compiles or
-loads it), `slow ()` otherwise (`NUMLEAN_JIT=off`, no compiler, a failed compilation). The typed launches of
-`@[kernel_extern (jit := …)]` are `withBody` of the launch on the operands (whose C runs the body of the cell,
-`Host.Jit.trampText`) and of the launch that runs the semantics. Sound because the two values are equal: the
-implementation returns one of them. -/
-@[implemented_by withBodyImpl]
-def withBody {α : Type u} {k : Kernel} (_c : Prepared k) (_p : Prec) (fast slow : Unit → α)
-    (_h : fast () = slow ()) : α :=
-  fast ()
+  if c.cell.peek (precSlot p + 2) == noCode then 0 else unsafeBaseIO (c.resolveCell p)
 
 /-- The work of `kernelServedImpl`: whether the prepared kernel of the object `k` has a body at the precision `p`.
 Not inlined, and without instance arguments (not specialized). -/
@@ -235,7 +210,7 @@ compiler does not specialize it into a caller: a caller keeps no closure of the 
 
 /-- **Whether the JIT has compiled code for the kernel object `k` at the host scalar `hs`**: no logical value (an
 `opaque` `Bool`); its compiled code is `kernelServedImpl`. For a caller that has two launches of equal values and
-takes the one of the JIT only when the JIT can serve it (`Host.Jit.mapBImpl`: else the loop of `f`), as `withBody`,
+takes the one of the JIT only when the JIT can serve it (`Host.Jit.mapBImpl`: else the loop of `f`),
 but without a closure on the caller's path. **Trusted:** nothing about the values of a program, which a caller
 makes independent of the answer (both of its branches are proved equal); only that `kernelServedImpl` is a total
 function of its arguments into `Bool`. The answer may change between calls (a memo entry of the runtime that is
@@ -244,9 +219,6 @@ no value, since both branches of a caller are proved equal. -/
 @[implemented_by kernelServedImpl]
 opaque kernelServed {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
   (k : Kernel) : Bool
-
-/-- The cell of a prepared kernel, as the typed launch passes it to its C (`Host.Jit.trampText`, borrowed). -/
-@[inline] def Prepared.cellOf {k : Kernel} (c : Prepared k) : Cell := c.cell
 
 /-! ### The team -/
 
@@ -288,20 +260,20 @@ def flagSmall : USize := 2
 /-- The flags of a kernel: they are set. -/
 def flagSet : USize := 4
 
-/-- Put the facts of the kernel of `c` into its cell: the words of a context (slot `6`), `teamFloor` by precision (`8`, `9`)
+/-- Put the facts of the kernel of `c` into its cell: the words of a context (slot `4`), `teamFloor` by precision (`6`, `7`)
 and the flags (`7`, the last, so that who sees them sees the others). `unsafe` as `Cell.set`. -/
 @[noinline] unsafe def Prepared.setFacts {k : Kernel} (c : Prepared k) : BaseIO USize := do
   let f := c.facts.get
-  c.cell.set 6 f.words
-  c.cell.set 8 (teamFloor .f32 f.ops)
-  c.cell.set 9 (teamFloor .f64 f.ops)
+  c.cell.set 4 f.words
+  c.cell.set 6 (teamFloor .f32 f.ops)
+  c.cell.set 7 (teamFloor .f64 f.ops)
   let fl := flagSet ||| (if f.pre then flagPre else 0) ||| (if f.small.isEmpty then 0 else flagSmall)
-  c.cell.set 7 fl
+  c.cell.set 5 fl
   return fl
 
 /-- **The flags of a prepared kernel**, from its cell; computed at the first call, with the other facts. -/
 @[inline] unsafe def Prepared.flags {k : Kernel} (c : Prepared k) : USize :=
-  let fl := c.cell.peek 7
+  let fl := c.cell.peek 5
   if fl != 0 then fl else unsafeBaseIO c.setFacts
 
 /-- `launchTeam` of a prepared kernel, for a launch of `teamFloor` groups or more. -/
@@ -310,7 +282,7 @@ and the flags (`7`, the last, so that who sees them sees the others). `unsafe` a
 
 /-- `launchTeam` of a prepared kernel: the calling thread alone, without any object, below `teamFloor` groups. -/
 @[inline] unsafe def Prepared.team {k : Kernel} (c : Prepared k) (p : HostPrec) (groups : USize) : USize :=
-  if groups < c.cell.peek (precSlot (precOf p) + 8) then 1 else c.teamAbove p groups
+  if groups < c.cell.peek (precSlot (precOf p) + 6) then 1 else c.teamAbove p groups
 
 /-! ### The calls of an entry (`c/numlean_jit.c`) -/
 
@@ -420,7 +392,7 @@ stops the program above `semanticsSmall` work items (`runSemanticsLarge`), namin
     (proved : Bool) (params : @& α) (ins : @& β) (gdims : @& List Nat) (outs : @& γ) (small : @& ByteArray) : ByteArray :=
   if c.flags &&& flagPre != 0 && !proved then noCtx else
   let e := c.entry p
-  if e == 0 then noCtx else prepare e (c.cell.peek 6) params ins gdims outs small
+  if e == 0 then noCtx else prepare e (c.cell.peek 4) params ins gdims outs small
 
 /-- The words of the small arrays among the parameters of a launch. Not specialized: `hostBits` reads a value of `R` as an
 object. -/
@@ -594,42 +566,5 @@ def launchNewWith (_o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) (proved : Bool)
     (_hp : proved = true → k.CallsPre params (Ins.views k.sig.bufs ins) gdims) : Outs R ms :=
   dfltLaunchNew k params ins gdims ms covered h hc
-
-/-! ### The typed call sites without compiled code -/
-
-/-- **The launch of a typed call site into the JIT that does not run compiled code**: the interpreter as a backend
-(`runSemanticsLarge`): silent up to `semanticsSmall` work items, as the default `KernelOps` is (a generic
-`Tensor.ofFnK` at a host float without the JIT runs as it does on `main`), the stop of `runSemantics` above, with
-the reason of a JIT site (the JIT has no code: `NUMLEAN_JIT=off`, no C compiler, a failed compilation; or the test
-of the launch refused it). Not the stop of `Compiled.slowAt`, whose reason is the plan of the precompiled members,
-of which a JIT site has none. A function of its own, not inlined (no closure on the path of the launch). -/
-@[noinline, nospecialize] def slowLarge (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
-  runSemanticsLarge (axesSize gdims * c.k.groupSize) (fun _ => s!"the kernel `{c.name}` (output {o}, host JIT)")
-    (fun _ => s!"the JIT has no compiled code for it (NUMLEAN_JIT=off, no C compiler, or a failed compilation), " ++
-      s!"or the test of the launch refused the compiled code (integers not bounded below 2^63, or a primitive with a " ++
-      s!"precondition), and the launch has {axesSize gdims * c.k.groupSize} work items, more than {semanticsSmall} " ++
-      "(`semanticsSmall`), which the interpreter runs silently")
-    fun _ => c.k.evalTensorAt params ins gdims o init
-
-/-- `slowLarge` is the launch of `Compiled.slowAt` (both are the reference): the hypothesis of
-`Compiled.runOnOperands` for the typed call sites into the JIT. -/
-theorem Lemmas.slowLarge_eq (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o : Nat) {m : Nat} (init : Tensor R (Fin m)) :
-    slowLarge c params ins gdims o init = c.slowAt params ins gdims o init := by
-  unfold slowLarge Compiled.slowAt
-  simp only [runSemanticsLarge, Host.semantics, runSemantics, ite_self]
-
-/-- **The launch on the operands is its launch that runs the semantics** (both are the reference): the hypothesis of
-`Host.Jit.withBody` in the typed launches of `@[kernel_extern (jit := …)]`. -/
-theorem Lemmas.runOnOperands_eq_slow (c : Compiled R) (params : Env R c.k.sig.params) (ins : Ins R c.k.sig.bufs)
-    (gdims : List Nat) (o inp : Nat) {m : Nat} (init : Tensor R (Fin m)) (t : Verdict)
-    (ht : t = c.test params ins gdims o m) (run : Verdict → Rs → Rs)
-    (hrun : ∀ v, run v = fun out => c.callOf v out m o inp v.flag params ins gdims 1)
-    (slow : Unit → Tensor R (Fin m)) (hslow : slow () = c.slowAt params ins gdims o init) :
-    c.runOnOperands params ins gdims o inp init t ht run hrun slow hslow = slow () := by
-  rw [Compiled.Lemmas.runOnOperands_eq, hslow]
-  unfold Compiled.slowAt
-  simp only [Host.semantics, runSemantics]
 
 end NumLean.KernelLang.Host.Jit

@@ -66,7 +66,7 @@ Where generic code meets it:
 
 | launch | at a generic scalar | at `Float32`/`Float64` |
 |---|---|---|
-| `Tensor.ofFnK` | the typed site of `compile_ofFn` (`@[kernel_extern (jit := …)]`, a `Prepared` of its kernel) under `implemented_by` | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
+| `Tensor.ofFnK` | `KernelOps R`, as `ElemKernel.run` (its kernel is the constant `decl.ofFnK_<i>`) | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
 | `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `HasHostScalar.hostScalar` is `some` |
 | `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
 | `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
@@ -88,25 +88,24 @@ The linter `linter.numlean.jitSites` (`Kernel/Run/JitUnfold.lean`) warns at a de
 | `Tensor.map`, `Tensor.zipWith` through the instance of `Float32`/`Float64` (code generic in the scalar; NumLean's generic functions such as `Tensor.softmax`) | the loop of `f` at every size (`Host.Jit.mapB`/`zipB`: below the floor the loop; from it on the JIT launch when `kernelServed` says the JIT has its body, the loop otherwise) | the loop |
 | `Tensor.map`, `Tensor.zipWith` at a concrete float (`map_code`) | its compiled member, as on `main` (the JIT is not involved) | the same |
 | `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
-| `Tensor.ofFnK` at a concrete float | its precompiled member (the JIT is not involved) | the same |
 | a launch of a declaration with `@[jit_precompile …]`, at a listed scalar and a listed value | its precompiled body | (no generic sites) |
-| `Tensor.ofFnK` in generic code, not annotated (or the other precision) | the interpreter, silently up to `semanticsSmall` (65536) work items, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` (the typed site's launch without a body, `Host.Jit.slowLarge`, as the default `KernelOps`) | the same (the default `KernelOps`) |
+| `Tensor.ofFnK`, generic or at a concrete float, not annotated (or the other precision) | the interpreter, silently up to `semanticsSmall` (65536) work items, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` (as the default `KernelOps`) | generic: the same; at a concrete float: its precompiled member |
 | `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
 | the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
 
 "Unavailable": `NUMLEAN_JIT=off`, no C compiler (`NUMLEAN_CC` missing, no `clang` in the toolchain, no `cc`), a
 compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
-`noBody`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
+`noCode`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
 kernel without code (the default mode prints nothing). Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
-`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, a concrete `ofFnK`: bits of the loop, after a call
+`10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, an annotated concrete `ofFnK`: bits of the loop, after a call
 not timed the least of three timings below half the interpreter's, measured in the same process, nothing
 compiled; an unannotated generic `ofFnK` at both floats on `1000` entries: the bits of the loop, and on `70000`
 entries a stop that names `semanticsSmall`, as on `main`).
 
 **A deployed program on a machine without a compiler** runs as on `main`: the loops and the precompiled kernels.
 What it does not get is what the JIT adds (the compiled kernel of a generic map above the floor). The one place
-where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated generic
-`Tensor.ofFnK`, `ElemKernel.run`), silent up to 65536 work items, which stops above. Such a program puts
+where it meets the interpreter is the one `main` had too: a launch through `KernelOps` (an unannotated
+`Tensor.ofFnK`, on `main` a generic one only; `ElemKernel.run`), silent up to 65536 work items, which stops above. Such a program puts
 `@[jit_precompile Float32, Float64]` on the declarations that launch.
 
 ## The certificate, and the logical definitions
@@ -120,13 +119,13 @@ no constructor, indexed by the scalar, its storage, the precision **and the inst
 instances. A certificate from `Classical.choice` is noncomputable, so no running instance holds one, and a model whose
 instances are not definitionally NumLean's (an `ROps Float` whose `mul` adds: the probe of
 `review-jit-platform.md`) cannot hold NumLean's: every reader (`HasHostScalar.hostScalar`, `kernelOpsAt`,
-`launchWith`, `mapB`/`zipB`, `kernelServed`, `HostScalar.select`) takes the instances of its context
+`launchWith`, `mapB`/`zipB`, `kernelServed`) takes the instances of its context
 (`Tests/Kernel/Host/JitAttacks.lean`). The precompiled code is bound the same way: `Host.Cert` is indexed by
 `ROps`, and `@[kernel_extern]` issues one only where the instances at the scalar are NumLean's
-(`Host.Attr.hostInstancesOK`; `compile_ofFn`, `map_code` fall back otherwise).
+(`Host.Attr.hostInstancesOK`; `map_code` falls back otherwise).
 
 **One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `mapB` is the
-loop (`@[csimp]` to `mapBImpl`), the call site of `ofFnK` is `ofFn` of its function (`implemented_by`). The choice of
+loop (`@[csimp]` to `mapBImpl`), `ofFnK` is a launch of `KernelOps`. The choice of
 machine code is in `implemented_by`/`@[csimp]` only; no logical definition mentions the certificate
 (`Tests/Kernel/Host/JitGeneric.lean`, a `#guard` over the constants that the values reach).
 
@@ -234,8 +233,8 @@ added when it was built (the uniform launch among them has been replaced by the 
 `lane/jit-proto`: `c/numlean_jit.c`, the externs of `Jit/System.lean` (`add`, `ccGet`, `ccSet`, `count`, `countAdd`,
 `cpuSupports`, `find`, `testOf`) and of `Jit/Launch.lean` (`Cell.new`, `Cell.peek`, `Cell.set`, `callBody`, `push64`,
 `runTestAt`; after the review `add`, `Cell.set`, `resolve`, `memoForImpl` are `unsafe`, and the site memo and
-the literal keys of the typed sites are gone: a site holds `Prepared.ofKernel` of its kernel), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
-`castTo` (now `Compile.addImplementedBy`, `Compile.unsafeCastTo`, `OfFn/Internal/Host.lean`). Not in the prototype, each for a shortcut the brief removes or a fix:
+the literal keys of the typed sites are gone: a site held `Prepared.ofKernel` of its kernel), `Prepared.launch`/`launchImpl`/`launchCore`/`slowCore`, `inputs`, `addImplementedBy` and
+`castTo` (these went with the typed sites of `ofFnK`, and `withBody` with them). Not in the prototype, each for a shortcut the brief removes or a fix:
 `hostCert32`, `hostCert64` (the certificate, named by the brief), `withBody`, `kernelServed` (round 2 of the merge: whether
 the JIT serves a map, without a closure on the caller's path), `Prepared.launchOr` (the typed sites
 without a second elaborator), `Prepared.body`, `hostBits`, `ofKernelMemo` (the memo of a kernel object), `dirPrivate` (the cache directory is

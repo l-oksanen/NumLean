@@ -260,8 +260,8 @@ else may be fused (`docs/README.md`: downstream packages set the same flags).
 whose laws say that a launch is the reference semantics. NumLeanOpenCL does so on OpenCL devices with the OpenCL
 printer `Kernel.toOpenCL`, and takes NumLean's structures over it: `tensorRingOpsByLanes` (`Kernel/Ring/`) and
 `Cx.tensorRingOpsLanes` (`Kernel/Complex/`), with their rounding theorems. Element-wise kernels written as lambdas
-are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar and compiled to C at
-the float scalars.
+are `Tensor.ofFnK` (`compile_ofFn`, `Kernel/OfFn/`), launched through `KernelOps` at any scalar; at
+the float scalars the code is the JIT's, or compiled with the module by `@[jit_precompile]`.
 
 **Trusted code.** The overview of the trusted run-time code and of the tests that pin it is `docs/TRUSTED.md`;
 the assumption of a trusted declaration is in its docstring. `python3 -I scripts/check_trusted.py` checks the

@@ -131,12 +131,6 @@ attribute [local instance 100000] weirdROps
 #guard_msgs in
 #refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.kernelServed (R := Float) (Rs := Buffer Float) hostScalar64)
 
--- The choice of the generic call sites of `@[jit_precompile]`.
-/-- info: refused -/
-#guard_msgs in
-#refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (HostScalar.select (R := Float) (Rs := Buffer Float) (some hostScalar64)
-  (fun _ => (0 : Nat)) (fun _ => 1) (fun _ => 2))
-
 /-- The registry has no compiled code for these instances: the instance of the family of the library at `Float` is
 the default one (no member), so a launch through the registry runs the semantics. -/
 example : (inferInstance : KernelLang.Host.HasFamilyCode KernelLang.Host.maxVar64 Float) =
@@ -204,12 +198,6 @@ error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelL
 #guard_msgs in
 def readName (k : KernelLang.Kernel) : String := k.memoNameOf
 
-/--
-error: (kernel) invalid declaration, it uses unsafe declaration 'NumLean.KernelLang.Host.Jit.bodyOf'
--/
-#guard_msgs in
-def callAny : USize := KernelLang.Host.Jit.bodyOf 4096
-
 /-! ### The registration (`Host/Jit/Register.lean`)
 
 The attack of review 2: an address under the text of a kernel that is not its code would run in every launch of the
@@ -267,8 +255,7 @@ A model whose `mul` adds (`weirdModel`, without the certificate, the only one sa
 the host that read the certificate and gets the value of the logic, `3 + 3`: the launch through the host's
 `KernelOps` (a generic `Tensor.ofFnK` without the attribute), a generic call site of `@[jit_precompile]`, and a
 generic `Tensor.map` (above the floor of the maps). The same functions at NumLean's instances give `3 * 3`, by the
-compiled code. A concrete `Tensor.ofFnK` in a context whose `ROps Float` is that one is refused (`sqConcreteW`); a
-concrete `Tensor.map` there has no `TensorKernelOps` to run with but the model's. -/
+compiled code. A concrete `Tensor.ofFnK` in a context whose `ROps Float` is that one is refused (`sqConcreteW`); a concrete `Tensor.map` there has no `TensorKernelOps` to run with but the model's. -/
 
 section Generic
 
@@ -300,14 +287,10 @@ attribute [local instance 100000] weirdROps
   SmallRep := fun s => SmallTensor Float s
   toSmallTensorOps := inferInstance
 
--- A concrete `Tensor.ofFnK` with the `ROps Float` whose `mul` adds: refused (before the review it compiled the C of
--- `x * x` here).
-/--
-error: could not synthesize default value for parameter 'c' using tactics
----
-error: compile_ofFn: the instances `ROps`, `ArrayType`, `HasDefaultFlatRepr` of this `Tensor.ofFnK` at `Float` are not NumLean's: the compiled code computes IEEE arithmetic on the bytes of the buffers, so it is not certified for them (`Host.Attr.hostInstancesOK`). Use `Tensor.ofFn`.
--/
-#guard_msgs in
+-- A concrete `Tensor.ofFnK` with the `ROps Float` whose `mul` adds: `x[i] * x[i]` is the product of `Float`, the kernel computes
+-- with `mul`, so the proof that they are equal is refused.
+/-- error: (kernel) application type mismatch -/
+#guard_msgs (substring := true) in
 def sqConcreteW {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i]
 
 end WeirdRun

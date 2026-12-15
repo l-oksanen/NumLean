@@ -56,7 +56,7 @@ of what is trusted shows as a change of that file.
   `c/numlean_jit.c` (the table, the locks of a key and of a file, `dlopen`, the comparison of the text a library
   holds at its load, the context of a launch and the run of its body by a team, the memo of objects) and the C that
   NumLean prints for the entry of a kernel (`Host.Jit.entryPiece`): it reads Lean's objects by their layout
-  (`Tests/Kernel/Host/JitLayout.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
+  (`Tests/Kernel/Host/JitLayout.lean`; the tuple of one output on the stack: `JitOne.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
   `Host.Jit.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
   module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text, and its elementary functions are
   those of the C library that the program is linked with (the bits for constants: `JitRegister.lean`, `caseElementary`). A prepared kernel holds the cell of its own kernel
@@ -64,12 +64,11 @@ of what is trusted shows as a change of that file.
   precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `launchOne` (one
-  fresh output, the context on the stack; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process), `withBody`,
+  fresh output, the context on the stack; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process),
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`
-  (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`) and
-  `Compile.addImplementedBy` (`NumLean/Kernel/OfFn/Internal/Host.lean`); the design: `docs/design/host-jit.md`. Logically
+  (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`); the design: `docs/design/host-jit.md`. Logically
   every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
   and no logical definition mentions the certificate.
 * **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A library in

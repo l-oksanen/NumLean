@@ -1202,7 +1202,7 @@ def rewriteBody (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   return some (r.expr, ← r.getProof)
 
 /-- **The arguments of a goal `OfFnKernel R f`**, by name, in the order of the binders of `OfFnKernel`:
-`@OfFnKernel R Rs _ Rt _ _ _ _ X Ks K nX _ _ _ ke J nJ _ q sh _ f`. -/
+`@OfFnKernel R Rs _ Rt _ _ _ X Ks K nX _ _ _ ke J nJ _ q sh _ f`. -/
 structure GoalArgs where
   R : Lean.Expr
   Rs : Lean.Expr
@@ -1211,7 +1211,6 @@ structure GoalArgs where
   instST : Lean.Expr
   instFlat : Lean.Expr
   instArr : Lean.Expr
-  instKernelOps : Lean.Expr
   X : Lean.Expr
   Ks : Lean.Expr
   K : Lean.Expr
@@ -1231,12 +1230,12 @@ structure GoalArgs where
 /-- The arguments of a goal `OfFnKernel R f` (after `whnfR`); `none` for another goal. The one place that reads
 them by position. -/
 def GoalArgs.ofGoal? (ty : Lean.Expr) : Option GoalArgs :=
-  if ty.isAppOfArity ``OfFnKernel 23 then
+  if ty.isAppOfArity ``OfFnKernel 22 then
     let a := ty.getAppArgs
     some { R := a[0]!, Rs := a[1]!, instROps := a[2]!, Rt := a[3]!, instST := a[4]!, instFlat := a[5]!,
-           instArr := a[6]!, instKernelOps := a[7]!, X := a[8]!, Ks := a[9]!, K := a[10]!, nX := a[11]!,
-           instFlatX := a[12]!, instArrX := a[13]!, instReprX := a[14]!, ke := a[15]!, J := a[16]!, nJ := a[17]!,
-           instIdx := a[18]!, q := a[19]!, sh := a[20]!, instTIT := a[21]!, f := a[22]! }
+           instArr := a[6]!, X := a[7]!, Ks := a[8]!, K := a[9]!, nX := a[10]!, instFlatX := a[11]!,
+           instArrX := a[12]!, instReprX := a[13]!, ke := a[14]!, J := a[15]!, nJ := a[16]!, instIdx := a[17]!,
+           q := a[18]!, sh := a[19]!, instTIT := a[20]!, f := a[21]! }
   else none
 
 /-- The scalar and its storage: `R Rs [ROps R] Rt [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -1254,15 +1253,12 @@ def GoalArgs.indexArgs (g : GoalArgs) : Array Lean.Expr := #[g.J, g.nJ, g.instId
 
 /-- All the arguments, in the order of `OfFnKernel` (and of the first binders of `OfFnKernel.mk`). -/
 def GoalArgs.toArray (g : GoalArgs) : Array Lean.Expr :=
-  g.scalarArgs ++ #[g.instKernelOps] ++ g.elemArgs ++ g.indexArgs ++ #[g.f]
+  g.scalarArgs ++ g.elemArgs ++ g.indexArgs ++ #[g.f]
 
 /-- The translation of a goal `OfFnKernel R f`: the arguments of the goal, the kernel, its parameters and its
 inputs, and the proof of the field `evalAt_eq`. -/
 structure Result where
   goal : GoalArgs
-  /-- The captured values of the parameters and the captured tensors, in order. -/
-  paramVals : Array Lean.Expr
-  bufVals : Array Lean.Expr
   kernel : Lean.Expr
   params : Lean.Expr
   ins : Lean.Expr
@@ -1319,8 +1315,7 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
       | none => pure pf
     let pf := hint pf (← mkEq evalAt (mkApp f j))
     let pfAll ← mkLambdaFVars #[j] pf
-    return { goal := g, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins,
-             evalAtEq := pfAll }
+    return { goal := g, kernel, params, ins, evalAtEq := pfAll }
 
 end
 

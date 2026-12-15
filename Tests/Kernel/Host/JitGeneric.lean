@@ -14,7 +14,7 @@ public meta import Tests.Kernel.Host.JitCore
 
 Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and no other binder:
 
-* `sqG`: a `Tensor.ofFnK` without annotation (its typed launches go to the JIT at both host scalars);
+* `sqG`: a `Tensor.ofFnK` without annotation (its launches go to the JIT at both host scalars);
 * `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, where it serves `sqG` too: one text; the JIT at
   `Float32`);
 * `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the instance of `TensorKernelOps` of the scalar: the kernel of
@@ -36,7 +36,7 @@ definitions of this module and of the call sites, include no `HostScalar` and no
 (`#guard` below).
 
 `run` (the group `KernelLang.Host.JitGeneric`) runs them at `Float64` and `Float32` in a child process with a fresh
-cache (`Tests/Kernel/Host/JitCore.lean`), bit for bit against the launches at the concrete scalars.
+cache (`Tests/Kernel/Host/JitCore.lean`), bit for bit against Lean's loops.
 -/
 
 @[expose] public section
@@ -217,7 +217,7 @@ def caseGeneric : IO Unit := do
   same "map generic 32" (bits32 (mapG x32)) (bits32 sq32)
   same "zip generic 64" (bits64 (zipG x y)) (bits64 (Tensor.ofFn fun i => x[i] * y[i] + x[i] : Float^[n]))
   same "zip generic 32" (bits32 (zipG x32 y32)) (bits32 (Tensor.ofFn fun i => x32[i] * y32[i] + x32[i] : Float32^[n]))
-  same "run generic 64" (bits64 (runG x)) (bits64 (JitCore.sq64 x))
+  same "run generic 64" (bits64 (runG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + x[i] / 3.0 : Float^[n]))
   let (c, l) ← since base
   IO.println s!"jit generic: compiled {c}, loaded {l}"
   -- sqG at Float32 (sqA has the text of sqG: at Float64 the kernel compiled with this module, at Float32 the body of the

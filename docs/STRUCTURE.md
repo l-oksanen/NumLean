@@ -267,7 +267,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Notation/Internal/`: tier 3, 2 files
   - `Kernel/OfFn/`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
     - `Kernel/OfFn/Compile.lean`: The `compile_ofFn` tactic
-    - `Kernel/OfFn/Internal/`: tier 3, 4 files
+    - `Kernel/OfFn/Internal/`: tier 3, 3 files
   - `Kernel/Ops/`: Ops: the operations of NumLean's tensor classes, written with kernels
     - `Kernel/Ops/ComplexMap.lean`: Element-wise maps of complex tensors: `cmap`, `czip`, `gatherRealMap`
     - `Kernel/Ops/DeviceTune.lean`: The tuning of the device kernels

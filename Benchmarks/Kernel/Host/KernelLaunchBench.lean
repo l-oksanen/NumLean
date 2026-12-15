@@ -17,8 +17,8 @@ Not a test: `lake build hostKernelLaunchBench && taskset -c CPU .lake/build/bin/
 
 * `launch` (the default): the launches of `KernelLaunchBench/Kernels.lean` at `n = 1, 1000, 10^6`. On one core:
   `operands`, the launch of `@[kernel_extern]` on the operands themselves (no tuple); `extern`, the launch of
-  `@[kernel_extern]` on the tuples at a concrete scalar (`ElemKernel.runHost`, `Code.runNewPre`); `typed`, `typed generic`,
-  the call site of `Tensor.ofFnK`, concrete, and generic with `@[jit_precompile Float64]`; `host`, the launch by the
+  `@[kernel_extern]` on the tuples at a concrete scalar (`ElemKernel.runHost`, `Code.runNewPre`); `ofFnK`, `ofFnK generic`,
+  a `Tensor.ofFnK`, concrete, and generic, both with `@[jit_precompile Float64]`; `host`, the launch by the
   `KernelOps` of the host; `memo`, the same of a kernel that `Kernel.memo` gives. Every row of a kernel has the bits of the
   first one (`bits`);
 * `one`: the rows at `n = 1`, three times;
@@ -48,7 +48,7 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
     (Tensor.replicate 0 : Float^[h(nx, ny).numel])).reindex rfl
 @[noinline] def bzExtern {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
   bzK.runHost bzK.host64 (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
-@[noinline] def bzTyped {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] := bz ax ay Ex Ey Bz
+@[noinline] def bzGeneric {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] := bz ax ay Ex Ey Bz
 @[noinline] def bzHost {nx ny : Nat} (ax ay : Float) (Ex Ey Bz : Float^[nx, ny]) : Float^[nx, ny] :=
   bz.ofFnK_1.run (bzParams nx ny ax ay) (bzIns Ex Ey Bz) (Fin nx × Fin ny)
 
@@ -158,8 +158,8 @@ def bzRows (reps nx ny : Nat) : IO Unit := do
     row "bz" nm (nx * ny) tm (b f == ref)
   go "operands" bzOperands
   go "extern" bzExtern
-  go "typed" bzC
-  go "typed generic" bzTyped
+  go "ofFnK" bzC
+  go "ofFnK generic" bzGeneric
   go "host" bzHost
   go "host, axes given" bzHostAxes
   if nx * ny ≤ 1000 then

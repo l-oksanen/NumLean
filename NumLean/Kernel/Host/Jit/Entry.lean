@@ -31,7 +31,6 @@ and defines nothing at the level of the file.
 * Phase `1` (`numlean_jit_finish`), the words `ctx, outs, alias`: writes the addresses of the outputs, and of the
   inputs whose storage they are (`alias`: per output, `0` or the number of the input plus one), and returns the address
   of the function of the body. The outputs are exclusive now, so their addresses are not those of the phase `0`.
-* Phase `2`: the address of the function of the body, nothing read or written.
 
 **The layout of the objects** is that of the runtime of Lean on a 64-bit machine (`lean.h`): a constructor object has
 its tag at the byte `7`, its fields from the byte `8` on and its scalars after them; an array of scalars has its size
@@ -344,8 +343,8 @@ def entryPiece (k : Kernel) (pl : Plan) (p : Prec) (b : String) : String :=
   let args := k.launchArgs
   "({\nconst uint64_t* hk_a = (const uint64_t*)#1; uint64_t* hk_c = (uint64_t*)(size_t)hk_a[0]; size_t hk_res = 0; (void)#3;\n" ++
   "if (#2 == 0) {\n" ++ write (prepare k args pl p) ++
-  "} else {\nif (#2 == 1) {\n" ++ write (finish k args) ++
-  s!"}\nextern uint8_t {b}(size_t, size_t, size_t); hk_res = (size_t)&{b};\n}\nhk_res;\n})"
+  "} else {\n" ++ write (finish k args) ++
+  s!"extern uint8_t {b}(size_t, size_t, size_t); hk_res = (size_t)&{b};\n}\nhk_res;\n})"
 
 /-- The number of words of the context of a launch of `k`. -/
 def ctxWords (k : Kernel) : Nat := k.launchArgs.length + ctxHead

@@ -122,7 +122,7 @@ partial def collect (root : Name) (pos : Nat × Nat) (e : Lean.Expr) : CollectM 
       modify fun s => { s with launches := s.launches.push ⟨args[pos.1]!, args[pos.2]!⟩ }
       for a in args.eraseIdx! pos.2 do visit a
       return
-    -- a field of a structure that is made here (`OfFnKernel.result`), or the method of an instance (`KernelElem.run`)
+    -- a field of a structure that is made here, or the method of an instance (`KernelElem.run`)
     if let some info := env.getProjectionFnInfo? n then
       if h : info.numParams < args.size then
         unless info.fromClass && !JitUnfold.isUnfolded env n do
@@ -230,6 +230,18 @@ partial def openParts (e : Lean.Expr) : StateRefT (Array Lean.Expr × Array Lean
 def listHint (xs : Array Lean.Expr) : MetaM MessageData := do
   return MessageData.joinSep (← xs.toList.mapM fun x => do return m!"({← x.fvarId!.getUserName} := …)") m!" "
 
+/-- A field of a structure that is made in place (`{ kernel := k, … }.kernel`, the kernel of a `Tensor.ofFnK`) as the value that it
+was given. -/
+def fieldOfMk? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let .const n _ := e.getAppFn | return none
+  let some info := (← getEnv).getProjectionFnInfo? n | return none
+  let args := e.getAppArgs
+  let some s := args[info.numParams]? | return none
+  let s ← whnfR s
+  unless s.isAppOf info.ctorName do return none
+  let some v := s.getAppArgs[info.numParams + info.i]? | return none
+  return some (v.beta (args.extract (info.numParams + 1) args.size))
+
 /-- **The closed kernels of the launch of `k`** in the declaration `n`, whose parameters without a value are `params`: the kernel
 itself, or one per value of `holes` when it depends on one number computed at run time, also one computed from the parameters; none when it depends on a parameter
 of `skip` (listed as `(B := _)`). Fails with what it depends on otherwise. -/
@@ -238,6 +250,7 @@ def closeKernel (n : Name) (params : Array Lean.Expr) (skip : List Name) (holes 
   let k₀ ← instantiateMVars k
   -- what it depends on may go by computing it (`Kernel.built`, `Kernel.memo`, a projection of a pair)
   let k ← if k₀.hasFVar then whnfR k₀ else pure k₀
+  let k ← if k.hasFVar then Meta.transform k (pre := fun e => do return (← fieldOfMk? e).elim .continue .visit) else pure k
   if !k.hasFVar then return #[k]
   let ((), nats, vars) ← (openParts k).run (#[], #[])
   let used := params.filter fun p => (nats ++ vars).any (·.containsFVar p.fvarId!)

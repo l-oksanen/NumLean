@@ -16,17 +16,18 @@ generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; eac
 (`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
 scalar. Columns:
 
-* `concrete`: the function at `Float64` (`Float32`): `map_code`, `compile_ofFn` compiled at the call site;
+* `concrete`: the function at `Float64` (`Float32`): `map_code`; for `ofFnK` the kernel compiled with the module
+  (`@[jit_precompile]`), launched as the others;
 * `generic, annotated`: the generic `Tensor.ofFnK` with `@[jit_precompile Float64, Float32]`, its kernel compiled with the
   module; in the other rows the column repeats `generic`;
-* `generic`: the generic function without the attribute: `Tensor.ofFnK` by the typed site, its body compiled by
-  the JIT at the first launch; `map`/`zipWith` by the instance of `TensorKernelOps` of the scalar (the loop below
+* `generic`: the generic function without the attribute: `Tensor.ofFnK` launched through `KernelOps`, its kernel
+  compiled by the JIT at the first launch; `map`/`zipWith` by the instance of `TensorKernelOps` of the scalar (the loop below
   the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on); `mapSum` by the instance
   (the loop); `ElemKernel.run` of a kernel of a user through the host's `KernelOps` (the JIT);
 * `ratio`: `generic / concrete`.
 
 The rows: `update` (`y := a x + y` in place, `Axpy R R` of the model), `map`, `zipWith`, `mapSum`, `ofFnK`, `run`
-(`ElemKernel.run` of the kernel of `ofC`). Every row compares the bits of its columns (`bits` says `equal` or names
+(`ElemKernel.run` of `runK`). Every row compares the bits of its columns (`bits` says `equal` or names
 the first difference). **The budget** (stated before the run): `generic` within `10` ns of `concrete` at `n = 1`,
 within `1.1×` at `n ≥ 1000`; a row outside it is marked `OUT`.
 
@@ -83,14 +84,17 @@ end Generic
 @[noinline] def sumC {n : Nat} (x : Float^[n]) : Float := x.mapSum fun v => v * v
 /-- The max-reduction at `Float64`. -/
 @[noinline] def maxC {n : Nat} (x : Float^[n + 1]) : Float := x.mapMax fun v => v * v
-/-- The per-element kernel at `Float64`. -/
-@[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
-/-- The per-element kernel at `Float32`. -/
-@[noinline] def ofC32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+/-- The per-element kernel at `Float64`, the text of `ofA`. -/
+@[noinline, jit_precompile Float64] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
+/-- The per-element kernel at `Float32`, the text of `ofA`. -/
+@[noinline, jit_precompile Float32] def ofC32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
 
-/-- `ElemKernel.run` of the kernel of `ofC` (a kernel of a user) from generic code: the host's `KernelOps`. -/
+/-- The kernel of `runG`: that of `ofG` with the factors in the other order, so that the launches of `ofG` do not compile it. -/
+def runK : ElemKernel .real := kernel% [x] => return 0.5 * x[gid] + 0.25
+
+/-- `ElemKernel.run` of a kernel of a user from generic code: the host's `KernelOps`. -/
 def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
-  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
+  runK.run () (AnyBuf.ofTensor x, ()) (Fin n)
 
 /-! ### The generic functions at the host scalars (each a function of its own, the generic code specialized) -/
 
@@ -192,15 +196,15 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
     let g ← timeMap reps x runG64
     line "run" n c g g (compare (bits (ofC x)) (bits (runG64 x))) shown
 
-/-- The kernel of `ofC`, a constant. -/
-def kOfC : Kernel := ofC.ofFnK_1.toKernel
+/-- The kernel of `runG`, a constant. -/
+def kRun : Kernel := runK.toKernel
 
-/-- The prepared kernel of `kOfC` (the memo). -/
-@[noinline] def memoCost (u : Nat) : Nat := (Host.Jit.Prepared.ofKernelMemo kOfC).name.length + u
+/-- The prepared kernel of `kRun` (the memo). -/
+@[noinline] def memoCost (u : Nat) : Nat := (Host.Jit.Prepared.ofKernelMemo kRun).name.length + u
 
-/-- `ElemKernel.run` with the kernel object given (`K := kOfC`). -/
+/-- `ElemKernel.run` with the kernel object given (`K := kRun`). -/
 @[noinline] def runK64 {n : Nat} (x : Float^[n]) : Float^[n] :=
-  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n) kOfC rfl
+  runK.run () (AnyBuf.ofTensor x, ()) (Fin n) kRun rfl
 
 /-- Parts of the launch of `ElemKernel.run` (`hostJitBench parts`). -/
 def partsRows (reps : Nat) : IO Unit := do

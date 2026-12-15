@@ -367,7 +367,9 @@ compiler (0.13 s for one). The record of the declarations that launch takes 0.1 
 
 ### 5. Typed sites
 
-**Not for `ofFnK` and the maps; yes for the operations of `Ops/` on operands.**
+**Not for `ofFnK` and the maps; yes for the operations of `Ops/` on operands.** `Tensor.ofFnK` is the plain launch at every
+scalar, concrete or generic (`ElemKernel.run`); `compile_ofFn` makes the kernel and its proof, and no code. The next section has
+what that costs.
 
 * `ofFnK`: the covered entry costs 185 ns more than the typed site at `n = 1`, 5 % more at 1000 points, and is 19 %
   faster at 10⁶. That does not pay for a second trusted swap. `bz` has 3 buffers and 4
@@ -377,14 +379,13 @@ compiler (0.13 s for one). The record of the declarations that launch takes 0.1 
 
 `ops-once` therefore keeps one typed route: the precompiler adds to the text a second entry that takes the operands as
 arguments (numbers, the storages of the buffers, their sizes), with the same test and body, and declares it as
-`decl.launch_i`. The operation calls it through `implemented_by`, chosen by `KernelOps.hostScalar`, as the typed sites
-of `compile_ofFn` do now. Its cost should be that of *operands* (46–68 ns), as it passes the same arguments; it was
+`decl.launch_i`. The operation calls it through `implemented_by`, chosen by `KernelOps.hostScalar`. Its cost should be that of *operands* (46–68 ns), as it passes the same arguments; it was
 not built. It is asked for by name (`(typed := true)`), so the trusted swaps stay few and listed.
 
 A cheaper step that helps every launch comes first: 250 of the 445 ns are the tuples of the call site, mostly boxed
 numbers and one object per buffer.
 
-#### Measured on the steps of Lanyon (`thin-offnk`): the typed sites of `ofFnK` stay for now
+#### Measured on the steps of Lanyon (`thin-offnk`): the plain launch in place of the typed sites of `ofFnK`
 
 `hostStepBench` (`Benchmarks/Kernel/Host/StepBench/`) runs copies of Lanyon's kernels as time steps (Burgers: 2 launches,
 Maxwell: 6, Vlasov: 2, Euler: 4, one of small tensors), and single launches at 1, 16, 100, 1000 and 10⁶ points; it prints a
@@ -459,7 +460,7 @@ computes already, with the kernel object of the module compared in place of the 
   elaboration as 50 ms per kernel and scalar plus 100 ms per module.
 * **`thin-ofFnK`**: needs the nested loops of `launch-table`, not typed sites. Its gate is `hostJitBench` and Lanyon
   at 1000 points and more. Smaller grids lose up to 200 ns per launch; Lanyon confirms that this does not matter
-  before the typed sites go. The constants `decl.jitOfFn_i` go, so the launch is visible in the declaration without a
+  before the typed sites go (done: decision 5). The constants `decl.jitOfFn_i` go, so the launch is visible in the declaration without a
   tag on them.
 * **`thin-map`**: `loopBelow` must be set for the entry (about 400 ns), not for the typed launch (30 ns).
 * **`ops-once`**: needs the typed entries of decision 5. The normalization of layouts (about 0.5–1 µs in `Ops.update`)
