@@ -433,6 +433,35 @@ for `axpb` (+43 ns), both below the budget of 200 ns; Burgers at 100 cells 1.06 
 themselves against the ones of `370bfa7e`, Burgers at 100 / 400 / 10⁴ / 10⁶ cells: 0.96 to 1.00 in the quiet runs (the reviewer's); in
 loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load 15 to 17) and 1.08 / 1.19 / 1.24 / 1.15 (load 11 to 12).
 
+**As built, without the typed sites, against those of `370bfa7e`** (bits equal in every row; medians of paired ratios).
+`hostStepBench`, two quiet runs (load 2.2; 6 rounds of all rows, then 14 rounds of Burgers):
+
+| row | as built / typed |
+|---|---|
+| `axpb`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.35 / 1.15 / 0.85 / 0.60 / 0.63 |
+| `bz`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.37 / 1.22 / 0.97 / 0.91 / 0.85 |
+| Burgers, 100 / 400 / 10⁴ / 10⁶ cells | 1.078 / 1.036 / 1.075 / 1.016, then 1.036 / 1.022 / 1.008 / 0.973 |
+| Maxwell, 32² / 64² / 100² / 400² | 0.97 / 0.96 / 0.90 / 0.80 |
+| Vlasov, 32² / 64² / 256² | 1.00 / 1.03 / 0.92 |
+| Euler, 100 / 400 / 10⁴ / 10⁵ cells | 0.92 / 0.95 / 0.91 / 0.90 |
+
+Every step is below 10 %; Burgers is above the budget of 5 % in the run of 6 rounds and below it in the run of 14. With the runs above, the
+median of the 8 quiet runs at 100 cells is 1.035. A launch at `n = 1` costs 22 ns (`axpb`) and 72 ns (`bz`) more (minima). A third run began at load
+1.9 and ended at 4.5, and its times vary by a factor of three; it decides nothing: Burgers 1.02 / 0.98 / 0.92 / 1.14, Maxwell 0.85 / 1.05 / 0.83 / 0.72, Vlasov
+0.96 / 0.91 / 0.91, Euler 0.99 / 1.00 / 1.04 / 1.04, `axpb` 1.10 / 0.92 / 0.73 / 0.51 / 0.64, `bz` 1.27 / 1.17 / 0.91 / 0.89 / 0.79.
+
+`hostJitBench` ran under load only, 2 batches of 10 pairs (load 6 to 10, and 7 to 24). The rows that the change does not touch (`update`, `map`,
+`zipWith`, `mapSum`) have medians of 0.91 to 1.20 over the 20 pairs, so only larger differences count:
+
+| row | as built / typed, batch 1, batch 2 | holds under load |
+|---|---|---|
+| concrete `ofFnK`, n = 1 | 1.24, 1.34 (minima 85 → 109 ns) | yes, slower |
+| concrete `ofFnK`, n = 16 | 1.30, 1.05 | no |
+| concrete `ofFnK`, n = 1000 / 10⁶ | 0.56, 0.38 / 0.59, 0.65 | yes, faster |
+| concrete `ofFnK` at `Float32`, n = 1000 | 0.59, 0.51 | yes, faster |
+| generic `ofFnK`, n = 1 / 16 | 1.08, 1.23 / 1.14, 0.99 | no |
+| generic `ofFnK`, n = 1000 / 10⁶ | 0.60, 0.62 / 0.64, 0.64 | yes, faster |
+
 This is the cost that is accepted with the plain launch: one definition of `Tensor.ofFnK`, no second trusted swap, for at most about
 115 ns per launch. The first kernel of Burgers captures 7 parameters (4 of them `n - c` as `Int`), 10 cells per launch, about 80 ns.
 What would remove most of it: parameters that are functions of other parameters (`n - 1` of `n`) computed in the kernel, not
