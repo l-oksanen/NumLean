@@ -393,36 +393,49 @@ Lanyon's tests use (100 cells; 32 x 32) and its benchmarks use (10⁴ cells; 100
 
 **The launch of one fresh output that the launch stores entirely** (`Host.Jit.launchOne`, `numlean_jit_launch_one`), which
 every per-element kernel is: one call of C with the context and the tuple of the output on the stack, no list of sizes, and
-the cell of a kernel that is a constant of the program found with one load, without a lock (`keptCell`). The entry, its
+the prepared kernel of a kernel that is a constant of the program found with a few loads, without a lock (`keep`). The entry, its
 verdict and its phases are those of `prepare` and `finish`; the general way takes a kernel with a small array among its
-parameters, a precondition without a proof, a launch worth a team, and a launch that the entry refuses. Also
-`HTuple.toList` and `axesSize` are compiled without a call for one to three axes. `axpb` (2 parameters, 1 buffer) at
-`n = 1` through the plain launch: 156 → 90 ns (the minima of two comparisons). In a profile of 78 ns the launch itself was about
-15 ns; the rest is mostly the tuples of the call site, about 8 ns per cell (an allocation and a free).
+parameters, a precondition without a proof, a context of more than 64 words, a launch worth a team, and a launch that the entry
+refuses (`Tests/Kernel/Host/JitOne.lean` has each case). Also `HTuple.toList` and `axesSize` are compiled without a call for one
+to three axes. `axpb` (2 parameters, 1 buffer) at `n = 1` through the plain launch: 156 → 90 ns (the minima of two comparisons).
+In a profile of 78 ns the launch itself was about 15 ns; the rest is mostly the tuples of the call site, about 8 ns per cell (an
+allocation and a free).
 
-Typed site (at `370bfa7e`) against the plain launch with `launchOne`, the binaries in turns on one performance core, bits equal in
-every row. The ratio is the median over adjacent runs, 6 to 20 rounds, load 1.6 to 2.8 (the last run of Burgers: 11 to 15). The
-clock of the machine moves by a factor of two, so a few per cent in one run mean little; a loaded run had other signs.
+**The plain launch with `launchOne` against the typed sites of `370bfa7e`**, for which the budget was stated. The binaries in turns
+on one performance core, bits equal in every row. Every number is the median over the rounds of the ratio of two adjacent runs, so
+that the clock of the machine, which moves by a factor of two, is in both. One number per run of the comparison; quiet runs only
+(load 1.6 to 2.8, 6 to 14 rounds):
 
-| row | typed | plain | ratio |
-|---|---|---|---|
-| `axpb`, n = 1 | 56–71 ns | 90–96 ns | +24 to +33 ns |
-| `bz`, n = 1 | 110–149 ns | 198–199 ns | +49 to +89 ns |
-| `bz`, n = 100 / 1000 / 10⁶ | | | 1.00 / 0.96 / 0.84 |
-| Burgers, 100 cells | 1.96 µs | 2.12 µs | **1.02, 1.03, 1.05, 1.06** (four runs) |
-| Burgers, 10⁴ / 10⁶ cells | | | 0.99–1.02 / 0.97 |
-| Maxwell, 32² / 100² | | | 0.91 / 0.89 |
-| Vlasov, 32² / 64² | | | 1.00 / 0.98–1.03 |
-| Euler, 100 / 10⁴ cells | | | 0.91 / 0.96–0.98 |
+| row | plain / typed |
+|---|---|
+| `axpb`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.43 / 1.22 / 0.86 / 0.65 / 0.65 |
+| `bz`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.36 / 1.24 / 1.00 / 0.96 / 0.84 |
+| Burgers, 100 cells | 1.034, 1.031, 1.052, 1.056, 1.033, 1.029 (the last two by the reviewer): **median 1.03** |
+| Burgers, 400 cells | 1.01, 1.00 |
+| Burgers, 10⁴ / 10⁶ cells | 1.02, 0.99 / 0.98, 0.97 |
+| Maxwell, 32² / 64² / 100² / 400² | 0.91 / 0.92 / 0.89 / 0.81 |
+| Vlasov, 32² / 64² / 256² | 1.00 / 1.03 / 0.86 |
+| Euler, 100 / 400 / 10⁴ / 10⁵ cells | 0.92, 0.91 / 0.98, 0.96 / 0.98, 0.96 / 0.95, 0.96 |
 
-Burgers at 100 cells, the grid of Lanyon's tests, is at the limit of 5 %, above it in two of four runs: its first kernel captures
-7 parameters (4 of them `n - c` as `Int`), 10 cells per launch, about 80 ns. The typed sites gain from the inlined extents too
-(`bz` at `n = 1`: 196 → 95 ns, against 246 ns by the plain launch in the same run), so against them the difference is larger. The
-typed sites of `compile_ofFn` therefore stay until that is decided, and `launchOne` serves every other per-element launch
-(`ElemKernel.run`, `ofFnK` of small tensors, `Tensor.ofFnK` where no typed site is made).
-The translator without its typed sites is on the local branch `lane/thin-offnk-plain`. What would remove the difference:
-parameters that are functions of other parameters (`n - 1` of `n`) computed in the kernel, not captured; then the
-Burgers kernel has 3 parameters. Not built.
+In time, the difference of the minima of a run at `n = 1` is 24 and 33 ns for `axpb`, 49 and 89 ns for `bz` (two runs each), at
+`n = 16` 46 and 75 ns for `bz`. So the budget holds in every row: 200 ns for a launch, 5 % for a step.
+
+Of two earlier quiet runs only the first two numbers of Burgers at 100 cells and the range of Vlasov at 64², 0.98 to 1.03, were
+kept. Two more runs were made on a loaded machine and are not in the table, since the load moves them both ways: at load 11 to
+12 (8 rounds) the plain launch was slower in most steps, Burgers 1.15 / 1.18 / 1.24 / 1.02 (100 / 400 / 10⁴ / 10⁶ cells), Maxwell 0.94 /
+0.98 / 1.01 / 0.91, Vlasov 1.17 / 1.11 / 1.02, Euler 0.91 / 0.96 / 0.96 / 0.96, `bz` 1.48 / 1.35 / 0.97 / 0.94 / 0.92; at load 11 to 15 (20
+rounds, Burgers alone) 1.02 / 0.99 / 0.99 / 0.93.
+
+**Against the typed sites as `launchOne` left them.** The inlined extents (`toList`, `axesSize`) made the typed sites faster too, so
+against them the plain launch loses more (quiet, the same runs): the minima at `n = 1` 76 → 190 ns for `bz` (+113 ns) and 47 → 90 ns
+for `axpb` (+43 ns), both below the budget of 200 ns; Burgers at 100 cells 1.06 and 1.07, **above** 5 %. Those faster typed sites
+themselves against the ones of `370bfa7e`, Burgers at 100 / 400 / 10⁴ / 10⁶ cells: 0.96 to 1.00 in the quiet runs (the reviewer's); in
+loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load 15 to 17) and 1.08 / 1.19 / 1.24 / 1.15 (load 11 to 12).
+
+This is the cost that is accepted with the plain launch: one definition of `Tensor.ofFnK`, no second trusted swap, for at most about
+115 ns per launch. The first kernel of Burgers captures 7 parameters (4 of them `n - c` as `Int`), 10 cells per launch, about 80 ns.
+What would remove most of it: parameters that are functions of other parameters (`n - 1` of `n`) computed in the kernel, not
+captured; then that kernel has 3 parameters. Not built.
 
 ### 6. First launch
 
