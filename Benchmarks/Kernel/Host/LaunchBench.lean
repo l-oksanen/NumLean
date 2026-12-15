@@ -7,6 +7,7 @@ module
 public import NumLean
 public import NumLean.Kernel.Host.Lib
 public import Benchmarks.Kernel.Host.Common
+public import NumLean.Kernel.Host.Jit.KernelOps
 
 /-!
 # The fixed cost of a launch of a compiled kernel
@@ -18,6 +19,8 @@ on `N` scalars (default 4), the best of `REPS` (default 40) runs of each of
   `updN.axpy.m1.launchIn64`, `dotChunkN4.m1.launch64`), with integers the compiler does not see;
 * `ops64`: the methods `tensorScal`, `tensorAxpy`, `tensorDot`, `tensorGemv` (an `N × N` matrix) of the compiled
   kernels, `Host.tensorRingOps64`, written at the call;
+* `spec`: the same methods as the operations of `Kernel/Ops/`, launches through `KernelOps` (`Host.tensorRingOpsSpec` with the
+  instance of the host), written at the call;
 * `value`: the same methods of the same structure received as a value (an argument of a function that is not
   specialised): what a caller runs that does not see the structure;
 * `instance`: the instance `TensorRingOps (Buffer Float64) Float64` (`Host.tensorRingOpsAuto64`; below its
@@ -38,6 +41,9 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 /-- The generic loops. -/
 @[instance_reducible] def loops : TensorRingOps (Buffer Float64) Float64 := instTensorRingOpsOfArrayType
 
+/-- The operations of `Kernel/Ops/`, launches through the `KernelOps` of the host. -/
+@[instance_reducible] def spec : TensorRingOps (Buffer Float64) Float64 := Host.tensorRingOpsSpec
+
 /-! ### scal -/
 
 /-- The cost of the timed loop itself: a call that returns its argument. -/
@@ -46,6 +52,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 @[noinline] def scalDirect {n : Nat} (a : Float) (o s : Int) (y : Float^[n]) : Float^[n] := scalS.launchIn64 a o s y n
 @[noinline] def scalOps {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (y : Float^[n]) : Float^[n] :=
   Host.tensorRingOps64.tensorScal a y l hl
+@[noinline] def scalSpec {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (y : Float^[n]) : Float^[n] :=
+  spec.tensorScal a y l hl
 @[noinline] def scalValue (ops : @& TensorRingOps (Buffer Float64) Float64) {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (y : Float^[n]) :
     Float^[n] := ops.tensorScal a y l hl
 @[noinline] def scalInst {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (y : Float^[n]) : Float^[n] := TensorRingOps.tensorScal a y l hl
@@ -57,6 +65,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
   updN.axpy.m1.launchIn64 a o s o s y x n
 @[noinline] def axpyOps {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
   Host.tensorRingOps64.tensorAxpy a x l y l hl
+@[noinline] def axpySpec {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
+  spec.tensorAxpy a x l y l hl
 @[noinline] def axpyValue (ops : @& TensorRingOps (Buffer Float64) Float64) {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n])
     (y : Float^[n]) : Float^[n] := ops.tensorAxpy a x l y l hl
 @[noinline] def axpyInst {n : Nat} (l : @& Layout h(n) h(n)) (hl : l.Injective) (a : Float) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
@@ -69,6 +79,7 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 @[noinline] def dotDirect {n : Nat} (o s : Int) (x y : @& Float^[n]) : Float :=
   (dotChunkN4.m1.launch64 (n : Int) 1 (n : Int) o s o s x y 1 (Tensor.replicate 0 : Float^[1]))[(0 : Fin 1)]
 @[noinline] def dotOps {n : Nat} (l : @& Layout h(n) h(n)) (x y : @& Float^[n]) : Float := Host.tensorRingOps64.tensorDot x l y l
+@[noinline] def dotSpec {n : Nat} (l : @& Layout h(n) h(n)) (x y : @& Float^[n]) : Float := spec.tensorDot x l y l
 @[noinline] def dotValue (ops : @& TensorRingOps (Buffer Float64) Float64) {n : Nat} (l : @& Layout h(n) h(n)) (x y : @& Float^[n]) : Float :=
   ops.tensorDot x l y l
 @[noinline] def dotInst {n : Nat} (l : @& Layout h(n) h(n)) (x y : @& Float^[n]) : Float := TensorRingOps.tensorDot x l y l
@@ -85,6 +96,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Benchmarks.Host
 
 @[noinline] def gemvOps {n : Nat} (m : @& Layout h(n, n) h(h(n, n).numel)) (l : @& Layout h(n) h(n)) (hl : l.Injective) (A : @& Float^[h(n, n).numel]) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
   Host.tensorRingOps64.tensorGemv false 1.0001 (some 0.5) A m x l y l hl
+@[noinline] def gemvSpec {n : Nat} (m : @& Layout h(n, n) h(h(n, n).numel)) (l : @& Layout h(n) h(n)) (hl : l.Injective) (A : @& Float^[h(n, n).numel]) (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
+  spec.tensorGemv false 1.0001 (some 0.5) A m x l y l hl
 @[noinline] def gemvValue (ops : @& TensorRingOps (Buffer Float64) Float64) {n : Nat} (m : @& Layout h(n, n) h(h(n, n).numel)) (l : @& Layout h(n) h(n)) (hl : l.Injective) (A : @& Float^[h(n, n).numel])
     (x : @& Float^[n]) (y : Float^[n]) : Float^[n] :=
   ops.tensorGemv false 1.0001 (some 0.5) A m x l y l hl
@@ -124,6 +137,7 @@ def main (args : List String) : IO Unit := do
   line "noop         " (timeLoop reps iters (mk 1) (fun y => noop y) sink)
   line "scal direct  " (timeLoop reps iters (mk 1) (fun y => scalDirect a o s y) sink)
   line "scal ops64   " (timeLoop reps iters (mk 1) (fun y => scalOps l hl a y) sink)
+  line "scal spec    " (timeLoop reps iters (mk 1) (fun y => scalSpec l hl a y) sink)
   line "scal value   " (timeLoop reps iters (mk 1) (fun y => scalValue V l hl a y) sink)
   line "scal ivalue  " (timeLoop reps iters (mk 1) (fun y => scalValue I l hl a y) sink)
   line "scal instance" (timeLoop reps iters (mk 1) (fun y => scalInst l hl a y) sink)
@@ -131,6 +145,7 @@ def main (args : List String) : IO Unit := do
   line "scal loops   " (timeLoop reps iters (mk 1) (fun y => scalLoops l hl a y) sink)
   line "axpy direct  " (timeLoop reps iters (mk 1) (fun y => axpyDirect (a * 0.001) o s x y) sink)
   line "axpy ops64   " (timeLoop reps iters (mk 1) (fun y => axpyOps l hl (a * 0.001) x y) sink)
+  line "axpy spec    " (timeLoop reps iters (mk 1) (fun y => axpySpec l hl (a * 0.001) x y) sink)
   line "axpy value   " (timeLoop reps iters (mk 1) (fun y => axpyValue V l hl (a * 0.001) x y) sink)
   line "axpy ivalue  " (timeLoop reps iters (mk 1) (fun y => axpyValue I l hl (a * 0.001) x y) sink)
   line "axpy instance" (timeLoop reps iters (mk 1) (fun y => axpyInst l hl (a * 0.001) x y) sink)
@@ -138,10 +153,12 @@ def main (args : List String) : IO Unit := do
   line "axpy loops   " (timeLoop reps iters (mk 1) (fun y => axpyLoops l hl (a * 0.001) x y) sink)
   line "dot direct   " (timeLoop reps iters (0 : Float) (fun acc => acc + dotDirect o s x x) id)
   line "dot ops64    " (timeLoop reps iters (0 : Float) (fun acc => acc + dotOps l x x) id)
+  line "dot spec     " (timeLoop reps iters (0 : Float) (fun acc => acc + dotSpec l x x) id)
   line "dot value    " (timeLoop reps iters (0 : Float) (fun acc => acc + dotValue V l x x) id)
   line "dot instance " (timeLoop reps iters (0 : Float) (fun acc => acc + dotInst l x x) id)
   line "dot loops    " (timeLoop reps iters (0 : Float) (fun acc => acc + dotLoops l x x) id)
   line "gemv ops64   " (timeLoop reps iters (mk 1) (fun y => gemvOps m l hl A x y) sink)
+  line "gemv spec    " (timeLoop reps iters (mk 1) (fun y => gemvSpec m l hl A x y) sink)
   line "gemv value   " (timeLoop reps iters (mk 1) (fun y => gemvValue V m l hl A x y) sink)
   line "gemv ivalue  " (timeLoop reps iters (mk 1) (fun y => gemvValue I m l hl A x y) sink)
   line "gemv instance" (timeLoop reps iters (mk 1) (fun y => gemvInst m l hl A x y) sink)

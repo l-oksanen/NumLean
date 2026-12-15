@@ -31,7 +31,7 @@ and `Float64` on `Buffer Float64`, by three implementations:
 **Sizes.** Vectors (`sum`, `dot`, `axpy`, `axpySelf`, `scal`, `mul`): `n = 1, 4, 16, 64, 256, 1000, 10^4, 10^5,
 10^6, 10^7` entries. Matrices `n x n` (`gemv`, `gemvNew`, `ger`, `gemm`, `gemmNew`): `n = 4, 16, 64, 288, 1000,
 2000`. A batch of `8` matrices `n x n` (`gemm`, `gemmNew`): `n = 4, 16, 32, 64, 128, 256, 512`. `sizes=…` gives
-the sizes of the matrices in the place of these lists.
+the sizes in the place of these lists.
 
 **Time budget.** A row is skipped (the line has `-` for its time, and a line `# skipped op layout prec n impl:
 reason` follows) when the previous size of its series (operation, precision, layout, implementation) predicts, by
@@ -69,8 +69,9 @@ nanoseconds per call or `-`); on stderr a checksum per measurement. The results 
 differ in bits (the kernels fuse and reorder), so nothing is compared here.
 
 **Arguments.** `REPS` (a number), then filters `op=…`, `prec=…`, `layout=…`, `impl=…` (comma-separated lists of
-the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`), `sizes=N,N,…` (the sizes `n` of the matrices,
-in the place of the list of the layout), `maxcall=MS`, `deadline=S` (the time budget).
+the names above; absent: all), `maxn=N`, `minn=N` (bounds on `n`), `sizes=N,N,…` (the sizes `n`,
+in the place of the list of the layout), `maxcall=MS`, `deadline=S` (the time budget), `bits=1`: in the place of the
+time, a hash of the bits of the result after three calls from the same data, to compare two builds of the library.
 -/
 
 @[expose] public section
@@ -90,7 +91,7 @@ structure Config where
   precs : List String := []
   /-- The layouts to run (`contig`, `strided`, `colmajor`, `batch`, `batchcol`, `batchj1`, `batchj4`, `batchi4`); empty: all. -/
   layouts : List String := []
-  /-- The sizes `n` of the matrices (`sizes=…`); empty: the list of the layout (`matSizes`, `batchSizes`). -/
+  /-- The sizes `n` (`sizes=…`); empty: the list of the layout (`vecSizes`, `matSizes`, `batchSizes`). -/
   sizes : List Nat := []
   /-- The implementations to run (`generic`, `compiled`, `auto`); empty: all. -/
   impls : List String := []
@@ -104,6 +105,8 @@ structure Config where
   deadline : Nat := 0
   /-- The start of the process (`IO.monoNanosNow`). -/
   start : Nat := 0
+  /-- Print the bits of the results in the place of the times (`bits=1`). -/
+  bits : Bool := false
   /-- Nanoseconds per unit of work of the last measured size of every series (`op prec layout impl`). -/
   est : IO.Ref (List (String × Float))
 
@@ -149,18 +152,39 @@ def cut (c : Ctx) (op : String) (n : Nat) : IO (Option String) := do
     return none
   | none => return none
 
+/-- **The result of a row**: its first entry, for a checksum, and a hash of the bits of all entries. -/
+structure Sink (α : Type) where
+  /-- The first entry. -/
+  first : α → Float
+  /-- The hash of the bits (a value of `f32` is read as the `f64` of the same value). -/
+  hash : α → UInt64
+
+/-- One step of the hash (FNV-1a on 64-bit words). -/
+@[inline] def mix (h : UInt64) (x : Float) : UInt64 := (h ^^^ x.toBits) * 0x100000001b3
+
+/-- The sink of an accumulated number. -/
+def numSink : Sink Float := ⟨id, fun x => mix 0xcbf29ce484222325 x⟩
+
+/-- The sink of a tensor. -/
+@[specialize] def tensorSink {R Rs : Type} [HasDefaultFlatRepr R Rs] [ArrayType Rs R] (toFloat : R → Float) {m : Nat} :
+    Sink (R^[m]) :=
+  ⟨first toFloat, fun y => Fin.foldl m (fun h i => mix h (toFloat y[i])) 0xcbf29ce484222325⟩
+
 /-- **One row**: the time of a call of `f`, in nanoseconds, the best of `c.cfg.reps` measurements (see the module
 documentation); prints its line. The state starts at `init` and goes through every call. A row that the time
 budget cuts (`cut`) prints `-` and a line `# skipped op layout prec n impl: reason`, and returns `0`. -/
 @[specialize] def measure {α : Type} (c : Ctx) (op : String) (n : Nat) (init : α) (f : α → α)
-    (sink : α → Float) : IO Float := do
+    (sink : Sink α) : IO Float := do
+  if c.cfg.bits then
+    emit c op n (toString (sink.hash (iterate f 3 init)))
+    return 0
   if let some why ← cut c op n then
     emit c op n "-"
     IO.println s!"# skipped {op} {c.lay} {c.prec} {n} {c.impl}: {why}"
     return 0
   let (best, x, iters) ← timeCall c.cfg.reps init f
   emit c op n (toString best)
-  IO.eprintln s!"# {op} {c.lay} {c.prec} {n} {c.impl}: {iters} calls per measurement, checksum {sink x}"
+  IO.eprintln s!"# {op} {c.lay} {c.prec} {n} {c.impl}: {iters} calls per measurement, checksum {sink.first x}"
   c.cfg.est.modify fun es => (s!"{op} {c.prec} {c.lay} {c.impl}", best / workOf op n) :: es
   pure best
 
@@ -179,22 +203,22 @@ entries, for every operand; `tensorAxpySelf` from `src` to `dst` in a tensor of 
   let one : R := ofFloat (1.0 + (← IO.rand 0 0).toFloat)
   if c.op "sum" then
     let x : R^[N] := mk ofFloat N 1
-    discard <| measure c "sum" n (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorSum x L)) id
+    discard <| measure c "sum" n (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorSum x L)) numSink
   if c.op "dot" then
     let x : R^[N] := mk ofFloat N 1
     let y : R^[N] := mk ofFloat N 2
-    discard <| measure c "dot" n (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorDot x L y L)) id
+    discard <| measure c "dot" n (0 : Float) (fun acc => acc + toFloat (TensorRingOps.tensorDot x L y L)) numSink
   if c.op "axpy" then
     let x : R^[N] := mk ofFloat N 1
-    discard <| measure c "axpy" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorAxpy a x L y L hL) (first toFloat)
+    discard <| measure c "axpy" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorAxpy a x L y L hL) (tensorSink toFloat)
   if c.op "axpySelf" then
     discard <| measure c "axpySelf" n (mk ofFloat M 5)
-      (fun d => TensorRingOps.tensorAxpySelf a d src dst hdst hdis) (first toFloat)
+      (fun d => TensorRingOps.tensorAxpySelf a d src dst hdst hdis) (tensorSink toFloat)
   if c.op "scal" then
-    discard <| measure c "scal" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorScal one y L hL) (first toFloat)
+    discard <| measure c "scal" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorScal one y L hL) (tensorSink toFloat)
   if c.op "mul" then
     let ones : R^[N] := Tensor.ofFn fun _ => one
-    discard <| measure c "mul" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorMul ones L y L hL) (first toFloat)
+    discard <| measure c "mul" n (mk ofFloat N 2) (fun y => TensorRingOps.tensorMul ones L y L hL) (tensorSink toFloat)
 
 /-- The operations on vectors at `n` entries through the contiguous layouts. -/
 @[specialize] def vecContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
@@ -230,17 +254,17 @@ rank-0 batch. A row is skipped when the time budget cuts it (`measure`). -/
     let A : R^[AN] := mk ofFloat AN 3
     let x : R^[XN] := mk ofFloat XN 1
     discard <| measure c "gemv" n0 (mk ofFloat XN 2)
-      (fun y => TensorRingOps.tensorGemv false a (some half) A amap x vmap y vmap hvmap) (first toFloat)
+      (fun y => TensorRingOps.tensorGemv false a (some half) A amap x vmap y vmap hvmap) (tensorSink toFloat)
   if c.op "gemvNew" then
     let A : R^[AN] := mk ofFloat AN 3
     let x : R^[XN] := mk ofFloat XN 1
     discard <| measure c "gemvNew" n0 (0 : Float)
-      (fun acc => acc + first toFloat (TensorRingOps.tensorGemvNew false a A amap x vmap)) id
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemvNew false a A amap x vmap)) numSink
   if c.op "ger" then
     let x : R^[XN] := mk ofFloat XN 1
     let y : R^[XN] := mk ofFloat XN 2
     discard <| measure c "ger" n0 (mk ofFloat AN 3)
-      (fun A => TensorRingOps.tensorGer a x vmap y vmap A amap hamap) (first toFloat)
+      (fun A => TensorRingOps.tensorGer a x vmap y vmap A amap hamap) (tensorSink toFloat)
   -- the matrix products
   let pmap := amap.unitBatch
   have hpmap : pmap.Injective := FinHTupleMap.Lemmas.injective_unitBatch hamap
@@ -248,12 +272,12 @@ rank-0 batch. A row is skipped when the time budget cuts it (`measure`). -/
     let A : R^[AN] := mk ofFloat AN 3
     let B : R^[AN] := mk ofFloat AN 4
     discard <| measure c "gemm" n0 (mk ofFloat AN 6)
-      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (first toFloat)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (tensorSink toFloat)
   if c.op "gemmNew" then
     let A : R^[AN] := mk ofFloat AN 3
     let B : R^[AN] := mk ofFloat AN 4
     discard <| measure c "gemmNew" n0 (0 : Float)
-      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) numSink
 
 /-- **The matrix products of a batch of `batchCount` matrices `n x n`** at one size: every operand, and the
 destination of `gemm`, through the layout `pmap` in a tensor of `AN` entries. A row is one call (the whole batch). -/
@@ -265,12 +289,12 @@ destination of `gemm`, through the layout `pmap` in a tensor of `AN` entries. A 
     let A : R^[AN] := mk ofFloat AN 3
     let B : R^[AN] := mk ofFloat AN 4
     discard <| measure c "gemm" n0 (mk ofFloat AN 6)
-      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (first toFloat)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A pmap B pmap C pmap hpmap) (tensorSink toFloat)
   if c.op "gemmNew" then
     let A : R^[AN] := mk ofFloat AN 3
     let B : R^[AN] := mk ofFloat AN 4
     discard <| measure c "gemmNew" n0 (0 : Float)
-      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) id
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A pmap B pmap)) numSink
 
 /-- **The matrix products of a batch of `batchCount` row-major products `(I x K) (K x J)`** at one size, every
 operand row-major (`gemm`: the destination too). A row is one call (the whole batch). For the batches of matrices
@@ -289,10 +313,10 @@ narrower than a tile (`batchj1`, `batchj4`, `batchi4`). -/
   let B : R^[(h(batchCount).prod (h(K).prod h(J))).numel] := mk ofFloat _ 4
   if c.op "gemm" then
     discard <| measure c "gemm" n0 (mk ofFloat _ 6)
-      (fun C => TensorRingOps.tensorGemm false false a (some half) A amap B bmap C cmap hc) (first toFloat)
+      (fun C => TensorRingOps.tensorGemm false false a (some half) A amap B bmap C cmap hc) (tensorSink toFloat)
   if c.op "gemmNew" then
     discard <| measure c "gemmNew" n0 (0 : Float)
-      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A amap B bmap)) id
+      (fun acc => acc + first toFloat (TensorRingOps.tensorGemmNew false false a A amap B bmap)) numSink
 
 /-- The matrix products of a batch of row-major matrices `n x n`. -/
 @[specialize] def batchContig (c : Ctx) (ofFloat : Float → R) (toFloat : R → Float) (n0 : Nat) : IO Unit := do
@@ -395,6 +419,7 @@ def parse (args : List String) (est : IO.Ref (List (String × Float))) : IO Conf
     | ["maxn", v] => cfg := { cfg with maxN := v.toNat?.getD cfg.maxN }
     | ["minn", v] => cfg := { cfg with minN := v.toNat?.getD cfg.minN }
     | ["sizes", v] => cfg := { cfg with sizes := (v.splitOn ",").filterMap String.toNat? }
+    | ["bits", v] => cfg := { cfg with bits := v == "1" }
     | ["maxcall", v] => cfg := { cfg with maxCall := (v.toNat?.getD 20000).toFloat * 1e6 }
     | ["deadline", v] => cfg := { cfg with deadline := (v.toNat?.getD 0) * 1000000000 }
     | _ => throw <| IO.userError s!"TableBench: unknown argument {arg}"
@@ -410,7 +435,7 @@ def main (args : List String) : IO Unit := do
   for lay in ["contig", "strided", "colmajor"] do
     if sel cfg.layouts lay then
       if vecNames.any (sel cfg.ops) then
-        for n in vecSizes do
+        for n in (if cfg.sizes.isEmpty then vecSizes else cfg.sizes) do
           if cfg.minN ≤ n ∧ n ≤ cfg.maxN then stepAll cfg lay false n
       if matNames.any (sel cfg.ops) then
         for n in (if cfg.sizes.isEmpty then matSizes else cfg.sizes) do
