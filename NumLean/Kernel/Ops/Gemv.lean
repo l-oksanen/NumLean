@@ -5,9 +5,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Ops.DeviceTune
+public import NumLean.Kernel.Ops.GemmBlocks
 public import NumLean.Kernel.Lib.Gather
 public import NumLean.Kernel.Lib.Reduce.LanesLemmas
 public import NumLean.Kernel.Lib.Reduce.ChunkLemmas
+public import NumLean.Kernel.Lib.Reduce.ColLemmas
 public import NumLean.Kernel.Ops.Gemm
 public import NumLean.Kernel.Ops.Reduce
 
@@ -23,13 +25,13 @@ class, `Ring/RoundingLemmas.lean`):
 | operation | strategy | who runs it |
 |---|---|---|
 | `gemvNewByLanes`, `gemvByLanes` | one launch of `gemvLanesANc lg` (`Lib/Reduce/Lanes.lean`) into a fresh output: a group of `2 ^ lg` lanes per row (`gemvLanesD`: `256`, or `64` resp. `32` for an 8-byte scalar from `512` rows on), `A` and `x` read through their layouts, `alpha` in the kernel; then one launch into `y` through its layout (`scatterOpt`) | a device (`tensorRingOpsByLanes`) |
-| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no gather, no division (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host specification (`Host.tensorRingOpsSpec`) |
+| `gemvNewByChunks`, `gemvByChunks` | for a matrix (`rows`, `cols` one axis each) one launch of `gemvMatSet4` (`Lib/Reduce/Chunk.lean`) from the offsets and strides of the layouts, no division, or of `gemvCol32` (`32` rows per group) for a matrix stored by columns; a strided `x` is gathered for a matrix by rows (with `beta`: the fresh product and its fused addition to `beta * y`); for other shapes the rows of `gemvChunkN4` (`gemvRowsByChunks`: `16` lanes over consecutive columns, `x` gathered), scaled and stored through the layout of `y` | the host (`Host.tensorRingOps`) |
 
 The strides of a matrix that the launch by chunks reads:
 
 ```
    row-major        ar = K, ac = 1     the rows are consecutive: vector loads
-   column-major     ar = 1, ac = I     (the transpose) one multiplication per entry
+   column-major     ar = 1, ac = I     (the transpose) from 32 rows on by columns: vector loads
    a sub-matrix     ar, ac any         one multiplication per entry
 ```
 
@@ -46,10 +48,6 @@ launches for a matrix are the rows by chunks, bit for bit in every model.
 
 Proof obligation kept here: `Lemmas.gemvList_ints` (the list of the integers of the two layouts has the entries
 `gemvInts`). The launch of `gemvSetMat` is independent by `Layout.Lemmas.vec_inj` (`Run/LayoutLemmas.lean`).
-
-Compiled counterpart: `Host.Ops.gemvNewByChunks`, `Host.Ops.gemvByChunks` (`Host/Ops/Gemv.lean`), joined by
-`Host.Ops.Lemmas.gemvNewByChunks_eq`, `gemvByChunks_eq`. The products by lanes have none: a device backend runs
-them.
 -/
 
 @[expose] public section
@@ -191,42 +189,99 @@ def gemvSetMat {I K an xn yn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.pr
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [I] y
     (Reduce.Lemmas.gemvMatSet_independent 4 _ _ _ _ alpha _ _ I yn (Layout.Lemmas.vec_inj ymap hy))
 
+/-- **The matrix is stored by columns** (its rows have the stride `1`, its columns another one) and has at least
+`32` rows: the fresh product runs `gemvCol 32` (`gemvNewCols`), which reads `32` consecutive entries of a column
+at a time, instead of a row per group with a new line of the cache at every term. -/
+@[inline] def colOK {I K an : Nat} (amap : Layout (.prod (.leaf I) (.leaf K)) h(an)) : Bool :=
+  Layout.rowStride amap == 1 && Layout.colStride amap != 1 && decide (32 ≤ I)
+
+/-- **`x` is gathered first** for a matrix whose columns have the stride `1` and a vector that has not: the
+launch then reads both with vector loads, and the gather is one pass over `K` entries. A strided `x` otherwise makes the whole
+product load every entry by itself, which is several times slower. -/
+@[inline] def xGather {I K an xn : Nat} (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
+    (xmap : Layout (.leaf K) h(xn)) : Bool :=
+  Layout.colStride amap == 1 && Layout.leafStride xmap != 1
+
+/-- **The fresh product `alpha * A x` of a matrix stored by columns**, into `zero`: one launch of `gemvCol 32`, a group per `32`
+rows. The same tensor as `gemvNewMat` for a matrix that `colOK` accepts (`Ops.Internal.gemvNewCols_eq`). -/
+@[jit_unfold]
+def gemvNewCols {I K an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
+    (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
+  gemvCol32.run
+    ((I : Int), ((K : Int), (Layout.offZ amap, (Layout.colStride amap, (Layout.offZ xmap, (Layout.leafStride xmap, (alpha, ())))))))
+    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, ())) [(I + 32 - 1) / 32] zero
+    (Gemv.Lemmas.col_independent 32 I K _ _ _ _ alpha _ _ _ I)
+
+/-- The fresh product `alpha * A x` of a matrix through any layout, into `zero`: by columns where `colOK` accepts the matrix, by
+rows otherwise. -/
+@[jit_unfold]
+def gemvNewMatOrCols {I K an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf K)) h(an))
+    (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) (zero : R^[I]) : R^[I] :=
+  if colOK amap then gemvNewCols alpha A amap x xmap zero else gemvNewMat alpha A amap x xmap zero
+
+/-- The launch of `gemvChunkN4` on a vector given as a buffer `gx` that is read row-major: the tensor of `x`
+itself or its gathered entries (`operandD`). The axes of the layout of `A` are normalised once. -/
+@[jit_unfold]
+def gemvRowsByChunksBuf {an : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (gx : AnyBuf R .real)
+    (zero : R^[rows.numel]) : R^[rows.numel] :=
+  let ax := Layout.axes1 amap
+  let d := ax.map (·.1)
+  (gemvChunkN4 d.length).run
+    ((cols.numel : Int), Env.ofList (Layout.ints1List d (Layout.offZ amap) (Axes.strides ax 0)) _)
+    (AnyBuf.ofTensor A, (gx, ())) [rows.numel] zero
+    (by rw [KernelLang.Lemmas.ofList_eq]; exact Reduce.Lemmas.gemvChunkN_independent 4 _ _ _ _ _ rows.numel rows.numel)
+
 /-- **The rows of `A x`, row-major over `rows`, into `zero`**: for a matrix (`rows` and `cols` one axis each) one
-launch of `gemvMatChunk4` on the strides of the layouts, without a gather of `x`; `Ops.gemvRowsByChunks` for other
-shapes. The same tensor as `Ops.gemvRowsByChunks` (`Ops.Lemmas.gemvRowsByChunksMat_eq`). -/
+launch of `gemvMatChunk4` on the strides of the layouts, `x` gathered first only when that pays (`xGather`); for other shapes one
+launch of `gemvChunkN4`, after a gather of `x` unless its layout is row-major from position `0`. The same tensor as
+`Ops.gemvRowsByChunks` (`Ops.Lemmas.gemvRowsByChunksMat_eq`). -/
 @[jit_unfold]
 def gemvRowsByChunksMat {an xn : Nat} (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) (zero : R^[rows.numel]) : R^[rows.numel] :=
   match rr, rc, rows, cols, amap, xmap, zero with
-  | .leaf, .leaf, .leaf _, .leaf _, amap, xmap, zero => gemvRowsMat A amap x xmap zero
-  | _, _, _, _, amap, xmap, zero => gemvRowsByChunks A amap x xmap zero
+  | .leaf, .leaf, .leaf _, .leaf K, amap, xmap, zero =>
+    if xGather amap xmap then gemvRowsMat A amap (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) zero
+    else gemvRowsMat A amap x xmap zero
+  | _, _, _, _, amap, xmap, zero => gemvRowsByChunksBuf A amap (operandD x xmap) zero
 
 /-- **The fresh product `alpha * A x`, row-major over `rows`, in the order of the host**: what NumLean's
-`tensorGemvNew` takes. For a matrix one launch (`gemvNewMat`); for other shapes the rows of `gemvRowsByChunks`,
-scaled by `alpha` in place (`scalAll`). -/
+`tensorGemvNew` takes. For a matrix one launch, by rows or by columns (`gemvNewMatOrCols`), on the gathered `x` when that pays
+(`xGather`); for other shapes the rows of `gemvChunkN4`, scaled by `alpha` in place (`scalAll`). -/
 @[jit_unfold]
 def gemvNewByChunks {an xn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (x : R^[xn])
     (xmap : Layout cols h(xn)) : R^[rows.numel] :=
   match rr, rc, rows, cols, amap, xmap with
-  | .leaf, .leaf, .leaf _, .leaf _, amap, xmap => gemvNewMat alpha A amap x xmap (Tensor.replicate 0)
-  | _, _, _, _, amap, xmap => scalAll alpha (gemvRowsByChunks A amap x xmap (Tensor.replicate 0))
+  | .leaf, .leaf, .leaf _, .leaf K, amap, xmap =>
+    if xGather amap xmap then
+      gemvNewMatOrCols alpha A amap (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) (Tensor.replicate 0)
+    else gemvNewMatOrCols alpha A amap x xmap (Tensor.replicate 0)
+  | _, _, _, _, amap, xmap => scalAll alpha (gemvRowsByChunksBuf A amap (operandD x xmap) (Tensor.replicate 0))
 
 /-- **`y := alpha A x + beta y` through layouts of any rank, in the order of the host**: what NumLean's
-`tensorGemv` takes. For a matrix: without `beta` one launch (`gemvSetMat`), with `beta` the fresh product
-(`gemvNewMat`) and its fused addition to `beta * y` through the layout of `y` (`scatterOpt`): two launches. For
-other shapes the rows of `gemvRowsByChunks`, scaled and stored through the layout of `y`. -/
+`tensorGemv` takes. For a matrix: without `beta` one launch into `y` (`gemvSetMat`), or, for a matrix stored by columns, the fresh
+product stored through the layout of `y`; with `beta` the fresh product and its fused addition to `beta * y` through the layout of
+`y` (`scatterOpt`): two launches. For other shapes the rows of `gemvChunkN4`, scaled and stored through the layout of `y`. -/
 @[jit_unfold]
 def gemvByChunks {an xn yn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod rows cols) h(an))
     (x : R^[xn]) (xmap : Layout cols h(xn)) (y : R^[yn]) (ymap : Layout rows h(yn)) (hy : ymap.Injective) :
     R^[yn] :=
   match rr, rc, rows, cols, amap, xmap, ymap, hy with
-  | .leaf, .leaf, .leaf I, .leaf _, amap, xmap, ymap, hy =>
-    match beta with
-    | none => gemvSetMat alpha A amap x xmap y ymap hy
-    | some β =>
-      scatterOpt (shape := .leaf I) (some β) (gemvNewMat alpha A amap x xmap (Tensor.replicate 0)) y ymap hy
+  | .leaf, .leaf, .leaf I, .leaf K, amap, xmap, ymap, hy =>
+    if xGather amap xmap then
+      match beta with
+      | none => gemvSetMat alpha A amap (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) y ymap hy
+      | some β => scatterOpt (shape := .leaf I) (some β)
+          (gemvNewMatOrCols alpha A amap (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) (Tensor.replicate 0)) y ymap hy
+    else
+      match beta with
+      | none =>
+        if colOK amap then
+          scatterOpt (shape := .leaf I) none (gemvNewCols alpha A amap x xmap (Tensor.replicate 0)) y ymap hy
+        else gemvSetMat alpha A amap x xmap y ymap hy
+      | some β =>
+        scatterOpt (shape := .leaf I) (some β) (gemvNewMatOrCols alpha A amap x xmap (Tensor.replicate 0)) y ymap hy
   | _, _, _, _, amap, xmap, ymap, hy =>
-    scatterOpt beta (scalAll alpha (gemvRowsByChunks A amap x xmap (Tensor.replicate 0))) y ymap hy
+    scatterOpt beta (scalAll alpha (gemvRowsByChunksBuf A amap (operandD x xmap) (Tensor.replicate 0))) y ymap hy
 
 end Ops
 

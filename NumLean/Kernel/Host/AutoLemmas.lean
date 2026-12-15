@@ -42,7 +42,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The size-aware tensor algebra over the compiled kernels is the one over the specification**, for any decisions and
 codes and through any instance of `KernelOps R`. -/
-theorem tensorRingOpsAuto_eq [KernelOps R] [Direct R] (ch : Choice) (K : RealCodes R) :
+theorem tensorRingOpsAuto_eq [KernelOps R] (ch : Choice) (K : RealCodes R) :
     (tensorRingOpsAuto ch K : TensorRingOps Rs R) = tensorRingOpsAutoSpec ch := by
   unfold tensorRingOpsAuto tensorRingOpsAutoSpec
   rw [leafSplit_eq, tensorRingOps_eq]
@@ -58,7 +58,7 @@ theorem lawfulRoundingTensorRingOpsAutoSpec [KernelOps R] (h0 : AddZeroExact R) 
 
 /-- **The rounding laws of the size-aware tensor algebra of the host**, for any decisions and codes:
 `LawfulRoundingTensorRingOps Rs R` for `Host.tensorRingOpsAuto ch K`. -/
-theorem lawfulRoundingTensorRingOpsAuto [KernelOps R] [Direct R] (h0 : AddZeroExact R) (ch : Choice) (K : RealCodes R) :
+theorem lawfulRoundingTensorRingOpsAuto [KernelOps R] (h0 : AddZeroExact R) (ch : Choice) (K : RealCodes R) :
     @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOpsAuto ch K) := by
   unfold tensorRingOpsAuto
   rw [leafSplit_eq]

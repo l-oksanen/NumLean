@@ -155,6 +155,20 @@ section Rows
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
 
+/-- `gerRowsMat` is the launch of `gerRows` on the tuples of its operands. -/
+theorem gerRowsMat_eq_run {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
+    (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
+    gerRowsMat alpha x xmap y ymap A amap ha
+      = gerRows.runInPlace (K := gerRowsK)
+        (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+          (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
+        (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here
+        (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Layout.Lemmas.mat_inj amap ha))
+        (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an) := by
+  refine (StoreKernel.Lemmas.runOperands_eq ..).trans ?_
+  symm
+  exact StoreKernel.Lemmas.runInPlace_eq_eval _ _ _ _ _ _ _ gerRowsK rfl
+
 /-- **The entry of `gerRowsMat` at the position of the index `(i, j)`**: the fused
 `(alpha * x[xmap i]) * y[ymap j] + A[amap (i, j)]`. -/
 theorem getElem_gerRowsMat_dest {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn))
@@ -181,7 +195,7 @@ theorem getElem_gerRowsMat_dest {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (x
       = y[ymap (.leaf s)]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj) := by
     rw [← Layout.Lemmas.pos_vec]
     exact AnyBuf.Lemmas.read_ofTensor y ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj⟩
-  unfold gerRowsMat
+  rw [gerRowsMat_eq_run]
   refine (StoreKernel.Lemmas.getElem_runInPlace gerRows _
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here _ _ j).trans ?_
   have hd := Update.Lemmas.gerRows_destAt alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
@@ -208,7 +222,7 @@ theorem getElem_gerRowsMat_other {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (
     (ha : amap.Injective) (j : Fin an)
     (hno : ∀ t : FinHTuple (.prod (.leaf I) (.leaf J)), (amap.eval t.val).toScalar ≠ j.val) :
     (gerRowsMat alpha x xmap y ymap A amap ha)[j] = A[j] := by
-  unfold gerRowsMat
+  rw [gerRowsMat_eq_run]
   refine (StoreKernel.Lemmas.getElem_runInPlace gerRows _
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here _ _ j).trans ?_
   refine (StoreKernel.Lemmas.evalSeq_untouched gerRows
@@ -249,6 +263,20 @@ theorem getElem_gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap :
   · rename_i hi
     exact getElem_gerRowsMat_other alpha x xmap y ymap A amap ha ⟨idx, hidx⟩ fun t he => hi ⟨t, he⟩
 
+/-- `gerColsMat` is the launch of `gerCols` on the tuples of its operands. -/
+theorem gerColsMat_eq_run {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
+    (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an)) (ha : amap.Injective) :
+    gerColsMat alpha x xmap y ymap A amap ha
+      = gerCols.runInPlace (K := gerColsK)
+        (alpha, ((I : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
+          (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
+        (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here
+        (Update.Lemmas.gerCols_independent alpha I _ _ _ _ _ _ _ _ _ _ _ an (Lemmas.gerCols_dest_inj amap ha))
+        (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an) := by
+  refine (StoreKernel.Lemmas.runOperands_eq ..).trans ?_
+  symm
+  exact StoreKernel.Lemmas.runInPlace_eq_eval _ _ _ _ _ _ _ gerColsK rfl
+
 /-- **The entry of `gerColsMat` at the position of the index `(i, j)`**: the fused
 `(alpha * x[xmap i]) * y[ymap j] + A[amap (i, j)]`. -/
 theorem getElem_gerColsMat_dest {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn))
@@ -275,7 +303,7 @@ theorem getElem_gerColsMat_dest {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (x
       = y[ymap (.leaf s)]'(FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj) := by
     rw [← Layout.Lemmas.pos_vec]
     exact AnyBuf.Lemmas.read_ofTensor y ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt ymap _ hvj⟩
-  unfold gerColsMat
+  rw [gerColsMat_eq_run]
   refine (StoreKernel.Lemmas.getElem_runInPlace gerCols _
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here _ _ j).trans ?_
   have hd := Update.Lemmas.gerCols_destAt alpha (I : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
@@ -302,7 +330,7 @@ theorem getElem_gerColsMat_other {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (
     (ha : amap.Injective) (j : Fin an)
     (hno : ∀ t : FinHTuple (.prod (.leaf I) (.leaf J)), (amap.eval t.val).toScalar ≠ j.val) :
     (gerColsMat alpha x xmap y ymap A amap ha)[j] = A[j] := by
-  unfold gerColsMat
+  rw [gerColsMat_eq_run]
   refine (StoreKernel.Lemmas.getElem_runInPlace gerCols _
     (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here _ _ j).trans ?_
   refine (StoreKernel.Lemmas.evalSeq_untouched gerCols
@@ -373,6 +401,22 @@ theorem gerByRowsMat_eq {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : La
 
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
+/-- `gerGathered` reads its vectors only through their gathered entries. -/
+theorem gerGathered_congr {xn' yn' : Nat} {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn))
+    (y : R^[yn]) (ymap : Layout cols h(yn)) (x' : R^[xn']) (xmap' : Layout rows h(xn')) (y' : R^[yn'])
+    (ymap' : Layout cols h(yn')) (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective)
+    (hx : Layout.gather x xmap = Layout.gather x' xmap') (hy : Layout.gather y ymap = Layout.gather y' ymap') :
+    gerGathered alpha x xmap y ymap A amap ha = gerGathered alpha x' xmap' y' ymap' A amap ha := by
+  -- the launch as a function of the two gathered vectors
+  let F : R^[rows.numel] → R^[cols.numel] → R^[an] := fun gx gy =>
+    (gerN (Layout.grid1 amap).dims.length).runInPlace (K := gerN.built _) (alpha, Env.ints (gerInts amap) _)
+      (AnyBuf.ofTensor A, (AnyBuf.ofTensor gx, (AnyBuf.ofTensor gy, ()))) (Layout.grid1 amap) .here
+      (Update.Lemmas.gerN_independent _ alpha _ _ _ _ _ an (Lemmas.ger_posA_inj amap ha))
+      (Update.Lemmas.gerN_inPlace _ alpha _ _ _ _ _ an)
+  have h : F (Layout.gather x xmap) (Layout.gather y ymap) = F (Layout.gather x' xmap') (Layout.gather y' ymap') := by
+    rw [hx, hy]
+  exact h
+
 /-- **`gerByRows` is `gerGathered`**: for a matrix the one launch stores what the gathers and the launch of `gerN` store,
 entry by entry, in every model; for other shapes it is `gerGathered` by definition. So the theorems about `gerGathered` (the
 equality with NumLean's `tensorGer` over the reals, the rounding bound) hold for `gerByRows`. -/
@@ -381,7 +425,13 @@ theorem gerByRows_eq {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout ro
     gerByRows alpha x xmap y ymap A amap ha = gerGathered alpha x xmap y ymap A amap ha := by
   unfold gerByRows
   split
-  · exact gerByRowsMat_eq alpha x _ y _ A _ _
+  · split
+    · exact (gerByRowsMat_eq alpha x _ _ _ A _ _).trans
+        (gerGathered_congr alpha x _ _ _ x _ y _ A _ _ rfl (Layout.Lemmas.gather_gather_leaf y _))
+    · split
+      · exact (gerByRowsMat_eq alpha _ _ y _ A _ _).trans
+          (gerGathered_congr alpha _ _ y _ x _ y _ A _ _ (Layout.Lemmas.gather_gather_leaf x _) rfl)
+      · exact gerByRowsMat_eq alpha x _ y _ A _ _
   · rfl
 
 end Rows

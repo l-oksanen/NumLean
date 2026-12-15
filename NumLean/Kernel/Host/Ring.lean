@@ -4,13 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Ops.Direct
 public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Ops.Gemm
 public import NumLean.Kernel.Host.Precompiled
+public import NumLean.Kernel.Ops.Gemv
+public import NumLean.Kernel.Ops.Ger
+public import NumLean.Kernel.Ops.ReduceDense
 public import NumLean.Kernel.Host.Lib
-public import NumLean.Kernel.Host.Lib.Direct
-public import NumLean.Kernel.Host.Ops.Reduce
 public import NumLean.Kernel.Ring.TensorRingOps
 
 /-!
@@ -22,16 +22,14 @@ method the two sides of the host:
 * `Host.tensorRingOpsSpec`: the specification: every method an operation of `Kernel/Ops/`, a launch through
   `KernelOps` (the interpreter, any backend);
 * `Host.tensorRingOps K`: the compiled structure: every method a compiled operation over the codes
-  `K : Host.RealCodes R`, with the launches on the operands `[Host.Direct R]` (`Host/Ops/Direct.lean`: for a
-  shape of one axis, and for a matrix in `tensorGer`, an operation is the straight-line test of its launch and one
-  call of the C, and builds no tuple). It is equal to the specification (`Host.Lemmas.tensorRingOps_eq`).
+  `K : Host.RealCodes R` (the matrix product) or an operation of `Kernel/Ops/`. It is equal to the specification (`Host.Lemmas.tensorRingOps_eq`).
 
 | method | `Host.tensorRingOpsSpec` | `Host.tensorRingOps K` |
 |---|---|---|
 | `tensorSum`, `tensorDot` | `Ops.sumByChunksDense`, `Ops.dotByChunksDense`, entry `0` | the same |
 | `tensorAxpy`, `tensorAxpySelf`, `tensorScal`, `tensorMul` | `Ops.axpy`, `axpySelf`, `scal`, `mul` | the same |
-| `tensorGemvNew`, `tensorGemv` | `Ops.gemvNewByChunks`, `Ops.gemvByChunks` | `Host.Ops.gemvNewByChunks`, `gemvByChunks` |
-| `tensorGer` | `Ops.gerByEntry` | `Host.Ops.gerByRowsDirect` (the same tensor: `Ops.Lemmas.gerByEntry_eq_gerByRows`) |
+| `tensorGemvNew`, `tensorGemv` | `Ops.gemvNewByChunks`, `Ops.gemvByChunks` | the same |
+| `tensorGer` | `Ops.gerByEntry` | `Ops.gerByRows` (the same tensor: `Ops.Lemmas.gerByEntry_eq_gerByRows`) |
 | `tensorGemmNew`, `tensorGemm` | `Ops.gemmNew`, `Ops.gemm` (the plain product) | `Host.gemmNewByTiles`, `Host.gemmByTiles` |
 
 What each operation launches is in the table of `Kernel/Ops.lean`. The specification differs from the device
@@ -81,11 +79,8 @@ product is the plain one (`Ops.gemm`, `Ops.gemmNew`). What `Host.tensorRingOps` 
 
 /-- **The tensor algebra interface of a real scalar, by compiled kernels**: every method a compiled operation
 over the codes `K` (the table of the module docstring). Not an instance. -/
-@[instance_reducible, inline, jit_unfold] def tensorRingOps [KernelOps R] [Direct R] (K : RealCodes R) : TensorRingOps Rs R :=
+@[instance_reducible, inline, jit_unfold] def tensorRingOps [KernelOps R] (K : RealCodes R) : TensorRingOps Rs R :=
   let T := K.gemm
-  let C := K.chunk
-  let X := K
-  let L := T.lib
   { tensorSum := fun xs xmap => (KernelLang.Ops.sumByChunksDense xs xmap)[(0 : Fin 1)]
     tensorAxpy := fun a xs xmap ys ymap hymap => KernelLang.Ops.axpy a xs xmap ys ymap hymap
     tensorAxpySelf := fun a data srcMap dstMap hdst h => KernelLang.Ops.axpySelf a data srcMap dstMap hdst h
@@ -93,11 +88,11 @@ over the codes `K` (the table of the module docstring). Not an instance. -/
     tensorDot := fun xs xmap ys ymap => (KernelLang.Ops.dotByChunksDense xs xmap ys ymap)[(0 : Fin 1)]
     tensorMul := fun xs xmap ys ymap hymap => KernelLang.Ops.mul xs xmap ys ymap hymap
     tensorGemv := fun _ alpha beta A amap x xmap y ymap hymap =>
-      Ops.gemvByChunks X.mat L C alpha beta A amap x xmap y ymap hymap
-    tensorGer := fun alpha x xmap y ymap A amap hamap => Ops.gerByRowsDirect X.ger L alpha x xmap y ymap A amap hamap
+      KernelLang.Ops.gemvByChunks alpha beta A amap x xmap y ymap hymap
+    tensorGer := fun alpha x xmap y ymap A amap hamap => KernelLang.Ops.gerByRows alpha x xmap y ymap A amap hamap
     tensorGemm := fun _ _ alpha beta A amap B bmap Cm cmap hcmap =>
       gemmByTiles T alpha beta A amap B bmap Cm cmap hcmap
-    tensorGemvNew := fun _ alpha A amap x xmap => Ops.gemvNewByChunks X.mat L C alpha A amap x xmap
+    tensorGemvNew := fun _ alpha A amap x xmap => KernelLang.Ops.gemvNewByChunks alpha A amap x xmap
     tensorGemmNew := fun _ _ alpha A amap B bmap => gemmNewByTiles T alpha A amap B bmap }
 
 -- the kernels that the methods launch are compiled in `Host/Precompiled.lean`

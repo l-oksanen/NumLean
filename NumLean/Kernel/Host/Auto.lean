@@ -70,7 +70,7 @@ specification `Host.tensorRingOpsSpec` (the launches through `KernelOps`) otherw
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
 so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vectors split on the shape
 (`Host.leafSplit`). Not an instance. -/
-@[instance_reducible, inline, jit_unfold] def tensorRingOpsAuto [KernelOps R] [Direct R] (ch : Choice) (K : RealCodes R) :
+@[instance_reducible, inline, jit_unfold] def tensorRingOpsAuto [KernelOps R] (ch : Choice) (K : RealCodes R) :
     TensorRingOps Rs R :=
   leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps K))
 

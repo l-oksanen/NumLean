@@ -130,28 +130,25 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- **`A := alpha x yᵀ + A` for a matrix, by rows**, in place: one launch of `gerRows` on the grid of the rows,
-with the offsets and the strides of the three layouts. Nothing is gathered. -/
+with the offsets and the strides of the three layouts as arguments (`StoreKernel.runOperands`: on the host nothing is built for
+them). Nothing is gathered. -/
 @[jit_unfold]
 def gerRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
-  gerRows.runInPlace (K := gerRowsK)
-    (alpha, ((J : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
-      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (I : Grid) .here
+  gerRows.runOperands gerRowsK rfl true 8 2 rfl rfl alpha (J : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y true I
     (Update.Lemmas.gerRows_independent alpha J _ _ _ _ _ _ _ _ _ _ _ an (Layout.Lemmas.mat_inj amap ha))
     (Update.Lemmas.gerRows_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
 
 /-- **`A := alpha x yᵀ + A` for a matrix, by columns**, in place: one launch of `gerCols` on the grid of the
-columns, with the offsets and the strides of the three layouts. Nothing is gathered. -/
+columns, as `gerRowsMat`. Nothing is gathered. -/
 @[jit_unfold]
 def gerColsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.leaf I) h(xn)) (y : R^[yn])
     (ymap : Layout (.leaf J) h(yn)) (A : R^[an]) (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
     (ha : amap.Injective) : R^[an] :=
-  gerCols.runInPlace (K := gerColsK)
-    (alpha, ((I : Int), (Layout.offZ xmap, (Layout.leafStride xmap, (Layout.offZ ymap, (Layout.leafStride ymap,
-      (Layout.offZ amap, (Layout.rowStride amap, (Layout.colStride amap, ())))))))))
-    (AnyBuf.ofTensor A, (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ()))) (J : Grid) .here
+  gerCols.runOperands gerColsK rfl true 8 2 rfl rfl alpha (I : Int) (Layout.offZ xmap) (Layout.leafStride xmap) (Layout.offZ ymap)
+    (Layout.leafStride ymap) (Layout.offZ amap) (Layout.rowStride amap) (Layout.colStride amap) A x y true J
     (Update.Lemmas.gerCols_independent alpha I _ _ _ _ _ _ _ _ _ _ _ an (Lemmas.gerCols_dest_inj amap ha))
     (Update.Lemmas.gerCols_inPlace alpha _ _ _ _ _ _ _ _ _ _ _ _ an)
 
@@ -165,16 +162,42 @@ def gerByRowsMat {I J an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout (.
   if Layout.colStride amap ≤ Layout.rowStride amap then gerRowsMat alpha x xmap y ymap A amap ha
   else gerColsMat alpha x xmap y ymap A amap ha
 
+/-- The entries of a matrix from which `gerByRows` gathers a strided vector first: `64 x 64`, where the gather wins (f64); it
+loses 3.5 times at `16 x 16`. -/
+def gerGatherFrom : Nat := 4096
+
+/-- **`y` is gathered first** (`gerByRows`): the launch goes by rows (`gerByRowsMat`), the columns of `A` have the
+stride `1` and `y` has not. Gathered, `y` is read with vector loads like the row of `A`; in place, every entry of
+`y` is loaded by itself. The gather is one pass over `J` entries and one launch, so only for a matrix of
+`gerGatherFrom` entries or more. -/
+@[inline] def gerGatherY {I J an yn : Nat} (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
+    (ymap : Layout (.leaf J) h(yn)) : Bool :=
+  decide (gerGatherFrom ≤ I * J) && decide (Layout.colStride amap ≤ Layout.rowStride amap) && Layout.colStride amap == 1 &&
+    Layout.leafStride ymap != 1
+
+/-- **`x` is gathered first** (`gerByRows`): the launch goes by columns, the rows of `A` have the stride `1` and `x`
+has not (`gerGatherY` with the roles of the rows and the columns swapped). -/
+@[inline] def gerGatherX {I J an xn : Nat} (amap : Layout (.prod (.leaf I) (.leaf J)) h(an))
+    (xmap : Layout (.leaf I) h(xn)) : Bool :=
+  decide (gerGatherFrom ≤ I * J) && decide (Layout.rowStride amap < Layout.colStride amap) && Layout.rowStride amap == 1 &&
+    Layout.leafStride xmap != 1
+
 variable {rr rc : Rank} {rows : Shape rr} {cols : Shape rc}
 
 /-- **`A := alpha x yᵀ + A` through layouts of any rank**, in place: what NumLean's `tensorGer` takes. For a
-matrix (`rows` and `cols` of one axis each) one launch by rows or by columns, without gathers and without a
-division (`gerByRowsMat`); otherwise `gerGathered`. It is `gerGathered` (`Lemmas.gerByRows_eq`). -/
+matrix (`rows` and `cols` of one axis each) one launch by rows or by columns, without a division (`gerByRowsMat`), after a
+gather of the vector that the launch reads along the consecutive entries of `A` when that vector is strided
+(`gerGatherY`, `gerGatherX`); otherwise `gerGathered`. It is `gerGathered` (`Lemmas.gerByRows_eq`). -/
 @[jit_unfold]
 def gerByRows {an xn yn : Nat} (alpha : R) (x : R^[xn]) (xmap : Layout rows h(xn)) (y : R^[yn]) (ymap : Layout cols h(yn))
     (A : R^[an]) (amap : Layout (.prod rows cols) h(an)) (ha : amap.Injective) : R^[an] :=
   match rr, rows, rc, cols, xmap, ymap, amap, ha with
-  | _, .leaf _, _, .leaf _, xmap, ymap, amap, ha => gerByRowsMat alpha x xmap y ymap A amap ha
+  | _, .leaf I, _, .leaf J, xmap, ymap, amap, ha =>
+    if gerGatherY amap ymap then
+      gerByRowsMat alpha x xmap (Layout.gather y ymap) (Layout.rowMajor (.leaf J)) A amap ha
+    else if gerGatherX amap xmap then
+      gerByRowsMat alpha (Layout.gather x xmap) (Layout.rowMajor (.leaf I)) y ymap A amap ha
+    else gerByRowsMat alpha x xmap y ymap A amap ha
   | _, _, _, _, xmap, ymap, amap, ha => gerGathered alpha x xmap y ymap A amap ha
 
 end Rows

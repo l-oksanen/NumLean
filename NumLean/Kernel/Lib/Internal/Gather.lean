@@ -64,6 +64,18 @@ theorem Layout.Internal.read_gather {q : Rank} {shape : Shape q} {n : Nat} (A : 
   rw [AnyBuf.Lemmas.read_ofTensor _ (IndexType.toFin t), Layout.Internal.getElem_gather]
   simp only [IndexType.fromFin_toFin]
 
+/-- **A vector of one axis and its entries gathered** (read row-major, `Layout.rowMajor`) have the same gathered
+entries. -/
+theorem Layout.Internal.gather_gather_leaf {K xn : Nat} (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) :
+    Layout.gather (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) = Layout.gather x xmap := by
+  refine Tensor.Lemmas.ext fun e => ?_
+  rw [Layout.Internal.getElem_gather (Layout.gather x xmap)]
+  have hp : Layout.plain (Layout.rowMajor (.leaf K)) = true := by
+    simp [Layout.plain, Layout.rowGo, Layout.rowMajor, FinHTupleMap.rowMajorMap, HTupleMap.rowMajorMap,
+      HTuple.rowMajorStride]
+  rw [Tensor.Lemmas.getElem_fin_eq_getElem_nat]
+  exact Tensor.Lemmas.getElem_nat_congr _ (Layout.Lemmas.pos_plain _ hp e) _ _
+
 end
 
 end NumLean.KernelLang

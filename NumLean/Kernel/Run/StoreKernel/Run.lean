@@ -108,7 +108,7 @@ of independence and the proof that the launch may store into the buffer it reads
 /-- **An update in place by a launch on operands** (`KernelOps.launchOperands`, `Run/Operands.lean`): `StoreKernel.runInPlace` of a
 kernel whose first buffer is the output, with the parameters and the tensors as arguments; on the host nothing is built for them.
 It is the reference (`StoreKernel.Lemmas.runOperands_eq`). The kernel object `K` is what the compiled code launches. -/
-@[inline, jit_unfold] def runOperands [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
+@[inline, jit_unfold] def runOperands [KernelOps R] (k : StoreKernel .real P) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
     (N B : Nat) (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs true B = k.sig.bufs) (c : R)
     (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
     (axis : Bool) (e : Nat)
@@ -122,7 +122,7 @@ It is the reference (`StoreKernel.Lemmas.runOperands_eq`). The kernel object `K`
     (fun _ => by subst hK; cases axis <;> exact StoreKernel.Lemmas.inPlace_toKernel k _ _ _ _ 1 _ h hs)).1
 
 /-- **A launch on operands is the reference** on the tuples of the operands. -/
-theorem Lemmas.runOperands_eq [KernelOps R] (k : StoreKernel) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
+theorem Lemmas.runOperands_eq [KernelOps R] (k : StoreKernel .real P) (K : Kernel) (hK : K = k.toKernel) (real : Bool)
     (N B : Nat) (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs true B = k.sig.bufs) (c : R)
     (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
     (axis : Bool) (e : Nat)
@@ -137,7 +137,7 @@ theorem Lemmas.runOperands_eq [KernelOps R] (k : StoreKernel) (K : Kernel) (hK :
   cases axis <;> exact (KernelOps.launchOperands (Rt := Rt) k.toKernel real N true B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z _ e _ _).2
 
 /-- An update in place is the reference from the contents of its buffer. -/
-theorem Lemmas.runInPlace_eq_eval [KernelOps R] (k : StoreKernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+theorem Lemmas.runInPlace_eq_eval [KernelOps R] (k : StoreKernel .real P) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (n : Grid) (j : Var k.sig.bufs .real) (h : k.Independent params (Ins.views k.sig.bufs ins) n (ins.get j).size)
     (hs : k.InPlace params (Ins.views k.sig.bufs ins) n (ins.get j).size j.idx) (K : Kernel) (hK : K = k.toKernel) :
     k.runInPlace params ins n j h hs K hK = k.toKernel.evalTensorAt params ins n.dims 0 (ins.get j).tensor :=
