@@ -170,7 +170,13 @@ unsafe def floorOfImpl (k : Kernel) : Option Nat :=
   let c := Host.Jit.Prepared.ofKernelKept k
   match (HasHostScalar.hostScalar : Option (HostScalar R Rs)) with
   | none => none
-  | some hs => if c.flags == 0 then none else some (c.cell.peek (6 + Host.Jit.precSlot (Host.Jit.precOf hs.prec))).toNat
+  | some hs =>
+    if c.flags == 0 then none
+    else
+      let floor := (c.cell.peek (6 + Host.Jit.precSlot (Host.Jit.precOf hs.prec))).toNat
+      match k.work with
+      | .lit ops => some ((floor + ops - 1) / ops)
+      | _ => none
 
 /-- The least number of groups of a launch of `k` that may be worth a team (`Host.Jit.teamFloor`). -/
 @[implemented_by floorOfImpl] opaque floorOf (R : Type) {Rs : Type} [RealModelOps R Rs] (k : Kernel) : Option Nat

@@ -10,6 +10,8 @@ public import NumLean.Kernel.Lib.Gemm.Entry
 public meta import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Lib.Gemm.TileCP
 public meta import NumLean.Kernel.Lib.Gemm.TileCP
+public import NumLean.Kernel.Lib.Gemm.TileSizes
+public meta import NumLean.Kernel.Lib.Gemm.TileSizes
 
 /-!
 # The kernels of the matrix product by tiles, compiled on the host
@@ -50,18 +52,6 @@ The closed instances of `gemmTileC` that the host compiles. A tile is as many su
 CPU keeps in registers: `8 x 48` scalars of `Float32` are 24 vectors of 512 bits, of the 32 registers; `6 x 16`
 are 12 vectors of 256 bits, of the 16. -/
 
-/-- Tiles of `8 x 48`: `Float32` in 512-bit vectors (three vectors a row). -/
-def gemmTileC8x48 : Kernel := gemmTileC 8 48
-/-- Tiles of `4 x 16`: `Float32` in 512-bit vectors, for the matrices without room for `8 x 48`. -/
-def gemmTileC4x16 : Kernel := gemmTileC 4 16
-/-- Tiles of `6 x 16`: `Float32` in 256-bit vectors. -/
-def gemmTileC6x16 : Kernel := gemmTileC 6 16
-/-- Tiles of `8 x 24`: `Float64` in 512-bit vectors (three vectors a row). -/
-def gemmTileC8x24 : Kernel := gemmTileC 8 24
-/-- Tiles of `4 x 8`: `Float64` in 512-bit vectors, for the matrices without room for `8 x 24`. -/
-def gemmTileC4x8 : Kernel := gemmTileC 4 8
-/-- Tiles of `6 x 8`: `Float64` in 256-bit vectors. -/
-def gemmTileC6x8 : Kernel := gemmTileC 6 8
 
 attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)] gemmTileC8x48 gemmTileC4x16
   gemmTileC8x24 gemmTileC4x8
@@ -75,27 +65,7 @@ attribute [kernel_extern] gemmEntryA
 The same tiles reading `B` from panels (`gemmTileCP`, `Lib/Gemm/TileCP.lean`), and the kernels that make the
 panels (`gemmPackB`), one per width of a tile. -/
 
-/-- `gemmTileC8x48` on packed panels. -/
-def gemmTileCP8x48 : Kernel := gemmTileCP 8 48
-/-- `gemmTileC4x16` on packed panels. -/
-def gemmTileCP4x16 : Kernel := gemmTileCP 4 16
-/-- `gemmTileC6x16` on packed panels. -/
-def gemmTileCP6x16 : Kernel := gemmTileCP 6 16
-/-- `gemmTileC8x24` on packed panels. -/
-def gemmTileCP8x24 : Kernel := gemmTileCP 8 24
-/-- `gemmTileC4x8` on packed panels. -/
-def gemmTileCP4x8 : Kernel := gemmTileCP 4 8
-/-- `gemmTileC6x8` on packed panels. -/
-def gemmTileCP6x8 : Kernel := gemmTileCP 6 8
 
-/-- The panels of `48` columns (`gemmTileCP8x48`). -/
-def gemmPackB48 : Kernel := gemmPackB 48
-/-- The panels of `24` columns (`gemmTileCP8x24`). -/
-def gemmPackB24 : Kernel := gemmPackB 24
-/-- The panels of `16` columns (`gemmTileCP4x16`, `gemmTileCP6x16`). -/
-def gemmPackB16 : Kernel := gemmPackB 16
-/-- The panels of `8` columns (`gemmTileCP4x8`, `gemmTileCP6x8`). -/
-def gemmPackB8 : Kernel := gemmPackB 8
 
 attribute [kernel_extern (wide := "avx512f,avx512vl,avx512dq,avx512bw") (parallel := true)] gemmTileCP8x48
   gemmTileCP4x16 gemmTileCP8x24 gemmTileCP4x8

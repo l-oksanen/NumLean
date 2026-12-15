@@ -6,6 +6,7 @@ module
 
 public import NumLean.Kernel.Host.Extern.Text
 public import NumLean.Kernel.Host.TestLemmas
+public import NumLean.Kernel.Machine.OpCount
 public import Std.Data.HashMap
 
 /-!
@@ -22,7 +23,7 @@ and defines nothing at the level of the file.
 **The calls.** `#1` is the address of an array of words, `#2` the phase (`#3` is not used).
 
 * Phase `0` (`numlean_jit_prepare`, `c/numlean_jit.c`), the words `ctx, params, ins, gdims, outs, small, big`: writes
-  the number of groups to `ctx[0]` and the arguments of the launch from `ctx[ctxHead]` on (`Kernel.launchSig k`), and
+  the number of groups to `ctx[0]`, the work of the launch (`Kernel.work`) to `ctx[3]` and the arguments of the launch from `ctx[ctxHead]` on (`Kernel.launchSig k`), and
   returns the verdict: `0` this launch is not run by compiled code, `1` with bounds tests, `2` without. It reads the
   objects and changes none. `outs` is the tuple of the storages of the outputs, of which it reads the sizes; `small`
   the words of the parameters that are small arrays (`smallSlots`: how they are stored is the choice of the scalar's
@@ -88,8 +89,8 @@ end
 
 namespace Entry
 
-/-- The words of the context before the arguments of the launch: the number of groups, the verdict, the entry. -/
-def ctxHead : Nat := 3
+/-- The words of the context before the arguments of the launch: the number of groups, the verdict, the entry, the work. -/
+def ctxHead : Nat := 4
 
 /-- The field `i` of the constructor object `o`. -/
 def field (o : String) (i : Nat) : String := s!"(*(const char* const*)({o} + {8 + 8 * i}))"
@@ -285,6 +286,20 @@ def test (pl : Plan) : M Unit := do
       let cs ← cs.mapM (cond (elems pl.owidths false))
       say s!"hk_res = !hk_ok ? 0 : ({" && ".intercalate ("!hk_ov" :: cs)}) ? 2 : 1;\n"
 
+/-- About how many operations the launch is (`Kernel.work`), as an expression of C of type `double`. The numbers of the launch are
+those that the test read. -/
+def work (elems : Nat → M String) : Work → M String
+  | .lit n => return s!"{n}."
+  | .atom a => return s!"(double){← atom elems a}"
+  | .add a b => return s!"({← work elems a} + {← work elems b})"
+  | .mul a b => return s!"({← work elems a} * {← work elems b})"
+  | .div a c => return s!"({← work elems a} / {c}.)"
+
+/-- Write the work of the launch into the context: the groups times the operations of one, at most `2 ^ 63`. A guess for the team
+only. After the test, whose flag of an overflow the atoms share. -/
+def writeWork (k : Kernel) (pl : Plan) : M Unit := do
+  say s!"double hk_w = (double)hk_ng * {← work (elems pl.owidths false) k.work}; hk_c[3] = hk_w < 9e18 ? (uint64_t)hk_w : 1ull << 63;\n"
+
 /-! ### The entry -/
 
 /-- The position of the first word of the small array `i` among `small`. -/
@@ -325,6 +340,7 @@ def prepare (k : Kernel) (args : List LaunchArg) (pl : Plan) (p : Prec) : M Unit
   say "hk_c[0] = hk_ng;\n"
   (args.zipIdx).forM fun (a, i) => do say s!"hk_c[{i + ctxHead}] = {← slot k a};\n"
   test pl
+  writeWork k pl
   (args.zipIdx).forM fun (a, i) => do if a.role matches .inBounds then say s!"hk_c[{i + ctxHead}] = hk_res == 2;\n"
 
 /-- The phase `1`. The inputs are the first arguments of a launch (`Kernel.launchSig`). -/
@@ -379,6 +395,7 @@ def operands (k : Kernel) (args : List LaunchArg) (pl : Plan) (p : Prec) (b : St
     let v ← if a.role matches .output _ then pure "(uint64_t)(size_t)(hk_y + 24)" else slot k a
     say s!"hk_c[{i + ctxHead}] = {v};\n"
   test pl
+  writeWork k pl
   (args.zipIdx).forM fun (a, i) => do if a.role matches .inBounds then say s!"hk_c[{i + ctxHead}] = hk_res == 2;\n"
   say s!"extern uint8_t {b}(size_t, size_t, size_t); hk_res = hk_res ? (size_t)&{b} : 0;\n"
 

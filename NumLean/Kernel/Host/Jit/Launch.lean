@@ -79,15 +79,12 @@ structure Facts where
   words : USize
   /-- The components of the parameters that are small arrays (`Host.Jit.smallSlots`). -/
   small : List (Bool × Nat × Nat)
-  /-- The operations of a group (`Kernel.opCount`). -/
-  ops : Nat
 
 /-- The facts of a kernel. -/
 def Facts.of (k : Kernel) : Facts where
   pre := k.hasPre
   words := (ctxWords k).toUSize
   small := smallSlots k
-  ops := k.opCount
 
 /-- **A kernel prepared for the JIT** (see the module documentation). -/
 structure Prepared (k : Kernel) where
@@ -213,29 +210,26 @@ opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRep
 
 /-! ### The team -/
 
-/-- The operations that `Kernel.opCount` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
+/-- The operations that `Kernel.work` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
 launches is measured: two loads, two operations, a store. -/
 def axpyOps : Nat := 5
 
-/-- **The team word of a launch** of `groups` groups of `ops` operations: that of an element-wise launch with as many
-operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process, `NUMLEAN_THREADS`). The
-launch has the proof that its groups are independent, so every team gives the same result; this decides the speed
-only. A loop whose length is known at the launch only counts once in `ops`, so a kernel with long rows and few groups
-runs on fewer threads than it could use. -/
-def launchTeam (p : HostPrec) (ops groups : Nat) : Nat :=
-  let work := groups * ops / axpyOps
+/-- **The team word of a launch** of `ops` operations (the word of the context that the entry writes, `Kernel.work`): that of an
+element-wise launch with as many operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process,
+`NUMLEAN_THREADS`). The launch has the proof that its groups are independent, so every team gives the same result; this decides
+the speed only. -/
+def launchTeam (p : HostPrec) (ops : Nat) : Nat :=
   match p with
-  | .f32 => elemTeam32 work
-  | .f64 => elemTeam64 work
+  | .f32 => elemTeam32 (ops / axpyOps)
+  | .f64 => elemTeam64 (ops / axpyOps)
 
-/-- The least number of groups for which `launchTeam` may be more than `1`: that with twice the work of a thread
-(`Host.teamPer`); the greatest word when there is none. -/
-def teamFloor (p : HostPrec) (ops : Nat) : USize :=
+/-- The least number of operations for which `launchTeam` may be more than `1`: twice the work of a thread (`Host.teamPer`); the
+greatest word when there is none. -/
+def teamFloor (p : HostPrec) : USize :=
   let per := match p with
     | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory.floor
     | .f64 => (Tuning.current.f64.schedOf .axpy .fast).memory.floor
-  let g := (2 * per * axpyOps + ops - 1) / ops
-  if per == 0 || ops == 0 || USize.size ≤ g then (0 : USize) - 1 else g.toUSize
+  if per == 0 || USize.size ≤ 2 * per * axpyOps then (0 : USize) - 1 else (2 * per * axpyOps).toUSize
 
 /-! ### The facts of a kernel, as words
 
@@ -256,8 +250,8 @@ and the flags (`5`, written last, so that who sees them sees the others). `unsaf
 @[noinline] unsafe def Prepared.setFacts {k : Kernel} (c : Prepared k) : BaseIO USize := do
   let f := c.facts.get
   c.cell.set 4 f.words
-  c.cell.set 6 (teamFloor .f32 f.ops)
-  c.cell.set 7 (teamFloor .f64 f.ops)
+  c.cell.set 6 (teamFloor .f32)
+  c.cell.set 7 (teamFloor .f64)
   let fl := flagSet ||| (if f.pre then flagPre else 0) ||| (if f.small.isEmpty then 0 else flagSmall)
   c.cell.set 5 fl
   return fl
@@ -267,13 +261,13 @@ and the flags (`5`, written last, so that who sees them sees the others). `unsaf
   let fl := c.cell.peek 5
   if fl != 0 then fl else unsafeBaseIO c.setFacts
 
-/-- `launchTeam` of a prepared kernel, for a launch of `teamFloor` groups or more. -/
-@[noinline] def Prepared.teamAbove {k : Kernel} (c : Prepared k) (p : HostPrec) (groups : USize) : USize :=
-  (launchTeam p c.facts.get.ops groups.toNat).toUSize
+/-- `launchTeam`, for a launch of `teamFloor` operations or more. -/
+@[noinline] def teamAbove (p : HostPrec) (ops : USize) : USize := (launchTeam p ops.toNat).toUSize
 
-/-- `launchTeam` of a prepared kernel: the calling thread alone, without any object, below `teamFloor` groups. -/
-@[inline] unsafe def Prepared.team {k : Kernel} (c : Prepared k) (p : HostPrec) (groups : USize) : USize :=
-  if groups < c.cell.peek (precSlot (precOf p) + 6) then 1 else c.teamAbove p groups
+/-- `launchTeam` of a launch of `ops` operations by a prepared kernel: the calling thread alone, without any object, below
+`teamFloor`. -/
+@[inline] unsafe def Prepared.team {k : Kernel} (c : Prepared k) (p : HostPrec) (ops : USize) : USize :=
+  if ops < c.cell.peek (precSlot (precOf p) + 6) then 1 else teamAbove p ops
 
 /-! ### The calls of an entry (`c/numlean_jit.c`) -/
 
@@ -284,7 +278,7 @@ sizes of the outputs, tests the launch, and writes the arguments of the body (ph
   (ins : @& β) (gdims : @& List Nat) (outs : @& γ) (small : @& ByteArray) : ByteArray
 
 /-- A word of the head of a context: `0` the number of groups, `1` the verdict (`0`: the launch is not run by this
-code). -/
+code), `3` the operations of the launch, a guess (`Entry.writeWork`). -/
 @[extern "numlean_jit_ctx_word"] unsafe opaque ctxWord (ctx : @& ByteArray) (i : USize) : USize
 
 /-- **The run of a launch** whose verdict is not `0`, on `team` threads: the outputs `outs`, whose storages hold their
@@ -399,7 +393,7 @@ nothing is taken out of `c`, which is shared between the threads, on the path of
     (shared : List Nat) (proved : Bool) : Outs R ms :=
   let ctx := c.begin_ hs (unsafeCast params) (unsafeCast ins) gdims outs proved
   if ctxWord ctx 1 == 0 then c.refused hs params ins gdims outs proved
-  else finish ctx ins outs shared (c.team hs.prec (ctxWord ctx 0))
+  else finish ctx ins outs shared (c.team hs.prec (ctxWord ctx 3))
 
 /-- Per declared output, the number of the input whose storage it is plus one, or `0` (`finish`). -/
 def aliases {Γ : List Ty} : List (OutDecl Γ) → List Nat

@@ -173,7 +173,7 @@ launch must hand it the same object every time (`Kernel/Run/Cached.lean`). The s
 
 | spelling | what it is | kernels |
 |---|---|---|
-| `X.built` | the `Kernel` of a per-element or store kernel `X`, a constant | `scalS.built`, `gerS.built`, `gemmBatch.built` |
+| `X.built` | the `Kernel` of a per-element or store kernel `X`, a constant | `scalS.built`, `gerS.built`, `gemmBatch.built`, `gemmEntryA.built` |
 | `X.built r`, `X.built.cached r` | the same for a family indexed by the rank, from the table `X.table` of the first ranks (`Cached.table`); the compiled `X.built` is `X.built.cached` | `updN`, `scalN`, `axpySelfN`, `gerN`, `gatherN`, `scatterRedN` |
 | `X8 r`, `X8.cached r` | a family of `Kernel`s with its number of lanes fixed, from `X8.table` | `sumLanesN8`, `dotLanesN8`, `gemvLanesAN8`, `sumChunkN4`, `dotChunkN4`, `gemvChunkN4` |
 | `XK` | the `Kernel` of a store kernel `X`, a constant | `gerRowsK`, `gerColsK` |

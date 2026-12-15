@@ -471,8 +471,8 @@ LEAN_EXPORT size_t numlean_jit_cell_peek(b_lean_obj_arg c, size_t i) {
 /* ---------------------------------------------------------------------------------------------------------- */
 
 /* The words of the context of a launch before its arguments (`Host.Jit.Entry.ctxHead`): the number of groups, the
-   verdict of the test, the entry. */
-enum { CTX_GROUPS = 0, CTX_VERDICT = 1, CTX_ENTRY = 2, CTX_HEAD = 3 };
+   verdict of the test, the entry, the operations of the launch (a guess, for the team). */
+enum { CTX_GROUPS = 0, CTX_VERDICT = 1, CTX_ENTRY = 2, CTX_WORK = 3, CTX_HEAD = 4 };
 
 /* The integer `o`, a `Nat` or an `Int` that is not a small one, for an entry: its low 64 bits as `Int64.ofInt` gives
    them, and its magnitude in `*mag`, `2 ^ 64 - 1` (unknown) when it is no `int64_t`. */
@@ -672,7 +672,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, u
   uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
   c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
   size_t ng = c[CTX_GROUPS];
-  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) {
+  if (c[CTX_VERDICT] == 0 || c[CTX_WORK] >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) {
     lean_dec(o);
     return lean_box(0);
   }
@@ -712,7 +712,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one_in(b_lean_obj_arg k, size_t slot
   uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
   c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
   size_t ng = c[CTX_GROUPS];
-  if (c[CTX_VERDICT] == 0 || ng >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) return ins;
+  if (c[CTX_VERDICT] == 0 || c[CTX_WORK] >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) return ins;
   lean_inc(o);
   release_storage(ins, j, o);
   o = lean_sarray_ensure_exclusive(o);
@@ -748,8 +748,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_on(b_lean_obj_arg k, size_t slot, ui
   size_t entry = atomic_load_explicit(&cell->slot[slot], memory_order_acquire);
   size_t words = atomic_load_explicit(&cell->slot[4], memory_order_relaxed);
   size_t ng = axis ? lean_unbox(e) : 1;
-  if (!(fl & FLAG_SET) || (fl & (FLAG_SMALL | FLAG_PRE)) || entry == 0 || words > ONE_WORDS ||
-      ng >= atomic_load_explicit(&cell->slot[6 + slot], memory_order_relaxed))
+  if (!(fl & FLAG_SET) || (fl & (FLAG_SMALL | FLAG_PRE)) || entry == 0 || words > ONE_WORDS)
     goto general;
   y = lean_sarray_ensure_exclusive(y);
   uint64_t c[ONE_WORDS];
@@ -767,7 +766,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_on(b_lean_obj_arg k, size_t slot, ui
   b[2] = lean_unbox(p);
   b[3] = (size_t)z;
   jit_body body = (jit_body)((jit_entry_fn)entry)((size_t)a, 2, 0);
-  if (!body) goto general;
+  if (!body || c[CTX_WORK] >= atomic_load_explicit(&cell->slot[6 + slot], memory_order_relaxed)) goto general;
   body((size_t)(c + CTX_HEAD), 0, ng);
   return y;
 general:;

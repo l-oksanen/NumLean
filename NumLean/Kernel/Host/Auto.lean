@@ -21,7 +21,7 @@ between NumLean's generic loops and the compiled kernels:
   the library (`precompileLibrary` in `lakefile.lean`);
 * `Host.tensorRingOpsAuto ch K`: the dispatch between **NumLean's generic instance**
   (`instTensorRingOpsOfArrayType`, the loops of `NumLean/Interface/Host/`) and **the compiled
-  kernels** `Host.tensorRingOps K` (`Host/Ring.lean`), the operations on vectors split on the shape
+  kernels** `Host.tensorRingOps t` (`Host/Ring.lean`), the operations on vectors split on the shape
   (`Host.leafSplit`);
 * `Host.tensorRingOpsAutoSpec ch`: the same with the specification `Host.tensorRingOpsSpec` (the launches
   through `KernelOps`) in the place of the compiled kernels: what `Host.tensorRingOpsAuto` is equal to
@@ -68,21 +68,21 @@ specification `Host.tensorRingOpsSpec` (the launches through `KernelOps`) otherw
   tensorRingOpsDispatch ch instTensorRingOpsOfArrayType tensorRingOpsSpec
 
 /-- **The size-aware tensor algebra of a real scalar on the host**: NumLean's generic instance where `ch` says
-so, the compiled kernels `Host.tensorRingOps K` otherwise, the operations on vectors split on the shape
+so, the compiled kernels `Host.tensorRingOps t` otherwise, the operations on vectors split on the shape
 (`Host.leafSplit`). Not an instance. -/
-@[instance_reducible, inline, jit_unfold] def tensorRingOpsAuto [KernelOps R] (ch : Choice) (K : RealCodes R) :
+@[instance_reducible, inline, jit_unfold] def tensorRingOpsAuto [KernelOps R] (ch : Choice) (t : Ops.GemmTune) :
     TensorRingOps Rs R :=
-  leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps K))
+  leafSplit (tensorRingOpsDispatch ch instTensorRingOpsOfArrayType (tensorRingOps t))
 
 /-- **The decisions of `Float32`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
 @[inline] def choice32 : Choice :=
-  Choice.ofTable Tuning.current.f32 fun I J => (realCodes32.gemm.pick I J).isSome
+  Choice.ofTable Tuning.current.f32 fun I J => gemmTune32.room I J
 
 /-- **The decisions of `Float64`**: `Host.Choice.ofTable` of its table in the tuning of this build
 (`Host.Tuning.current`). -/
 @[inline] def choice64 : Choice :=
-  Choice.ofTable Tuning.current.f64 fun I J => (realCodes64.gemm.pick I J).isSome
+  Choice.ofTable Tuning.current.f64 fun I J => gemmTune64.room I J
 
 -- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
 set_option linter.numlean.jitSites false in
@@ -91,7 +91,7 @@ the tuning of `Host.choice32`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float32) Float32`** (below). Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto32`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto32 : TensorRingOps (Buffer Float32) Float32 :=
-  tensorRingOpsAuto choice32 realCodes32
+  tensorRingOpsAuto choice32 gemmTune32
 
 -- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
 set_option linter.numlean.jitSites false in
@@ -100,7 +100,7 @@ the tuning of `Host.choice64`, the compiled kernels from them on. **The instance
 `TensorRingOps (Buffer Float64) Float64`** (below). Its rounding laws:
 `Host.Lemmas.lawfulRoundingTensorRingOpsAuto64`, the instance in `Rounding/Instances.lean`. -/
 @[instance_reducible] def tensorRingOpsAuto64 : TensorRingOps (Buffer Float64) Float64 :=
-  tensorRingOpsAuto choice64 realCodes64
+  tensorRingOpsAuto choice64 gemmTune64
 
 /-! ### The instances of the float scalars
 

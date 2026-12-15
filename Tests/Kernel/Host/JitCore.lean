@@ -425,20 +425,19 @@ def caseExterns : IO Unit := do
   unsafe cell.set 8 11
   unless (unsafe cell.peek 2) == 7 && (unsafe cell.peek 7) == 9 && (unsafe cell.peek 8) == 0 do
     throw <| IO.userError "jit externs: Cell.set, Cell.peek"
-  -- the number of groups below which a launch does not ask for its team: there the team is one thread, and it is the
+  -- the number of operations below which a launch does not ask for its team: there the team is one thread, and it is the
   -- least such number when the process has several
   for p in [HostPrec.f32, HostPrec.f64] do
-    for ops in [0, 1, 2, 3, 5, 7, 40, 1000, 10 ^ 9] do
-      let f := (Host.Jit.teamFloor p ops).toNat
-      let floor := match p with
-        | .f32 => (Host.Tuning.current.f32.schedOf .axpy .fast).memory.floor
-        | .f64 => (Host.Tuning.current.f64.schedOf .axpy .fast).memory.floor
-      -- no team at any size: only without operations, or without a floor in the tuning table
-      unless (f == USize.size - 1) == (ops == 0 || floor == 0) do
-        throw <| IO.userError s!"jit externs: teamFloor of {ops} operations is {f}, the floor of the table {floor}"
-      unless f == USize.size - 1 || (Host.Jit.launchTeam p ops (f - 1) == 1 &&
-          ((Host.Par.cap ()) ≤ 1 || Host.Jit.launchTeam p ops f != 1)) do
-        throw <| IO.userError s!"jit externs: teamFloor of {ops} operations is {f}"
+    let f := (Host.Jit.teamFloor p).toNat
+    let floor := match p with
+      | .f32 => (Host.Tuning.current.f32.schedOf .axpy .fast).memory.floor
+      | .f64 => (Host.Tuning.current.f64.schedOf .axpy .fast).memory.floor
+    -- no team at any size: only without a floor in the tuning table
+    unless (f == USize.size - 1) == (floor == 0) do
+      throw <| IO.userError s!"jit externs: teamFloor is {f}, the floor of the table {floor}"
+    unless f == USize.size - 1 || (Host.Jit.launchTeam p (f - 1) == 1 &&
+        ((Host.Par.cap ()) ≤ 1 || Host.Jit.launchTeam p f != 1)) do
+      throw <| IO.userError s!"jit externs: teamFloor is {f}"
   -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)
   let a : Nat := unsafe memoForImpl key 5 fun _ => 1

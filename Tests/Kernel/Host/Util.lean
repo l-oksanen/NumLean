@@ -6,6 +6,7 @@ module
 
 public import NumLean
 public import NumLean.Kernel.Host.Compiled.Code
+public import NumLean.Kernel.Host.Jit.Entry
 
 /-!
 # Helpers of the tests of the host backend
@@ -105,6 +106,14 @@ def variants (v : Host.Verdict) (inside : Bool) : List Host.Verdict :=
     | some .i32 => [.i32, .i64]
     | some .i64 => [.i64]
   ws.flatMap fun w => Host.Verdict.ofWidth w false :: (if v.allIn || inside then [Host.Verdict.ofWidth w true] else [])
+
+/-- **The JIT runs a launch without bounds tests** (`Host.Jit.verdict`), or the test fails; a launch without any work item is not
+asked. -/
+def unchecked (X : PrecOps R) (name : String) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) : IO Unit := do
+  let v := Host.Jit.verdict k params ins gdims [m] true
+  unless v == .i64In do
+    throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the verdict is {repr v}, expected no bounds tests"
 
 /-- **One launch, checked** (see the module documentation). `o` is the output that the launch stores to. -/
 def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Code k R) (params : Env R k.sig.params)

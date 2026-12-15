@@ -71,6 +71,9 @@ def gemmEntryA : ElemKernel .real :=
       acc := fma(A[i * K + k], B[k * J + j], acc)
     return alpha * acc
 
+/-- **The kernel of `gemmEntryA`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def gemmEntryA.built : Kernel := gemmEntryA.toKernel
+
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -80,7 +83,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/
 @[jit_unfold]
 def Gemm.entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
-  gemmEntryA.run ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
+  gemmEntryA.run (K := gemmEntryA.built) ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
 
 /-- **`alpha` times a batch of `NB` matrix products, by tiles of `tm x tn` stored into the row-major batch of
 products**: the product `b` is `A_b B_b` with `A_b[i, k]` at `ao + b ab + i ar + k ac` of `A` and `B_b[k, j]` at

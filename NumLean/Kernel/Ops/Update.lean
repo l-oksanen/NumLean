@@ -6,6 +6,7 @@ module
 
 public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Ops.Internal.AxpySelfImpl
+public import NumLean.Kernel.Ops.Internal.ScatterImpl
 public import NumLean.Kernel.Ops.Internal.UpdateImpl
 
 /-!
@@ -32,11 +33,12 @@ Each definition is the plain launch: its grid and its integers are functions of 
 `Layout.ints2`, `Layout.grid1`, `Layout.ints0`, `Run/Layout.lean`). In compiled code `update`, `scal` and `axpySelf`
 (and so `axpy`, `mul`, `copySlice`) are replaced by bodies that normalise the axes once, and that launch on the operands
 themselves for a shape of one axis (`Internal.updateImpl`, `Internal.scalImpl`, `Ops/Internal/UpdateImpl.lean`;
-`Internal.axpySelfImpl`, `Ops/Internal/AxpySelfImpl.lean`).
+`Internal.axpySelfImpl`, `Ops/Internal/AxpySelfImpl.lean`; `Internal.scatterImpl`, `Ops/Internal/ScatterImpl.lean`).
 
 The theorems are in `Ops/UpdateLemmas.lean`, proved in `Ops/Internal/Update.lean`: every entry of each result in
 every model, and over `ℝ` the equalities with the methods of the classes. Proof obligations kept here: the
-`@[csimp]` equations `Lemmas.update_eq_updateImpl`, `Lemmas.scal_eq_scalImpl` and `Lemmas.axpySelf_eq_axpySelfImpl`.
+`@[csimp]` equations `Lemmas.update_eq_updateImpl`, `Lemmas.scal_eq_scalImpl`, `Lemmas.axpySelf_eq_axpySelfImpl` and
+`Lemmas.scatterOp_eq_scatterImpl`.
 
 Compiled counterpart: `Host.Ops.update`, `axpy`, `mul`, `scal`, `scalAll`, `scatterOp`, `scatterSet`,
 `scatterXpby`, `scatterOpt` (`Host/Ops.lean`; `Host.Ops.Lemmas.update_eq`, `axpy_eq`, …, `Host/OpsLemmas.lean`),
@@ -148,6 +150,11 @@ def scatterOp {cn : Nat} (op : Update.Op) (c : R) (P : R^[shape.numel]) (C : R^[
     (c, Env.ints (Layout.ints0 cmap) _) (AnyBuf.ofTensor C, (AnyBuf.ofTensor P, ())) (Layout.grid1 cmap) .here
     (Update.Lemmas.updN_independent op _ c _ _ _ _ cn (Layout.Lemmas.posN_ints0_inj cmap hc))
     (Update.Lemmas.updN_inPlace op _ c _ _ _ _ cn)
+
+/-- The compiled code of `scatterOp` is `Internal.scatterImpl`: the same launch, the axes normalised once. -/
+@[csimp] theorem Lemmas.scatterOp_eq_scatterImpl : @scatterOp = @Internal.scatterImpl := by
+  funext q shape R Rs _ Rt _ _ _ _ cn op c P C cmap hc
+  exact (Internal.scatterImpl_eq op c P C cmap hc).symm
 
 /-- `C[cmap t] := P[t]`: the destination is not read. -/
 @[jit_unfold]
