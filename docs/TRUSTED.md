@@ -63,7 +63,8 @@ of what is trusted shows as a change of that file.
   (`Prepared.cell_eq`) and the facts of that kernel which a launch reads (`Prepared.setFacts`: whether it calls a primitive with a
   precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
-* **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `withBody`,
+* **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `launchOne` (one
+  fresh output, the context on the stack; `keptCell`, `Cell.keep`: the cell of a constant kernel, kept for the process), `withBody`,
   `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`

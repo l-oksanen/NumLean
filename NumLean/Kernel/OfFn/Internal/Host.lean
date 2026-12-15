@@ -128,8 +128,9 @@ meta def Compile.finSize (ty : Lean.Expr) : MetaM Lean.Expr := do
 meta def Compile.unsafeCastTo (T e : Lean.Expr) : MetaM Lean.Expr := mkAppOptM ``unsafeCast #[none, T, e]
 
 /-- **The definitions `logic` (safe, with `implemented_by logic.impl`) and `logic.impl` (unsafe)** of the values
-`logicV` and `implV` over the free variables they mention, and the application of `logic` to them. -/
-meta def Compile.addImplementedBy (logic : Name) (logicV implV : Lean.Expr) : MetaM Lean.Expr := do
+`logicV` and `implV` over the free variables they mention, and the application of `logic` to them. With `nospecialize`
+both are `@[nospecialize]`, so a caller at a concrete scalar calls them as they are (`Tests/Kernel/OfFn/ScalarCapture.lean`). -/
+meta def Compile.addImplementedBy (logic : Name) (logicV implV : Lean.Expr) (nospecialize : Bool) : MetaM Lean.Expr := do
   let ty ← inferType logicV
   let pair ← mkAppOptM ``PProd.mk #[ty, ty, logicV, implV]
   let pairTy ← mkAppM ``PProd #[ty, ty]
@@ -145,11 +146,13 @@ meta def Compile.addImplementedBy (logic : Name) (logicV implV : Lean.Expr) : Me
       hints := ReducibilityHints.«opaque», safety := DefinitionSafety.«unsafe» }
   withExporting do
     addDecl (Declaration.defnDecl implVal)
+    if nospecialize then Lean.Compiler.nospecializeAttr.setTag implN
     compileDecls #[implN]
     let logicVal : DefinitionVal :=
       { name := logic, levelParams := r.levelParams.toList, type := t, value := lv
         hints := .regular 0, safety := .safe }
     addDecl (Declaration.defnDecl logicVal)
+    if nospecialize then Lean.Compiler.nospecializeAttr.setTag logic
     match Compiler.implementedByAttr.setParam (← getEnv) logic implN with
     | .ok env => setEnv env
     | .error msg => throwError "compile_ofFn: {msg}"
@@ -216,7 +219,11 @@ meta def Compile.jitLaunch? (r : Compile.Result) : TermElabM (Option Lean.Expr) 
   let mut j := 1
   while env.contains (decl ++ Name.mkSimple s!"jitOfFn_{j}") do j := j + 1
   let site := decl ++ Name.mkSimple s!"jitOfFn_{j}"
-  let result ← Compile.addImplementedBy site logicV implV
+  -- a parameter of the scalar is cast to the float (`unsafeCastTo`); in a specialization at `R := Float32` that is a cast
+  -- between a `float32` and an object, which the IR check refuses (`lny-ofFnK-scalar-capture`): such a site is not
+  -- specialized. A site without one keeps its specialization, which calls the typed launch directly.
+  let castsScalar ← r.paramVals.anyM fun pv => do isDefEq (← inferType pv) g.R
+  let result ← Compile.addImplementedBy site logicV implV castsScalar
   modifyEnv fun env => JitUnfold.unfoldExt.addEntry env site
   return some result
 

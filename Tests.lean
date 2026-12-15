@@ -105,6 +105,7 @@ public import Tests.Tensor.NestedTensorElaboration
 public import Tests.Scalar.InverseTrig
 public import Tests.Kernel.OfFn.Compile
 public import Tests.Kernel.OfFn.Pow
+public import Tests.Kernel.OfFn.ScalarCapture
 public import Tests.Kernel.IR.Examples
 public import Tests.Kernel.IR.PublicImports
 public import Tests.Kernel.IR.SubstAt
@@ -380,6 +381,7 @@ def groups : List (String × IO Unit) := [
   ("ComplexFunctions.run", NumLean.Tests.ComplexFunctions.run),
   ("ComplexPow.run", NumLean.Tests.ComplexPow.run),
   ("OfFnPow.run", NumLean.Tests.KernelLang.OfFnPow.run),
+  ("OfFnScalarCapture.run", NumLean.Tests.KernelLang.OfFnScalarCapture.run),
   ("MachinePrec.run", NumLean.Tests.MachinePrec.run),
   ("ScalarRoundingEval.run", NumLean.Tests.ScalarRoundingEval.run),
   ("Lookup.run", NumLean.Tests.Lookup.run),

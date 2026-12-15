@@ -49,7 +49,8 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 * **The launch** (`Host.Jit.launchWith`, `launchNewWith`) passes the Lean objects of the launch to the **entry** of the
   kernel (`Host/Jit/Entry.lean`), C printed with the body: it reads them, decides the launch (the same decision as
   `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
-  (`Host.Jit.launchTeam`). See `kernel-launch.md`.
+  (`Host.Jit.launchTeam`). One fresh output that the launch stores entirely, of a kernel that is a constant of the program, is
+  one call of C (`Host.Jit.launchOne`: the context on the stack, the cell found without a lock). See `kernel-launch.md`.
 * **An entry compiled with a module** (`kernel_precompile k at Float64`, `Host/Jit/Register.lean`) is found by the text
   before the cache on disk and the compiler are asked, also with `NUMLEAN_JIT=off`. Its body calls the elementary functions
   of the C library that the program is linked with, the ones whose addresses a library of the JIT is handed. That the C compiler
