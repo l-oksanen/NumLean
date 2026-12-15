@@ -2062,3 +2062,40 @@ loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load
 | concrete `ofFnK` at `Float32`, n = 1000 | 0.59, 0.51 | yes, faster |
 | generic `ofFnK`, n = 1 / 16 | 1.08, 1.23 / 1.14, 0.99 | no |
 | generic `ofFnK`, n = 1000 / 10⁶ | 0.60, 0.62 / 0.64, 0.64 | yes, faster |
+
+## Element-wise maps as launches (2026-12-15, branch `thin-map`)
+
+`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (400 on the host) and one plain launch of
+a JIT kernel from there on (`docs/design/kernel-launch.md`, "The maps"). Before, `map_code` compiled them into the library.
+
+`Float64`, one efficiency core of an i7-1280P (no sibling thread), the binary of before (9c58453c, `map_code`) and the new one (533634e7) in turn, 8
+rounds (10 for `softmax`), load 7 to 10 of 20 threads. Minima; they say which side is faster, not what a quiet machine gives.
+
+| n | `map`, `v / 2 + 1/4` | `zipWith`, `a / 2 + b / 4` | `mapSum`, `v²` | `mapMax`, `v²` |
+|---|---|---|---|---|
+| 1 | 11 → 8 ns | 14 → 8 ns | 25 → 28 ns | |
+| 16 | 33 → 32 ns | 42 → 31 ns | 35 → 37 ns | |
+| 1000 | 1.38 → 0.66 µs | 1.39 → 0.86 µs | 1.99 → 2.14 µs | 8.07 → 1.76 µs |
+| 10⁶ | 1.00 → 0.96 ms | 1.60 → 1.73 ms | 2.02 → 2.02 ms | 8.06 → 1.53 ms |
+
+`softmax`: 117 → 99 ns at 4 entries, 477 → 354 ns at 16. `zipWith` at 10⁶ is bound by memory: 0.86 to 1.24 of the old time over the runs, without a
+trend. `mapSum` at 1 entry was 1.13 to 1.35 of the old time (3 to 6 ns). A launch costs about 400 ns, which shows in `mapSum` at 1000; it
+overtakes the Lean loop of the `map` between 256 and 500 entries, hence the floor.
+
+Complex maps against their Lean loop (`hostComplexMapBench`, one run; the old complex maps were not timed beside them). At 16 entries both sides are the
+loop (0.91 to 1.05). Loop / map:
+
+| map | 1000 | 10⁶ |
+|---|---|---|
+| `a z + z`, `Complex64` | 1.36 | 1.29 |
+| `make \|z\| (exp (im z))`, `Complex64` | 2.14 | 2.39 |
+| `u v + u`, `Complex64` | 1.47 | 1.07 |
+| `(z² - z̄) / (z + z²)`, `Complex64` | 0.97 | 1.03 |
+| `a z + z`, `Complex32` | 2.11 | 2.92 |
+| `(z² - z̄) / (z + z²)`, `Complex32` | 1.02 | 1.07 |
+
+**What the form of `KernelOps.loopOr` is worth.** Three other forms were measured or run and dropped: the operands of the launch built before the test of
+the size (the loop then copies the tensor: 90 ns more at any size), the choice as one call with the loop and the launch as closures (the kernel is built
+again at each launch: 384 → 1750 ns at 1000), and a `Bool` as the answer (a program compiles a kernel when it starts). `Tests/IR/MapIR.lean` pins the form.
+
+Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostComplexMapBench`.
