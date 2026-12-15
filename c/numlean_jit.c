@@ -574,62 +574,97 @@ LEAN_EXPORT lean_obj_res numlean_jit_finish(b_lean_obj_arg ctx, lean_obj_arg ins
 /* The launch into one fresh output that it stores entirely                                                     */
 /* ---------------------------------------------------------------------------------------------------------- */
 
-/* The cells of the kernel objects that live as long as the process (the constants of a program), by the address of the
-   object: found with one load, without a lock and without counting a reference. An entry is never changed or freed, and
-   holds a reference to its cell; a slot belongs to the first object that takes it, and the launches of an object that
-   finds it taken go the general way (the memo). */
+/* The prepared kernels of the kernel objects that live as long as the process (the constants of a program), by the address of
+   the object: found with a few loads, without a lock and without counting a reference. An entry is never changed or freed, and
+   owns its prepared kernel, whose cell the launches that find the entry fill and read. Two kernels that share a slot both
+   have an entry, as long as one of the KEPT_PROBES slots from there on is free; a kernel that finds them all taken is launched
+   the general way (the memo). */
 #define KEPT_SLOTS 4096 /* a power of two */
+#define KEPT_PROBES 8
 typedef struct {
   lean_object* key;
-  jit_cell* cell;
-} kept_cell;
-static _Atomic(kept_cell*) g_kept[KEPT_SLOTS];
+  lean_object* prepared;
+  jit_cell* cell; /* the cell of `prepared` */
+} kept_kernel;
+static _Atomic(kept_kernel*) g_kept[KEPT_SLOTS];
 
-static inline _Atomic(kept_cell*)* kept_slot(lean_object* k) {
-  return &g_kept[((uint64_t)(size_t)k * 0x9E3779B97F4A7C15ull) >> 52]; /* 12 bits: KEPT_SLOTS */
+/* The slot of the object `k` that is tried as the number `i`. */
+static inline _Atomic(kept_kernel*)* kept_slot(lean_object* k, size_t i) {
+  size_t h = ((uint64_t)(size_t)k * 0x9E3779B97F4A7C15ull) >> 52; /* 12 bits: KEPT_SLOTS */
+  return &g_kept[(h + i) & (KEPT_SLOTS - 1)];
 }
 
-/* `Host.Jit.keptCell (k : @& Kernel) : USize`: the address of the cell kept for the object `k`; `0` when there is none yet;
-   `1` when none can be kept. */
-LEAN_EXPORT size_t numlean_jit_kept_cell(b_lean_obj_arg k) {
-  if (lean_is_scalar(k)) return 1;
-  kept_cell* e = atomic_load_explicit(kept_slot(k), memory_order_acquire);
-  if (e) return e->key == k ? (size_t)e->cell : 1;
-  return lean_is_persistent(k) ? 0 : 1;
-}
-
-/* `Host.Jit.Cell.keep (c : Cell) (k : @& Kernel) : USize`: keep `c` as the cell of the object `k`, and `keptCell k`. */
-LEAN_EXPORT size_t numlean_jit_cell_keep(lean_obj_arg c, b_lean_obj_arg k) {
-  if (!lean_is_scalar(k) && lean_is_persistent(k)) {
-    kept_cell* e = malloc(sizeof(kept_cell));
-    if (!e) lean_internal_panic_out_of_memory();
-    *e = (kept_cell){k, (jit_cell*)lean_get_external_data(c)};
-    lean_mark_mt(c);
-    kept_cell* none = NULL;
-    /* the entry has the reference of `c` */
-    if (atomic_compare_exchange_strong_explicit(kept_slot(k), &none, e, memory_order_release, memory_order_relaxed))
-      return (size_t)e->cell;
-    free(e);
+/* The entry of the object `k`; NULL: none. No entry is ever removed, so an empty slot ends the search. */
+static inline kept_kernel* kept_find(lean_object* k) {
+  for (size_t i = 0; i < KEPT_PROBES; i++) {
+    kept_kernel* e = atomic_load_explicit(kept_slot(k, i), memory_order_acquire);
+    if (!e || e->key == k) return e;
   }
-  lean_dec(c);
-  return numlean_jit_kept_cell(k);
+  return NULL;
+}
+
+/* `Host.Jit.keptPrepared (k : @& Kernel) : Maybe`: the prepared kernel kept for the object `k`, or `box(0)`. */
+LEAN_EXPORT lean_obj_res numlean_jit_kept(b_lean_obj_arg k) {
+  kept_kernel* e = kept_find(k);
+  if (!e) return lean_box(0);
+  lean_inc(e->prepared);
+  return e->prepared;
+}
+
+/* `Host.Jit.keep (k : @& Kernel) (c : Prepared k) (cell : @& Cell) : Prepared k`: keep `c`, whose cell is `cell`, for the object
+   `k`, when that lives as long as the process and has a slot. The result is the prepared kernel that is kept (that of another
+   thread when it was first), `c` when none is. */
+LEAN_EXPORT lean_obj_res numlean_jit_keep(b_lean_obj_arg k, lean_obj_arg c, b_lean_obj_arg cell) {
+  if (lean_is_scalar(k) || !lean_is_persistent(k)) return c;
+  kept_kernel* e = malloc(sizeof(kept_kernel));
+  if (!e) lean_internal_panic_out_of_memory();
+  lean_mark_mt(c);
+  *e = (kept_kernel){k, c, (jit_cell*)lean_get_external_data(cell)};
+  for (size_t i = 0; i < KEPT_PROBES; i++) {
+    kept_kernel* other = NULL;
+    if (atomic_compare_exchange_strong_explicit(kept_slot(k, i), &other, e, memory_order_acq_rel, memory_order_acquire)) {
+      lean_inc(c); /* the entry and the result */
+      return c;
+    }
+    if (other->key == k) {
+      free(e);
+      lean_dec(c);
+      lean_inc(other->prepared);
+      return other->prepared;
+    }
+  }
+  free(e);
+  return c;
 }
 
 /* The flags of a kernel in the slot 7 of its cell (`Host.Jit.flagPre`, `flagSmall`, `flagSet`). */
 enum { FLAG_PRE = 1, FLAG_SMALL = 2, FLAG_SET = 4 };
 #define ONE_WORDS 64 /* the words of the largest context that is kept on the stack */
 
-/* `Host.Jit.launchOne (cell slot : USize) (proved : Bool) (params : @& α) (ins : @& β) (gdims : @& List Nat) (m : @& Nat)
-   : One`: the launch into one fresh output of `m` scalars without contents, on the calling thread; the storage of the
-   output, or `box(0)` when this launch is for the general way (`numlean_jit_prepare`, `numlean_jit_finish`), and then
-   nothing has run: the cell is not complete, the kernel has a precondition without a proof, a parameter that is a small array
-   or a long context, the output has `2 ^ 60` scalars or more, the launch is worth a team, or the entry refuses it. The
-   phases and the verdict of the entry are those of the general way; the context and the tuple of the output are on the
-   stack. */
-LEAN_EXPORT lean_obj_res numlean_jit_launch_one(size_t cell, size_t slot, uint8_t proved, b_lean_obj_arg params,
+/* The tuple of one output, on the stack, as the entry reads it (`Host.Jit.Entry`): a constructor object of two fields, the
+   first one 8 bytes from its start. */
+typedef struct {
+  lean_object head;
+  lean_object* field[2];
+} one_output;
+_Static_assert(sizeof(lean_object) == 8 && offsetof(one_output, field) == sizeof(lean_object) &&
+                   offsetof(one_output, field) == offsetof(lean_ctor_object, m_objs) && sizeof(lean_object*) == 8,
+               "the tuple on the stack is laid out as a constructor object");
+
+/* `Host.Jit.launchOne (k : @& Kernel) (slot : USize) (proved : Bool) (params : @& α) (ins : @& β) (gdims : @& List Nat)
+   (m : @& Nat) : Maybe`: the launch of the kept kernel of the object `k` into one fresh output of `m` scalars without contents,
+   on the calling thread; the storage of the output, or `box(0)` when this launch is for the general way
+   (`numlean_jit_prepare`, `numlean_jit_finish`), and then nothing has run: no prepared kernel is kept for `k`, its cell is not
+   complete, the kernel has a precondition without a proof, a parameter that is a small array or a context of more than
+   ONE_WORDS words, the output has `2 ^ 60` scalars or more, the launch is worth a team, or the entry refuses it. The last two are
+   known from the entry, after the output is allocated: such a launch allocates twice and runs the test twice, little beside
+   the work of a team or of the interpreter. The phases and the verdict of the entry are those of the general way; the
+   context and the tuple of the output are on the stack. */
+LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, uint8_t proved, b_lean_obj_arg params,
                                                 b_lean_obj_arg ins, b_lean_obj_arg gdims, b_lean_obj_arg m) {
-  if (cell <= 1 || slot > 1 || !lean_is_scalar(m)) return lean_box(0);
-  jit_cell* p = (jit_cell*)cell;
+  kept_kernel* kept = kept_find(k);
+  if (!kept || slot > 1 || !lean_is_scalar(m)) return lean_box(0);
+  jit_cell* p = kept->cell;
   size_t fl = atomic_load_explicit(&p->body[7], memory_order_acquire);
   size_t entry = atomic_load_explicit(&p->body[slot], memory_order_acquire);
   size_t words = atomic_load_explicit(&p->body[6], memory_order_relaxed);
@@ -638,10 +673,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(size_t cell, size_t slot, uint8_
     return lean_box(0);
   n *= slot == 0 ? 4 : 8;
   lean_object* o = lean_alloc_sarray(1, n, n);
-  struct {
-    lean_object head;
-    lean_object* field[2];
-  } outs = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 0}, {o, lean_box(0)}};
+  one_output outs = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 0}, {o, lean_box(0)}};
   uint64_t c[ONE_WORDS];
   uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
   c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);

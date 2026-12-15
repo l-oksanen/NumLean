@@ -512,51 +512,59 @@ def launchWith (_o : Option (HostScalar R Rs)) (k : Kernel) (params : Env R k.si
 /-! ### One fresh output that the launch stores entirely
 
 The launch of a per-element kernel (`ElemKernel.run`, `Tensor.ofFnK`). When its kernel is a constant of the program, it is one
-call of C: no lock, no object but the output. -/
+call of C: no lock, no object but the output. Under `#eval` the constants that the interpreter of Lean made are not kept, so a
+time measured there is that of the general way. -/
 
-/-- The type of the results of `launchOne`. -/
-opaque OnePointed : NonemptyType
+/-- The type of `Maybe`. -/
+opaque MaybePointed : NonemptyType
 
-/-- **What `launchOne` gives**: the storage of the output, or nothing (`One.isNone`). -/
-def One : Type := OnePointed.type
+/-- **An object of the runtime, or nothing** (`Maybe.isNone`): what `keptPrepared` and `launchOne` give. -/
+def Maybe : Type := MaybePointed.type
 
-instance : Nonempty One := OnePointed.property
+instance : Nonempty Maybe := MaybePointed.property
 
-/-- There is no storage: the launch has not run. -/
-@[extern c inline "lean_is_scalar(#1)"] unsafe opaque One.isNone (x : @& One) : Bool
+/-- There is no object. -/
+@[extern c inline "lean_is_scalar(#1)"] unsafe opaque Maybe.isNone (x : @& Maybe) : Bool
 
-/-- **The address of the cell kept for the kernel object `k`**: `0` when there is none yet (`keepCell`), `1` when none can be
-kept: an object that the program may free, or one whose place in the table is taken. Only these addresses are given to
-`launchOne`. -/
-@[extern "numlean_jit_kept_cell"] unsafe opaque keptCell (k : @& Kernel) : USize
+/-- **The prepared kernel kept for the kernel object `k`** (`keep`), or nothing: a `Prepared k`. -/
+@[extern "numlean_jit_kept"] unsafe opaque keptPrepared (k : @& Kernel) : Maybe
 
-/-- Keep the cell of the prepared kernel of the object `k` for as long as the process runs; `keptCell k` from now on. -/
-@[extern "numlean_jit_cell_keep"] unsafe opaque Cell.keep (c : Cell) (k : @& Kernel) : USize
+/-- Keep the prepared kernel `c`, whose cell is `cell`, for the object `k`, for as long as the process runs, when `k` lives as
+long (a constant of the program). The result is the one that is kept: that of another thread when it was first, `c` when none
+is. `unsafe`: `cell` must be the cell of `c`. -/
+@[extern "numlean_jit_keep"] unsafe def keep (k : @& Kernel) (c : Prepared k) (_cell : @& Cell) : Prepared k := c
 
-/-- `keptCell k` at the first launch of the object `k`. -/
-@[noinline] unsafe def keepCell (k : Kernel) : USize :=
-  (Prepared.ofKernelMemo k).cell.keep k
+/-- **The prepared kernel that the launches of the object `k` share**: the kept one, kept here at the first launch of a constant;
+`Prepared.ofKernelMemo k` for another object. A launch that `launchOne` gives back fills the cell of *this* one, which is the one
+that `launchOne` reads, so the next launch finds it complete, whatever the memo holds. -/
+@[noinline, nospecialize] unsafe def Prepared.ofKernelKept (k : Kernel) : Prepared k :=
+  let x := keptPrepared k
+  if x.isNone then
+    let c := Prepared.ofKernelMemo k
+    keep k c c.cell
+  else unsafeCast x
 
 /-- **The launch into one fresh output of `m` scalars**, which the launch stores entirely, on the calling thread, by the
-kept cell `cell` and the entry of the slot `slot` (`precSlot`): the phases and the verdict of the entry are those of `prepare`
-and `finish`. Nothing when the launch is for `Prepared.launchOuts` (`c/numlean_jit.c` has the cases), which then decides.
-`unsafe`, and trusted as `launchWith`, with two more beliefs: `cell` is a cell kept by `keptCell` (an address that the table
-of the process holds for as long as it runs), and the outputs that the entry reads on the stack are laid out as the objects of
-Lean (`Tests/Kernel/Host/JitLayout.lean`). -/
-@[extern "numlean_jit_launch_one"] unsafe opaque launchOne {α β : Type} (cell slot : USize) (proved : Bool)
-  (params : @& α) (ins : @& β) (gdims : @& List Nat) (m : @& Nat) : One
+prepared kernel kept for the object `k` and its entry of the slot `slot` (`precSlot`): the storage of the output. The phases
+and the verdict of the entry are those of `prepare` and `finish`. Nothing when the launch is for `Prepared.launchOuts`
+(`c/numlean_jit.c` has the cases), which then decides. `unsafe`, and trusted as `launchWith`, with two more beliefs: the
+address of a kept object is never that of another one (only objects that the program does not free are kept), and the tuple of
+the output on the stack is read as an object of Lean (a `_Static_assert` beside it; the launches of
+`Tests/Kernel/Host/JitOne.lean`). -/
+@[extern "numlean_jit_launch_one"] unsafe opaque launchOne {α β : Type} (k : @& Kernel) (slot : USize) (proved : Bool)
+  (params : @& α) (ins : @& β) (gdims : @& List Nat) (m : @& Nat) : Maybe
 
-/-- The launch into fresh outputs through the prepared kernel (`Prepared.launchOuts`): from outputs of zeros, or from outputs
+/-- The launch into fresh outputs through the prepared kernel `c` (`Prepared.launchOuts`): from outputs of zeros, or from outputs
 without contents when the launch stores everywhere (`covered`). An output whose number of bytes would not fit a machine
 word is refused. -/
-@[inline] unsafe def launchNewOuts (hsc : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
+@[inline] unsafe def launchNewOuts (hsc : HostScalar R Rs) (k : Kernel) (c : Prepared k) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ms : List Nat) (covered : Bool)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms)
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) (proved : Bool) : Outs R ms :=
   if ms.any (0x1000000000000000 ≤ ·) then dfltLaunchNew k params ins gdims ms covered h hc else
   let outs : Outs R ms :=
     if covered then uninit (match hsc.prec with | .f32 => 4 | .f64 => 8) ms else Outs.zeros ms
-  (Prepared.ofKernelMemo k).launchOuts hsc params ins gdims outs [] proved
+  c.launchOuts hsc params ins gdims outs [] proved
 
 /-- The run-time body of `launchNewWith`: `launchOne` for one output that the launch stores entirely, else, and where that
 gives nothing, `launchNewOuts`. -/
@@ -571,12 +579,10 @@ gives nothing, `launchNewOuts`. -/
     match ms, h, hc with
     | [m], h, hc =>
       if covered then
-        let kept := keptCell k
-        let cell := if kept == 0 then keepCell k else kept
-        let x := launchOne cell (precSlot (precOf hsc.prec)) proved params ins gdims m
-        if x.isNone then launchNewOuts hsc k params ins gdims [m] covered h hc proved else (unsafeCast x, ())
-      else launchNewOuts hsc k params ins gdims [m] covered h hc proved
-    | ms, h, hc => launchNewOuts hsc k params ins gdims ms covered h hc proved
+        let x := launchOne k (precSlot (precOf hsc.prec)) proved params ins gdims m
+        if x.isNone then launchNewOuts hsc k (.ofKernelKept k) params ins gdims [m] covered h hc proved else (unsafeCast x, ())
+      else launchNewOuts hsc k (.ofKernelMemo k) params ins gdims [m] covered h hc proved
+    | ms, h, hc => launchNewOuts hsc k (.ofKernelMemo k) params ins gdims ms covered h hc proved
 
 /-- **The launch into fresh outputs at an optional host scalar.** Logically that of the interpreter. Trusted as
 `launchWith`; with `covered` the outputs have no contents before the launch, which stores to all of them (`_hc`). One such
