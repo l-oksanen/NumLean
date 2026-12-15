@@ -19,20 +19,12 @@ dictionary and a branch to the code of both. Checked on the final IR (`NumLean.C
 * `sumKnown` (at `Float64`) does not call `gpuOnlySum`, the `gpu` branch, and its family mentions no
   `HasPlatform` and no `Platform`;
 * `sumGeneric` (generic in the model) calls both branches, `cpuOnlySum` and `gpuOnlySum`;
-* `mapKnown` (a `Tensor.map` in each branch, at `Float64`) runs the map of the `cpu` branch as `mapOutside` runs
-  the same map outside a selection: `map_code` compiles a member for each map (`mapKnown.map_1`,
-  `mapKnown.map_2`), and the code calls the member of the `cpu` branch (`mapKnown.map_1.host64`), as `mapOutside`
-  calls its own (`mapOutside.map_1.host64`), with the loop below the floor of the tuning table. The member of the
-  `gpu` branch (`mapKnown.map_2`) and its function (`Float.cos`, as `ElementaryCalls.cos64`) are not in the code. (The two families are not
-  compared needle by needle: the compiler shares the specialisations of equal terms and names them after the first
-  declaration.)
+* `mapKnown` (a `Tensor.map` in each branch, at `Float64`) has the kernel of the `cpu` branch (`mapKnown.ofFnK_1`) and one launch; the
+  kernel of the `gpu` branch (`mapKnown.ofFnK_2`) and its function (`Float.cos`, as `ElementaryCalls.cos64`) are not in the code;
 * `ofSel64` (`ofSelG` at `Float64`: code generic in the model, `@[jit_precompile Float64]`, a `Tensor.ofFnK` in each
   branch) has one launch (`Host.Jit.launchOne`), that of one branch, and no test of the platform (the kernels
   are closed terms of `ofSelG`, so their names are not in its code); which branch it is, `run` checks by the value;
-* `mapSel64` (`mapSelG` at `Float64`: a `Tensor.map` in each branch, generic in the model) runs the map of the
-  `cpu` branch by the instance of the scalar: the loop below the floor of the tuning key `map`, the JIT's
-  `Host.Jit.mapJit` above it (a map is not a site of `@[jit_precompile]`: its kernel is compiled at its first
-  launch), and no test of the platform.
+* `mapSel64` (`mapSelG` at `Float64`: a `Tensor.map` in each branch, generic in the model) has one launch and no test of the platform.
 -/
 
 namespace NumLean.Tests.PlatformIR
@@ -54,10 +46,6 @@ open NumLean NumLean.CodegenCheck
 /-- The selection generic in the model. -/
 @[noinline] def sumGeneric {R Rs : Type} [RealModelOps R Rs] (x : R^[1024]) : R :=
   Platform.select R (cpu := cpuOnlySum x) (gpu := gpuOnlySum x)
-
-/-- The map outside a selection. -/
-@[noinline] def mapOutside (x : Float64^[1024]) : Float64^[1024] :=
-  x.map fun v => ROps.sin v * 3 + ROps.exp v
 
 /-- A map in each branch at a known scalar. -/
 @[noinline] def mapKnown (x : Float64^[1024]) : Float64^[1024] :=
@@ -88,14 +76,15 @@ run_meta do
   assertIRHas ``sumKnown ["cpuOnlySum"] (family := true)
   assertIRLacks ``sumKnown ["gpuOnlySum", "HasPlatform", "NumLean.Platform."] (family := true)
   assertIRHas ``sumGeneric ["cpuOnlySum", "gpuOnlySum", "NumLean.Platform.gpu"] (family := true)
-  assertIRHas ``mapKnown ["Buffer.mapUIdx.loop", "ElementaryCalls.sin64", "ElementaryCalls.exp64"] (family := true)
-  assertIRHas ``mapOutside ["mapOutside.map_1.host64", "Buffer.mapUIdx.loop"] (family := true)
-  assertIRHas ``mapKnown ["mapKnown.map_1.host64"]
-  assertIRLacks ``mapKnown ["mapKnown.map_2", "Float.cos", "ElementaryCalls.cos64", "NumLean.Platform."] (family := true)
+  assertIRHas ``mapKnown ["mapKnown.ofFnK_1", "updateLoop.go", "ElementaryCalls.sin64", "ElementaryCalls.exp64"] (family := true)
+  assertIRLacks ``mapKnown ["mapKnown.ofFnK_2", "Float.cos", "ElementaryCalls.cos64", "NumLean.Platform."] (family := true)
   let launches ← countIn ``ofSel64 "Host.Jit.launchOne "
   unless launches == 1 do throwError "`ofSel64` has {launches} launches, expected that of one branch"
   assertIRLacks ``ofSel64 ["NumLean.Platform."] (family := true)
-  assertIRHas ``mapSel64 ["Buffer.mapUIdx.loop", "Host.Jit.mapJit"] (family := true)
+  for decl in [``mapKnown, ``mapSel64] do
+    -- a map of a large known size asks once whether its kernel is compiled
+    let launches ← countIn decl "Host.Jit.kernelCompiledCore " (family := true)
+    unless launches == 1 do throwError "`{decl}` has {launches} maps, expected that of one branch"
   assertIRLacks ``mapSel64 ["NumLean.Platform."] (family := true)
 
 /-- **The group**: `ofSel64` and `mapSel64` run the `cpu` branch, `2 * 2 + 2` at `2` (the `gpu` branch gives `2 + 2`). -/

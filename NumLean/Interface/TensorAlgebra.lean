@@ -8,7 +8,6 @@ public import NumLean.Tensor.BasicLemmas
 public import NumLean.Algebra.Ring
 public import NumLean.Algebra.Bridge.Ring
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
-public import NumLean.Interface.Spec.TensorKernelLemmas
 
 /-!
 # `TensorRingOps`: tensor algebra operations

@@ -137,9 +137,4 @@ instance (priority := 100) instKernelOpsHost [HasHostScalar R Rs] : KernelOps R 
     | some hs => kernelCompiled hs k
     | none => Trunc.mk false
 
-/-- **The host at a given host scalar**, as a `KernelOps` (not an instance): for the compiled code of NumLean's own
-instances at the host scalars (`Kernel/Host/Jit/Map.lean`), which know their certificate. -/
-@[instance_reducible] def kernelOpsAt (o : Option (HostScalar R Rs)) : KernelOps R :=
-  @instKernelOpsHost R Rs _ Rt _ _ _ ⟨o⟩
-
 end NumLean.KernelLang.Host.Jit

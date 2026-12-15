@@ -57,18 +57,17 @@ meaning as a function). Three ways were considered:
 
 Consequences, accepted:
 
-* **No sharing between call sites.** Two call sites that make equal kernels (`compile_map`) declare two constants and
-  compile twice.
+* **No sharing between call sites in the registry.** Two kernels with `@[kernel_extern]` that are equal are compiled twice.
+  (The JIT and `@[jit_precompile]` go by the text of a kernel: equal kernels are compiled once in a process.)
 * **Code generic in the scalar gets no compiled code from the registry.** At a generic `R` instance search finds no
   `HasCode k R`, and Lean's specialiser does not search instances again at `Float32`/`Float64`. Compiled code is
-  found where the scalar is concrete at the call site (the maps); for `Tensor.ofFnK` and `ElemKernel.run` at any scalar, and
-  the generic maps above their floor, the JIT of way 2 closes the gap (or `@[jit_precompile]` compiles them with the module).
+  found where the scalar is concrete at the call site (the operations of the library); for `Tensor.ofFnK`, the maps and
+  `ElemKernel.run` at any scalar the JIT of way 2 closes the gap (or `@[jit_precompile]` compiles them with the module).
 * A kernel compiled at a call site exists only in the C of that module: `#eval` of it in the same module fails with
   "could not find native implementation".
-* **`TensorKernelOps` stays** as the backend's dispatch: on the host the generic loops at a generic scalar (the
-  host's `KernelOps` is the interpreter, at `Float32`/`Float64` the JIT, whose first launch compiles: removing the
-  class would slow every generic caller), on a device the
-  kernels of the language. The code of a tree is an argument of `Tensor.map` (`map_code`), not of the class.
+* **No class for the maps.** `Tensor.map`, `zipWith`, `mapSum`, `mapMax` are launches of a kernel that `compile_map` translates
+  from the function, by the translation of `compile_ofFn` (`Kernel/Map.lean`, `docs/design/kernel-launch.md`, "The maps"); a
+  backend gives `KernelOps` and nothing else.
 
 ## `Tensor.ofFnK` and `compile_ofFn`
 
@@ -90,10 +89,8 @@ Consequences, accepted:
   assumes only the operations, does not have, so the node keeps the meaning `x ^ n`. The emitters
   print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat` and `Float32.powNat`):
   `1`, `x`, `x * x`, `x * x * x` for `n ≤ 3`, `pow(x, n)` above (`pow` is a built-in of the host dialect, so the
-  host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. The trees
-  of `compile_map` have the node too (`MapExpr.npow n`, and `RealMapExpr.npow n` for the real parts of a complex
-  map), lowered to `RUn.npow`. Write `x ^ 2` in the body of `Tensor.ofFnK`, `map`, `zipWith` or a real part of
-  `cmap`, not `x * x`: it is one use of `x` for automatic differentiation. Not yet a power of a complex value
+  host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. Write `x ^ 2` in the body of `Tensor.ofFnK`, `map`, `zipWith` or a real part of
+  a complex map, not `x * x`: it is one use of `x` for automatic differentiation. Not yet a power of a complex value
   (see "Open").
 
 ## Primitives with preconditions
@@ -168,11 +165,10 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
   complex products below a strip, `gemmBatch`, the reductions). Sums and dot products by a fixed number of groups,
   so that their bits change once and then not with the threads. Recruiting by domain for launches that do not get
   the full team.
-* **The host's complex map-reductions** (`cmapMax`, `cmapSum`) run NumLean's loops; only `maxEntry`, `minEntry` have
-  compiled folds on the host.
-* **The device's complex `cmapSum`** (its tree is a body of statements, so the lanes need an update by a statement),
-  the fold of the maximum by segments (2.7–3.2 times the hand-written tree), the fused complex matrix-vector product
-  (`docs/performance/device.md`, "Open").
+* **Parallel reductions of a map**: `mapSum` and `mapMax` are one work item, in the order of their law, on every backend. On a device
+  that is slow for long inputs; a reduction by lanes of a user's function has no operation (`(x.map f).sum` is one, with a
+  tensor between the two launches).
+* **The device**: the fused complex matrix-vector product (`docs/performance/device.md`, "Open").
 * **`compile_ofFn`**: the rest of the fixed cost (the run-time test whose bounds are known by typing, the zero fill);
   the direct launch for kernels with buffers of integers; small tensors at non-literal indices, ranks above 2,
   small-tensor `let`s inside loop bodies, vector loads; other leaf index types (`Idx`, `FinHTuple`); the compile time
@@ -186,10 +182,9 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
 * **`AddZeroExact`** is a hypothesis of the rounding theorems of `Ring/`; it could be a field of
   `LawfulRoundingROps`, which every instance can prove.
 * `copyGather`, `copySliceSelf`, `swapSliceSelf` and the complex `TensorType` run NumLean's loops.
-* **Powers** (`RUn.npow`, `MapExpr.npow`): a power of a complex value `z ^ n` has no node (`ComplexMapExpr`, and
-  `compile_ofFn` at a complex scalar): the IR has no complex power, and the translation has no law
+* **Powers** (`RUn.npow`): a power of a complex value `z ^ n` is not translated: the IR has no complex power, and the translation has no law
   `z ^ 2 = z * z` (`LawfulRoundingRCOps.npow_two`), so it needs a complex node (`Cx` lanes) printed as
   `Complex64.powNat` computes it. An integer
-  exponent `x ^ (k : Int)` is not translated by `compile_ofFn` or `compile_map`. On the host, `x ^ (k : Int)` with a
+  exponent `x ^ (k : Int)` is not translated by `compile_ofFn`. On the host, `x ^ (k : Int)` with a
   negative literal `k` does not fold when Lean compiles it (`Int.neg` of a literal stays a closed constant): a
   branch at run time before `pow`, where `x ^ (-1)` could be `1 / x`.

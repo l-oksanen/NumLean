@@ -37,8 +37,7 @@ language are in `docs/design/kernels.md`; the rounding bounds in `docs/design/fi
 * **`LawfulRoundingXOps`** holds the laws of float evaluation: bounds against `toReal`, plus the operations that
   are exact. The exact models are rounding models with `u = η = 0` (`LawfulROps.toLawfulRoundingROps`), so a
   bound stated under `LawfulRoundingROps` covers `ℝ` as well as the floats.
-* **`LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps`** are lawful on every storage, floats included: their
-  laws only fix the evaluation order of the maps and reductions. **`LawfulTensorScatterAddOps`** likewise: every
+* **`LawfulTensorScatterAddOps`** is lawful at the float storages too: its law only fixes the order: every
   destination adds its contributions in the order of the indices.
 * **`ElementaryFnAccuracy R`** (`exp`, `log`, `sin`, …) is an assumption a theorem takes as an instance
   hypothesis. It has no float instance, because core calls libm; at `ℝ` its budget is `0`.
@@ -52,7 +51,6 @@ language are in `docs/design/kernels.md`; the rounding bounds in `docs/design/fi
 | `LawfulRoundingRCOps` | `Complex64`, `Complex32`, `ℂ` |
 | `LawfulRoundingTensorRingOps` | `Buffer Float64`, `Buffer Float32`, `Array ℝ` |
 | `LawfulRoundingComplexTensorRingOps` | `Buffer Complex64`, `Buffer Complex32`, `Array ℂ` |
-| `LawfulTensorKernelOps`, `LawfulComplexTensorKernelOps` | every storage |
 | `LawfulTensorScatterAddOps` | `Array` storage, `Buffer Float64`, `Buffer Float32`, `Buffer Complex64`, `Buffer Complex32` |
 
 **What a float fact may say.** It must hold for every IEEE evaluation, in any order, with or without FMA: bounds
@@ -156,7 +154,7 @@ checked against it (the `getElem_…` theorems).
 
 ## Kernels and backends
 
-**What runs.** A tensor operation is a method of a class of `Interface/` (`TensorRingOps`, `TensorKernelOps`,
+**What runs.** A tensor operation is a method of a class of `Interface/` (`TensorRingOps`,
 `TensorScatterAddOps`, `TensorType`), resolved at the storage and the scalar of the tensor. The generic structures
 (`Interface/Host/`) are NumLean's loops, written once for every `ArrayType`; at `ℝ`, `ℂ` and `Array` storage they
 are what runs. The generic `TensorRingOps` is a definition (`instTensorRingOpsOfArrayType`), declared an instance
@@ -178,7 +176,11 @@ loops and the compiled kernels, by the size of the call and the class of its lay
   `Complex64` tensors) are the generic instances under names (`Interface/Host/Float.lean`), and their code is
   replaced by `@[csimp]` with dispatches **proved equal** to them (`Kernel/Host/CsimpSwaps.lean`): the complex kernels
   compute the specification exactly, so there the choice changes no bit.
-* `TensorKernelOps` (the maps and map-reductions) runs NumLean's loops at every scalar.
+
+**The maps and their reductions** (`Tensor.map`, `zipWith`, `mapSum`, `mapMax`, `Kernel/Map.lean`) are no methods of a class.
+`compile_map` translates the function to a per-element kernel, at real and complex scalars and for small tensors as entries, and a
+call is a Lean loop below `KernelOps.loopBelow` entries and one launch of the kernel from there on. The two are proved equal, and
+the reductions keep the order of their left fold.
 
 **Tuning.** The thresholds of the dispatch are a tuning table (`Kernel/TuningFiles.lean`, `Kernel/Host/Tuning.lean`),
 **fixed when NumLean is built**, like a compiler flag: `Host.Tuning.current` (`Kernel/Host/Tuning/Built.lean`) is a
@@ -195,8 +197,8 @@ make a result wrong: the dispatch is lawful for every table.
 
 **Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (the tiles and panels of the matrix product; the
 rows of the matrix-vector product; the element-wise updates `axpy`, `scal`, `mul`, `axpySelf`, the copies and
-scatters through layouts, the gather, the rank-one update, the ordered scatter-add; the maps and zips that
-`compile_map` compiles at a call site) runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Extern/Par.lean`): every group exactly once,
+scatters through layouts, the gather, the rank-one update, the ordered scatter-add), and every launch of a
+per-element kernel (`Tensor.map`, `zipWith`, `ofFnK`), runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Extern/Par.lean`): every group exactly once,
 on one thread, the groups of an independent launch (`Kernel.Independent`) in any order, so **the bits do not depend
 on the threads** (clause (7) of `Host.Compiled.trustedCall`). How many threads a launch may use is a schedule of the tuning
 table (`Host.Tuning.Sched`: a floor of work and a team relative to the machine, two end points, compute-bound and
@@ -325,8 +327,7 @@ the lines per topic.
 * `Storage/`: packed arrays of scalars: `ByteRepr`, `HasFlatRepr`, `Buffer`, `SetElem`, `CopyInto`, and the index
   arrays `IndexArray` and `IndexInteger`, and the scatter of blocks (`Scatter.lean`).
 * `Interface/`: the contract between `Tensor` and an implementation of storage and compute: `ArrayType`,
-  `TensorType`, `TensorAlgebra`, `TensorKernel`, `TensorScatter`, and `MapExpr/`, the tree of an element-wise
-  map that the kernel classes take (found from a lambda by `compile_map`). `Spec/` has the `Vector` reference
+  `TensorType`, `TensorAlgebra`, `TensorScatter`. `Spec/` has the `Vector` reference
   definitions that the laws are stated against; `Host.lean` lists the host CPU instances, which are in
   `Host/Internal/`, and `Host/Float.lean` the named instances of the float scalars. A class belongs here only if
   the author of an implementation has to provide or read it.

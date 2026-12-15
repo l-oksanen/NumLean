@@ -29,9 +29,10 @@ skill is the practical side: what to write, and how to check it.
   generic in `R` runs the generic loops unless a concrete-scalar caller reaches the tensor operations through the
   class instances.
 - **Use the tensor operations, not entry-wise `ofFn`.** Prefer the class operations (`axpy`, the matrix product,
-  …) and `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`, `Tensor.mapMax` (`NumLean/Tensor/Operations.lean`) over
-  `Tensor.ofFn fun i => f x[i]`. `compile_map` turns `f` into a kernel tree, and `map_code` compiles it at
-  `Float32`/`Float64` inside the declaration. The caller must import `NumLean.Interface.MapExpr` (or `NumLean`).
+  …) and `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`, `Tensor.mapMax` (`NumLean/Kernel/Map.lean`) over
+  `Tensor.ofFn fun i => f x[i]`. `compile_map` translates `f` to a kernel, launched from `KernelOps.loopBelow` entries on; below
+  it runs the Lean loop. `@[jit_precompile Float32, Float64]` on the declaration compiles the kernel with the module, else the
+  first launch compiles it. The caller must import `NumLean.Kernel.Map.Compile`, also as `public meta import` (or `NumLean`).
   `mapSum` and `mapMax` never build the mapped tensor.
 - **`Tensor.ofFnK` for larger element-wise kernels.** `ofFnK f = ofFn f`, translated by `compile_ofFn`. Its code is
   made at the first launch, or with the module by `@[jit_precompile Float32, Float64]` on the declaration. A launch has a fixed cost (break-even around 10 to 15 elements), so small `ofFn`s should stay plain loops.

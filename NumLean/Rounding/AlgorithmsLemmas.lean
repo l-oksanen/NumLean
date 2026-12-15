@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Tensor.OperationsLemmas
+public import NumLean.Kernel.SoftmaxLemmas
 public import NumLean.Rounding.ElementaryFnLemmas
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Rounding.TensorLemmas
@@ -240,8 +241,8 @@ namespace LogSumExp
 open NumLean.LogSumExp
 
 variable {R : Type} [ROps R] [ToReal R] [ElementaryFnAccuracy R] [LawfulRoundingROps R]
-variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] [TensorKernelOps Rs R]
-  [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
+variable {Rs : Type} [ArrayType Rs R] [HasDefaultFlatRepr R Rs] {Rt : {r : Rank} → Shape r → Type}
+  [SmallTensorOps R Rt] [KernelLang.KernelOps R] {n : ℕ} (x : R^[n + 1])
 
 omit [ElementaryFnAccuracy R] in
 /-- `S' = Σ exp (xᵢ - m) ≥ 1`, `m = max xᵢ`: the term at the maximum is `1`. -/

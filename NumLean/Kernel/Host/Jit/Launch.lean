@@ -195,35 +195,15 @@ first call). `0` when there is none: two loads once the resolution found none (`
   if e != 0 then e else
   if c.cell.peek (precSlot p + 2) == noCode then 0 else unsafeBaseIO (c.resolveCell p)
 
-/-- The work of `kernelServedImpl`: whether the prepared kernel of the object `k` has a body at the precision `p`.
+/-- The work of `kernelCompiledImpl`: whether the prepared kernel of the object `k` has a body at the precision `p`.
 Not inlined, and without instance arguments (not specialized). -/
-@[noinline] unsafe def kernelServedCore (p : Prec) (k : Kernel) : Bool :=
+@[noinline] unsafe def kernelCompiledCore (p : Prec) (k : Kernel) : Bool :=
   (Prepared.ofKernelMemo k).entry p != 0
-
-/-- The run-time body of `Host.Jit.kernelServed`: whether the prepared kernel of the object `k`
-(`Prepared.ofKernelMemo`, the one its launches use) has a body at the precision of `hs` (resolved here at the first
-call: the JIT compiles or loads it). The work is in `kernelServedCore`, which has no instance argument, so the
-compiler does not specialize it into a caller: a caller keeps no closure of the resolution on its path. -/
-@[inline] unsafe def kernelServedImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
-    (hs : HostScalar R Rs) (k : Kernel) : Bool :=
-  kernelServedCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k
-
-/-- **Whether the JIT has compiled code for the kernel object `k` at the host scalar `hs`**: no logical value (an
-`opaque` `Bool`); its compiled code is `kernelServedImpl`. For a caller that has two launches of equal values and
-takes the one of the JIT only when the JIT can serve it (`Host.Jit.mapBImpl`: else the loop of `f`),
-but without a closure on the caller's path. **Trusted:** nothing about the values of a program, which a caller
-makes independent of the answer (both of its branches are proved equal); only that `kernelServedImpl` is a total
-function of its arguments into `Bool`. The answer may change between calls (a memo entry of the runtime that is
-evicted gives a new prepared kernel, resolved again; a compiler that fails once and then succeeds), which changes
-no value, since both branches of a caller are proved equal. -/
-@[implemented_by kernelServedImpl]
-opaque kernelServed {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] (hs : HostScalar R Rs)
-  (k : Kernel) : Bool
 
 /-- The run-time body of `Host.Jit.kernelCompiled`. -/
 @[inline] unsafe def kernelCompiledImpl {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs]
     (hs : HostScalar R Rs) (k : Kernel) : Trunc Bool :=
-  Trunc.mk (kernelServedCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k)
+  Trunc.mk (kernelCompiledCore (match hs.prec with | .f32 => .f32 | .f64 => .f64) k)
 
 /-- **Whether the host has compiled code for the kernel `k` at the host scalar `hs`**: the JIT compiles or loads it at the
 first question. For `KernelOps.compiled`. **Trusted:** that the compiled code returns, which is all that its type says: the

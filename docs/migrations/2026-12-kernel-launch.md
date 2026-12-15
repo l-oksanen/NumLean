@@ -59,3 +59,28 @@ the JIT at a generic scalar). It now makes the kernel, its operands and the proo
 | `Host.Jit.withBody`, `slowLarge`, `trampText`, `Prepared.cellOf`, `bodyOf`, `HostScalar.select`, `Compile.ofLaunch`, `ofLaunchArr` | removed | |
 
 A launch at one point costs up to about 115 ns more than the typed one did (`docs/design/kernel-launch.md`, decision 5).
+
+## The element-wise maps are launches; `MapExpr` and `TensorKernelOps` are gone
+
+`Tensor.map`, `zipWith`, `mapSum` and `mapMax` were methods of `TensorKernelOps`, which took the tree of the function
+(`MapExpr`). They are now a Lean loop below `KernelOps.loopBelow` entries and one launch from there on, of a kernel that
+`compile_map` translates as `compile_ofFn` does, for real and complex scalars and small tensors alike (`Kernel/Map.lean`). The
+values and their bits are the same, and so are the laws `Tensor.Lemmas.getElem_map`, `map_eq_ofFn`, `getElem_zipWith`,
+`zipWith_eq_ofFn`, `mapSum_eq_foldl`, `mapSum_eq_foldl_fin`, `mapMax_eq_foldl`.
+
+| Before | After | What to do downstream |
+|---|---|---|
+| `Tensor.cmap`, `czipWith`, `cmapSum`, `cmapMax` | `Tensor.map`, `zipWith`, `mapSum`, `mapMax` | Rename; likewise the lemmas `getElem_cmap`, `cmap_eq_ofFn`, `getElem_czipWith`, `czipWith_eq_ofFn`, `cmapSum_eq_foldl`, `cmapMax_eq_foldl` |
+| `[TensorKernelOps Rs R]`, `[LawfulTensorKernelOps Rs R]`, `[ComplexTensorKernelOps Ks K]` as binders | `{Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [KernelOps R]`, or nothing next to `[RealModelOps R Rs]`, which gives both | Delete the binders next to a model (NumLeanAD: `Rules/NumLean/LogSumExp.lean` and the files that have them; NumLeanOpenCL `Spec/MaxFloat32.lean`). The maps of complex tensors need them for the real scalar `R` |
+| instances of `TensorKernelOps` for a storage (NumLeanOpenCL `Data/Kernel/Map.lean`, `HandWritten/Map.lean`) | none: a backend gives `KernelOps R` | Delete them, with the printers of `MapExpr`. `KernelOps.loopBelow` and `KernelOps.compiled` keep their defaults (always the launch) |
+| `x.mapSum f`, `x.mapMax f` on a device: lanes and segments (`Ops.mapSumByLanes`, `mapMaxSeg`, `mapMaxSeg2`) | one work item in the order of the law, the same result as on the host | A long sum on a device: `(x.map f).sum`, the reduction of `TensorRingOps` by lanes |
+| `MapExpr`, `ComplexMapExpr`, `RealMapExpr`, `IsMap₁`, `IsMap₂`, `MapExpr.elemKernel`, `mapN`, … | the kernel `c.toOfFn.kernel` of `c : MapKernel R f x`, an `ElemKernel` | NumLeanAD `NumLeanADKernel/Site/Map.lean`, `Site/Example.lean`: read the `OfFnKernel` as at a `Tensor.ofFnK`; SciLeanAMR `Spec/CSG.lean` (`getAt_zipWith`): quantify over the one argument `c : MapKernel R _ _` |
+| `x.map f k params hf c`, `(nparam := n)`, `(c := MapCode₁.none _)` | `x.map f c`, the one argument that `compile_map` fills | Drop them. The loop alone is `Tensor.updateLoop` (`Tensor/Internal/EntryLoop.lean`) |
+| `map_code`, `MapCode₁`, `MapCode₂`, `CMapCode₁`, `CMapCode₂`, `d.map_<i>`: the kernel of a map at a concrete float was compiled with its module | `d.ofFnK_<i>`, the kernel, at every scalar; compiled at the first launch by the JIT; without one the Lean loop | `@[jit_precompile Float64]` on the declaration where a compiler at run time is unwelcome |
+| `TensorKernelOps.tensorMap … xmap …`, `Ops.map`, `Ops.zip`, `Ops.mapMax`, `Ops.gatherMap`, … through a layout | removed, nothing used them | A `Tensor.ofFnK` that reads through the layout, or `TensorType.copySlice` and a map |
+| `import NumLean.Interface.MapExpr` for `compile_map` | `import NumLean.Kernel.Map.Compile` | In a `module` also `public meta import NumLean.Kernel.Map.Compile` |
+| `Tensor.maxEntry`, `minEntry`, `sumExpSub`, `logSumExp`, `softmax` in `Tensor/Operations.lean` | in `Kernel/Softmax.lean`, the laws in `Kernel/SoftmaxLemmas.lean`; same names | An import of `NumLean.Tensor.Operations` alone no longer has them |
+| the tuning keys `map`, `zip`, `mapMax` | removed; a file that has them is read, the lines are skipped | |
+| `Host.Jit.kernelServed`, `mapServed`, `zipServed` : `Bool` | `Host.Jit.kernelCompiled : Trunc Bool`, read through `KernelOps.compiled` | The answer is a setting of the process: as a `Bool` it let `native_decide` prove `False` (NumLeanNativeFalse `Host/Maps`) |
+
+A module that writes maps generically gets the warning of `linter.numlean.jitSites` at them, as at a `Tensor.ofFnK`.

@@ -56,11 +56,11 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   of the C library that the program is linked with, the ones whose addresses a library of the JIT is handed. That the C compiler
   does not compute `__builtin_cosf(0.85f)` itself, with other bits than `cosf`, is the text's doing (`Dialect.hostElementary`).
   A launch the test refuses, `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive
-  of a user: the launch without the body, which is the reference semantics for a launch through `KernelOps` and
-  the loop of `f` for the maps of the host scalars (§ Without the JIT). A map whose body exists but whose launch the
+  of a user: the launch without the body, which is the reference semantics for a launch through `KernelOps`; the maps ask first
+  whether the kernel has a body (`KernelOps.compiled`) and run the Lean loop when it has none (§ Without the JIT). A map whose body exists but whose launch the
   C test refuses still falls to the interpreter: the test refuses a launch whose kernel calls primitives with
-  preconditions or whose integers it cannot bound below 2^63 (`Plan.whySemantics`), which the map of a tree through
-  a layout of a tensor in memory does not reach (never seen in a run).
+  preconditions or whose integers it cannot bound below 2^63 (`Plan.whySemantics`), which a map of tensors in memory
+  does not reach (never seen in a run).
 
 Where generic code meets it:
 
@@ -68,8 +68,7 @@ Where generic code meets it:
 |---|---|---|
 | `Tensor.ofFnK` | `KernelOps R`, as `ElemKernel.run` (its kernel is the constant `decl.ofFnK_<i>`) | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
 | `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `HasHostScalar.hostScalar` is `some` |
-| `Tensor.map`, `zipWith` | `TensorKernelOps.tensorMap`/`tensorZip` of the model | the loop below the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on (`Host.Jit.mapB`, `zipB`, `@[csimp]`) |
-| `Tensor.mapSum`, `mapMax` | the instance's code | `mapMax`: the compiled folds of the library for its two trees, the loop otherwise; `mapSum`: the loop. **Not the JIT** (open) |
+| `Tensor.map`, `zipWith`, `mapSum`, `mapMax` | `KernelOps.loopOr`: the Lean loop below `KernelOps.loopBelow`, the launch from there on | the loop below `Host.Jit.loopFloor` entries; from there on the launch, precompiled with `@[jit_precompile …]`, else compiled at the first one |
 
 `@[jit_precompile Float32, Float64]` on a declaration compiles the kernels that it launches with the module
 (`Host/Jit/Precompile.lean`): whatever launches them, a `Tensor.ofFnK` (also of small tensors), an `ElemKernel.run`, an operation
@@ -85,9 +84,7 @@ The linter `linter.numlean.jitSites` (`Kernel/Run/JitUnfold.lean`) warns at a de
 
 | launch | with the JIT unavailable (this branch) | on `main` |
 |---|---|---|
-| `Tensor.map`, `Tensor.zipWith` through the instance of `Float32`/`Float64` (code generic in the scalar; NumLean's generic functions such as `Tensor.softmax`) | the loop of `f` at every size (`Host.Jit.mapB`/`zipB`: below the floor the loop; from it on the JIT launch when `kernelServed` says the JIT has its body, the loop otherwise) | the loop |
-| `Tensor.map`, `Tensor.zipWith` at a concrete float (`map_code`) | its compiled member, as on `main` (the JIT is not involved) | the same |
-| `Tensor.mapSum`, `Tensor.mapMax` | the loop; `mapMax` the compiled folds of the library (the JIT is not involved) | the same |
+| `Tensor.map`, `zipWith`, `mapSum`, `mapMax`, also in NumLean's functions such as `Tensor.softmax` | the Lean loop of `f` at every size, unless the kernel was compiled with a module (`KernelOps.loopOr` asks `KernelOps.compiled`) | the loop |
 | a launch of a declaration with `@[jit_precompile …]`, at a listed scalar and a listed value | its precompiled body | (no generic sites) |
 | `Tensor.ofFnK`, generic or at a concrete float, not annotated (or the other precision) | the interpreter, silently up to `semanticsSmall` (65536) work items, a stop above unless `NUMLEAN_ALLOW_SEMANTICS=1` (as the default `KernelOps`) | generic: the same; at a concrete float: its precompiled member |
 | `ElemKernel.run`, `Kernel.run`, `Ops.*` through `KernelOps R` at a host float | the interpreter (`instKernelOpsHost` falls back to `instKernelOpsDefault`) | the interpreter (`instKernelOpsDefault`) |
@@ -118,14 +115,14 @@ no constructor, indexed by the scalar, its storage, the precision **and the inst
 `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`, at its own
 instances. A certificate from `Classical.choice` is noncomputable, so no running instance holds one, and a model whose
 instances are not definitionally NumLean's (an `ROps Float` whose `mul` adds: the probe of
-`review-jit-platform.md`) cannot hold NumLean's: every reader (`HasHostScalar.hostScalar`, `kernelOpsAt`,
-`launchWith`, `mapB`/`zipB`, `kernelServed`) takes the instances of its context
+`review-jit-platform.md`) cannot hold NumLean's: every reader (`HasHostScalar.hostScalar`,
+`launchWith`, `kernelCompiled`) takes the instances of its context
 (`Tests/Kernel/Host/JitAttacks.lean`). The precompiled code is bound the same way: `Host.Cert` is indexed by
 `ROps`, and `@[kernel_extern]` issues one only where the instances at the scalar are NumLean's
-(`Host.Attr.hostInstancesOK`; `map_code` falls back otherwise).
+(`Host.Attr.hostInstancesOK`).
 
-**One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `mapB` is the
-loop (`@[csimp]` to `mapBImpl`), `ofFnK` is a launch of `KernelOps`. The choice of
+**One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `ofFnK` is a launch of `KernelOps`, a map a
+choice of `KernelOps.loopOr` between a loop and a launch that are proved equal. The choice of
 machine code is in `implemented_by`/`@[csimp]` only; no logical definition mentions the certificate
 (`Tests/Kernel/Host/JitGeneric.lean`, a `#guard` over the constants that the values reach).
 
@@ -141,11 +138,10 @@ Two things answer two parts of it, and they are not the same thing.
   its storage the C array. It decides whether *this* code (the C that the host compiles) can run, not which kernel a
   platform should use. `Float32` and `Float64` give both a certificate and (through the platform node, in parallel)
   a platform; a device scalar (`CL Float32` of NumLeanOpenCL) gives a platform and **no host certificate**: its
-  launches go through its own `KernelOps (CL K)` and `TensorKernelOps (CLBuffer K) (CL K)`, never through the host
+  launches go through its own `KernelOps (CL K)`, never through the host
   JIT, and `hostScalar` stays `none`.
 * **Different kernels per platform, one theorem.** A statement about generic code is about the logical value of the
-  model's operations: `TensorKernelOps.tensorMap` and the rest, whose laws (`LawfulTensorKernelOps`, carried now by
-  `LawfulRealModelOps`) every model proves. A platform that wants another kernel puts it in its instance; the theorem
+  model's operations, whose laws (carried by `LawfulRealModelOps`) every model proves. A platform that wants another kernel puts it in its instance; the theorem
   stated at `[LawfulRealModelOps R]` must then be proved from the laws, which that instance must satisfy, so a
   theorem at `ℝ` that goes through the generic statement holds at every platform that has a lawful model. What it
   does not give: a theorem stated directly at `ℝ` about `ℝ`'s instance says nothing of the floats. The theorem has to
@@ -174,7 +170,9 @@ every row.
 * The first launch: compiled 290 to 560 ms, from the disk 6 to 28 ms (284 ms for the first kernel of a process, which
   also asks the toolchain for its compiler).
 
-## What downstream must change
+## What downstream had to change
+
+`TensorKernelOps` is gone since (`docs/migrations/2026-12-kernel-launch.md`); this is the list of the merge of `lane/host-jit`.
 
 Every repository pins NumLean; on moving the pin to the merge of `lane/host-jit` (with `lane/platform-select`):
 
@@ -244,12 +242,13 @@ between processes), `loadChecked` (the library checked at load).
 
 ## Open
 
-* **`hostJitBench` is over its budget of 1.1× at `n = 10^6` for `update`, `map` and `zipWith`** in some runs
+* **`hostJitBench` is over its budget of 1.1× at `n = 10^6` for `update`** (and was for `map` and `zipWith`, whose kernels went through
+  a layout with strides known at run time only, which clang does not vectorise; they are dense launches now) in some runs
   (2026-12-14): 1.25 to 1.34, 1.42 to 1.55 and 1.32 to 1.70 in four runs at load 1; 1.00 to 1.05, 0.98 to 1.32 and 1.08 to 1.16 in four
   others at load 4 to 5. So the load alone, the reason given above for such rows, does not explain them. Not looked into.
 * **`hostJitBench`, row `run` at `n = 1`**: 160 to 220 ns against 45 to 60 ns in every run, over the budget of 10 ns: the fixed cost of a
   launch on tuples (`kernel-launch.md`, decision 5).
-* `mapSum` and `mapMax` at a generic scalar do not run the JIT (they are within 1.1× of the concrete code anyway).
 * `ElemKernel.run` from generic code: a typed launch for a
   constant kernel at a generic scalar would need an elaboration hook at the call of `ElemKernel.run`.
-* Complex scalars: no certificate and no JIT text for the `real[2]` launches of `ComplexTensorKernelOps`.
+* Complex scalars have no certificate of their own and need none: a complex tensor is launched as `real[2]` with the certificate
+  of its real scalar.

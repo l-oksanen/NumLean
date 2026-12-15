@@ -65,12 +65,12 @@ of what is trusted shows as a change of that file.
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `launchOne` (one
   fresh output, the context on the stack; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process),
-  `kernelServed`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
+  `kernelCompiled`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
   `dirPrivate`, `createPrivateDir`, `fileSync`, `compilerOutput`
   (`NumLean/Kernel/Host/Jit/System.lean`), of `hostCert64` (`NumLean/Scalar/Float64/Storage.lean`); the design: `docs/design/host-jit.md`. Logically
-  every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`) or the loop (`@[csimp]` of `Host.Jit.mapB`),
-  and no logical definition mentions the certificate.
+  every launch is the interpreter (`Host.Jit.Lemmas.launchWith_eq`), whether a kernel is compiled
+  (`kernelCompiled`) is a `Trunc Bool`, whose values are all equal, and no logical definition mentions the certificate.
 * **Environment:** `NUMLEAN_JIT=on|off|warn`, `NUMLEAN_CC`, `NUMLEAN_JIT_TARGET`, `XDG_CACHE_HOME`, `HOME`. A library in
   the cache is trusted as the compiler's output for its text: the cache is the user's, as their compiler is. The shared
   cache is made `0700` and used only when it and every directory above it are the user's or root's and not writable by
@@ -163,18 +163,16 @@ No single declaration states this, so it is written here.
 ## The loops of the generic instances
 
 * **Trusted:** the `USize` loops attached by `@[implemented_by]` in `NumLean/Interface/Host/Internal/`
-  (`TensorAlgebra.lean`, `TensorKernel.lean`, `TensorType.lean`, `TensorScatter.lean`, `BufferTensorKernel.lean`,
-  with the `unsafe` bodies of `StridedTensorAlgebra.lean`, `StridedTensorKernel.lean`, `StridedTensorType.lean`,
+  (`TensorAlgebra.lean`, `TensorType.lean`, `TensorScatter.lean`,
+  with the `unsafe` bodies of `StridedTensorAlgebra.lean`, `StridedTensorType.lean`,
   `LayoutWalk.lean`) compute their logical definitions: an array in memory has fewer than `USize.size` elements
   (offsets do not wrap; the bounds are `lcProof`, from layouts that are in bounds by their type), and the loops
   evaluate in the order of the `Vector` specifications (`Vector.tensorSum`, `Fin.foldl`). Nothing in the logic
-  checks the order.
-* **Read:** the module docstrings of those files, and the lawful instances that state the order:
-  `instLawfulTensorKernelOpsOfArrayType`, `instLawfulTensorKernelOpsBuffer`,
-  `instLawfulComplexTensorKernelOpsOfArrayType`, the exact `LawfulTensorScatterAddOps` instances.
-* **Pinned by:** bit for bit, `Tests/Interface/TensorKernelLayouts.lean`, `ComplexTensorKernelLayouts.lean`,
-  `TensorKernelBuffer.lean`, `LayoutWalkKernels.lean`, `Tests/Tensor/TensorMapEval.lean`, `ComplexTensorMap.lean`;
-  their code generation, `Tests/IR/TensorKernelIR.lean`, `ComplexTensorKernelIR.lean`; the generic gemm and fresh
+  checks the order. (The loops of the element-wise maps, `Tensor/Internal/EntryLoop.lean`, are plain Lean with proofs.)
+* **Read:** the module docstrings of those files, and the lawful instances that state the order: the exact
+  `LawfulTensorScatterAddOps` instances.
+* **Pinned by:** bit for bit, `Tests/Interface/LayoutWalkKernels.lean`;
+  the generic gemm and fresh
   outputs, `Tests/Interface/GemmBatchConj.lean`, `Tests/Tensor/MatMulNoFill.lean` (its IR checks name
   `instTensorRingOpsOfArrayType`).
 

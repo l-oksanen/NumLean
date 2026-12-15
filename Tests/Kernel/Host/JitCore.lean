@@ -23,7 +23,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
 * `bits`: kernels prepared at run time (`Host.Jit.Prepared.ofKernel`), launched through their entries
   (`runBy`), against the precompiled launches of the same kernels (that of a `Tensor.ofFnK`: against the loop), bit for bit, at `Float32` and `Float64`: an update
   (`updN .axpy 1`, into a fresh output and in place), a reduction (`dotChunkN4 1`), the per-element kernel of a
-  `Tensor.ofFnK`, and the kernel of the tree of a `Tensor.map`; then the test of the entries against
+  `Tensor.ofFnK`, and that of a `Tensor.map`; then the test of the entries against
   `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN4 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
 * `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
@@ -44,11 +44,8 @@ open NumLean.KernelLang NumLean NumLean.Tensor
 /-- A per-element kernel, translated by `compile_ofFn`. -/
 def sq64 {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i] / 3.0
 
-/-- A map, compiled at `Float64` by `map_code`. -/
+/-- A map at `Float64`. -/
 def mapE64 {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => ROps.exp v * v - 1.0
-
-/-- The map at `Float32`. -/
-def mapE32 {n : Nat} (x : Float32^[n]) : Float32^[n] := x.map fun v => ROps.exp v * v - 1.0
 
 /-- `updN .axpy 1`, prepared at run time. -/
 def axpyP : Host.Jit.Prepared updN.axpy.m1.kernel := Host.Jit.Prepared.ofKernel _ "updN.axpy.m1"
@@ -59,15 +56,8 @@ def dotP : Host.Jit.Prepared dotChunkN4.m1.kernel := Host.Jit.Prepared.ofKernel 
 /-- The kernel of `sq64`, prepared at run time (the kernel does not depend on the scalar). -/
 def sqP : Host.Jit.Prepared sq64.ofFnK_1.toKernel := Host.Jit.Prepared.ofKernel _ "sq64.ofFnK_1"
 
-/-- The tree of `mapE64` and `mapE32`. -/
-def treeE (K : Type) [ROps K] : MapExpr K 1 0 := ((MapExpr.var 0).exp.mul (MapExpr.var 0)).sub (MapExpr.lit 1)
-
-/-- The kernel of the tree at `Float64` over one axis, prepared at run time. -/
-def mapP64 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float) 1) := Host.Jit.Prepared.ofKernel _ "mapFam treeE 1 (64)"
-
-/-- The kernel of the tree at `Float32` over one axis, prepared at run time. -/
-def mapP32 : Host.Jit.Prepared (MapExpr.mapFam (treeE Float32) 1) :=
-  Host.Jit.Prepared.ofKernel _ "mapFam treeE 1 (32)"
+/-- The kernel of `mapE64`, prepared at run time (the kernel does not depend on the scalar). -/
+def mapP : Host.Jit.Prepared mapE64.ofFnK_1.toKernel := Host.Jit.Prepared.ofKernel _ "mapE64.ofFnK_1"
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
@@ -85,16 +75,6 @@ def runBy {k : Kernel} (_c : Host.Jit.Prepared k) (_hs : HostScalar R Rs) (param
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) : Tensor R (Fin m) :=
   k.evalTensorAt params ins gdims 0 init
 
-/-- The map by the JIT at `Float64`, through a contiguous layout. -/
-def mapJit64 {n : Nat} (x : Float^[n]) : Float^[n] :=
-  runBy mapP64 hostScalar64 ((treeE Float).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
-    (AnyBuf.ofTensor x, ()) [n] x
-
-/-- The map by the JIT at `Float32`. -/
-def mapJit32 {n : Nat} (x : Float32^[n]) : Float32^[n] :=
-  runBy mapP32 hostScalar32 ((treeE Float32).layoutParams 1 (fun j => [0, 1].getD j 0) Fin.elim0)
-    (AnyBuf.ofTensor x, ()) [n] x
-
 /-- `y := a x + y` by the JIT, into a fresh output. -/
 def axpyJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) : R^[n] :=
   runBy axpyP hs (a, (o, (s, (o, (s, ()))))) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) [n] y
@@ -103,6 +83,9 @@ def axpyJit (hs : HostScalar R Rs) {n : Nat} (a : R) (o s : Int) (x y : R^[n]) :
 def dotJit (hs : HostScalar R Rs) {n : Nat} (x y : R^[n]) : R^[1] :=
   runBy dotP hs ((n : Int), ((1 : Int), ((n : Int), ((0 : Int), ((1 : Int), ((0 : Int), ((1 : Int), ())))))))
     (AnyBuf.ofTensor x, (AnyBuf.ofTensor y, ())) [1] (Tensor.replicate 0)
+
+/-- The map by the JIT, into its input. -/
+def mapJit (hs : HostScalar R Rs) {n : Nat} (x : R^[n]) : R^[n] := runBy mapP hs () (AnyBuf.ofTensor x, ()) [n] x
 
 /-- The kernel of `sq64` by the JIT on `x`. -/
 def sqJit (hs : HostScalar R Rs) {n : Nat} (x : R^[n]) : R^[n] :=
@@ -229,8 +212,8 @@ def caseBits : IO Unit := do
   let (d32, t) ← timed (fun _ => dotJit hostScalar32 x32 y32); firsts := firsts.push t
   let (s64, t) ← timed (fun _ => sqJit hostScalar64 x); firsts := firsts.push t
   let (s32, t) ← timed (fun _ => sqJit hostScalar32 x32); firsts := firsts.push t
-  let (m64, t) ← timed (fun _ => mapJit64 x); firsts := firsts.push t
-  let (m32, t) ← timed (fun _ => mapJit32 x32); firsts := firsts.push t
+  let (m64, t) ← timed (fun _ => mapJit hostScalar64 x); firsts := firsts.push t
+  let (m32, t) ← timed (fun _ => mapJit hostScalar32 x32); firsts := firsts.push t
   same "axpy 64" (bits64 a64) (bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x n y))
   same "axpy 32" (bits32 a32) (bits32 (updN.axpy.m1.launch32 0.75 0 1 0 1 y32 x32 n y32))
   same "dot 64" (bits64 d64)
@@ -239,8 +222,8 @@ def caseBits : IO Unit := do
     (bits32 (dotChunkN4.m1.launch32 (n : Int) 1 (n : Int) 0 1 0 1 x32 y32 1 (Tensor.replicate 0 : Float32^[1])))
   same "ofFnK 64" (bits64 s64) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + x[i] / 3.0 : Float^[n]))
   same "ofFnK 32" (bits32 s32) (bits32 (Tensor.ofFn fun i => x32[i] * x32[i] + x32[i] / 3.0 : Float32^[n]))
-  same "map 64" (bits64 m64) (bits64 (mapE64 x))
-  same "map 32" (bits32 m32) (bits32 (mapE32 x32))
+  same "map 64" (bits64 m64) (bits64 (Tensor.ofFn fun i => ROps.exp x[i] * x[i] - 1.0 : Float^[n]))
+  same "map 32" (bits32 m32) (bits32 (Tensor.ofFn fun i => ROps.exp x32[i] * x32[i] - 1.0 : Float32^[n]))
   -- a later launch: from the cell of the kernel
   let (_, later) ← timed (fun _ => axpyJit hostScalar64 (0.5 : Float) 0 1 x y)
   let (c, l) ← since base
@@ -639,7 +622,7 @@ def quietSource (axpy : Bool) : String :=
     "bits64 (updN.axpy.m1.launch64 0.75 0 1 0 1 y x 3000 y))\n"
   else
     "  let x : Float^[20000] := vecF 1\n" ++
-    "  pure (bits64 (x.map (fun v => v * 0.5 + 0.25) (c := MapCode₁.none _)) == " ++
+    "  pure (bits64 (x.map (fun v => v * 0.5 + 0.25) ) == " ++
     "bits64 (Tensor.ofFn fun i => x[i] * 0.5 + 0.25 : Float^[20000]))\n")
 
 /-- The shared libraries that Lake loads into `lean` for a module that imports NumLean (`precompileLibrary`), in

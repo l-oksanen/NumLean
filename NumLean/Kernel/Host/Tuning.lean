@@ -81,12 +81,7 @@ decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Ch
 (`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
 besides their work. `realScal` and `realAxpy` are read by the table `c64` only: the number of complex elements
 from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
-(`Host/Ops/RealAction.lean`; equal to NumLean's loop, so speed only). `map` and `zip`: the number of entries from which
-an element-wise map (zip) of `Tensor.map` (`zipWith`) with compiled code runs it (`Host.mapRun₁`, `Host.mapRun₂`,
-`Host/Ops/Map.lean`; the floor only; equal to NumLean's loop, so speed only); for the complex tables the same for
-`Tensor.cmap`, `czipWith` (`Host.cmapRunFn₁`, `Host/Ops/ComplexMap.lean`). `mapMax`: the number of entries from which
-`tensorMapMax` of a tree of the library (`maxEntry`, `minEntry`) runs its compiled fold (`Host/Ops/MapMax.lean`; equal
-to NumLean's loop). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
+(`Host/Ops/RealAction.lean`; equal to NumLean's loop, so speed only). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
 the tiles of the matrix product read `B` from packed panels (`Host.GemmCodes.packFrom`, `Gemm.tiledCP`; the same
 bits, so speed only). `gemmRowBlock` is read by the tables `f32` and `f64` only, and its floor is not a work:
 the rows of tiles that the packed product multiplies by every panel of `B` before the next block of rows
@@ -100,7 +95,7 @@ from `K * J * bytes * 100 ≥ floor * l3` on (`Host.GemmCodes.packParPct`); the 
 of tiles per block of a parallel packed product (`Host.GemmCodes.rowBlockPar`). Both change the speed only. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
-  | gemmCols | gemvRows | realScal | realAxpy | map | zip | mapMax | gemmPack | gemmRowBlock
+  | gemmCols | gemvRows | realScal | realAxpy | gemmPack | gemmRowBlock
   | gemmPackPar | gemmRowBlockPar
   deriving Repr, DecidableEq, Inhabited
 
@@ -108,16 +103,16 @@ inductive Op where
 @[inline] def Op.idx : Op → Nat
   | .sum => 0 | .axpy => 1 | .axpySelf => 2 | .scal => 3 | .dot => 4 | .mul => 5 | .gemv => 6 | .ger => 7
   | .gemm => 8 | .gemvNew => 9 | .gemmNew => 10 | .scatterAdd => 11 | .copySlice => 12 | .gemmCols => 13
-  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .map => 17 | .zip => 18 | .mapMax => 19 | .gemmPack => 20
-  | .gemmRowBlock => 21 | .gemmPackPar => 22 | .gemmRowBlockPar => 23
+  | .gemvRows => 14 | .realScal => 15 | .realAxpy => 16 | .gemmPack => 17
+  | .gemmRowBlock => 18 | .gemmPackPar => 19 | .gemmRowBlockPar => 20
 
 /-- The number of methods. -/
-def Op.count : Nat := 24
+def Op.count : Nat := 21
 
 /-- Every method, in the order of `Op.idx`. -/
 def Op.all : List Op :=
   [.sum, .axpy, .axpySelf, .scal, .dot, .mul, .gemv, .ger, .gemm, .gemvNew, .gemmNew, .scatterAdd, .copySlice,
-    .gemmCols, .gemvRows, .realScal, .realAxpy, .map, .zip, .mapMax, .gemmPack, .gemmRowBlock, .gemmPackPar,
+    .gemmCols, .gemvRows, .realScal, .realAxpy, .gemmPack, .gemmRowBlock, .gemmPackPar,
     .gemmRowBlockPar]
 
 /-- The name of a method in a tuning file: the name of the method of `TensorRingOps` (or `TensorScatterAddOps`)
@@ -126,7 +121,7 @@ def Op.name : Op → String
   | .sum => "sum" | .axpy => "axpy" | .axpySelf => "axpySelf" | .scal => "scal" | .dot => "dot" | .mul => "mul"
   | .gemv => "gemv" | .ger => "ger" | .gemm => "gemm" | .gemvNew => "gemvNew" | .gemmNew => "gemmNew"
   | .scatterAdd => "scatterAdd" | .copySlice => "copySlice" | .gemmCols => "gemmCols" | .gemvRows => "gemvRows"
-  | .realScal => "realScal" | .realAxpy => "realAxpy" | .map => "map" | .zip => "zip" | .mapMax => "mapMax"
+  | .realScal => "realScal" | .realAxpy => "realAxpy"
   | .gemmPack => "gemmPack" | .gemmRowBlock => "gemmRowBlock" | .gemmPackPar => "gemmPackPar"
   | .gemmRowBlockPar => "gemmRowBlockPar"
 
@@ -377,9 +372,6 @@ def Table.ofThresholds (one strided many : Op → Nat) : Table :=
     | .gemmNew => mul .gemmNew
     | .scatterAdd => [.from (one .scatterAdd), #[], #[], #[]]
     | .copySlice => [.from (one .copySlice), #[], #[], #[]]
-    | .map => [.from (one .map), #[], #[], #[]]
-    | .mapMax => [.from (one .mapMax), #[], #[], #[]]
-    | .zip => [.from (one .zip), #[], #[], #[]]
     | .gemmPack => [.from (one .gemmPack), #[], #[], #[]]
     | .gemmRowBlock => [.from (one .gemmRowBlock), #[], #[], #[]]
     | .gemmPackPar => [.from (one .gemmPackPar), #[], #[], #[]]
@@ -394,7 +386,7 @@ crossover table and how it was read). Measured at `Float32` and at `Float64`, wi
 def thresholdsOne : Op → Nat
   | .sum => 320 | .axpy => 128 | .axpySelf => 128 | .scal => 160 | .dot => 384 | .mul => 256 | .gemv => 10000
   | .ger => 256 | .gemm => 6000 | .gemvNew => 5000 | .gemmNew => 1000 | .scatterAdd => 256 | .copySlice => 512
-  | .map => 4096 | .zip => 4096 | .mapMax => 512 | .gemmPack => 4194304 | .gemmRowBlock => 32
+  | .gemmPack => 4194304 | .gemmRowBlock => 32
   | .gemmPackPar => 100 | .gemmRowBlockPar => 64
   | _ => 0
 
@@ -446,15 +438,12 @@ def Table.ofCutoffs (cs : List (Op × Nat)) : Table :=
 * `sum`, `axpySelf`, `ger`: the compiled kernels were not faster at any size (`sum` is the same serial fold;
   `axpySelf` gathers its source; `ger` computes the outer product into a buffer of its own first): not listed,
   they always run the loops;
-* `gemmCols`, `gemvRows`: `0`, no condition besides the size;
-* `map`, `zip` (`Tensor.cmap`, `czipWith` with the code of the call site): from `4096` entries (a launch costs about
-  `0.35` µs; at `10^6` entries the compiled kernel is `1.1`–`1.3` times NumLean's loop for products and quotients,
-  `2.8` times for `cabs`, `Benchmarks/Kernel/Host/ComplexMapBench.lean`).
+* `gemmCols`, `gemvRows`: `0`, no condition besides the size.
 
 `Complex64` has the same (`docs/performance/host.md`, the section on the complex scalars). -/
 def complexCutoffs32 : List (Op × Nat) :=
   [(.dot, 512), (.axpy, 512), (.scal, 512), (.mul, 512), (.gemv, 2048), (.gemm, 2048), (.gemvNew, 2048),
-    (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0), (.map, 4096), (.zip, 4096)]
+    (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0)]
 
 /-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`), and the
 real action (`Complex64.realScal`, `realAxpy`, `Host/Ops/RealAction.lean`): its compiled kernels were measured faster
@@ -484,7 +473,7 @@ thread. Which numbers were measured, and where:
   team 4, 1.9 to 2.7 times one thread; `n = 1000`: 8 to 16, 4.5 to 5; `n = 2000`: 16, 8 to 10; `n = 4000`: 16,
   12 to 17 times while the matrix fits the L3 caches of 32 and 96 MB); below `n = 256` one thread.
 * `axpy fast`, memory-bound end point, read as the work per thread of **every element-wise kernel** (the updates,
-  copies, scatters and gathers through layouts, the rank-one update, the ordered scatter-add, the maps and zips, the
+  copies, scatters and gathers through layouts, the rank-one update, the ordered scatter-add, the
   complex updates at half of it, the real action): `Float64` 32768 entries per thread, `Float32` 65536 (the same
   bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s over the
   pool, `docs/performance/host.md`, stage 2): the best team had 32 to 64 thousand entries per thread at
@@ -592,8 +581,13 @@ def parseBreak (s : String) : Except String (Nat × Nat) :=
 def words (line : String) : List String :=
   (line.split (fun c => c == ' ' || c == '\t' || c == '\r')).toList.map (·.toString) |>.filter (· ≠ "")
 
+/-- The methods that a tuning file of the format `2` may have and that no launch reads: the element-wise maps, whose Lean loop runs
+below `KernelOps.loopBelow`. -/
+def unreadOps : List String := ["map", "zip", "mapMax"]
+
 /-- **A tuning file read over the tables `base`**: the lines of the file replace their entries, the others keep
-their value. Empty lines and lines that start with `#` are skipped. An error names the line. -/
+their value. Empty lines, lines that start with `#` and lines of a method that no launch reads (`unreadOps`) are skipped. An
+error names the line. -/
 def Tables.parse (base : Tables) (text : String) : Except String Tables := do
   let lines := (text.splitOn "\n").map words |>.filter fun ws => !ws.isEmpty && !(ws.head!.startsWith "#")
   match lines with
@@ -602,7 +596,7 @@ def Tables.parse (base : Tables) (text : String) : Except String Tables := do
     unless " ".intercalate hd == header || " ".intercalate hd == header1 do
       throw s!"the first line is not `{header}` (or `{header1}`)"
     let mut ts := base
-    for ws in rest do
+    for ws in rest.filter fun ws => !unreadOps.contains (ws.getD 1 "") do
       let line := " ".intercalate ws
       match ws with
       | "machine" :: m => ts := { ts with machine := " ".intercalate m }

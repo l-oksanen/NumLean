@@ -12,6 +12,7 @@ public import NumLean.Kernel.Lib
 public import NumLean.Kernel.Machine
 public import NumLean.Kernel.Map
 public import NumLean.Kernel.Map.Compile
+public import NumLean.Kernel.MapLemmas
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Compile
@@ -24,6 +25,8 @@ public import NumLean.Kernel.Ops
 public import NumLean.Kernel.Relation
 public import NumLean.Kernel.Ring
 public import NumLean.Kernel.Run
+public import NumLean.Kernel.Softmax
+public import NumLean.Kernel.SoftmaxLemmas
 public import NumLean.Kernel.TuningFiles
 
 /-!
@@ -32,8 +35,7 @@ public import NumLean.Kernel.TuningFiles
 The kernel language (namespace `NumLean.KernelLang`): a typed tree per kernel with a meaning in every model,
 written with `kernel%`, its analyses, its code generator, and the operations of the tensor classes written in it.
 It is above `Tensor/` and `Interface/` in the import order. The design and the open items are in
-`docs/design/kernels.md`. (The tree of an element-wise map, `MapExpr`, which the classes of `Interface/`
-take, is in `Interface/MapExpr/`; its kernel, `MapExpr.elemKernel`, is in `Kernel/Lib/Map.lean`.)
+`docs/design/kernels.md`.
 
 ## The folders, in reading order
 
@@ -54,8 +56,7 @@ Every folder `X/` has an umbrella `X.lean` with its own map.
 5. `Kernel/Lib/`: functions to call from kernels (`Lib.fma`, `KFun.matmul`, unsigned integers, small arrays of
    integers) and the kernels of the library with what they compute, by family; the table of the families is in
    `Kernel/Lib.lean`.
-6. `Kernel/Ops/`: the operations of `TensorRingOps`, `TensorScatterAddOps` and the element-wise maps on tensors
-   read through layouts, each a launch (or a few) of a kernel of `Lib/`, with its equality with NumLean's
+6. `Kernel/Ops/`: the operations of `TensorRingOps` and `TensorScatterAddOps` on tensors read through layouts, each a launch (or a few) of a kernel of `Lib/`, with its equality with NumLean's
    operation over the reals; the table of the methods is in `Kernel/Ops.lean`.
 7. `Kernel/Ring/`: `tensorRingOpsByLanes`, a structure `TensorRingOps` of a real scalar made of the operations
    of `Ops/`, with its laws and rounding bounds.
@@ -71,6 +72,8 @@ On the side:
 
 * `Kernel/OfFn.lean`, `Kernel/OfFn/`: `Tensor.ofFnK`, `Tensor.ofFn` as one launch of a per-element kernel that
   the tactic `compile_ofFn` translates from the body of a lambda.
+* `Kernel/Map.lean`, `Kernel/Map/`: `Tensor.map`, `zipWith`, `mapSum`, `mapMax`, the launches of a kernel that `compile_map`
+  translates from a function of entries; `Kernel/Softmax.lean`: `maxEntry`, `logSumExp`, `softmax`, written with them.
 * `Kernel/Relation/`: index maps given with their transpose (`Rel`) and as expressions (`AccessPattern`), for
   the reverse mode of NumLeanAD.
 * `Kernel/TuningFiles.lean`: how the tuning table of a backend is chosen when the library is built.

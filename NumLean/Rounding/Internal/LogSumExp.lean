@@ -158,7 +158,7 @@ end Bounds
 
 section ShiftedBounds
 
-variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] {n : ℕ} (x : R^[n + 1])
+variable {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [KernelLang.KernelOps R] {n : ℕ} (x : R^[n + 1])
 
 /-- The proof of `Tensor.Lemmas.softmax_error_le_of_huge_spread` (`NumLean/Rounding/Algorithms.lean`). -/
 theorem softmax_error_le_of_huge_spread

@@ -10,6 +10,7 @@ public import NumLean.Rounding.AlgorithmsLemmas
 public import NumLean.Rounding.ScalarLemmas
 public import NumLean.Tensor.Algebra.ToRnLemmas
 public import NumLean.Tensor.Operations
+public import NumLean.Kernel.Softmax
 
 @[expose] public section
 
@@ -178,7 +179,7 @@ end NaiveBounds
 
 section ShiftedBounds
 
-variable [TensorKernelOps Rs R] [LawfulTensorKernelOps Rs R] [ElementaryFnAccuracy R] {n : ℕ}
+variable {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [KernelLang.KernelOps R] [ElementaryFnAccuracy R] {n : ℕ}
   (x : R^[n + 1])
 
 /-- **Max-shifted `logsumexp`, uniform version**: no assumption on the spread of `x`. With

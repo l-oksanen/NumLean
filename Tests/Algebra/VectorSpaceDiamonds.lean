@@ -503,20 +503,14 @@ end NumLean.Tests.VectorSpaceDiamonds
 
 /-! ### The parents of the real model that are not algebra
 
-The model carries the element-wise kernels (`TensorKernelOps`) and the small tensors (`SmallTensorOps`) of its
-scalar; at a concrete scalar both are the scalar's own instances (one path), at the transparency of instance
+The model carries the small tensors (`SmallTensorOps`) of its
+scalar; at a concrete scalar they are the scalar's own instance (one path), at the transparency of instance
 unification. -/
 
 section RealModelParents
 
 open NumLean
 
-example : (RealModelOps.toTensorKernelOps : TensorKernelOps (Buffer Float64) Float64) =
-    (inferInstance : TensorKernelOps (Buffer Float64) Float64) := by with_reducible_and_instances rfl
-example : (RealModelOps.toTensorKernelOps : TensorKernelOps (Buffer Float32) Float32) =
-    (inferInstance : TensorKernelOps (Buffer Float32) Float32) := by with_reducible_and_instances rfl
-example : (RealModelOps.toTensorKernelOps : TensorKernelOps (Array ℝ) ℝ) =
-    (inferInstance : TensorKernelOps (Array ℝ) ℝ) := by with_reducible_and_instances rfl
 example : (RealModelOps.toSmallTensorOps (R := Float64) : SmallTensorOps Float64 @SmallTensor.Float64.Rep) =
     SmallTensor.instSmallTensorOpsFloat64 := by with_reducible_and_instances rfl
 example : (RealModelOps.toSmallTensorOps (R := Float32) : SmallTensorOps Float32 @SmallTensor.Float32.Rep) =
@@ -524,9 +518,7 @@ example : (RealModelOps.toSmallTensorOps (R := Float32) : SmallTensorOps Float32
 example : (RealModelOps.toSmallTensorOps (R := ℝ) : SmallTensorOps ℝ (fun s => FinHTuple s → ℝ)) =
     SmallTensor.instSmallTensorOpsReal := by with_reducible_and_instances rfl
 
--- generic code finds both from the model alone, under a low limit of instance search
-set_option synthInstance.maxHeartbeats 2000 in
-example {R Rs : Type} [RealModelOps R Rs] : TensorKernelOps Rs R := inferInstance
+-- generic code finds them from the model alone, under a low limit of instance search
 set_option synthInstance.maxHeartbeats 2000 in
 example {R Rs : Type} [RealModelOps R Rs] : SmallTensorOps R (RealModelOps.SmallRep R) := inferInstance
 -- and the platform (the first parent), under the same limit; at a concrete scalar the scalar's own instance

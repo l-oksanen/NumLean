@@ -64,10 +64,9 @@ These are not changed by this node (they are instances, not selections):
   (`instTensorRingOpsCLFloat64`, …: lane reductions, tiles). **Their algorithms are never read at `ℝ`**: at `ℝ`
   the instance is the generic loops on `Array ℝ`, and its laws are exact, so the order of a reduction is
   invisible there. A theorem at `ℝ` does not cover them; what covers them is the rounding instances.
-* `TensorKernelOps`: the host loops and compiled maps on `Buffer` versus the device kernels on `CLBuffer`. Same
-  remark: never read at `ℝ` (`Array ℝ` has the generic instance).
 * `KernelOps`: host and device backends. A launch equals the reference semantics (`launch_eq`), so the
-  algorithm is in the kernel, not in the backend: this one holds no per-platform algorithm.
+  algorithm is in the kernel, not in the backend: this one holds no per-platform algorithm. The element-wise maps and their
+  reductions (`Kernel/Map.lean`) are launches through it, the reductions in the order of their law on every platform.
 
 The selection is for the code that is written once and wants a different algorithm per platform *and* a theorem
 at `ℝ` that covers both; the instances above get neither.

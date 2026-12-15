@@ -13,7 +13,7 @@ public import NumLean
 each compute with compiled kernels; every result is compared **bit for bit** with the same computation run
 sequentially afterwards. The cases:
 
-* `maps`: eight map call sites of this module (`map_code`), never called before the tasks: their first calls, and so
+* `maps`: eight map call sites of this module (`compile_map`), never called before the tasks: their first calls, and so
   the probe of each compiled function (`Dialect.hostGuards`, the flag `hk_ieee`), race; fresh inputs per task.
 * `mapsShared`: the same maps on one input shared by every task (marked multi-threaded: read, never written).
 * `ring`, `ringShared`: `a • x + y`, `inner`, `x - a • y` on fresh and on shared operands.

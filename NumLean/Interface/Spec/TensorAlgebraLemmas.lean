@@ -21,8 +21,7 @@ The theorems about the definitions of `NumLean/Interface/Spec/TensorAlgebra.lean
 agreement of the dense-output forms with the in-place ones (`Vector.tensorGemvNew_eq_tensorGemv`,
 `Vector.tensorGemmNew_eq_tensorGemm`), the independence of the conjugation flag for a self-conjugate
 scalar, and the entries at tuple indices (`Vector.getElem_tensorAxpy_eval`, …). The left-fold forms
-are in `NumLean/Interface/Spec/TensorAlgebraFoldl.lean`, the lemmas of `tensorMap` and `tensorZip` in
-`NumLean/Interface/Spec/TensorKernelLemmas.lean`.
+are in `NumLean/Interface/Spec/TensorAlgebraFoldl.lean`.
 -/
 
 @[expose] public section

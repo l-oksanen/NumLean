@@ -17,8 +17,7 @@ Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and
 * `sqG`: a `Tensor.ofFnK` without annotation (its launches go to the JIT at both host scalars);
 * `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, where it serves `sqG` too: one text; the JIT at
   `Float32`);
-* `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the instance of `TensorKernelOps` of the scalar: the kernel of
-  the tree by the JIT from the floor of the tuning keys `map`, `zip` on);
+* `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the kernel by the JIT from `KernelOps.loopBelow` entries on);
 * `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, a parameter of the launch, with
   `@[jit_precompile Float64]`: one kernel for every `d`, no compilation at `Float64`;
 * `powG`: a `Tensor.ofFnK` with powers: `x ^ 5` calls `pow` at `Float64` and `powf` at `Float32`, through the table
@@ -156,8 +155,7 @@ def specials32 {n : Nat} (s : Nat) : Float32^[n] :=
 
 /-- The special values (every pair of them, by the shift `s` of the second operand) through the generic
 `Tensor.ofFnK`, `Tensor.map`, `Tensor.zipWith` of `x * y + x` (two roundings: the JIT compiles with `-mfma` and
-`-ffp-contract=off`, so no fused multiply-add may appear; `compile_ofFn` and `MapExpr` have no `fma` to test the
-fused one with), bit for bit against Lean's loops (`n` above the floor
+`-ffp-contract=off`, so no fused multiply-add may appear), bit for bit against Lean's loops (`n` above the floor
 of the maps, so that the JIT runs them). -/
 def caseSpecials : IO Unit := do
   let n := 5000
@@ -201,7 +199,7 @@ def casePow : IO Unit := do
 /-- At `Float64` and `Float32`, bit for bit against the concrete launches; the kernels compiled. -/
 def caseGeneric : IO Unit := do
   let base ← counts
-  -- above the floor of the tuning keys `map` and `zip` (4096 in the default table), so that they launch the JIT
+  -- above the floor `KernelOps.loopBelow` of the maps, so that they launch
   let n := 5000
   let x : Float^[n] := vecF 1
   let y : Float^[n] := vecF 2
@@ -221,8 +219,8 @@ def caseGeneric : IO Unit := do
   let (c, l) ← since base
   IO.println s!"jit generic: compiled {c}, loaded {l}"
   -- sqG at Float32 (sqA has the text of sqG: at Float64 the kernel compiled with this module, at Float32 the body of the
-  -- table), the map and the zip at both, the kernel of the user at Float64
-  unless c == 6 do throw <| IO.userError s!"jit generic: compiled {c}, expected 6"
+  -- table; mapG has that text too, so it shares both), the zip at both, the kernel of the user at Float64
+  unless c == 4 do throw <| IO.userError s!"jit generic: compiled {c}, expected 4"
   -- the length of the loop is a parameter of the launch: one kernel, compiled with this module
   let x1 : Float^[64] := vecF 3
   let base ← counts

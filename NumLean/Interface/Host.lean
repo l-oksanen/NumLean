@@ -6,22 +6,17 @@ module
 
 public import NumLean.Interface.Host.Array
 public import NumLean.Interface.Host.Buffer
-public import NumLean.Interface.Host.BufferTensorKernel
 public import NumLean.Interface.Host.Float
 public import NumLean.Interface.Host.Internal.Array
 public import NumLean.Interface.Host.Internal.Buffer
-public import NumLean.Interface.Host.Internal.BufferTensorKernel
 public import NumLean.Interface.Host.Internal.Complex64.RealAction
 public import NumLean.Interface.Host.Internal.LayoutWalk
 public import NumLean.Interface.Host.Internal.StridedTensorAlgebra
-public import NumLean.Interface.Host.Internal.StridedTensorKernel
 public import NumLean.Interface.Host.Internal.StridedTensorType
 public import NumLean.Interface.Host.Internal.TensorAlgebra
-public import NumLean.Interface.Host.Internal.TensorKernel
 public import NumLean.Interface.Host.Internal.TensorScatter
 public import NumLean.Interface.Host.Internal.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
-public import NumLean.Interface.Host.TensorKernel
 public import NumLean.Interface.Host.TensorScatter
 public import NumLean.Interface.Host.TensorType
 
@@ -39,7 +34,7 @@ declared in a file of `Interface/Host/` (named below) as a one-line call to its 
   `Buffer` function, `copyRange` is a `memcpy` (`Storage/Buffer/Ops.lean`).
 
 **Generic instances** for every `ArrayType Ks K` (`TensorType`, `TensorScatterAddOps`: `low` priority, the named float
-instances unfold to them; the generic `TensorRingOps` and `TensorKernelOps` are definitions, not instances). They run the strided walks of `Internal/LayoutWalk.lean`
+instances unfold to them; the generic `TensorRingOps` is a definition, not an instance). They run the strided walks of `Internal/LayoutWalk.lean`
 (`Tensor.walk1`/`walk2`/`walk3`, `layoutCount`, `layoutContiguous`) on the packed payload:
 * `TensorType Ks`: `Host/TensorType.lean`, with the loops in `Internal/StridedTensorType.lean`.
   `copyGather` is not one of them: it is the gather dispatch `Tensor.Internal.gatherBlocks`
@@ -50,15 +45,8 @@ instances unfold to them; the generic `TensorRingOps` and `TensorKernelOps` are 
   `Internal/StridedTensorAlgebra.lean`. The exact `LawfulTensorRingOps` instance is at `Array` storage only.
 * `TensorScatterAddOps Ks K`: `Host/TensorScatter.lean`; the lawful instance is at `Array` only,
   because the float accumulation order is observable.
-* `TensorKernelOps Ks K` (the definition `instTensorKernelOpsOfArrayType` and the instance of `Array K`) and
-  `ComplexTensorKernelOps Ks K`, with their lawful instances: `Host/TensorKernel.lean`, loops in
-  `Internal/StridedTensorKernel.lean`.
 
 **Storage-specific instances**:
-* `TensorKernelOps (Buffer K) K`: `Host/BufferTensorKernel.lean`; the `Buffer` fast path, a definition
-  (`instTensorKernelOpsBuffer`): a map or zip over a contiguous layout is `Buffer.mapInPlace` /
-  `Buffer.zipWithInPlace`. The instances of `Buffer Float32` and `Buffer Float64` are declared with it in
-  `Kernel/Host/Ops/MapMax.lean`.
 * `TensorRingOps (Buffer K) K` of the complex floats, `TensorType (Buffer K)` of the real floats and
   `TensorScatterAddOps (Buffer K) K` of the four float scalars: `Host/Float.lean`; each is the generic structure
   under a name of its own. The code that runs for them is the dispatch between the generic

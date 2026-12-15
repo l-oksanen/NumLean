@@ -17,7 +17,7 @@ public import NumLean.Kernel.Lib.ReduceLemmas
   given; the compiled `sumPartials` is it.
 
 A device adds `G` partial sums by `sumPartialsNew 1`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`
-(`Kernel/Ops/Reduce.lean`) and `Ops.mapSumByLanes` (`Kernel/Ops/MapSum.lean`). The other kernels of the reductions
+(`Kernel/Ops/Reduce.lean`). The other kernels of the reductions
 are in `Lib/Reduce.lean`.
 
 Proof obligations kept here (the `@[csimp]` equation and what it needs): `Reduce.Lemmas.sumPartials_eq_new`,

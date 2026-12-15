@@ -1,0 +1,153 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import NumLean
+public import NumLean.Meta.CodegenCheck
+public meta import NumLean
+public meta import NumLean.Meta.CodegenCheck
+
+/-!
+# IR of `Tensor.map`, `zipWith`, `mapSum`, `mapMax`
+
+A map is a choice between a Lean loop and a launch (`KernelOps.loopOr`). Checked on the final IR of the module that defines it
+(`NumLean.CodegenCheck`), at `Float64`, for a size known at run time:
+
+* **the loop** (`Tensor.updateLoop`, `foldLoop`) is specialised to the function: a load, the function, a store (or the operation of
+  the fold), with no closure, no allocation, no boxed float and no `Nat`;
+* **below the floor** a map and a zip run that loop and nothing of the launch: the first `case` is the comparison with
+  `KernelOps.loopBelow`, a constant at a host scalar, and in the instructions before it and in the branch below the floor no object is
+  built and nothing of the launch is called. An operand of the launch built there would hold a second reference to the tensor,
+  and the loop would copy it;
+* **from the floor on** the site asks whether the kernel is compiled (`Host.Jit.kernelCompiledCore`) and launches it in place
+  (`Kernel.runInPlace`), a reduction into one fresh entry (`Kernel.runNewCovered`).
+
+At a size known when the code is compiled only one side is left: `mapSmall` (16 entries) has no launch, `mapLarge` (1024) no test.
+-/
+
+namespace NumLean.Tests.MapIR
+
+open NumLean NumLean.Tensor NumLean.CodegenCheck
+
+/-- A map with a captured scalar. -/
+@[noinline] def mapSized {n : Nat} (x : Float64^[n]) (m : Float64) : Float64^[n] := x.map fun v => ROps.exp (v - m)
+
+/-- A zip with a captured scalar. -/
+@[noinline] def zipSized {n : Nat} (x y : Float64^[n]) (m : Float64) : Float64^[n] := x.zipWith (fun a b => a * m + b) y
+
+/-- A sum with a captured scalar. -/
+@[noinline] def sumSized {n : Nat} (x : @& Float64^[n]) (m : Float64) : Float64 := x.mapSum fun v => ROps.exp (v - m) * 2
+
+/-- A map of few entries. -/
+@[noinline] def mapSmall (x : Float64^[16]) : Float64^[16] := x.map fun v => ROps.sin v + 3
+
+/-- A map of many entries. -/
+@[noinline] def mapLarge (x : Float64^[1024]) : Float64^[1024] := x.map fun v => ROps.cos v + 3
+
+section
+open Lean
+
+/-- What a launch calls. -/
+meta def launchNames : List String := ["Host.Jit.", "Kernel.run", "KernelOps."]
+
+/-- The offending instructions of `b` (following the jumps to the join points of `jps`, each once). -/
+meta partial def belowViolations (jps : Std.HashMap Nat IR.FnBody) (b : IR.FnBody)
+    (seen : Std.HashSet Nat := {}) : Array String × Std.HashSet Nat := Id.run do
+  let mut out := #[]
+  let mut seen := seen
+  let mut jps := jps
+  let mut b := b
+  repeat
+    match b with
+    | .vdecl _ _ e k =>
+      match e with
+      | .fap c _ =>
+        if launchNames.any (containsStr c.toString) then out := out.push s!"a call of `{c}`"
+      | .pap c _ => out := out.push s!"a closure (pap) of `{c}`"
+      | .ap .. => out := out.push "a closure application (app)"
+      | .ctor i _ => if i.isRef then out := out.push s!"an object built, `{i.name}`"
+      | _ => pure ()
+      b := k
+    | .jdecl j _ v k => jps := jps.insert j.idx v; b := k
+    | .case _ _ _ alts =>
+      for alt in alts do
+        let (o, s') := belowViolations jps alt.body seen
+        out := out ++ o; seen := s'
+      break
+    | .jmp j _ =>
+      if seen.contains j.idx then break
+      seen := seen.insert j.idx
+      match jps[j.idx]? with
+      | some v => b := v
+      | none => break
+    | .ret _ | .unreachable => break
+    | .set _ _ _ k | .setTag _ _ k | .uset _ _ _ k | .sset _ _ _ _ _ k | .inc _ _ _ _ k
+    | .dec _ _ _ _ k | .del _ k => b := k
+  return (out, seen)
+
+/-- Throws unless the IR of `decl` has a comparison with the floor (`Nat.decLt`, the first `case` on one) whose
+branch below the floor, and the instructions before it, are free of the launch (`belowViolations`). -/
+meta def assertBelowFloorPlain (decl : Name) : CoreM Unit := do
+  let some (.fdecl _ _ _ body _) := IR.findEnvDecl (← getEnv) decl | throwError "no IR for {decl}"
+  let mut lts : Std.HashSet Nat := {}
+  let mut jps : Std.HashMap Nat IR.FnBody := {}
+  let mut before := #[]
+  let mut b := body
+  repeat
+    match b with
+    | .vdecl x _ e k =>
+      if let .fap c _ := e then
+        if c == ``Nat.decLt then lts := lts.insert x.idx
+      before := before.push b; b := k
+    | .jdecl j _ v k => jps := jps.insert j.idx v; b := k
+    | .case _ x _ alts =>
+      unless lts.contains x.idx do throwError "{decl}: the first case is not on the comparison with the floor:\n{← irOf decl}"
+      let some alt := alts.find? fun
+          | .ctor i _ => i.name == ``Bool.true
+          | .default _ => false
+        | throwError "{decl}: no branch `true` of the comparison with the floor"
+      -- the instructions before the comparison, then the branch below the floor
+      let pre := before.foldr (init := IR.FnBody.unreachable) fun i acc =>
+        match i with
+        | .vdecl x ty e _ => .vdecl x ty e acc
+        | _ => acc
+      let (o1, _) := belowViolations jps pre
+      let (o2, _) := belowViolations jps alt.body
+      unless (o1 ++ o2).isEmpty do
+        throwError "{decl}: below the floor: {", ".intercalate (o1 ++ o2).toList}"
+      return
+    | .set _ _ _ k | .setTag _ _ k | .uset _ _ _ k | .sset _ _ _ _ _ k | .inc _ _ _ _ k
+    | .dec _ _ _ _ k | .del _ k => b := k
+    | _ => throwError "{decl}: no comparison with the floor before the end of the function"
+
+end
+
+/-- The violations of the hot-path preset in the loops of the family of `decl`, and the number of loops. -/
+meta def loopViolations (decl : Lean.Name) : Lean.CoreM (Array String × Nat) := do
+  let isLoop (s : String) : Bool := containsStr s "updateLoop.go" || containsStr s "foldLoop.go"
+  let vs ← hotPathViolations decl
+  let ds ← irDeclsOfFamily decl (boxed := false) (closed := false)
+  return (vs.filter isLoop, (ds.filter fun d => isLoop d.name.toString).size)
+
+run_meta do
+  for decl in [``mapSized, ``zipSized, ``sumSized, ``mapSmall] do
+    let (vs, loops) ← loopViolations decl
+    unless vs.isEmpty && loops > 0 do
+      throwError "{decl}: {loops} loops, hot path violated:\n{"\n".intercalate vs.toList}"
+  assertIRHas ``mapSized ["ElementaryCalls.exp64", "ureadFloat", "uwriteFloat"] (family := true)
+  assertIRHas ``sumSized ["ElementaryCalls.exp64", "ureadFloat"] (family := true)
+
+run_meta do
+  for decl in [``mapSized, ``zipSized, ``sumSized] do
+    assertBelowFloorPlain decl
+    unless (← countIn decl "Nat.decLt" (family := false)) == 1 do
+      throwError "{decl}: expected one comparison with the floor:\n{← irOf decl}"
+    assertIRHas decl ["kernelCompiledCore"]
+  for decl in [``mapSized, ``zipSized, ``mapLarge] do assertIRHas decl ["Kernel.runInPlace"]
+  assertIRHas ``sumSized ["Kernel.runNewCovered"]
+  assertIRLacks ``mapSmall ["kernelCompiled", "Kernel.run"]
+  assertIRLacks ``mapLarge ["Nat.decLt"]
+
+end NumLean.Tests.MapIR

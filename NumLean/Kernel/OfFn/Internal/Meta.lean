@@ -6,6 +6,7 @@ module
 
 public import Lean
 public import NumLean.Meta.NumLit
+public meta import NumLean.Meta.NumLit
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Internal.ComplexRules
 public import NumLean.Kernel.OfFn.Internal.Rules

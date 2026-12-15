@@ -36,8 +36,8 @@ kernel language (`NumLean/Kernel/`) generates and compiles.
   the generic loops and the compiled kernels (`NumLean/Kernel/Host/Auto.lean`), which promises the rounding laws
   only; below that file there is none at the real floats. A test or benchmark of the generic loops names
   `instTensorRingOpsOfArrayType` (`Tests/Scalar/FloatTensorRingOpsDiamonds.lean`).
-- `NumLean/Kernel/` is the kernel language only, above `Tensor/` and `Interface/`; the tree of an element-wise map
-  (`MapExpr`, `compile_map`) is in `NumLean/Interface/MapExpr/`.
+- `NumLean/Kernel/` is the kernel language and what is launched with it (`Tensor.ofFnK`, `Tensor.map` and its reductions), above
+  `Tensor/` and `Interface/`.
 - Trusted run-time code (`extern`, `implemented_by`, `unsafe`, …) states its assumption in its docstring and is
   listed in `scripts/trusted_sites.txt`: `python3 -I scripts/check_trusted.py` checks it, `--write` regenerates it.
 - Builds: `lake build` (the library), `lake build Tests`; under `#eval` the compiled code of the library runs, as in

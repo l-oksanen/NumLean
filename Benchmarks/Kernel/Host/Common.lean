@@ -116,4 +116,19 @@ def showNs (t : Float) : String :=
   if t < 1e3 then s!"{fmt2 t} ns" else if t < 1e6 then s!"{fmt2 (t / 1e3)} us"
   else if t < 1e9 then s!"{fmt2 (t / 1e6)} ms" else s!"{fmt2 (t / 1e9)} s"
 
+/-! ### The loops of a map and a zip alone
+
+What `Tensor.map` and `Tensor.zipWith` run below `KernelOps.loopBelow` entries. -/
+
+/-- The Lean loop of a map. -/
+@[inline] def mapLoop {X Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+    (f : X → X) {n : Nat} (x : X^[n]) : X^[n] :=
+  Tensor.updateLoop (fun _ v => f v) (fun _ _ _ v => f v) (fun _ _ _ => rfl) x
+
+/-- The Lean loop of a zip. -/
+@[inline] def zipLoop {X Ks K : Type} {nX : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K] [HasFlatRepr X Ks nX]
+    (f : X → X → X) {n : Nat} (x y : X^[n]) : X^[n] :=
+  Tensor.updateLoop (fun i v => f v y[i]) (fun hf i hi v => f v (Tensor.ugetEntry y i hi hf))
+    (fun hf i hi => by funext v; rw [Tensor.Lemmas.ugetEntry_eq]) x
+
 end NumLean.Benchmarks.Host

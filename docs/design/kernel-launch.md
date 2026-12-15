@@ -222,7 +222,7 @@ class HasHostScalar (R : Type) (Rs : outParam Type) [ROps R] [ArrayType Rs R] [H
 
 a parent of `RealModelOps` as `HasPlatform` is, with instances at `Float32` and `Float64` that hold `hostScalar32` and
 `hostScalar64`. The host instance becomes `[HasHostScalar R Rs] : KernelOps R`, and the field of `TensorKernelOps`
-goes at once, so there is never a second source. Generic code keeps its one binder `[RealModelOps R Rs]`; every other
+goes at once, so there is never a second source (`thin-map` has deleted the class). Generic code keeps its one binder `[RealModelOps R Rs]`; every other
 model (`ℝ`, the symbolic ones) takes the default. A field of `RealModelOps` itself would do for generic code, but then
 `KernelOps Float64` would need the whole model. The class and its instances
 elaborate on their own; they are not part of the prototype.
@@ -336,8 +336,8 @@ not a tuple of Lean: the macros of an attribute are expanded before it is read.
   `(target "avx512f", "avx2,fma", "default")` adds that build (its speed was not measured).
 * **Bodies that a module does not expose** are read: the attribute runs in the module of the declaration. `attribute
   [jit_precompile …] f` on an unexposed `f` of another module is refused, with the advice to expose it or to put the attribute there.
-* **Not seen**: a launch behind the method of a class that is not tagged (`x + y` through `TensorRingOps`, `Tensor.map`
-  through `TensorKernelOps`), since which instance runs is not known in generic code. The maps become launches with `thin-map`.
+* **Not seen**: a launch behind the method of a class that is not tagged (`x + y` through
+  `TensorRingOps`), since which instance runs is not known in generic code. The maps are launches, and are seen.
 * **A number computed at run time needs its own form.** The kernel of `updLaunch` depends on
   `(Layout.grid2 xmap ymap).dims.length`, which is no parameter, so listing parameters is not enough. `(_ := …)`
   gives its values. It is accepted only when a kernel depends on one such number; otherwise the attribute goes on the
@@ -447,9 +447,28 @@ computes already, with the kernel object of the module compared in place of the 
   at 1000 points and more. Smaller grids lose up to 200 ns per launch; Lanyon confirms that this does not matter
   before the typed sites go (done: decision 5). The constants `decl.jitOfFn_i` go, so the launch is visible in the declaration without a
   tag on them.
-* **`thin-map`**: `loopBelow` must be set for the entry (about 400 ns), not for the typed launch (30 ns).
+* **`thin-map`**: `loopBelow` must be set for the entry (about 400 ns), not for the typed launch (30 ns). Done: the next section.
 * **`ops-once`**: needs the typed entries of decision 5. The normalization of layouts (about 0.5–1 µs in `Ops.update`)
   costs more than the launch at small `n` and needs its own fix.
+
+## The maps (`thin-map`)
+
+`Tensor.map`, `zipWith`, `mapSum`, `mapMax` (`NumLean/Kernel/Map.lean`) have no class, no tree of their own and no code of their
+own in a backend. Each is a Lean loop and a launch of equal value, and the choice between them is made in one place:
+
+* **One translator.** `compile_map` gives `f` to the translation of `compile_ofFn`, at every element a kernel computes
+  (`KernelElem`: a scalar, a complex scalar, a small tensor). A reduction is a kernel of one work item that runs the fold of its law.
+* **In place.** `KernelElem.runOn` launches a per-element kernel into an input buffer of the size of the result, when the body
+  loads that buffer at its own element only (`Body.ownLoads`, decided when the call is elaborated). Else the result is fresh.
+* **`KernelOps.loopOr R n k loop launch h`** takes the loop below `KernelOps.loopBelow` entries and where the backend has no
+  compiled code for `k` (`KernelOps.compiled`), the launch otherwise; `h` is the proof that the two are equal. The test of the size
+  comes first, and nothing of the launch is built in the branch of the loop: an operand of the launch would hold a second reference
+  to the tensor and the loop would copy it (`Tests/IR/MapIR.lean`).
+* **`KernelOps.compiled` is a `Trunc Bool`.** The answer depends on the process (is there a compiler, is the JIT off), so a `Bool`
+  would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc Bool` can only be used by a
+  function that gives the same on both, which is what `h` proves.
+
+The device has no Lean loop worth running, so a backend keeps the defaults of the two fields and always launches.
 
 ## Reproduce
 

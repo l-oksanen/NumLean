@@ -161,9 +161,6 @@ opaque evalAs (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α
 structure Opts where
   /-- A family: the members `0, …, n` are compiled. -/
   members : Option Nat := none
-  /-- A family: the members below this number are not compiled (`first, …, n` are). Not an option of the attribute's
-  syntax: for a caller that launches the small members never (the maps of `map_code`). -/
-  first : Nat := 0
   /-- The target of the second build. -/
   wide : Option String := none
   /-- Only the code of one scalar (`"32"` or `"64"`), for a caller that launches at that scalar only
@@ -1115,7 +1112,7 @@ def runtimeHazards (roots : Array Name) : MetaM (Except String (Array Name)) := 
   return .ok out
 where
   /-- The run-time code of NumLean whose value is its logical value for every argument (not a belief about data
-  in memory): the fast literals of the float scalars, which a tree of a map may hold. Exact names, and they must be
+  in memory): the fast literals of the float scalars, which a kernel may hold. Exact names, and they must be
   declared by `evalExactModule`. -/
   evalExact : List Name := [``NumLean.FastLiterals.floatOfScientificFast, ``NumLean.FastLiterals.floatOfNatFast,
     ``NumLean.FastLiterals.float32OfScientificFast, ``NumLean.FastLiterals.float32OfNatFast]
@@ -1153,8 +1150,7 @@ instances `ROps R`, `ArrayType (Buffer R) R`, `HasDefaultFlatRepr R (Buffer R)` 
 (the type of `hostScalar64`, `hostScalar32`, `Storage/HostScalar.lean`). The compiled C computes IEEE arithmetic on
 the bytes of the buffers; the logical value of a launch computes with these instances. So `@[kernel_extern]`
 certifies a kernel's C only where this holds (a context with `attribute [local instance] myROps`, an `ROps Float`
-whose `mul` adds, is refused), and `compile_ofFn`, `map_code` fall back to the launch of the kernel language and to
-NumLean's loop otherwise. -/
+whose `mul` adds, is refused). -/
 def hostInstancesOK (R : Lean.Expr) : TermElabM Bool :=
   hostInstancesOKAt R none none none
 
@@ -1184,7 +1180,6 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
     let mut tables : Array (TSyntax `term) := #[← `(Host.Family.nil), ← `(Host.Family.nil)]
     for j in [0:n + 1] do
       let i := n - j
-      if i < opts.first then continue
       let kTerm ← toKernel (mkApp X (mkNatLit i)) body
       let cs ← addMember (declName ++ Name.mkSimple s!"m{i}") kTerm opts
       tables := (tables.zip cs.toArray).map fun (t, c) => Unhygienic.run
@@ -1193,7 +1188,7 @@ def addKernelExtern (declName : Name) (opts : Opts) : TermElabM Unit := do
       let hostTy ← instantiateMVars (← mkAppOptM ``Host.Family #[fam, mkConst pi.real, none, none, none, none, none, none])
       let value ← elabAt t hostTy
       addDef (declName ++ Name.mkSimple s!"host{pi.tag}") hostTy value
-        s!"The family of kernels `{declName}` with the compiled code of its members {opts.first} to {n} at `{pi.real}` (`Host.Family`), made by `@[kernel_extern]`."
+        s!"The family of kernels `{declName}` with the compiled code of its members 0 to {n} at `{pi.real}` (`Host.Family`), made by `@[kernel_extern]`."
       addRegistryInstance (declName ++ Name.mkSimple s!"hasFamilyCode{pi.tag}") ``Host.HasFamilyCode fam.eta
         (mkConst pi.real) (mkConst (declName ++ Name.mkSimple s!"host{pi.tag}"))
         s!"The registry entry of the family `{declName}` at `{pi.real}` (`Host.HasFamilyCode`), made by `@[kernel_extern]`."

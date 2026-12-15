@@ -1631,8 +1631,7 @@ more (transposes, blocks), and NumLean's loop for one axis (a `memcpy`, or a str
 | | 10^6 | 64.7 us | 242 us | 3.7 | 2.0 |
 | | 10^7 | 2.95 ms | 4.02 ms | 1.36 | 0.77 |
 
-The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `docs/design/kernels.md`, "Finding compiled
-code").
+`TensorKernelOps`, `mapK` and the trees are gone since December 2026: the last section of this note has the maps that replaced them.
 
 ## Element-wise maps through `Tensor.map`, constant fills, fresh outputs (2026-11-22, branch `maps`)
 
@@ -1662,7 +1661,7 @@ the plan, the tuple of the parameters); the crossover is about 4096 entries for 
 floors of the keys `map`, `zip`). Maps bound by `exp` gain little (the same libm). `f64` at `10^7` (80 MB, beyond the
 cache) is slower compiled; not investigated (the earlier analysis on `kp-map` called it an artefact of the
 benchmark). A launch on the operands (`X.launchIn64`, the straight-line test, about 50 ns) would move the crossover
-down; `map_code` does not generate one yet.
+down. (`map_code` and these floors are gone: see the last section.)
 
 **The map-reductions** (`mapSum`, `mapMax`) against the same left fold compiled as one work item (`Tensor.ofFnK`):
 `sum exp(v - m)` and `sum v²` equal (3.9 ms and 0.37 ms at `10^6`: the sequential sum is the bound), `max v²` 7.3

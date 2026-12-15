@@ -38,7 +38,7 @@ public import NumLean.Tensor.Internal.Gather.Dispatch
 public import NumLean.Tensor.Internal.Gather.Kernels
 public import NumLean.Tensor.Internal.Gather.KernelsSpec
 public import NumLean.Tensor.Internal.Gather.TensorGather
-public import NumLean.Tensor.Internal.KernelEntries
+public import NumLean.Tensor.Internal.EntryLoop
 public import NumLean.Tensor.Internal.LookupMap.CompDispatch
 public import NumLean.Tensor.Internal.LookupMap.CompKernels
 public import NumLean.Tensor.Internal.LookupMap.CompKernelsSpec

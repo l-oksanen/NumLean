@@ -43,7 +43,7 @@ Each is equal to the operation it copies, through any instance of `KernelOps R`
 (`Host.Ops.Lemmas.axpy_eq`, … in `Host/OpsLemmas.lean`), so every theorem about the operation holds for it.
 
 The other compiled operations: `Host/Ops/AxpySelf.lean`, `Host/Ops/Copy.lean`, `Host/Ops/Reduce.lean`,
-`Host/Ops/Gemv.lean`, `Host/Ops/Ger.lean`, `Host/Ops/Gemm.lean`, `Host/Ops/Map.lean`, `Host/Ops/MapMax.lean`,
+`Host/Ops/Gemv.lean`, `Host/Ops/Ger.lean`, `Host/Ops/Gemm.lean`,
 `Host/ScatterAdd.lean`. There are no theorems here.
 -/
 

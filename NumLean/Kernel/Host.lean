@@ -55,15 +55,10 @@ public import NumLean.Kernel.Host.Lib.RealActionLemmas
 public import NumLean.Kernel.Host.Lib.ReduceChunk
 public import NumLean.Kernel.Host.Lib.ScatterRed
 public import NumLean.Kernel.Host.Lib.Update
-public import NumLean.Kernel.Host.MapAuto
-public import NumLean.Kernel.Host.MapAutoLemmas
-public import NumLean.Kernel.Host.MapCode
 public import NumLean.Kernel.Host.Model
 public import NumLean.Kernel.Host.Ops
 public import NumLean.Kernel.Host.Ops.AxpySelf
 public import NumLean.Kernel.Host.Ops.AxpySelfLemmas
-public import NumLean.Kernel.Host.Ops.ComplexMap
-public import NumLean.Kernel.Host.Ops.ComplexMapLemmas
 public import NumLean.Kernel.Host.Ops.Copy
 public import NumLean.Kernel.Host.Ops.CopyLemmas
 public import NumLean.Kernel.Host.Ops.Direct
@@ -74,10 +69,6 @@ public import NumLean.Kernel.Host.Ops.Gemv
 public import NumLean.Kernel.Host.Ops.GemvLemmas
 public import NumLean.Kernel.Host.Ops.Ger
 public import NumLean.Kernel.Host.Ops.GerLemmas
-public import NumLean.Kernel.Host.Ops.Map
-public import NumLean.Kernel.Host.Ops.MapLemmas
-public import NumLean.Kernel.Host.Ops.MapMax
-public import NumLean.Kernel.Host.Ops.MapMaxLemmas
 public import NumLean.Kernel.Host.Ops.RealAction
 public import NumLean.Kernel.Host.Ops.RealActionLemmas
 public import NumLean.Kernel.Host.Ops.Reduce
@@ -117,13 +108,12 @@ The map of the folder, from the C upward.
 * **`Ops` and `Ops/`: the compiled operations**, each equal to an operation of `Kernel/Ops/` (the lemma file next
   to it). `Ops` (updates, scatters, gathers through layouts), `Ops/Gemm` (the matrix product by tiles),
   `Ops/Gemv`, `Ops/Ger`, `Ops/Reduce` (the reductions in the order of the host), `Ops/AxpySelf`, `Ops/Direct` (the
-  launches on the operands of one axis, a class with its instances in `Lib/Direct`), `Ops/Copy`, `Ops/Map`,
-  `Ops/MapMax`, `Ops/ComplexMap`, `Ops/RealAction`; `ScatterAdd`, `MapCode`, `Complex/Ops`. The layout helpers
+  launches on the operands of one axis, a class with its instances in `Lib/Direct`), `Ops/Copy`,
+  `Ops/RealAction`; `ScatterAdd`, `Complex/Ops`. The layout helpers
   they read (`Layout.leafStride`, `Layout.plain`, `Layout.isRowMajor`) are in `Kernel/Run/Layout.lean`.
 * **`Jit` and `Jit/`: kernels compiled at run time**, for code generic in the scalar at `Float32` and `Float64`
   (`docs/design/host-jit.md`). `Jit/Text` the text of a kernel and its key; `Jit/System` the compiler, the cache,
-  the locks, the loading; `Jit/Launch` the launch of a kernel compiled at run time; `Jit/Map` the
-  maps of the instances `TensorKernelOps` above their floor; `Jit/KernelOps` the host's `KernelOps` at the float
+  the locks, the loading; `Jit/Launch` the launch of a kernel compiled at run time; `Jit/KernelOps` the host's `KernelOps` at the float
   scalars; `Jit/Entry` the C that reads and tests a launch; `Jit/Register` the kernels compiled with a
   module; `Jit/Precompile` (`@[jit_precompile]`) and `Jit/Collect` those that a declaration launches.
 * **The structures of the classes, and the instances.** `Ring` (`Host.tensorRingOps`: every method a compiled
@@ -131,7 +121,7 @@ The map of the folder, from the C upward.
   table; `Tuning/Built`: the table of the build), `Dispatch` (`Host.Choice`, `tensorRingOpsDispatch`: NumLean's
   loops or the compiled kernels, by the size of a call), `Auto` (`Host.tensorRingOpsAuto`, the dispatch that
   **is** the instance `TensorRingOps` of `Float32` and `Float64`; `Host.tensorRingOpsAutoSpec`, what it is equal
-  to); `MapAuto` (the instances `TensorKernelOps` of `Float32` and `Float64`; lawful: `MapAutoLemmas`);
+  to);
   `Complex/Ring`, `Complex/Auto`, `CopyAuto` (`TensorType`), `ScatterAdd`, `Complex/ScatterAdd`; `CsimpSwaps`
   (the code of the other float instances, every `@[csimp]` swap); `Model` (the scalar models of the float
   scalars).
@@ -150,17 +140,14 @@ The map of the folder, from the C upward.
   |---|---|---|
   | `Ops.gemmNew`, `Ops.gemm` | `Host.gemmNewByTiles`, `Host.gemmByTiles` | `Host.Lemmas.gemmNewByTiles_eq`, `gemmByTiles_eq` |
   | `Ops.gerByEntry` (in the specification structure) | `Host.Ops.gerByRows` | `Host.Ops.Lemmas.gerByRows_eq` and `Ops.Lemmas.gerByEntry_eq_gerByRows` |
-  | `Ops.map`, `Ops.zip` | `Host.mapRunFn₁`, `Host.mapRunFn₂` | `Host.Lemmas.toVector_mapRunFn₁`, `toVector_mapRunFn₂` (the law of the class) |
-  | `Ops.cmap`, `Ops.czip` | `Host.cmapRunFn₁`, `Host.czipRunFn₂` | `Host.Lemmas.toVector_cmapRunFn₁`, `toVector_czipRunFn₂` |
-  | `Ops.mapMax` | `Host.mapMaxCompiled` | `Host.Lemmas.mapMaxCompiled_eq` (the fold of the law) |
   | `Ops.scatterAdd` | `Host.Ops.scatterRedWith` | `Host.Ops.Lemmas.scatterRedWith_eq` |
   | `Layout.gather` | `Host.Ops.gather` | `Host.Ops.Lemmas.gather_eq` |
 
 * A theorem `Host.Lemmas.…Auto_eq` about a dispatch says something else: the dispatch is NumLean's loop
-  (`copySliceAuto_eq`, `scatterAddAuto_eq`, `mapMaxAuto_eq`), or the dispatch over the compiled structure is the
+  (`copySliceAuto_eq`, `scatterAddAuto_eq`), or the dispatch over the compiled structure is the
   dispatch over the specification (`tensorRingOpsAuto_eq`).
 * On the specification side, `Ops.Lemmas.X_eq` relates two operations of `Kernel/Ops/` (`gerByRows_eq`: it is
-  `gerGathered`; `mapSumByLanes_eq`; `gemvNewMat_eq`), and `X_eq_tensorY` is the equality with the class method
+  `gerGathered`; `gemvNewMat_eq`), and `X_eq_tensorY` is the equality with the class method
   over `ℝ`.
 
 ## How the instances of the float scalars are declared
@@ -173,7 +160,7 @@ Three ways, by what the compiled code may promise:
 * `TensorType` and `TensorScatterAddOps`: the generic instance under a name (`Interface/Host/Float.lean`), and a
   `@[csimp]` theorem that swaps its code for the dispatch of the host (`CsimpSwaps`: `Host.tensorTypeAuto64` of
   `CopyAuto`, `Host.tensorScatterAddOpsAuto64` of `ScatterAdd`). The dispatch is equal to the generic instance.
-* `TensorKernelOps`: a plain `instance` (`instTensorKernelOpsF64`, `instTensorKernelOpsF32`, `MapAuto`).
+* `KernelOps`: a plain `instance` (`Jit.instKernelOpsHost`, `Jit/KernelOps`).
 
 ## Reading one operation from the top
 
@@ -241,21 +228,15 @@ laws, not the bits.
 
 ### A map: `x.map f` at `Float64`
 
-1. `Tensor/Operations.lean`: `Tensor.map f x` has two arguments that tactics fill: `compile_map` finds the tree
-   `k` of `f` (`IsMap₁ k params f`), and `map_code` finds its code `c : MapCode₁ (Buffer Float64) k`
-   (`Interface/TensorKernel.lean`). It calls `TensorKernelOps.tensorMapCode c f`.
-2. `MapCode`: inside a declaration, `map_code` declares the family `MapExpr.mapFam k`, compiles its member for one
-   axis with `@[kernel_extern]`, and finds the instance `instMapCode₁Float64`, whose run is `Host.mapRunFn₁`.
-3. `Ops/Map`: `mapRunFn₁` launches the compiled member of the family in place (`StoreKernel.runInPlaceHost`,
-   `Compiled/Kernels`, then `Compiled.launch` and `Compiled.trustedCall`) from the floor of the tuning key `map`
-   on. Below the floor, or without a member for the number of axes, it calls `TensorKernelOps.tensorMap f`.
-4. `MapAuto`: that method of the instance `instTensorKernelOpsF64` is `Host.Jit.mapB` (`Jit/Map`): below the floor
-   `Buffer.tensorMap f`, NumLean's loop of the Lean function `f`; from the floor on the kernel of the tree compiled
-   by the JIT when it has one, the loop otherwise. Both are the loop (`Host.Jit.Lemmas.mapB_eq_impl`).
-5. The kernel: `MapExpr.mapN k r` (`Kernel/Lib/MapLayout.lean`).
+1. `Kernel/Map.lean`: `Tensor.map f x` has one argument that a tactic fills: `compile_map` translates `f` to a per-element
+   kernel `c : MapKernel R …`, a constant of the module, and finds the input buffer that is the storage of `x`.
+2. `KernelOps.loopOr` (`Kernel/Run/Launch.lean`) compares the number of entries with `loopBelow` (`Jit.loopFloor`): below it the
+   Lean loop of `f` runs (`Tensor.updateLoop`), and so it does when there is no compiled code (`KernelOps.compiled`).
+3. `MapKernel.run`: one launch of the kernel over the entries, in the storage of `x` (`ElemKernel.runFlatInPlace`), through the
+   instance `Jit.instKernelOpsHost`: `Jit/Launch` calls the body that was compiled with the module (`@[jit_precompile …]`) or by
+   the JIT at the first launch.
 
-What the map means is `Ops.map` (`Kernel/Ops/Map.lean`): one launch of `MapExpr.mapN k`. Both it and the run of
-the host are `Vector.tensorMap f` (`Ops.Lemmas.toVector_map`, `Host.Lemmas.toVector_mapRunFn₁`).
+What the map means is `Tensor.Lemmas.getElem_map` (`Kernel/MapLemmas.lean`): the entry `i` is `f x[i]`.
 
 ### `copySlice` and the scatter-add at `Float64`
 

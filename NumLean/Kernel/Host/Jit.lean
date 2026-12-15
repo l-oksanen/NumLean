@@ -9,7 +9,6 @@ public import NumLean.Kernel.Host.Jit.Entry
 public import NumLean.Kernel.Host.Jit.EntryLemmas
 public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Jit.Launch
-public import NumLean.Kernel.Host.Jit.Map
 public import NumLean.Kernel.Host.Jit.Precompile
 public import NumLean.Kernel.Host.Jit.Register
 public import NumLean.Kernel.Host.Jit.System

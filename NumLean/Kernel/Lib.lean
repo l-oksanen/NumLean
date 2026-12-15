@@ -4,8 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Lib.ComplexMap
-public import NumLean.Kernel.Lib.ComplexMapLemmas
 public import NumLean.Kernel.Lib.Floor
 public import NumLean.Kernel.Lib.FloorLemmas
 public import NumLean.Kernel.Lib.Gather
@@ -30,7 +28,6 @@ public import NumLean.Kernel.Lib.GerRows
 public import NumLean.Kernel.Lib.GerRowsLemmas
 public import NumLean.Kernel.Lib.IVec
 public import NumLean.Kernel.Lib.IVecLemmas
-public import NumLean.Kernel.Lib.Internal.ComplexMap
 public import NumLean.Kernel.Lib.Internal.Gather
 public import NumLean.Kernel.Lib.Internal.Gemm
 public import NumLean.Kernel.Lib.Internal.Gemm.Entry
@@ -41,10 +38,6 @@ public import NumLean.Kernel.Lib.Internal.Gemm.TileC
 public import NumLean.Kernel.Lib.Internal.Gemm.TileCP
 public import NumLean.Kernel.Lib.Internal.Gemm.Tiled
 public import NumLean.Kernel.Lib.Internal.GerRows
-public import NumLean.Kernel.Lib.Internal.Map
-public import NumLean.Kernel.Lib.Internal.MapLayout
-public import NumLean.Kernel.Lib.Internal.MapReduce
-public import NumLean.Kernel.Lib.Internal.MapSum
 public import NumLean.Kernel.Lib.Internal.Reduce
 public import NumLean.Kernel.Lib.Internal.Reduce.Chunk
 public import NumLean.Kernel.Lib.Internal.Reduce.Col
@@ -55,14 +48,6 @@ public import NumLean.Kernel.Lib.Internal.ScatterRed
 public import NumLean.Kernel.Lib.Internal.Update
 public import NumLean.Kernel.Lib.Internal.Update.Layout
 public import NumLean.Kernel.Lib.LinAlg
-public import NumLean.Kernel.Lib.Map
-public import NumLean.Kernel.Lib.MapLayout
-public import NumLean.Kernel.Lib.MapLayoutLemmas
-public import NumLean.Kernel.Lib.MapLemmas
-public import NumLean.Kernel.Lib.MapReduce
-public import NumLean.Kernel.Lib.MapReduceLemmas
-public import NumLean.Kernel.Lib.MapSum
-public import NumLean.Kernel.Lib.MapSumLemmas
 public import NumLean.Kernel.Lib.Prim
 public import NumLean.Kernel.Lib.PrimLemmas
 public import NumLean.Kernel.Lib.Reduce
@@ -125,7 +110,7 @@ that the host does not compile; `both` for one that a device launches and the ho
 | `GerRows` | `gerRows`, `gerCols` | the rank-one update of a matrix, a work item per row or per column | `StoreKernel` with a prelude | `Ops.gerByRows`; `Host.Ops.gerByRows` | host |
 | `Gather` | `gatherN r` | the entries a layout selects, row-major | `ElemKernel` | `Layout.gather`; `Host.Ops.gather` | both |
 | `ScatterRed` | `scatterRedN p` | the ordered scatter-add, a work item per destination | `StoreKernel` | `Ops.scatterAdd`; `Host.Ops.scatterRedWith` | both |
-| `Reduce`, `Reduce/Run` | `sumLanes lg`, `sumLanes8` | the sum of a flat tensor by lanes and a halving tree | `Kernel` | `sumPartials`, `sumPartialsNew`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.mapSumByLanes` | device |
+| `Reduce`, `Reduce/Run` | `sumLanes lg`, `sumLanes8` | the sum of a flat tensor by lanes and a halving tree | `Kernel` | `sumPartials`, `sumPartialsNew`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes` | device |
 | `Reduce/Lanes` | `sumLanesN8`, `dotLanesN8`, `gemvLanesANc lg` | the sum, the dot product and `alpha * A x` by lanes through layouts | `Kernel` | `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.gemvNewByLanes` | device |
 | `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the same reductions by `16` lanes over consecutive memory | `Kernel` | `Ops.sumByChunks`, `Ops.dotByChunks`, `Ops.gemvNewByChunks`; `Host.Ops.sumByChunks`, `Host.Ops.dotByChunks`, `Host.Ops.gemvNewByChunks` | host |
 | `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr` | `alpha * A x` for a matrix stored by columns, `tr` rows per group | `Kernel` | `Gemv.colNew`; `Host.Ops.gemvNewMat` | host |
@@ -136,14 +121,6 @@ that the host does not compile; `both` for one that a device launches and the ho
 | `Gemm/RegB` | `gemmRegB` | the register-blocked product of a batch, tiles in shared memory | `Kernel` | `Ops.gemmNewByBlocks` | device |
 | `Gemm/Pipe` | `gemmPipe` | `gemmRegB` with the exact loads, pipelined | `Kernel` | `Ops.gemmNewByBlocks` | device |
 | `Gemm/Tiled` | `gemmTiled ts` | the simplest product as a work-group program | `Kernel` | no operation: an example and a test kernel | |
-| `Map` | `MapExpr.elemKernel` | an element-wise map of tensors read whole | `ElemKernel` | `Ops.mapAll`, `Ops.zipAll`; `Host.mapAll`, `Host.zipAll` | both |
-| `MapLayout` | `MapExpr.mapN` | an element-wise map through layouts, in place | `StoreKernel` | `Ops.map`, `Ops.zip`; `Host.mapRunFn₁`, `Host.mapRunFn₂` | both |
-| `MapReduce` | `MapExpr.gmapN` | the tree at the entries of a layout, into a fresh output | `StoreKernel` | `Ops.gatherMap` | device |
-| `MapReduce` | `MapExpr.maxN` | the left fold of the maximum of the tree, by one work item | `StoreKernel` | `Ops.mapMax`; `Host.mapMaxCompiled` | both |
-| `MapReduce` | `MapExpr.maxSegN` | the same fold by segments, a work item per segment | `StoreKernel` | `Ops.mapMaxSeg`, `Ops.mapMaxSeg2` | device |
-| `MapSum` | `MapExpr.sumLanesN` | the sum of the tree by lanes, the tree at the loads | `Kernel` | `Ops.mapSumByLanes` | device |
-| `ComplexMap` | `ComplexMapExpr.cmapN` | an element-wise map of complex tensors through layouts, in place | `StoreKernel` | `Ops.cmap`, `Ops.czip`; `Host.cmapRunFn₁`, `Host.czipRunFn₂` | both |
-| `ComplexMap` | `RealMapExpr.rgmapN` | a real tree at the complex entries of a layout, into a fresh output | `StoreKernel` | `Ops.gatherRealMap` | device |
 
 `Gemm.lean` relates the variants of the matrix product, `Reduce.lean` those of the reductions; each also holds
 what the files of its folder share (the fold `Gemm.entry` and the positions of the work items; the lane programs
@@ -175,7 +152,6 @@ Suffixes of the name of a kernel:
 | `CP` | `gemmTileC` reading `B` from packed panels | `gemmTileCP`, `Gemm.tiledCP` |
 | `c` | `gemvLanesAN lg` taken from the table of its number of lanes | `gemvLanesANc` |
 | `K` | the `Kernel` of a store kernel, as a constant | `gerRowsK`, `gerColsK` |
-| `g`, `rg` before `map` | into a fresh output, the work item `g` storing the entry `g` (a gather); `rg`: of a real tree of complex entries | `gmapN`, `rgmapN` |
 | `Narrow` | a second constant for the same kernel, compiled without the build for wide vectors | `gemvMatChunk4Narrow` (`Kernel/Host/Lib/GemvMat.lean`) |
 
 Letters and digits in the names of the pieces of a lane program (`Reduce.lean`, `Reduce/Lanes.lean`,
@@ -200,7 +176,6 @@ launch must hand it the same object every time (`Kernel/Run/Cached.lean`). The s
 | `X.built` | the `Kernel` of a per-element or store kernel `X`, a constant | `scalS.built`, `gerS.built`, `gemmBatch.built` |
 | `X.built r`, `X.built.cached r` | the same for a family indexed by the rank, from the table `X.table` of the first ranks (`Cached.table`); the compiled `X.built` is `X.built.cached` | `updN`, `scalN`, `axpySelfN`, `gerN`, `gatherN`, `scatterRedN` |
 | `X8 r`, `X8.cached r` | a family of `Kernel`s with its number of lanes fixed, from `X8.table` | `sumLanesN8`, `dotLanesN8`, `gemvLanesAN8`, `sumChunkN4`, `dotChunkN4`, `gemvChunkN4` |
-| `k.XFam r`, `k.XFamCached r` | the kernels of a tree `k` by the rank, from a lazy table (`LazyCached.table`, `Lib/MapLayout.lean`) | `mapFam`, `gmapFam`, `maxFam`, `maxSegFam`, `sumLanesFam`, `cmapFam`, `rgmapFam` |
 | `XK` | the `Kernel` of a store kernel `X`, a constant | `gerRowsK`, `gerColsK` |
 | a plain constant | a `Kernel` with its sizes fixed | `sumLanes8`, `gemvMatChunk4`, `gemvMatSet4`, `gemmRegB128`, `gemmTileC8x48` |
 -/

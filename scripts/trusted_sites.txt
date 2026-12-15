@@ -1,10 +1,6 @@
 # The trusted run-time code of NumLean, by declaration. GENERATED: `python3 -I scripts/check_trusted.py --write`.
 # One line `<path> <declaration> <kind>=<count> ...`; a kind is `unsafe`, `unsafeCast`, `implemented_by`, `extern`,
 # `lcProof`, or `c-file` (a hand-written C file). A change of this file is a change of what NumLean trusts: review it.
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMap implemented_by=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMapImpl unsafe=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZip implemented_by=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZipImpl lcProof=1 unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1 unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Rec unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Then unsafe=1
@@ -44,14 +40,6 @@ NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGerImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorMulImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorScalImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorSumImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapMaxStrided lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapStrided lcProof=2 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapSumStrided lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapMaxImpl lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapSumImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorZipImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean zipStrided lcProof=3 unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceImpl lcProof=2 unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceSelfImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copyStrided lcProof=2 unsafe=1
@@ -72,10 +60,6 @@ NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGer implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorMul implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorScal implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorSum implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMap implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapMax implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapSum implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorZip implemented_by=1
 NumLean/Interface/Host/Internal/TensorScatter.lean scatterStrided lcProof=3 unsafe=1
 NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAdd implemented_by=1
 NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAddImpl unsafe=1
@@ -117,9 +101,9 @@ NumLean/Kernel/Host/Jit/Launch.lean givenName unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean hostBits unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean keep extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean keptPrepared extern=1 unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelServed implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelServedCore unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelServedImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelCompiled implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledCore unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledImpl unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewOuts unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewWith implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewWithImpl unsafe=1 unsafeCast=1

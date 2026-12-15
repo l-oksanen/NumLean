@@ -43,11 +43,8 @@ public import Tests.SmallTensor.Set
 public import Tests.SmallTensor.SimpNF
 public import Tests.SmallTensor.Sum
 public import Tests.Scalar.ComplexFunctions
-public import Tests.Interface.ComplexTensorKernelCoherence
-public import Tests.IR.ComplexTensorKernelIR
 public import Tests.Tensor.ComplexTensorMapEval
 public import Tests.Tensor.ComplexTensorMap
-public import Tests.Interface.ComplexTensorKernelLayouts
 public import Tests.Storage.Complex64Buffer
 public import Tests.Tensor.Complex32Tensor
 public import Tests.Scalar.ComplexPow
@@ -158,7 +155,6 @@ public import Tests.Kernel.Ops.GerRank
 public import Tests.Kernel.Ops.GemmRank
 public import Tests.Kernel.Ops.GemvRank
 public import Tests.Kernel.Ops.ReduceRank
-public import Tests.Kernel.Ops.MapSum
 public import Tests.Kernel.Machine.Bound
 public import Tests.Kernel.Machine.InBounds
 public import Tests.Kernel.Machine.InBoundsOps
@@ -199,7 +195,6 @@ public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.ScatterAdd
-public import Tests.Kernel.Host.Map
 public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Tuning
@@ -225,9 +220,6 @@ public import Tests.Scalar.FloatTensorScatterDiamonds
 public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
-public import Tests.Interface.MapExpr.Basic
-public import Tests.Interface.MapExpr.CompileImport
-public import Tests.Interface.MapExpr.Complex
 public import Tests.Interface.SliceRangeOps
 public import Tests.Scalar.ScalarOf
 public import Tests.Tensor.LogSumExp
@@ -252,13 +244,10 @@ public import Tests.IR.ScalarCompareCompiler
 public import Tests.Rounding.ScalarRoundingEval
 public import Tests.Tactic.TBounds
 public import Tests.Scalar.ToReal
-public import Tests.Interface.TensorKernelBuffer
 public import Tests.Tensor.TensorAlgebraLemmas
-public import Tests.Interface.TensorKernelCoherence
-public import Tests.IR.TensorKernelIR
+public import Tests.IR.MapIR
 public import Tests.IR.IdxIR
 public import Tests.IR.TriangularIR
-public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
 public import Tests.Tensor.TensorMapImport
@@ -435,7 +424,6 @@ def groups : List (String × IO Unit) := [
   ("KernelLang.Host.runComplexAuto", NumLean.Tests.KernelLang.Host.runComplexAuto),
   ("KernelLang.Host.runComplexInPlace", unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace),
   ("KernelLang.Host.ScatterAdd.run", NumLean.Tests.KernelLang.Host.ScatterAdd.run),
-  ("KernelLang.Host.MapK.run", NumLean.Tests.KernelLang.Host.MapK.run),
   ("KernelLang.Host.Copy.run", NumLean.Tests.KernelLang.Host.Copy.run),
   ("KernelLang.Host.SemanticsStop.run", NumLean.Tests.KernelLang.Host.SemanticsStop.run),
   ("KernelLang.Host.Floor.run", NumLean.Tests.KernelLang.Host.Floor.run)]

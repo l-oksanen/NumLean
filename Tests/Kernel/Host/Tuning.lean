@@ -272,6 +272,15 @@ def floorOK : Bool :=
       (Choice.ofTable ts.f32 tile32).dot (Layout.colMajor h(4, 4, 4)) (Layout.colMajor h(4, 4, 4)) == false
   | .error _ => false
 
+/-- The lines of the element-wise maps, which older files have and no launch reads, are skipped; an unknown method is refused. -/
+def unreadOK : Bool :=
+  (match Tuning.Tables.default.parse "numlean-tuning 1\nf64 map fast 64:1\nf32 zip fast 64:1\nf64 mapMax fast\n" with
+    | .ok ts => ts.toText == Tuning.Tables.default.toText
+    | .error _ => false) &&
+  match Tuning.Tables.default.parse "numlean-tuning 1\nf64 mapp fast 64:1\n" with
+  | .ok _ => false
+  | .error _ => true
+
 /-- A line without breakpoints: always the generic loop. -/
 def emptyOK : Bool :=
   match Tuning.Tables.default.parse "numlean-tuning 1\nf64 axpy fast\n" with
@@ -422,6 +431,7 @@ def run : IO Unit := do
   check "roundTrip" roundTrip
   check "oneLine" oneLineOK
   check "floor" floorOK
+  check "unread" unreadOK
   check "empty" emptyOK
   check "movement" movementOK
   check "refused 0" (refused "")

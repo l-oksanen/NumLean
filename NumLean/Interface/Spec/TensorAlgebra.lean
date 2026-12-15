@@ -24,8 +24,7 @@ argument), `tensorMul`, `tensorGemv` and `tensorGemm` (with optional `beta` and 
 `tensorGer`, and the dense-output forms `tensorGemvNew` and `tensorGemmNew`. The reductions are left
 folds in the order of `for_all i in 0...shape`, which also fixes the floating-point accumulation
 order; the updates go through `Tensor.Layout.map` and `map₂` of
-`NumLean/Interface/Spec/LayoutMap.lean`. The elementwise kernel maps `Vector.tensorMap` and
-`Vector.tensorZip` are in `NumLean/Interface/Spec/TensorKernel.lean`. The entries and the sums are in
+`NumLean/Interface/Spec/LayoutMap.lean`. The entries and the sums are in
 `NumLean/Interface/Spec/TensorAlgebraLemmas.lean`, the left-fold forms in
 `NumLean/Interface/Spec/TensorAlgebraFoldl.lean`.
 -/

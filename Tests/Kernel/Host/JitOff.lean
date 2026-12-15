@@ -19,10 +19,9 @@ unavailable, each in a child process (the environment is read when the process s
 * `nocc`: `NUMLEAN_CC` a path that does not exist, the cache empty;
 * `badcc`: `NUMLEAN_CC=false` (a compiler that fails on every text), the cache empty.
 
-In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the tuning keys `map`/`zip`, and above
+In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the maps, `KernelOps.loopBelow`, and above
 `semanticsSmall`, where the interpreter stops a launch) and on `50000` (between them, where the interpreter would
-run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (the instances' `tensorMap`/`tensorZip`,
-`Host.Jit.mapB`/`zipB`), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
+run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (no compiled code, `KernelOps.compiled`: the Lean loop), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
 scalar with `@[jit_precompile Float64]` (compiled with its module). Each runs (no stop), its bits are those of the loop of its function, and it is not
 the interpreter: after one call that is not timed (the first call resolves the kernel once: with a failing compiler
 that is a process started and failed: must-fix 2 of `review-jit-platform.md`), the least of three timings is below
@@ -76,7 +75,7 @@ def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
 through `KernelOps` are the interpreter's. -/
 @[instance_reducible] def noCertModel : RealModelOps Float (Buffer Float) :=
   { (inferInstance : RealModelOps Float (Buffer Float)) with
-    toHasHostScalar := {}, toTensorKernelOps := instTensorKernelOpsBuffer }
+    toHasHostScalar := {} }
 
 /-- The time of the interpreter for one entry (µs): the least of five calls on `4000` entries (after one call not
 timed; below the work at which the semantics stop, `semanticsSmall`). -/
