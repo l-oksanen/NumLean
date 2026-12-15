@@ -46,6 +46,20 @@ example (x : ℝ^[5]) :
     mapReal x = (Tensor.ofFn fun i : Fin 5 => 2 * ROps.sin x[i] + ROps.exp x[i] : ℝ^[5]) :=
   Tensor.Lemmas.map_eq_ofFn _ _ _
 
+/-! A lemma about a map of any function quantifies over the kernel, a function of the tensor (the recipes of
+`docs/migrations/2026-12-kernel-launch.md`). -/
+
+example {n : Nat} (f : ℝ → ℝ) (x : ℝ^[n]) (c : ∀ x : ℝ^[n], KernelLang.MapKernel ℝ (fun i : Fin n => f x[i]) x)
+    (i : Fin n) : (x.map f c)[i] = f x[i] := by simp
+
+example {n : Nat} (f : ℝ → ℝ → ℝ) (x y : ℝ^[n])
+    (c : ∀ x y : ℝ^[n], KernelLang.MapKernel ℝ (fun i : Fin n => f x[i] y[i]) x) (i : Fin n) :
+    (x.zipWith f y c)[i] = f x[i] y[i] := by simp
+
+example {n : Nat} (f : ℝ → ℝ) (x : ℝ^[n])
+    (c : ∀ x : ℝ^[n], KernelLang.ReduceKernel ℝ (Fin.foldl n (fun s i => s + f x[i]) 0)) :
+    x.mapSum f c = Fin.foldl n (fun s i => s + f x[i]) 0 := Tensor.Lemmas.mapSum_eq_foldl_fin f x c
+
 /-- Bit-equal to `Tensor.ofFn` at `Float64` and `Float32`. -/
 def sample64 : Float64^[5] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5]
 def sample32 : Float32^[5] := ⊞[0.5, -1.25, 3.0, 0.0, 7.5]
