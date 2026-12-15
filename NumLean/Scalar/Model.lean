@@ -45,8 +45,10 @@ laws that floats break.
 **Code generic in the scalar launches kernels.** The model has the small tensors of the scalar (`SmallRep`) and the
 certificate of a host scalar (`HasHostScalar R Rs`, a parent, `Storage/HostScalar.lean`), from which the host's `KernelOps`
 (`Kernel/Host/Jit/KernelOps.lean`) runs every launch (`Tensor.map`, `Tensor.ofFnK`, `ElemKernel.run`) by compiled code at
-`Float32` and `Float64`. So `{R Rs : Type} [RealModelOps R Rs]` maps, zips and reduces with no binder of its own, also the
-tensors of a complex scalar over `R`. The kernels of a declaration are compiled with the package at the scalars of
+`Float32` and `Float64`. So `{R Rs : Type} [RealModelOps R Rs]` maps, zips and reduces the tensors of `R` with no binder of its own.
+Code generic in the complex scalar too, with `[ComplexModelOps R K Ks]`, needs `[PairStorage R K Rs Ks]` and `[ComplexPairMapArith R K]`
+besides to map the tensors of `K` (`Kernel/Complex/Repr.lean`, `Kernel/Complex/Pair.lean`: a tensor of `K` is the storage of its parts,
+and the arithmetic of `K` is that of the parts). A call at `Complex64` or `Complex32` needs neither. The kernels of a declaration are compiled with the package at the scalars of
 `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Precompile.lean`), else at their first launch.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is

@@ -456,18 +456,24 @@ computes already, with the kernel object of the module compared in place of the 
 `Tensor.map`, `zipWith`, `mapSum`, `mapMax` (`NumLean/Kernel/Map.lean`) have no class, no tree of their own and no code of their
 own in a backend. Each is a Lean loop and a launch of equal value, and the choice between them is made in one place:
 
+* **A kernel for every tensor.** The argument that `compile_map` fills is `c : ∀ x, MapKernel R (fun i => f x[i]) x`. Neither its type nor
+  its term mentions the tensor that is mapped. If they did, the maps inside that tensor would be copied into them at every step of
+  `((x.map f).map g).map h`, and elaboration would be exponential (`Tests/Kernel/OfFn/MapChain.lean`: eight in a row).
 * **One translator.** `compile_map` gives `f` to the translation of `compile_ofFn`, at every element a kernel computes
   (`KernelElem`: a scalar, a complex scalar, a small tensor). A reduction is a kernel of one work item that runs the fold of its law.
 * **In place.** `KernelElem.runOn` launches a per-element kernel into an input buffer of the size of the result, when the body
-  loads that buffer at its own element only (`Body.ownLoads`, decided when the call is elaborated). Else the result is fresh.
-* **`KernelOps.loopOr R n k loop launch h`** takes the loop below `KernelOps.loopBelow` entries and where the backend has no
+  loads that buffer at its own element only (`Body.ownLoads`, decided when the call is elaborated). The buffer is the flat storage, for a
+  complex scalar and a small tensor too. A function that does not read the tensor is launched into a fresh one.
+* **`KernelOps.loopOr R kind n k loop launch h`** takes the loop below `KernelOps.loopBelow kind` entries and where the backend has no
   compiled code for `k` (`KernelOps.compiled`), the launch otherwise; `h` is the proof that the two are equal. The test of the size
   comes first, and nothing of the launch is built in the branch of the loop: an operand of the launch would hold a second reference
   to the tensor and the loop would copy it. The value must reach the compiler as a branch and not as a call that becomes one: Lean
   copies a call on constants into the loops that use its value, so a sum of constant data was computed once per iteration while the
   choice went through `Trunc.lift`, which is not inlined (`Tests/IR/MapIR.lean`).
-* **`KernelOps.compiled` is a `Trunc HasCode`.** The answer depends on the process (is there a compiler, is the JIT off), so a plain `HasCode`
-  would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc HasCode` can only be used by a
+* **A floor for each kind of loop.** `loopBelow` takes a `LoopKind`: `entries`, `sum`, `max`. On the host 400, 1000, 128: a kernel
+  vectorizes a map and a maximum, and cannot speed up a sum in order (`docs/performance/host.md`, the last section).
+* **`KernelOps.compiled` is a `Trunc HasCode`.** The answer depends on the process (is there a compiler, is the JIT off), so a plain
+  `HasCode` would be a constant with two values, from which `native_decide` proves `False`. A value of `Trunc HasCode` can only be used by a
   function that gives the same on both, which is what `h` proves.
 
 The device has no Lean loop worth running, so a backend keeps the defaults of the two fields and always launches.

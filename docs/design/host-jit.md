@@ -68,7 +68,7 @@ Where generic code meets it:
 |---|---|---|
 | `Tensor.ofFnK` | `KernelOps R`, as `ElemKernel.run` (its kernel is the constant `decl.ofFnK_<i>`) | precompiled with `@[jit_precompile …]`, else compiled at the first launch |
 | `ElemKernel.run`, `Kernel.run` | `KernelOps R`: `Host.Jit.instKernelOpsHost` (priority 100), logically the interpreter | the JIT when `HasHostScalar.hostScalar` is `some` |
-| `Tensor.map`, `zipWith`, `mapSum`, `mapMax` | `KernelOps.loopOr`: the Lean loop below `KernelOps.loopBelow`, the launch from there on | the loop below `Host.Jit.loopFloor` entries; from there on the launch, precompiled with `@[jit_precompile …]`, else compiled at the first one |
+| `Tensor.map`, `zipWith`, `mapSum`, `mapMax` | `KernelOps.loopOr`: the Lean loop below `KernelOps.loopBelow`, the launch from there on | the loop below `Host.Jit.loopFloor` entries (maps 400, `mapSum` 1000, `mapMax` 128); from there on the launch, precompiled with `@[jit_precompile …]`, else compiled at the first one |
 
 `@[jit_precompile Float32, Float64]` on a declaration compiles the kernels that it launches with the module
 (`Host/Jit/Precompile.lean`): whatever launches them, a `Tensor.ofFnK` (also of small tensors), an `ElemKernel.run`, an operation
@@ -172,7 +172,8 @@ every row.
 
 ## What downstream had to change
 
-`TensorKernelOps` is gone since (`docs/migrations/2026-12-kernel-launch.md`); this is the list of the merge of `lane/host-jit`.
+**History, do not follow:** `TensorKernelOps` is gone since, and what downstream has to do now is in
+`docs/migrations/2026-12-kernel-launch.md`. This is the list of the merge of `lane/host-jit`.
 
 Every repository pins NumLean; on moving the pin to the merge of `lane/host-jit` (with `lane/platform-select`):
 
