@@ -384,7 +384,7 @@ not built. It is asked for by name (`(typed := true)`), so the trusted swaps sta
 A cheaper step that helps every launch comes first: 250 of the 445 ns are the tuples of the call site, mostly boxed
 numbers and one object per buffer.
 
-#### Measured on the steps of Lanyon (`thin-offnk`): the typed sites of `ofFnK` stay
+#### Measured on the steps of Lanyon (`thin-offnk`): the typed sites of `ofFnK` stay for now
 
 `hostStepBench` (`Benchmarks/Kernel/Host/StepBench/`) runs copies of Lanyon's kernels as time steps (Burgers: 2 launches,
 Maxwell: 6, Vlasov: 2, Euler: 4, one of small tensors), and single launches at 1, 16, 100, 1000 and 10⁶ points; it prints a
@@ -400,23 +400,26 @@ parameters, a precondition without a proof, a launch worth a team, and a launch 
 `n = 1` through the plain launch: 400 → 78 ns; the launch itself is about 15 ns; the rest is the tuples of the call site,
 about 8 ns per cell (an allocation and a free).
 
-Typed site against the plain launch with `launchOne`, the two binaries in turns on one performance core, load 1.6 to 2.8,
-bits equal in every row (the median of the ratios of adjacent runs, 6 to 14 rounds; the minima agree):
+Typed site (at `370bfa7e`) against the plain launch with `launchOne`, the binaries in turns on one performance core, bits equal in
+every row. The ratio is the median over adjacent runs, 6 to 20 rounds, load 1.6 to 2.8 (the last run of Burgers: 11 to 15). The
+clock of the machine moves by a factor of two, so a few per cent in one run mean little; a loaded run had other signs.
 
 | row | typed | plain | ratio |
 |---|---|---|---|
 | `axpb`, n = 1 | 56–71 ns | 90–96 ns | +24 to +33 ns |
 | `bz`, n = 1 | 110–149 ns | 198–199 ns | +49 to +89 ns |
 | `bz`, n = 100 / 1000 / 10⁶ | | | 1.00 / 0.96 / 0.84 |
-| Burgers, 100 cells | 1.96 µs | 2.12 µs | **1.056** |
+| Burgers, 100 cells | 1.96 µs | 2.12 µs | **1.02, 1.03, 1.05, 1.06** (four runs) |
 | Burgers, 10⁴ / 10⁶ cells | | | 0.99–1.02 / 0.97 |
 | Maxwell, 32² / 100² | | | 0.91 / 0.89 |
 | Vlasov, 32² / 64² | | | 1.00 / 0.98–1.03 |
 | Euler, 100 / 10⁴ cells | | | 0.91 / 0.96–0.98 |
 
-Burgers at 100 cells, the grid of Lanyon's tests, stays above 5 %: its first kernel captures 7 parameters (4 of them
-`n - c` as `Int`), 10 cells per launch, about 80 ns. So the typed sites of `compile_ofFn` stay, and `launchOne` serves
-every other per-element launch (`ElemKernel.run`, `ofFnK` of small tensors, `Tensor.ofFnK` where no typed site is made).
+Burgers at 100 cells, the grid of Lanyon's tests, is at the limit of 5 %, above it in two of four runs: its first kernel captures
+7 parameters (4 of them `n - c` as `Int`), 10 cells per launch, about 80 ns. The typed sites gain from the inlined extents too
+(`bz` at `n = 1`: 196 → 95 ns, against 246 ns by the plain launch in the same run), so against them the difference is larger. The
+typed sites of `compile_ofFn` therefore stay until that is decided, and `launchOne` serves every other per-element launch
+(`ElemKernel.run`, `ofFnK` of small tensors, `Tensor.ofFnK` where no typed site is made).
 The translator without its typed sites is on the local branch `lane/thin-offnk-plain`. What would remove the difference:
 parameters that are functions of other parameters (`n - 1` of `n`) computed in the kernel, not captured; then the
 Burgers kernel has 3 parameters. Not built.
