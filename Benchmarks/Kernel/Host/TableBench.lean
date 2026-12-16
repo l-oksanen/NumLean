@@ -5,7 +5,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Lib
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Ring.TensorRingOps

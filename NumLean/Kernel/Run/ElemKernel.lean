@@ -59,7 +59,7 @@ theorem ElemKernel.Lemmas.independent_toKernel (k : ElemKernel out) (params : En
   ElemKernel.Internal.independent_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims) (m := m)
 
 /-- **A per-element kernel stores to every scalar of its output** (`Kernel.Covers` of its one output): the
-hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`, `Host.Code.runNew`). -/
+hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`). -/
 theorem ElemKernel.Lemmas.covers_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
     ∀ d : Fin (axesSize gdims * out.outWidth), ∃ x : R,

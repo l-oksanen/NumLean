@@ -17,8 +17,8 @@ public import NumLean.Kernel.Lib.Gemm.TileCPLemmas
   entries are those of `Gemm.tiledC` (`Lib/Gemm/Entry.lean`), bit for bit: `Gemm.Lemmas.getElem_tiledCP`
   (`Lib/Gemm/PackedLemmas.lean`).
 
-Both are the host's, for large products and for a `B` without consecutive columns (`Host.Ops.tiledCP`,
-`Host.Ops.tiledPanels`, `Kernel/Host/Ops/Gemm.lean`).
+Both are the host's, for large products and for a `B` without consecutive columns (`Ops.gemmNewByTiles`,
+`Kernel/Ops/GemmTiles.lean`).
 
 * `Gemm.rowBlocks GY mb`: the blocks of the rows of tiles of a launch of `gemmTileCP`.
 

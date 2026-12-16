@@ -57,8 +57,7 @@ over one group with `P = L` lanes, in every model. Every group of a launch of `s
 computes the sum of all the entries: these are launched over one group.
 
 `sumChunkN4`, `dotChunkN4`, `gemvChunkN4` are the kernels with `L = 16`, which the operations by chunks launch
-(`Ops.sumByChunks`, `Ops.dotByChunks`, `Kernel/Ops/Reduce.lean`; `Ops.gemvRowsByChunks`, `Kernel/Ops/Gemv.lean`) and
-the host compiles (`Kernel/Host/Lib/ReduceChunk.lean`). Further down: `gemvMatChunk`, `gemvMatSet` (the rows of a
+(`Ops.sumByChunks`, `Ops.dotByChunks`, `Kernel/Ops/Reduce.lean`; `Ops.gemvRowsByChunks`, `Kernel/Ops/Gemv.lean`). Further down: `gemvMatChunk`, `gemvMatSet` (the rows of a
 matrix from its offset and strides). The other kernels of the reductions are in `Lib/Reduce.lean`.
 
 Proof obligations of the compiled code (the kernels of the first ranks are built once, in a table):
@@ -330,8 +329,7 @@ and none otherwise (`Reduce.loopF`), followed by the general loop, which runs th
 `A` and of `x`, which a C compiler loads as vectors.
 
 * `Reduce.matLane A x K L ao ar ac xo xs row v`: the value of the lane `v` of the row `row`;
-* `gemvMatChunk lg`, and `gemvMatChunk4` with `L = 16`, which `Ops.gemvRowsByChunksMat` (`Ops/Gemv.lean`) launches
-  (the host compiles it a second time, as `gemvMatChunk4Narrow`, `Host/Lib/GemvMat.lean`).
+* `gemvMatChunk lg`, and `gemvMatChunk4` with `L = 16`, which `Ops.gemvRowsByChunksMat` (`Ops/Gemv.lean`) launches.
 
 Parameters: `K`, then `ao`, `ar`, `ac`, `xo`, `xs`. Buffers: `A`, `x`. The theorems are in
 `Lib/Reduce/ChunkLemmas.lean`. There are no theorems here.

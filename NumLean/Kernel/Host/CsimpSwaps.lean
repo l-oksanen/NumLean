@@ -5,9 +5,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Host.Complex.AutoLemmas
+public import NumLean.Kernel.Host.Complex.RealActionLemmas
 public import NumLean.Kernel.Host.Complex.ScatterAddLemmas
 public import NumLean.Kernel.Host.CopyAutoLemmas
-public import NumLean.Kernel.Host.Ops.RealActionLemmas
 public import NumLean.Kernel.Host.ScatterAddLemmas
 public import NumLean.Tensor.Algebra.Ops
 
@@ -28,7 +28,7 @@ a result depends on the replacement.
 | `instTensorScatterAddOpsBufferFloat32`, `…64` | `Host.tensorScatterAddOpsAuto32`, `…64` (`Host/ScatterAdd.lean`) | `Host.Lemmas.tensorScatterAddOpsAuto32_eq` |
 | `instTensorScatterAddOpsBufferComplex32`, `…64` | `Host.Cx.tensorScatterAddOpsAuto32`, `…64` (`Host/Complex/ScatterAdd.lean`) | `Host.Cx.Lemmas.tensorScatterAddOpsAuto32_eq` |
 | `instTensorTypeBufferFloat32`, `…64` | `Host.tensorTypeAuto32`, `…64` (`Host/CopyAuto.lean`) | `Host.Lemmas.tensorTypeAuto32_eq` |
-| `Complex64.realScal`, `realAxpy` | `Complex64.realScalCode`, `realAxpyCode` (`Host/Ops/RealAction.lean`) | `Complex64.Lemmas.realScalCode_eq` |
+| `Complex64.realScal`, `realAxpy` | `Complex64.realScalCode`, `realAxpyCode` (`Host/Complex/RealAction.lean`) | `Complex64.Lemmas.realScalCode_eq` |
 | `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` | `Complex64.smulRealCode`, `axpyRealCode` | `Complex64.Lemmas.realScalCode_eq` |
 
 One name per swap: `Lemmas.<instance>_eq_code` in the namespace of the instance.

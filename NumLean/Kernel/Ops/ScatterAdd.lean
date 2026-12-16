@@ -33,10 +33,6 @@ The theorems are in `Ops/ScatterAddLemmas.lean`, proved in `Ops/Internal/Scatter
 **`Ops.Lemmas.toVector_scatterAdd`, the result is `Vector.tensorScatterAdd`**, in every model.
 
 There are no theorems here.
-
-Compiled counterpart: `Host.Ops.scatterRedWith` (`Host/ScatterAdd.lean`), joined by
-`Host.Ops.Lemmas.scatterRedWith_eq`. The dispatch `Host.scatterAddAuto` runs it, or NumLean's loop when the plan
-does not apply.
 -/
 
 @[expose] public section

@@ -4,21 +4,21 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Lib.RealAction
+public import NumLean.Kernel.Complex.Lib.RealAction
 public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Run.LaunchLemmas
 
 /-!
 # The kernels of the real action on `Complex64` tensors: what a work item stores, independence, in place
 
-About the kernels `scalFlatS` and `axpyFlatS` of `Host/Lib/RealAction.lean`, in every model:
+About the kernels `scalFlatS` and `axpyFlatS` of `Complex/Lib/RealAction.lean`, in every model:
 
 * `KernelLang.Lemmas.scalFlatS_valAt`, `axpyFlatS_valAt` (with `…_countAt`, `…_destAt`): what a work item stores;
 * `…_independent`: the work items store to different places, so a launch may run them on several threads
-  (`Host/Ops/RealAction.lean`);
-* `…_inPlace`: the launches may store into the buffer they read (the hypothesis (4) of `Host.Compiled.trustedCall`).
+  (`Host/Complex/RealAction.lean`);
+* `…_inPlace`: the launches may store into the buffer they read.
 
-The entries of the launches and the theorems of the real action are in `Host/Ops/RealActionLemmas.lean`.
+The entries of the launches and the theorems of the real action are in `Host/Complex/RealActionLemmas.lean`.
 -/
 
 @[expose] public section
@@ -77,14 +77,12 @@ theorem Lemmas.axpyFlatS_independent (a : R) (y x : BufView R .real) (n m : Nat)
   rw [Lemmas.axpyFlatS_destAt, Lemmas.axpyFlatS_destAt] at he
   exact ⟨by exact_mod_cast he, by omega⟩
 
-/-- **`scalFlatS` may store into the buffer it reads**: a work item loads `y` only at its own destination (the
-hypothesis (4) of `Host.Compiled.trustedCall` for `scalFlatS.launchIn64`). -/
+/-- **`scalFlatS` may store into the buffer it reads**: a work item loads `y` only at its own destination. -/
 theorem Lemmas.scalFlatS_inPlace (a : R) (y : BufView R .real) (n : Grid) (m : Nat) :
     scalFlatS.InPlace (R := R) (a, ()) (y, ()) n m 0 := by
   inplace_of_own scalFlatS
 
-/-- **`axpyFlatS` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination (the
-hypothesis (4) of `Host.Compiled.trustedCall` for `axpyFlatS.launchIn64`). -/
+/-- **`axpyFlatS` may store into the buffer `y` it reads**: a work item loads `y` only at its own destination. -/
 theorem Lemmas.axpyFlatS_inPlace (a : R) (y x : BufView R .real) (n : Grid) (m : Nat) :
     axpyFlatS.InPlace (R := R) (a, ()) (y, (x, ())) n m 0 := by
   inplace_of_own axpyFlatS

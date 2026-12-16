@@ -4,23 +4,18 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Ops.RealAction
+public import NumLean.Kernel.Host.Complex.RealAction
 public import NumLean.Kernel.Lib.UpdateLemmas
 public import NumLean.Kernel.Complex.ReprLemmas
 public import NumLean.Kernel.Run.LaunchLemmas
 public import NumLean.Storage.Buffer.BuildLemmas
 
 /-!
-# The real action on `Complex64` tensors by compiled kernels: the theorems
+# The real action on `Complex64` tensors by launches: the theorems
 
-About the kernels of `Host/Lib/RealAction.lean` and the launches of `Host/Ops/RealAction.lean`:
-
-* `KernelLang.Lemmas.scalFlatS_valAt`, `axpyFlatS_valAt` (with `…_countAt`, `…_destAt`): what a work item stores,
-  in every model; `…_independent`; `…_inPlace`: the launches may store into the buffer they read (the
-  hypothesis (4) of `Host.Compiled.trustedCall` for `scalFlatS.launchIn64`, `axpyFlatS.launchIn64`);
-* `KernelLang.Lemmas.getElem_scalFlatS_launchIn64`, `getElem_axpyFlatS_launchIn64`: **the entries of the
-  launches**, `a * y[j]` and `y[j] + a * x[j]` (not fused); `getElem_evalTensorAt_store`, the entry of the reference
-  semantics of a store kernel over one axis;
+* `KernelLang.Lemmas.getElem_evalTensorAt_store`: the entry of the reference semantics of a store kernel over one axis;
+* `Complex64.Lemmas.getElem_scalFlat`, `getElem_axpyFlat`: **the entries of the launches**, `a * y[j]` and `y[j] + a * x[j]` (not
+  fused), from what a work item stores (`Complex/Lib/RealActionLemmas.lean`);
 * **`Complex64.Lemmas.realScalK_eq`, `realAxpyK_eq`**: the kernels on the flat storage are NumLean's loops
   `Tensor.Internal.realScal`, `realAxpy`, bit for bit; `realScalCode_eq`, `realAxpyCode_eq`: the code with the
   size dispatch is `Complex64.realScal`, `realAxpy`.
@@ -46,36 +41,6 @@ theorem Lemmas.getElem_evalTensorAt_store {Rs : Type} [HasDefaultFlatRepr R Rs]
   exact congrArg (fun l => Stores.run m l (initFn init) i.val)
     (StoreKernel.Lemmas.outStores_toKernel k params (Ins.views k.sig.bufs ins) (n : Grid))
 
-/-- **The entries of the launch of `scalFlatS`**: `a * y[j]`. -/
-theorem Lemmas.getElem_scalFlatS_launchIn64 {m : Nat} (a : Float64) (y : Float64^[m]) (j : Fin m) :
-    (scalFlatS.launchIn64 a y m)[j] = a * y[j] := by
-  rw [scalFlatS.launchIn64_eq]
-  refine (Lemmas.getElem_evalTensorAt_store scalFlatS (a, ()) (AnyBuf.ofTensor y, ()) m y j).trans ?_
-  have hd := Lemmas.scalFlatS_destAt a (AnyBuf.ofTensor y).view m j.val 0
-  have hv := Lemmas.scalFlatS_valAt a (AnyBuf.ofTensor y).view m j.val 0
-  have key := StoreKernel.Lemmas.evalSeq_dest scalFlatS (a, ()) ((AnyBuf.ofTensor y).view, ()) m m
-    (Lemmas.scalFlatS_independent a _ m m) (initFn y) (i := j.val) (s := 0) j.isLt
-    (by rw [Lemmas.scalFlatS_countAt]; omega)
-    (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
-  rw [hd, hv, AnyBuf.Lemmas.read_ofTensor] at key
-  exact key
-
-/-- **The entries of the launch of `axpyFlatS`**: `y[j] + a * x[j]`, not fused. -/
-theorem Lemmas.getElem_axpyFlatS_launchIn64 {m : Nat} (a : Float64) (y x : Float64^[m]) (j : Fin m) :
-    (axpyFlatS.launchIn64 a y x m)[j] = y[j] + a * x[j] := by
-  rw [axpyFlatS.launchIn64_eq]
-  refine (Lemmas.getElem_evalTensorAt_store axpyFlatS (a, ()) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) m y
-    j).trans ?_
-  have hd := Lemmas.axpyFlatS_destAt a (AnyBuf.ofTensor y).view (AnyBuf.ofTensor x).view m j.val 0
-  have hv := Lemmas.axpyFlatS_valAt a (AnyBuf.ofTensor y).view (AnyBuf.ofTensor x).view m j.val 0
-  have key := StoreKernel.Lemmas.evalSeq_dest axpyFlatS (a, ())
-    ((AnyBuf.ofTensor y).view, ((AnyBuf.ofTensor x).view, ())) m m
-    (Lemmas.axpyFlatS_independent a _ _ m m) (initFn y) (i := j.val) (s := 0) j.isLt
-    (by rw [Lemmas.axpyFlatS_countAt]; omega)
-    (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
-  rw [hd, hv, AnyBuf.Lemmas.read_ofTensor, AnyBuf.Lemmas.read_ofTensor] at key
-  exact key
-
 end NumLean.KernelLang
 
 namespace NumLean.Complex64
@@ -83,6 +48,36 @@ namespace NumLean.Complex64
 open NumLean.Tensor NumLean.KernelLang
 variable {X : Type u} {I : Type v} {nX nI : Nat}
   [HasDefaultFlatRepr X (Buffer Complex64)] [HasFlatRepr X (Buffer Complex64) nX] [IndexType I nI]
+
+/-- **The entries of the launch of `scalFlatS`**: `a * y[j]`. -/
+theorem Lemmas.getElem_scalFlat {m : Nat} (a : Float64) (y : Float64^[m]) (j : Fin m) :
+    (scalFlat a y)[j] = a * y[j] := by
+  refine (congrArg (fun t : Float64^[m] => t[j]) (StoreKernel.Lemmas.runOperands_eq ..)).trans ?_
+  refine (KernelLang.Lemmas.getElem_evalTensorAt_store scalFlatS (a, ()) (AnyBuf.ofTensor y, ()) m y j).trans ?_
+  have hd := KernelLang.Lemmas.scalFlatS_destAt a (AnyBuf.ofTensor y).view m j.val 0
+  have hv := KernelLang.Lemmas.scalFlatS_valAt a (AnyBuf.ofTensor y).view m j.val 0
+  have key := StoreKernel.Lemmas.evalSeq_dest scalFlatS (a, ()) ((AnyBuf.ofTensor y).view, ()) m m
+    (KernelLang.Lemmas.scalFlatS_independent a _ m m) (initFn y) (i := j.val) (s := 0) j.isLt
+    (by rw [KernelLang.Lemmas.scalFlatS_countAt]; omega)
+    (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
+  rw [hd, hv, AnyBuf.Lemmas.read_ofTensor] at key
+  exact key
+
+/-- **The entries of the launch of `axpyFlatS`**: `y[j] + a * x[j]`, not fused. -/
+theorem Lemmas.getElem_axpyFlat {m : Nat} (a : Float64) (y x : Float64^[m]) (j : Fin m) :
+    (axpyFlat a y x)[j] = y[j] + a * x[j] := by
+  refine (congrArg (fun t : Float64^[m] => t[j]) (StoreKernel.Lemmas.runOperands_eq ..)).trans ?_
+  refine (KernelLang.Lemmas.getElem_evalTensorAt_store axpyFlatS (a, ()) (AnyBuf.ofTensor y, (AnyBuf.ofTensor x, ())) m y
+    j).trans ?_
+  have hd := KernelLang.Lemmas.axpyFlatS_destAt a (AnyBuf.ofTensor y).view (AnyBuf.ofTensor x).view m j.val 0
+  have hv := KernelLang.Lemmas.axpyFlatS_valAt a (AnyBuf.ofTensor y).view (AnyBuf.ofTensor x).view m j.val 0
+  have key := StoreKernel.Lemmas.evalSeq_dest axpyFlatS (a, ())
+    ((AnyBuf.ofTensor y).view, ((AnyBuf.ofTensor x).view, ())) m m
+    (KernelLang.Lemmas.axpyFlatS_independent a _ _ m m) (initFn y) (i := j.val) (s := 0) j.isLt
+    (by rw [KernelLang.Lemmas.axpyFlatS_countAt]; omega)
+    (by rw [hd]; exact ⟨Int.natCast_nonneg _, by exact_mod_cast j.isLt⟩)
+  rw [hd, hv, AnyBuf.Lemmas.read_ofTensor, AnyBuf.Lemmas.read_ofTensor] at key
+  exact key
 
 /-- The complex elements of the tensor of complex elements `c` are `c`. -/
 theorem Lemmas.elems_ofElems (c : Tensor Complex64 (Fin (nI * nX))) : elems (ofElems (X := X) (I := I) c) = c := rfl
@@ -101,31 +96,13 @@ theorem Lemmas.getElem_elems (x : Tensor X I) (j : Fin (nI * nX)) (h : j.val < x
     (elems x)[j] = x.data.get j.val h := by
   exact Cx.Lemmas.getElem_eq_get (elems x) j h
 
-/-- `scalFlatAuto` is the launch on the operands, on any team. -/
-theorem Lemmas.scalFlatAuto_eq (a : Float64) {m : Nat} (y : Float64^[m]) :
-    scalFlatAuto a y = scalFlatS.launchIn64 a y m := by
-  by_cases h : 1 < realTeam m
-  · simp only [scalFlatAuto, scalFlatPar, h, ↓reduceIte]
-    rw [scalFlatS.launchIn64_eq]
-    exact Host.Code.Lemmas.runInPlace_eq _ _ _ _ _ _ _
-  · simp only [scalFlatAuto, h, ↓reduceIte]
-
-/-- `axpyFlatAuto` is the launch on the operands, on any team. -/
-theorem Lemmas.axpyFlatAuto_eq (a : Float64) {m : Nat} (y x : Float64^[m]) :
-    axpyFlatAuto a y x = axpyFlatS.launchIn64 a y x m := by
-  by_cases h : 1 < realTeam m
-  · simp only [axpyFlatAuto, axpyFlatPar, h, ↓reduceIte]
-    rw [axpyFlatS.launchIn64_eq]
-    exact Host.Code.Lemmas.runInPlace_eq _ _ _ _ _ _ _
-  · simp only [axpyFlatAuto, h, ↓reduceIte]
-
 /-- **The kernel is the real scaling**: `realScalK a x` is NumLean's loop `Tensor.Internal.realScal a x` (the
 logical body of `Complex64.realScal`), bit for bit. -/
 theorem Lemmas.realScalK_eq (a : Float64) (x : Tensor X I) : realScalK a x = Tensor.Internal.realScal a x := by
   apply Lemmas.elems_inj
   ext j
-  rw [realScalK, Lemmas.scalFlatAuto_eq, Lemmas.elems_ofElems, Cx.Lemmas.getElem_ofFlatPairs, KernelLang.Lemmas.getElem_scalFlatS_launchIn64,
-    KernelLang.Lemmas.getElem_scalFlatS_launchIn64, Cx.Lemmas.getElem_flatPairs_re, Cx.Lemmas.getElem_flatPairs_im]
+  rw [realScalK, Lemmas.elems_ofElems, Cx.Lemmas.getElem_ofFlatPairs, Lemmas.getElem_scalFlat,
+    Lemmas.getElem_scalFlat, Cx.Lemmas.getElem_flatPairs_re, Cx.Lemmas.getElem_flatPairs_im]
   have hj : j.val < x.data.size := Nat.lt_of_lt_of_eq j.isLt (by rw [← x.size_data]; rfl)
   have hj' : j.val < (Tensor.Internal.realScal a x).data.size :=
     Nat.lt_of_lt_of_eq j.isLt (by rw [← (Tensor.Internal.realScal a x).size_data]; rfl)
@@ -137,8 +114,8 @@ logical body of `Complex64.realAxpy`), bit for bit: the kernel is not fused. -/
 theorem Lemmas.realAxpyK_eq (a : Float64) (x y : Tensor X I) : realAxpyK a x y = Tensor.Internal.realAxpy a x y := by
   apply Lemmas.elems_inj
   ext j
-  rw [realAxpyK, Lemmas.axpyFlatAuto_eq, Lemmas.elems_ofElems, Cx.Lemmas.getElem_ofFlatPairs, KernelLang.Lemmas.getElem_axpyFlatS_launchIn64,
-    KernelLang.Lemmas.getElem_axpyFlatS_launchIn64, Cx.Lemmas.getElem_flatPairs_re, Cx.Lemmas.getElem_flatPairs_im,
+  rw [realAxpyK, Lemmas.elems_ofElems, Cx.Lemmas.getElem_ofFlatPairs, Lemmas.getElem_axpyFlat,
+    Lemmas.getElem_axpyFlat, Cx.Lemmas.getElem_flatPairs_re, Cx.Lemmas.getElem_flatPairs_im,
     Cx.Lemmas.getElem_flatPairs_re, Cx.Lemmas.getElem_flatPairs_im]
   have hx : j.val < x.data.size := Nat.lt_of_lt_of_eq j.isLt (by rw [← x.size_data]; rfl)
   have hy : j.val < y.data.size := Nat.lt_of_lt_of_eq j.isLt (by rw [← y.size_data]; rfl)

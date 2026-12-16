@@ -47,10 +47,6 @@ The theorems are in `Ops/ReduceLemmas.lean`, proved in `Ops/Internal/Reduce.lean
 `sumByChunks_eq_tensorSum`, `dotByChunks_eq_tensorDot`), and the entries in every model.
 
 There are no theorems here.
-
-Compiled counterpart: `Host.Ops.sumByChunks`, `Host.Ops.dotByChunks` (`Host/Ops/Reduce.lean`), joined by
-`Host.Ops.Lemmas.sumByChunks_eq`, `dotByChunks_eq`. The reductions by lanes have none: a device backend runs
-them.
 -/
 
 @[expose] public section

@@ -7,6 +7,7 @@ module
 public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Kernel.Complex.Internal.Dense
 public import NumLean.Kernel.Complex.Internal.Ops
+public import NumLean.Kernel.Complex.Ops.Gather
 public import NumLean.Kernel.Complex.Ops.Products
 public import NumLean.Kernel.Run.ElemKernelLemmas
 public import NumLean.Kernel.Run.LayoutLemmas
@@ -35,37 +36,7 @@ section Pairs
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R]
 
-omit [ROps R] [HasDefaultFlatRepr R Rs] in
-/-- The entry of a tensor at the image of an index under a layout, with a `Fin` position. -/
-theorem atLayout_eq_fin {X : Type} {nX : Nat} [HasDefaultFlatRepr X Rs] [HasFlatRepr X Rs nX] {n : Nat}
-    {q : Rank} {shape : Shape q} (xs : Tensor X (Fin n)) (m : Layout shape h(n)) (t : FinHTuple shape) :
-    xs.atLayout m t
-      = xs[(⟨(m.eval t.val).toScalar, FinHTupleMap.Lemmas.eval_toScalar_lt m _ t.isLt⟩ : Fin n)] :=
-  (Tensor.Lemmas.getElem_fin_eq_getElem_nat xs
-    ⟨(m.eval t.val).toScalar, FinHTupleMap.Lemmas.eval_toScalar_lt m _ t.isLt⟩).symm
-
 variable [KernelOps R] {q : Rank} {shape : Shape q}
-
-/-- **The entries of a gathered layout**: the entry `e` is the entry of `P` the layout sends the index
-`fromFin e` to. In every model, for a layout of any shape. -/
-theorem getElem_gather {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n)) (xmap : Layout shape h(n))
-    (e : Fin shape.numel) :
-    (Cx.gather P xmap)[e] = P.atLayout xmap (IndexType.fromFin (I := FinHTuple shape) e) := by
-  unfold Cx.gather
-  refine (ElemKernel.Lemmas.getElem_runArr (cgatherN (Layout.dims1 xmap).length) _ _ (Fin shape.numel) e).trans ?_
-  refine (cgatherN_evalAt (Layout.dims1 xmap).length (Layout.ints1 xmap) (AnyBuf.ofTensorArr P).view e.val
-    [shape.numel]).trans ?_
-  rw [Axes.Lemmas.posZ_ints1 xmap e.val e.isLt, atLayout_eq_fin]
-  exact Ops.Internal.read_ofTensorArr P ⟨_, FinHTupleMap.Lemmas.eval_toScalar_lt xmap _
-    (IndexType.fromFin (I := FinHTuple shape) e).isLt⟩
-
-/-- The entry of a gathered layout read at the row-major position of an index: the entry of the layout there. -/
-theorem read_gather {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n)) (xmap : Layout shape h(n))
-    (t : FinHTuple shape) :
-    (AnyBuf.ofTensorArr (Cx.gather P xmap)).view.read (((IndexType.toFin t).val : Nat) : Int)
-      = P.atLayout xmap t := by
-  rw [Ops.Internal.read_ofTensorArr _ (IndexType.toFin t), getElem_gather]
-  simp only [IndexType.fromFin_toFin]
 
 /-- **The entries of the outer product**: the entry `g` is `(alpha * u[g / J]) * v[g % J]`. -/
 theorem getElem_outer {I J : Nat} (alpha : SmallTensor R h(2)) (u : Tensor (SmallTensor R h(2)) (Fin I))

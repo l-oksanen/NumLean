@@ -373,23 +373,26 @@ def operandsOK (k : Kernel) : Bool :=
 of the body. What `prepare` reads from the tuples is a word here, under the same names. The result is the address of the body,
 `0` when this launch is not run by compiled code. -/
 def operands (k : Kernel) (args : List LaunchArg) (pl : Plan) (p : Prec) (b : String) : M Unit := do
-  say <| "uint64_t (*hk_big)(const char*, uint64_t*) = (uint64_t (*)(const char*, uint64_t*))(size_t)hk_a[1]; (void)hk_big;\n" ++
-    "const char* hk_y = (const char*)hk_a[2]; size_t hk_ok = 1, hk_ov = 0;\n"
+  -- `volatile`: each word is read by itself. Two words read as one vector, just written one by one, cannot be taken from the store
+  -- buffer of the CPU: the load waits until the stores of the launch before have left it (10 ns and more)
+  say <| "const volatile uint64_t* hk_w2 = hk_a;\n" ++
+    "uint64_t (*hk_big)(const char*, uint64_t*) = (uint64_t (*)(const char*, uint64_t*))(size_t)hk_w2[1]; (void)hk_big;\n" ++
+    "const char* hk_y = (const char*)hk_w2[2]; size_t hk_ok = 1, hk_ov = 0;\n"
   -- the lists of extents have one element, whose value is a word
   let one (l e : String) : M Unit := do
     say s!"const char* {l} = (const char*)(size_t)1; (void){l};\n"
     modify fun c => { c with names := c.names.insert s!"{l}[0]" e }
   let reals := match k.sig.params with | .real :: _ => 1 | _ => 0
   (k.sig.params.zipIdx).forM fun (ty, i) => match ty with
-    | .real => say s!"uint64_t hk_v{i} = hk_a[5];\n"
+    | .real => say s!"uint64_t hk_v{i} = hk_w2[5];\n"
     | _ => do
-      say s!"const char* hk_q{i} = (const char*)hk_a[{6 + (i - reals)}];\n"
+      say s!"const char* hk_q{i} = (const char*)hk_w2[{6 + (i - reals)}];\n"
       int s!"hk_q{i}" s!"hk_v{i}" s!"hk_m{i}"
   (List.range k.sig.bufs.length).forM fun i => do
-    say s!"uint64_t hk_z{i} = hk_a[{6 + maxInts + 2 * i}]; const char* hk_x{i} = (const char*)hk_a[{7 + maxInts + 2 * i}];\n"
+    say s!"uint64_t hk_z{i} = hk_w2[{6 + maxInts + 2 * i}]; const char* hk_x{i} = (const char*)hk_w2[{7 + maxInts + 2 * i}];\n"
     one s!"hk_d{i}" s!"hk_z{i}"
   say <| s!"uint64_t hk_o0 = *(const size_t*)(hk_y + 8) / {(cReal p).2}; " ++
-    "uint64_t hk_gn = hk_a[3], hk_ng = hk_a[4]; (void)hk_gn; hk_c[0] = hk_ng;\n"
+    "uint64_t hk_gn = hk_w2[3], hk_ng = hk_w2[4]; (void)hk_gn; hk_c[0] = hk_ng;\n"
   one "hk_g" "hk_ng"
   (args.zipIdx).forM fun (a, i) => do
     let v ← if a.role matches .output _ then pure "(uint64_t)(size_t)(hk_y + 24)" else slot k a

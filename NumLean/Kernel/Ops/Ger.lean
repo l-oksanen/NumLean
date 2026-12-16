@@ -38,10 +38,6 @@ The theorems are in `Ops/GerLemmas.lean`, proved in `Ops/Internal/Ger.lean`.
 Proof obligations kept here (the independence of the launches, from the injectivity of the layout):
 `Lemmas.ger_posA`, `ger_posA_inj`, `gerCols_dest_inj`, `gerByEntry_dest_inj` (with `Layout.Lemmas.mat_inj`,
 `Run/LayoutLemmas.lean`).
-
-Compiled counterpart: `Host.Ops.gerByRows` (`Host/Ops/Ger.lean`) and `Host.Ops.gerGathered` (`Host/Ops.lean`),
-joined by `Host.Ops.Lemmas.gerByRows_eq`, `gerGathered_eq`. `gerByEntry` has none: a device backend runs it, and
-the host specification is joined to the compiled `gerByRows` by `Ops.Lemmas.gerByEntry_eq_gerByRows`.
 -/
 
 @[expose] public section

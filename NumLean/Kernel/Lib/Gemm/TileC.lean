@@ -47,7 +47,7 @@ values).
 * `Gemm.tileStart`, `Gemm.tileCSig`, `Gemm.tileCStores`: the specification side.
 
 The theorems are in `Lib/Gemm/TileCLemmas.lean`, in the namespace `Gemm.Lemmas`. The launches on NumLean's layouts
-with compiled code are in `Kernel/Host/Ops/Gemm.lean`.
+are in `Kernel/Ops/GemmTiles.lean`.
 -/
 
 @[expose] public section

@@ -7,6 +7,7 @@ module
 public import NumLean.Kernel.Complex.Internal.Ops
 public import NumLean.Kernel.Complex.Internal.Products
 public import NumLean.Kernel.Complex.Internal.ProductsSpec
+public import NumLean.Kernel.Complex.Ops.StripsLemmas
 public import NumLean.Kernel.Complex.TensorRingOps
 public import NumLean.Kernel.Ring.Internal.Lawful
 
@@ -63,6 +64,13 @@ theorem tensorRingOps_eq_generic [ComplexPairArith R K] :
     (tensorRingOps (R := R) : TensorRingOps Ks K) = instTensorRingOpsOfArrayType :=
   TensorRingOps.Internal.eq_of_lawful _ _ (lawfulTensorRingOps (R := R) (K := K) (Ks := Ks))
     TensorRingOps.Internal.lawfulOfArrayType
+
+/-- The structure by strips is `Cx.tensorRingOps`: the same tensors, for any strips. -/
+theorem tensorRingOpsStrips_eq (strips : List Strip) (vstrips : List VStrip) :
+    (tensorRingOpsStrips (R := R) strips vstrips : TensorRingOps Ks K) = tensorRingOps (R := R) := by
+  simp only [tensorRingOpsStrips, tensorRingOps, Ops.Lemmas.cgemvByStrips_eq, Ops.Lemmas.cgemmByStrips_eq,
+    Ops.Lemmas.cgemvNewByStrips_eq, Ops.Lemmas.cgemmNewByStrips_eq]
+  rfl
 
 end Cx.Internal
 

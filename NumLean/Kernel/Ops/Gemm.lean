@@ -27,9 +27,6 @@ equal to `gemmNew` and `gemm` in every model (`Ops.Lemmas.gemmNewByBlocks_eq_gem
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry in every model
 (`Lemmas.getElem_gemmNew`), and over `ℝ` the equalities with `tensorGemmNew` and `tensorGemm`. There are no
 theorems here.
-
-Compiled counterpart: `Host.gemmNewByTiles`, `Host.gemmByTiles` (`Host/Ops/Gemm.lean`: a tile of the product per
-work item), joined by `Host.Lemmas.gemmNewByTiles_eq`, `gemmByTiles_eq`.
 -/
 
 @[expose] public section

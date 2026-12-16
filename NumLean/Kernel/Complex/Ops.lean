@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import NumLean.Kernel.Complex.Internal.UpdateImpl
 public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Lib
 public import NumLean.Kernel.Complex.Repr
@@ -33,7 +34,8 @@ The theorems are in `Complex/OpsLemmas.lean`, proved in `Complex/Internal/Ops.le
 in every model, and the equalities with NumLean's `TensorRingOps` methods for every complex scalar that computes
 on pairs (`ComplexPairArith`: `Complex64`, `Complex32`, `ℂ`).
 
-No theorem is kept here: the proofs the launches take are `Cx.Lemmas.cupdN_independent`, `Cx.Lemmas.cupdN_inPlace`
+Proof obligation kept here: the `@[csimp]` equation `Ops.Lemmas.cupdFlat_eq_cupdImpl` (in compiled code the axes are normalised
+once, `Complex/Internal/UpdateImpl.lean`). The proofs the launches take are `Cx.Lemmas.cupdN_independent`, `Cx.Lemmas.cupdN_inPlace`
 (`Complex/LibLemmas.lean`) and `Layout.Lemmas.posN_ints2_y_inj` (`Lib/Update/LayoutLemmas.lean`).
 -/
 
@@ -61,6 +63,11 @@ def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (Sm
     (a, Env.ints (Layout.ints2 xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (Layout.grid2 xmap ymap) .here
     (Cx.Lemmas.cupdN_independent op _ a _ _ _ (Layout.grid2 xmap ymap) (m * 2) (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (Layout.grid2 xmap ymap) (m * 2))
+
+/-- The compiled code of `cupdFlat` is `Internal.cupdImpl`: the same launch, the axes normalised once. -/
+@[csimp] theorem Lemmas.cupdFlat_eq_cupdImpl : @cupdFlat = @Internal.cupdImpl := by
+  funext q shape R Rs _ Rt _ _ _ _ op n m k a P xmap ys ymap hymap
+  exact (Internal.cupdImpl_eq op a P xmap ys ymap hymap).symm
 
 end Flat
 

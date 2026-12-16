@@ -55,8 +55,7 @@ The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: e
 (`Ops.Lemmas.getElem_gemmNewByBlocks`); over `ℝ` the two are NumLean's `tensorGemmNew` and `tensorGemm`. No proof
 obligation is kept here.
 
-No compiled counterpart on the host: a device backend runs it. The host compiles tiles of its own
-(`Host.gemmNewByTiles`, `Host/Ops/Gemm.lean`).
+A device backend runs it. The host runs tiles of its own (`Ops.gemmNewByTiles`, `Ops/GemmTiles.lean`).
 -/
 
 @[expose] public section

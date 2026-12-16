@@ -27,8 +27,7 @@ variants of the product and how they are related are in `Lib/Gemm.lean`.
 * `gemmEntryA`: one matrix, `alpha` times the entry `(i, j)`, the indices read from the launch. The host runs it
   for the matrices smaller than a tile of `gemmTileC`.
 
-**The launches on flat matrices** (the reference that the compiled launches of `Kernel/Host/Ops/Gemm.lean` are
-proved equal to):
+**The launches on flat matrices** (the operations of `Kernel/Ops/GemmTiles.lean` are made of them):
 
 * `Gemm.entries I J K alpha A B`: one launch of `gemmEntryA`;
 * `Gemm.tiledC tm tn NB I J K alpha ao ab ar ac bo bb bg br bq A B`: one launch of `gemmTileC tm tn`

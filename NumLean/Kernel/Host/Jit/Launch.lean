@@ -576,7 +576,12 @@ nothing for it. -/
   match o with
   | none => launchOperandsSlow o k real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs
   | some hsc =>
-    let r := launchOn k (precSlot (precOf hsc.prec)) own (hsc.bits c) i0 i1 i2 i3 i4 i5 i6 i7 m y n x p z axis e
+    -- an operand that the kernel does not take is not passed: an empty tensor, a closed term of the caller, costs atomic
+    -- operations on the number of its references
+    let r := match B with
+      | 0 => launchOn k (precSlot (precOf hsc.prec)) own (hsc.bits c) i0 i1 i2 i3 i4 i5 i6 i7 m y 0 () 0 () axis e
+      | 1 => launchOn k (precSlot (precOf hsc.prec)) own (hsc.bits c) i0 i1 i2 i3 i4 i5 i6 i7 m y n x 0 () axis e
+      | _ => launchOn k (precSlot (precOf hsc.prec)) own (hsc.bits c) i0 i1 i2 i3 i4 i5 i6 i7 m y n x p z axis e
     if r.done then unsafeCast r
     else
       let y' : Tensor R (Fin m) := (unsafeCast r : Tensor R (Fin m) × Unit).1

@@ -6,6 +6,7 @@ module
 
 public import NumLean.Kernel.Complex.Lib.Dense
 public import NumLean.Kernel.Complex.Ops
+public import NumLean.Kernel.Complex.Ops.Gather
 public import NumLean.Mathlib.Algebra.Star.StarIf
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.Run.Layout
@@ -21,8 +22,8 @@ row-major result, and one update in place puts it into the destination layout.
 
 On pairs:
 
-* `Cx.gather P xmap`: the entries a layout selects from a buffer of `real[2]`, row-major (one launch of
-  `cgatherN`);
+* `Cx.gather P xmap` (`Complex/Ops/Gather.lean`): the entries a layout selects from a buffer of `real[2]`, row-major (one
+  launch of `cgatherN`; in compiled code none for an operand that is row-major already);
 * `Cx.outer alpha u v N`: the outer product of two row-major vectors (one launch of `couterK`);
 * `cgerFlatMat`: the rank-one update of the flat storage of a matrix, one launch of `cgerS` over its entries.
 
@@ -68,14 +69,6 @@ section Pairs
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
   [ArrayType Rs R] [KernelOps R]
-
-/-- The complex entries a layout selects, as a fresh row-major buffer of `real[2]`: the entry `e` is the
-entry of `P` the layout sends the index `fromFin e` to (`Cx.Lemmas.getElem_gather`). One launch of `cgatherN`. -/
-@[jit_unfold]
-def Cx.gather {q : Rank} {shape : Shape q} {n : Nat} (P : Tensor (SmallTensor R h(2)) (Fin n))
-    (xmap : Layout shape h(n)) : Tensor (SmallTensor R h(2)) (Fin shape.numel) :=
-  (cgatherN (Layout.dims1 xmap).length).runArr (K := cgatherN.built (Layout.dims1 xmap).length)
-    (Env.ints (Layout.ints1 xmap) _) (AnyBuf.ofTensorArr P, ()) (Fin shape.numel)
 
 /-- The complex outer product of two row-major vectors, row-major: the entry `i J + j` is
 `(alpha * u[i]) * v[j]`. One launch of `couterK`. -/

@@ -54,7 +54,7 @@ instances unfold to them; the generic `TensorRingOps` is a definition, not an in
 * The real action on `Complex64` tensors (`SMul Float64`, `Axpy Float64`, `Inner Float64`):
   `Internal/Complex64/RealAction.lean`, the generic loops under names of their own. The code that runs for
   `realScal` and `realAxpy` is the dispatch between NumLean's loops and the compiled kernels of the kernel language
-  (`Kernel/Host/Ops/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/CsimpSwaps.lean`).
+  (`Kernel/Host/Complex/RealAction.lean`, attached by `@[csimp]` in `Kernel/Host/CsimpSwaps.lean`).
 
 The tensor algebra of the real float scalars, `TensorRingOps (Buffer Float64) Float64` and
 `TensorRingOps (Buffer Float32) Float32`, is not declared here: it is the dispatch

@@ -36,7 +36,7 @@ Predicates decided by a walk over the strides, which builds no list:
 
 * `Layout.plain l`: **the layout is the row-major one from position `0`**: the entry of an index is at its
   row-major position (`Layout.Lemmas.pos_plain`). An operand with a plain layout is read as it is, without a
-  gather (`Ops.operandD`, `Host.Ops.rowMajorBuf`);
+  gather (`Ops.operandD`);
 * `Layout.isRowMajor l`: the layout has the row-major strides of its shape, from any offset: its entries are
   consecutive memory (the class `fast` of a dispatch, `Host/Dispatch.lean`);
 * `Layout.rowGo`: the walk; `Layout.rowStridesAcc`, `Layout.rowMajorStrides` (with `Axes.rowStrides`,

@@ -81,6 +81,14 @@ initialize registered : SimplePersistentEnvExtension String (Std.HashSet String)
     addEntryFn := fun s k => s.insert k
     addImportedFn := fun es => es.foldl (fun s e => e.foldl (·.insert ·) s) {} }
 
+/-- **The text `text` of an inline `extern` (of the C type `ty`) compiled once.** Lean writes the text of an `extern` twice: into
+the function that calls it, and before that into a version of the `extern` on boxed values, which nothing calls. The first place
+gets a trap and the second the text, by a macro named after the symbol `sym` (`%:` is `#`, which is the placeholder of an inline
+`extern`). Were the order another one, the call would end the process. -/
+def onceText (sym ty text : String) : String :=
+  "({\n%:ifndef " ++ sym ++ "_seen\n%:define " ++ sym ++ "_seen\n__builtin_trap(); (" ++ ty ++ ")0;\n%:else\n" ++ text ++
+    ";\n%:endif\n})"
+
 /-- `Attr.addExtern`, as an `unsafe` constant: C that reads and writes at the addresses it is given. -/
 def addUnsafeExtern (name : Name) (type value : Lean.Expr) (text doc : String) : MetaM Unit := do
   addDecl (.opaqueDecl { name, levelParams := [], type, value, isUnsafe := true, all := [name] })
@@ -125,10 +133,10 @@ def registerEntry (base : Name) (k : Lean.Expr) (p : PrecInfo) (t : String := ""
       addExtern (n ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) s "A pragma of the C compiler."
       addWrapper n (n ++ `raw) bodyTy "A pragma of the C compiler."
     unless t.isEmpty do pragma (base ++ `push) (pushTarget t)
-    addUnsafeExtern (bodyN ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) bodyC "The text of the body of a kernel."
+    addUnsafeExtern (bodyN ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) (onceText bodySym "uint8_t" bodyC) "The text of the body of a kernel."
     addUnsafeFunction bodyN (bodyN ++ `raw) bodyTy bodySym "The body of a kernel."
     unless t.isEmpty do pragma (base ++ `pop) popTarget
-    addUnsafeExtern (entryN ++ `raw) (words us) (lam (toExpr (0 : USize))) entryC "The text of the entry of a kernel."
+    addUnsafeExtern (entryN ++ `raw) (words us) (lam (toExpr (0 : USize))) (onceText entrySym "size_t" entryC) "The text of the entry of a kernel."
     addUnsafeFunction entryN (entryN ++ `raw) (words us) entrySym "The entry of a kernel."
     let unit := Lean.mkConst ``Unit
     addUnsafeExtern (base ++ `addr) (mkForall `u .default unit us) (mkLambda `u .default unit (toExpr (0 : USize)))

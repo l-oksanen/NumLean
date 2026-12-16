@@ -34,9 +34,7 @@ whose loop has the smaller stride in the matrix. The entry of the other vector i
 it for an update in place when the strides of the loop are `1`.
 
 `gerRowsK`, `gerColsK` are the kernels of the two (`StoreKernel.toKernel`) as constants, so that a launch hands the
-backend the same kernel object every time (`Kernel/Run/Cached.lean`); they are what `@[kernel_extern]` compiles
-(`Kernel/Host/Lib/GerRows.lean`). The host launches them (`Ops.gerByRows`, `Kernel/Ops/Ger.lean`;
-`Host.Ops.gerByRows`, `Kernel/Host/Ops/Ger.lean`); a device takes `gerS`, one work item per entry.
+backend the same kernel object every time (`Kernel/Run/Cached.lean`). The host launches them (`Ops.gerByRows`, `Kernel/Ops/Ger.lean`); a device takes `gerS`, one work item per entry.
 
 The theorems (the slots of a work item, what a slot stores, independence, `StoreKernel.InPlace`) are in
 `Lib/GerRowsLemmas.lean`, proved in `Lib/Internal/GerRows.lean`. There are no theorems here.

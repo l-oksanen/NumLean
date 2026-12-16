@@ -39,11 +39,6 @@ The theorems are in `Ops/UpdateLemmas.lean`, proved in `Ops/Internal/Update.lean
 every model, and over `ℝ` the equalities with the methods of the classes. Proof obligations kept here: the
 `@[csimp]` equations `Lemmas.update_eq_updateImpl`, `Lemmas.scal_eq_scalImpl`, `Lemmas.axpySelf_eq_axpySelfImpl` and
 `Lemmas.scatterOp_eq_scatterImpl`.
-
-Compiled counterpart: `Host.Ops.update`, `axpy`, `mul`, `scal`, `scalAll`, `scatterOp`, `scatterSet`,
-`scatterXpby`, `scatterOpt` (`Host/Ops.lean`; `Host.Ops.Lemmas.update_eq`, `axpy_eq`, …, `Host/OpsLemmas.lean`),
-`Host.Ops.axpySelf` (`Host/Ops/AxpySelf.lean`; `Host.Ops.Lemmas.axpySelf_eq`) and `Host.Ops.copySlice`
-(`Host/Ops/Copy.lean`; `Host.Ops.Lemmas.copySlice_eq`).
 -/
 
 @[expose] public section

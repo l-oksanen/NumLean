@@ -93,31 +93,31 @@ Each with a specification, an implementation and a proof.
 
 The form of a kernel is `ElemKernel` (a work item returns the entry of the output at its own position),
 `StoreKernel` (a work item stores to positions it computes, in place) or `Kernel` (**a work-group program**: work
-items in groups, steps, shared memory). "Launched by" names the operation of `Kernel/Ops/` and, after a
-semicolon, its compiled form in `Kernel/Host/`. "Runs on": `host` for a kernel written for the order of the loops
-of a CPU and compiled in `Kernel/Host/`; `device` for one that only an operation of `Kernel/Ops/` launches, for a
+items in groups, steps, shared memory). "Launched by" names the operation of `Kernel/Ops/`. "Runs on": `host` for a kernel
+written for the order of the loops of a CPU; `device` for one that only an operation of `Kernel/Ops/` launches, for a
 device backend (the reductions and products of `tensorRingOpsByLanes`, `Kernel/Ring/TensorRingOps.lean`), and
-that the host does not compile; `both` for one that a device launches and the host compiles.
+that the host does not launch; `both` for one that both launch. The kernels of the host are compiled with the library
+(`Kernel/Host/Precompiled.lean`).
 
 | file | kernels | what it computes | form | launched by | runs on |
 |---|---|---|---|---|---|
-| `Update` | `scalS` | `y := a * y` on one strided axis | `StoreKernel` | `Ops.scalAll`; `Host.Ops.scalAll` | both |
+| `Update` | `scalS` | `y := a * y` on one strided axis | `StoreKernel` | `Ops.scalAll` | both |
 | `Update` | `gerS` | `A := alpha x yᵀ + A`, a work item per entry of a matrix with an offset and two strides | `StoreKernel` | `Ops.gerByEntry` | device |
-| `Update/Layout` | `updN op r` | `y := op c y x` through two layouts of `r` axes (`axpy`, `mul`, `set`, `xpby`) | `StoreKernel` | `Ops.update` (`axpy`, `mul`, `copySlice`), `Ops.scatterOp`; `Host.Ops.update`, `Host.Ops.scatterOp` | both |
-| `Update/Layout` | `scalN r` | `y := c * y` through a layout | `StoreKernel` | `Ops.scal`; `Host.Ops.scal` | both |
-| `Update/Layout` | `axpySelfN r` | `d[dst] := a * d[src] + d[dst]`, two layouts of one buffer | `StoreKernel` | `Ops.axpySelf`; `Host.Ops.axpySelf` | both |
-| `Update/Layout` | `gerN r` | `A := alpha u vᵀ + A` through a layout, `u` and `v` row-major | `StoreKernel` | `Ops.gerGathered`; `Host.Ops.gerGathered` | both |
-| `GerRows` | `gerRows`, `gerCols` | the rank-one update of a matrix, a work item per row or per column | `StoreKernel` with a prelude | `Ops.gerByRows`; `Host.Ops.gerByRows` | host |
-| `Gather` | `gatherN r` | the entries a layout selects, row-major | `ElemKernel` | `Layout.gather`; `Host.Ops.gather` | both |
-| `ScatterRed` | `scatterRedN p` | the ordered scatter-add, a work item per destination | `StoreKernel` | `Ops.scatterAdd`; `Host.Ops.scatterRedWith` | both |
+| `Update/Layout` | `updN op r` | `y := op c y x` through two layouts of `r` axes (`axpy`, `mul`, `set`, `xpby`) | `StoreKernel` | `Ops.update` (`axpy`, `mul`, `copySlice`), `Ops.scatterOp` | both |
+| `Update/Layout` | `scalN r` | `y := c * y` through a layout | `StoreKernel` | `Ops.scal` | both |
+| `Update/Layout` | `axpySelfN r` | `d[dst] := a * d[src] + d[dst]`, two layouts of one buffer | `StoreKernel` | `Ops.axpySelf` | both |
+| `Update/Layout` | `gerN r` | `A := alpha u vᵀ + A` through a layout, `u` and `v` row-major | `StoreKernel` | `Ops.gerGathered` | both |
+| `GerRows` | `gerRows`, `gerCols` | the rank-one update of a matrix, a work item per row or per column | `StoreKernel` with a prelude | `Ops.gerByRows` | host |
+| `Gather` | `gatherN r` | the entries a layout selects, row-major | `ElemKernel` | `Layout.gather` | both |
+| `ScatterRed` | `scatterRedN p` | the ordered scatter-add, a work item per destination | `StoreKernel` | `Ops.scatterAdd` | both |
 | `Reduce`, `Reduce/Run` | `sumLanes lg`, `sumLanes8` | the sum of a flat tensor by lanes and a halving tree | `Kernel` | `sumPartials`, `sumPartialsNew`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes` | device |
 | `Reduce/Lanes` | `sumLanesN8`, `dotLanesN8`, `gemvLanesANc lg` | the sum, the dot product and `alpha * A x` by lanes through layouts | `Kernel` | `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.gemvNewByLanes` | device |
-| `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the same reductions by `16` lanes over consecutive memory | `Kernel` | `Ops.sumByChunks`, `Ops.dotByChunks`, `Ops.gemvNewByChunks`; `Host.Ops.sumByChunks`, `Host.Ops.dotByChunks`, `Host.Ops.gemvNewByChunks` | host |
-| `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr` | `alpha * A x` for a matrix stored by columns, `tr` rows per group | `Kernel` | `Gemv.colNew`; `Host.Ops.gemvNewMat` | host |
-| `Gemm/Entry` | `gemmBatch` | a batch of matrix products, an entry per work item: the reference | `ElemKernel` | `Ops.gemmNew`; `Host.gemmNewByTiles` (a batch of matrices smaller than a tile) | both |
-| `Gemm/Entry` | `gemmEntryA` | `alpha` times one product, an entry per work item | `ElemKernel` | `Gemm.entries`; `Host.Ops.entries` | host |
-| `Gemm/TileC` | `gemmTileC tm tn` | a `tm x tn` tile of one product of a batch per work item, the operands through their strides | `Kernel` | `Gemm.tiledC`; `Host.Ops.tiledC` | host |
-| `Gemm/TileCP`, `Gemm/Packed` | `gemmPackB tn`, `gemmTileCP tm tn` | `B` packed into panels, and the tiles reading them | `Kernel` | `Gemm.packB`, `Gemm.tiledCP`; `Host.Ops.tiledCP` | host |
+| `Reduce/Chunk` | `sumChunkN4`, `dotChunkN4`, `gemvChunkN4`, `gemvMatChunk4`, `gemvMatSet4` | the same reductions by `16` lanes over consecutive memory | `Kernel` | `Ops.sumByChunks`, `Ops.dotByChunks`, `Ops.gemvNewByChunks` | host |
+| `Reduce/Col`, `Reduce/ColRun` | `gemvCol tr` | `alpha * A x` for a matrix stored by columns, `tr` rows per group | `Kernel` | `Gemv.colNew` | host |
+| `Gemm/Entry` | `gemmBatch` | a batch of matrix products, an entry per work item: the reference | `ElemKernel` | `Ops.gemmNew` | both |
+| `Gemm/Entry` | `gemmEntryA` | `alpha` times one product, an entry per work item | `ElemKernel` | `Gemm.entries` | host |
+| `Gemm/TileC` | `gemmTileC tm tn` | a `tm x tn` tile of one product of a batch per work item, the operands through their strides | `Kernel` | `Gemm.tiledC` | host |
+| `Gemm/TileCP`, `Gemm/Packed` | `gemmPackB tn`, `gemmTileCP tm tn` | `B` packed into panels, and the tiles reading them | `Kernel` | `Gemm.packB`, `Gemm.tiledCP` | host |
 | `Gemm/RegB` | `gemmRegB` | the register-blocked product of a batch, tiles in shared memory | `Kernel` | `Ops.gemmNewByBlocks` | device |
 | `Gemm/Pipe` | `gemmPipe` | `gemmRegB` with the exact loads, pipelined | `Kernel` | `Ops.gemmNewByBlocks` | device |
 | `Gemm/Tiled` | `gemmTiled ts` | the simplest product as a work-group program | `Kernel` | no operation: an example and a test kernel | |
@@ -132,7 +132,7 @@ A launch on tensors that is the reference of a family, and needs a proof that on
 `Lib/` after that proof: `sumPartials` (`Reduce/Run.lean`), `Gemm.entries` and `Gemm.tiledC` (`Gemm/Entry.lean`),
 `Gemm.packB` and `Gemm.tiledCP` (`Gemm/Packed.lean`), `Gemv.colNew` (`Reduce/ColRun.lean`), `Layout.gather`
 (`Gather.lean`). The operations on NumLean's tensors and layouts (which kernel, which operands to gather, which
-scaling) are in `Kernel/Ops/`, their compiled forms in `Kernel/Host/`.
+scaling) are in `Kernel/Ops/`.
 
 ## Names
 
@@ -145,14 +145,13 @@ Suffixes of the name of a kernel:
 | a digit after `Lanes`, `Chunk` | `lg`: a group has `2 ^ lg` lanes | `sumLanesN8` (`256`), `gemvChunkN4`, `gemvMatChunk4` (`16`) |
 | a number after `gemmRegB`, `gemmPipe` | the side of the block of a work-group | `gemmRegB128`, `gemmPipe64` (`Kernel/Ops/GemmBlocks.lean`) |
 | `e`, `x` after that number | the loads element by element at the edges; the exact loads | `gemmRegB128e`, `gemmRegB32x` |
-| `8x48` | the size `tm x tn` of a tile of the host | `gemmTileC8x48` (`Kernel/Host/Lib/GemmTile.lean`) |
+| `8x48` | the size `tm x tn` of a tile of the host | `gemmTileC8x48` |
 | `A` | `alpha` is a parameter of the kernel, which stores `alpha` times its sum | `gemmEntryA`, `gemvLanesAN` |
 | `B` in `gemmRegB` | the product of a batch of matrices in one launch | `gemmRegB` |
 | `C` in `gemmTileC` | the tile for a CPU: one work item per group, no shared memory | `gemmTileC` |
 | `CP` | `gemmTileC` reading `B` from packed panels | `gemmTileCP`, `Gemm.tiledCP` |
 | `c` | `gemvLanesAN lg` taken from the table of its number of lanes | `gemvLanesANc` |
 | `K` | the `Kernel` of a store kernel, as a constant | `gerRowsK`, `gerColsK` |
-| `Narrow` | a second constant for the same kernel, compiled without the build for wide vectors | `gemvMatChunk4Narrow` (`Kernel/Host/Lib/GemvMat.lean`) |
 
 Letters and digits in the names of the pieces of a lane program (`Reduce.lean`, `Reduce/Lanes.lean`,
 `Reduce/Chunk.lean`):

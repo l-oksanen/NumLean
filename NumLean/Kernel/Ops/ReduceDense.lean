@@ -33,9 +33,6 @@ These two are the methods `tensorSum` and `tensorDot` of the host specification 
 The theorems are in `Ops/ReduceDenseLemmas.lean` (a sum over the indices of the matrix is the sum over the range;
 over `ℝ` the two are NumLean's `tensorSum`, `tensorDot`) and `Ring/ReduceDenseLemmas.lean` (the rounding bounds).
 Proof obligation kept here: `Layout.Lemmas.colDense_bound`, for the type of `Layout.denseRange`.
-
-Compiled counterpart: `Host.Ops.sumByChunksDense`, `Host.Ops.dotByChunksDense` (`Host/Ops/Reduce.lean`), joined by
-`Host.Ops.Lemmas.sumByChunksDense_eq`, `dotByChunksDense_eq`.
 -/
 
 @[expose] public section

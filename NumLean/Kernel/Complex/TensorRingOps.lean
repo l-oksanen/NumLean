@@ -10,19 +10,19 @@ public import NumLean.Kernel.Complex.Ops.Lanes
 public import NumLean.Kernel.Complex.Ops.GemmTiled
 public import NumLean.Kernel.Complex.Ops.GemmFused
 public import NumLean.Kernel.Complex.Ops.Products
+public import NumLean.Kernel.Complex.Ops.Strips
 public import NumLean.Kernel.Ring.TensorRingOps
 
 /-!
 # The complex kernels as `TensorRingOps`
 
-Two structures of NumLean's interface `TensorRingOps Ks K` for a complex scalar `K` over its real scalar `R`, whose
+Three structures of NumLean's interface `TensorRingOps Ks K` for a complex scalar `K` over its real scalar `R`, whose
 storage can be read as pairs (`PairStorage R K Rs Ks`) and whose reals run kernels (`KernelOps R`); every method
 is a launch of kernels on buffers of `real[2]` over the storage of the tensor.
 
 * `Cx.tensorRingOps`: **the exact-order structure**. Each method does the operations of NumLean's `Vector`
   specification in its order, so it satisfies every law of `LawfulTensorRingOps`
-  (`Cx.Lemmas.lawfulTensorRingOps`), in the float models too, and is NumLean's generic instance. The host compiles
-  it (`Host/Complex/Ring.lean`).
+  (`Cx.Lemmas.lawfulTensorRingOps`), in the float models too, and is NumLean's generic instance.
 
 | method | operation (`Ops.`) | what it launches |
 |---|---|---|
@@ -35,6 +35,10 @@ is a launch of kernels on buffers of `real[2]` over the storage of the tensor.
 | `tensorGemv` | `cgemv` | the same, then `cupdN` |
 | `tensorGemmNew` | `cgemmNew` | `cgatherN` twice, then `cgemmK` |
 | `tensorGemm` | `cgemm` | the same, then `cupdN` |
+
+* `Cx.tensorRingOpsStrips strips vstrips`: the same structure for a CPU, **equal to it** (`Cx.Lemmas.tensorRingOpsStrips_eq`):
+  the matrix products by strips (`cgemmNewByStrips`, `cgemmByStrips`, `cgemvNewByStrips`, `cgemvByStrips`,
+  `Complex/Ops/Strips.lean`), the other methods those of `Cx.tensorRingOps`. The host runs it (`Host/Complex/Ring.lean`).
 
 * `Cx.tensorRingOpsLanes tune fused`: the structure for a device backend, with the reductions and the products in
   parallel; `tune` is the tuning table of the device (`DeviceTune`, fixed for a run). The methods that are not in
@@ -63,7 +67,7 @@ rounding law `LawfulRoundingComplexTensorRingOps`, every field as the class stat
 that computes on pairs over a real scalar where adding a zero is exact (`Complex64`, `Complex32`, the exact model),
 with and without `fused`, and over `ℂ` (without `fused`) it is equal to every lawful `TensorRingOps`.
 
-Both are definitions, not instances: which structure a scalar uses is the choice of the backend (`Complex64` and
+They are definitions, not instances: which structure a scalar uses is the choice of the backend (`Complex64` and
 `Complex32` run the compiled host dispatch `Host.Cx.tensorRingOpsAuto64`, `tensorRingOpsAuto32`,
 `Host/Complex/Auto.lean`). To use one locally: `attribute [local instance] Cx.tensorRingOps`.
 
@@ -99,6 +103,20 @@ of the module docstring). -/
     Ops.cgemm conjA conjB alpha beta A amap B bmap C cmap hcmap
   tensorGemvNew conjA alpha A amap x xmap := Ops.cgemvNew conjA alpha A amap x xmap
   tensorGemmNew conjA conjB alpha A amap B bmap := Ops.cgemmNew conjA conjB alpha A amap B bmap
+
+-- an instance of a class: the attribute does not see its launches behind the methods
+set_option linter.numlean.jitSites false in
+/-- `Cx.tensorRingOps` with the matrix products by the strips `strips` and the matrix-vector products by the strips of rows
+`vstrips`, for a CPU: the same tensors (`Cx.Lemmas.tensorRingOpsStrips_eq`). -/
+@[instance_reducible] def tensorRingOpsStrips (strips : List Strip) (vstrips : List VStrip) : TensorRingOps Ks K :=
+  { tensorRingOps (R := R) with
+    tensorGemv := fun conjA alpha beta A amap x xmap y ymap hymap =>
+      Ops.cgemvByStrips vstrips conjA alpha beta A amap x xmap y ymap hymap
+    tensorGemm := fun conjA conjB alpha beta A amap B bmap C cmap hcmap =>
+      Ops.cgemmByStrips strips conjA conjB alpha beta A amap B bmap C cmap hcmap
+    tensorGemvNew := fun conjA alpha A amap x xmap => Ops.cgemvNewByStrips vstrips conjA alpha A amap x xmap
+    tensorGemmNew := fun conjA conjB alpha A amap B bmap =>
+      Ops.cgemmNewByStrips strips conjA conjB alpha A amap B bmap }
 
 -- an instance of a class: the attribute does not see its launches behind the methods
 set_option linter.numlean.jitSites false in
