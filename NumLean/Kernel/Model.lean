@@ -4,57 +4,41 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Algebra.Module
-public import NumLean.Algebra.Normed
-public import NumLean.Tensor.Algebra.NormedLemmas
-public import NumLean.Tensor.Internal.Notation.Elab
-public import NumLean.Scalar.Bridge.RCLike
-public import NumLean.Interface.ArrayType
-public import NumLean.Interface.ArrayTypeLemmas
-public import NumLean.Interface.Host.Array
-public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
 public import NumLean.Interface.TensorType
-public import NumLean.SmallTensor.Scalars
-public import NumLean.Scalar.ROps
-public import NumLean.Scalar.Float64.Storage
-public import NumLean.Scalar.Float64
-public import NumLean.Scalar.Float32.Storage
-public import NumLean.Scalar.Float32
-public import NumLean.Scalar.Real
-public import NumLean.Scalar.Real.Storage
-public import NumLean.Interface.Host.TensorType
-public import NumLean.Interface.Host.TensorAlgebra
-public import NumLean.Interface.Host.Float
-public import NumLean.Scalar.Complex64.Storage
-public import NumLean.Scalar.Complex64
-public import NumLean.Scalar.Complex32.Storage
-public import NumLean.Scalar.Complex32
+public import NumLean.Kernel.Run.Launch
 public import NumLean.Scalar.Platform
+public import NumLean.Scalar.RCOpsLemmas
+public import NumLean.Scalar.ROpsLemmas
 public import NumLean.Storage.HostScalar
 
 /-!
 # Scalar model bundles
 
 Tier 1. `RealModelOps R Rs` bundles a real scalar `R` with its tensor storage `Rs`: the scalar
-operations `ROps`, the unsized `ArrayType` storage, the tensor ring operations and `Axpy`.
+operations `ROps`, the unsized `ArrayType` storage, the tensor ring operations, `Axpy`, and the backend
+`KernelOps R` that runs the kernels of code generic in the scalar.
 `ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the storage
 `Ks` of `K` and the tensor operations. `LawfulRealModelOps` and `LawfulComplexModelOps` carry the
 laws that floats break.
 
-**Code generic in the scalar launches kernels.** The model has the small tensors of the scalar (`SmallRep`) and the
-certificate of a host scalar (`HasHostScalar R Rs`, a parent, `Storage/HostScalar.lean`), from which the host's `KernelOps`
-(`Kernel/Host/Jit/KernelOps.lean`) runs every launch (`Tensor.map`, `Tensor.ofFnK`, `ElemKernel.run`) by compiled code at
-`Float32` and `Float64`. So `{R Rs : Type} [RealModelOps R Rs]` maps, zips and reduces the tensors of `R` with no binder of its own.
-Code generic in the complex scalar too, with `[ComplexModelOps R K Ks]`, needs `[PairStorage R K Rs Ks]` and `[ComplexPairMapArith R K]`
-besides to map the tensors of `K` (`Kernel/Complex/Repr.lean`, `Kernel/Complex/Pair.lean`: a tensor of `K` is the storage of its parts,
-and the arithmetic of `K` is that of the parts). A call at `Complex64` or `Complex32` needs neither. The kernels of a declaration are compiled with the package at the scalars of
+**Code generic in the scalar launches kernels on the backend of its model.** The model has the small tensors of the scalar
+(`SmallRep`) and the backend (`toKernelOps`), so `{R Rs : Type} [RealModelOps R Rs]` maps, zips and reduces the tensors of `R` with
+no binder of its own: every launch (`Tensor.map`, `Tensor.ofFnK`, `ElemKernel.run`) is the backend's, the host's at `Float32` and
+`Float64` (`Kernel/Host/Jit/KernelOps.lean`, compiled code), a device's at its scalars. `toKernelOps` has no default: the instance
+that a search finds for a scalar without a backend of its own is the host's, which runs a device scalar entry by entry, silently. A binder
+`[KernelOps R]` beside the model is a second backend that has nothing to do with the model's: leave it out.
+
+Code generic in the complex scalar too, with `[ComplexModelOps R K Ks]`, launches on the backend of the real model: a tensor of `K` is
+the storage of its parts (`Kernel/Complex/Repr.lean`), and there is no `KernelOps K`. To map the tensors of `K` it needs
+`[PairStorage R K Rs Ks]` and `[ComplexPairMapArith R K]` besides (`Kernel/Complex/Pair.lean`: the arithmetic of `K` is that of the
+parts). A call at `Complex64` or `Complex32` needs neither. The kernels of a declaration are compiled with the package at the scalars of
 `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Precompile.lean`), else at their first launch.
-The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
-`Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is
-above the kernel language in the import order, because their tensor algebra is the dispatch between the generic
-loops and the compiled kernels (`Kernel/Host/Auto.lean`, `Kernel/Host/Complex/Auto.lean`). The default storages
-they use are in `Scalar/X/Storage.lean`.
+
+This file is above `Run/Launch.lean`, which has the class `KernelOps`. The instances are in `Kernel/Host/Model.lean`: `Float64`, `Float32`, `ℝ`
+(real) and `Complex64`, `Complex32`, `ℂ` (complex). The default storages they use are in `Scalar/X/Storage.lean`.
+
+`Tensor.ofReal`, `re`, `im` are the real embedding and the parts of a tensor of `K`; their laws are in `Kernel/ModelLemmas.lean`.
 
 The model bundles fill their fields from existing instances and never write an operation again:
 `RealModelOps.toAxpy := inferInstance` (so `Axpy R R` holds for every `[RealModelOps R Rs]`), and the `smul`
@@ -104,10 +88,18 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   SmallRep : {r : Tensor.Rank} → Tensor.Shape r → Type
   /-- The small tensors of `R`: the scalar's own instance (`instSmallTensorOpsFloat64`, `instSmallTensorOpsReal`). -/
   toSmallTensorOps : SmallTensorOps R SmallRep
+  /-- **The backend of `R`**: it runs every launch of code generic in the model. The scalar's own instance of `KernelOps`: the host's
+  (`KernelLang.Host.Jit.instKernelOpsHost`) at `Float32`, `Float64` and `ℝ`, the device's at a device scalar. No default, so that a
+  backend that leaves it out is an error. -/
+  toKernelOps : KernelLang.KernelOps R
 
 -- the small tensors of a model, at low priority: at a concrete scalar its own instance is found first, and it is
 -- the same one (`Tests/Algebra/VectorSpaceDiamonds.lean`)
 attribute [instance_reducible, instance low] RealModelOps.toSmallTensorOps
+
+-- the backend of a model: above the host's instance (`instKernelOpsHost`, priority 100), which applies to every scalar, below an
+-- instance of a backend for its own scalar (default priority), which is the same one (`Tests/Scalar/ModelKernelOps.lean`)
+attribute [instance_reducible, instance 500] RealModelOps.toKernelOps
 
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
@@ -172,25 +164,35 @@ class LawfulComplexModelOps {R : outParam Type} {Rs : outParam Type} [RealModelO
 
 end NumLean
 
-/-! ## The instances -/
+namespace NumLean.Tensor
 
-/-! ### Real -/
+/-! ## Real embedding, real and imaginary parts
 
-namespace NumLean
+`Tensor.ofReal : Tensor R I → Tensor K I`, `Tensor.re` and `Tensor.im : Tensor K I → Tensor R I`
+for a complex model `ComplexModelOps R K Ks`: the storage conversions `ofRealData`, `reData`,
+`imData` of the model on the data of the tensor (one pass over the storage, no boxing, no fill). Their
+laws at `getElem` level are in `Kernel/ModelLemmas.lean` (`getElem_ofReal`, `getElem_re`, `getElem_im`).  -/
 
-/-- `ℝ` as a NumLean real model, with `Array ℝ` as the storage. All fields inferred (the generic
-`TensorType` and `TensorRingOps` instances of `ArrayType`), `axpy` from `instAxpyReal`. -/
-noncomputable instance instRealModelOpsReal : RealModelOps ℝ (Array ℝ) where
-  toAxpy := inferInstance
-  SmallRep := fun s => FinHTuple s → ℝ
-  toSmallTensorOps := SmallTensor.instSmallTensorOpsReal
+section RealImag
 
-noncomputable instance instLawfulRealModelOpsReal : LawfulRealModelOps ℝ := {}
+variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
+  {I : Type v} {nI : Nat} [IndexType I nI]
 
-/-- `ℂ` over `ℝ`, with `Array ℂ` as the storage. All fields inferred, `axpy` from `Axpy ℂ ℂ`. -/
-noncomputable instance instComplexModelOpsComplex : ComplexModelOps ℝ ℂ (Array ℂ) where
-  toAxpy := inferInstance
+/-- The real embedding: element `i` is `make x[i] 0` (imaginary part zero). -/
+@[inline] def ofReal (x : Tensor R I) : Tensor K I :=
+  { data := ComplexModelOps.ofRealData K x.data
+    size_data := (ComplexModelOps.size_ofRealData (K := K) x.data).trans x.size_data }
 
-noncomputable instance instLawfulComplexModelOpsComplex : LawfulComplexModelOps ℂ := {}
+/-- The real parts: element `i` is `re z[i]`. -/
+@[inline] def re (z : Tensor K I) : Tensor R I :=
+  { data := ComplexModelOps.reData K z.data
+    size_data := (ComplexModelOps.size_reData z.data).trans z.size_data }
 
-end NumLean
+/-- The imaginary parts: element `i` is `im z[i]`. -/
+@[inline] def im (z : Tensor K I) : Tensor R I :=
+  { data := ComplexModelOps.imData K z.data
+    size_data := (ComplexModelOps.size_imData z.data).trans z.size_data }
+
+end RealImag
+
+end NumLean.Tensor

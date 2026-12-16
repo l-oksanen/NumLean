@@ -35,7 +35,7 @@ it is what a value of `HostScalar R Rs` says:
   computation.
 
 The certificate travels in a dictionary that generic code already has: the class `HasHostScalar R Rs`, a parent of
-`RealModelOps R Rs` (`Scalar/Model.lean`), whose one field is an optional host scalar. Its absence (`none`: `ℝ`,
+`RealModelOps R Rs` (`Kernel/Model.lean`), whose one field is an optional host scalar. Its absence (`none`: `ℝ`,
 a device scalar, a scalar of a user) means "the interpreter, or the class method as it is". **No logical definition reads it**: only
 the implementations (`implemented_by`) of the host's launches do (`Kernel/Host/Jit/`), and the statements about
 generic code are the same at every scalar.

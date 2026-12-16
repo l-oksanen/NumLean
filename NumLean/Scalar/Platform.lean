@@ -18,7 +18,7 @@ the reals must hold on every platform. This file offers:
 
 * `Platform`: the inductive `cpu | gpu`. There is no case for the reals.
 * `HasPlatform R`: the class whose one field `platform R : Platform` is the platform the scalar `R`
-  runs on. It is a parent of `RealModelOps R Rs` (`Scalar/Model.lean`), so code generic in the model,
+  runs on. It is a parent of `RealModelOps R Rs` (`Kernel/Model.lean`), so code generic in the model,
   `{R Rs : Type} [RealModelOps R Rs]`, can select with no binder of its own. Complex code selects by
   its real scalar `R`: `ComplexModelOps R K Ks` takes the real model as an instance argument, so
   there is no second platform and no diamond.

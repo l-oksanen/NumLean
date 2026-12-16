@@ -13,6 +13,8 @@ public import NumLean.Kernel.Machine
 public import NumLean.Kernel.Map
 public import NumLean.Kernel.Map.Compile
 public import NumLean.Kernel.MapLemmas
+public import NumLean.Kernel.Model
+public import NumLean.Kernel.ModelLemmas
 public import NumLean.Kernel.Notation
 public import NumLean.Kernel.OfFn
 public import NumLean.Kernel.OfFn.Compile
