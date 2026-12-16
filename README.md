@@ -15,9 +15,17 @@ properties at `R := ℝ`, run them at `R := Float`, and relate the two by roundi
   commuting with them; rounding error bounds relating operations on `Float^[n₁, ..., nᵣ]` and `ℝ^[n₁, ..., nᵣ]`.
 - Sparse matrices (experimental).
 
+## References
+
+- [User manual](https://scilean.github.io/manual/Part-I___-Arrays-_LPAR_NumLean_RPAR_/#part-arrays)
+- [Reference documentation](https://scilean.github.io/reference/NumLean.html)
+- [Announcement blog post](https://scilean.github.io/blog/001)
+- [Performance comparisons](https://scilean.github.io/benchmarks/blas/)
+- Related projects: [NumLeanAD](https://github.com/scilean/NumLeanAD), [NumLeanOpenCL](https://github.com/scilean/NumLeanOpenCL), [SciLean](https://github.com/scilean/SciLean)
+
 ## Usage
 
-The easiest way to start is to fork the example project. To build the library on its own:
+The easiest way to start is to fork the [example project](https://github.com/scilean/SciLeanExample). To build the library on its own:
 
 ```sh
 git clone https://github.com/scilean/NumLean
@@ -48,19 +56,7 @@ sound but extremely slow implementation.
 
 The repository NumLeanNativeFalse collects adversarial attacks on the soundness of NumLean's compiled code.
 
-## References
-
-- Part 1 of the user manual
-- Reference documentation
-- Announcement blog post
-- Performance comparisons
-- Related projects: NumLeanAD, NumLeanOpenCL, SciLean
-
 ## More information
 
 This README is short on purpose: nobody reads them anyway. The rest is in `docs/`, starting with `docs/README.md`;
 your AI already knows, because `AGENTS.md` points there.
-
-## License
-
-Copyright 2026 NumLean contributors. Licensed under the Apache License, Version 2.0; see `LICENSE`.
