@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Extern.Text
+public import NumLean.Kernel.Host.Jit.Body
 public import NumLean.Kernel.Host.Jit.Entry
 
 /-!
@@ -15,7 +15,7 @@ public import NumLean.Kernel.Host.Jit.Entry
 without `#include` (the C compiler of the Lean toolchain finds no header of the C library), that defines
 
 * `uint8_t numlean_jit_body(size_t ctx, size_t lo, size_t hi)`: the groups `lo, …, hi - 1` of a launch, the text
-  `Host.bodyText k p .i64` of a parallel kernel (`Host/Extern/Text.lean`) with its three placeholders bound to the
+  `Host.bodyText k p .i64` (`Host/Jit/Body.lean`) with its three placeholders bound to the
   three arguments: the arguments of the launch are read from the context array `ctx`, one `uint64_t` per argument
   of `Kernel.launchSig k`;
 * `size_t numlean_jit_entry(size_t args, size_t phase, size_t)`: **the entry** (`Host.Jit.entryPiece`,
@@ -31,7 +31,7 @@ process (`g_fns`, `c/numlean_jit.c`), and `__builtin_exp` … are macros that ca
 has no undefined symbol (a DLL of Windows may have none) and calls the very functions of the C library that the
 precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` are instructions with `-mfma`.)
 The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
-integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
+integers only.
 
 **The key** (`hashText` of the text: the hash of strings of the runtime and the length, 32 hexadecimal digits) indexes the
 text: the table of the process maps keys to entries, the cache on disk is keyed by the hash of the key, the target, the flags and
@@ -128,7 +128,7 @@ def textOf (body entry t : String) : String := textOfBound (bindHoles body) (bin
 
 /-- **The stand-alone C text of the kernel `k` at the precision `p`**, compiled for the target `t` of the C compiler
 (empty: the default target of the package's build; otherwise a list of features, `avx512f` or `avx2,fma`, the
-attribute `target` of GNU C by `#pragma clang attribute push`, as `@[kernel_extern (wide := t)]` compiles its second
+attribute `target` of GNU C by `#pragma clang attribute push`, as `Host/Jit/Register.lean` compiles one
 build, `Host.pushTarget`). The body is the text of a group, so a target changes the instructions, not the
 arithmetic or its order: every target has the bits of the default one (nothing is contracted,
 `Dialect.hostGuards`). The entry is compiled for the default target. See the module documentation. -/

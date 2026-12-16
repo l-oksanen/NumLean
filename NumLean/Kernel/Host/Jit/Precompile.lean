@@ -69,7 +69,7 @@ syntax jitTarget := atomic("(" &"target" ppSpace) str,+ ")"
 syntax (name := jitPrecompileAttr) "jit_precompile" (ppSpace ident),* (ppSpace (jitRows <|> jitTarget <|> jitValues))* : attr
 
 /-- The scalar of a name, at which the kernels are compiled. -/
-def scalarOf (s : Syntax) : MetaM (Attr.PrecInfo) := do
+def scalarOf (s : Syntax) : MetaM (PrecInfo) := do
   match s.getId with
   | `Float32 => pure ⟨``Prec.f32, ``Float32, "32"⟩
   | `Float64 | `Float => pure ⟨``Prec.f64, ``Float64, "64"⟩
@@ -77,7 +77,7 @@ def scalarOf (s : Syntax) : MetaM (Attr.PrecInfo) := do
       before `jit_precompile`)"
 
 /-- The host scalar that the term `R` is, if it is one. -/
-def hostScalar? (R : Lean.Expr) : MetaM (Option Attr.PrecInfo) := do
+def hostScalar? (R : Lean.Expr) : MetaM (Option PrecInfo) := do
   let R ← whnfR R
   if R.isConstOf ``Float32 then return some ⟨``Prec.f32, ``Float32, "32"⟩
   if R.isConstOf ``Float then return some ⟨``Prec.f64, ``Float64, "64"⟩

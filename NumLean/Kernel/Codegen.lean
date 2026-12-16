@@ -38,8 +38,8 @@ calls them.
 
 | entry | text | lowering | who calls it |
 |---|---|---|---|
-| `Kernel.toHostC` | the body of the host function, a block `{ … }` | `Kernel.lowerHost` | `Host.externText` (`Host/Extern/Text.lean`), the text of `@[kernel_extern]` |
-| `Kernel.toHostCRange` | the same for the groups of a range | `Kernel.lowerHostRange` | `Host.bodyText` (`Host/Extern/Text.lean`), the body of a parallel launch |
+| `Kernel.toHostC` | the body of the host function, a block `{ … }` | `Kernel.lowerHost` | the tests |
+| `Kernel.toHostCRange` | the same for the groups of a range | `Kernel.lowerHostRange` | `Host.bodyText` (`Host/Jit/Body.lean`), the body of every launch on the host |
 | `Kernel.toHostCFn` | the host function with its head, `static void kmain(…)` | `Kernel.lowerHost` | the tests |
 | `Kernel.toOpenCL` | the whole OpenCL C source | `Kernel.lowerDevice` | a device backend, outside this repository, and the tests |
 

@@ -4,9 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import NumLean.Kernel.Host.Jit.Body
 public import NumLean.Kernel.Host.Jit.Collect
 public import NumLean.Kernel.Host.Jit.Entry
-public import NumLean.Kernel.Host.Jit.EntryLemmas
 public import NumLean.Kernel.Host.Jit.KernelOps
 public import NumLean.Kernel.Host.Jit.Launch
 public import NumLean.Kernel.Host.Jit.Precompile
@@ -15,13 +15,14 @@ public import NumLean.Kernel.Host.Jit.System
 public import NumLean.Kernel.Host.Jit.Text
 
 /-!
-# Jit: kernels compiled on the host at run time
+# Jit: kernels compiled on the host
 
-A kernel whose launch has no precompiled code at a host scalar (`Float32`, `Float64`) is compiled at its first
-launch: its C text (the code of a group that `@[kernel_extern (parallel := true)]` compiles), a C compiler, a shared
-library kept in a cache on disk, `dlopen`. What a launch must know about its scalar comes with the certificate
+A kernel launched at a host scalar (`Float32`, `Float64`) runs its C text: the code that a module of the program compiled from the
+same text (`Jit/Precompile`), or else a shared library that a C compiler makes at the first launch, kept in a cache on disk and opened
+by `dlopen`. What a launch must know about its scalar comes with the certificate
 `HostScalar R Rs` (`Storage/HostScalar.lean`). The design, the costs and what is trusted: `docs/design/host-jit.md`.
 
+* `Jit/Body`: the C of a range of the groups of a launch (`Host.bodyText`).
 * `Jit/Entry`: the C that reads the arguments of a launch from Lean's objects and tests the launch, printed with the
   text of the kernel (`Host.Jit.entryPiece`).
 * `Jit/Text`: the stand-alone C text of a kernel (`Host.bodyText` and a prelude: no header, no undefined symbol),

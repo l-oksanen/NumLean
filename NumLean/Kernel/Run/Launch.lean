@@ -284,9 +284,7 @@ in every instance (`Run/LaunchLemmas.lean`, `Run/InPlaceLemmas.lean`).
 
 Who implements the class: the interpreter (`instKernelOpsDefault`, low priority); the host (`instKernelOpsHost`,
 `Kernel/Host/Jit/KernelOps.lean`), logically the interpreter, whose compiled code runs compiled kernels at `Float32` and
-`Float64`; and a device backend outside this repository. (The kernels of `@[kernel_extern]` at a concrete scalar also have
-launches of their own, the functions of `Kernel/Host/Compiled/`, each proved equal to the launch defined here whatever
-the instance: `Host.Code.Lemmas.run_eq_run`.)
+`Float64`; and a device backend outside this repository.
 
 * `launch`: one launch that returns every output, each stored as declared (`OutDecl`): in a tensor of its own,
   given with its initial contents, or in the storage of an input buffer (of reals or of small arrays), which a
@@ -430,9 +428,8 @@ is not computed.
 What it is for: a kernel that is the value of a function (`StoreKernel.toKernel`, `ElemKernel.toKernel`, a
 member of a family) is a new object at every call. The launches through `KernelOps` rely on `Kernel.built` to
 hand the instance the same object every time: the interpreter then does not build the kernel at every launch,
-and a device backend can keep what it knows about a kernel (its bound, its text, its compiled code) by the
-kernel object. The compiled launches of the host do not need it: `Host.Code k R` has the kernel in its type
-only, and a launch of it does not build the kernel (`Kernel/Host/Compiled/Code.lean`). -/
+and the host and a device backend can keep what they know about a kernel (its bound, its text, its compiled code) by the
+kernel object (`Host.Jit.Prepared.ofKernelKept`). -/
 @[reducible] def Kernel.built (spec K : Kernel) (_h : K = spec) : Kernel := spec
 
 /-- The compiled `Kernel.built`: the object given. -/

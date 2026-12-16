@@ -4,8 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Extern.Attr
-public meta import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Jit.Launch
+public import NumLean.Kernel.Run.ElemKernel
+public import NumLean.Kernel.Run.StoreKernel
+public meta import NumLean.Kernel.Host.Jit.Launch
+public meta import NumLean.Kernel.Run.ElemKernel
+public meta import NumLean.Kernel.Run.StoreKernel
 
 /-!
 # Kernels compiled with a module, and registered when it is initialised
@@ -73,7 +77,35 @@ public meta section
 namespace NumLean.KernelLang.Host.Jit
 
 open Lean Meta Elab Command
-open NumLean.KernelLang.Host.Attr
+
+/-- The value of a closed term of type `α`, by the interpreter. Code of the elaborator: it runs when a module is
+compiled, never in a program. It implements `evalAs`, an action without a logical definition (`opaque`);
+`evalExpr` checks that the term has the type `toTypeExpr α` before it is run, which is what makes reading the
+result as an `α` sound, under the assumption that the `ToExpr α` instance's `toTypeExpr` is the type `α` itself
+(as for the instances of `String` and `List` that it is used with). -/
+unsafe def evalAsImpl (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α := evalExpr α (toTypeExpr α) e
+
+/-- The value of a closed term of type `α`. -/
+@[implemented_by evalAsImpl]
+opaque evalAs (α : Type) [ToExpr α] (e : Lean.Expr) : MetaM α
+
+/-- A precision: its constructor of `Prec`, its scalar type, and its tag in the names. -/
+structure PrecInfo where
+  /-- The constructor of `Prec`. -/
+  prec : Name
+  /-- The scalar type. -/
+  real : Name
+  /-- `32` or `64`, in the names of the declarations. -/
+  tag : String
+
+/-- The text of an expression that makes the C compiler compile the functions defined after it for the target `t` (`avx512f`,
+`avx2,fma`, …: the string of the attribute `target` of GNU C), by a `#pragma` spelled `_Pragma(…)`: an inline `extern` cannot
+contain `#`. -/
+def pushTarget (t : String) : String :=
+  "({ _Pragma(\"clang attribute push(__attribute__((target(\\\"" ++ t ++ "\\\"))), apply_to=function)\") (uint8_t)1; })"
+
+/-- The text of an expression that ends the effect of `pushTarget`. -/
+def popTarget : String := "({ _Pragma(\"clang attribute pop\") (uint8_t)1; })"
 
 /-- The keys of the texts that the modules registered (`tableKey`). -/
 initialize registered : SimplePersistentEnvExtension String (Std.HashSet String) ←
@@ -89,20 +121,21 @@ def onceText (sym ty text : String) : String :=
   "({\n%:ifndef " ++ sym ++ "_seen\n%:define " ++ sym ++ "_seen\n__builtin_trap(); (" ++ ty ++ ")0;\n%:else\n" ++ text ++
     ";\n%:endif\n})"
 
-/-- `Attr.addExtern`, as an `unsafe` constant: C that reads and writes at the addresses it is given. -/
+/-- Add the `unsafe` constant `name` whose compiled code is the inline C `text`; `value` is its logical value. -/
 def addUnsafeExtern (name : Name) (type value : Lean.Expr) (text doc : String) : MetaM Unit := do
   addDecl (.opaqueDecl { name, levelParams := [], type, value, isUnsafe := true, all := [name] })
   addDocStringCore name doc
   setEnv (← ofExcept (externAttr.setParam (← getEnv) name { entries := [.inline `c text] }))
   compileDecls #[name]
 
-/-- `Attr.addBodyWrapper`, as an `unsafe` definition: `raw` as the C function `sym` of the module. -/
-def addUnsafeFunction (name raw : Name) (type : Lean.Expr) (sym doc : String) : MetaM Unit := do
+/-- Add the `unsafe` function `name` of the type `type` that calls `raw` on its arguments, not inlined: the one compiled function
+that contains the text of the inline `extern` `raw`. With `sym` it is the C function of that name (`@[export]`). -/
+def addUnsafeFunction (name raw : Name) (type : Lean.Expr) (sym : Option String) (doc : String) : MetaM Unit := do
   let value ← forallTelescope type fun xs _ => mkLambdaFVars xs (mkAppN (Lean.mkConst raw) xs)
   addDecl (.defnDecl (mkDefinitionValEx name [] type value .opaque .unsafe [name]))
   addDocStringCore name doc
   setEnv (← ofExcept (Compiler.setInlineAttribute (← getEnv) name .noinline))
-  setEnv (← ofExcept (exportAttr.setParam (← getEnv) name (Name.mkSimple sym)))
+  if let some sym := sym then setEnv (← ofExcept (exportAttr.setParam (← getEnv) name (Name.mkSimple sym)))
   compileDecls #[name]
 
 /-- **Compile the closed kernel `k` at `p` for the target `t` with the module**, under the name `base`, and register it
@@ -130,8 +163,8 @@ def registerEntry (base : Name) (k : Lean.Expr) (p : PrecInfo) (t : String := ""
   let bodyTy := words (Lean.mkConst ``UInt8)
   withExporting do
     let pragma (n : Name) (s : String) : MetaM Unit := do
-      addExtern (n ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) s "A pragma of the C compiler."
-      addWrapper n (n ++ `raw) bodyTy "A pragma of the C compiler."
+      addUnsafeExtern (n ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) s "A pragma of the C compiler."
+      addUnsafeFunction n (n ++ `raw) bodyTy none "A pragma of the C compiler."
     unless t.isEmpty do pragma (base ++ `push) (pushTarget t)
     addUnsafeExtern (bodyN ++ `raw) bodyTy (lam (toExpr (0 : UInt8))) (onceText bodySym "uint8_t" bodyC) "The text of the body of a kernel."
     addUnsafeFunction bodyN (bodyN ++ `raw) bodyTy bodySym "The body of a kernel."

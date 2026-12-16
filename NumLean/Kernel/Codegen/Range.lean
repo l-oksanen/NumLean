@@ -60,7 +60,7 @@ def Codegen.rangeNest (r : Nat) (lo hi : C.Expr) (group : C.Stmt) : C.Stmt :=
   .ite (.bin .lt lo hi) (C.Stmt.seqOf (steps ++ [go r 0 (C.Expr.int 0)])) .skip
 
 /-- **The groups `hk_lo, …, hk_hi - 1` of a launch, as `Kernel.lowerHost` runs them**: the body of a range of a
-parallel launch (`@[kernel_extern (parallel := true)]`, `Host.bodyText`) and of a launch by the JIT. The same code of a
+launch on the host (`Host.bodyText`). The same code of a
 group as `Kernel.lowerHost`, twice under the flag, in the same order within the range; the groups of a launch are the
 union of its ranges. For a kernel whose host grid has `r` axes (`Codegen.gridRank`) it is `r` nested loops over the
 part of each axis that meets the range (`Codegen.rangeNest`). `hk_lo` and `hk_hi`

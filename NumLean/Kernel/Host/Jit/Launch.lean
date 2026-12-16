@@ -5,12 +5,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Host.Jit.System
-public import NumLean.Storage.HostScalar
-public import NumLean.Kernel.Host.CompiledLemmas
-public import NumLean.Kernel.Host.Extern.Args
 public import NumLean.Kernel.Host.Team
 public import NumLean.Kernel.Machine.OpCount
+public import NumLean.Kernel.Run.Launch
 public import NumLean.Kernel.Run.Memo
+public import NumLean.Storage.HostScalar
+public import NumLean.Storage.Uninit
 
 /-!
 # The launch of a kernel through its entry
@@ -214,14 +214,15 @@ opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRep
 launches is measured: two loads, two operations, a store. -/
 def axpyOps : Nat := 5
 
-/-- **The team word of a launch** of `ops` operations (the word of the context that the entry writes, `Kernel.work`): that of an
-element-wise launch with as many operations (`Host.elemTeam64`, `elemTeam32`: the tuning table, and the threads of this process,
-`NUMLEAN_THREADS`). The launch has the proof that its groups are independent, so every team gives the same result; this decides
-the speed only. -/
-def launchTeam (p : HostPrec) (ops : Nat) : Nat :=
-  match p with
-  | .f32 => elemTeam32 (ops / axpyOps)
-  | .f64 => elemTeam64 (ops / axpyOps)
+/-- **The team word of a launch** of `ops` operations (the word of the context that the entry writes, `Kernel.work`) in a process
+with `cap` threads: that of an element-wise launch with as many operations (`Host.teamPer` with the memory-bound end point of the
+schedule `axpy fast` of the tuning table). The launch has the proof that its groups are independent, so every team gives the same
+result; this decides the speed only. -/
+def launchTeam (p : HostPrec) (cap ops : Nat) : Nat :=
+  let point := match p with
+    | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory
+    | .f64 => (Tuning.current.f64.schedOf .axpy .fast).memory
+  teamPer point.floor point.max.word cap (ops / axpyOps)
 
 /-- The least number of operations for which `launchTeam` may be more than `1`: twice the work of a thread (`Host.teamPer`); the
 greatest word when there is none. -/
@@ -261,8 +262,10 @@ and the flags (`5`, written last, so that who sees them sees the others). `unsaf
   let fl := c.cell.peek 5
   if fl != 0 then fl else unsafeBaseIO c.setFacts
 
-/-- `launchTeam`, for a launch of `teamFloor` operations or more. -/
-@[noinline] def teamAbove (p : HostPrec) (ops : USize) : USize := (launchTeam p ops.toNat).toUSize
+/-- `launchTeam` with the threads of this process (`NUMLEAN_THREADS`), for a launch of `teamFloor` operations or more. `unsafe`: the
+answer differs between processes. -/
+@[noinline] unsafe def teamAbove (p : HostPrec) (ops : USize) : USize :=
+  (launchTeam p (unsafeBaseIO Par.threads).toNat ops.toNat).toUSize
 
 /-- `launchTeam` of a launch of `ops` operations by a prepared kernel: the calling thread alone, without any object, below
 `teamFloor`. -/
@@ -304,12 +307,28 @@ eight bytes written at once, in place when `b` is not shared; a little-endian ho
 def push64 (b : ByteArray) (x : UInt64) : ByteArray :=
   (List.range 8).foldl (fun b i => b.push (x >>> (8 * i).toUInt64).toUInt8) b
 
+/-- The component `c` of the small array of reals that the parameter `i` is (`0` for another parameter). -/
+def paramReal : (ts : List Ty) → Env R ts → (i c : Nat) → R
+  | [], _, _, _ => 0
+  | .arr s :: _, ρ, 0, c => if h : c < s.numel then SmallTensor.getFlat (ρ.1 : SmallTensor R s) ⟨c, h⟩ else 0
+  | _ :: _, _, 0, _ => 0
+  | _ :: ts, ρ, i + 1, c => paramReal ts ρ.2 i c
+
+/-- The component `c` of the small array of integers that the parameter `i` is, as a 64-bit integer (the test of a launch checks
+that it fits; `0` for another parameter). -/
+def paramInt : (ts : List Ty) → Env R ts → (i c : Nat) → Int64
+  | [], _, _, _ => 0
+  | .iarr s :: _, ρ, 0, c =>
+    if h : c < s.numel then Int64.ofInt (SmallTensor.getFlat (ρ.1 : SmallTensor Int s) ⟨c, h⟩) else 0
+  | _ :: _, _, 0, _ => 0
+  | _ :: ts, ρ, i + 1, c => paramInt ts ρ.2 i c
+
 /-- **The components of the small arrays among the parameters** (`slots`, `Host.Jit.smallSlots`), eight bytes each; `bits`
 the bits of a scalar (`HostScalar.bits`). How a small array is stored is the choice of the scalar's `SmallTensor`, so Lean
 reads it; the entry reads every other parameter itself. -/
 def smallWords (bits : R → UInt64) (ps : List Ty) (slots : List (Bool × Nat × Nat)) (params : Env R ps) : ByteArray :=
   slots.foldl (fun b (real, i, c) =>
-    push64 b (if real then bits (Host.paramReal ps params i c) else (Host.paramInt ps params i c).toUInt64))
+    push64 b (if real then bits (paramReal ps params i c) else (paramInt ps params i c).toUInt64))
     (ByteArray.emptyWithCapacity (8 * slots.length))
 
 -- the interpreter, which the JIT falls back to
@@ -335,9 +354,7 @@ set_option linter.numlean.jitSites false in
     (ins : Ins R k.sig.bufs) (gdims ms : List Nat) (proved : Bool) : String :=
   (if !coded then "it has no compiled code: no module of the program registered it, and NUMLEAN_JIT=off, no C " ++
       "compiler, or its compilation failed"
-    else if ms.length == 1 then (Plan.of k).whySemantics k params ins gdims 0 (ms.headD 0) proved
-    else "the test of the launch refused it: an integer that is not below 2^63, a grid with more axes than the " ++
-      "kernel, integers that are not stored as the code reads them, or a primitive with a precondition and no proof") ++
+    else whySemantics k params ins gdims ms proved) ++
   s!"; and the launch has {axesSize gdims * k.groupSize} work items, more than {semanticsSmall} (`semanticsSmall`), " ++
     "which the interpreter runs silently"
 
@@ -499,11 +516,28 @@ Logically the launch of the interpreter (`instKernelOpsDefault`), so `Kernel.eva
 interpreter when there is none or the test of the launch refuses it; above `semanticsSmall` work items the interpreter
 stops the program with the reason (`Prepared.refused`).
 
-**The assumption** (trusted): for a launch whose verdict is not `0`, the groups of the body leave in the storages of
-the outputs the bits of `Kernel.evalAll`. It rests on the conditions (1) to (7) of `Host.Compiled.trustedCall`
-(`Host/Compiled.lean`), read for the text `Host.Jit.text k p t` (`p` the precision of the certificate, `t` the target of
-the CPU or the default one) in the place of the precompiled texts, whose body is the code already trusted for the
-precompiled kernels (`Host.bodyText`). What is particular here:
+**The assumption** (trusted): for a launch whose verdict is not `0`, the C of the kernel, `Host.Jit.text k p t` (`p` the
+precision of the certificate, `t` a target that the CPU runs), compiled with contraction of floating-point expressions off and run on
+the storages of the launch, leaves in the storages of the outputs the bits of `Kernel.evalAll`. The body of the text is the C that
+`Codegen/` prints for the kernel (`Host.bodyText`); what it is right under, and where each launch has it from:
+
+* **The integers fit 64 bits**, and every output has fewer than `2 ^ 63` scalars; the grid has at most the axes that the code
+  serves, and every buffer of integers is stored as the text reads it (`Host.storesOK`). From the verdict
+  (`Host.Lemmas.verdict_sound`).
+* **Without bounds tests, everything is in bounds**: every load that the code performs (with its lazy guards) and every store of
+  every group is inside its buffer (`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds`). From the verdict `.i64In`
+  (`Host.Lemmas.verdict_inBounds`, `Kernel.Lemmas.guardedLoadsInBounds_of_launchInBounds`,
+  `storesInBounds_of_launchInBounds`).
+* **An update in place may store into what it reads**: reading a buffer while the launch stores into it gives what reading its
+  contents before the launch gives. From `_hs`.
+* **The preconditions of the primitives hold** (`Kernel.CallsPre`). From `_hp`, or the kernel has none: the verdict is `0` otherwise.
+* **The groups may run in any order, on any of the threads of a team.** From `_h` (`Stores.Lemmas.run_perm`). Of the pool
+  (`c/numlean_par.c`, `Host/Par.lean`) this is assumed: every group runs exactly once, by one thread, with its steps in order on that
+  thread, in the default floating-point environment (the workers start in it; the calling thread is in it by the assumption of the
+  text, `Dialect.hostGuards`), and every group happens-before the return of the call. So the team never changes a bit, and the
+  logical definition does not mention it.
+
+What is believed beyond the C of a kernel:
 
 1. **The entry is the entry of the text of the kernel.** The cell holds the entry that the table of the process or the
    JIT gave for the text computed from the kernel itself. The table compares the whole text at every lookup
@@ -517,12 +551,15 @@ precompiled kernels (`Host.bodyText`). What is particular here:
    numbers by their layout in the runtime of Lean (`Host/Jit/Entry.lean`; pinned by `Tests/Kernel/Host/JitLayout.lean`),
    the values of `R` and the storages `Rs` as the certificate of the host scalar says (`HostScalar`, which safe Lean
    cannot make).
-3. **The verdict of the entry is `Host.Jit.verdict` of the launch or safer** (`0` for `1` or `2`, `1` for `2`).
+3. **The verdict of the entry is `Host.verdict` of the launch or safer** (`0` for `1` or `2`, `1` for `2`).
 4. **The C compiler** found at run time (`Host.Jit.findCompiler`), or that of the build of a module that registers,
-   compiles the text as the compiler of the package compiles the precompiled texts (IEEE arithmetic, no contraction:
-   the guards of the text refuse the flags that change it, `Dialect.hostGuards`).
+   compiles the text as written (IEEE arithmetic, no contraction: the guards of the text refuse the flags that change it,
+   `Dialect.hostGuards`).
 5. **The functions of the process** that the text calls through its table (`c/numlean_jit.c`) are the panic of the Lean
-   runtime and the functions of the C library that the precompiled kernels call.
+   runtime and the functions of the C library that the registered kernels call.
+
+**What is tested, not proved**: the code generator (`Codegen/Lower.lean`, its trusted base is listed there), the C compiler, the
+entry, the pool of threads (`Tests/Kernel/Host/`).
 
 The hypotheses are what the code needs and the test does not decide: `_h` (the groups run in any order, by a team), `_hs`
 (an output that is the storage of an input), `_hp` (the preconditions of the primitives). -/

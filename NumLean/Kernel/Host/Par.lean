@@ -8,16 +8,15 @@ public import Init.System.IO
 public import Mathlib.Data.Quot
 
 /-!
-# The threads of the compiled host kernels
+# The threads of the host
 
-A kernel tagged `@[kernel_extern (parallel := true)]` (`Host/Extern/Attr.lean`) runs its groups on a **fork-join pool of
-threads** written in C, `c/numlean_par.c` (`c/numlean_par.h`), which the library links (the target `numleanPar` of
-`lakefile.lean`, in the shared library of NumLean and in every program that imports it). A launch of such a kernel
-gives the pool its number of groups, the body that runs a range of them, and a **team word** (at most how many
-threads, `Host.Tuning.ParMax.word`); the pool runs every group exactly once and returns when all have run. The
-groups of such a kernel are independent (`Kernel.Independent`), so the result is the same bits for every team
-and every schedule: **the threads change the speed only**. What is trusted of it is stated at
-`Host.Compiled.trustedCall` (`Host/Compiled.lean`), clause (7).
+A launch of compiled code (`Host/Jit/Launch.lean`) runs its groups on a **fork-join pool of threads** written in C,
+`c/numlean_par.c` (`c/numlean_par.h`), which the library links (the target `numleanPar` of `lakefile.lean`, in the shared library of
+NumLean and in every program that imports it). A launch gives the pool its number of groups, the body that runs a range of them, and
+a **team word** (at most how many threads, `Host.Tuning.ParMax.word`); the pool runs every group exactly once and returns when all
+have run. The groups of a launch are independent (`Kernel.Independent`, which a launch asks for), so the result is the same bits for
+every team and every schedule: **the threads change the speed only**. What is trusted of the pool is stated at
+`Host.Jit.launchWith`.
 
 **`NUMLEAN_THREADS`**, read once per process by the C: unset, the number of performance cores this process may run
 on (its affinity mask, within the CPU quota of its cgroup); `1`, no thread is ever created and every launch runs on
@@ -37,13 +36,10 @@ nearest, no flush of subnormals, the environment the kernels assume of every thr
 (`Dialect.hostGuards`). A program that changes the environment of its own threads is outside that assumption, as
 before.
 
-The functions here ask the C. `threads`, `workers`, `describe` and `describeMachine` are `BaseIO` actions, so that
-two processes with two settings of `NUMLEAN_THREADS` give two results without contradicting each other. **`cap` and
-`l3Bytes` are constants of the logic** (`opaque`, of an unspecified value): the matrix product reads them to choose
-between its schedules (`Host.Ops.tiledAuto`: packed panels or not, the rows of tiles per block, by the regime and the
-cache), a choice that changes no bit (every schedule computes the same tensor, `Host.Ops.Lemmas.getElem_tiledAuto`
-holds for every value). Like `B.cpu` of a kernel with a wide build (`Host/Extern/Attr.lean`), their value is fixed in a
-process and may differ between machines and settings; nothing is proved about it. `pinCaller` is for the tuner
+The functions here ask the C. They are `BaseIO` actions: their answers differ between processes, machines and settings of
+`NUMLEAN_THREADS`, so none of them is a value of a safe function without arguments, from two of whose answers `native_decide` would
+prove `False`. A pure function that depends on one takes it through a `Trunc`, with the proof that its result is the same for every
+answer (`many`, `Host.machine`), or is `unsafe` code of a launch (`Host.Jit.Prepared.team`). `pinCaller` is for the tuner
 (`Tools/Tune/Host.lean`) only. There are no theorems.
 -/
 
@@ -75,13 +71,6 @@ for a tuner pinned to one core as for a program that runs on all. -/
 @[extern "numlean_par_lean_describe_machine"]
 opaque describeMachine : BaseIO String
 
-/-- **The most threads that work on one launch in this process** (`threads`), as a constant: logically an
-unspecified number, in a process the value of `numlean_par_threads` (read once). The matrix product reads it to know
-whether its tiles may run on several threads at all (`Host.Ops.tiledAuto`, the regime of a product): a decision of
-speed only. -/
-@[extern "numlean_par_lean_cap"]
-opaque cap : Unit → UInt32
-
 /-- The run-time body of `many`. -/
 unsafe def manyImpl (_ : Unit) : Trunc Bool := Trunc.mk (unsafeBaseIO (do return 1 < (← threads)))
 
@@ -91,12 +80,11 @@ depends on it. A caller gives the proof that its result is the same for both. -/
 @[implemented_by manyImpl]
 opaque many (_ : Unit) : Trunc Bool
 
-/-- **The L3 cache of a domain**, in bytes, as a constant: logically an unspecified number, in a process the L3 cache
-of the smallest L3 domain of the CPUs it may run on (`numlean_par_l3_min`; `0` when sysfs does not say). The matrix
-product on several threads packs `B` by its footprint against it (`Host.GemmCodes.packParPct`): a decision of speed
-only. -/
+/-- **The L3 cache of a domain**, in bytes: that of the smallest L3 domain of the CPUs this process may run on
+(`numlean_par_l3_min`; `0` when sysfs does not say). The matrix product on several threads packs `B` by its footprint against it
+(`Host.machine`). -/
 @[extern "numlean_par_lean_l3_bytes"]
-opaque l3Bytes : Unit → UInt64
+opaque l3Bytes : BaseIO UInt64
 
 /-- **Pins the calling thread to the logical CPU `cpu`** (`sched_setaffinity` of the thread); `true` on success. For
 the tuner only (`Tools/Tune/Host.lean`: its serial measurements run in a process pinned to one core), not used by

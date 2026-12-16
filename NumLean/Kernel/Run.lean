@@ -41,11 +41,9 @@ public import NumLean.Kernel.Run.StoresLemmas
 * Each is equal to the reference, the stores of the launch in the sequential order of the semantics:
   `Kernel.evalTensor` for one output, `Kernel.evalAll` for every output (`Kernel.Lemmas.run_eq`, `runAll_eq`,
   `runNew_eq`, … in `Run/LaunchLemmas.lean`; `runInPlace_eq`, … in `Run/InPlaceLemmas.lean`).
-* They are definitions over the class `KernelOps R`. In NumLean the one instance is the interpreter
-  `instKernelOpsDefault` (low priority), which runs the reference through `runSemanticsLarge`
-  (`Run/Semantics.lean`). The host does not instantiate the class: its compiled launches are `Host.Code.run`
-  and the others of `Kernel/Host/Compiled/`, each proved equal to the launch here for every instance
-  (`Host.Code.Lemmas.run_eq_run`, `Kernel/Host/Compiled/CodeLemmas.lean`).
+* They are definitions over the class `KernelOps R`. NumLean has two instances: the interpreter `instKernelOpsDefault` (low
+  priority), which runs the reference through `runSemanticsLarge` (`Run/Semantics.lean`), and that of the host,
+  `Host.Jit.instKernelOpsHost` (`Kernel/Host/Jit/KernelOps.lean`), which runs compiled code at `Float32` and `Float64`.
 * A device backend, outside this repository, supplies an instance of `KernelOps`.
 
 A kernel is written as a `Kernel`, or as a per-element kernel (`ElemKernel`) or a store kernel (`StoreKernel`),

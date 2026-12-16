@@ -168,7 +168,7 @@ def targets : List String := ["avx512f", "avx2,fma", ""]
 def targetsOf (supports : String → Bool) : List String := targets.filter fun t => t.isEmpty || supports t
 
 /-- **The targets of the CPU** of this process, the widest first (never empty); `NUMLEAN_JIT_TARGET=default` leaves the
-default one only. The choice of `@[kernel_extern (wide := …)]` made at run time. An action: the list depends on the
+default one only. An action: the list depends on the
 machine and on the environment, so no value of the logic holds it. -/
 def cpuTargets : BaseIO (List String) := do
   if (← IO.getEnv "NUMLEAN_JIT_TARGET") == some "default" then return [""]

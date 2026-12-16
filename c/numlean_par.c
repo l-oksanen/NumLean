@@ -806,11 +806,8 @@ uint32_t numlean_par_lean_threads(void) { return (uint32_t)numlean_par_threads()
 /* `Host.Par.workers : BaseIO UInt32`: the worker threads created so far. */
 uint32_t numlean_par_lean_workers(void) { return (uint32_t)numlean_par_workers(); }
 
-/* `Host.Par.cap : Unit → UInt32`: the same number, as a constant of the logic (read once, cached). */
-uint32_t numlean_par_lean_cap(lean_object* u) { (void)u; return (uint32_t)numlean_par_threads(); }
-
-/* `Host.Par.l3Bytes : Unit → UInt64`: the L3 cache of the smallest domain of the allowed CPUs (0: unknown). */
-uint64_t numlean_par_lean_l3_bytes(lean_object* u) { (void)u; return (uint64_t)numlean_par_l3_min(); }
+/* `Host.Par.l3Bytes : BaseIO UInt64`: the L3 cache of the smallest domain of the allowed CPUs (0: unknown). */
+uint64_t numlean_par_lean_l3_bytes(void) { return (uint64_t)numlean_par_l3_min(); }
 
 /* `Host.Par.pinCaller : UInt32 → BaseIO Bool`: for the tuner only. */
 uint8_t numlean_par_lean_pin_caller(uint32_t cpu) { return (uint8_t)numlean_par_pin_caller((int)cpu); }

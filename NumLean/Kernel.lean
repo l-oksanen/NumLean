@@ -64,9 +64,9 @@ Every folder `X/` has an umbrella `X.lean` with its own map.
    operations, and the structures `Cx.tensorRingOps` and `Cx.tensorRingOpsLanes`.
 9. `Kernel/Codegen/`: a kernel as C text: the arguments of a launch (`Kernel.launchSig`), a small C tree, the
    lowering, the dialects and the printer (`Kernel.toHostC`, `Kernel.toOpenCL`).
-10. `Kernel/Host/`: the host backend. `@[kernel_extern]` compiles a kernel into the C of its module; the
-    launches of compiled code (one trusted declaration, `Host.Compiled.trustedCall`); the kernels of the library
-    compiled at `Float32` and `Float64`; the instances of the float scalars.
+10. `Kernel/Host/`: the host backend: a kernel as compiled C, made with its module (`@[jit_precompile]`) or at its first launch; the
+    launch of compiled code (one trusted statement, `Host.Jit.launchWith`); the kernels of the library compiled at `Float32` and
+    `Float64`; the instances of the float scalars.
 
 On the side:
 

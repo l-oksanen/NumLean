@@ -6,16 +6,6 @@ module
 
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.AutoLemmas
-public import NumLean.Kernel.Host.Compiled
-public import NumLean.Kernel.Host.Compiled.Code
-public import NumLean.Kernel.Host.Compiled.CodeLemmas
-public import NumLean.Kernel.Host.Compiled.Fresh
-public import NumLean.Kernel.Host.Compiled.FreshLemmas
-public import NumLean.Kernel.Host.Compiled.Kernels
-public import NumLean.Kernel.Host.Compiled.KernelsLemmas
-public import NumLean.Kernel.Host.Compiled.Registry
-public import NumLean.Kernel.Host.Compiled.RegistryLemmas
-public import NumLean.Kernel.Host.CompiledLemmas
 public import NumLean.Kernel.Host.Complex.Auto
 public import NumLean.Kernel.Host.Complex.AutoLemmas
 public import NumLean.Kernel.Host.Complex.RealAction
@@ -29,17 +19,12 @@ public import NumLean.Kernel.Host.CopyAutoLemmas
 public import NumLean.Kernel.Host.CsimpSwaps
 public import NumLean.Kernel.Host.Dispatch
 public import NumLean.Kernel.Host.DispatchLemmas
-public import NumLean.Kernel.Host.Extern.Args
-public import NumLean.Kernel.Host.Extern.Attr
-public import NumLean.Kernel.Host.Extern.Par
-public import NumLean.Kernel.Host.Extern.TestText
-public import NumLean.Kernel.Host.Extern.Text
 public import NumLean.Kernel.Host.Gemm
 public import NumLean.Kernel.Host.Internal.ComplexScatterAdd
 public import NumLean.Kernel.Host.Internal.Dispatch
-public import NumLean.Kernel.Host.Internal.Test
 public import NumLean.Kernel.Host.Jit
 public import NumLean.Kernel.Host.Model
+public import NumLean.Kernel.Host.Par
 public import NumLean.Kernel.Host.Precompiled
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Host.RingLemmas
@@ -60,10 +45,9 @@ instances of the float scalars.
 
 The map of the folder, from the C upward.
 
-* **`Extern/`: the C.** `Text` is the text of the body of a kernel (around `Kernel.toHostC` of `Kernel/Codegen/`), `Args`
-  the arguments read from a launch, `Par` the pool of threads.
-* **`Test`: the test of a launch** (`Host.Plan.test`): whether the C may run, with or without bounds tests.
-* **`Jit` and `Jit/`: the compiled launch** (`docs/design/host-jit.md`). `Jit/Text` the text of a kernel and its key;
+* **`Test`: the test of a launch** (`Host.verdict`): whether the C may run, with or without bounds tests.
+* **`Jit` and `Jit/`: the compiled launch** (`docs/design/host-jit.md`). `Jit/Body` the text of the body of a kernel (around
+  `Kernel.toHostCRange` of `Kernel/Codegen/`), `Jit/Text` the whole text and its key;
   `Jit/Entry` the C that reads and tests a launch; `Jit/System` the compiler, the cache, the locks, the loading;
   `Jit/Launch` the launch, with the one trusted statement about compiled kernels (`Host.Jit.launchWith`);
   `Jit/KernelOps` the host's `KernelOps` at the float scalars; `Jit/Register` the kernels compiled with a module;
@@ -71,7 +55,7 @@ The map of the folder, from the C upward.
 * **`Precompiled`: the kernels of the library, compiled when it is built.** The text is the one that the JIT would compile at
   the first launch, so the list decides when a kernel is compiled, never what it computes.
 * **The choices of the host.** `Gemm` (the tiles of the matrix product for the machine that runs), `Tuning` (the tuning
-  table; `Tuning/Built`: the table of the build), `Team` (the threads of a launch), `Dispatch` (`Host.Choice`,
+  table; `Tuning/Built`: the table of the build), `Par` and `Team` (the pool of threads, the threads of a launch), `Dispatch` (`Host.Choice`,
   `tensorRingOpsDispatch`: NumLean's loops or the kernels, by the size of a call).
 * **The structures of the classes, and the instances.** `Ring` (`Host.tensorRingOps`: every method the operation of
   `Kernel/Ops/` that is fastest on a CPU; `Host.tensorRingOpsSpec`: the plain operations it is equal to), `Auto`

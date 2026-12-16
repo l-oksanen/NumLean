@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Extern.Text
+public import NumLean.Kernel.Host.Jit.Body
 public import NumLean.Kernel.Host.TestLemmas
 public import NumLean.Kernel.Machine.OpCount
 public import Std.Data.HashMap
@@ -45,11 +45,11 @@ at the byte `8` and its data at the byte `24`; a small number is `2 x + 1` (a `N
 bits). `Tests/Kernel/Host/JitLayout.lean` pins every object that is read: the tuples, `List Nat`, the constructors of
 `AnyBuf`, `IntStore`, `HostInts`, `Range.Itv`, and the boxed scalars.
 
-**The test** is `Host.Jit.verdict` of the launch, or a verdict that is safer: the bound and the conditions of
+**The test** is `Host.verdict` of the launch, or a verdict that is safer: the bound and the conditions of
 `Host.Plan.of k` in 64-bit integers with one flag `hk_ov` of an overflow, set once for the rest of the test. A bound
 computed without an overflow is exact; the conditions are believed only without one.
 
-What a verdict says of the launch is in `Host/Jit/EntryLemmas.lean`.
+What a verdict says of the launch is in `Host/TestLemmas.lean`.
 -/
 
 @[expose] public section
@@ -57,33 +57,6 @@ What a verdict says of the launch is in `Host/Jit/EntryLemmas.lean`.
 namespace NumLean.KernelLang.Host.Jit
 
 open NumLean.KernelLang.Bound
-
-/-! ### The test of a launch -/
-
-section
-
-open NumLean.Tensor
-
-variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-  [ArrayType Rs R]
-
-/-- **The test of a launch that stores to every output** (`ms`: the numbers of scalars of the outputs), as
-`Host.Plan.test` for one output, for 64-bit integers: the semantics unless the preconditions of the primitives are
-proved (`proved`) or there are none, the grid and the storages are those that the text reads, the outputs are below
-`2 ^ 63` scalars, and the integers of the launch fit 64 bits; without bounds tests when the conditions of
-`Machine/InBounds.lean` hold. The test of the entry is this, or safer. -/
-def verdict (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims ms : List Nat)
-    (proved : Bool) : Verdict :=
-  let width (j : Nat) : Nat := (k.sig.outs.map Ty.width).getD j 1
-  if k.hasPre && !proved then .semantics else
-  if gridOK (Codegen.gridRank k) gdims && storesOK k.sig.bufs ins && ms.all (below · 63) then
-    match k.launchWidth params ins gdims (ms.mapIdx fun j m => elemsUp m (width j)) with
-    | none => .semantics
-    | some _ =>
-      if k.launchInBounds params ins gdims (ms.mapIdx fun j m => elemsDown m (width j)) true then .i64In else .i64
-  else .semantics
-
-end
 
 /-! ### Reading the objects -/
 
@@ -226,7 +199,7 @@ def literal (c : Nat) : M String :=
 def magnitude (m : String) : M String :=
   named s!"|{m}|" fun n => say s!"uint64_t {n} = {m}; hk_ov |= {m} == ~(uint64_t)0;\n"
 
-/-- The value of an atom (`Host.atom`); `elems` the elements of an output. -/
+/-- The value of an atom (`Kernel.atoms`); `elems` the elements of an output. -/
 def atom (elems : Nat → M String) : Atom → M String
   | .groups => return "hk_ng"
   | .gdim j => elem "hk_g" j
@@ -246,7 +219,7 @@ def atom (elems : Nat → M String) : Atom → M String
   | .mul a b => do mul (← atom elems a) (← atom elems b)
   | .cdiv a c => do cdiv (← atom elems a) (← atom elems c)
 
-/-- The value of a polynomial (`Host.polyVal`). -/
+/-- The value of a polynomial (`Bound.Poly.eval`). -/
 def poly (elems : Nat → M String) (ts : List (Mono × Nat)) : M String := do
   let mut s := "0"
   for (m, c) in ts do
@@ -255,7 +228,7 @@ def poly (elems : Nat → M String) (ts : List (Mono × Nat)) : M String := do
     s ← add s t
   return s
 
-/-- A condition (`Host.condOK`). -/
+/-- A condition (`Kernel.condsHold`). -/
 def cond (elems : Nat → M String) : InBounds.Cond → M String
   | .any alts => do
     let xs ← alts.mapM fun s => do return s!"{← poly elems s.neg.terms} <= {← poly elems s.pos.terms}"

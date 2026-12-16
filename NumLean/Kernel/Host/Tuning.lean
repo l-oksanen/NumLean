@@ -18,7 +18,7 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 
 * `Host.Tuning.Op`: the methods of `TensorRingOps`, and `scatterAdd`, `copySlice`, `realScal`, `realAxpy` (the
   exact dispatches of `TensorScatterAddOps`, of `TensorType.copySlice` and of the real action,
-  `Host/ScatterAdd.lean`, `Host/Ops/Copy.lean`, `Host/Ops/RealAction.lean`);
+  `Host/ScatterAdd.lean`, `Host/CopyAuto.lean`, `Host/Complex/RealAction.lean`);
   `Host.Tuning.Cls`: **the class of the layouts of a call** (`fast`, `strided`, `many`, `other`; what each means
   for each method is in `Cls`);
 * `Host.Tuning.Breaks`: for one method and one class, **the variant as a function of the work** of the call
@@ -36,11 +36,11 @@ of the real action on `Complex64` tensors (`Complex64.realScalCode`, `realAxpyCo
 * `Host.Tuning.Sched`: **the schedule of a method and a class**, how many threads its launches may use: two end
   points (`ParPoint`), one for compute-bound and one for memory-bound work, each a floor of work and a team
   (`ParMax`) that is **relative to the machine** (`cores`, `l3`, `all`, `<k>xl3`, or a count), capped at run time
-  by `NUMLEAN_THREADS`, the allowed CPUs and the free threads (`Host/Extern/Par.lean`). The matrix product uses the
+  by `NUMLEAN_THREADS`, the allowed CPUs and the free threads (`Host/Par.lean`). The matrix product uses the
   compute-bound end point. The two end points are there so that a later dispatch can choose between them, or
   interpolate, by the arithmetic intensity of a kernel (operations per byte, counted from its IR), and a tuner can
   measure both per machine, without a change of the format. **A schedule never changes a bit** (the launches it
-  applies to are independent, `Host.Compiled.trustedCall`): a table made on another machine costs speed at worst;
+  applies to are independent, `Host.Jit.launchWith`): a table made on another machine costs speed at worst;
 * a text format (`Host.Tuning.Tables.toText`, `Host.Tuning.Tables.parse`), version 2: a header line, a line
   `machine …` (the machine the table was tuned on: CPU, vector features, topology), then one line per scalar,
   method and class, such as `f64 axpy strided 512:1`, and the schedules, such as
@@ -81,18 +81,18 @@ decides. `gemmCols` and `gemvRows` are read by the complex tables only (`Host.Ch
 (`js.numel`) a matrix product and the rows (`rows.numel`) a matrix-vector product need for the compiled kernel,
 besides their work. `realScal` and `realAxpy` are read by the table `c64` only: the number of complex elements
 from which the real action on `Complex64` tensors (`Complex64.realScal`, `realAxpy`) runs its compiled kernel
-(`Host/Ops/RealAction.lean`; equal to NumLean's loop, so speed only). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
-the tiles of the matrix product read `B` from packed panels (`Host.GemmCodes.packFrom`, `Gemm.tiledCP`; the same
+(`Host/Complex/RealAction.lean`; equal to NumLean's loop, so speed only). `gemmPack` is read by the tables `f32` and `f64` only: the work (`i * j * k`) from which
+the tiles of the matrix product read `B` from packed panels (`Ops.GemmTune.packFrom`, `Gemm.tiledCP`; the same
 bits, so speed only). `gemmRowBlock` is read by the tables `f32` and `f64` only, and its floor is not a work:
 the rows of tiles that the packed product multiplies by every panel of `B` before the next block of rows
-(`Host.GemmCodes.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
+(`Ops.GemmTune.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
 `gemmPack` and `gemmRowBlock` are **the serial regime**: a product whose tiles run on the calling thread alone (below
 the floor of the schedule `gemm fast`, or `NUMLEAN_THREADS=1`). `gemmPackPar` and `gemmRowBlockPar` are the same
 two decisions in **the parallel regime** (the tiles on several threads), read by the tables `f32` and `f64` only:
 the floor of `gemmPackPar` is not a work but **the footprint of `B` in percent of the L3 cache of a domain** of the
 machine that runs (`Host.Par.l3Bytes`, the smallest L3 domain of the CPUs this process may use): `B` is packed
-from `K * J * bytes * 100 ≥ floor * l3` on (`Host.GemmCodes.packParPct`); the floor of `gemmRowBlockPar` is the rows
-of tiles per block of a parallel packed product (`Host.GemmCodes.rowBlockPar`). Both change the speed only. -/
+from `K * J * bytes * 100 ≥ floor * l3` on (`Ops.GemmTune.packParPct`); the floor of `gemmRowBlockPar` is the rows
+of tiles per block of a parallel packed product (`Ops.GemmTune.rowBlockPar`). Both change the speed only. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
   | gemmCols | gemvRows | realScal | realAxpy | gemmPack | gemmRowBlock
@@ -262,8 +262,11 @@ of memory: the tiles of a matrix product) and one for memory-bound work (an upda
 packing), whose threads scale very differently between machines (a desktop saturates its memory with a few cores,
 a server with many). A launch uses the end point of its kind; a later dispatch may interpolate between the two by
 the arithmetic intensity of a kernel (operations per byte, counted from its IR), without a change of the format.
-**A schedule never changes a bit**: the launches it applies to are independent (`Host.Compiled.trustedCall`, clause
-(6)), so a wrong value costs speed only. -/
+**A schedule never changes a bit**: the launches it applies to are independent (`Host.Jit.launchWith`), so a wrong value costs speed
+only.
+
+Who reads them: the JIT takes the team of every launch from `axpy fast`, memory-bound (`Host.Jit.launchTeam`), and the matrix product
+its regime from `gemm fast`, compute-bound (`Host.gemmTuneOf`). Every other schedule of a file is kept and not read. -/
 structure Sched where
   /-- The end point of compute-bound work. -/
   compute : ParPoint := .serial
@@ -446,7 +449,7 @@ def complexCutoffs32 : List (Op × Nat) :=
     (.gemmNew, 1024), (.gemmCols, 0), (.gemvRows, 0)]
 
 /-- The cutoffs of `Complex64` on the host: those of `Complex32` (see `Host.Tuning.complexCutoffs32`), and the
-real action (`Complex64.realScal`, `realAxpy`, `Host/Ops/RealAction.lean`): its compiled kernels were measured faster
+real action (`Complex64.realScal`, `realAxpy`, `Host/Complex/RealAction.lean`): its compiled kernels were measured faster
 than NumLean's loop from 20 and from 16 complex elements on. -/
 def complexCutoffs64 : List (Op × Nat) := complexCutoffs32 ++ [(.realScal, 20), (.realAxpy, 16)]
 
@@ -460,28 +463,15 @@ thread. Which numbers were measured, and where:
   gain 1.8 to 2.5 times at `n = 128`, 2.9 to 3.8 times at `n = 160`, 5 to 10 times from `n = 288` on. The floor is
   about four times the measured break-even, a margin for a machine whose launches cost more (the pool's launch
   costs 1 to 6 µs here). The team `cores` is relative: on another machine it is its own performance cores.
-* `gemmPack fast`, memory-bound end point (the panels of `B`, work `K * J` entries): from `262144` entries on at
-  most `4` threads. Measured on the same machine (stage 3, `hostParBench variant=pack`): the panels of `512 x 512`
-  (`262144` entries) are the first that two threads make faster than one (`f32` 37 against 28 µs), four threads are
-  the fastest from there to `1000 x 1000`, and more threads gain at most 1.3 times more on panels larger than the
-  cache (`2000 x 2000`, `4000 x 4000`). The count `4` is absolute on purpose: the bandwidth of a desktop is
-  saturated by a few cores, whatever their number.
-* `gemv fast`, memory-bound end point, read as **the work per thread** (`Host.teamPer`, the kernels of stage 2):
-  the rows of a matrix (`Host.MatCodes`, the products `gemv`, `gemvNew` of a matrix) use `I K / 65536` threads, at
-  most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (`hostParBench op=gemv`, a row-major
-  `n x n` matrix): the fastest team had about 64 thousand multiply-adds per thread at both precisions (`n = 512`:
-  team 4, 1.9 to 2.7 times one thread; `n = 1000`: 8 to 16, 4.5 to 5; `n = 2000`: 16, 8 to 10; `n = 4000`: 16,
-  12 to 17 times while the matrix fits the L3 caches of 32 and 96 MB); below `n = 256` one thread.
-* `axpy fast`, memory-bound end point, read as the work per thread of **every element-wise kernel** (the updates,
-  copies, scatters and gathers through layouts, the rank-one update, the ordered scatter-add, the
-  complex updates at half of it, the real action): `Float64` 32768 entries per thread, `Float32` 65536 (the same
-  bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s over the
-  pool, `docs/performance/host.md`, stage 2): the best team had 32 to 64 thousand entries per thread at
-  every size; at `Float32` 32768 made contiguous `axpy` and `scal` of `10^5` entries 18 to 33 percent slower than one
-  thread, 65536 keeps them on one thread.
+* `axpy fast`, memory-bound end point, read as **the work per thread of every launch** (`Host.teamPer`, `Host.Jit.launchTeam`; the work
+  of a launch is its operations, `Kernel.work`, divided by those of an entry of an update): `Float64` 32768 entries per thread,
+  `Float32` 65536 (the same bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s
+  over the pool, `docs/performance/host.md`, stage 2): the best team had 32 to 64 thousand entries per thread at every size; at
+  `Float32` 32768 made contiguous `axpy` and `scal` of `10^5` entries 18 to 33 percent slower than one thread, 65536 keeps them on
+  one thread.
 * The other end points: serial.
 
-**The regimes of the matrix product** (`Host.Ops.tiledAuto`; the entries, not the schedules, of `gemmPack`,
+**The regimes of the matrix product** (`Ops.GemmTune.packs`; the entries, not the schedules, of `gemmPack`,
 `gemmRowBlock`, `gemmPackPar`, `gemmRowBlockPar`): a product whose tiles may use several threads packs `B` when its
 footprint is at least `gemmPackPar` percent of the L3 cache of a domain (default `100`: the cache of one domain),
 in blocks of `gemmRowBlockPar` rows of tiles (default `64`); a serial product packs from the work `gemmPack`
@@ -495,9 +485,7 @@ at `f32` `2000`, `Benchmarks/Tuning/README.md`), so the default errs towards pac
 the footprint is below the cache. The blocks of `64` rows were the fastest at `3000` and `4000` at both
 precisions (one block: 2910 and 860 GFLOP/s at `4000`). The tuner measures all four per machine. -/
 def defaultSched (t : Table) (elemPer : Nat) : Table :=
-  ((t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .gemmPack .fast
-    { memory := ⟨262144, .count 4⟩ }).setSched .gemv .fast { memory := ⟨65536, .cores⟩ } |>.setSched .axpy .fast
-    { memory := ⟨elemPer, .cores⟩ }
+  (t.setSched .gemm .fast { compute := ⟨2097152, .cores⟩ }).setSched .axpy .fast { memory := ⟨elemPer, .cores⟩ }
 
 /-- **The default tables**: the measured thresholds of the real scalars (`Host.Tuning.thresholdsOne`,
 `thresholdsStrided`, `thresholdsMany`) and the cutoffs of the complex scalars (`Host.Tuning.complexCutoffs32`,

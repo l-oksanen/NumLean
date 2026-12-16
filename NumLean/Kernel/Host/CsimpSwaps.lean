@@ -34,9 +34,7 @@ a result depends on the replacement.
 One name per swap: `Lemmas.<instance>_eq_code` in the namespace of the instance.
 
 Not here: the real `TensorRingOps` of `Float32` and `Float64`, whose dispatch is not equal to the generic loops
-(the compiled kernels fuse and reorder): the dispatch is itself the instance (`Host/Auto.lean`); and
-`Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`Host/Compiled.lean`), the code of a tensor of zeros that the launches of
-the library start from, which must be in scope where the library is compiled. The model instances of the float
+(the compiled kernels fuse and reorder): the dispatch is itself the instance (`Host/Auto.lean`). The model instances of the float
 scalars, compiled after these swaps, are in `Kernel/Host/Model.lean`.
 -/
 

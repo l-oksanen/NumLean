@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Mathlib.Data.Quot
-public import NumLean.Kernel.Host.Extern.Par
+public import NumLean.Kernel.Host.Par
 public import NumLean.Kernel.Host.Jit.System
 public import NumLean.Kernel.Host.Tuning.Built
 public import NumLean.Kernel.Ops.GemmTilesLemmas
@@ -37,7 +37,7 @@ open NumLean.Tensor
 /-- The run-time body of `machine`. -/
 unsafe def machineImpl (_ : Unit) : Trunc Ops.GemmMachine :=
   Trunc.mk (unsafeBaseIO (do
-    return { wide := (← Jit.theTarget) == "avx512f", several := 1 < (← Par.threads), l3 := (Par.l3Bytes ()).toNat }))
+    return { wide := (← Jit.theTarget) == "avx512f", several := 1 < (← Par.threads), l3 := (← Par.l3Bytes).toNat }))
 
 /-- **The machine that runs this process**, as the matrix product asks for it. **Trusted:** that the compiled code returns an
 `Ops.GemmMachine`, which is all that its type says: every process has its own answer, and all values of a `Trunc` are equal, so no
