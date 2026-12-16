@@ -2168,6 +2168,10 @@ Vectors, `Float64`, ns, old / new (best of 5):
 | complex updates and reductions, 4 to 1000 | median 1.00 |
 | complex matrix products, 16 to 288 | median 0.97 |
 
+**The finished branch, once more** (`hostTableBench`, contiguous operands, n = 16, 100, 1000, all operations, both precisions; 9 rounds, load 2 to 3): median of
+132 rows 0.96. Ten rows are over 1.05: the launches of `sum` and `dot` at 16 and 100 (1.05 to 1.09), where the instance runs NumLean's loop, and two rows of
+that loop itself (`axpy` 1.18, `dot` 1.08 at 16), whose source did not change.
+
 **Over the budget and accepted:**
 
 * The real action on `Complex64` vectors, kernel form: `realScal` +18 / +38 / +6 % at 16 / 100 / 1000 elements (40 → 55 ns at 100), `realAxpy` +7 / +21 / +2.5 %,
