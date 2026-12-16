@@ -157,9 +157,10 @@ def findAt (body entry : String) : (ts : List String) → BaseIO USize
 /-- **The entry of the kernel `k` at the precision `p`**, `ts` the targets of the CPU, the widest first (`cpuTargets`): the
 one in the table of the process for the widest target that has one, so that code which a module registered for any of them is
 used before the compiler is asked; else that of the JIT for the first target (compiled, or loaded from the disk). `0` when
-there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, or a kernel that the code generator does not print as the
-semantics computes it (`Kernel.codegenIssues`: a step that reads a shared array it stores to, a primitive of a user, …), for
-which no code is looked up either: the interpreter runs it. -/
+there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, or a kernel with `Kernel.codegenIssues` (a step that reads its
+neighbour's entry of a shared array it stores to, a primitive of a user, …), for which no code is looked up either: the
+interpreter runs it. `Host.textIssues`, which `kernel_precompile` asks, also refuses a `#` in the text: only the texts of the
+library's primitives could bring one, and none does. -/
 unsafe def findEntry (k : Kernel) (name : String) (p : Prec) (ts : List String) : BaseIO USize := do
   unless k.codegenIssues.isEmpty do return 0
   -- the pieces are the same for all targets
@@ -350,7 +351,9 @@ set_option linter.numlean.jitSites false in
 /-- Why a launch at a host scalar does not run compiled code; `coded`: the kernel has an entry. -/
 @[noinline, nospecialize] def whyRefused (k : Kernel) (coded : Bool) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims ms : List Nat) (proved : Bool) : String :=
-  (if !coded then "it has no compiled code: no module of the program registered it, and NUMLEAN_JIT=off, no C " ++
+  let issues := k.codegenIssues
+  (if !issues.isEmpty then s!"it has no compiled code, because the code generator does not print {"; ".intercalate issues}"
+    else if !coded then "it has no compiled code: no module of the program registered it, and NUMLEAN_JIT=off, no C " ++
       "compiler, or its compilation failed"
     else whySemantics k params ins gdims ms proved) ++
   s!"; and the launch has {axesSize gdims * k.groupSize} work items, more than {semanticsSmall} (`semanticsSmall`), " ++

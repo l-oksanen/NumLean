@@ -514,6 +514,9 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true (par := true)
   -- a shared array of vectors, with a store and a load outside it
   check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
+  -- steps that update the own entry of a shared array
+  check cc X w "swapShared" swapShared () (↑(vec 12 (g X 24)), ()) [3] (z 12) true (par := true)
+  check cc X w "ownShared" ownShared () (↑(vec 18 (g X 25)), ()) [3] (z 18) true (par := true)
   -- a work-group program with a loop of the group
   -- the floating-point semantics that `-ffast-math` changes: a NaN, a negative zero, a large and a small operand
   let xf := vec 21 fun i => match i % 7 with

@@ -21,8 +21,11 @@ work-group program reads the shared arrays as they were when it began. Compiled 
   storage of the input, whose components load scalars that the others are stored to. Each is launched as a kernel made at run
   time (`ElemKernel.runFlatInPlace`, the general way) and as a constant of the program, which from its second launch on is
   one call of C (`Host.Jit.launchOneIn`): the checks ask that this call ran it;
-* `rotateShared`, `swapShared`: a step that loads from the shared array it stores to. The code generator does not print such a
-  step as the semantics computes it (`Kernel.codegenIssues`), so the host has no compiled code for them and the interpreter runs.
+* `swapShared` (same file), `addShared`: a step that loads and stores a shared array at the own entry of each work item. It is
+  compiled (`Prog.stepsOK`), also on more work items than the interpreter runs;
+* `rotateShared`: a step that loads its neighbour's entry of the shared array it stores to. The code stores at once, so the last
+  work item would load what the first has stored: such a kernel has no compiled code (`Kernel.codegenIssues`), and the interpreter
+  runs it. `rotatePrivate` is the same function with the load in a step of its own, into a private variable: it is compiled.
 
 `run` (the group `KernelLang.Host.StoreOrder.run`) checks the results, and which kernels have compiled code.
 -/
@@ -35,6 +38,14 @@ open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang NumLean.
 
 /-! ### Steps that load from the shared array they store to -/
 
+/-- One added to every entry of a shared array. -/
+def addShared : Kernel := kernel% [x] -> [out] shared [s[4]] items 4 =>
+  s[lid] := x[gid * 4 + lid]
+  syncgroup
+  s[lid] := s[lid] + 1.0
+  syncgroup
+  out[gid * 4 + lid] := s[lid]
+
 /-- Every work item stores the entry of its neighbour: the array rotated. -/
 def rotateShared : Kernel := kernel% [x] -> [out] shared [s[4]] items 4 =>
   s[lid] := x[gid * 4 + lid]
@@ -43,16 +54,63 @@ def rotateShared : Kernel := kernel% [x] -> [out] shared [s[4]] items 4 =>
   syncgroup
   out[gid * 4 + lid] := s[lid]
 
-/-- The parts of a shared pair exchanged: every work item loads its own element only. -/
-def swapShared : Kernel := kernel% [x] -> [out] shared [s[4] : real[2]] items 4 =>
-  s[lid] := vec(x[gid * 4 + lid], 7.0)
+/-- The array rotated through a private variable. -/
+def rotatePrivate : Kernel := kernel% [x] -> [out] shared [s[4]] items 4 =>
+  let mut v : real := 0
+  s[lid] := x[gid * 4 + lid]
   syncgroup
-  s[lid] := vec(s[lid][1], s[lid][0])
+  v := s[(lid + 1) % 4]
   syncgroup
-  out[gid * 4 + lid] := s[lid][0] * 100.0 + s[lid][1]
+  s[lid] := v
+  syncgroup
+  out[gid * 4 + lid] := s[lid]
 
-#guard swapPairs.toKernel.codegenIssues.isEmpty && rotateTriples.toKernel.codegenIssues.isEmpty
-#guard [rotateShared, swapShared].all (·.codegenIssues == ["a step that reads a shared array it stores to"])
+#guard [swapPairs.toKernel, normPairs.toKernel, rotateTriples.toKernel, swapShared, ownShared, addShared, rotatePrivate].all
+  (·.codegenIssues.isEmpty)
+
+/-- Steps whose code would differ from the semantics, or is not recognised: all are refused. -/
+def refused : List Kernel := [
+  rotateShared,
+  -- the own entry and the neighbour's
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    s[lid] := s[lid] + s[(lid + 1) % 4]
+    syncgroup
+    out[gid * 4 + lid] := s[lid],
+  -- a store to the neighbour's entry
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    s[(lid + 1) % 4] := s[lid]
+    syncgroup
+    out[gid * 4 + lid] := s[lid],
+  -- a load after the store: the semantics loads what was there before the step
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    s[lid] := x[gid * 4 + lid]
+    out[gid * 4 + lid] := s[lid],
+  -- a store under a condition, then a load
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    if x[gid] < 0.0 then
+      s[lid] := 1.0
+    out[gid * 4 + lid] := s[lid],
+  -- a loop whose next iteration loads what this one has stored
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    for i in [0:3] do
+      s[lid] := s[lid] + x[i]
+    syncgroup
+    out[gid * 4 + lid] := s[lid],
+  -- the work items of a row share the entry `ty`
+  kernel% [x] -> [out] shared [s[6]] items [ty < 2, tx < 3] =>
+    s[ty] := s[ty] + x[tx]
+    syncgroup
+    out[gid * 6 + lid] := s[lid],
+  -- a vector load of the array
+  { sig := { params := [], bufs := [.real], outs := [.real] }, shared := [.real], sharedSizes := [4], groupAxes := [4]
+    body := .step (.store .here (.param .here) (.comp (.loadv .here 2 (.param .here)) (.litInt 0))) }]
+
+#guard refused.all (·.codegenIssues == [Kernel.stepIssue])
+
+-- the message of a large launch names the issue, and not the compiler
+#guard
+  let why := Host.Jit.whyRefused (R := Float) rotateShared false () (AnyBuf.ofTensor (Tensor.replicate 0 : Float^[4]), ()) [1] [4] false
+  (why.splitOn Kernel.stepIssue).length == 2 && (why.splitOn "NUMLEAN_JIT").length == 1
 
 /-! ### The constants -/
 
@@ -73,6 +131,21 @@ theorem stepSafe_lid {S : Sig} {shared Γ : List Ty} (n : Nat) (gdims : List Nat
     (bufs : Bufs R S.bufs) (g : Nat) {τ : Ty} (v : Var shared τ) (w : Var (shared ++ S.outs) τ)
     (hw : Var.split shared w = .inl v) (e : Expr (stepSig S shared 0) Γ τ) :
     Stmt.StepSafe (R := R) n gdims params bufs g (.store w (.param .here) e : Stmt (stepSig S shared 0) Γ) := by
+  refine stepSafe_of_disjoint _ _ _ _ _ _ ?_ ?_
+  · intro δ sh ρ lid
+    simp [Write.sharedKeysAll, Stmt.writes, hw]
+  · intro δ sh ρ ρ' lid lid' k hk hk'
+    simp [Write.sharedKeysAll, Stmt.writes, hw, Expr.eval, stepCtx, Env.get] at hk hk'
+    have h := hk.symm.trans hk'
+    simp only [Prod.mk.injEq, true_and] at h
+    exact Fin.ext (by exact_mod_cast h)
+
+/-- The same after an assignment to a private variable. -/
+theorem stepSafe_assign_lid {S : Sig} {shared Γ : List Ty} (n : Nat) (gdims : List Nat) (params : Env R S.params)
+    (bufs : Bufs R S.bufs) (g : Nat) {τ σ : Ty} (u : Var Γ σ) (c : Expr (stepSig S shared 0) Γ σ) (v : Var shared τ)
+    (w : Var (shared ++ S.outs) τ) (hw : Var.split shared w = .inl v) (e : Expr (stepSig S shared 0) Γ τ) :
+    Stmt.StepSafe (R := R) n gdims params bufs g
+      (.seq (.assign u c) (.store w (.param .here) e) : Stmt (stepSig S shared 0) Γ) := by
   refine stepSafe_of_disjoint _ _ _ _ _ _ ?_ ?_
   · intro δ sh ρ lid
     simp [Write.sharedKeysAll, Stmt.writes, hw]
@@ -115,6 +188,31 @@ theorem rotateShared_independent (x : BufView R .real) (n m : Nat) :
   · unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
     simp only [rotateShared, eval_seq, eval_skip]
     rw [out_eval_step, out_eval_of_noOut _ _ _ _ _ _ (by decide), out_eval_of_noOut _ _ _ _ _ _ (by decide)]
+    simp [Stmt.writes, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, stepCtx, Var.idx, List.finRange_succ,
+      axesSize, IBin.eval, Env.get]
+
+theorem addShared_independent (x : BufView R .real) (n m : Nat) :
+    addShared.Independent (R := R) () (x, ()) [n] m := by
+  refine independent_of_keys addShared _ _ n m (fun g => ?_) (fun g => ?_)
+  · simp only [addShared, Prog.AllSteps]
+    exact ⟨stepSafe_lid _ _ _ _ _ .here _ rfl _, stepSafe_lid _ _ _ _ _ .here _ rfl _,
+      stepSafe_of_noShared _ _ _ _ _ _ (by decide), trivial⟩
+  · unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
+    simp only [addShared, eval_seq, eval_skip]
+    rw [out_eval_step, out_eval_of_noOut _ _ _ _ _ _ (by decide), out_eval_of_noOut _ _ _ _ _ _ (by decide)]
+    simp [Stmt.writes, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, stepCtx, Var.idx, List.finRange_succ,
+      axesSize, IBin.eval, Env.get]
+
+theorem rotatePrivate_independent (x : BufView R .real) (n m : Nat) :
+    rotatePrivate.Independent (R := R) () (x, ()) [n] m := by
+  refine independent_of_keys rotatePrivate _ _ n m (fun g => ?_) (fun g => ?_)
+  · simp only [rotatePrivate, Prog.AllSteps]
+    exact ⟨stepSafe_assign_lid _ _ _ _ _ _ _ .here _ rfl _, stepSafe_of_noShared _ _ _ _ _ _ (by decide),
+      stepSafe_lid _ _ _ _ _ .here _ rfl _, stepSafe_of_noShared _ _ _ _ _ _ (by decide), trivial⟩
+  · unfold Kernel.evalGroup Kernel.initState Kernel.groupSize
+    simp only [rotatePrivate, eval_seq, out_eval_letMut, eval_skip]
+    rw [out_eval_step, out_eval_of_noOut _ _ _ _ _ _ (by decide), out_eval_of_noOut _ _ _ _ _ _ (by decide),
+      out_eval_of_noOut _ _ _ _ _ _ (by decide)]
     simp [Stmt.writes, Write.toOuts, Var.split, Write.scalarsAt, Expr.eval, stepCtx, Var.idx, List.finRange_succ,
       axesSize, IBin.eval, Env.get]
 
@@ -203,8 +301,20 @@ def checkAt [HasHostScalar R Rs] (name : String) (jit : Bool) (ofFloat : Float �
   let z : R^[4 * n] := Tensor.replicate 0
   same bits (at_ "a shared array rotated") (rotateShared.run () i4 [n] z (rotateShared_independent _ _ _))
     (rotateShared.evalTensor () i4 [n] z)
+  same bits (at_ "a shared array rotated through a private variable")
+    (rotatePrivate.run () i4 [n] z (rotatePrivate_independent _ _ _)) (rotateShared.evalTensor () i4 [n] z)
+  same bits (at_ "one added to a shared array") (addShared.run () i4 [n] z (addShared_independent _ _ _))
+    (addShared.evalTensor () i4 [n] z)
   same bits (at_ "the parts of a shared pair exchanged") (swapShared.run () i4 [n] z (swapShared_independent _ _ _))
     (swapShared.evalTensor () i4 [n] z)
+
+/-- A launch of `addShared` on 80000 work items, more than the interpreter runs (`semanticsSmall`): the process ends unless
+compiled code runs. -/
+def checkLarge (name : String) (ofFloat : Float → R) (bits : R → UInt64) : IO Unit := do
+  let x : R^[80000] := Tensor.ofFn fun i => ofFloat (f64 i.val)
+  same bits s!"one added to a shared array at {name}, 80000 work items"
+    (addShared.run () (AnyBuf.ofTensor x, ()) [20000] (Tensor.replicate 0 : R^[80000]) (addShared_independent _ _ _))
+    (Tensor.ofFn fun i => x[i] + ofFloat 1.0)
 
 variable (R) in
 /-- Whether the host has compiled code for `k` at `R`. -/
@@ -212,11 +322,12 @@ def hasCode (k : Kernel) : IO Bool :=
   Util.hasCode (KernelOps.compiled (R := R) (Rs := Rs) (Rt := Rt) (k := k))
 
 variable (R) in
-/-- The kernels in place have compiled code (unless the JIT is off), those with such a step have none. -/
+/-- The kernels in place have compiled code (unless the JIT is off), `rotateShared` has none. -/
 def checkCode (name : String) (jit : Bool) : IO Unit := do
   for (what, k, want) in [("swapPairs", swapPairs.toKernel, jit), ("normPairs", normPairs.toKernel, jit),
       ("rotateTriples", rotateTriples.toKernel, jit),
-      ("rotateShared", rotateShared, false), ("swapShared", swapShared, false)] do
+      ("swapShared", swapShared, jit), ("addShared", addShared, jit), ("rotatePrivate", rotatePrivate, jit),
+      ("rotateShared", rotateShared, false)] do
     let got ← hasCode (R := R) (Rs := Rs) (Rt := Rt) k
     check (got == want) s!"StoreOrder: compiled code of {what} at {name}: {got}, expected {want}"
 
@@ -230,6 +341,9 @@ def run : IO Unit := do
     checkAt "Float64" jit id Float.toBits n
   checkCode Float32 "Float32" jit
   checkCode Float64 "Float64" jit
+  if jit then
+    checkLarge "Float32" Float.toFloat32 (fun v : Float32 => v.toBits.toUInt64)
+    checkLarge "Float64" id Float.toBits
   IO.println "launches that load from where they store: the bits of the interpreter"
 
 end NumLean.Tests.KernelLang.Host.StoreOrder

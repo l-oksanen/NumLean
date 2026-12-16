@@ -68,11 +68,11 @@ this code needs is `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` of `Mac
 `Kernel.inBounds … (lz := true)` decides. There the size of an output counts **elements**: for an output of small
 arrays of `n` scalars it is `wn / n` (rounded down), so that an element inside has all its scalars inside.
 
-**A step is the step of the semantics** when no step reads a shared array that it stores to (`Prog.stepsOK`):
+**A step is the step of the semantics** when it reads no shared array that it stores to, or every work item touches its own
+entry `lid` of that array only and loads it before it stores it (`Prog.stepsOK`):
 this lowering requires it (`Kernel.codegenIssues` reports a kernel without it). The semantics lets a step read
 the shared arrays as they were when it began and applies its stores when it ends, in the order of the local
-index; the sequential code stores at once, in that order, and a step that does not read what it stores cannot
-tell the difference. On a device the stores of a step must also go to different locations
+index; the code stores at once, and no load of such a step finds a location that the step has stored to. On a device the stores of a step must also go to different locations
 (`Kernel.Independent`, which a launch demands).
 
 ## What is trusted
@@ -951,10 +951,15 @@ def Kernel.lowerDevice (k : Kernel) (istore : List (Nat × Bool) := []) : List C
     [k.lowerSpmd istore (some true), { k.lowerSpmd istore (some false) with name := Codegen.fnNameIn }]
   else [k.lowerSpmd istore]
 
-/-- **What the kernel uses that the generated code does not compute as the semantics does**, each once; empty
+/-- The issue of a kernel with a step that fails `Prog.stepsOK`. -/
+def Kernel.stepIssue : String :=
+  "a step that reads a shared array it stores to (other than each work item its own entry `[lid]`, before it stores there): " ++
+    "load into a private variable, syncgroup, then store"
+
+/-- **What the kernel uses for which the generated code is not known to compute what the semantics does**, each once; empty
 for a kernel that can be compiled. `device`: for `Kernel.lowerSpmd` (a device has at most three dimensions). -/
 def Kernel.codegenIssues (k : Kernel) (device : Bool := false) : List String :=
-  ((if k.body.stepsOK then [] else ["a step that reads a shared array it stores to"]) ++
+  ((if k.body.stepsOK then [] else [Kernel.stepIssue]) ++
     (if k.shared.any (fun τ => match τ with | .bool => true | _ => false) then ["a shared array of bool"] else []) ++
     (if k.sig.bufs.any (fun τ => match τ with | .bool | .iarr _ => true | _ => false) then
       ["a buffer of bool or of small arrays of integers"] else []) ++

@@ -34,6 +34,7 @@ interpreter.
 * `mixedAxes`: the position on the axes of a launch, read for two different numbers of axes (so it is computed
   from `gid` by divisions);
 * `sharedVecs`: a shared array of small arrays, stored to and loaded from outside its bounds;
+* `swapShared`, `ownShared`: steps that load and store a shared array at the own entry of the work item;
 * `fastMath`: the floating-point semantics that `-ffast-math` would change (contraction, reassociation, NaNs,
   signed zeros);
 * `twoSteps`: a work-group of 2 x 3 work items with a shared array, a loop of the group, a private small array
@@ -239,5 +240,28 @@ def sharedVecs : Kernel where
             (.toReal (.litInt (c.val : Int))))))
       (.step (.store (.there .here) (.ibin .add (.ibin .mul .gid (.litInt 3)) (.param .here))
         (.dot (.load .here (.param .here)) (.load .here (.ibin .add (.param .here) (.litInt 1))))))
+
+/-- The parts of a shared pair exchanged: a step that loads and stores the shared array at the own entry of the work item. -/
+def swapShared : Kernel := kernel% [x] -> [out] shared [s[4] : real[2]] items 4 =>
+  s[lid] := vec(x[gid * 4 + lid], 7.0)
+  syncgroup
+  s[lid] := vec(s[lid][1], s[lid][0])
+  syncgroup
+  out[gid * 4 + lid] := s[lid][0] * 100.0 + s[lid][1]
+
+/-- A work-group of 2 x 3 work items that update their own entries of two shared arrays in a loop of the group, under a
+condition on what they load, and then read their neighbours'. -/
+def ownShared : Kernel := kernel% [x] -> [out] shared [s[6], t[6]] items [ty < 2, tx < 3] =>
+  s[lid] := x[gid * 6 + lid]
+  t[lid] := real(tx - ty)
+  syncgroup
+  for k in [0:3] do
+    if s[lid] < t[lid] then
+      t[lid] := t[lid] * 0.5 + s[lid]
+      s[lid] := real(k) + 0.25
+    else
+      s[lid] := s[lid] * 0.5 - 1.0
+    syncgroup
+  out[gid * 6 + lid] := s[lid] + t[(lid + 1) % 6]
 
 end NumLean.Tests.KernelLang.Codegen

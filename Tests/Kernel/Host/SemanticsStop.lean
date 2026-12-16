@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import Tests.Kernel.Host.Launch
+public import Tests.Kernel.Host.StoreOrder
 public import Tests.Kernel.Codegen.Floor
 
 /-!
@@ -28,6 +29,8 @@ The cases, one per reason of `Host.whySemantics` and per site; the launches are 
 * `grid`: `outerK` on a grid of three axes (the host code serves two);
 * `pre`: `tileK 16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `launch`, which takes no
   proof of `Kernel.CallsPre` (the reason names the launches that do);
+* `issue`: `rotateShared` (`Tests/Kernel/Host/StoreOrder.lean`), a kernel that the code generator refuses (the reason is its issue,
+  and not the compiler);
 * `overflow`: `prodK` with the offset `2 ^ 40 * 0 * 2 ^ 40`, every integer of the launch is
   small, the test in C multiplies the factors in another order and meets `2 ^ 80`, and the reason says so (only the stop, as `defaultLarge`);
 * `defaultLarge`: `tensorScal` of `tensorRingOpsByLanes` at `Float64` with the default `KernelOps` named (the
@@ -129,6 +132,14 @@ def cases : List Case :=
       run := fun _ => digest ((tileK 16).runFlat ((0.25 : Float64), ()) (tileIns 64) [large])
       small := some (fun _ => digest ((tileK 16).runFlat ((0.25 : Float64), ()) (tileIns 64) [64]),
         fun _ => digest ((tileK 16).toKernel.evalTensorAt ((0.25 : Float64), ()) (tileIns 64) [64] 0 (vec 64 fun _ => 0)))
+      ref := none
+      optIn := false },
+    { name := "issue", why := "it has no compiled code, because the code generator does not print " ++ Kernel.stepIssue
+      run := fun _ => digest (StoreOrder.rotateShared.run () (↑(vec 8 (g p64 3)), ()) [large / 4] (vec 8 fun _ => 0)
+        (StoreOrder.rotateShared_independent _ _ _))
+      small := some (fun _ => digest (StoreOrder.rotateShared.run () (↑(vec 8 (g p64 3)), ()) [2] (vec 8 fun _ => 0)
+          (StoreOrder.rotateShared_independent _ _ _)),
+        fun _ => digest (StoreOrder.rotateShared.evalTensorAt () (↑(vec 8 (g p64 3)), ()) [2] 0 (vec 8 fun _ => 0)))
       ref := none
       optIn := false },
     { name := "overflow", why := "does not fit 64 bits"

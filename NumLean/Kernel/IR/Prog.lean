@@ -109,11 +109,46 @@ def Stmt.sharedReads {d : Nat} {Γ : List Ty} (s : Stmt (stepSig S shared d) Γ)
 def Stmt.sharedStores {d : Nat} {Γ : List Ty} (s : Stmt (stepSig S shared d) Γ) : List Nat :=
   (s.storesTo.filter (· < shared.length)).eraseDups
 
-/-- No step reads a shared array that it stores to. -/
+/-- Every load of the shared array `a` in an expression of a step is at the local index `lid`, the first parameter of a step. -/
+def Expr.lidLoads (a : Nat) {S : Sig} {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → Bool
+  | _, .var _ | _, .param _ | _, .gid | _, .len _ | _, .litInt _ | _, .litNat _ | _, .litSci _ _ _
+  | _, .litBool _ | _, .dim _ _ | _, .odim _ | _, .gaxis _ _ => true
+  | _, .load b i => i.lidLoads a && (b.idx != a || isLid i)
+  | _, .loadv b _ i => i.lidLoads a && b.idx != a
+  | _, .runa _ e | _, .ineg e | _, .not e | _, .toReal e | _, .vconst e | _, .vuna _ e => e.lidLoads a
+  | _, .rbin _ e f | _, .ibin _ e f | _, .rcmp _ e f | _, .icmp _ e f | _, .and e f | _, .or e f
+  | _, .vbin _ e f | _, .dot e f => e.lidLoads a && f.lidLoads a
+  | _, .comp e k => e.lidLoads a && k.lidLoads a
+  | _, .select c e f => c.lidLoads a && (e.lidLoads a && f.lidLoads a)
+  | _, .vofFn f => (List.finRange _).all fun j => (f j).lidLoads a
+  | _, .call _ xs => (List.finRange _).all fun j => (xs j).lidLoads a
+where
+  /-- The expression is the local index. -/
+  isLid {S : Sig} {Γ : List Ty} {τ : Ty} : Expr S Γ τ → Bool
+    | .param v => v.idx == 0
+    | _ => false
+
+/-- **Every work item touches its own entry of the shared array `a` only, and loads it before it stores it**: every load and every
+store of `a` is at the local index `lid`, which no two work items of a group share, and no load of `a` comes after a store to
+`a` (in a loop that stores to `a`: there is none). Then no load finds what the step has stored, whether the stores take effect
+when the step ends (the semantics) or at once (the generated code). -/
+def Stmt.ownEntry (a : Nat) {S : Sig} : {Γ : List Ty} → Stmt S Γ → Bool
+  | _, .skip => true
+  | _, .seq s t => s.ownEntry a && (t.ownEntry a && !(s.storesTo.contains a && t.loadBufs.contains a))
+  | _, .assign _ e => e.lidLoads a
+  | _, .setComp _ k e => k.lidLoads a && e.lidLoads a
+  | _, .letMut e rest => e.lidLoads a && rest.ownEntry a
+  | _, .ite c t e => c.lidLoads a && (t.ownEntry a && e.ownEntry a)
+  | _, .forRange lo hi body =>
+    lo.lidLoads a && (hi.lidLoads a && (body.ownEntry a && !(body.storesTo.contains a && body.loadBufs.contains a)))
+  | _, .store b i e => i.lidLoads a && (e.lidLoads a && (b.idx != a || Expr.lidLoads.isLid i))
+
+/-- In every step, a shared array that it reads and stores to is touched by every work item at its own entry only, loads before
+stores (`Stmt.ownEntry`). A step that fails this may still not tell when its stores take effect: the check is on the syntax. -/
 def Prog.stepsOK : {d : Nat} → {Γ : List Ty} → Prog S shared d Γ → Bool
   | _, _, .skip => true
   | _, _, .seq a b => a.stepsOK && b.stepsOK
-  | _, _, .step s => s.sharedReads.all fun a => !s.sharedStores.contains a
+  | _, _, .step s => s.sharedReads.all fun a => !s.sharedStores.contains a || s.ownEntry a
   | _, _, .letMut _ rest => rest.stepsOK
   | _, _, .forRange _ _ body => body.stepsOK
 
