@@ -172,18 +172,23 @@ def buf (i : Nat) (ty : Ty) : M Unit := do
 
 /-! ### The arithmetic of the test -/
 
+/-- Add the condition `c` to the flag of an overflow, at once: without the empty `__asm__` the compiler keeps the conditions of the
+test apart, each a byte on the stack (some ten stores per launch, which wait behind those of the launch before), until it
+branches on them one by one. -/
+def overflow (c : String) : String := s!"hk_ov |= {c}; __asm__(\"\" : \"+r\"(hk_ov));"
+
 /-- The product. -/
 def mul (a b : String) : M String :=
   if a == "0" || b == "0" then return "0"
   else if a == "1" then return b
   else if b == "1" then return a
-  else named s!"{a}*{b}" fun n => say s!"uint64_t {n}; hk_ov |= __builtin_mul_overflow({a}, {b}, &{n});\n"
+  else named s!"{a}*{b}" fun n => say s!"uint64_t {n}; {overflow s!"__builtin_mul_overflow({a}, {b}, &{n})"}\n"
 
 /-- The sum. -/
 def add (a b : String) : M String :=
   if a == "0" then return b
   else if b == "0" then return a
-  else named s!"{a}+{b}" fun n => say s!"uint64_t {n}; hk_ov |= __builtin_add_overflow({a}, {b}, &{n});\n"
+  else named s!"{a}+{b}" fun n => say s!"uint64_t {n}; {overflow s!"__builtin_add_overflow({a}, {b}, &{n})"}\n"
 
 /-- The quotient rounded up, `(a - 1) / c + 1` with the operations of the natural numbers. -/
 def cdiv (a c : String) : M String :=
@@ -197,7 +202,7 @@ def literal (c : Nat) : M String :=
 
 /-- A magnitude that the launch read; `2 ^ 64 - 1` is an unknown one. -/
 def magnitude (m : String) : M String :=
-  named s!"|{m}|" fun n => say s!"uint64_t {n} = {m}; hk_ov |= {m} == ~(uint64_t)0;\n"
+  named s!"|{m}|" fun n => say s!"uint64_t {n} = {m}; {overflow s!"{m} == ~(uint64_t)0"}\n"
 
 /-- The value of an atom (`Kernel.atoms`); `elems` the elements of an output. -/
 def atom (elems : Nat → M String) : Atom → M String

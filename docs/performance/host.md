@@ -2168,9 +2168,15 @@ Vectors, `Float64`, ns, old / new (best of 5):
 | complex updates and reductions, 4 to 1000 | median 1.00 |
 | complex matrix products, 16 to 288 | median 0.97 |
 
-**The finished branch, once more** (`hostTableBench`, contiguous operands, n = 16, 100, 1000, all operations, both precisions; 9 rounds, load 2 to 3): median of
-132 rows 0.96. Ten rows are over 1.05: the launches of `sum` and `dot` at 16 and 100 (1.05 to 1.09), where the instance runs NumLean's loop, and two rows of
-that loop itself (`axpy` 1.18, `dot` 1.08 at 16), whose source did not change.
+**The finished branch, once more** (`hostTableBench`, contiguous operands, n = 16, 100, 1000, the vector operations, `gemv` and
+`ger`, both precisions, one thread; 9 alternating rounds on each of two performance cores, load 2 to 3, the clock of the laptop low):
+median of 108 rows 0.99, five over 1.05, the same five on both cores. Two are NumLean's loop, whose source did not change (`axpy` and
+`dot` of 16 `double`s through the instance, 1.17 and 1.10). Three are `scal` at 1000, accepted: the launch of `Float32` 1.15 (99 to
+114 ns), through the instance 1.07, the launch of `Float64` 1.07. The body of `scal` is the same machine code as before; the rest is
+the launch. A launch of a thousand entries ends with more stores than the CPU has written, and the stores of the next launch wait
+behind them, so a store that costs nothing at n = 100 (`scal` 1.01 there) costs here. Two kinds were removed after the review, with
+`scal` at 1.24, `sum` at 1.09 and `dot` at 1.08 before: the operands that `numlean_jit_launch_on` put aside, and the flags of an
+overflow that the entry kept on the stack. `gemm` was not repeated (median 1.00 to 1.03 at 1000 before).
 
 **The updates at the default threads, n = 70000 to 300000.** Until the review of the branch the team of a launch came from its
 operations alone, and `scal` (3 operations per entry), `mul` (4) and copies (2) got fewer threads than `axpy` (5): up to 2.5 times

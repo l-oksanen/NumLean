@@ -741,6 +741,12 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_on(b_lean_obj_arg k, size_t slot, ui
                                                b_lean_obj_arg i5, b_lean_obj_arg i6, b_lean_obj_arg i7, b_lean_obj_arg m,
                                                lean_obj_arg y, b_lean_obj_arg n, b_lean_obj_arg x, b_lean_obj_arg p,
                                                b_lean_obj_arg z, uint8_t axis, b_lean_obj_arg e) {
+  /* The words of the operands go to their place before anything else. A launch of a thousand entries ends with more stores than the
+     CPU has written yet, and every store of the next launch waits behind them (10 ns in all): no operand is put aside first. */
+  uint64_t a[6 + OPERAND_INTS + 2 * OPERAND_BUFS + 2]; /* 5 .. : the real, the integers, the buffers (as many as the kernel has) */
+  a[5] = bits;
+  a[6] = (size_t)i0, a[7] = (size_t)i1, a[8] = (size_t)i2, a[9] = (size_t)i3;
+  a[10] = (size_t)i4, a[11] = (size_t)i5, a[12] = (size_t)i6, a[13] = (size_t)i7;
   kept_kernel* kept = kept_find(k);
   if (!kept || slot > 1 || !lean_is_scalar(m) || !lean_is_scalar(n) || !lean_is_scalar(p) || !lean_is_scalar(e)) goto general;
   jit_cell* cell = kept->cell;
@@ -752,9 +758,7 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_on(b_lean_obj_arg k, size_t slot, ui
     goto general;
   y = lean_sarray_ensure_exclusive(y);
   uint64_t c[ONE_WORDS];
-  uint64_t a[6 + OPERAND_INTS + 2 * OPERAND_BUFS + 2] = {
-      (size_t)c, (size_t)&numlean_jit_big, (size_t)y, axis, ng, bits,
-      (size_t)i0, (size_t)i1, (size_t)i2, (size_t)i3, (size_t)i4, (size_t)i5, (size_t)i6, (size_t)i7};
+  a[0] = (size_t)c, a[1] = (size_t)&numlean_jit_big, a[2] = (size_t)y, a[3] = axis, a[4] = ng;
   uint64_t* b = a + 6 + OPERAND_INTS;
   if (own) {
     b[0] = lean_unbox(m);
