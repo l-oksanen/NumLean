@@ -20,25 +20,20 @@ opt-in:
   result, which is the reference semantics (`Kernel.evalTensorAt`, evaluated directly in the parent: a direct
   evaluation of the semantics is no launch and is not gated).
 
-The cases, one per reason of `Host.Plan.whySemantics` and per site:
+The cases, one per reason of `Host.whySemantics` and per site; the launches are those of the host's `KernelOps`:
 
-* `wide`: `axpyS` with an offset of `10 ^ 30` (no machine integer holds the integers of the launch);
+* `wide`: `offK`, a load at an offset of a parameter, with an offset of `10 ^ 30` (no machine integer holds the integers of the launch);
 * `store`: `spmv` with a buffer of integers stored in 64 bits (the host code reads `int` as 32 bits);
 * `grid`: `outerK` on a grid of three axes (the host code serves two);
-* `member`: the member `5` of the family `axpyFam`, whose members `0 … 3` are compiled (`Host.Family.slow`, what
-  `Family.run` calls for a member without code);
-* `pre`: `tileK16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `runAt`, which takes no
+* `pre`: `tileK 16` (`Tests/Kernel/Codegen/Floor.lean`, a call of `floorIn`) launched by `launch`, which takes no
   proof of `Kernel.CallsPre` (the reason names the launches that do);
-* `overflow`: `prodK` with the offset `2 ^ 40 * 0 * 2 ^ 40`, through the host instance: every integer of the launch is
+* `overflow`: `prodK` with the offset `2 ^ 40 * 0 * 2 ^ 40`, every integer of the launch is
   small, the test in C multiplies the factors in another order and meets `2 ^ 80`, and the reason says so (only the stop, as `defaultLarge`);
 * `defaultLarge`: `tensorScal` of `tensorRingOpsByLanes` at `Float64` with the default `KernelOps` named (the
   interpreter, `instKernelOpsDefault`; the instance found at `Float64` is the host's, which runs the kernel compiled
   by the JIT), over `2 ^ 17` entries: more than `semanticsSmall` work items (only
   the stop: with the opt-in the interpreter takes minutes here);
 * `defaultSmall`: the same over `1000` entries: the interpreter runs silently, without the opt-in.
-
-Not tested here: `Host.launch` / `Host.launchInPlace` without code (no kernel of the tests is launched through the
-registry without compiled code; the reason is a constant string).
 -/
 
 @[expose] public section
@@ -47,7 +42,7 @@ namespace NumLean.Tests.KernelLang.Host.SemanticsStop
 
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang.Codegen
 open NumLean.Tests.KernelLang.Examples NumLean.Tests.KernelLang.Host
-open NumLean.Tests.KernelLang.Codegen.Floor (tileK tileK16 tileIns)
+open NumLean.Tests.KernelLang.Codegen.Floor (tileK tileIns)
 
 /-- A digest of the bits of a tensor. -/
 def digest {m : Nat} (t : Float64^[m]) : UInt64 :=
@@ -67,9 +62,11 @@ structure Case where
   interpretation takes minutes). -/
   optIn : Bool := true
 
-/-- `axpyS` and its operands with the offset `xo`. -/
-def axpySArgs (xo : Int) : Env Float64 axpyS.toKernel.sig.params × Ins Float64 axpyS.toKernel.sig.bufs :=
-  ((0.5, (xo, ((1 : Int), ((0 : Int), ((1 : Int), ()))))), (↑(vec 13 (g p64 4)), ↑(vec 12 (g p64 5)), ()))
+/-- A load at an offset that is a parameter. -/
+def offK : ElemKernel .real := kernel% (p : int) [x] => return x[gid + p]
+
+/-- The operands of `offK`. -/
+def offIns : Ins Float64 offK.toKernel.sig.bufs := (↑(vec 13 (g p64 4)), ())
 
 /-- The operands of `spmv` with the row pointers stored in 64 bits. -/
 def spmvIns : Ins Float64 spmv.toKernel.sig.bufs :=
@@ -79,12 +76,6 @@ def spmvIns : Ins Float64 spmv.toKernel.sig.bufs :=
 
 /-- The operands of `outerK`. -/
 def outerIns : Ins Float64 outerK.toKernel.sig.bufs := (↑(vec 6 (g p64 17)), ↑(vec 4 (g p64 18)), ())
-
-/-- The member `5` of `axpyFam`: its parameters (every offset and stride `0`) and operands. -/
-def famParams : Env Float64 (axpyFam 5).toKernel.sig.params := (0.5, Env.ints (fun _ => 0) _)
-
-/-- The operands of the member `5`. -/
-def famIns : Ins Float64 (axpyFam 5).toKernel.sig.bufs := (↑(vec 4 (g p64 40)), ↑(vec 4 (g p64 41)), ())
 
 /-- A load at an offset that is a product of three parameters. -/
 def prodK : ElemKernel .real := kernel% (p q r : int) [x] => return x[gid + p * r * q]
@@ -104,23 +95,17 @@ set_option compiler.extract_closed false in
 /-- The cases. -/
 def cases : List Case :=
   [ { name := "wide", why := "not below 2^63"
-      run := fun _ => let (p, i) := axpySArgs (10 ^ 30); digest (axpyS.host64.runAt p i [4] 0 (vec 13 (g p64 4)))
-      ref := some fun _ => let (p, i) := axpySArgs (10 ^ 30)
-        digest (axpyS.toKernel.evalTensorAt p i [4] 0 (vec 13 (g p64 4))) },
+      run := fun _ => digest (offK.runFlat ((10 ^ 30 : Int), ()) offIns [4])
+      ref := some fun _ => digest (offK.toKernel.evalTensorAt ((10 ^ 30 : Int), ()) offIns [4] 0 (vec 4 fun _ => 0)) },
     { name := "store", why := "the input buffer 0 is integers not stored as the compiled code reads them"
-      run := fun _ => digest (spmv.host64.runAt () spmvIns [5] 0 (vec 5 fun _ => 0))
+      run := fun _ => digest (spmv.runFlat () spmvIns [5])
       ref := some fun _ => digest (spmv.toKernel.evalTensorAt () spmvIns [5] 0 (vec 5 fun _ => 0)) },
     { name := "grid", why := "the grid of the launch has 3 axes and the compiled code serves 2"
-      run := fun _ => digest (outerK.host64.runAt () outerIns [2, 3, 4] 0 (vec 24 fun _ => 0))
+      run := fun _ => digest (outerK.runFlat () outerIns [2, 3, 4])
       ref := some fun _ => digest (outerK.toKernel.evalTensorAt () outerIns [2, 3, 4] 0 (vec 24 fun _ => 0)) },
-    { name := "member", why := "the family has no compiled code for the member 5"
-      run := fun _ => digest (Host.Family.slow (fun r => (axpyFam r).toKernel) 5 famParams famIns [1, 1, 1, 1, 1]
-        (vec 4 (g p64 40)))
-      ref := some fun _ => digest ((axpyFam 5).toKernel.evalTensor famParams famIns [1, 1, 1, 1, 1]
-        (vec 4 (g p64 40))) },
     { name := "pre", why := "the kernel calls primitives with preconditions (floorIn), whose calls the test of a " ++
-        "launch does not check: launch it with a proof of `Kernel.CallsPre` (`runAtPre`"
-      run := fun _ => digest (tileK16.host64.runAt ((0.25 : Float64), ()) (tileIns 64) [64] 0 (vec 64 fun _ => 0))
+        "launch does not check: launch it with a proof of `Kernel.CallsPre` (`KernelOps.launchPre`"
+      run := fun _ => digest ((tileK 16).runFlat ((0.25 : Float64), ()) (tileIns 64) [64])
       ref := some fun _ => digest ((tileK 16).toKernel.evalTensorAt ((0.25 : Float64), ()) (tileIns 64) [64] 0
         (vec 64 fun _ => 0)) },
     { name := "overflow", why := "does not fit 64 bits"

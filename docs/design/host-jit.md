@@ -1,6 +1,6 @@
 # The host JIT: generic code reaches compiled kernels
 
-Built on the branch `lane/host-jit` (2026-12): "way 2" of `docs/design/kernels.md` ("Finding compiled code"), a registry of compiled
+"Way 2" of `docs/design/kernels.md` ("Finding compiled code"), the only way to compiled code on the host: a table of compiled
 code keyed by the C text of a kernel, with a compilation at run time on a miss. Code written once,
 `{R Rs : Type} [RealModelOps R Rs]` and no other binder, launches `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`,
 `Tensor.mapMax`, `Tensor.ofFnK` and `ElemKernel.run`; at `Float32` and `Float64` its launches run compiled code. The
@@ -8,10 +8,9 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
 
 ## What runs
 
-* **The key of a kernel** is a hash of its C text (`Kernel/Host/Jit/Text.lean`: the body of a group that
-  `@[kernel_extern (parallel := true)]` prints, with a prelude, no header, no undefined symbol), of the target
+* **The key of a kernel** is a hash of its C text (`Kernel/Host/Jit/Text.lean`: the body of a range of groups, with a prelude, no header, no undefined symbol), of the target
   (`avx512f`, `avx2,fma` or the default, chosen by the CPU, same bits) and of the compiler. The trusted assumption
-  is the one of `@[kernel_extern]` read by the text: "the C compiled from `Kernel.toHostC k` computes `k`", so code
+  is that of `Host.Jit.launchWith`, read by the text: "the C compiled from the text of `k` computes `k`", so code
   compiled from a text serves every kernel with that text.
 * **A launch resolves its text** (`Jit/System.lean`, `c/numlean_jit.c`): the cell prints the text of its own kernel
   (`Prepared.cell_eq`: the cell is the kernel's), then the table of the process (keyed by the hash, and the entry
@@ -105,7 +104,7 @@ entries a stop that names `semanticsSmall`, as on `main`).
 module (a `Tensor.ofFnK` or an `ElemKernel.run`, at a concrete scalar too, in a declaration without
 `@[jit_precompile Float32, Float64]`) runs the interpreter, silently up to 65536 work items, and stops the program above.
 Such a program puts the attribute on the declarations that launch (the linter `linter.numlean.jitSites` finds them). The
-rest, the tensor algebra and its loops, runs its precompiled kernels.
+rest, the tensor algebra and its loops, runs kernels that the library registers (`Kernel/Host/Precompiled/`).
 
 ## The certificate, and the logical definitions
 
@@ -119,9 +118,7 @@ instances. A certificate from `Classical.choice` is noncomputable, so no running
 instances are not definitionally NumLean's (an `ROps Float` whose `mul` adds: the probe of
 `review-jit-platform.md`) cannot hold NumLean's: every reader (`HasHostScalar.hostScalar`,
 `launchWith`, `kernelCompiled`) takes the instances of its context
-(`Tests/Kernel/Host/JitAttacks.lean`). The precompiled code is bound the same way: `Host.Cert` is indexed by
-`ROps`, and `@[kernel_extern]` issues one only where the instances at the scalar are NumLean's
-(`Host.Attr.hostInstancesOK`).
+(`Tests/Kernel/Host/JitAttacks.lean`).
 
 **One logical definition.** `instKernelOpsHost` is logically the interpreter (`Lemmas.launchWith_eq`), `ofFnK` is a launch of `KernelOps`, a map a
 choice of `KernelOps.loopOr` between a loop and a launch that are proved equal. The choice of

@@ -49,13 +49,11 @@ moreLeancArgs = ["-mfma", "-ffp-contract=off"]
 
 Without `-mfma`, `fma` calls libm; with it clang emits an inline `vfmadd`. `-ffp-contract=off` is mandatory with
 `-mfma`: otherwise clang may fuse an `a * b + c` into an FMA and the rounding bounds no longer describe the code.
-The C of a kernel (`@[kernel_extern]`) checks it: compiled with `-ffast-math` or `-ffinite-math-only` it does not
+The C of a kernel checks it: compiled with `-ffast-math` or `-ffinite-math-only` it does not
 compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-optimizations`, `-fno-signed-zeros`, or linked into a
 program with `-ffast-math` (subnormals flushed), the program stops at the first call of the kernel with a message
 (`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A vector library (`-fveclib=…`) changes nothing: the elementary
-functions of a kernel and of Lean code compiled with NumLean imported are calls of the C library, one by one. A package that launches compiled kernels can check
-that no code of its own makes a certificate of compiled code with `#check_host_certificates` in a module that
-imports all of its own (`NumLean/Kernel/Host/Extern/Attr.lean`).
+functions of a kernel and of Lean code compiled with NumLean imported are calls of the C library, one by one.
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
@@ -93,7 +91,7 @@ own); results computed on such a thread are that code's responsibility, not NumL
 runs kernels from eight tasks against a sequential run, bit for bit.
 
 **Parallel kernels.** A large matrix product at `Float32` or `Float64` runs its tiles on several threads, a pool of
-NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Extern/Par.lean`). **The result is the same bits for every number
+NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Par.lean`). **The result is the same bits for every number
 of threads**: every entry of the product is computed by the same code in the same order on whichever thread runs it;
 the threads decide only who computes which tiles. Whether a call uses threads, and how many at most, is decided by
 its size and the tuning table, relative to the machine (all performance cores, one L3 domain, …), and capped when

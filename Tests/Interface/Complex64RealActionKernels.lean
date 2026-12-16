@@ -6,7 +6,6 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Host.Ops.RealAction
 public import Tests.Util
 public meta import Tests.Util
 public import NumLean.Meta.CodegenCheck
@@ -16,7 +15,7 @@ public meta import NumLean.Meta.CodegenCheck
 # The compiled kernels of the real action on `Complex64` tensors, bit for bit
 
 `Complex64.realScalK`, `realAxpyK` (the compiled kernels `scalFlatS`, `axpyFlatS` on the flat storage,
-`NumLean/Kernel/Host/Ops/RealAction.lean`) and `realScalCode`, `realAxpyCode` (with the size dispatch) against
+`NumLean/Kernel/Host/Complex/RealAction.lean`) and `realScalCode`, `realAxpyCode` (with the size dispatch) against
 NumLean's loops `Tensor.Internal.realScal`, `realAxpy` and against the operations `Complex64.realScal`,
 `realAxpy` as the program runs them: **every bit of every component equal** (the kernels are not fused; the
 theorems `Complex64.Lemmas.realScalK_eq`, `realAxpyK_eq` say so of the logic, this checks the compiled C), on
@@ -25,8 +24,8 @@ pseudo-random data (whose products round) at every size `0, …, 70`, at `1000` 
 through the instances (`a • y`, `Axpy.axpy a x y`: `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64`).
 
 **The code of the operations is the dispatch**: the IR of `opScal`, `opAxpy` (calls of `Complex64.realScal`,
-`realAxpy`) and of `instScal`, `instAxpy` (the instances) calls the compiled kernels (`scalFlatS.callVIn64`,
-`axpyFlatS.callVIn64`): the `@[csimp]` theorems of `NumLean/Kernel/Host/CsimpSwaps.lean` are in effect in a
+`realAxpy`) and of `instScal`, `instAxpy` (the instances) launches the kernels (`scalFlatS`,
+`axpyFlatS`): the `@[csimp]` theorems of `NumLean/Kernel/Host/CsimpSwaps.lean` are in effect in a
 module that imports `NumLean`. Checked when this module is elaborated.
 -/
 
@@ -62,10 +61,10 @@ def same {n : Nat} (x y : Tensor Complex64 (Fin n)) : Bool :=
 
 open NumLean.CodegenCheck in
 #eval show Lean.CoreM Unit from do
-  assertIRHas ``opScal ["scalFlatS.callVIn64"] (family := true)
-  assertIRHas ``instScal ["scalFlatS.callVIn64"] (family := true)
-  assertIRHas ``opAxpy ["axpyFlatS.callVIn64"] (family := true)
-  assertIRHas ``instAxpy ["axpyFlatS.callVIn64"] (family := true)
+  assertIRHas ``opScal ["scalFlatS"] (family := true)
+  assertIRHas ``instScal ["scalFlatS"] (family := true)
+  assertIRHas ``opAxpy ["axpyFlatS"] (family := true)
+  assertIRHas ``instAxpy ["axpyFlatS"] (family := true)
 
 /-- The checks at the size `n`. -/
 def atSize (n : Nat) : IO Unit := do
@@ -92,7 +91,7 @@ def atSize (n : Nat) : IO Unit := do
 
 /-- The test program. -/
 def run : IO Unit := do
-  -- 100003 and 1000003 complex entries run on several threads (`Complex64.realTeam`)
+  -- 100003 and 1000003 complex entries run on several threads
   for n in List.range 71 ++ [1000, 4097, 100003, 1000003] do
     atSize n
   -- a tensor of pairs of complex scalars: the flat storage has `4 n` doubles

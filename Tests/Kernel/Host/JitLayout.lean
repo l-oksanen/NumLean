@@ -172,7 +172,7 @@ variable {R Rs : Type} [RealModelOps R Rs]
   if let some hs := (HasHostScalar.hostScalar : Option (HostScalar R Rs)) then
     let v := JitCore.entryVerdict (Host.Jit.Prepared.ofKernelMemo K) hs params ins gdims (ms := [axesSize gdims * out.outWidth])
       (y, ()) false
-    let w := JitCore.verdictWord (Host.Jit.verdict K params ins gdims [axesSize gdims * out.outWidth] false)
+    let w := JitCore.verdictWord (Host.verdict K params ins gdims [axesSize gdims * out.outWidth] false)
     unless v == w && (v != 0) == coded do
       throw <| IO.userError s!"jit kinds: {what}: the verdict of the entry is {v}, of the logic {w}"
   else throw <| IO.userError "jit kinds: no host scalar"

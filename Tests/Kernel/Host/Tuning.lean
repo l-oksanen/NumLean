@@ -198,11 +198,11 @@ def oldMany : Tuning.Op → Nat
   | .sum => 4000 | .axpy => 2000 | .axpySelf => 2000 | .scal => 2000 | .dot => 7000 | .mul => 2000
   | .gemv => 150000 | .gemm => 16000 | .gemvNew => 150000 | .gemmNew => 8000 | _ => 0
 
-/-- Room for a tile of the matrix product at `Float32` (`Host.GemmCodes.pick`), as `Host.choice32` asks. -/
-def tile32 (I J : Nat) : Bool := (realCodes32.gemm.pick I J).isSome
+/-- Room for a tile of the matrix product at `Float32` (`Ops.GemmTune.room`), as `Host.choice32` asks. -/
+def tile32 (I J : Nat) : Bool := Host.gemmTune32.room I J
 
 /-- Room for a tile of the matrix product at `Float64`, as `Host.choice64` asks. -/
-def tile64 (I J : Nat) : Bool := (realCodes64.gemm.pick I J).isSome
+def tile64 (I J : Nat) : Bool := Host.gemmTune64.room I J
 
 /-- **A batch of matrices without room for a tile runs the generic loop**, whatever its work, in the decisions of
 the build (`Host.choice64`): a batch of `8` products `(64 x 64) (64 x J)` with `J = 1, 4` and `(4 x 64) (64 x 64)`;
@@ -356,12 +356,9 @@ open Lean Meta in
 
 /-! ### The schedules (format 2) -/
 
--- the default schedules: the tiles of the product on the performance cores from 2097152 multiply-adds, the panels on
--- at most 4 threads from 262144 entries, the rows of a matrix 65536 multiply-adds per thread, the element-wise
+-- the default schedules: the product on the performance cores from 2097152 multiply-adds, the element-wise
 -- updates 32768 entries per thread at `Float64`, 65536 at `Float32` (stage 2), everything else serial
 #guard Tuning.Tables.default.f64.schedOf .gemm .fast == { compute := ⟨2097152, .cores⟩ }
-#guard Tuning.Tables.default.f32.schedOf .gemmPack .fast == { memory := ⟨262144, .count 4⟩ }
-#guard Tuning.Tables.default.f64.schedOf .gemv .fast == { memory := ⟨65536, .cores⟩ }
 #guard Tuning.Tables.default.f32.schedOf .axpy .fast == { memory := ⟨65536, .cores⟩ }
 #guard Tuning.Tables.default.f64.schedOf .axpy .fast == { memory := ⟨32768, .cores⟩ }
 #guard Tuning.Tables.default.f32.schedOf .dot .fast == .serial

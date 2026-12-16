@@ -19,7 +19,7 @@ public import Tests.Kernel.Host.Util
     rows from `1` by `2`, the columns from `2` by `3`) stored row-major and column-major;
   * `x` row-major, contiguous from an offset, and strided; `y` row-major and strided;
 * the launches of `gemvMatChunk4`, of `gemvMatSet4` (which stores `alpha * row` through the layout of `y`, into `y`), and for a
-  matrix stored by columns with at least `32` rows of `gemvCol32`: they run without bounds tests (`Host.Jit.verdict`);
+  matrix stored by columns with at least `32` rows of `gemvCol32`: they run without bounds tests (`Host.verdict`);
 * shapes that are not a matrix (rows and columns of rank 2 and 3), with `x` row-major (not gathered) and column-major (gathered);
 * a matrix with enough work for several threads: the rows on the pool give the same bits.
 

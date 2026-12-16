@@ -159,9 +159,10 @@ checked against it (the `getElem_…` theorems).
 (`Interface/Host/`) are NumLean's loops, written once for every `ArrayType`; at `ℝ`, `ℂ` and `Array` storage they
 are what runs. The generic `TensorRingOps` is a definition (`instTensorRingOpsOfArrayType`), declared an instance
 per scalar (`ℝ`, `ℂ`, the complex floats), so a storage and a scalar have one instance of it. At the float scalars on `Buffer` storage the code that runs is **the host backend of the kernel
-language** (`Kernel/Host/`): the operations written as kernels (`Kernel/Ops/`, with their proofs), compiled to C by
-`@[kernel_extern]` inside the C of their modules, at `Float32` and `Float64`. A launch of a compiled kernel is
-logically the reference semantics of the kernel; the one trusted statement is `Host.Compiled.trustedCall`.
+language** (`Kernel/Host/`): the operations written as kernels (`Kernel/Ops/`, with their proofs), launched by `KernelOps`. Their kernels are compiled to C
+with the library at `Float32` and `Float64` (`Kernel/Host/Precompiled/`); a user's kernel is compiled when it is first launched or, with
+`@[jit_precompile]`, with its module (`docs/design/host-jit.md`). A launch is
+logically the reference semantics of the kernel; the one trusted statement is `Host.Jit.launchWith`.
 
 **The size-aware dispatch.** A launch has a fixed cost, so the float instances choose per call between NumLean's
 loops and the compiled kernels, by the size of the call and the class of its layouts:
@@ -195,25 +196,21 @@ table and every module that imports it, and two modules of two settings are neve
 build computes the same bits in every run; two builds may differ in the last bits, within the bounds. A file cannot
 make a result wrong: the dispatch is lawful for every table.
 
-**Threads.** A kernel tagged `@[kernel_extern (parallel := true)]` (the tiles and panels of the matrix product; the
-rows of the matrix-vector product; the element-wise updates `axpy`, `scal`, `mul`, `axpySelf`, the copies and
-scatters through layouts, the gather, the rank-one update, the ordered scatter-add), and every launch of a
-per-element kernel (`Tensor.map`, `zipWith`, `ofFnK`), runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Extern/Par.lean`): every group exactly once,
+**Threads.** A launch on the host runs its groups on NumLean's pool of threads (`c/numlean_par.c`, `Kernel/Host/Par.lean`): every group exactly once,
 on one thread, the groups of an independent launch (`Kernel.Independent`) in any order, so **the bits do not depend
-on the threads** (clause (7) of `Host.Compiled.trustedCall`). How many threads a launch may use is a schedule of the tuning
-table (`Host.Tuning.Sched`: a floor of work and a team relative to the machine, two end points, compute-bound and
-memory-bound; for the memory-bound kernels the floor is the work per thread, so the team grows with the work,
-`Host.teamPer`), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),
+on the threads** (the assumption of `Host.Jit.launchWith`). How many threads a launch may use is a schedule of the tuning
+table (`Host.Tuning.Sched`: a floor of operations and a team relative to the machine, two end points, compute-bound and
+memory-bound; for the memory-bound kernels the floor is the work per thread, so the team grows with the work), compared with the
+operations of the launch that the entry computes (`Kernel.work`), capped when the program runs by `NUMLEAN_THREADS` (unset: the performance cores; `1`: no thread),
 the allowed CPUs and the threads that are free. `NUMLEAN_THREADS` is inert: it changes the speed, never a result.
 
 **Fall-backs to the semantics.** A launch that has no compiled code for its numbers could run the reference
 semantics of the kernel language (`Kernel.evalTensor`, the interpreter): the same value, orders of magnitude
 slower. **Such a launch stops the program** (`runSemantics`, `Kernel/Run/Semantics.lean`), with a message on
-standard error that names the launch (the compiled kernel by its declaration, a member of a family, a kernel on a
+standard error that names the launch (the kernel by its declaration or its text, a kernel on a
 device) and the reason: the grid has more axes than the code serves; a buffer of integers is not stored as the code
-reads it; the integers of the launch are not below `2 ^ 63` (no integer width) or the kernel has no integer bound;
-the member `r` of a family is not compiled (the families of the library compile 0 to 6 axes); no compiled code at
-that scalar (`Host.launch` without `@[kernel_extern]`); on a device also a codegen issue by name (a user primitive,
+reads it; the integers of the launch are not below `2 ^ 63` or the kernel has no integer bound; no compiled code at
+that scalar (no C compiler, `NUMLEAN_JIT=off`); on a device also a codegen issue by name (a user primitive,
 …) and a work-group larger than the device allows. **The opt-in**: `NUMLEAN_ALLOW_SEMANTICS=1` (read at every
 fall-back, at run time) runs the semantics instead, with a line on standard error: sound and slow. The logic does
 not change: `runSemantics` is `f ()` for the logic, and its code returns `f ()` or ends the process; an evaluation
@@ -222,8 +219,8 @@ that does not return proves nothing, so the variable cannot make two modules see
 from `semanticsSmall` (`2 ^ 16`) work items. Not gated: the size dispatch of the host (`Host/Dispatch.lean`), which
 runs NumLean's generic loops (compiled Lean, fast) below a tuned size. Under the elaborator (`#eval`, `#guard`,
 `native_decide`) a fall-back ends the `lean` process with the message: give the opt-in to `lake build` (or to the
-editor) to evaluate such a term. On the host, a kernel with a codegen issue or without an integer bound is an
-error of `@[kernel_extern]`, never a run-time fall-back. Tests: `Tests/Kernel/Host/SemanticsStop.lean` (every
+editor) to evaluate such a term. On the host, a kernel with a codegen issue or without an integer bound is also an
+error of `kernel_precompile`. Tests: `Tests/Kernel/Host/SemanticsStop.lean` (every
 reason in a child process, with and without the opt-in); the test groups that run the semantics on purpose run in
 a child with the opt-in (`semanticsGroups` in `Tests.lean`).
 
@@ -235,15 +232,10 @@ compiled to one truncating conversion `(int)x` (`lo ≥ 0`) or a conversion and 
 result has the literal range `[lo, hi − 1]`, so a load `tile[base + floorIn[0, B](ξ) …]` runs without bounds tests.
 **The launch obligation** of a kernel that calls one is `Kernel.CallsPre` (`Kernel/Machine/CallsPre.lean`: every
 call of every work item satisfies its precondition, both sides of a `select` counted; a call that holds only on some
-inputs goes under a statement `if`). The launches without a proof (`runAt`, `run`, `runInPlace`) run the semantics
-for such a kernel, with the reason; **the launches with a proof** are `Host.Code.runAtPre`, `runPre`,
-`runInPlacePre` (and `Host.Family.runPre`, `runInPlacePre`), the same launches with `hp : k.CallsPre …`, and
-**`runAtIn`**, which also takes the caller's proofs that every load and store is inside its buffer
-(`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds`) in the place of the bounds tests: for a launch whose bounds
-the analysis cannot find (a CSR row loop), also for a kernel without preconditions
-(`hp := Kernel.Lemmas.callsPre_of_hasPre _ X.hasPre_eq`). Where the proofs come from: when every preconditioned call is on a load of an
-input buffer, `@[kernel_extern]` emits `X.callsPre_of_loads` (one hypothesis per buffer, "every element satisfies
-the precondition"); for an argument computed in the kernel the author proves a short lemma from
+inputs goes under a statement `if`). The launches without a proof (`KernelOps.launch`, `launchNew`) run the semantics
+for such a kernel, with the reason; **the launches with a proof** are
+`KernelOps.launchPre` and `launchNewPre`, with `hp : k.CallsPre …` (`Kernel.Lemmas.callsPre_of_hasPre` for a kernel without
+preconditions). Where the proofs come from: for an argument computed in the kernel the author proves a short lemma from
 `ElemKernel.Lemmas.callsPre_toKernel`, unfolding staged loops by `Stmt.Lemmas.callsPre_seqOf` and the rest by
 `callsPre_of_prePrims` (the G2P example `g2pA_callsPre`, `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`, 14
 lines); a fact about the inputs can also be decided once at run time (`Machine/InBoundsDecidable.lean` for the
@@ -251,10 +243,9 @@ in-bounds propositions). Decisions: `docs/design/kernels.md`, "Primitives with p
 
 **`#eval`.** The library is built with `precompileLibrary := true`: Lake compiles it into a shared library and
 loads it for every module that imports it, so `#eval` and `#guard` run the same compiled kernels, with the same
-decisions, as a program (`Tests/Kernel/Host/EvalCompiled.lean`). In a module of the library itself a call of a
-compiled kernel under `#eval` fails.
+decisions, as a program (`Tests/Kernel/Host/EvalCompiled.lean`).
 
-**No hand-written C.** Every run-time body is Lean or C that `@[kernel_extern]` generates from a kernel. The C is
+**No hand-written C.** Every run-time body is Lean or C that NumLean prints from a kernel. The C is
 compiled with `-mfma -ffp-contract=off`; the rounding bounds cover the `fma`s that a kernel writes, and nothing
 else may be fused (`docs/README.md`: downstream packages set the same flags).
 

@@ -117,7 +117,7 @@ table ran at load 4; elaboration and C compile times at load 7–20, so those ar
 ### (b) Cost of a launch
 
 One run, `hostLaunchProtoBench launch 10`; every row returned the bits of the first row of its kernel. *Operands* is
-`X.launch64` (a constant that `@[kernel_extern]` makes), *typed site* is `Tensor.ofFnK` at `Float64`, *JIT* is
+`X.launch64` (a constant that the attribute `@[kernel_extern]` made, removed since), *typed site* is `Tensor.ofFnK` at `Float64`, *JIT* is
 `ElemKernel.run` (for `upd`, `Ops.update`) on `main`.
 
 **The baseline of the budget is *extern*, which no user writes for `bz` and `value`:** the `@[kernel_extern]` code of
@@ -247,7 +247,7 @@ elaborate on their own; they are not part of the prototype.
   only way to run a kernel therefore needs the entry to take a list of outputs; `launch-table` does this before
   another launcher is deleted. The 8 axes are a constant of the text.
 * **64-bit integers only**, by (c). The rows of NumLeanPerf decide again before `Host/Ops` is deleted, since its
-  kernels have strided bodies that (c) did not measure. The printer takes the width as an argument, so adding a 32-bit
+  kernels have strided bodies that (c) did not measure (done: the last section). The printer takes the width as an argument, so adding a 32-bit
   body is a local change.
 
 ### 3. The registration and its trusted statement
@@ -468,8 +468,8 @@ computes already, with the kernel object of the module compared in place of the 
   before the typed sites go (done: decision 5). The constants `decl.jitOfFn_i` go, so the launch is visible in the declaration without a
   tag on them.
 * **`thin-map`**: `loopBelow` must be set for the entry (about 400 ns), not for the typed launch (30 ns). Done: the next section.
-* **`ops-once`**: needs the typed entries of decision 5. The normalization of layouts (about 0.5–1 µs in `Ops.update`)
-  costs more than the launch at small `n` and needs its own fix.
+* **`ops-once`**: the launch on operands in the place of typed entries; the normalization of layouts (about 0.5–1 µs in `Ops.update`)
+  costs more than the launch at small `n` and needed its own fix. Done: "The operations of the library".
 
 ## The maps (`thin-map`)
 
@@ -499,6 +499,25 @@ own in a backend. Each is a Lean loop and a launch of equal value, and the choic
   function that gives the same on both, which is what `h` proves.
 
 The device has no Lean loop worth running, so a backend keeps the defaults of the two fields and always launches.
+
+## The operations of the library (`ops-once`)
+
+Until December 2026 the host had a second form of every operation of `Ops/`, with typed calls of kernels compiled by an attribute
+(`@[kernel_extern]`). Those forms, the attribute, its certificate and its registry are deleted; `Host.tensorRingOps` and the complex structures launch `Ops/`.
+
+* **What moved into `Ops/`**, each with the theorem that the tensor is that of the plain operation: the rows of a matrix-vector product by
+  columns from 32 rows; a strided vector gathered first (`gemv`, `ger`); the regimes of the matrix product (`Ops.gemmNewByTiles t m`, for every
+  tuning `t` and machine `m`); the bodies for one axis that launch on operands (`Ops/Internal/`, `@[csimp]`).
+* **One registration**: `Kernel/Host/Precompiled/` names the operations and their values (ranks 0 to 6, the tile sizes) under `@[jit_precompile]`,
+  per target. It is five modules, since one of 91 MB of C took the C compiler about 10 minutes.
+* **No typed sites.** The launch on operands met the budget for vectors, so decision 5 of the note needed no typed entry. The real action on
+  `Complex64` vectors misses it: +7 to +38 % (5 to 15 ns) at 16 to 100 elements, equal from 1000 on.
+* **The operations of a launch decide its team.** The count took a loop whose length is a parameter once, so the tiles of a 200 × 200
+  product ran on one thread. `Kernel.work` is evaluated by the entry from the parameters of the launch.
+* **The choice of loop or kernel reads no thread count and no CPU**: the two differ in bits. Cost: with `NUMLEAN_THREADS=1`, updates of
+  10⁵ entries that are not contiguous take 10 to 45 % longer, since the kernel runs where one thread had taken the loop.
+
+The measurements are in `docs/performance/host.md` (2026-12-16).
 
 ## Reproduce
 

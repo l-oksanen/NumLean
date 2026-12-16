@@ -7,8 +7,8 @@ module
 public import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public meta import NumLean.Kernel.Lib.Gemm.EntryLemmas
 public import NumLean.Kernel.Lib.Gemm.Entry
-public import NumLean.Kernel.Host.Lib.GemmTile
-public meta import NumLean.Kernel.Host.Lib.GemmTile
+public import NumLean.Kernel.Lib.Gemm.TileSizes
+public meta import NumLean.Kernel.Lib.Gemm.TileSizes
 public meta import NumLean.Kernel.Lib.Gemm.Entry
 public import NumLean.Kernel.Machine.Bound
 public meta import NumLean.Kernel.Machine.Bound
@@ -23,7 +23,7 @@ public meta import NumLean.Scalar.Float64
 # The matrix product by tiles: the integers and the bounds of real launches, and its entries
 
 By evaluation (`#guard`), on the kernels of `NumLean/Kernel/Lib/Gemm/TileC.lean`, `NumLean/Kernel/Lib/Gemm/Entry.lean`
-(the tiles the host compiles: `NumLean/Kernel/Host/Lib/GemmTile.lean`) and on the launches that `Gemm.tiledC` and
+(the tiles the host runs) and on the launches that `Gemm.tiledC` and
 `Gemm.entries` perform, written as these definitions write them:
 
 * **`Kernel.bound`** exists for every compiled kernel, and **`Kernel.launchWidth`** of real launches is 32 bits
@@ -90,12 +90,12 @@ def entriesOK (I J K : Nat) : Bool :=
 
 /-! ### The integers -/
 
-#guard gemmTileC8x48.bound.isSome
-#guard gemmTileC4x16.bound.isSome
-#guard gemmTileC6x16.bound.isSome
-#guard gemmTileC8x24.bound.isSome
-#guard gemmTileC4x8.bound.isSome
-#guard gemmTileC6x8.bound.isSome
+#guard (gemmTileC 8 48).bound.isSome
+#guard (gemmTileC 4 16).bound.isSome
+#guard (gemmTileC 6 16).bound.isSome
+#guard (gemmTileC 8 24).bound.isSome
+#guard (gemmTileC 4 8).bound.isSome
+#guard (gemmTileC 6 8).bound.isSome
 #guard gemmEntryA.toKernel.bound.isSome
 
 #guard tiledCWidth 8 48 100 100 100 10000 10000 = some .i32

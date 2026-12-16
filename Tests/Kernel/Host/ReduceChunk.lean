@@ -18,7 +18,7 @@ public import Tests.Kernel.Host.Util
   axis with the stride `1`: the form of the kernel that reads consecutive memory) and the column-major layout
   (strided, several axes), a shape of 8 axes (more than the members compiled with the library), and parts
   of vectors: contiguous from an offset, and strided;
-* these launches, over at least one entry, run without bounds tests (`Host.Jit.verdict`);
+* these launches, over at least one entry, run without bounds tests (`Host.verdict`);
 * the result of `sumByChunks` and of `dotByChunks` against **the sum written out in Lean** (`refSum`, `refDot`: `16` sums, the
   sum `v` of the entries `v, v + 16, …` in this order from `0`, then the halving tree): what is added to what is
   the specification, whatever the layout;

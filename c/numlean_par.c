@@ -3,7 +3,7 @@ Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 */
 /* NumLean's fork-join pool for the compiled host kernels: see `c/numlean_par.h` for the interface and
-   `NumLean/Kernel/Host/Extern/Par.lean` for what is trusted of it.
+   `NumLean/Kernel/Host/Par.lean` and `Host.Jit.launchWith` for what is trusted of it.
 
    **The pool.** `numlean_par_for(n, body, ctx, team)` splits the groups [0, n) into one contiguous range per
    participant (the caller and up to `team - 1` helper threads), each claimed in chunks of `grain` consecutive groups
@@ -791,7 +791,7 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* The functions Lean calls (`NumLean/Kernel/Host/Extern/Par.lean`)                                                   */
+/* The functions Lean calls (`NumLean/Kernel/Host/Par.lean`)                                                          */
 /* ---------------------------------------------------------------------------------------------------------- */
 
 #ifndef NUMLEAN_PAR_STANDALONE

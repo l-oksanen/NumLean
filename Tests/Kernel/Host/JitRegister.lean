@@ -35,7 +35,7 @@ public import Tests.Kernel.Host.JitRegister.Kernels
 namespace NumLean.Tests.KernelLang.Host.JitRegister
 
 open NumLean.KernelLang NumLean NumLean.Tensor
-open NumLean.Tests.KernelLang.Host.JitCore (bits64 bits32 same counts since timed)
+open NumLean.Tests.KernelLang.Host.JitCore (bits64 bits32 counts since timed)
 
 /-- The number of entries of a launch: above `semanticsSmall`. -/
 def size : Nat := 100000
@@ -59,7 +59,7 @@ def caseRegistered : IO Unit := do
   let n := size
   let x : Float^[n] := vec
   let y : Float32^[n] := vec32
-  same "stencil 64" (bits64 (stencilG 0.3 x))
+  JitCore.same "stencil 64" (bits64 (stencilG 0.3 x))
     (bits64 (Tensor.ofFn fun i => 0.3 * (at0 x (i.val - 1) + x[i] + at0 x (i.val + 1)) : Float^[n]))
   let s := stencilG (0.3 : Float32) y
   let i : Fin n := ⟨17, by decide⟩
@@ -68,20 +68,20 @@ def caseRegistered : IO Unit := do
   let groups := n / 4
   let (u, v, ()) := MultiOut.pair.runAllNew () (AnyBuf.ofTensor x, ()) [groups] [n, n]
     (MultiOut.pair_independentAll _ groups n n)
-  same "pair, the first output" (bits64 u) (bits64 (Tensor.ofFn fun i => x[i] * 2.0 : Float^[n]))
-  same "pair, the second output" (bits64 v) (bits64 (Tensor.ofFn fun i => x[i] + 1.0 : Float^[n]))
+  JitCore.same "pair, the first output" (bits64 u) (bits64 (Tensor.ofFn fun i => x[i] * 2.0 : Float^[n]))
+  JitCore.same "pair, the second output" (bits64 v) (bits64 (Tensor.ofFn fun i => x[i] + 1.0 : Float^[n]))
   -- the precondition, decided for every entry that the launch reads
   if h : ∀ g : Fin n, let v := ((AnyBuf.ofTensor x).view).read (g.val : Int)
       ROps.IsFinite v ∧ 0 ≤ ROps.floorInt v ∧ ROps.floorInt v < 16 then
     have hp := Floor.floorLoad_callsPre 0 16 () (Ins.views (Floor.floorLoad 0 16).sig.bufs (AnyBuf.ofTensor x, ())) [n]
       fun g hg => h ⟨g, by simpa [axesSize] using hg⟩
     let want := bits64 (Tensor.ofFn fun i => x[i].floor : Float^[n])
-    same "floorIn with the proof, a fresh output" (bits64 (floorPreG x hp)) want
-    same "floorIn with the proof, from initial contents" (bits64 (floorPreFrom x (Tensor.replicate 3.0) hp)) want
+    JitCore.same "floorIn with the proof, a fresh output" (bits64 (floorPreG x hp)) want
+    JitCore.same "floorIn with the proof, from initial contents" (bits64 (floorPreFrom x (Tensor.replicate 3.0) hp)) want
   else throw <| IO.userError "jit register: the precondition does not hold"
   let target ← Host.Jit.theTarget
   if target != "" then
-    same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
+    JitCore.same "wide" (bits64 (wideG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + 0.5 : Float^[n]))
   -- `wide` is registered for `avx2,fma` only: a CPU with a wider target finds it (the lookup alone, whatever this CPU has)
   let piece (f : Kernel → String) : String := Host.Jit.bindHoles (f wide.toKernel)
   let found (ts : List String) : IO Bool := return (← Host.Jit.findAt (piece (Host.bodyText · .f64 .i64))
@@ -90,8 +90,9 @@ def caseRegistered : IO Unit := do
     throw <| IO.userError "jit register: the code for `avx2,fma` is not the one found for a CPU with `avx512f`"
   -- the launches above are worth several threads, when the process may use them
   let w ← (Host.Par.workers : BaseIO UInt32)
-  unless w0 == 0 && (w > 0) == ((Host.Par.cap ()) > 1) do
-    throw <| IO.userError s!"jit register: {w0} workers after a small launch, {w} after the large ones, at most {Host.Par.cap ()} threads"
+  let cap ← (Host.Par.threads : BaseIO UInt32)
+  unless w0 == 0 && (w > 0) == (cap > 1) do
+    throw <| IO.userError s!"jit register: {w0} workers after a small launch, {w} after the large ones, at most {cap} threads"
   let (c, l) ← since base
   unless c + l == 0 do throw <| IO.userError s!"jit register: compiled {c}, loaded {l}, expected nothing"
   IO.println s!"jit register: the registered kernels run at {n} entries (target `{target}`), nothing compiled or loaded; {w} workers"
@@ -137,7 +138,7 @@ def caseMemo : IO Unit := do
       -- the argument is computed anew
       let p' := (toString (p + i)).toNat! - i
       let (y, _) ← timed fun _ => scaleByG p' q x
-      same s!"scaleBy {p} {q}" (bits64 y) (bits64 (Tensor.ofFn fun j => Float.ofNat ((p + 1) * q) * x[j] : Float^[100]))
+      JitCore.same s!"scaleBy {p} {q}" (bits64 y) (bits64 (Tensor.ofFn fun j => Float.ofNat ((p + 1) * q) * x[j] : Float^[100]))
   let b ← built
   unless b - b0 == 3 do throw <| IO.userError s!"jit memo: 150 launches of 3 kernels built {b - b0}"
   IO.println "jit memo: 150 launches of 3 kernels of a family build 3 kernels"

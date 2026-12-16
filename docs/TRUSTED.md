@@ -13,17 +13,13 @@ of what is trusted shows as a change of that file.
 
 ## The compiled kernels of the host
 
-* **Trusted:** the C that `@[kernel_extern]` generates from a kernel (`Kernel.toHostC`), compiled without
-  contraction of floating-point expressions and run on the buffers of a launch that passed the test of the launch,
-  leaves in the output what the reference semantics `Kernel.evalTensorAt` computes. One declaration carries it:
-  `Host.Compiled.trustedCall`.
-* **Read:** the docstring of `Host.Compiled.trustedCall` (`NumLean/Kernel/Host/Compiled.lean`): the seven clauses
-  of the assumption and who gives each. `Host.Cert` (same file): why a `Host.Compiled` cannot be made in safe Lean,
-  and what is believed of the certificates (`#check_host_certificates`, `Host.Attr.foreignCertificates`); it is
-  indexed by the `ROps` of the scalar, and `@[kernel_extern]` issues it only where the instances at the scalar are
-  NumLean's (`Host.Attr.hostInstancesOK`).
-  `@[kernel_extern]` (`NumLean/Kernel/Host/Extern/Attr.lean`): the kernels it refuses (`Host.Attr.runtimeHazards`),
-  and its helper `evalAs`, which runs in the elaborator only. `Dialect.hostGuards`
+* **Trusted:** the C that NumLean prints from a kernel (`Host.Jit.text`), compiled without contraction of floating-point
+  expressions and run on the storages of a launch that the test of its entry accepts, leaves in the outputs what the
+  reference semantics `Kernel.evalAll` computes. One declaration carries it: `Host.Jit.launchWith`. The compiler runs when
+  the program runs (the JIT) or with the module that registers a kernel (`@[jit_precompile]`, `kernel_precompile`): the same
+  text, the same statement, whichever it is. The operations of the tensor algebra (`NumLean/Kernel/Ops/`) are launches like a user's.
+* **Read:** the docstring of `Host.Jit.launchWith` (`NumLean/Kernel/Host/Jit/Launch.lean`): the conditions, who gives each, and
+  what is believed beyond the C of a kernel. `Dialect.hostGuards`
   (`NumLean/Kernel/Codegen/Dialect.lean`): the compiler flags the text refuses; `Dialect.hostElementary`: what keeps the
   compiler from computing or replacing a call of the C library. `IntStore`, `DevInts`
   (`NumLean/Kernel/Run/Buffers.lean`): a buffer of integers is its storage. `LibOp`, `Prim.pre?`
@@ -35,8 +31,7 @@ of what is trusted shows as a change of that file.
   `Dialect.hostGuards` if it changes the kernel, and that an `asm` without instructions hides its operand,
   so that nothing is computed, replaced or joined into a vector call across it.
 * **Pinned by:** `Tests/Kernel/Host/Launch.lean`, `OpsRun.lean` (compiled launches against the interpreter, bit for
-  bit), `IR.lean`, `Errors.lean`, `Axioms.lean`, `Forged.lean`, `Floor.lean` (no trusted call site outside
-  `Compiled.lean`), and `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with
+  bit), `Errors.lean`, `Axioms.lean`, `Forged.lean`, `Floor.lean`, `Par.lean`, and `Tests/Kernel/Codegen/host-check.sh` (the same texts compiled outside Lean, with
   sanitizers). The counterexamples that the design closes are in NumLeanNativeFalse (`config/*`, `forged/*`,
   `printed/user-primitive`, `hazards/bypass/*`).
 
@@ -57,7 +52,7 @@ of what is trusted shows as a change of that file.
   holds at its load, the context of a launch and the run of its body by a team, the memo of objects) and the C that
   NumLean prints for the entry of a kernel (`Host.Jit.entryPiece`): it reads Lean's objects by their layout
   (`Tests/Kernel/Host/JitLayout.lean`; the tuple of one output on the stack: `JitOne.lean`) and decides the launch (its test is proved to imply the conditions as a Lean function,
-  `Host.Jit.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
+  `Host.Lemmas.verdict_sound`; that the C computes that function is compared, not proved, `JitCore.lean`). An entry that a
   module registers (`Host.Jit.registerText`, `unsafe`) is the code of its text, and its elementary functions are
   those of the C library that the program is linked with (the bits for constants: `JitRegister.lean`, `caseElementary`). A prepared kernel holds the cell of its own kernel
   (`Prepared.cell_eq`) and the facts of that kernel which a launch reads (`Prepared.setFacts`: whether it calls a primitive with a
@@ -87,11 +82,10 @@ of what is trusted shows as a change of that file.
 * **Concurrency:** one compilation per key in a process (a lock per key), one per key between processes (a file
   lock); a cell is set once, read without a lock after.
 * **Pinned by:** `Tests/Kernel/Host/JitCore.lean` (every extern; two texts forced onto one key, each with its own
-  body; tasks on one key; the bits against the precompiled launches; the entry against `Host.Jit.verdict`; more keys than the memo has buckets; libraries that were cut, a missing cache directory, the environment of the compiler; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
+  body; tasks on one key; the bits against the interpreter; the entry against `Host.verdict`; more keys than the memo has buckets; libraries that were cut, a missing cache directory, the environment of the compiler; the registered kernels, and the refusals of a launch (`JitRegister`); a second process loads from the disk; `NUMLEAN_JIT=off`),
   `JitGeneric.lean` (generic code at both scalars bit for bit; the statements at `ℝ`; the logical definitions free
   of the certificate; the special values), `JitAttacks.lean` (the certificate cannot be made or reused at another
-  scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; `@[kernel_extern]` refuses
-  such instances; the unsafe externs; at run time such a model gets the logical value on every path; the
+  scalar, storage, precision or instance; every reader refuses a model whose `mul` adds; the unsafe externs; at run time such a model gets the logical value on every path; the
   attribute's errors; the linter), `JitOff.lean` (no compiler: the loop, not the interpreter).
 
 ## The pool of threads of the compiled kernels
@@ -99,20 +93,20 @@ of what is trusted shows as a change of that file.
 * **Trusted:** for a team word above `1`, every group of a launch runs exactly once, by one thread, its steps in
   order on that thread, on a thread in the default floating-point environment, and every group happens-before the
   return. Then the result is the sequential one because the launch is independent (`Kernel.Independent`;
-  `Stores.Lemmas.run_perm`). This is clause (7) of `Host.Compiled.trustedCall`.
-* **Read:** the paragraph "The team word" of `Host.Compiled.trustedCall`; `NumLean/Kernel/Host/Extern/Par.lean`
+  `Stores.Lemmas.run_perm`). It is part of the assumption of `Host.Jit.launchWith`.
+* **Read:** the paragraph on the groups of `Host.Jit.launchWith`; `NumLean/Kernel/Host/Par.lean`
   (the Lean side); `c/numlean_par.c`, `c/numlean_par.h` (the one hand-written C file, linked into the shared
   library of `NumLean` and into every program that imports it by `moreLinkObjs` of `lakefile.lean`).
-* **What decides a team, and never a bit.** A kernel tagged `@[kernel_extern (parallel := true)]` prints a driver
-  (`Host.driverText`) that hands ranges of its groups to `numlean_par_for`, and a body per text (`Host.bodyText`).
-  The team of a launch is a function of its shape and the tuning table (`Host.Tuning.Sched`, `Host.teamPer`),
+* **What decides a team, and never a bit.** A launch hands ranges of its groups to `numlean_par_for`. Its team is a function of
+  its number of operations (`Kernel.work`, computed by the entry) and the tuning table (`Host.Tuning.Sched`),
   capped at run time by `NUMLEAN_THREADS`, the allowed CPUs and the threads that are free: concurrent launches
   share them, a launch from inside a launch runs serially, more than 256 concurrent launches run serially, and
-  `fork()` resets the pool of the child. `Host.Par.many` (several threads?) is a `Trunc Bool`: no statement depends on the process it answers for.
-  `Host.Par.cap` and `Host.Par.l3Bytes` are opaque constants of the logic
-  whose run-time value is the thread count of the process and the L3 cache of a domain of the machine; the matrix
-  product reads them to choose its regime (`Host.Ops.tiledAuto`), a choice proved not to change the tensor for any
-  value (`Host.Ops.Lemmas.getElem_tiledAuto`).
+  `fork()` resets the pool of the child.
+* **No statement depends on the process or the machine.** The thread count, the L3 cache and the features of the CPU are answers
+  of `BaseIO` (`Host.Par.threads`, `l3Bytes`, `workers`, `Host.Jit.cpuSupports`). Where a safe function chooses by one, it
+  takes it as a `Trunc` (`Host.Par.many`, `Host.machine`), so it must prove that the result is the same for every answer: the
+  matrix product by tiles is the same tensor for every tuning and every machine (`Ops.Lemmas.gemmNewByTiles_eq`). The choice between
+  NumLean's loop and a kernel, whose bits differ, reads the size of the call and the tuning table only.
 * **`NUMLEAN_THREADS` is inert**: read once per process (unset: the performance cores the process may use, within
   its affinity and cgroup quota; `1`: no thread is ever created; `N`: at most `N` threads, at most the allowed
   CPUs; anything else stops the program with a message). It changes the speed only.
@@ -158,9 +152,7 @@ No single declaration states this, so it is written here.
 * **`#eval` and `#guard` run the same compiled code as a program**: the library `NumLean` is compiled into a shared
   library that Lake loads for every module that imports it from outside of it (`precompileLibrary` in
   `lakefile.lean`), and the interpreter calls the compiled code of a declaration where it has it. No flag tells
-  the two apart. In a module of the library itself a call of a `@[kernel_extern]` kernel under `#eval` fails
-  ("could not find native implementation"). Read: "How to use it" of `@[kernel_extern]`
-  (`NumLean/Kernel/Host/Extern/Attr.lean`). Pinned by `Tests/Kernel/Host/EvalCompiled.lean`.
+  the two apart. Pinned by `Tests/Kernel/Host/EvalCompiled.lean`.
 
 ## The loops of the generic instances
 
@@ -233,4 +225,4 @@ No single declaration states this, so it is written here.
 ## Elaborator only
 
 No run-time code of a program: `Tactic/ApplyRuleSets/`, `Meta/Visualize/Command.lean`,
-`SmallTensor/Internal/Generate.lean` and `evalAs` of `@[kernel_extern]`.
+`SmallTensor/Internal/Generate.lean` and `evalAs` (`Kernel/Host/Jit/Register.lean`), which `kernel_precompile` and `@[jit_precompile]` use.

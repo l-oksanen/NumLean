@@ -22,9 +22,6 @@ Elaboration-time checks (no group to run) of the attack list of the host JIT (`d
   cannot be written; the index is the binding all the same); and at run time (the group
   `KernelLang.Host.JitAttacks.run`) such a model without the certificate computes the logical value through the
   launches of the host, the generic call sites of `@[jit_precompile]`, a concrete `Tensor.ofFnK` and `Tensor.map`;
-* **the precompiled code is bound to the instances too**: `Host.Cert` is indexed by `ROps`, `@[kernel_extern]`
-  refuses to certify a kernel where the instances at the scalar are not NumLean's, and the registry finds no code
-  for them;
 * **a prepared kernel holds the cell of its kernel** (`Prepared.cell_eq`), and the `extern`s that put a code
   address or a value of any type somewhere (`Cell.set`, `Jit.add`, `Jit.resolve`, `memoForImpl`,
   `memoName`) are `unsafe`, and so is the reader of a name (`Kernel.memoNameOf`), which depends on what ran before;
@@ -125,27 +122,7 @@ attribute [local instance 100000] weirdROps
 #guard_msgs in
 #refuse_term "HostScalar|instROpsFloat64|instArrayTypeBuffer" (KernelLang.Host.Jit.kernelCompiled (R := Float) (Rs := Buffer Float) hostScalar64)
 
-/-- The registry has no compiled code for these instances: the instance of the family of the library at `Float` is
-the default one (no member), so a launch through the registry runs the semantics. -/
-example : (inferInstance : KernelLang.Host.HasFamilyCode KernelLang.cupdN.axpy Float) =
-    KernelLang.Host.HasFamilyCode.none KernelLang.cupdN.axpy Float := rfl
-
-#guard ((inferInstance : KernelLang.Host.HasFamilyCode KernelLang.cupdN.axpy Float).family 0).isNone
-
-/-- A store kernel of the library, under another name. -/
-def axpyAgain : KernelLang.StoreKernel := KernelLang.updN .mul 1
-
-/--
-error: kernel_extern: the instances `ROps NumLean.Float64`, `ArrayType (Buffer NumLean.Float64) NumLean.Float64`, `HasDefaultFlatRepr NumLean.Float64 (Buffer NumLean.Float64)` found here are not NumLean's: the compiled C computes IEEE arithmetic, and a launch is logically the kernel computed with these instances, so the C is not certified for them (`Host.Attr.hostInstancesOK`).
--/
-#guard_msgs in
-attribute [kernel_extern] axpyAgain
-
 end Weird
-
--- With NumLean's instances the registry has the code of the family: its member `0` is compiled (so the example
--- above, where the instance is the default one with no member, is not vacuous).
-#guard ((inferInstance : KernelLang.Host.HasFamilyCode KernelLang.cupdN.axpy Float).family 0).isSome
 
 /-! ### The cell of a prepared kernel, and the `unsafe` externs -/
 

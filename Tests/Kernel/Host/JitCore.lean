@@ -24,7 +24,7 @@ process finds on the disk is known. Each case counts the kernels compiled and lo
   (`runBy`), against the precompiled launches of the same kernels (that of a `Tensor.ofFnK`: against the loop), bit for bit, at `Float32` and `Float64`: an update
   (`updS 1`, into a fresh output and in place), a reduction (`dotChunkN 3 1`), the per-element kernel of a
   `Tensor.ofFnK`, and that of a `Tensor.map`; then the test of the entries against
-  `Host.Jit.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN 3 1` at
+  `Host.verdict` on launches whose numbers pass `2^31`, `2^63`, `2^64`. In a first process 7 compilations (`dotChunkN 3 1` at
   `Float32` is the concurrent case's), in a second process on the same directory none and 8 loads;
 * `cache` (`caseCache`, of processes that resolve three texts): a missing cache directory is made private, a library that
   was cut is compiled again, the compiler gets an environment of its own;
@@ -174,30 +174,30 @@ unsafe def entryVerdictImpl {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostSca
 opaque entryVerdict {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms) (proved : Bool) : Nat
 
-/-- A verdict of `Host.Jit.verdict` as the entry writes it. -/
+/-- A verdict of `Host.verdict` as the entry writes it. -/
 def verdictWord : Host.Verdict → Nat
   | .i64 => 1
   | .i64In => 2
   | _ => 0
 
-/-- The verdict of the entry and that of `Host.Jit.verdict`, interpreted. -/
+/-- The verdict of the entry and that of `Host.verdict`, interpreted. -/
 @[noinline] def verdicts {k : Kernel} (c : Host.Jit.Prepared k) (hs : HostScalar R Rs) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {ms : List Nat} (outs : Outs R ms) (proved : Bool) : Nat × Nat :=
-  (entryVerdict c hs params ins gdims outs proved, verdictWord (Host.Jit.verdict k params ins gdims ms proved))
+  (entryVerdict c hs params ins gdims outs proved, verdictWord (Host.verdict k params ins gdims ms proved))
 
 /-- What was seen of a comparison of verdicts: how often each pair (entry, logic) occurred. -/
 abbrev Seen := Std.TreeMap (Nat × Nat) Nat (fun a b => compare (a.1 * 3 + a.2) (b.1 * 3 + b.2))
 
-/-- Counts the pairs `vs`; fails on one where the entry is less safe than `Host.Jit.verdict`. -/
+/-- Counts the pairs `vs`; fails on one where the entry is less safe than `Host.verdict`. -/
 def agree (what : String) (seen : Seen) (vs : List (Nat × Nat)) : IO Seen := do
   let mut seen := seen
   for (a, b) in vs do
     unless a ≤ b do
-      throw <| IO.userError s!"jit test {what}: the entry gives {a}, Host.Jit.verdict {b} (all: {repr vs})"
+      throw <| IO.userError s!"jit test {what}: the entry gives {a}, Host.verdict {b} (all: {repr vs})"
     seen := seen.insert (a, b) (seen.getD (a, b) 0 + 1)
   pure seen
 
-/-- **The test of the entry against `Host.Jit.verdict`** on launches of the kernels whose bodies are loaded: small and
+/-- **The test of the entry against `Host.verdict`** on launches of the kernels whose bodies are loaded: small and
 large operands, numbers of a launch beyond `2^31`, `2^63` and `2^64` (the strides of `updS 1` and the grid), an
 output larger than the operands. The entry may be safer, only where a number passes `2^63`. -/
 def caseTest : IO Unit := do
@@ -225,11 +225,11 @@ def caseTest : IO Unit := do
       for proved in [false, true] do
         small ← agree s!"sq {n} {g}" small [verdicts sqP hostScalar64 () (AnyBuf.ofTensor x, ()) g (ms := [n])
           ((Tensor.replicate 0 : Float^[n]), ()) proved]
-  IO.println s!"jit test: (entry, Host.Jit.verdict) and how often: {seen.toList}; of small numbers: {small.toList}"
+  IO.println s!"jit test: (entry, Host.verdict) and how often: {seen.toList}; of small numbers: {small.toList}"
   for v in [0, 1, 2] do
     unless seen.contains (v, v) do throw <| IO.userError s!"jit test: the verdict {v} was not seen"
   unless small.toList.all fun ((a, b), _) => a == b do
-    throw <| IO.userError "jit test: the entry is safer than Host.Jit.verdict on small numbers"
+    throw <| IO.userError "jit test: the entry is safer than Host.verdict on small numbers"
 
 /-- The first launch of each kernel (timed: it compiles or loads it), then the bits against the interpreter. `n` above the size from which `Tensor.map` runs its compiled kernel. -/
 def caseBits : IO Unit := do
@@ -435,8 +435,8 @@ def caseExterns : IO Unit := do
     -- no team at any size: only without a floor in the tuning table
     unless (f == USize.size - 1) == (floor == 0) do
       throw <| IO.userError s!"jit externs: teamFloor is {f}, the floor of the table {floor}"
-    unless f == USize.size - 1 || (Host.Jit.launchTeam p (f - 1) == 1 &&
-        ((Host.Par.cap ()) ≤ 1 || Host.Jit.launchTeam p f != 1)) do
+    unless f == USize.size - 1 || (Host.Jit.launchTeam p 8 (f - 1) == 1 && Host.Jit.launchTeam p 1 f == 1 &&
+        Host.Jit.launchTeam p 8 f != 1) do
       throw <| IO.userError s!"jit externs: teamFloor is {f}"
   -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)

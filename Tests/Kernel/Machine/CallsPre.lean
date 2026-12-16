@@ -12,12 +12,8 @@ public meta import NumLean
 
 Checks of `Machine/CallsPre.lean`:
 
-* **no compiled kernel of the library calls a primitive with a precondition**: the plan of every kernel that
-  `@[kernel_extern]` compiled in NumLean (the literals `X.lit`, `Host.Plan`) has `pre = false`, so its launches
-  keep their compiled code (`Host.Plan.test`) and satisfy their obligation for every launch
-  (`Kernel.Lemmas.callsPre_of_hasPre`);
 * a primitive with a precondition: a kernel that calls it has `Kernel.hasPre`, its plan has `pre = true` and the
-  test of a launch gives `Verdict.semantics`, with the reason; its obligation is proved from a fact about the
+  test of a launch without the proof gives `Verdict.semantics`, with the reason; its obligation is proved from a fact about the
   launch by `ElemKernel.Lemmas.callsPre_toKernel`;
 * a kernel without such a call: its obligation from `Kernel.Lemmas.callsPre_of_hasPre`.
 -/
@@ -26,35 +22,7 @@ Checks of `Machine/CallsPre.lean`:
 
 namespace NumLean.Tests.KernelLang.CallsPre
 
-open Lean Meta NumLean.KernelLang NumLean.Tensor
-
-/-! ### The compiled kernels of the library -/
-
-/-- The plans (`Host.Plan` literals, `X.lit`) of the kernels that `@[kernel_extern]` compiled in the modules of
-NumLean, with the module of each. -/
-meta def libraryPlans : MetaM (Array (Name × Name)) := do
-  let env ← getEnv
-  let mut out := #[]
-  for (n, ci) in env.constants.toList do
-    unless ci.type == mkConst ``Host.Plan do continue
-    unless n.components.getLast? == some `lit do continue
-    let some idx := env.getModuleIdxFor? n | continue
-    let m := env.header.moduleNames[idx.toNat]!
-    if (`NumLean).isPrefixOf m then
-      out := out.push (n, m)
-  return out
-
-run_meta do
-  let plans ← libraryPlans
-  -- the library has dozens of compiled kernels (`Kernel/Host/Lib/` and the other modules of `Kernel/Host/`)
-  unless plans.size ≥ 50 do
-    throwError "expected the plans of the compiled kernels of the library, found {plans.size}"
-  unless plans.any (fun p => (`NumLean.Kernel.Host.Lib).isPrefixOf p.2) do
-    throwError "no plan of a kernel of `NumLean/Kernel/Host/Lib/` found"
-  for (n, _) in plans do
-    let v ← whnfD (mkApp (mkConst ``Host.Plan.pre) (mkConst n))
-    unless v == mkConst ``Bool.false do
-      throwError "the compiled kernel of `{n}` calls a primitive with a precondition (`Plan.pre` is {v})"
+open NumLean.KernelLang NumLean.Tensor
 
 /-! ### A primitive with a precondition -/
 
@@ -96,9 +64,9 @@ example : plainK.toKernel.hasPre = false := by decide
 def ins4 : Ins Float [.real] := (AnyBuf.ofTensor (Tensor.ofFn fun i : Fin 4 => (i.val.toFloat : Float)), ())
 
 -- the test of a launch refuses the compiled code of a kernel with a precondition, and says why
-#guard (Host.Plan.of natIdK.toKernel).test natIdK.toKernel () ins4 [4] 0 4 == .semantics
-#guard (Host.Plan.of plainK.toKernel).test plainK.toKernel () ins4 [4] 0 4 != .semantics
-#guard ((Host.Plan.of natIdK.toKernel).whySemantics natIdK.toKernel () ins4 [4] 0 4).startsWith
+#guard Host.verdict natIdK.toKernel () ins4 [4] [4] false == .semantics
+#guard Host.verdict plainK.toKernel () ins4 [4] [4] false != .semantics
+#guard (Host.whySemantics natIdK.toKernel () ins4 [4] [4] false).startsWith
   "the kernel calls primitives with preconditions (natId)"
 
 variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]

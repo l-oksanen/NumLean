@@ -24,10 +24,10 @@ skill is the practical side: what to write, and how to check it.
 
 ## Rules for fast code
 
-- **Make the scalar concrete at the call site.** Compiled code is found by instance search (`HasCode k R`). At a
-  generic `R` instance search finds none, and Lean's specialiser does not search again at `Float64`. Code that is
-  generic in `R` runs the generic loops unless a concrete-scalar caller reaches the tensor operations through the
-  class instances.
+- **Make kernels constants.** A launch at `Float32` or `Float64` finds its compiled code by the text of the kernel, also in code that is
+  generic in the scalar. The text is computed once per kernel *object*: a kernel built at every call (a family at a run-time argument)
+  comes from `Kernel.memo` or a table (`Kernel.built`).
+- **Make the scalar concrete for loops.** A Lean loop that is generic in `R` is fast only where the compiler specialises it.
 - **Use the tensor operations, not entry-wise `ofFn`.** Prefer the class operations (`axpy`, the matrix product,
   …) and `Tensor.map`, `Tensor.zipWith`, `Tensor.mapSum`, `Tensor.mapMax` (`NumLean/Kernel/Map.lean`) over
   `Tensor.ofFn fun i => f x[i]`. `compile_map` translates `f` to a kernel, launched from `KernelOps.loopBelow` entries on (400 for
@@ -44,10 +44,10 @@ skill is the practical side: what to write, and how to check it.
   not shared. Do not keep the old value alive (a second reference, a `let` used later) unless you need it. A tensor
   shared with another task is copied on its first update.
 - **Do not call the interpreter.** A launch without compiled code for its numbers stops the program and names the
-  reason (`docs/README.md`, "Fall-backs to the semantics"). Fix the cause: a concrete scalar, a compiled family
-  member, integers below `2 ^ 63`. Do not paper over it with `NUMLEAN_ALLOW_SEMANTICS=1`.
+  reason (`docs/README.md`, "Fall-backs to the semantics"). Fix the cause: a C compiler or a registered
+  kernel, integers below `2 ^ 63`. Do not paper over it with `NUMLEAN_ALLOW_SEMANTICS=1`.
 - **Facts are proved, not checked.** Where fast code needs a range or an in-bounds load, the caller proves it and
-  uses a launch with a proof (`runAtPre`, `runAtIn`, `floorIn`): `docs/design/kernels.md`, "Primitives with
+  uses a launch with a proof (`KernelOps.launchPre`, `launchNewPre`, `floorIn`): `docs/design/kernels.md`, "Primitives with
   preconditions".
 - **Hot Lean loops**: no boxing of floats, no closures (`app`/`pap`), no allocation and no `Nat` arithmetic per
   element. Kernels under test are `@[noinline]` with borrowed (`@&`) arguments. Check this with `assertHotPath`

@@ -289,8 +289,8 @@ statement writes `x ^ 2`; its proof rewrites with `LawfulRoundingROps.npow_two`,
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
   - The other trusted code at the floats is the `implemented_by` C `floor`/`ceil`/`round`, core's extern
-    `fma`/`fmaf`, and the compiled kernels of the host (the C that `@[kernel_extern]` generates computes the
-    semantics of its kernel: `Host.Compiled.trustedCall`). The list is `docs/TRUSTED.md`.
+    `fma`/`fmaf`, and the compiled kernels of the host (the C that NumLean prints from a kernel computes the
+    semantics of the kernel: `Host.Jit.launchWith`). The list is `docs/TRUSTED.md`.
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
 
 ### Fused multiply-add
@@ -405,7 +405,7 @@ Every summation bound holds for any summation tree: a tree with `n` leaves has d
 bound is `γ` of the depth. So the bounds cover NumLean's loops and the compiled kernels, which sum in the order of
 their chunks or lanes, alike. The compiled kernels also fuse explicitly: the C of a kernel contains the `fma`s that
 its kernel writes, and the bounds of the fused folds cover them (above). Nothing else may be fused, so all C,
-the code that Lean generates and the kernels that `@[kernel_extern]` generates inside it, is compiled with
+the code that Lean generates, the kernels compiled with a module and those of the JIT, is compiled with
 `-ffp-contract=off` (package-level `moreLeancArgs` in `lakefile.lean`); downstream packages must set the same
 flags (`docs/README.md`, "Using NumLean from another Lake project"). There is no hand-written C.
 

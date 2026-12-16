@@ -5,8 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
-public import NumLean.Kernel.Host.Compiled.Code
-public import NumLean.Kernel.Host.Jit.Entry
+public import Tests.Kernel.Host.JitCore
 
 /-!
 # Helpers of the tests of the host backend
@@ -15,15 +14,10 @@ public import NumLean.Kernel.Host.Jit.Entry
 * `Tally`: counters of what the tests ran;
 * `same`: two tensors have the same bits in every entry (two NaNs count as equal whatever their payloads: which
   payload an operation on two NaNs keeps is the C compiler's choice of the order of the operands);
-* `check`: **one launch, checked**. The compiled launch of a kernel (`Host.Compiled.runAt`) against the reference
-  semantics `Kernel.evalTensorAt`, bit for bit; then every other compiled code that is valid for the launch,
-  called directly (`Host.Compiled.trustedCallOfLaunch`, over `Host.Compiled.trustedCall`). The test that the launch asks (`Host.Compiled.test`, the straight-line
-  code of the kernel) is compared with `Host.Plan.test` of the plan, and the literal of the plan with the plan.
-  The other codes: with 64-bit integers when the test of the launch chose 32-bit ones,
-  with the bounds tests when it chose the code without them, and without them when the caller knows that every
-  load and store is inside (`inside`). The verdict of the test of the launch is compared with the expected one,
-  when one is given, and a launch that reads or stores outside (`inside = false`) must not get the code without
-  bounds tests.
+* `check`: **one launch, checked**: the launch of a kernel by the JIT (`Host.Jit.Prepared`, its entry and its body) against the
+  reference semantics `Kernel.evalTensorAt`, bit for bit. The verdict of the launch (`Host.verdict`) is compared with the
+  expected one, when one is given, and with the verdict that the entry, in C, gives; a launch that reads or stores outside
+  (`inside = false`) must not get the code without bounds tests.
 -/
 
 @[expose] public section
@@ -57,7 +51,7 @@ def p32 : PrecOps Float32 where
 structure Tally where
   /-- Launches compared with the semantics. -/
   launches : IO.Ref Nat
-  /-- Calls of compiled code compared with the semantics. -/
+  /-- Calls of operations compared. -/
   calls : IO.Ref Nat
   /-- Launches whose test chose the code without bounds tests. -/
   allIn : IO.Ref Nat
@@ -98,55 +92,34 @@ def same (X : PrecOps R) (what : String) {m : Nat} (got want : Tensor R (Fin m))
     throw <| IO.userError
       s!"host backend test failed: {what} ({X.name}): {rest.length + 1} of {m} scalars differ; first at {i}: got bits {if h : i < m then X.bits got[(⟨i, h⟩ : Fin m)] else 0}, want {if h : i < m then X.bits want[(⟨i, h⟩ : Fin m)] else 0}"
 
-/-- The compiled codes to call directly for a launch with the verdict `v`: every code that is valid for it. With
-`inside` (the caller knows that every load and store is inside) also the codes without bounds tests. -/
-def variants (v : Host.Verdict) (inside : Bool) : List Host.Verdict :=
-  let ws : List IntW := match v.width? with
-    | none => []
-    | some .i32 => [.i32, .i64]
-    | some .i64 => [.i64]
-  ws.flatMap fun w => Host.Verdict.ofWidth w false :: (if v.allIn || inside then [Host.Verdict.ofWidth w true] else [])
-
-/-- **The JIT runs a launch without bounds tests** (`Host.Jit.verdict`), or the test fails; a launch without any work item is not
+/-- **The JIT runs a launch without bounds tests** (`Host.verdict`), or the test fails; a launch without any work item is not
 asked. -/
 def unchecked (X : PrecOps R) (name : String) (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) : IO Unit := do
-  let v := Host.Jit.verdict k params ins gdims [m] true
+  let v := Host.verdict k params ins gdims [m] true
   unless v == .i64In do
     throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the verdict is {repr v}, expected no bounds tests"
 
-/-- **One launch, checked** (see the module documentation). `o` is the output that the launch stores to. -/
-def check (T : Tally) (X : PrecOps R) (name : String) {k : Kernel} (c : Host.Code k R) (params : Env R k.sig.params)
+/-- **One launch, checked** (see the module documentation), into an output with the contents `init`. -/
+def check [HasHostScalar R Rs] (T : Tally) (X : PrecOps R) (name : String) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m)) (inside : Bool)
-    (expect : Option Host.Verdict := none) (o : Nat := 0) : IO Unit :=
-  match k, c, params, ins with
-  | _, ⟨c, rfl⟩, params, ins => do
-    let want := c.k.evalTensorAt params ins gdims o init
-    let v := (c.plan ()).test c.k params ins gdims o m
-    if let some e := expect then
-      unless v == e do
-        throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the verdict is {repr v}, expected {repr e}"
-    -- the straight-line test of the kernel runs (its literal is the plan), and it is the test of the plan
-    unless c.litOK () do
-      throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the plan literal of the kernel is not its plan"
-    unless c.test params ins gdims o m == v do
-      throw <| IO.userError
-        s!"host backend test failed: {name} ({X.name}): the straight-line test gives {repr (c.test params ins gdims o m)}, the test of the plan {repr v}"
-    if v.allIn && !inside then
-      throw <| IO.userError
-        s!"host backend test failed: {name} ({X.name}): the launch reads or stores outside, and its test chose the code without bounds tests"
-    same X s!"{name}, the launch (verdict {repr v})" (c.runAt params ins gdims o init) want
-    T.launches.modify (· + 1)
-    if v.allIn then T.allIn.modify (· + 1)
-    if v == .semantics then T.fallbacks.modify (· + 1)
-    -- every code valid for the launch, called directly: the kernels here call no primitive with a precondition
-    if hpre : c.k.hasPre = false then
-      for v' in variants v inside do
-        same X s!"{name}, the code {repr v'}"
-          (c.trustedCallOfLaunch v' o c.noAlias params ins gdims init (Kernel.Lemmas.callsPre_of_hasPre c.k hpre)) want
-        T.calls.modify (· + 1)
-    else
-      throw <| IO.userError s!"host backend test failed: {name} ({X.name}): the kernel calls a primitive with a precondition"
+    (expect : Option Host.Verdict := none) : IO Unit := do
+  let fail (what : String) : IO Unit := throw <| IO.userError s!"host backend test failed: {name} ({X.name}): {what}"
+  let some hs := HasHostScalar.hostScalar (R := R) (Rs := Rs) | fail "no host scalar"
+  let want := k.evalTensorAt params ins gdims 0 init
+  let v := Host.verdict k params ins gdims [m] false
+  if let some e := expect then
+    unless v == e do fail s!"the verdict is {repr v}, expected {repr e}"
+  if v == .i64In && !inside then
+    fail "the launch reads or stores outside, and its test chose the code without bounds tests"
+  let c := Host.Jit.Prepared.ofKernelMemo k
+  -- the entry may be safer, not less safe, and the numbers of these launches are small but for those of the semantics
+  let w := JitCore.entryVerdict c hs params ins gdims (ms := [m]) (init, ()) false
+  unless w == JitCore.verdictWord v do fail s!"the entry gives the verdict {w}, `Host.verdict` {repr v}"
+  same X s!"{name}, the launch (verdict {repr v})" (JitCore.runBy c hs params ins gdims init) want
+  T.launches.modify (· + 1)
+  if v == .i64In then T.allIn.modify (· + 1)
+  if v == .semantics then T.fallbacks.modify (· + 1)
 
 end
 

@@ -8,8 +8,8 @@ public import NumLean
 public meta import NumLean
 public import NumLean.Kernel.Codegen.Print
 public meta import NumLean.Kernel.Codegen.Print
-public import NumLean.Kernel.Host.Extern.Attr
-public meta import NumLean.Kernel.Host.Extern.Attr
+public import NumLean.Kernel.Host.Test
+public meta import NumLean.Kernel.Host.Test
 
 /-!
 # `floorIn`: the text of a call, the bounds of its result
@@ -25,9 +25,7 @@ Checks of `Lib.floorIn` (`NumLean/Kernel/Lib/Floor.lean`) and the sugar `floorIn
   run zero times is computed there, not before (the precondition is only proved where the call is evaluated);
 * **the bounds**: `out[gid] := tile[floorIn[0, B](xs[gid] * s)]` has `Kernel.bound ≠ none`, `Kernel.boundsWhen`
   asks only `B ≤ size tile` of `tile` (and `groups ≤ size xs` of `xs`), and the test of its launch, with the
-  precondition taken as proved, chooses 32-bit integers without bounds tests (`.i32In`); the plan itself
-  (`pre = true`) gives `.semantics` until the proof-taking launches exist;
-* `@[kernel_extern]` compiles a kernel with a precondition (its straight-line test is `.semantics`).
+  precondition proved, chooses the code without bounds tests (`.i64In`); without the proof it gives `.semantics`.
 -/
 
 @[expose] public section
@@ -201,20 +199,9 @@ def tileIns (n : Nat) : Ins Float [.real, .real] :=
   (AnyBuf.ofTensor (Tensor.ofFn fun i : Fin n => (i.val.toFloat / 4 : Float)),
     (AnyBuf.ofTensor (Tensor.ofFn fun i : Fin 16 => (i.val.toFloat : Float)), ()))
 
--- the test of the launch with the precondition taken as proved (the plan without `pre`, as the proof-taking
--- launches of phase 3 will test): 32-bit integers, no bounds tests
-#guard ({ Host.Plan.of (tileK 16).toKernel with pre := false }).test (tileK 16).toKernel ((0.25 : Float), ())
-  (tileIns 64) [64] 0 64 == .i32In
--- the plan itself: the semantics, until the launch takes a proof of `Kernel.CallsPre`
-#guard (Host.Plan.of (tileK 16).toKernel).test (tileK 16).toKernel ((0.25 : Float), ()) (tileIns 64) [64] 0 64 ==
-  .semantics
-
-/-! ## A compiled kernel with a precondition
-
-`@[kernel_extern]` compiles it; its straight-line test (`Host.testText`) is `.semantics`, the first test of
-`Host.Plan.test` for a plan with `pre`. -/
-
-/-- `tileK 16`, compiled. -/
-@[kernel_extern] def tileK16 : ElemKernel .real := tileK 16
+-- the test of the launch with the precondition proved: no bounds tests
+#guard Host.verdict (tileK 16).toKernel ((0.25 : Float), ()) (tileIns 64) [64] [64] true == .i64In
+-- without the proof of `Kernel.CallsPre`: the semantics
+#guard Host.verdict (tileK 16).toKernel ((0.25 : Float), ()) (tileIns 64) [64] [64] false == .semantics
 
 end NumLean.Tests.KernelLang.Codegen.Floor

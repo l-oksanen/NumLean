@@ -6,7 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 
    numlean_par_for(n, body, ctx, team) runs body(ctx, lo, hi) over the groups [0, n) of a launch, each group exactly
    once, by at most `team` threads (the caller included), and returns when every group has run. Which thread runs
-   which groups depends on the scheduling only; the kernels that call it (`@[kernel_extern (parallel := true)]`)
+   which groups depends on the scheduling only; the launches that call it (`c/numlean_jit.c`)
    compute every group by the same code whatever thread runs it, so the result is the same bits for every team.
 
    The C of a kernel does not include this header: it declares `numlean_par_for` in its own block (an inline

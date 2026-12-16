@@ -10,7 +10,7 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
 | a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
-| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.Jit.verdict k params ins gdims [m] proved` (`Host/Jit/Entry.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `verdict`: pure, no prepared kernel |
+| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel |
 | `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
 | the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar Rs R]` | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar Rs R]` too, or a bundle that has it (`RealModelOps`) |
 | `Host.Jit.theTargets ()`, `Host.Jit.theTarget ()`, `Host.Jit.cpuSupports t` (values) | `Host.Jit.cpuTargets`, `Host.Jit.theTarget`, `Host.Jit.cpuSupports t` in `BaseIO` | `← Host.Jit.theTarget`. They answer with the machine and the environment, which no value of the logic may |
@@ -53,7 +53,7 @@ the JIT at a generic scalar). It now makes the kernel, its operands and the proo
 | a `Tensor.ofFnK` at a concrete `Float32`/`Float64` was compiled with its module | compiled at the first launch by the JIT; without one (`NUMLEAN_JIT=off`, no C compiler) the interpreter, which stops above 65536 work items | `@[jit_precompile Float64]` (or `Float32`) on the declaration where a compiler at run time is unwelcome. A constant whose value is such a launch is computed, and its kernel compiled, when the program starts. To find the sites: ``leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]`` on the `lean_lib` in the `lakefile.lean` (off by default) |
 | `OfFnKernel` had the fields `result`, `result_eq` | removed; `Tensor.ofFnK f c` is `KernelElem.run c.kernel c.params c.ins J` by definition | NumLeanAD (`Site/Launch.lean`, `Literals.lean`, `FoldInt.lean`, `Unroll.lean`): `c.result_eq` becomes `rfl`; a constructor drops the two fields |
 | `OfFnKernel R f` needed `[KernelOps R]` (23 arguments) | it has no launch: 22 arguments, without `[KernelOps R]`. `Tensor.ofFnK` takes `[KernelOps R]` as before, with the same arguments | NumLeanAD: `Site/Map.lean` (`OfFnKernel.ofEval`) drops the instance; `Site/Lift.lean`, which reads the arguments of `OfFnKernel.mk` by position, counts one less, and the two fields at the end are gone |
-| `decl.ofFnK_<i>` only where the code was compiled, with `.launch64`, `.host64`, `.compiled64` | the constant of the kernel at every scalar, and nothing beside it | Name the kernel `decl.ofFnK_<i>` (`kernel_precompile`, tests). For a `Host.Code` of it put `@[kernel_extern]` on a kernel of your own |
+| `decl.ofFnK_<i>` only where the code was compiled, with `.launch64`, `.host64`, `.compiled64` | the constant of the kernel at every scalar, and nothing beside it | Name the kernel `decl.ofFnK_<i>` (`kernel_precompile`, tests). `Host.Code` is gone too (the last section) |
 | `decl.jitOfFn_<i>` | removed | NumLeanAD: look for `Tensor.ofFnK`, or the constant `decl.ofFnK_<i>`; the expected output of `NumLeanADKernel/Site/Example.lean` names `jitOfFn_<i>` |
 | `Tensor.ofFnK` at a float with instances of the operations that are not NumLean's: an error of `compile_ofFn` | the interpreter, with the value of those instances; where the body uses other operations than the instances (`x * x` of `Float`), the kernel of Lean refuses the proof | |
 | `Host.Jit.withBody`, `slowLarge`, `trampText`, `Prepared.cellOf`, `bodyOf`, `HostScalar.select`, `Compile.ofLaunch`, `ofLaunchArr` | removed | |
@@ -84,3 +84,26 @@ values and their bits are the same, and so are the laws `Tensor.Lemmas.getElem_m
 | `Host.Jit.kernelServed`, `mapServed`, `zipServed` : `Bool` | `Host.Jit.kernelCompiled : Trunc HasCode`, read through `KernelOps.compiled` | The answer is a setting of the process: as a `Bool` it let `native_decide` prove `False` (NumLeanNativeFalse `Host/Maps`) |
 
 A module that writes maps generically gets the warning of `linter.numlean.jitSites` at them, as at a `Tensor.ofFnK`.
+
+## `@[kernel_extern]` and the second form of the operations are gone
+
+The operations of the tensor algebra exist once, in `NumLean/Kernel/Ops/`, and the host launches them as it launches a kernel of yours. With the second
+form went the attribute that served it, its certificate and the registry. Values are the same; the bits too, but for the choice between loop and
+kernel with `NUMLEAN_THREADS=1` (the last row).
+
+| Before | After | What to do downstream |
+|---|---|---|
+| `@[kernel_extern] def k : Kernel := …` (also on an `ElemKernel`, a family, `(parallel := true)`, `(wide := …)`) | removed | Drop the attribute and launch `k` through `KernelOps`. To compile it with the module: `@[jit_precompile Float32, Float64]` on the declaration that launches it, or `kernel_precompile k at Float32, Float64`. Every launch may use several threads; `(wide := "avx512f")` is the JIT's choice, or `(target "avx512f", "avx2,fma", "default")` for a kernel compiled with a module |
+| `k.host64.run params ins gdims out h`, `runInPlace`, `runNew`, `ElemKernel.runHost` | `KernelOps.launch`, `launchNew` (`Kernel/Run/Launch.lean`), `ElemKernel.run` | An output that is the storage of an input is declared so in the list of the outputs (`OutDecl`) |
+| `k.host64.runPre`, `runAtPre`, `runInPlacePre` | `KernelOps.launchPre`, `launchNewPre`, with the same `hp : k.CallsPre …`; the result is a subtype | `.val` |
+| `runAtIn` (proofs of the bounds in the place of the tests) | removed, nothing takes its place | The launch runs with bounds tests where the analysis finds no bounds. Ask when a kernel needs it (gap 21 of SciLeanAMR) |
+| `k.launch64 …`, `launchIn64`, `callVIn64`, `Host.Direct` (operands, no tuples) | `KernelOps.launchOperands` (`Kernel/Run/Operands.lean`), for a kernel of one axis | One C function for every kernel; nothing is generated per kernel |
+| `X.callsPre_of_loads` | removed | A lemma from `ElemKernel.Lemmas.callsPre_toKernel` (the example `g2pA_callsPre`, `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`) |
+| `HasCode X R` filled by an attribute, `HasFamilyCode`, `Host.Compiled`, `Code`, `Family`, `Cert`, `#check_host_certificates` | removed | |
+| `Host.Ops.*`, `Host.Lib.*`, `Host.codes64`, `cxCodes64` | `Ops.*` (`Kernel/Ops/`, `Kernel/Complex/Ops.lean`), without the argument of the codes | At a float the instance of `KernelOps` is the host's |
+| `Host.Ops.gemmNew`, `tiledAuto` | `Ops.gemmNewByTiles t m`, `Ops.gemmByTiles t m`; `Host.gemmNew`, `Host.gemm` for this tuning and machine | |
+| `Host.Par.cap ()`, `Host.Par.l3Bytes ()` (values) | `Host.Par.threads`, `Host.Par.l3Bytes` in `BaseIO`; `Host.Par.many`, `Host.machine` as a `Trunc` | `← Host.Par.threads`. They answered with the process and the machine, from which `native_decide` proved `False` |
+| the `par` lines of `gemv` and `gemmPack` in a tuning file | read and not used | |
+| `Host.parWorth` read the threads of the process | it reads the size of the call | With `NUMLEAN_THREADS=1` an update of more than about 65536 entries through a layout that is not contiguous has the bits of several threads now |
+
+`scripts/check_trusted.py` of NumLean looks for `HostScalar.Seal` where it looked for `Host.Cert`.

@@ -2139,3 +2139,44 @@ place since f1dd5e03. The table of the maps was run again there (load 7 to 13): 
 medians at 10⁶: 0.87), `zipWith` 0.68 / 0.69 / 0.67 / 0.97.
 
 Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostMapBench 5 generic`, `hostComplexMapBench`.
+
+## The operations of `Ops/` in the place of the host's own (2026-12-16)
+
+`hostTableBench`, `hostLaunchBench`, `hostRealActionBench`, `hostComplexBench`, `hostScatterAddBench`, `hostCopyBench` of the branch `ops-once` against
+their programs built at 6087fa79, where the host ran typed calls of kernels compiled by `@[kernel_extern]`. An i7-1280P, pinned to a performance
+core, one thread where not said, the two programs alternating; the load was 2 to 17 of 20 and the clock moved by up to 2.5, so **the numbers are indicative**.
+Budget: no row more than 5 % slower.
+
+Vectors, `Float64`, ns, old / new (best of 5):
+
+| n | 1 | 16 | 100 | 1000 |
+|---|---|---|---|---|
+| `axpy` | 832 / 59 | 89 / 89 | 108 / 107 | 399 / 403 |
+| `scal` | 577 / 38 | 53 / 50 | 65 / 63 | 266 / 265 |
+| `dot` | 818 / 82 | 105 / 114 | 132 / 139 | 403 / 410 |
+
+`dot` at 16 and 100 is over by 7 ns; the instance runs NumLean's loop there.
+
+| operation | new / old |
+|---|---|
+| updates, reductions at 10⁵ | median 1.02 |
+| `ger`, 16 to 100 | 0.58 to 0.99 |
+| `gemv`, strided, 16 to 100 | 0.71 to 1.0 |
+| `gemv`, `ger`, 288 and 1000 | median 1.00; `gemv` column-major `Float64` 1.10 at 288, 1.13 at 100 (the same kernel into a fresh output: 0.90 to 0.95) |
+| `gemm`, 100 | 0.33 to 0.5 (a team where the old one had none) |
+| `gemm`, 128 to 576, on 2, 4, 6 threads | medians 1.01, 0.97, 0.97; the worst row 1.05 |
+| complex updates and reductions, 4 to 1000 | median 1.00 |
+| complex matrix products, 16 to 288 | median 0.97 |
+
+**Over the budget and accepted:**
+
+* The real action on `Complex64` vectors, kernel form: `realScal` +18 / +38 / +6 % at 16 / 100 / 1000 elements (40 → 55 ns at 100), `realAxpy` +7 / +21 / +2.5 %,
+  both equal at 10⁵. The inner loops are the same instructions.
+* With `NUMLEAN_THREADS=1`, `axpy`, `scal`, `mul` of 10⁵ entries read column-major: +10 to +45 %. The choice between NumLean's loop and the kernel read the
+  threads of the process, and the two have different bits; it reads the size only now.
+
+**Bits** (`hostTableBench … bits=1`, a hash of every result): 1288 rows equal at the default threads; 1214 of 1216 at one thread, and the other two (`axpy`,
+`axpySelf`, column-major, `Float64`, 10⁵) now equal those of many threads.
+
+**The registered kernels** (`Kernel/Host/Precompiled/`, five modules): 93 MB of C, 43 MB of objects; the shared library of NumLean is 72 MB. In one module
+it took Lean 3 minutes and the C compiler about 10.

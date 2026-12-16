@@ -23,7 +23,7 @@ package «NumLean» where
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4.git" @ "v4.37.0-rc2"
 
-/-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean`): one
+/-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Par.lean`): one
 object file, compiled with the system C compiler `cc` (Lean's toolchain has no headers of the C library).
 `-std=gnu11` and no `_FORTIFY_SOURCE`: the object is linked against the C library that Lean links programs with,
 which is older than the headers of the system. The trace covers the header. -/
@@ -48,8 +48,8 @@ target numleanJit pkg : System.FilePath := do
 
 -- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
 -- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The
--- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels compiled by
--- `@[kernel_extern]`, whose C exists only inside the C of their modules, run under `#eval` as in a program
+-- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels that the library
+-- registers, whose C exists only inside the C of their modules, run under `#eval` as in a program
 -- (`Tests/Kernel/Host/EvalCompiled.lean`). It needs the shared libraries of the dependencies (Mathlib, Batteries,
 -- ...), which Lake builds from their C on the first build. The modules of the library itself are elaborated without
 -- it.

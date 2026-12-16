@@ -47,7 +47,7 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
 
 6. **the parallel variants** of the launches whose groups are independent (`par := true`; among them the tiles of
    the matrix product of the library, `gemmTileC`, `gemmTileCP` on grids of two and three axes, and `gemmPackB`): the
-   body of a range of groups (`Host.bodyText`) as a C function and the launch on the pool (`Host.parLaunchText`),
+   body of a range of groups (`Host.bodyText`) as a C function and a launch on the pool (`poolText`),
    compiled with the pool (`c/numlean_par.c`) by every compiler above and by `clang` with ThreadSanitizer (no report
    allowed), run with the team words `parTeams`: every run gives the interpreter's bits;
 
@@ -262,6 +262,18 @@ def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) (ex
 CPU (`c/numlean_par.h`). -/
 def parTeams : List Nat := [1, 2, 3, 7, 0x10000, 0x10002]
 
+/-- A launch of the kernel `k` on the pool (`c/numlean_par.h`), after the C variables of the arguments of the launch
+(`Kernel.launchSig k`): their values copied into an array on the stack, one `uint64_t` each, then the groups by calls of the
+function `body` (the text `Host.bodyText`) on ranges of them, by `team` threads. -/
+def poolText (k : Kernel) (body team : String) : String :=
+  let sig := k.launchArgs
+  s!"uint64_t hk_ctx[{sig.length}];\n" ++
+  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
+  "extern void numlean_par_for(size_t, uint8_t (*)(size_t, size_t, size_t), size_t, size_t);\n" ++
+  s!"size_t hk_team = (size_t){team};\n" ++
+  s!"if (hk_team <= 1) {body}((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
+  s!"else numlean_par_for((size_t){Codegen.groupsName}, &{body}, (size_t)hk_ctx, hk_team);\n"
+
 /-- **One launch, checked**: the host text of `k` at the precision of `X` with the integers `w`, compiled and
 run, against `Kernel.evalTensor`. `inside`: every load and store of the launch is inside its buffer, so the code
 without bounds tests is run too. `inPlace`: the output is the buffer of that input in the C program (the launch
@@ -307,14 +319,13 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
       throw (IO.userError
         (s!"host check: {tag} ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); first: " ++
           s!"{bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
-  -- the parallel variant (`@[kernel_extern (parallel := true)]`): the body of a range (`Host.bodyText`) as a
-  -- function, the launch on the pool (`Host.parLaunchText`) in a function declared from the signature and the team
+  -- the parallel variant: the body of a range (`Host.bodyText`) as a function, the launch on the pool (`poolText`) in a function declared from the signature and the team
   -- word, run with every team of `parTeams`; the pool is compiled with the program
   if par then
     let body := (Host.bodyText k X.prec w istore).replace "#1" "hk_a1" |>.replace "#2" "hk_a2" |>.replace "#3" "hk_a3"
     let fnPar := s!"static uint8_t hk_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {body};\n}\n" ++
       s!"static void {sig.name}({", ".intercalate (sig.proto .hostC X.prec w ++ ["size_t hk_team_arg"])}) \{\n" ++
-      Host.parLaunchText k "hk_body" "hk_team_arg" ++ "}\n"
+      poolText k "hk_body" "hk_team_arg" ++ "}\n"
     let srcPar := program X fnPar sig (insArrs X k.sig.bufs ins) out gdims
       (paramVals X k.sig.params params) inPlace flags parTeams
     for (ccName, cmd, cflags) in cc.parCcs do

@@ -176,9 +176,7 @@ public import Tests.Kernel.Host.Util
 public import Tests.Kernel.Host.Kernels
 public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
-public import Tests.Kernel.Host.IR
 public import Tests.Kernel.Host.Errors
-public import Tests.Kernel.Host.HazardHidden
 public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
 public import Tests.Kernel.OfFn.MapChain
@@ -202,10 +200,8 @@ public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Tuning
 public import Tests.Kernel.Host.SemanticsStop
 public import Tests.Kernel.Host.Floor
-public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
-public import Tests.Kernel.Host.ComplexIR
 public import Tests.Kernel.Host.ComplexRun
 public import Tests.Kernel.Host.GemmTile
 public import Tests.Kernel.Host.ReduceChunk

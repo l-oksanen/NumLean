@@ -17,7 +17,7 @@ public import Tests.Kernel.Host.Util
 every tile for the CPU that runs):
 
 * **the launches** of `gemmTileC tm tn` (the tiles stored into the product) and of `gemmTileCP tm tn` (the same tiles on the
-  panels of `B` that `gemmPackB tn` makes) for the six sizes of tile run without bounds tests (`Host.Jit.verdict`): extents that are
+  panels of `B` that `gemmPackB tn` makes) for the six sizes of tile run without bounds tests (`Host.verdict`): extents that are
   multiples of the tile and that are not (overlapping end tiles), one tile exactly, `K = 0`; `gemmTileC` also on batches, and with
   the operands through other strides (a transposed `A` with an offset, a `B` with a longer row);
 * **`Ops.gemmNewByTiles` against `Ops.gemmNew`** through the interpreter, every scalar bit for bit: square and
@@ -274,7 +274,7 @@ def gemmBig : IO Unit := do
   let A : Float64^[(h(1).prod (h(90).prod h(90))).numel] := vec _ (g p64 61)
   let B : Float64^[(h(1).prod (h(90).prod h(90))).numel] := vec _ (g p64 62)
   same p64 "gemmNew 90" (Host.gemmNew Host.gemmTune64 1.5 A l B l)
-    (Ops.gemmNew (self := instKernelOpsDefault) 1.5 A l B l)
+    (letI : KernelOps Float64 := instKernelOpsDefault; Ops.gemmNew 1.5 A l B l)
 
 /-- **The tests of the matrix product by tiles on the host.** -/
 def runGemmTile : IO Unit := do
