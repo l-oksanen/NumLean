@@ -19,7 +19,7 @@ without an error and with the right values. Checked here:
 * **what a search finds in generic code**: the backend of the model, also under `[ComplexModelOps R K Ks]`;
 * a model without a backend is an error;
 * **the launches** (`run`, the group `Scalar.ModelKernelOps.run`): `countingModel` is NumLean's model of `Float64` with a backend that
-  counts its launches and passes them on to the host's. Every map, reduction and `Tensor.ofFnK` of generic code is one launch of it, with
+  counts its launches and passes them on to the host's. Every map, reduction and `Tensor.ofFnK` of generic code is one launch of it (`softmax` three), with
   the values of the model of the host. If generic code found another instance than the model's, the count would be 0.
 -/
 
@@ -118,6 +118,9 @@ variable {R Rs : Type} [RealModelOps R Rs]
 /-- A maximum, of the library. -/
 @[noinline, nospecialize] def maxG {n : Nat} (x : R^[n + 1]) : R := x.maxEntry
 
+/-- A composed operation of the library: a maximum, a sum and a map. -/
+@[noinline, nospecialize] def softmaxG {n : Nat} (x : R^[n + 1]) : R^[n + 1] := x.softmax
+
 /-- A launch per entry. -/
 @[noinline, nospecialize] def ofFnG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
 
@@ -145,7 +148,7 @@ def bitsOf {n : Nat} (x : Float64^[n]) : Array UInt64 := (Array.finRange n).map 
 def bitsOfC {n : Nat} (z : Complex64^[n]) : Array UInt64 :=
   (Array.finRange n).flatMap fun i => #[(RCOps.re z[i]).toBits, (RCOps.im z[i]).toBits]
 
-/-- Every generic function on `n + 1` entries is one launch of the backend of the model. The length is an argument: a launch on constants
+/-- Every generic function on `n + 1` entries is one launch of the backend of the model, `softmax` three. The length is an argument: a launch on constants
 would be a constant, computed when the program of the tests starts, and its kernel compiled in every child process. -/
 @[noinline, nospecialize] def cases (n : Nat) : IO Unit := do
   let x : Float64^[n + 1] := Tensor.ofFn fun i => Float.ofNat (i.val * 7919 % 4001) * 0.001 - 2.0
@@ -155,11 +158,16 @@ would be a constant, computed when the program of the tests starts, and its kern
   check "zipWith" 1 (fun _ => bitsOf (@zipG _ _ countingModel _ x y)) (bitsOf (zipG x y))
   check "mapSum" 1 (fun _ => #[(@sumG _ _ countingModel _ x).toBits]) #[(sumG x).toBits]
   check "maxEntry" 1 (fun _ => #[(@maxG _ _ countingModel _ x).toBits]) #[(maxG x).toBits]
+  check "softmax" 3 (fun _ => bitsOf (@softmaxG _ _ countingModel _ x)) (bitsOf (softmaxG x))
   check "ofFnK" 1 (fun _ => bitsOf (@ofFnG _ _ countingModel _ x)) (bitsOf (ofFnG x))
   check "map of complex numbers" 1
     (fun _ => bitsOfC (@cmapG _ _ countingModel _ _ countingComplex inferInstance inferInstance _ z)) (bitsOfC (cmapG z))
 
-/-- **The group**: the cases on `4096` entries, above `KernelOps.loopBelow` of the host. -/
-def run : IO Unit := cases 4095
+/-- **The group**: the cases on `4096` entries, above `KernelOps.loopBelow` of the host, and on `3`, where the host runs its loop and a
+backend whose `loopBelow` is `0` launches all the same. -/
+def run : IO Unit := do
+  for n in [4096, 3] do
+    IO.println s!"model backend: {n} entries"
+    cases (n - 1)
 
 end NumLean.Tests.Scalar.ModelKernelOps

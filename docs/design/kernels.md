@@ -162,7 +162,8 @@ the model launches where the scalar lives, with no binder `[KernelOps R]`.
 
 ## Device kernels
 
-A device backend (NumLeanOpenCL) gives `KernelOps (CL K)`, also as the field `toKernelOps` of its scalar models (below), prints `Kernel.toOpenCL` once per kernel, and takes
+A device backend (NumLeanOpenCL) gives `KernelOps (CL K)`, also as the field `toKernelOps` of its scalar models (the section above), prints
+`Kernel.toOpenCL` once per kernel, and takes
 NumLean's structures `tensorRingOpsByLanes` and `Cx.tensorRingOpsLanes` over it, with their rounding theorems. The
 rule for speeding them up: where a body changes, **a new operation stands next to the old one**, proved to be the same
 tensor in every model (`X_eq`); the structures take the new one and re-prove their laws by rewriting, and the old

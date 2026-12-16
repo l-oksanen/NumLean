@@ -89,7 +89,7 @@ API files by level of abstraction, each with its lemma file:
 | `Tensor/` file | level |
 |---|---|
 | `Basic.lean` | the type: access, construction, conversion, `reindex`/`reshape` |
-| `Operations.lean` | functions built on it: tensors of tensors, growing, `transpose`, maps and reductions, real/imaginary parts |
+| `Operations.lean` | functions built on it: tensors of tensors, growing, `transpose`, linear interpolation |
 | `Indirect.lean` | access through index maps: gather, scatter, ragged tensors, bucketing |
 | `LinAlg.lean` | products, of tensors and of views |
 
