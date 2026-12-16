@@ -18,7 +18,7 @@ sequentially afterwards. The cases:
 * `mapsShared`: the same maps on one input shared by every task (marked multi-threaded: read, never written).
 * `ring`, `ringShared`: `a • x + y`, `inner`, `x - a • y` on fresh and on shared operands.
 * `gemm`, `gemmShared`: `matMul` and `matVecMul` (`128 x 128`: at the floor of the schedule `gemm fast`, so the tiles
-  run on the pool of threads, `Host/Extern/Par.lean`);
+  run on the pool of threads, `Host/Par.lean`);
 * `gemmPar`, `gemmParShared`: `matMul` of `288 x 200` by `200 x 300` (well above the floor): eight tasks launch parallel
   products at once, sharing the threads of the pool (the budget), the first launches of the process among them.
 * `inplace`: an accumulator of the task updated in place 50 times (`a • x + y`, a map).

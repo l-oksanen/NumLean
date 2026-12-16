@@ -98,7 +98,7 @@ meta def assertHot (decl : Lean.Name) (allow : List String) : Lean.CoreM Unit :=
 
 /-- `assertIRLacks` on the IR of `decl` without the names of closed constants (`…_closed_<k>`): such a constant
 runs once, at initialization, and the compiler shares it between functions under the name of the
-specialization that made it first (a name that may contain `Plan.test` though the constant is a number). -/
+specialization that made it first (a name that may contain a word looked for though the constant is a number). -/
 meta def assertLacks (decl : Lean.Name) (needles : List String) : Lean.CoreM Unit := do
   let ir ← irOf decl
   let words := (ir.split (fun c => c == ' ' || c == '\n' || c == ';' || c == '(' || c == ')')).toList.map (·.toString)

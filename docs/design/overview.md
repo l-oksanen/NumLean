@@ -206,7 +206,7 @@ the allowed CPUs and the threads that are free. `NUMLEAN_THREADS` is inert: it c
 
 **Fall-backs to the semantics.** A launch that has no compiled code for its numbers could run the reference
 semantics of the kernel language (`Kernel.evalTensor`, the interpreter): the same value, orders of magnitude
-slower. **Such a launch stops the program** (`runSemantics`, `Kernel/Run/Semantics.lean`), with a message on
+slower. **Such a launch stops the program above `semanticsSmall` (`2 ^ 16`) work items** (a smaller one runs the interpreter silently) (`runSemantics`, `Kernel/Run/Semantics.lean`), with a message on
 standard error that names the launch (the kernel by its declaration or its text, a kernel on a
 device) and the reason: the grid has more axes than the code serves; a buffer of integers is not stored as the code
 reads it; the integers of the launch are not below `2 ^ 63` or the kernel has no integer bound; no compiled code at

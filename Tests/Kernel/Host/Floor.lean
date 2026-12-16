@@ -224,7 +224,7 @@ def checkTileIdx : IO Unit := do
   if h : ∀ g < axesSize [64], PreIn 0 16
       ((Bufs.get .here (Ins.views _ ins)).read ((Bufs.get (.there .here) (Ins.views _ ins)).read (g : Int)) *
         params.1) then
-    checkPre p64 "tileIdx" tileIdx .i64In params ins 64 (tileIdx_callsPre params (Ins.views _ ins) [64] h)
+    checkPre p64 "tileIdx" tileIdx .i64 params ins 64 (tileIdx_callsPre params (Ins.views _ ins) [64] h)
   else fail "tileIdx: a point does not satisfy the precondition"
 
 /-- The inputs of `csrBad`: `x = 0, 1, …, 10`, the row pointers `[0, 3, 3, 8, 11]` (rows of 3, 0, 5 and 3

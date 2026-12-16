@@ -296,9 +296,10 @@ def axesK (r : Nat) : ElemKernel .real where
   body := .ret (.toReal ((List.range r).foldl (init := .gid) fun e a =>
     .ibin .add (.ibin .mul e (.litInt 11)) (.gaxis r a)))
 
-/-- Runs the body of the entry of the context `ctx` on the groups `[lo, hi)`, with the outputs `outs`. -/
-@[extern c inline "({ uint64_t* hk_x = (uint64_t*)lean_sarray_cptr(#2); lean_object* hk_o = #3; uint64_t hk_a[3] = {(size_t)hk_x, (size_t)hk_o, (size_t)lean_box(0)}; uint8_t (*hk_b)(size_t, size_t, size_t) = (uint8_t (*)(size_t, size_t, size_t))((size_t (*)(size_t, size_t, size_t))hk_x[2])((size_t)hk_a, 1, 0); hk_b((size_t)(hk_x + 3), #4, #5); hk_o; })"]
-unsafe def runRange {γ : Type} (_ctx : @& ByteArray) (outs : γ) (_lo _hi : USize) : γ := outs
+/-- Runs the body of the entry of the context `ctx` on the groups `[lo, hi)`, with the outputs `outs`; the arguments of the launch
+are the words of `ctx` from `head` on (`Host.Jit.Entry.ctxHead`). -/
+@[extern c inline "({ uint64_t* hk_x = (uint64_t*)lean_sarray_cptr(#2); lean_object* hk_o = #3; uint64_t hk_a[3] = {(size_t)hk_x, (size_t)hk_o, (size_t)lean_box(0)}; uint8_t (*hk_b)(size_t, size_t, size_t) = (uint8_t (*)(size_t, size_t, size_t))((size_t (*)(size_t, size_t, size_t))hk_x[2])((size_t)hk_a, 1, 0); hk_b((size_t)(hk_x + #6), #4, #5); hk_o; })"]
+unsafe def runRange {γ : Type} (_ctx : @& ByteArray) (outs : γ) (_lo _hi _head : USize) : γ := outs
 
 /-- The run-time body of `rangeOf`. -/
 unsafe def rangeOfImpl (k : Kernel) (params : Env Float k.sig.params) (ins : Ins Float k.sig.bufs) (gdims : List Nat)
@@ -306,7 +307,7 @@ unsafe def rangeOfImpl (k : Kernel) (params : Env Float k.sig.params) (ins : Ins
   let c := Host.Jit.Prepared.ofKernelMemo k
   let outs : Outs Float [m] := (Tensor.ofFn fun _ => hide init, ())
   let ctx := c.begin_ hostScalar64 (unsafeCast params) (unsafeCast ins) gdims outs false
-  if Host.Jit.ctxWord ctx 1 == 0 then none else some (runRange ctx outs lo.toUSize hi.toUSize).1
+  if Host.Jit.ctxWord ctx 1 == 0 then none else some (runRange ctx outs lo.toUSize hi.toUSize Host.Jit.Entry.ctxHead.toUSize).1
 
 /-- The output of `m` scalars, `init` everywhere, after the groups `[lo, hi)` of the body of `k`. -/
 @[implemented_by rangeOfImpl]

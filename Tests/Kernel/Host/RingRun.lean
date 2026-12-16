@@ -13,7 +13,7 @@ public import Tests.Kernel.Host.Util
 # `TensorRingOps` from the compiled kernels against the generic instance
 
 `runRing`: **every method** of `Host.tensorRingOps32` and `Host.tensorRingOps64` (the eleven methods of
-`TensorRingOps`, each a compiled operation of `Host/Ops.lean`) against NumLean's generic `TensorRingOps`
+`TensorRingOps`, each a compiled operation of `Ops/`) against NumLean's generic `TensorRingOps`
 instance, with small integers (every operation is exact, so the fused and reordered kernels give the same bits),
 through contiguous layouts (row-major, a contiguous slice) and strided ones (column-major, a slice with a
 stride): what `Tests/Kernel/Ring/TensorRingOps.lean` does with the interpreter.
