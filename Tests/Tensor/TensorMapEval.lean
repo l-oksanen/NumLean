@@ -7,7 +7,7 @@ module
 public import NumLean
 public meta import NumLean
 public meta import NumLean.Kernel.Map
-public meta import NumLean.Scalar.Model
+public meta import NumLean.Kernel.Host.Model
 public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Float32
 

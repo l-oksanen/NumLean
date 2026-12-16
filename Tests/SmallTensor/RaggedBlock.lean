@@ -6,11 +6,13 @@ module
 
 public import NumLean.SmallTensor
 public import NumLean.SmallTensor.RaggedLemmas
+public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Integers
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Real.Storage
 public import NumLean.Tensor
 public meta import NumLean.SmallTensor
+public meta import NumLean.Scalar.Float64.Storage
 public meta import NumLean.Scalar.Integers
 public meta import NumLean.Tensor
 

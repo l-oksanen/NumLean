@@ -27,7 +27,7 @@ the interpreter: after one call that is not timed (the first call resolves the k
 that is a process started and failed: must-fix 2 of `review-jit-platform.md`), the least of three timings is below
 half the time the interpreter takes for as many entries (the interpreter is two orders slower than the loop),
 measured in the same process (a generic `Tensor.ofFnK` at a
-model without the certificate, `noCertModel`: the interpreter), so the bound moves with the load of the
+model without a backend, `interpModel`: the interpreter), so the bound moves with the load of the
 machine. Nothing is compiled (`Host.Jit.count`). The time of the loop is printed beside it.
 
 Run: `NUMLEAN_TEST_GROUP=KernelLang.Host.JitOff.run .lake/build/bin/tests`. The group starts the three children
@@ -65,26 +65,27 @@ entry, which is quadratic at the sizes here). -/
 
 set_option linter.numlean.jitSites false in
 /-- `x * x - 3 / 8`, a generic `Tensor.ofFnK` without the attribute, whose kernel no module of the program compiles (one with
-an equal text would serve it): at `noCertModel` its launch is the interpreter (the
+an equal text would serve it): at `interpModel` its launch is the interpreter (the
 default `KernelOps`, silent up to `semanticsSmall` work items), which is what the bound of the times is measured
 with. -/
 def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
   Tensor.ofFnK fun i => x[i] * x[i] - 0.375
 
-/-- NumLean's model of `Float` without the certificate of the host scalar (`HasHostScalar` with its default, `none`): its launches
-through `KernelOps` are the interpreter's. -/
-@[instance_reducible] def noCertModel : RealModelOps Float (Buffer Float) :=
+/-- NumLean's model of `Float` without a backend: its launches through `KernelOps` are the interpreter's
+(`instKernelOpsDefault`). -/
+@[instance_reducible] def interpModel : RealModelOps Float (Buffer Float) :=
   { (inferInstance : RealModelOps Float (Buffer Float)) with
-    toHasHostScalar := {} }
+    toHasHostScalar := {}
+    toKernelOps := instKernelOpsDefault }
 
 /-- The time of the interpreter for one entry (µs): the least of five calls on `4000` entries (after one call not
 timed; below the work at which the semantics stop, `semanticsSmall`). -/
 def interpPerEntry : IO Float := do
   let x : Float^[4000] := vecF 4
-  let _ ← timed fun _ => @sqPlain Float (Buffer Float) noCertModel 4000 x
+  let _ ← timed fun _ => @sqPlain Float (Buffer Float) interpModel 4000 x
   let mut best : Float := 1e30
   for _ in [0:5] do
-    let (_, t) ← timed fun _ => @sqPlain Float (Buffer Float) noCertModel 4000 x
+    let (_, t) ← timed fun _ => @sqPlain Float (Buffer Float) interpModel 4000 x
     if t < best then best := t
   pure (best / 4000)
 

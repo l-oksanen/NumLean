@@ -14,10 +14,10 @@ public import NumLean.Kernel.Machine.Bound
 public meta import NumLean.Kernel.Machine.Bound
 public import NumLean.Kernel.Machine.InBounds
 public meta import NumLean.Kernel.Machine.InBounds
-public import NumLean.Scalar.Float32
-public meta import NumLean.Scalar.Float32
-public import NumLean.Scalar.Float64
-public meta import NumLean.Scalar.Float64
+public import NumLean.Scalar.Float32.Storage
+public meta import NumLean.Scalar.Float32.Storage
+public import NumLean.Scalar.Float64.Storage
+public meta import NumLean.Scalar.Float64.Storage
 
 /-!
 # The matrix product by tiles: the integers and the bounds of real launches, and its entries

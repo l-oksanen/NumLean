@@ -214,6 +214,7 @@ public import Tests.Kernel.Machine.CallsPre
 public import Tests.Kernel.Ring.ReduceChunk
 public import Tests.Scalar.FloatTensorRingOpsDiamonds
 public import Tests.Scalar.HostScalar
+public import Tests.Scalar.ModelKernelOps
 public import Tests.Scalar.FloatTensorScatterDiamonds
 public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
@@ -346,6 +347,7 @@ def groups : List (String × IO Unit) := [
   ("KernelLang.Host.JitPrecompile.run", NumLean.Tests.KernelLang.Host.JitPrecompile.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
   ("Scalar.HostScalar.run", NumLean.Tests.Scalar.HostScalar.run),
+  ("Scalar.ModelKernelOps.run", NumLean.Tests.Scalar.ModelKernelOps.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
   ("KernelLang.Host.JitAttacks.run", NumLean.Tests.KernelLang.Host.JitAttacks.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
