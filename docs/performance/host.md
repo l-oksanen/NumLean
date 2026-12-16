@@ -2165,7 +2165,7 @@ Vectors, `Float64`, ns, old / new (best of 5):
 | `gemv`, `ger`, 288 and 1000 | median 1.00; `gemv` column-major `Float64` 1.10 at 288, 1.13 at 100 (the same kernel into a fresh output: 0.90 to 0.95) |
 | `gemm`, 100 | 0.33 to 0.5 (a team where the old one had none) |
 | `gemm`, 128 to 576, on 2, 4, 6 threads | medians 1.01, 0.97, 0.97; the worst row 1.05 |
-| complex updates and reductions, 4 to 1000 | median 1.00 |
+| complex updates and reductions, 4 to 1000 | median 1.00; `axpy`, `scal`, `mul` at 1000: see below |
 | complex matrix products, 16 to 288 | median 0.97 |
 
 **The finished branch, once more** (`hostTableBench`, contiguous operands, n = 16, 100, 1000, the vector operations, `gemv` and
@@ -2178,11 +2178,31 @@ behind them, so a store that costs nothing at n = 100 (`scal` 1.01 there) costs 
 `scal` at 1.24, `sum` at 1.09 and `dot` at 1.08 before: the operands that `numlean_jit_launch_on` put aside, and the flags of an
 overflow that the entry kept on the stack. `gemm` was not repeated (median 1.00 to 1.03 at 1000 before).
 
+**Complex `axpy`, `scal`, `mul` at 1000.** The second review measured them 7 to 11 % slower through the instance, a fixed 115 to 160 ns
+per call: their scalar is a small array among the parameters, and a launch in place with such a parameter went the general way. The
+short launch `numlean_jit_launch_one_in` takes the words of small arrays now. `hostComplexBench 1 vec 1000` through the instance, one
+thread, 9 alternating rounds on each of two performance cores, load 6 to 7, new / old relative to the unchanged loop of the same run
+(the clock moved by up to 1.5 within a run, so single rows are uncertain by some 5 to 10 %):
+
+| n = 1000 | core 5 | core 9 |
+|---|---|---|
+| `axpy` `Complex32` | 0.98 | 1.00 |
+| `scal` `Complex32` | 1.01 | 1.03 |
+| `mul` `Complex32` | 1.00 | 0.97 |
+| `axpy` `Complex64` | 1.09 | 1.01 |
+| `scal` `Complex64` | 1.04 | 0.94 |
+| `mul` `Complex64` | 1.06 | 0.98 |
+
+The best times of 5 rounds in a run with a steadier clock gave 1.02 to 1.05 for the six. The sizes from 512 entries on, where the
+instance starts to launch, were not measured.
+
 **The updates at the default threads, n = 70000 to 300000.** Until the review of the branch the team of a launch came from its
 operations alone, and `scal` (3 operations per entry), `mul` (4) and copies (2) got fewer threads than `axpy` (5): up to 2.5 times
 slower than before. An entry now counts at least as much as one of `axpy` (`Work.entryOps`). `hostTableBench` through the instance,
-`scal`, `mul`, `axpy`, both precisions, 11 alternating rounds against the old library, load 2 to 3: median of 72 rows 1.007, the
-largest 1.12 (`axpy` column-major `Float32` 200000). Best times in µs, before → now:
+`scal`, `mul`, `axpy`, both precisions, 11 alternating rounds against the old library, load 2 to 3: median of 72 rows 1.007, but
+**16 of the 72 over 1.05**, by the medians of the ratios. `axpy` column-major `Float32` is over the budget: 1.12 and 1.11 at 200000 in
+two separate runs, 1.07 at 300000 in both. The table has the best time of each program, in µs, before → now, for `Float64`. It is noisy:
+it has rows at 1.20 to 1.25 (`scal` contiguous 300000, `mul` column-major 200000) that were level in the second run.
 
 | row | f64 70000 | f64 100000 | f64 200000 | f64 300000 |
 |---|---|---|---|---|
@@ -2197,8 +2217,13 @@ faster (a `memcpy` on one thread otherwise), strided 2.8, transposed 3.1 to 3.3,
 
 **Over the budget and accepted:**
 
-* The real action on `Complex64` vectors, kernel form: `realScal` +18 / +38 / +6 % at 16 / 100 / 1000 elements (40 → 55 ns at 100), `realAxpy` +7 / +21 / +2.5 %,
-  both equal at 10⁵. The inner loops are the same instructions.
+* The real action on `Complex64` vectors, kernel form: `realScal` +15 / +23 / +3 % at 16 / 100 / 1000 elements (38 → 47 ns at 100),
+  `realAxpy` +7 / +14 / +2 % (52 → 58 ns at 100). Through the operation, which runs NumLean's loop at 16: `realScal` +18 % and
+  `realAxpy` +15 % at 100, +3 and +2 % at 1000. The inner loops are the same instructions. (`hostRealActionBench`, 15 alternating
+  rounds on each of two performance cores, load 5 to 9; each ratio relative to the unchanged loop of the same run, the larger of the
+  two cores.) At 10⁵ both were equal in the first run; not repeated.
+* `axpy` column-major `Float32` at the default threads, 200000 and 300000 entries: 1.12 and 1.07, above.
+* The compiled complex `axpySelf` at 1000: 1.02 to 1.11 relative to the loop. The instance runs NumLean's loop there.
 * With `NUMLEAN_THREADS=1`, `axpy`, `scal`, `mul` of 10⁵ entries read column-major: +10 to +45 %. The choice between NumLean's loop and the kernel read the
   threads of the process, and the two have different bits; it reads the size only now.
 

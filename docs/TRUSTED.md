@@ -59,7 +59,7 @@ of what is trusted shows as a change of that file.
   precondition, whether a parameter is a small array, the words of its context); the `extern`s that store a code address or a value of any type (`Cell.set`, `Jit.add`,
   `Jit.resolve`, `registerText`, `memoForImpl`) are `unsafe`, so safe code cannot route a kernel to another's code.
 * **Read:** the docstrings of `Host.Jit.launchWith` (the assumption of a launch), `launchNewWith`, `launchOne` (one
-  fresh output, the context on the stack), `launchOneIn` (one output that is the storage of an input), `launchOn` (numbers and
+  fresh output, the context on the stack), `launchOneIn` (one output that is the storage of an input; the words of small arrays as `prepare` takes them), `launchOn` (numbers and
   tensors as arguments, no tuple: the phase `2` of the entry, compared with the interpreter by `JitOperands.lean`; `keptPrepared`, `keep`: the prepared kernel of a constant kernel, kept for the process),
   `kernelCompiled`, `ofKernelMemo` (`NumLean/Kernel/Host/Jit/Launch.lean`), of `Kernel.memo` (`NumLean/Kernel/Run/Memo.lean`), of
   `registerText` (`NumLean/Kernel/Host/Jit/Register.lean`), of `resolve`, `loadChecked`, `keyLock`, `fileLock`,
