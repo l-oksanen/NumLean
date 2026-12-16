@@ -13,8 +13,8 @@ public import NumLean.Kernel.Host.Model
 public import NumLean.Kernel.SoftmaxLemmas
 public meta import NumLean.Kernel.SoftmaxLemmas
 public meta import NumLean.Tensor.OperationsLemmas
-public import NumLean.Scalar.Model
-public meta import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
+public meta import NumLean.Kernel.Host.Model
 public import NumLean.Scalar.Float32
 public meta import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float32.Storage

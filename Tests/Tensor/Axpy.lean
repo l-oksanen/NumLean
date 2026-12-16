@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
-public meta import NumLean.Scalar.Model
+public meta import NumLean.Kernel.Host.Model
 public meta import NumLean.Tensor.Algebra.OpsLemmas
 public meta import NumLean.Tensor.Algebra.NormedLemmas
 public import Tests.Util

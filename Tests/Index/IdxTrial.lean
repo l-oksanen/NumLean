@@ -6,7 +6,7 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Scalar.Model
+public meta import NumLean.Kernel.Host.Model
 
 @[expose] public section
 

@@ -250,13 +250,16 @@ end Generic
 section WeirdRun
 attribute [local instance 100000] weirdROps
 
-/-- The model of the review's probe without the certificate (`HasHostScalar` with its default, `none`). -/
+/-- The model of the review's probe without the certificate (`HasHostScalar` with its default, `none`), and the host's backend of it. -/
 @[instance_reducible] def weirdModel : RealModelOps Float (Buffer Float) where
   toTensorRingOps := @instTensorRingOpsOfArrayType _ _ _ _ weirdROps.toRCOps.toRingOps _
   toHasHostScalar := {}
   toAxpy := inferInstance
   SmallRep := fun s => SmallTensor Float s
   toSmallTensorOps := inferInstance
+  toKernelOps :=
+    letI : HasHostScalar Float (Buffer Float) := {}
+    Host.Jit.instKernelOpsHost
 
 -- A concrete `Tensor.ofFnK` with the `ROps Float` whose `mul` adds: `x[i] * x[i]` is the product of `Float`, the kernel computes
 -- with `mul`, so the proof that they are equal is refused.

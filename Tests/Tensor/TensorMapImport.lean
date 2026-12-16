@@ -6,7 +6,7 @@ module
 
 public import NumLean.Kernel.Map.Compile
 public meta import NumLean.Kernel.Map.Compile
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 
 /-!
 # `Tensor.map` with the module of the maps and the scalar models imported

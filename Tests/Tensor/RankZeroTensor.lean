@@ -10,7 +10,7 @@ public import NumLean.Index.ShapeLemmas
 public import NumLean.Index.TensorIndexTypeLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Real.Storage
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 
 @[expose] public section
 

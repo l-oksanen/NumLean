@@ -7,7 +7,6 @@ module
 public import NumLean.Tensor.Notation
 public import NumLean.Scalar.ROps
 public import NumLean.Tensor.Internal.Notation.Elab
-public import NumLean.Scalar.Model
 public import NumLean.Tensor.HasFlatRepr
 public import NumLean.Tensor.View
 public import NumLean.Storage.CopyInto
@@ -21,11 +20,11 @@ The functions on `Tensor` beyond access and construction (`Tensor/Basic.lean`):
 * growing along the leading axis: `push`, `append`, `appendRows`;
 * `transpose` of a matrix, and `transposeBlocks` of a matrix whose entries have a flat representation (the blocks
   of `nX` components moved whole);
-* real embedding, real and imaginary parts: `ofReal`, `re`, `im`;
 * 1-D linear interpolation `linearInterp`, and `sumExp`, `logSumExpNaive`, `softmaxNaive` without a shift;
 * the instance `CopyInto (Tensor X I)`.
 
-The element-wise maps are above the kernel language (`Kernel/Map.lean`), and so are `maxEntry`, `minEntry`, `logSumExp` and
+The element-wise maps are above the kernel language (`Kernel/Map.lean`), and so are the real embedding and the parts of a
+complex tensor (`ofReal`, `re`, `im`: `Kernel/Model.lean`), `maxEntry`, `minEntry`, `logSumExp` and
 `softmax` (`Kernel/Softmax.lean`). Gathers, scatters and bucketing are in `Tensor/Indirect.lean`, the products in
 `Tensor/LinAlg.lean`. The theorems about this file are in `Tensor/OperationsLemmas.lean`, in the
 namespace `Tensor.Lemmas`.
@@ -160,35 +159,6 @@ def transposeBlocks (A : X^[I, J]) : X^[J, I] :=
   Tensor.ofFn fun ji => A[ji.2, ji.1]
 
 end TransposeBlocks
-
-/-! ## Real embedding, real and imaginary parts
-
-`Tensor.ofReal : Tensor R I → Tensor K I`, `Tensor.re` and `Tensor.im : Tensor K I → Tensor R I`
-for a complex model `ComplexModelOps R K Ks`: the storage conversions `ofRealData`, `reData`,
-`imData` of the model on the data of the tensor (one pass over the storage, no boxing, no fill), with
-their laws at `getElem` level (`getElem_ofReal`, `getElem_re`, `getElem_im`).  -/
-
-section RealImag
-
-variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
-  {I : Type v} {nI : Nat} [IndexType I nI]
-
-/-- The real embedding: element `i` is `make x[i] 0` (imaginary part zero). -/
-@[inline] def ofReal (x : Tensor R I) : Tensor K I :=
-  { data := ComplexModelOps.ofRealData K x.data
-    size_data := (ComplexModelOps.size_ofRealData (K := K) x.data).trans x.size_data }
-
-/-- The real parts: element `i` is `re z[i]`. -/
-@[inline] def re (z : Tensor K I) : Tensor R I :=
-  { data := ComplexModelOps.reData K z.data
-    size_data := (ComplexModelOps.size_reData z.data).trans z.size_data }
-
-/-- The imaginary parts: element `i` is `im z[i]`. -/
-@[inline] def im (z : Tensor K I) : Tensor R I :=
-  { data := ComplexModelOps.imData K z.data
-    size_data := (ComplexModelOps.size_imData z.data).trans z.size_data }
-
-end RealImag
 
 /-! ## Copying into a destination
 

@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Run.Buffers
-public import NumLean.Scalar.Float32
+public import NumLean.Scalar.Float32.Storage
 
 /-!
 The helpers of the tests of `Kernel/Machine/`: a buffer view of reals of a given size (`rbuf`), and a tensor of

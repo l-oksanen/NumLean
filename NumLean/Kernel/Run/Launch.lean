@@ -284,7 +284,8 @@ in every instance (`Run/LaunchLemmas.lean`, `Run/InPlaceLemmas.lean`).
 
 Who implements the class: the interpreter (`instKernelOpsDefault`, low priority); the host (`instKernelOpsHost`,
 `Kernel/Host/Jit/KernelOps.lean`), logically the interpreter, whose compiled code runs compiled kernels at `Float32` and
-`Float64`; and a device backend outside this repository.
+`Float64`; and a device backend outside this repository. A model carries the backend of its scalar (`RealModelOps.toKernelOps`,
+`Kernel/Model.lean`).
 
 * `launch`: one launch that returns every output, each stored as declared (`OutDecl`): in a tensor of its own,
   given with its initial contents, or in the storage of an input buffer (of reals or of small arrays), which a

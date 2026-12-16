@@ -109,8 +109,9 @@ rest, the tensor algebra and its loops, runs kernels that the library registers 
 ## The certificate, and the logical definitions
 
 The compiled code must know that the scalar is a C `float`/`double` and its storage the array the C reads. That
-fact travels in a dictionary generic code already has: the class `HasHostScalar K Ks`, a parent of `RealModelOps`, with the one
-field `hostScalar : Option (HostScalar K Ks) := none`. `HostScalar R Rs` is a precision, the function `bits : R → UInt64` by which a launch passes a real, and a
+fact is the one field `hostScalar : Option (HostScalar K Ks) := none` of the class `HasHostScalar K Ks`, from which the host's `KernelOps`
+(`instKernelOpsHost`) is built. Generic code launches on the backend of its model (`RealModelOps.toKernelOps`), which holds the certificate it
+was built from; `HasHostScalar` is also a parent of the model, which no launch reads. `HostScalar R Rs` is a precision, the function `bits : R → UInt64` by which a launch passes a real, and a
 `HostScalar.Seal R Rs p bits ops arr flat`, an opaque type with no constructor, indexed by the scalar, its storage, the precision, `bits` **and the instances `ROps R`, `ArrayType Rs R`,
 `HasDefaultFlatRepr R Rs` of the context**; NumLean makes two values, `hostCert64` and `hostCert32` (trusted,
 `implemented_by` the unit), in `Scalar/Float64/Storage.lean` and `Scalar/Float32/Storage.lean`, at its own
@@ -137,7 +138,7 @@ Two things answer two parts of it, and they are not the same thing.
   its storage the C array. It decides whether *this* code (the C that the host compiles) can run, not which kernel a
   platform should use. `Float32` and `Float64` give both a certificate and (through the platform node, in parallel)
   a platform; a device scalar (`CL Float32` of NumLeanOpenCL) gives a platform and **no host certificate**: its
-  launches go through its own `KernelOps (CL K)`, never through the host
+  launches go through its own `KernelOps (CL K)`, the backend of its model (`RealModelOps.toKernelOps`), never through the host
   JIT, and `hostScalar` stays `none`.
 * **Different kernels per platform, one theorem.** A statement about generic code is about the logical value of the
   model's operations, whose laws (carried by `LawfulRealModelOps`) every model proves. A platform that wants another kernel puts it in its instance; the theorem

@@ -22,8 +22,7 @@ The theorems about `Tensor/Operations.lean`, in the namespace `NumLean.Tensor.Le
 * `getElem_push_castSucc`, `getElem_push_last`, `getElem_append_castAdd`, `getElem_append_natAdd`,
   `getElem_appendRows_castAdd`, `getElem_appendRows_natAdd`: the old entries keep their indices
   and the new ones are at `Fin.last`, `Fin.natAdd`;
-* `getElem_transpose`, `transpose_transpose`;
-* `getElem_ofReal`, `getElem_re`, `getElem_im`.
+* `getElem_transpose`, `transpose_transpose`.
 -/
 
 @[expose] public section
@@ -211,24 +210,5 @@ end TransposeBlocks
 end Lemmas
 
 end Transpose
-
-/-! ## Real embedding, real and imaginary parts -/
-
-section RealImag
-
-variable {R Rs : Type} [RealModelOps R Rs] {K Ks : Type} [ComplexModelOps R K Ks]
-  {I : Type v} {nI : Nat} [IndexType I nI]
-
-@[simp] theorem getElem_ofReal (x : Tensor R I) (i : I) :
-    (ofReal (K := K) x)[i] = RCOps.make x[i] 0 := by
-  simp [getElem_eq_get, get, ofReal, offset, HasFlatRepr.get]
-
-@[simp] theorem getElem_re (z : Tensor K I) (i : I) : (re z)[i] = RCOps.re z[i] := by
-  simp [getElem_eq_get, get, re, offset, HasFlatRepr.get]
-
-@[simp] theorem getElem_im (z : Tensor K I) (i : I) : (im z)[i] = RCOps.im z[i] := by
-  simp [getElem_eq_get, get, im, offset, HasFlatRepr.get]
-
-end RealImag
 
 end NumLean.Tensor.Lemmas

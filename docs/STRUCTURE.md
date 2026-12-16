@@ -72,6 +72,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
   - `Kernel/Lib.lean`: Lib: kernels and the functions to call from kernels
   - `Kernel/Machine.lean`: Machine: a kernel on machine integers
   - `Kernel/Map.lean`: Element-wise maps and their reductions, each as one launch
+  - `Kernel/Model.lean`: Scalar model bundles
   - `Kernel/Notation.lean`: Notation: `kernel%` and `kernel_fn`
   - `Kernel/OfFn.lean`: `Tensor.ofFnK`: `Tensor.ofFn` as one kernel launch
   - `Kernel/Ops.lean`: Ops: the operations of NumLean's tensor classes, written with kernels
@@ -121,7 +122,7 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Kernel/Host/Dispatch.lean`: The dispatch of the host: which of two `TensorRingOps` a call runs
     - `Kernel/Host/Gemm.lean`: The matrix product on the machine that runs: `Host.gemmNew`, `Host.gemm`
     - `Kernel/Host/Jit.lean`: Jit: kernels compiled on the host
-    - `Kernel/Host/Model.lean`: The scalar models of the float scalars
+    - `Kernel/Host/Model.lean`: The scalar models of the host: the float scalars, `ℝ` and `ℂ`
     - `Kernel/Host/Par.lean`: The threads of the host
     - `Kernel/Host/Precompiled.lean`: The kernels of the tensor algebra, compiled with the library
     - `Kernel/Host/Ring.lean`: `TensorRingOps` of the host: the compiled structure `Host.tensorRingOps` and its specification
@@ -340,7 +341,6 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
   - `Scalar/Float32.lean`: `Float32`: The type is core's `Float32`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact rounding functions…
   - `Scalar/Float64.lean`: `Float64`: The type `abbrev Float64 := Float`, the helpers `unpack`, `pack`, `signBit`, `copySign`, `toCHexLiteral`, the exact rounding functions…
   - `Scalar/Integers.lean`: Integer scalars
-  - `Scalar/Model.lean`: Scalar model bundles
   - `Scalar/Platform.lean`: The platform of a scalar
   - `Scalar/RCOps.lean`: Operations of a real or complex scalar
   - `Scalar/ROps.lean`: Operations of a real scalar

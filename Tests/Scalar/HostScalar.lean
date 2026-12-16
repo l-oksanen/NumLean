@@ -10,11 +10,11 @@ public meta import NumLean
 /-!
 # The host scalar of the models
 
-`HasHostScalar` has a default (`none`), so a model declared where the instance of its scalar is not in scope gets `none`
-without an error, and every launch of generic code at that scalar runs the interpreter. The checks here are that the
-parent `HasHostScalar` of the models, reached through `RealModelOps` as generic code reaches it, is the certificate of
-the scalar at `Float32` and `Float64`, at elaboration and in the compiled code (`run`, the group `Scalar.HostScalar.run`),
-and that the host's `KernelOps` of generic code hands it on.
+The host's `KernelOps` is built from `HasHostScalar`, which has a default (`none`): built where the instance of the scalar is not in scope,
+it runs the interpreter, without an error. Code generic in a model launches on the backend of the model (`RealModelOps.toKernelOps`), so
+the check that matters is that this backend has the certificate of the scalar at `Float32` and `Float64` (`precOps`). The parent
+`HasHostScalar` of the models, which no launch reads, is checked too, at elaboration and in the compiled code (`run`, the group
+`Scalar.HostScalar.run`).
 -/
 
 @[expose] public section
@@ -23,7 +23,7 @@ namespace NumLean.Tests.Scalar.HostScalar
 
 open NumLean.KernelLang
 
-/-- The host scalar as generic code sees it: through the model. -/
+/-- The host scalar of the parent `HasHostScalar` of the model. -/
 @[noinline] def precG (R : Type) {Rs : Type} [RealModelOps R Rs] : Option HostPrec :=
   (HasHostScalar.hostScalar : Option (HostScalar R Rs)).map (·.prec)
 

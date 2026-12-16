@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 public meta import NumLean
 -- public meta import NumLean.Index.Internal.Pretty
 

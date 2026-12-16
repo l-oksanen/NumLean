@@ -35,7 +35,6 @@ public import NumLean.Scalar.Internal.DoubleDouble.Mul
 public import NumLean.Scalar.Internal.FastLiterals
 public import NumLean.Scalar.Internal.FloatModel
 public import NumLean.Scalar.Internal.HexLiteral
-public import NumLean.Scalar.Model
 public import NumLean.Scalar.Platform
 public import NumLean.Scalar.PlatformLemmas
 public import NumLean.Scalar.RCOps
@@ -57,8 +56,8 @@ public file; the theorems are in the `…Lemmas` files and, for the value types,
 `X.Lemmas` (`AdaptiveFloat.Lemmas.sum_spec`, `DoubleDouble.Lemmas.normalize_spec_of_exponent_le`).
 
 * `ROps.lean`, `RCOps.lean`, `ScalarOf.lean`: the operations of a real or a complex scalar and the
-  marker classes for the scalar of a space; `ToReal.lean`: the real value of a scalar; `Model.lean`:
-  the model bundles `RealModelOps`/`ComplexModelOps` and their instance for every scalar.
+  marker classes for the scalar of a space; `ToReal.lean`: the real value of a scalar. The
+  model bundles `RealModelOps`/`ComplexModelOps` are in `Kernel/Model.lean`, above the class `KernelOps` of their backend.
 * `Float64.lean`, `Float32.lean`, `Complex64.lean`, `Complex32.lean`: the machine scalars, their types
   and algebra instances; `Float64/Storage.lean`, …, `Complex32/Storage.lean`, `Real/Storage.lean`: the
   default tensor storage of each scalar.

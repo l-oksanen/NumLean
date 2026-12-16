@@ -8,13 +8,13 @@ public import NumLean.Tensor.NDArray
 public import NumLean.Tensor.NDArrayLemmas
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Real.Storage
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Float64.Storage
 public import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Float64.Storage
-public meta import NumLean.Scalar.Model
+public meta import NumLean.Kernel.Host.Model
 public meta import NumLean.Tensor.OperationsLemmas
 public meta import NumLean.Tensor.NDArray
 public meta import NumLean.Tensor.NDArrayLemmas

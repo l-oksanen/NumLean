@@ -214,7 +214,7 @@ public def run : IO Unit := do
 
 /-! ### Code generic in the complex scalar
 
-It needs the storage of the pairs and the arithmetic of the parts besides the model (`Scalar/Model.lean`); a caller at `Complex64`
+It needs the storage of the pairs and the arithmetic of the parts besides the model (`Kernel/Model.lean`); a caller at `Complex64`
 gives nothing. -/
 
 section Generic

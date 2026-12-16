@@ -6,10 +6,10 @@ module
 
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Float32.Storage
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 public meta import NumLean.Scalar.Float32
 public meta import NumLean.Scalar.Float32.Storage
-public meta import NumLean.Scalar.Model
+public meta import NumLean.Kernel.Host.Model
 public import NumLean.Tensor.Algebra.OpsLemmas
 public meta import NumLean.Tensor.Algebra.OpsLemmas
 public import NumLean.Kernel.Host.Auto

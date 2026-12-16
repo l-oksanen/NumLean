@@ -6,7 +6,7 @@ module
 
 public import NumLean.Scalar.Float64
 public import NumLean.Scalar.Float64.Storage
-public import NumLean.Scalar.Model
+public import NumLean.Kernel.Host.Model
 
 @[expose] public section
 

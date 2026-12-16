@@ -9,9 +9,10 @@ public import NumLean.Kernel.Host.Jit.Launch
 /-!
 # The host as a backend of code generic in the scalar
 
-`instKernelOpsHost`: the instance of `KernelOps R` for a scalar with `HasHostScalar R Rs` (every model,
-`RealModelOps R Rs`, has one). So code generic in the scalar that launches kernels (`Tensor.ofFnK`,
-`ElemKernel.run`, `Kernel.run`, the operations of `Kernel/Ops/`) finds it, at every scalar.
+`instKernelOpsHost`: the instance of `KernelOps R` for a scalar with `HasHostScalar R Rs`. It is the backend of the models of
+`Float32`, `Float64` and `ℝ` (`RealModelOps.toKernelOps`, `Kernel/Host/Model.lean`), so code generic in the model that launches kernels
+(`Tensor.ofFnK`, `ElemKernel.run`, `Kernel.run`, the operations of `Kernel/Ops/`) runs on it there, and on the backend of a device
+at a device scalar.
 
 **Logically it is the interpreter** (`instKernelOpsDefault`): its launches are those of the default instance by
 definition, so a statement about generic code is the same at every scalar, and no logical definition of a launch
@@ -26,8 +27,8 @@ launch that the test refuses, and without compiled code (`NUMLEAN_JIT=off`, no C
 its compiled code there, and the interpreter in `launch` and `launchNew`. `launchOperands` is `Host.Jit.launchOperandsWith`, whose
 definition takes the host scalar for the compiled code only: its value is that of the interpreter (its type says so).
 
-The instance has the priority `100`: below the instances of a backend (default priority), above the interpreter
-(`low`). It is imported by the root `NumLean` and not by the modules of the host's own tensor algebra
+The instance applies to every scalar with a `HasHostScalar`, so it has the priority `100`: below the instances of a backend (default
+priority) and the backend of a model (`500`), above the interpreter (`low`, declared before it). It is imported by the root `NumLean` and not by the modules of the host's own tensor algebra
 (`Kernel/Host/Auto.lean`), whose code at the concrete scalars is unchanged.
 -/
 

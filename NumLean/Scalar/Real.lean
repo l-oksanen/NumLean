@@ -31,7 +31,7 @@ functions are those of
 Other modules that complete the scalar `ℝ`:
 * `NumLean/Scalar/Real/Storage.lean`: the storage `Array ℝ` and `Array ℂ` of tensors
   (`HasDefaultFlatRepr`). It imports `Storage/HasFlatRepr.lean`, which `Real.lean` cannot.
-* `NumLean/Scalar/Model.lean`: `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps ℝ ℂ (Array ℂ)`.
+* `NumLean/Kernel/Host/Model.lean`: `RealModelOps ℝ (Array ℝ)` and `ComplexModelOps ℝ ℂ (Array ℂ)`.
 * `NumLean/Rounding/ScalarInstances.lean`, `NumLean/Rounding/Instances.lean`: the rounding instances of `ℝ`.
 * `NumLean/Scalar/RealLemmas.lean`: the lemmas, among them `RCOps.cexp_real … RCOps.carg_real`
   (the complex functions of `ℝ` are the real ones) and `RCOps.toComplex_eq_self`.

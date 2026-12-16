@@ -45,8 +45,9 @@ the platform (`select_of_cpu h`, `select_of_gpu h`), which exists at the floats 
 ## What NumLeanOpenCL must add
 
 `instance : HasPlatform (CL K) := ⟨.gpu⟩` at its device scalars (`CLFloat32`, `CLFloat64`, and the real scalars of
-`CLComplex32`, `CLComplex64`). It has no `RealModelOps` instance at a device scalar today; when it declares one, the
-parent is found from that instance (no field to write).
+`CLComplex32`, `CLComplex64`). Its two `RealModelOps` instances, at `CL Float32` and `CL Float64` (`NumLeanOpenCL/Data/Model.lean`), take
+the parent `HasPlatform` from these by instance search, with no field to write. The field `toKernelOps` they must set
+(`docs/design/kernels.md`, "The backend of a model").
 
 ## What NumLeanAD needs
 
@@ -64,7 +65,7 @@ These are not changed by this node (they are instances, not selections):
   (`instTensorRingOpsCLFloat64`, …: lane reductions, tiles). **Their algorithms are never read at `ℝ`**: at `ℝ`
   the instance is the generic loops on `Array ℝ`, and its laws are exact, so the order of a reduction is
   invisible there. A theorem at `ℝ` does not cover them; what covers them is the rounding instances.
-* `KernelOps`: host and device backends. A launch equals the reference semantics (`launch_eq`), so the
+* `KernelOps`: host and device backends, the field `toKernelOps` of the model. A launch equals the reference semantics (`launch_eq`), so the
   algorithm is in the kernel, not in the backend: this one holds no per-platform algorithm. The element-wise maps and their
   reductions (`Kernel/Map.lean`) are launches through it, the reductions in the order of their law on every platform.
 
