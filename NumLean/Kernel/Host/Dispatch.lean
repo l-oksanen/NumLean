@@ -123,7 +123,7 @@ shapes are `many` when the matrix is consecutive memory (`rmA ()`), `other` othe
 **A batch of matrices with room for a tile is decided as each of its matrices alone**: the batch and the products
 of its matrices one by one run the same branch, so they have the same bits (the compiled tiles and the entries add
 the terms of an entry in the same fused fold). **A batch of matrices without room for a tile** (`tile i j = false`,
-the tiles of `Host.GemmCodes.pick`) runs the generic loop: its compiled path, `gemmBatch`, is 1.4–1.9 times slower
+`Ops.GemmTune.room`) runs the generic loop: its compiled path, `gemmBatch`, is 1.4–1.9 times slower
 than the generic loop for such batches (`docs/performance/host.md`, the layouts `batchj1`, `batchj4`, `batchi4`), so
 such a batch and its matrices one by one (the entries above the threshold) may differ in their bits. -/
 @[inline] def mulSmall {rb ri rj rk : Rank} (t : Tuning.Table) (tile : Nat → Nat → Bool) (op : Tuning.Op)

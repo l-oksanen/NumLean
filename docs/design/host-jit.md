@@ -47,7 +47,7 @@ same statements, proved once from `[LawfulRealModelOps R]`, apply at `ℝ`.
   without `-mfma` and a check of the CPU (`cpuSupports "fma"`) before it, and `fma` then the C library's.
 * **The launch** (`Host.Jit.launchWith`, `launchNewWith`) passes the Lean objects of the launch to the **entry** of the
   kernel (`Host/Jit/Entry.lean`), C printed with the body: it reads them, decides the launch (the same decision as
-  `Host.Jit.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
+  `Host.verdict`, which `JitCore` checks on 1816 launches) and fills the arguments of the body, which a team runs
   (`Host.Jit.launchTeam`). One fresh output that the launch stores entirely, of a kernel that is a constant of the program, is
   one call of C (`Host.Jit.launchOne`: the context on the stack, the prepared kernel found without a lock). So is a launch whose
   numbers and tensors are arguments (`KernelOps.launchOperands`, `Host.Jit.launchOn`), for which no tuple is built: the operations

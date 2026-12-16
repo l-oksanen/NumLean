@@ -10,7 +10,7 @@ after it are the prototype and its measurements; its code is in the history (`Be
 * **The launch**: `Host.Jit.launchWith`, `launchNewWith` (`Host/Jit/Launch.lean`), logically the interpreter, behind the
   `KernelOps` of the host. They find the prepared kernel by the kernel object (a memo) and call its entry.
 * **The entry** (`Host/Jit/Entry.lean`): C in the text of the kernel. It reads the Lean objects of the launch
-  (`Tests/Kernel/Host/JitLayout.lean` pins their layout), decides the launch (`Host.Jit.verdict`, proved to imply the
+  (`Tests/Kernel/Host/JitLayout.lean` pins their layout), decides the launch (`Host.verdict`, proved to imply the
   conditions: `Lemmas.verdict_sound`) and fills the arguments of the body. Integers of the generated code have 64 bits.
 * **A range of work groups** runs as nested loops (`Codegen/Range.lean`), so a thread of a team runs the loops that a
   whole launch runs. The team is chosen in the launch (`Host/Team.lean`) from a count of the operations of the kernel.

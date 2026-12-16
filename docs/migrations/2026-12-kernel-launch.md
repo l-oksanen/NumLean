@@ -104,6 +104,7 @@ kernel with `NUMLEAN_THREADS=1` (the last row).
 | `Host.Ops.gemmNew`, `tiledAuto` | `Ops.gemmNewByTiles t m`, `Ops.gemmByTiles t m`; `Host.gemmNew`, `Host.gemm` for this tuning and machine | |
 | `Host.Par.cap ()`, `Host.Par.l3Bytes ()` (values) | `Host.Par.threads`, `Host.Par.l3Bytes` in `BaseIO`; `Host.Par.many`, `Host.machine` as a `Trunc` | `← Host.Par.threads`. They answered with the process and the machine, from which `native_decide` proved `False` |
 | the `par` lines of `gemv` and `gemmPack` in a tuning file | read and not used | |
+| the team of the `par` line of `gemm fast` (`2097152:cores`) | not used; its floor still chooses the packing regime | The tuner still measures and writes it. The threads of a product are those of every launch: by its work and `axpy fast`. To cap them: the team of `axpy fast` (it caps every launch) or `NUMLEAN_THREADS` |
 | `Host.parWorth` read the threads of the process | it reads the size of the call | With `NUMLEAN_THREADS=1` an update of more than about 65536 entries through a layout that is not contiguous has the bits of several threads now |
 
 `scripts/check_trusted.py` of NumLean looks for `HostScalar.Seal` where it looked for `Host.Cert`.

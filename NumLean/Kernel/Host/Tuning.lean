@@ -86,13 +86,15 @@ the tiles of the matrix product read `B` from packed panels (`Ops.GemmTune.packF
 bits, so speed only). `gemmRowBlock` is read by the tables `f32` and `f64` only, and its floor is not a work:
 the rows of tiles that the packed product multiplies by every panel of `B` before the next block of rows
 (`Ops.GemmTune.rowBlock`, `Gemm.rowBlocks`; `never`: one block of every row; the same bits, so speed only).
-`gemmPack` and `gemmRowBlock` are **the serial regime**: a product whose tiles run on the calling thread alone (below
-the floor of the schedule `gemm fast`, or `NUMLEAN_THREADS=1`). `gemmPackPar` and `gemmRowBlockPar` are the same
-two decisions in **the parallel regime** (the tiles on several threads), read by the tables `f32` and `f64` only:
+`gemmPack` and `gemmRowBlock` are **the serial regime**: a product below the floor of the schedule `gemm fast`, or with
+`NUMLEAN_THREADS=1`. `gemmPackPar` and `gemmRowBlockPar` are the same two decisions in **the parallel regime**, from that floor on in
+a process with several threads, read by the tables `f32` and `f64` only:
 the floor of `gemmPackPar` is not a work but **the footprint of `B` in percent of the L3 cache of a domain** of the
 machine that runs (`Host.Par.l3Bytes`, the smallest L3 domain of the CPUs this process may use): `B` is packed
 from `K * J * bytes * 100 ≥ floor * l3` on (`Ops.GemmTune.packParPct`); the floor of `gemmRowBlockPar` is the rows
-of tiles per block of a parallel packed product (`Ops.GemmTune.rowBlockPar`). Both change the speed only. -/
+of tiles per block of a parallel packed product (`Ops.GemmTune.rowBlockPar`). Both change the speed only. The regime says how `B`
+is read, not how many threads run the tiles: their launches get a team by their work as all others do (`Host.Jit.launchTeam`), so a
+product of the serial regime may run on several threads too. -/
 inductive Op where
   | sum | axpy | axpySelf | scal | dot | mul | gemv | ger | gemm | gemvNew | gemmNew | scatterAdd | copySlice
   | gemmCols | gemvRows | realScal | realAxpy | gemmPack | gemmRowBlock
@@ -266,7 +268,8 @@ the arithmetic intensity of a kernel (operations per byte, counted from its IR),
 only.
 
 Who reads them: the JIT takes the team of every launch from `axpy fast`, memory-bound (`Host.Jit.launchTeam`), and the matrix product
-its regime from `gemm fast`, compute-bound (`Host.gemmTuneOf`). Every other schedule of a file is kept and not read. -/
+its regime from the floor of `gemm fast`, compute-bound (`Host.gemmTuneOf`); the team of that line is not read (the most threads of
+`axpy fast` bound every launch). Every other schedule of a file is kept and not read. -/
 structure Sched where
   /-- The end point of compute-bound work. -/
   compute : ParPoint := .serial
@@ -456,7 +459,7 @@ def complexCutoffs64 : List (Op × Nat) := complexCutoffs32 ++ [(.realScal, 20),
 /-- **The default schedules of the real scalars** (`Sched`); every other method and class runs on the calling
 thread. Which numbers were measured, and where:
 
-* `gemm fast`, compute-bound end point: from `2097152` multiply-adds (`n = 128` for a square product) on **all
+* `gemm fast`, compute-bound end point, whose floor alone is read (the regime of the product, `Sched`): from `2097152` multiply-adds (`n = 128` for a square product) on **all
   the performance cores** (`cores`). Measured on an AMD Ryzen 9 9950X3D (16 cores, two L3 domains,
   `Benchmarks/Kernel/Host/ParBench.lean`): the parallel tiles break even at about `n = 64` to `100` (`0.3` to `1`
   million multiply-adds; at `n = 64` they are 1.3 to 1.6 times slower, at `n = 100` 1.4 to 1.7 times faster) and
@@ -464,7 +467,7 @@ thread. Which numbers were measured, and where:
   about four times the measured break-even, a margin for a machine whose launches cost more (the pool's launch
   costs 1 to 6 µs here). The team `cores` is relative: on another machine it is its own performance cores.
 * `axpy fast`, memory-bound end point, read as **the work per thread of every launch** (`Host.teamPer`, `Host.Jit.launchTeam`; the work
-  of a launch is its operations, `Kernel.work`, divided by those of an entry of an update): `Float64` 32768 entries per thread,
+  of a launch is its operations, `Kernel.work`, divided by those of an entry of an update, `Work.entryOps`): `Float64` 32768 entries per thread,
   `Float32` 65536 (the same bytes), at most all the performance cores. Measured on the AMD Ryzen 9 9950X3D (an update of `double`s
   over the pool, `docs/performance/host.md`, stage 2): the best team had 32 to 64 thousand entries per thread at every size; at
   `Float32` 32768 made contiguous `axpy` and `scal` of `10^5` entries 18 to 33 percent slower than one thread, 65536 keeps them on
