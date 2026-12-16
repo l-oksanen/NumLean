@@ -92,7 +92,8 @@ The linter `linter.numlean.jitSites` (`Kernel/Run/JitUnfold.lean`) warns at a de
 | the tensor algebra (`TensorRingOps`: the dispatch), copies, scatter-add | unchanged: the JIT is not involved | the same |
 
 "Unavailable": `NUMLEAN_JIT=off`, no C compiler (`NUMLEAN_CC` missing, no `clang` in the toolchain, no `cc`), a
-compilation that fails. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
+compilation that fails, and at every setting a kernel with `Kernel.codegenIssues` (a primitive of a user, a step that loads more than its
+own entry of a shared array it stores to), also when a module registered code of the same text. A kernel whose resolution found no body is not resolved again in the process (the cell keeps
 `noCode`), so a failing compiler runs once per kernel, not at every launch; `NUMLEAN_JIT=warn` prints one line per
 kernel without code (the default mode prints nothing). Checked by the group `KernelLang.Host.JitOff` (the three ways; map, zip at both floats on
 `10^6` and `50000` entries, `Tensor.softmax` on `Float32^[10^6]`, an annotated concrete `ofFnK`: bits of the loop, after a call

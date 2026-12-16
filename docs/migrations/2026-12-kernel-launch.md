@@ -43,8 +43,20 @@ A process has one code for each text of a kernel (and target). When two librarie
 one that registers first decides which code runs, with the C flags of its package (`moreLeancArgs`); the other is not used.
 Build them with the same flags (those of `docs/README.md`).
 
-A kernel for which `Kernel.codegenIssues` is not empty, such as one with a step that reads a shared array it stores to, has no
-compiled code: its launches run the interpreter. Before, the JIT compiled it, with wrong results.
+A kernel for which `Kernel.codegenIssues` is not empty has no compiled code on the host: its launches run the interpreter, and one of
+more than 65536 work items stops the program. The issues to look for are a primitive of your own (it never had compiled code) and
+**a step that loads from a shared array it stores to**. Before, the JIT compiled such a step as if each store took effect at
+once, with wrong results where a work item loads what another one, or itself, has stored in the same step. Still compiled is a step in which
+every work item loads and stores its own entry `[lid]` of that array only, loads first: `s[lid] := s[lid] + 1.0`. The check is on the syntax,
+so it also refuses a few steps that were compiled correctly, such as one whose index is another expression with the value of `lid`,
+or one that loads the entries of a stored array where no work item stores. Rewrite the step in two, with the loads into a private variable:
+
+```lean
+  let mut v : real := 0
+  v := s[(lid + 1) % 4]
+  syncgroup
+  s[lid] := v
+```
 
 A launch that runs the interpreter for lack of compiled code stops the program above 65536 work items, as before; the
 message now identifies the kernel.

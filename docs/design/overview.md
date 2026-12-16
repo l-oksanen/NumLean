@@ -210,8 +210,8 @@ slower. **Such a launch stops the program above `semanticsSmall` (`2 ^ 16`) work
 standard error that names the launch (the kernel by its declaration or its text, a kernel on a
 device) and the reason: the grid has more axes than the code serves; a buffer of integers is not stored as the code
 reads it; the integers of the launch are not below `2 ^ 63` or the kernel has no integer bound; no compiled code at
-that scalar (no C compiler, `NUMLEAN_JIT=off`, a codegen issue: `Kernel.codegenIssues`); on a device the codegen issue by name (a user primitive,
-…) and a work-group larger than the device allows. **The opt-in**: `NUMLEAN_ALLOW_SEMANTICS=1` (read at every
+that scalar (no C compiler, `NUMLEAN_JIT=off`); a codegen issue by name (`Kernel.codegenIssues`: a user primitive,
+…); on a device also a work-group larger than the device allows. **The opt-in**: `NUMLEAN_ALLOW_SEMANTICS=1` (read at every
 fall-back, at run time) runs the semantics instead, with a line on standard error: sound and slow. The logic does
 not change: `runSemantics` is `f ()` for the logic, and its code returns `f ()` or ends the process; an evaluation
 that does not return proves nothing, so the variable cannot make two modules see two values. The default
