@@ -157,15 +157,16 @@ def findAt (body entry : String) : (ts : List String) → BaseIO USize
 /-- **The entry of the kernel `k` at the precision `p`**, `ts` the targets of the CPU, the widest first (`cpuTargets`): the
 one in the table of the process for the widest target that has one, so that code which a module registered for any of them is
 used before the compiler is asked; else that of the JIT for the first target (compiled, or loaded from the disk). `0` when
-there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, a kernel that calls a primitive of a user. -/
+there is none: `NUMLEAN_JIT=off`, no compiler, a failed compilation, or a kernel that the code generator does not print as the
+semantics computes it (`Kernel.codegenIssues`: a step that reads a shared array it stores to, a primitive of a user, …), for
+which no code is looked up either: the interpreter runs it. -/
 unsafe def findEntry (k : Kernel) (name : String) (p : Prec) (ts : List String) : BaseIO USize := do
+  unless k.codegenIssues.isEmpty do return 0
   -- the pieces are the same for all targets
   let body := bindHoles (bodyText k p .i64)
   let entry := bindHoles (entryPiece k (Plan.of k) p bodyName)
   let e ← findAt body entry ts
   if e != 0 then return e
-  -- a primitive of a user (not of the library) has no C: the interpreter runs the kernel
-  if (body.splitOn "numlean_not_a_library_primitive").length > 1 then return 0
   let t := ts.headD ""
   match ← (resolve name p t (textOfBound body entry t)).toBaseIO with
   | .ok e => return e

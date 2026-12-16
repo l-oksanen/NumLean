@@ -12,7 +12,7 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
 | `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel |
 | `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
-| the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar Rs R]` | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar Rs R]` too, or a bundle that has it (`RealModelOps`) |
+| the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar R Rs]` (the scalar first) | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar R Rs]` too, or a bundle that has it (`RealModelOps`) |
 | `Host.Jit.theTargets ()`, `Host.Jit.theTarget ()`, `Host.Jit.cpuSupports t` (values) | `Host.Jit.cpuTargets`, `Host.Jit.theTarget`, `Host.Jit.cpuSupports t` in `BaseIO` | `← Host.Jit.theTarget`. They answer with the machine and the environment, which no value of the logic may |
 | `Host.Jit.dirPrivate` of a relative path or through a symbolic link | `false` | Give it the name of `IO.FS.realPath` |
 | the compiler of the JIT saw the environment of the process | it sees `PATH`, `LD_LIBRARY_PATH`, `HOME`, `TMPDIR` | Name a script in `NUMLEAN_CC` for flags or other variables |
@@ -38,6 +38,13 @@ where it is called at `Float32` or `Float64`. What differs:
 | `Host.Jit.annotation`, `scalarTags`, `dimValues`, `lint`, `addImplementedBy`, `castTo` (`Jit/Annotation.lean`) | removed | |
 
 New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).
+
+A process has one code for each text of a kernel (and target). When two libraries compile the same kernel with their modules, the
+one that registers first decides which code runs, with the C flags of its package (`moreLeancArgs`); the other is not used.
+Build them with the same flags (those of `docs/README.md`).
+
+A kernel for which `Kernel.codegenIssues` is not empty, such as one with a step that reads a shared array it stores to, has no
+compiled code: its launches run the interpreter. Before, the JIT compiled it, with wrong results.
 
 A launch that runs the interpreter for lack of compiled code stops the program above 65536 work items, as before; the
 message now identifies the kernel.
