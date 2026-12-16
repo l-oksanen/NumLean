@@ -2217,9 +2217,9 @@ faster (a `memcpy` on one thread otherwise), strided 2.8, transposed 3.1 to 3.3,
 
 **Over the budget and accepted:**
 
-* The real action on `Complex64` vectors, kernel form: `realScal` +15 / +23 / +3 % at 16 / 100 / 1000 elements (38 → 47 ns at 100),
+* The real action on `Complex64` vectors, kernel form: `realScal` +16 / +23 / +3 % at 16 / 100 / 1000 elements (38 → 47 ns at 100),
   `realAxpy` +7 / +14 / +2 % (52 → 58 ns at 100). Through the operation, which runs NumLean's loop at 16: `realScal` +18 % and
-  `realAxpy` +15 % at 100, +3 and +2 % at 1000. The inner loops are the same instructions. (`hostRealActionBench`, 15 alternating
+  `realAxpy` +15 % at 100, +4 and +2 % at 1000. The inner loops are the same instructions. (`hostRealActionBench`, 15 alternating
   rounds on each of two performance cores, load 5 to 9; each ratio relative to the unchanged loop of the same run, the larger of the
   two cores.) At 10⁵ both were equal in the first run; not repeated.
 * `axpy` column-major `Float32` at the default threads, 200000 and 300000 entries: 1.12 and 1.07, above.
