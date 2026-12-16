@@ -34,9 +34,11 @@ it is what a value of `HostScalar R Rs` says:
   instances, and the C computes IEEE arithmetic on the bytes: the index is what makes the two the same
   computation.
 
-The certificate travels in a dictionary that generic code already has: the class `HasHostScalar R Rs`, a parent of
-`RealModelOps R Rs` (`Kernel/Model.lean`), whose one field is an optional host scalar. Its absence (`none`: `ℝ`,
-a device scalar, a scalar of a user) means "the interpreter, or the class method as it is". **No logical definition reads it**: only
+The certificate reaches the launches through the class `HasHostScalar R Rs`, whose one field is an optional host scalar. **The
+host's `KernelOps R` is built from it** (`Host.Jit.instKernelOpsHost`, `Kernel/Host/Jit/KernelOps.lean`): with `some` it runs compiled code,
+with `none` (`ℝ`, a scalar of a user) the interpreter. Code generic in a model launches on the backend of the model,
+`RealModelOps.toKernelOps` (`Kernel/Model.lean`), which holds the certificate it was built from; `HasHostScalar` is a parent of the model too, but no
+launch reads it there. **No logical definition reads it**: only
 the implementations (`implemented_by`) of the host's launches do (`Kernel/Host/Jit/`), and the statements about
 generic code are the same at every scalar.
 
@@ -94,12 +96,13 @@ structure HostScalar (R Rs : Type) [ops : ROps R] [arr : ArrayType Rs R] [flat :
 
 /-- **The certificate that `R`, stored in `Rs`, is a host scalar**, when it is one: `some` at `Float32` and `Float64`
 with their `Buffer` storage (`Scalar/Float32/Storage.lean`, `Scalar/Float64/Storage.lean`), `none` (the default) at
-every other scalar. A parent of `RealModelOps R Rs`, so code generic in the model has it with no binder of its own. No
-logical definition reads it: the compiled code of the launches of the host does (`Kernel/Host/Jit/KernelOps.lean`).
+every other scalar. What the host's `KernelOps R` is built from (`Host.Jit.instKernelOpsHost`, `Kernel/Host/Jit/KernelOps.lean`). No
+logical definition reads it: the compiled code of the launches of the host does.
 
-The field has a default, so a model declared where the instance of its scalar is not in scope gets `none` without an
-error, and its launches run the interpreter: `Tests/Scalar/HostScalar.lean` checks the models of `Float32` and
-`Float64`. -/
+It is a parent of `RealModelOps R Rs`, but the launches of code generic in the model follow the backend of the model (`toKernelOps`), not this
+parent: to change what they run, set `toKernelOps`. The field has a default, so a model declared where the instance of its scalar is not in
+scope gets `none` here without an error: `Tests/Scalar/HostScalar.lean` checks, for `Float32` and `Float64`, this parent and the host scalar of the
+backend. -/
 @[hierarchy_graph algebra_ops]
 class HasHostScalar (R : Type) (Rs : outParam Type) [ROps R] [ArrayType Rs R] [HasDefaultFlatRepr R Rs] where
   /-- The host scalar, if `R` is one. -/

@@ -45,8 +45,8 @@ the platform (`select_of_cpu h`, `select_of_gpu h`), which exists at the floats 
 ## What NumLeanOpenCL must add
 
 `instance : HasPlatform (CL K) := ⟨.gpu⟩` at its device scalars (`CLFloat32`, `CLFloat64`, and the real scalars of
-`CLComplex32`, `CLComplex64`). It has no `RealModelOps` instance at a device scalar today; when it declares one, the
-parent is found from that instance (no field to write). The field `toKernelOps` it must write
+`CLComplex32`, `CLComplex64`). Its two `RealModelOps` instances, at `CL Float32` and `CL Float64` (`NumLeanOpenCL/Data/Model.lean`), take
+the parent `HasPlatform` from these by instance search, with no field to write. The field `toKernelOps` they must set
 (`docs/design/kernels.md`, "The backend of a model").
 
 ## What NumLeanAD needs
