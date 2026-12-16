@@ -438,6 +438,20 @@ def caseExterns : IO Unit := do
     unless f == USize.size - 1 || (Host.Jit.launchTeam p 8 (f - 1) == 1 && Host.Jit.launchTeam p 1 f == 1 &&
         Host.Jit.launchTeam p 8 f != 1) do
       throw <| IO.userError s!"jit externs: teamFloor is {f}"
+  -- the team of an element-wise launch of `n` entries is at least that of `n` entries by the schedule, which is the unit of the
+  -- dispatch: so a call that the dispatch takes because it is worth a team (`Host.teamWorth`) has one
+  let kernels : List (String × Kernel) :=
+    ([.axpy, .set, .mul, .xpby] : List Update.Op).map (fun op => (s!"updN {op.ctorIdx}", updN.built op 1)) ++
+      [("scalN", scalN.built 1), ("axpySelfN", axpySelfN.built 1)]
+  for (name, k) in kernels do
+    let .lit w := k.work | throw <| IO.userError s!"jit externs: the work of an entry of {name} is no number"
+    for (p, t) in [(HostPrec.f32, Host.Tuning.current.f32), (HostPrec.f64, Host.Tuning.current.f64)] do
+      let point := (t.schedOf .axpy .fast).memory
+      for n in [point.floor, 2 * point.floor - 1, 2 * point.floor, 2 * point.floor + 1, 3 * point.floor, 10 * point.floor] do
+        for cap in [1, 2, 4, 16] do
+          let team := Host.Jit.launchTeam p cap (w * n)
+          unless Host.teamPer point.floor point.max.word cap n ≤ team && (cap == 1 || !Host.teamWorth point n || 1 < team) do
+            throw <| IO.userError s!"jit externs: {name}, {n} entries of {w} operations, {cap} threads: the team is {team}"
   -- the memo of a key
   let key : String := "memo " ++ toString (← IO.monoNanosNow)
   let a : Nat := unsafe memoForImpl key 5 fun _ => 1
