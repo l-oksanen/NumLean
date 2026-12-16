@@ -18,6 +18,7 @@ ran at all. `run` (the group `KernelLang.Host.JitOperands.run`) asks for both, a
 * `updatesAt`: a tensor updated in place (`updN`, `scalN`, `axpySelfN`): strides, a stride below zero, positions outside of the
   tensors, no axis, no work item;
 * `sharedAt`: an output that someone else holds, or that is the input too, is copied, and the one who holds it sees no change;
+* `aloneAt`: an output that no one else holds is updated without a copy;
 * `reductionsAt`: an output that is no input (`sumChunkN4`, `dotChunkN4`), from a value that is not zero;
 * `declinedAt`: integers that are no machine word, as many work items as may be worth a team, and a kernel that is not a constant
   are for the launch on tuples.
@@ -74,6 +75,17 @@ unsafe def oneImpl (l : Launch R) {m n p : Nat} (y : R^[m]) (x : R^[n]) (z : R^[
 @[implemented_by oneImpl, noinline]
 opaque one (l : Launch R) {m n p : Nat} (y : R^[m]) (x : R^[n]) (z : R^[p]) : Bool × R^[m] := (false, y)
 
+/-- The run-time body of `stays`. -/
+unsafe def staysImpl (l : Launch R) {m n p : Nat} (y : R^[m]) (x : R^[n]) (z : R^[p]) : Bool × R^[m] :=
+  let a := ptrAddrUnsafe y
+  let (ran, r) := oneImpl l y x z
+  (ran && ptrAddrUnsafe r == a, r)
+
+/-- `one` for a tensor `y` that nothing else holds: whether `launchOn` ran the launch **and** its output is the object `y`, updated
+without a copy. -/
+@[implemented_by staysImpl, noinline]
+opaque stays (l : Launch R) {m n p : Nat} (y : R^[m]) (x : R^[n]) (z : R^[p]) : Bool × R^[m] := (false, y)
+
 /-- The run-time body of `wanted`. -/
 unsafe def wantedImpl (l : Launch R) {m n p : Nat} (y : R^[m]) (x : R^[n]) (z : R^[p]) : R^[m] :=
   l.k.evalTensorAt (Env.cast lcProof (Operands.env l.c (fun j => l.ints.getD j 0) l.real l.ints.length))
@@ -100,6 +112,26 @@ same bits, or gives `y` back. All are from one `y`, which is held here, and must
   same "the second launch" (launch l y x z)
   unless (List.finRange m).map (fun i => bits y[i]) == before do
     throw <| IO.userError s!"jit operands: {what}: a tensor that is held elsewhere has changed"
+
+/-- A tensor that no one holds but the caller; `seed` is read when the program runs, so it is no constant. -/
+@[noinline] def fresh (of : Float → R) (n seed : Nat) : R^[n] :=
+  Tensor.ofFn fun i => of (Float.ofNat ((i.val + seed) * 3 % 7) * 0.21 + 0.1)
+
+/-- An update of a tensor that nothing else holds: `launchOn` copies nothing, and the bits are those of the interpreter. -/
+def aloneAt (bits : R → UInt64) (of : Float → R) : IO Unit := do
+  let seed ← IO.rand 0 6
+  let x := fresh of 23 (seed + 1)
+  let no : R^[0] := Tensor.replicate (of 0)
+  for (what, k, ints, reads) in
+      [("updN", updN.built .axpy 1, ([1, 3, 2, 2] : List Int), 1), ("scalN", scalN.built 1, [2, 3], 0)] do
+    let l : Launch R := { k, real := true, own := true, reads, c := of 0.3, ints, axis := true, e := 7 }
+    let want := wanted l (fresh of 23 seed) x no
+    let first := launch l (fresh of 23 seed) x no
+    let (inPlace, r) := stays l (fresh of 23 seed) x no
+    unless inPlace do throw <| IO.userError s!"jit operands: {what}: an update of a tensor that nothing else holds copied it"
+    for i in List.finRange 23 do
+      unless bits first[i] == bits want[i] && bits r[i] == bits want[i] do
+        throw <| IO.userError s!"jit operands: {what}, without a copy, at {i}: other bits"
 
 /-- The updates of a tensor in place, at one scalar. -/
 def updatesAt (bits : R → UInt64) (of : Float → R) : IO Unit := do
@@ -168,6 +200,7 @@ def declinedAt (R : Type) {Rs : Type} [RealModelOps R Rs] (bits : R → UInt64) 
 def runAt (R : Type) {Rs : Type} [RealModelOps R Rs] (bits : R → UInt64) (of : Float → R) : IO Unit := do
   updatesAt bits of
   sharedAt bits of
+  aloneAt bits of
   reductionsAt bits of
   declinedAt R bits of
 

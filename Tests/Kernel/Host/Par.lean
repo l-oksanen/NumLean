@@ -21,8 +21,8 @@ that of a process: child processes of the test program (`child`, the variable `N
   footprint of `B` against the L3 cache, the cache assumed when unknown);
 * **across processes**: the product through the instance (`Tensor.matMul`) and through every regime in children with
   `NUMLEAN_THREADS` = `1` (the calling thread alone), `2`, `7`, `32`: the same hashes as this process;
-* **the other operations on a team** (`teamOps`: updates, `axpySelf`, `gemv`, `ger`, scatter-add, copies, and updates and the
-  matrix-vector product at the complex scalars, on `600 x 600` entries): the same hashes in children with `NUMLEAN_THREADS` = `1`, `2`,
+* **the other operations on a team** (`teamOps`: updates, `axpySelf`, `gemv` and `ger` on `600 x 600` entries and a product of
+  `288 x 288` matrices at the real and the complex scalars, scatter-add and copies at the real ones): the same hashes in children with `NUMLEAN_THREADS` = `1`, `2`,
   `7` as in this process, and each operation alone in a child with `4` threads leaves workers in the pool, so it did run on a team;
 * **no thread with `NUMLEAN_THREADS=1`**: a child computes the products and counts the threads of its process
   (`/proc/self/task`) before and after: no new thread, and the pool has no worker;
@@ -186,7 +186,10 @@ result. -/
    (s!"gemv {name}", fun _ => hashOf bits
       (K.tensorGemv false a (some a) (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat (v 3) line (v 4) line hline)),
    (s!"ger {name}", fun _ => hashOf bits
-      (K.tensorGer a (v 3) line (v 4) line (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat rowMat_injective))]
+      (K.tensorGer a (v 3) line (v 4) line (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat rowMat_injective)),
+   (s!"gemm {name}", fun _ => hashOf bits
+      (K.tensorGemmNew (bs := (HTuple.unit : Shape .unit)) (is := h(288)) (js := h(288)) (ks := h(288)) true false a
+        (teamData ofFloat _ 1) (Layout.rowMajor _) (teamData ofFloat _ 2) (Layout.rowMajor _)))]
 
 /-- **The exact data movement through the instances of a scalar**: a transpose, a copy of one axis and the sums of the columns. -/
 @[specialize] def moveOps [TensorType Rs] [TensorScatterAddOps Rs R] (name : String) (ofFloat : Float → Float → R)

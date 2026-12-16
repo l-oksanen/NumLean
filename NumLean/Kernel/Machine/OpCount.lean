@@ -78,8 +78,8 @@ work of a launch with the entries of an element-wise call (`Host.Jit.launchTeam`
 of any kernel counts. -/
 def entryOps : Nat := 5
 
-/-- What an entry of `w` operations counts: at least `entryOps`. An expression that is not a literal has a loop, whose iterations
-count that much already. -/
+/-- What an entry of `w` operations counts: at least `entryOps`. An expression that is not a literal has a loop, and is left as
+it is: the iterations of the loop count that much already, unless there are none at a launch. -/
 def entry : Work → Work
   | .lit n => .lit (max n entryOps)
   | w => w
