@@ -210,19 +210,16 @@ opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRep
 
 /-! ### The team -/
 
-/-- The operations that `Kernel.work` counts for an entry of `y := a x + y`, in which the schedule of the element-wise
-launches is measured: two loads, two operations, a store. -/
-def axpyOps : Nat := 5
-
 /-- **The team word of a launch** of `ops` operations (the word of the context that the entry writes, `Kernel.work`) in a process
 with `cap` threads: that of an element-wise launch with as many operations (`Host.teamPer` with the memory-bound end point of the
-schedule `axpy fast` of the tuning table). The launch has the proof that its groups are independent, so every team gives the same
+schedule `axpy fast` of the tuning table, which counts entries: `Work.entryOps` operations each, the least that `Kernel.work`
+counts for one, so an element-wise launch that the dispatch takes for its threads (`Host.teamWorth`) has them). The launch has the proof that its groups are independent, so every team gives the same
 result; this decides the speed only. -/
 def launchTeam (p : HostPrec) (cap ops : Nat) : Nat :=
   let point := match p with
     | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory
     | .f64 => (Tuning.current.f64.schedOf .axpy .fast).memory
-  teamPer point.floor point.max.word cap (ops / axpyOps)
+  teamPer point.floor point.max.word cap (ops / Work.entryOps)
 
 /-- The least number of operations for which `launchTeam` may be more than `1`: twice the work of a thread (`Host.teamPer`); the
 greatest word when there is none. -/
@@ -230,7 +227,7 @@ def teamFloor (p : HostPrec) : USize :=
   let per := match p with
     | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory.floor
     | .f64 => (Tuning.current.f64.schedOf .axpy .fast).memory.floor
-  if per == 0 || USize.size ≤ 2 * per * axpyOps then (0 : USize) - 1 else (2 * per * axpyOps).toUSize
+  if per == 0 || USize.size ≤ 2 * per * Work.entryOps then (0 : USize) - 1 else (2 * per * Work.entryOps).toUSize
 
 /-! ### The facts of a kernel, as words
 

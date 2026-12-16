@@ -2172,6 +2172,23 @@ Vectors, `Float64`, ns, old / new (best of 5):
 132 rows 0.96. Ten rows are over 1.05: the launches of `sum` and `dot` at 16 and 100 (1.05 to 1.09), where the instance runs NumLean's loop, and two rows of
 that loop itself (`axpy` 1.18, `dot` 1.08 at 16), whose source did not change.
 
+**The updates at the default threads, n = 70000 to 300000.** Until the review of the branch the team of a launch came from its
+operations alone, and `scal` (3 operations per entry), `mul` (4) and copies (2) got fewer threads than `axpy` (5): up to 2.5 times
+slower than before. An entry now counts at least as much as one of `axpy` (`Work.entryOps`). `hostTableBench` through the instance,
+`scal`, `mul`, `axpy`, both precisions, 11 alternating rounds against the old library, load 2 to 3: median of 72 rows 1.007, the
+largest 1.12 (`axpy` column-major `Float32` 200000). Best times in µs, before → now:
+
+| row | f64 70000 | f64 100000 | f64 200000 | f64 300000 |
+|---|---|---|---|---|
+| `scal` contiguous | 6.7 → 6.8 | 7.1 → 7.3 | 7.6 → 7.9 | 10.4 → 13.0 |
+| `scal` column-major | 39.9 → 39.9 | 38.4 → 38.3 | 39.0 → 44.4 | 57.7 → 62.9 |
+| `mul` contiguous | 8.5 → 8.9 | 8.5 → 9.5 | 9.6 → 11.5 | 14.4 → 14.5 |
+| `mul` column-major | 36.0 → 39.3 | 33.7 → 37.0 | 35.5 → 43.1 | 55.4 → 60.9 |
+| `axpy` contiguous | 8.3 → 9.4 | 8.7 → 9.1 | 9.6 → 10.2 | 13.9 → 16.6 |
+
+`copySlice` of 300 x 300 `double`s (`hostCopyBench 3`), the launch against NumLean's loop in the same run: contiguous 1.9 times
+faster (a `memcpy` on one thread otherwise), strided 2.8, transposed 3.1 to 3.3, a block 4.2 to 4.5.
+
 **Over the budget and accepted:**
 
 * The real action on `Complex64` vectors, kernel form: `realScal` +18 / +38 / +6 % at 16 / 100 / 1000 elements (40 → 55 ns at 100), `realAxpy` +7 / +21 / +2.5 %,

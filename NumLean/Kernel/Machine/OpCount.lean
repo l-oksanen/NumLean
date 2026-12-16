@@ -16,6 +16,11 @@ of a primitive, the number of components times that for small arrays, nothing fo
 (`Work`) in the numbers of a launch (`Bound.Atom`, `Machine/Poly.lean`): a loop counts as often as it runs when its end is made of
 literals, `int` parameters and extents (`Expr.size?`); a loop whose length depends on the data or on the work item counts once.
 
+**An entry counts at least `Work.entryOps`**, the operations of an entry of `y := a x + y`: a work item, and an iteration of a loop
+whose ends are not both literals. The time of a launch that does little per entry is that of its memory, so a copy or a scaling of `n`
+entries is worth as many threads as an update of `n` entries. The loops between literals (the rows and columns of a tile) are
+the arithmetic of one entry and count as they are.
+
 It is a guess for the speed only: the host decides by its value at a launch how many threads the launch is worth
 (`Host.Jit.launchTeam`). No value depends on it, and there are no theorems.
 -/
@@ -68,6 +73,17 @@ def quot : Work → Nat → Work
 /-- The sum of a list. -/
 def sum (l : List Work) : Work := l.foldl plus (.lit 0)
 
+/-- **The operations of an entry of `y := a x + y`**: two loads, two operations, a store. The unit in which the host compares the
+work of a launch with the entries of an element-wise call (`Host.Jit.launchTeam`, `Host.teamWorth`), and the least that an entry
+of any kernel counts. -/
+def entryOps : Nat := 5
+
+/-- What an entry of `w` operations counts: at least `entryOps`. An expression that is not a literal has a loop, whose iterations
+count that much already. -/
+def entry : Work → Work
+  | .lit n => .lit (max n entryOps)
+  | w => w
+
 end Work
 
 /-! ### The count -/
@@ -113,6 +129,11 @@ def Expr.tripCount {Γ : List Ty} (np nb : Nat) (ρ : List (Option Work)) (lo hi
     | none | some (.lit 0) => .lit 1
     | some w => w
 
+/-- The work of a loop from `lo` to `hi` whose body is the work `w`: an iteration is an entry (`Work.entry`) unless both ends are
+literals. -/
+def Expr.loopWork {Γ : List Ty} (np nb : Nat) (ρ : List (Option Work)) (lo hi : Expr S Γ .int) (w : Work) : Work :=
+  (Expr.tripCount np nb ρ lo hi).times (if lo.literal?.isSome && hi.literal?.isSome then w else w.entry)
+
 /-- The operations of an expression. -/
 def Expr.opCount {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → Nat
   | _, .var _ | _, .param _ | _, .gid | _, .len _ | _, .litInt _ | _, .litNat _ | _, .litSci _ _ _
@@ -148,7 +169,7 @@ def Stmt.work (np nb : Nat) : {Γ : List Ty} → List (Option Work) → Stmt S �
     ((wt.plus (e.work np nb ρ).1).plus (.lit c.opCount), ρt)
   | _, ρ, .forRange lo hi body =>
     let (w, ρ') := body.work np nb (none :: ρ)
-    (((Expr.tripCount np nb ρ lo hi).times w).plus (.lit (lo.opCount + hi.opCount)), ρ'.tail)
+    ((Expr.loopWork np nb ρ lo hi w).plus (.lit (lo.opCount + hi.opCount)), ρ'.tail)
   | _, ρ, .store (τ := τ) _ i e => (.lit (τ.width + i.opCount + e.opCount), ρ)
 
 /-- The operations of a work-group program, for one work item, as `Stmt.work`. -/
@@ -165,9 +186,9 @@ def Prog.work {shared : List Ty} : {d : Nat} → {Γ : List Ty} → List (Option
     (w.plus (.lit e.opCount), ρ'.tail)
   | d, _, ρ, .forRange lo hi body =>
     let (w, ρ') := body.work (none :: ρ)
-    (((Expr.tripCount d 0 [] lo hi).times w).plus (.lit (lo.opCount + hi.opCount)), ρ'.tail)
+    ((Expr.loopWork d 0 [] lo hi w).plus (.lit (lo.opCount + hi.opCount)), ρ'.tail)
 
 /-- **The operations of one group of a kernel** (see the module documentation). -/
-def Kernel.work (k : Kernel) : Work := (Work.lit k.groupSize).times (k.body.work []).1
+def Kernel.work (k : Kernel) : Work := (Work.lit k.groupSize).times (k.body.work []).1.entry
 
 end NumLean.KernelLang
