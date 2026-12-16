@@ -96,7 +96,7 @@ NumLean/Kernel/Host/Jit/Launch.lean keptPrepared extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean kernelCompiled implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledImpl unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchInBuf unsafe=1 unsafeCast=4
-NumLean/Kernel/Host/Jit/Launch.lean launchInBufSlow unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchInBufSlow unsafe=1 unsafeCast=4
 NumLean/Kernel/Host/Jit/Launch.lean launchNewOuts unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewWith implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean launchNewWithImpl unsafe=1 unsafeCast=1

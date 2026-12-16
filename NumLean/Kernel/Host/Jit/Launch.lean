@@ -213,8 +213,8 @@ opaque kernelCompiled {R Rs : Type} [ROps R] [ArrayType Rs R] [HasDefaultFlatRep
 /-- **The team word of a launch** of `ops` operations (the word of the context that the entry writes, `Kernel.work`) in a process
 with `cap` threads: that of an element-wise launch with as many operations (`Host.teamPer` with the memory-bound end point of the
 schedule `axpy fast` of the tuning table, which counts entries: `Work.entryOps` operations each, the least that `Kernel.work`
-counts for one, so an element-wise launch that the dispatch takes for its threads (`Host.teamWorth`) has them). The launch has the proof that its groups are independent, so every team gives the same
-result; this decides the speed only. -/
+counts for one, so an element-wise launch that the dispatch takes for its threads (`Host.teamWorth`) has them). The launch has the
+proof that its groups are independent, so every team gives the same result; this decides the speed only. -/
 def launchTeam (p : HostPrec) (cap ops : Nat) : Nat :=
   let point := match p with
     | .f32 => (Tuning.current.f32.schedOf .axpy .fast).memory
@@ -471,26 +471,33 @@ instance : Nonempty Stored := StoredPointed.property
 
 /-- **The launch whose one output is the storage of the input `j`**, on the calling thread, by the prepared kernel kept for the
 object `k` and its entry of the slot `slot` (`precSlot`): the storage, updated in place, a copy when someone else holds it. The
-phases and the verdict of the entry are those of `prepare` and `finish`. The inputs `ins`, unchanged, when the launch is for
+phases and the verdict of the entry are those of `prepare` and `finish`, and `small` is the argument of `prepare`: without words a
+kernel that has small arrays among its parameters is not launched. The inputs `ins`, unchanged, when the launch is for
 `Prepared.launchOuts` (`c/numlean_jit.c` has the cases), which then decides. `unsafe`, and trusted as `launchWith`, with the
 two beliefs of `launchOne`. -/
 @[extern "numlean_jit_launch_one_in"] unsafe opaque launchOneIn {α β : Type} (k : @& Kernel) (slot : USize) (proved : Bool)
-  (params : @& α) (ins : β) (gdims : @& List Nat) (j : USize) : Stored
+  (params : @& α) (ins : β) (gdims : @& List Nat) (j : USize) (small : @& ByteArray) : Stored
 
-/-- The launch whose outputs `ds` are the storage of the input `j` alone, the general way. A call, not inlined: the path of
-`launchOneIn` builds nothing for it. -/
+/-- The launch whose outputs `ds` are the storage of the input `j` alone, when `launchOneIn` gave the inputs back: once more with the
+words of the small arrays, for a kernel that has some (`Prepared.smallOf`; the complex updates have their scalar there), else the
+general way. A call, not inlined: the path of `launchOneIn` builds nothing for it. -/
 @[noinline] unsafe def launchInBufSlow (hsc : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
-    (proved : Bool) : Outs R (OutDecl.sizes ins ds) :=
-  (Prepared.ofKernelKept k).launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved
+    (j : Nat) (proved : Bool) : Outs R (OutDecl.sizes ins ds) :=
+  let c := Prepared.ofKernelKept k
+  if c.flags &&& flagSmall == 0 then c.launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved else
+  let x := launchOneIn k (precSlot (precOf hsc.prec)) proved params ins gdims j.toUSize (c.smallOf hsc (unsafeCast params))
+  if x.done then unsafeCast (x, ()) else
+  let ins : Ins R k.sig.bufs := unsafeCast x
+  unsafeCast (c.launchOuts hsc params ins gdims (OutDecl.outs ins ds inits) (aliases ds) proved)
 
 /-- The launch whose outputs `ds` are the storage of the input `j` alone: `launchOneIn`, and where that gives the inputs back,
 `launchInBufSlow`. -/
 @[inline] unsafe def launchInBuf (hsc : HostScalar R Rs) (k : Kernel) (params : Env R k.sig.params)
     (ins : Ins R k.sig.bufs) (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (j : Nat) (proved : Bool) :
     Outs R (OutDecl.sizes ins ds) :=
-  let x := launchOneIn k (precSlot (precOf hsc.prec)) proved params ins gdims j.toUSize
-  if x.done then unsafeCast (x, ()) else unsafeCast (launchInBufSlow hsc k params (unsafeCast x) gdims ds (unsafeCast ()) proved)
+  let x := launchOneIn k (precSlot (precOf hsc.prec)) proved params ins gdims j.toUSize ByteArray.empty
+  if x.done then unsafeCast (x, ()) else unsafeCast (launchInBufSlow hsc k params (unsafeCast x) gdims ds (unsafeCast ()) j proved)
 
 /-- The run-time body of `launchWith` at a host scalar: `launchInBuf` for one output that is the storage of an input,
 `Prepared.launchOuts` of the kernel object otherwise. -/

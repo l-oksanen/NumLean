@@ -686,20 +686,23 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one(b_lean_obj_arg k, size_t slot, u
 /* ---------------------------------------------------------------------------------------------------------- */
 
 /* `Host.Jit.launchOneIn (k : @& Kernel) (slot : USize) (proved : Bool) (params : @& α) (ins : β) (gdims : @& List Nat)
-   (j : USize) : Stored`: the launch of the kept kernel of the object `k` whose one output is the storage of the input `j`, on
-   the calling thread. The result is the storage, updated in place (a copy, when someone else holds it), or `ins` itself,
+   (j : USize) (small : @& ByteArray) : Stored`: the launch of the kept kernel of the object `k` whose one output is the storage
+   of the input `j`, on the calling thread. The result is the storage, updated in place (a copy, when someone else holds it), or `ins` itself,
    unchanged, when this launch is for the general way; and then nothing has run. The cases are those of `numlean_jit_launch_one`.
+   A kernel with small arrays among its parameters is launched when `small` has their words (those of `numlean_jit_prepare`).
    The phases and the verdict of the entry are those of the general way, and so is the order: the test reads the inputs
    before anything is taken out of them. `ins` is held until the body has run. */
 LEAN_EXPORT lean_obj_res numlean_jit_launch_one_in(b_lean_obj_arg k, size_t slot, uint8_t proved, b_lean_obj_arg params,
-                                                   lean_obj_arg ins, b_lean_obj_arg gdims, size_t j) {
+                                                   lean_obj_arg ins, b_lean_obj_arg gdims, size_t j, b_lean_obj_arg small) {
   kept_kernel* kept = kept_find(k);
   if (!kept || slot > 1) return ins;
   jit_cell* p = kept->cell;
   size_t fl = atomic_load_explicit(&p->slot[5], memory_order_acquire);
   size_t entry = atomic_load_explicit(&p->slot[slot], memory_order_acquire);
   size_t words = atomic_load_explicit(&p->slot[4], memory_order_relaxed);
-  if (!(fl & FLAG_SET) || (fl & FLAG_SMALL) || ((fl & FLAG_PRE) && !proved) || entry == 0 || words > ONE_WORDS) return ins;
+  if (!(fl & FLAG_SET) || ((fl & FLAG_SMALL) && lean_sarray_size(small) == 0) || ((fl & FLAG_PRE) && !proved) || entry == 0 ||
+      words > ONE_WORDS)
+    return ins;
   lean_object* t = ins;
   for (size_t i = 0; i < j && !lean_is_scalar(t); i++) t = lean_ctor_get(t, 1);
   if (lean_is_scalar(t)) return ins;
@@ -709,7 +712,8 @@ LEAN_EXPORT lean_obj_res numlean_jit_launch_one_in(b_lean_obj_arg k, size_t slot
   one_output outs = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 0}, {o, lean_box(0)}};
   one_output alias = {{.m_rc = 1, .m_cs_sz = 0, .m_other = 2, .m_tag = 1}, {lean_box(j + 1), lean_box(0)}};
   uint64_t c[ONE_WORDS];
-  uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, 0, (size_t)&numlean_jit_big};
+  uint64_t a[7] = {(size_t)c, (size_t)params, (size_t)ins, (size_t)gdims, (size_t)&outs, (size_t)lean_sarray_cptr(small),
+                   (size_t)&numlean_jit_big};
   c[CTX_VERDICT] = ((jit_entry_fn)entry)((size_t)a, 0, 0);
   size_t ng = c[CTX_GROUPS];
   if (c[CTX_VERDICT] == 0 || c[CTX_WORK] >= atomic_load_explicit(&p->slot[6 + slot], memory_order_relaxed)) return ins;
