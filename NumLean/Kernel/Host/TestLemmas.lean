@@ -10,7 +10,8 @@ public import NumLean.Kernel.Host.Test
 # What the test of a launch says
 
 `Host.Lemmas.verdict_sound`: a launch whose verdict (`Host.verdict`, `Host/Test.lean`) is not the semantics has the preconditions
-of its primitives proved (or the kernel has none), a grid and storages that the text reads, and integers that fit 64 bits;
+of its primitives proved (or the kernel has none), a grid and storages that the text reads, outputs below `2 ^ 63` scalars, and
+integers that fit 64 bits;
 `verdict_inBounds`: without bounds tests every access is inside its buffer (`Kernel.launchInBounds`).
 -/
 
@@ -27,7 +28,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 theorem Lemmas.verdict_sound (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims ms : List Nat) (proved : Bool) (h : verdict k params ins gdims ms proved ≠ .semantics) :
     (k.hasPre = true → proved = true) ∧ gridOK (Codegen.gridRank k) gdims = true ∧ storesOK k.sig.bufs ins = true ∧
-      (k.launchWidth params ins gdims (elemsUp (k.sig.outs.map Ty.width) ms)).isSome = true := by
+      ms.all (· < 2 ^ 63) = true ∧ (k.launchWidth params ins gdims (elemsUp (k.sig.outs.map Ty.width) ms)).isSome = true := by
   unfold verdict at h
   dsimp only at h
   split at h
@@ -36,7 +37,7 @@ theorem Lemmas.verdict_sound (k : Kernel) (params : Env R k.sig.params) (ins : I
     split at h
     · rename_i hg
       simp only [Bool.and_eq_true] at hg
-      refine ⟨fun h1 => ?_, hg.1.1, hg.1.2, ?_⟩
+      refine ⟨fun h1 => ?_, hg.1.1, hg.1.2, hg.2, ?_⟩
       · simpa [h1] using hp
       · split at h
         · exact absurd rfl h
