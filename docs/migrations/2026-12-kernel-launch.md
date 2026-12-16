@@ -107,4 +107,12 @@ kernel with `NUMLEAN_THREADS=1` (the last row).
 | the team of the `par` line of `gemm fast` (`2097152:cores`) | not used; its floor still chooses the packing regime | The tuner still measures and writes it. The threads of a product are those of every launch: by its work and `axpy fast`. To cap them: the team of `axpy fast` (it caps every launch) or `NUMLEAN_THREADS` |
 | `Host.parWorth` read the threads of the process | it reads the size of the call | With `NUMLEAN_THREADS=1` an update of more than about 65536 entries through a layout that is not contiguous has the bits of several threads now |
 
+## The model carries the backend
+
+| Before | After | What to do downstream |
+|---|---|---|
+| code generic in `[RealModelOps R Rs]` found the host's `KernelOps` at every scalar: at a device scalar a Lean loop over the entries, without an error | `RealModelOps R Rs` has the field `toKernelOps : KernelOps R`, which such code finds. No default | A backend sets it to its own instance (NumLeanOpenCL `Data/Model.lean`: `toKernelOps := KernelLang.instKernelOpsCLFloat32`, `…64`); without it the instance does not compile. Generic code needs no binder `[KernelOps R]`; one beside `[RealModelOps R Rs]` is now redundant, and a second backend that need not be the model's: delete it |
+| `import NumLean.Scalar.Model`; `NumLean.Scalar` had the models | `NumLean.Kernel.Model` (the classes, above the class `KernelOps`), `NumLean.Kernel.Host.Model` (the instances of `Float32`, `Float64`, `ℝ`, `ℂ`, …) | A backend imports the first, a program the second, or `NumLean` (NumLeanOpenCL `Data/Model.lean`) |
+| `Tensor.ofReal`, `re`, `im` in `Tensor/Operations.lean` | in `Kernel/Model.lean`, the laws in `Kernel/ModelLemmas.lean`; same names | An import of `NumLean.Tensor` alone no longer has them, nor the tensors of `Float32`, `Float64`, … : import `NumLean.Scalar.Float64.Storage`, … |
+
 `scripts/check_trusted.py` of NumLean looks for `HostScalar.Seal` where it looked for `Host.Cert`.

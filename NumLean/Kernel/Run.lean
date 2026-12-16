@@ -45,6 +45,7 @@ public import NumLean.Kernel.Run.StoresLemmas
   priority), which runs the reference through `runSemanticsLarge` (`Run/Semantics.lean`), and that of the host,
   `Host.Jit.instKernelOpsHost` (`Kernel/Host/Jit/KernelOps.lean`), which runs compiled code at `Float32` and `Float64`.
 * A device backend, outside this repository, supplies an instance of `KernelOps`.
+* A model `RealModelOps R Rs` (`Kernel/Model.lean`) carries the backend of its scalar, which code generic in the model launches on.
 
 A kernel is written as a `Kernel`, or as a per-element kernel (`ElemKernel`) or a store kernel (`StoreKernel`),
 which run through their kernel (`ElemKernel.toKernel`, `StoreKernel.toKernel`); the three ways to write a kernel

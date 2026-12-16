@@ -137,7 +137,7 @@ Two things answer two parts of it, and they are not the same thing.
   its storage the C array. It decides whether *this* code (the C that the host compiles) can run, not which kernel a
   platform should use. `Float32` and `Float64` give both a certificate and (through the platform node, in parallel)
   a platform; a device scalar (`CL Float32` of NumLeanOpenCL) gives a platform and **no host certificate**: its
-  launches go through its own `KernelOps (CL K)`, never through the host
+  launches go through its own `KernelOps (CL K)`, the backend of its model (`RealModelOps.toKernelOps`), never through the host
   JIT, and `hostScalar` stays `none`.
 * **Different kernels per platform, one theorem.** A statement about generic code is about the logical value of the
   model's operations, whose laws (carried by `LawfulRealModelOps`) every model proves. A platform that wants another kernel puts it in its instance; the theorem

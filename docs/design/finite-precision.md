@@ -181,7 +181,7 @@ squared Euclidean norm of the entries; it is the dot-product law at `x · x`: wi
   - `logSumExp` and `softmax` are example algorithms, not operations
     (`NumLean/Kernel/Softmax.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
     with `x : R^[n + 1]`). They are max-shifted, with `Tensor.maxEntry` (same file), and written on `Tensor.map`, `mapSum` and `mapMax`
-    (they need `[KernelOps R]`, which `[RealModelOps R Rs]` gives; see
+    (they need `[KernelOps R]`, which `[RealModelOps R Rs]` carries; see
     [Element-wise code](#element-wise-code-tensormap)). The naive versions `logSumExpNaive` and `softmaxNaive`
     (`x : R^[n]`) are in `NumLean/Tensor/Operations.lean`. The bounds `logSumExp_error_le`, `softmax_error_le`,
     `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`,

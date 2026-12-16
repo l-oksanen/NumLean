@@ -72,6 +72,8 @@ Every folder `X/` has an umbrella `X.lean` with its own map.
 
 On the side:
 
+* `Kernel/Model.lean`: the scalar models `RealModelOps`, `ComplexModelOps`: a scalar with its storage, its tensor operations and the backend
+  of its launches. The instances are in `Kernel/Host/Model.lean`.
 * `Kernel/OfFn.lean`, `Kernel/OfFn/`: `Tensor.ofFnK`, `Tensor.ofFn` as one launch of a per-element kernel that
   the tactic `compile_ofFn` translates from the body of a lambda.
 * `Kernel/Map.lean`, `Kernel/Map/`: `Tensor.map`, `zipWith`, `mapSum`, `mapMax`, the launches of a kernel that `compile_map`
@@ -100,8 +102,9 @@ the tiles of `Lib/Gemm/TileC.lean`, the strips of `Complex/Lib/Strip.lean`.
 
 The following exist for a device backend, which is outside this repository:
 
-* the class `KernelOps` (`Run/Launch.lean`). Its one instance here is the interpreter `instKernelOpsDefault`,
-  which runs the semantics; a device backend supplies an instance, and every launch `Kernel.run` goes through it;
+* the class `KernelOps` (`Run/Launch.lean`). A device backend supplies an instance and puts it in the model of its scalar
+  (`RealModelOps.toKernelOps`, `Kernel/Model.lean`), and every launch `Kernel.run` goes through it. The instances here are the interpreter
+  `instKernelOpsDefault` and the host's, `Host.Jit.instKernelOpsHost`;
 * `Kernel.toOpenCL` and the device lowering `Kernel.lowerDevice` (`Kernel/Codegen/`);
 * the `…ByLanes` and `…ByBlocks` operations of `Ops/` (`Ops.sumByLanes`, `Ops.gemvNewByLanes`,
   `Ops.gemmNewByBlocks`), the structure `tensorRingOpsByLanes` that is made of them, and `DeviceTune`;

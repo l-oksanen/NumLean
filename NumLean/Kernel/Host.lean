@@ -86,7 +86,7 @@ Three ways, by what the compiled code may promise:
 * `TensorType` and `TensorScatterAddOps`: the generic instance under a name (`Interface/Host/Float.lean`), and a
   `@[csimp]` theorem that swaps its code for the dispatch of the host (`CsimpSwaps`: `Host.tensorTypeAuto64` of
   `CopyAuto`, `Host.tensorScatterAddOpsAuto64` of `ScatterAdd`). The dispatch is equal to the generic instance.
-* `KernelOps`: a plain `instance` (`Jit.instKernelOpsHost`, `Jit/KernelOps`).
+* `KernelOps`: a plain `instance` (`Jit.instKernelOpsHost`, `Jit/KernelOps`), which the models carry as the field `toKernelOps` (`Model`).
 
 ## Reading one operation from the top
 

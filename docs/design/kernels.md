@@ -144,9 +144,25 @@ loads) comes from a proof the caller gives at the launch.
   C); recruiting from the caller's L3 domain and pinning the workers (up to 1.57 times for teams of one domain on
   cached data, but 0.72 for team 8 at `n = 512`).
 
+## The backend of a model
+
+`RealModelOps R Rs` (`Kernel/Model.lean`) carries the backend of its scalar, the field `toKernelOps : KernelOps R`, so code generic in
+the model launches where the scalar lives, with no binder `[KernelOps R]`.
+
+* **Why a field of the model.** The host's instance applies to every scalar (`[HasHostScalar R Rs] : KernelOps R`, `none` at a scalar that
+  is not the host's). While the model had no backend, generic code found that instance at `CL Float32`, and a map ran entry by entry:
+  right values, no error, two launches per entry. So the field has **no default**: a model without a backend does not compile.
+* **A field, not a parent**: the type of `KernelOps R` depends on the small tensors of `R`, which are fields of the model.
+* **Priority 500**: above the host's instance (100), below a backend's own instance (the default, 1000). At a concrete scalar the two
+  routes are one instance (`with_reducible_and_instances rfl`, `Tests/Scalar/ModelKernelOps.lean`).
+* **Complex scalars**: there is no `KernelOps K`, since a tensor of `K` is launched as the storage of its parts. `ComplexModelOps R K Ks` takes the real
+  model as an argument, and its backend is the one of `R`; a field of its own would be a second route to `KernelOps R`.
+* **Where the classes are**: above `Kernel/Run/Launch.lean`, because of this field. Code below the kernel language binds the operation
+  classes it uses, not a model.
+
 ## Device kernels
 
-A device backend (NumLeanOpenCL) gives `KernelOps (CL K)`, prints `Kernel.toOpenCL` once per kernel, and takes
+A device backend (NumLeanOpenCL) gives `KernelOps (CL K)`, also as the field `toKernelOps` of its scalar models (below), prints `Kernel.toOpenCL` once per kernel, and takes
 NumLean's structures `tensorRingOpsByLanes` and `Cx.tensorRingOpsLanes` over it, with their rounding theorems. The
 rule for speeding them up: where a body changes, **a new operation stands next to the old one**, proved to be the same
 tensor in every model (`X_eq`); the structures take the new one and re-prove their laws by rewriting, and the old
