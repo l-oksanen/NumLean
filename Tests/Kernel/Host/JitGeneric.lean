@@ -14,12 +14,12 @@ public meta import Tests.Kernel.Host.JitCore
 
 Functions written once for every scalar, `{R Rs : Type} [RealModelOps R Rs]` and no other binder:
 
-* `sqG`: a `Tensor.ofFnK` without annotation (its typed launches go to the JIT at both host scalars);
-* `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, the JIT at `Float32`);
-* `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the instance of `TensorKernelOps` of the scalar: the kernel of
-  the tree by the JIT from the floor of the tuning keys `map`, `zip` on);
-* `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, with `@[jit_precompile Float64 (d := 2, 3)]`: no
-  compilation at `d = 2, 3`, one at `d = 4` (and `5`: the same generic kernel);
+* `sqG`: a `Tensor.ofFnK` without annotation (its launches go to the JIT at both host scalars);
+* `sqA`: the same with `@[jit_precompile Float64]` (precompiled at `Float64`, where it serves `sqG` too: one text; the JIT at
+  `Float32`);
+* `mapG`, `zipG`: `Tensor.map`, `Tensor.zipWith` (the kernel by the JIT from `KernelOps.loopBelow` entries on);
+* `foldD`: a `Tensor.ofFnK` whose loop has the length `d`, a parameter of the launch, with
+  `@[jit_precompile Float64]`: one kernel for every `d`, no compilation at `Float64`;
 * `powG`: a `Tensor.ofFnK` with powers: `x ^ 5` calls `pow` at `Float64` and `powf` at `Float32`, through the table
   of functions of the JIT (`Host.Jit.fnNames`), `x ^ 2` is a product;
 * `runG`: `ElemKernel.run` of a kernel of a user through `KernelOps R` (the host's `KernelOps` of generic code,
@@ -31,11 +31,11 @@ payloads and either sign, the infinities, both zeros, subnormals, the extremes o
 **Statements** about them are proved once, from `[LawfulRealModelOps R]`, and apply at `ℝ` (`mapG_getElem`,
 `sqG_eq`, and their instances at `ℝ` below); **the logical definitions do not mention the certificate**: the
 constants that the values of `sqG`, `sqA`, `mapG` and their call sites mention, transitively through the
-definitions of this module and of the call sites, include no `HostScalar` and no `TensorKernelOps.hostScalar`
+definitions of this module and of the call sites, include no `HostScalar` and no `HasHostScalar`
 (`#guard` below).
 
 `run` (the group `KernelLang.Host.JitGeneric`) runs them at `Float64` and `Float32` in a child process with a fresh
-cache (`Tests/Kernel/Host/JitCore.lean`), bit for bit against the launches at the concrete scalars.
+cache (`Tests/Kernel/Host/JitCore.lean`), bit for bit against Lean's loops.
 -/
 
 @[expose] public section
@@ -67,9 +67,8 @@ def powG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] ^ 5 + x[i] 
 def runG {n : Nat} (x : R^[n]) : R^[n] :=
   JitCore.sq64.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
 
-/-- A kernel whose loop has the length `d`, precompiled at `Float64` for `d = 2, 3` (the site translated again with
-the literal), the generic kernel (`d` a parameter of the launch) by the JIT at the other values. -/
-@[jit_precompile Float64 (d := 2, 3)]
+/-- A kernel whose loop has the length `d`, a parameter of the launch: precompiled at `Float64` for every `d`. -/
+@[jit_precompile Float64]
 def foldD (d : Nat) {n : Nat} (x : R^[n]) : R^[n] :=
   Tensor.ofFnK fun i => Fin.foldl d (fun s _ => s * x[i] + x[i]) 0
 
@@ -122,7 +121,7 @@ open Lean in
 /-- No constant about the certificate in the logical definitions of the generic functions. -/
 meta def noCertificate (env : Environment) (c : Name) : Bool :=
   (mentions env c).toList.all fun n =>
-    !(`NumLean.HostScalar).isPrefixOf n && n != `NumLean.TensorKernelOps.hostScalar &&
+    !(`NumLean.HostScalar).isPrefixOf n && n != `NumLean.HasHostScalar.hostScalar &&
       n != `NumLean.hostScalar64 && n != `NumLean.hostScalar32
 
 open Lean Elab Command in
@@ -156,8 +155,7 @@ def specials32 {n : Nat} (s : Nat) : Float32^[n] :=
 
 /-- The special values (every pair of them, by the shift `s` of the second operand) through the generic
 `Tensor.ofFnK`, `Tensor.map`, `Tensor.zipWith` of `x * y + x` (two roundings: the JIT compiles with `-mfma` and
-`-ffp-contract=off`, so no fused multiply-add may appear; `compile_ofFn` and `MapExpr` have no `fma` to test the
-fused one with), bit for bit against Lean's loops (`n` above the floor
+`-ffp-contract=off`, so no fused multiply-add may appear), bit for bit against Lean's loops (`n` above the floor
 of the maps, so that the JIT runs them). -/
 def caseSpecials : IO Unit := do
   let n := 5000
@@ -201,7 +199,7 @@ def casePow : IO Unit := do
 /-- At `Float64` and `Float32`, bit for bit against the concrete launches; the kernels compiled. -/
 def caseGeneric : IO Unit := do
   let base ← counts
-  -- above the floor of the tuning keys `map` and `zip` (4096 in the default table), so that they launch the JIT
+  -- above the floor `KernelOps.loopBelow` of the maps, so that they launch
   let n := 5000
   let x : Float^[n] := vecF 1
   let y : Float^[n] := vecF 2
@@ -217,26 +215,22 @@ def caseGeneric : IO Unit := do
   same "map generic 32" (bits32 (mapG x32)) (bits32 sq32)
   same "zip generic 64" (bits64 (zipG x y)) (bits64 (Tensor.ofFn fun i => x[i] * y[i] + x[i] : Float^[n]))
   same "zip generic 32" (bits32 (zipG x32 y32)) (bits32 (Tensor.ofFn fun i => x32[i] * y32[i] + x32[i] : Float32^[n]))
-  same "run generic 64" (bits64 (runG x)) (bits64 (JitCore.sq64 x))
+  same "run generic 64" (bits64 (runG x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] + x[i] / 3.0 : Float^[n]))
   let (c, l) ← since base
   IO.println s!"jit generic: compiled {c}, loaded {l}"
-  -- sqG at both scalars (sqA has the text of sqG: the body of the table), the map and the zip at both, the kernel
-  -- of the user at Float64
-  unless c == 7 do throw <| IO.userError s!"jit generic: compiled {c}, expected 7"
-  -- the dimension: precompiled at `d = 2, 3` (no compilation), the generic kernel by the JIT at `d = 4` (one)
+  -- sqG at Float32 (sqA has the text of sqG: at Float64 the kernel compiled with this module, at Float32 the body of the
+  -- table; mapG has that text too, so it shares both), the zip at both, the kernel of the user at Float64
+  unless c == 4 do throw <| IO.userError s!"jit generic: compiled {c}, expected 4"
+  -- the length of the loop is a parameter of the launch: one kernel, compiled with this module
   let x1 : Float^[64] := vecF 3
   let base ← counts
   same "fold d=2" (bits64 (foldD 2 x1)) (bits64 (foldRef 2 x1))
   same "fold d=3" (bits64 (foldD 3 x1)) (bits64 (foldRef 3 x1))
-  let (c, _) ← since base
-  IO.println s!"jit generic: d = 2, 3 at Float64 compiled {c}"
-  unless c == 0 do throw <| IO.userError s!"jit generic: d = 2, 3 compiled {c}, expected 0"
-  let base ← counts
   same "fold d=4" (bits64 (foldD 4 x1)) (bits64 (foldRef 4 x1))
   same "fold d=5" (bits64 (foldD 5 x1)) (bits64 (foldRef 5 x1))
   let (c, _) ← since base
-  IO.println s!"jit generic: d = 4, 5 at Float64 compiled {c}"
-  unless c == 1 do throw <| IO.userError s!"jit generic: d = 4, 5 compiled {c}, expected 1"
+  IO.println s!"jit generic: d = 2, 3, 4, 5 at Float64 compiled {c}"
+  unless c == 0 do throw <| IO.userError s!"jit generic: d = 2, 3, 4, 5 compiled {c}, expected 0"
   let y1 : Float32^[64] := vecF32 3
   same "fold d=2 32" (bits32 (foldD 2 y1)) (bits32 (foldRef32 2 y1))
   same "fold d=4 32" (bits32 (foldD 4 y1)) (bits32 (foldRef32 4 y1))

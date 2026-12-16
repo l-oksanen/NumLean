@@ -8,13 +8,12 @@ public import NumLean
 public import Benchmarks.Kernel.Host.Common
 
 /-!
-# Timings of complex element-wise maps: `Tensor.cmap` with compiled code against NumLean's loop
+# Timings of element-wise maps of complex tensors: the launch against the Lean loop
 
 Not a test: `lake build hostComplexMapBench && taskset -c CPU .lake/build/bin/hostComplexMapBench [REPS]`. One
-thread. For maps written as a user writes them (`x.cmap fun z => …`, `x.czipWith …`) at `Complex64` and `Complex32`:
-**map**, `Tensor.cmap` with the code that `map_code` compiled at the call site (the kernel of the tree on pairs of
-reals, from the floor of the tuning key `map` of the tables `c64`, `c32` on); **loop**, the same lambda with no code
-(`CMapCode₁.none`): NumLean's loop of the Lean function. The results are compared bit for bit (`NaN`s aside).
+thread. For maps written as a user writes them (`x.map fun z => …`, `x.zipWith …`) at `Complex64` and `Complex32`:
+**map**, `Tensor.map` (the launch of the kernel on pairs of reals from `KernelOps.loopBelow` entries on); **loop**, the Lean loop
+at every size (`mapLoop`, `zipLoop`). The results are compared bit for bit (`NaN`s aside).
 -/
 
 @[expose] public section
@@ -25,29 +24,29 @@ open NumLean NumLean.Tensor NumLean.KernelLang NumLean.Benchmarks.Host
 
 /-! ### `Complex64` -/
 
-@[noinline] def aff64 {n : Nat} (a : Complex64) (x : Complex64^[n]) : Complex64^[n] := x.cmap fun z => a * z + z
+@[noinline] def aff64 {n : Nat} (a : Complex64) (x : Complex64^[n]) : Complex64^[n] := x.map fun z => a * z + z
 @[noinline] def aff64L {n : Nat} (a : Complex64) (x : Complex64^[n]) : Complex64^[n] :=
-  x.cmap (fun z => a * z + z) (c := CMapCode₁.none _)
-@[noinline] def div64 {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.cmap fun z => (z * z - star z) / (z + z * z)
+  mapLoop (fun z => a * z + z) x
+@[noinline] def div64 {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.map fun z => (z * z - star z) / (z + z * z)
 @[noinline] def div64L {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
-  x.cmap (fun z => (z * z - star z) / (z + z * z)) (c := CMapCode₁.none _)
+  mapLoop (fun z => (z * z - star z) / (z + z * z)) x
 @[noinline] def abs64 {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
-  x.cmap fun z => RCOps.make (RCOps.cabs z) (ROps.exp (RCOps.im z))
+  x.map fun z => RCOps.make (RCOps.cabs z) (ROps.exp (RCOps.im z))
 @[noinline] def abs64L {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
-  x.cmap (fun z => RCOps.make (RCOps.cabs z) (ROps.exp (RCOps.im z))) (c := CMapCode₁.none _)
+  mapLoop (fun z => RCOps.make (RCOps.cabs z) (ROps.exp (RCOps.im z))) x
 @[noinline] def zip64 {n : Nat} (y : @& Complex64^[n]) (x : Complex64^[n]) : Complex64^[n] :=
-  x.czipWith (fun u v => u * v + u) y
+  x.zipWith (fun u v => u * v + u) y
 @[noinline] def zip64L {n : Nat} (y : @& Complex64^[n]) (x : Complex64^[n]) : Complex64^[n] :=
-  x.czipWith (fun u v => u * v + u) y (c := CMapCode₂.none _)
+  zipLoop (fun u v => u * v + u) x y
 
 /-! ### `Complex32` -/
 
-@[noinline] def aff32 {n : Nat} (a : Complex32) (x : Complex32^[n]) : Complex32^[n] := x.cmap fun z => a * z + z
+@[noinline] def aff32 {n : Nat} (a : Complex32) (x : Complex32^[n]) : Complex32^[n] := x.map fun z => a * z + z
 @[noinline] def aff32L {n : Nat} (a : Complex32) (x : Complex32^[n]) : Complex32^[n] :=
-  x.cmap (fun z => a * z + z) (c := CMapCode₁.none _)
-@[noinline] def div32 {n : Nat} (x : Complex32^[n]) : Complex32^[n] := x.cmap fun z => (z * z - star z) / (z + z * z)
+  mapLoop (fun z => a * z + z) x
+@[noinline] def div32 {n : Nat} (x : Complex32^[n]) : Complex32^[n] := x.map fun z => (z * z - star z) / (z + z * z)
 @[noinline] def div32L {n : Nat} (x : Complex32^[n]) : Complex32^[n] :=
-  x.cmap (fun z => (z * z - star z) / (z + z * z)) (c := CMapCode₁.none _)
+  mapLoop (fun z => (z * z - star z) / (z + z * z)) x
 
 /-- Complex data with zeros. -/
 def mk64 (n seed : Nat) : Complex64^[n] :=

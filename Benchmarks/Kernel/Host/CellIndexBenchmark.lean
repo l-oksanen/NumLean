@@ -6,8 +6,6 @@ module
 
 public import NumLean
 public meta import NumLean
-public import NumLean.Kernel.Host.Extern.Attr
-public meta import NumLean.Kernel.Host.Extern.Attr
 public import Benchmarks.Kernel.Host.Common
 
 /-!
@@ -21,7 +19,7 @@ point `x` has the local coordinate `ξ = (x − org) · hinv` (per axis), its ce
 
 The variants, the same kernel body except for the cell:
 
-* **(a) `floorIn`** (`g2pA d B`): `c = floorIn[0, B](ξ)` computed in the kernel; launched with `runPre` and the
+* **(a) `floorIn`** (`g2pA d B`): `c = floorIn[0, B](ξ)` computed in the kernel; launched with `KernelOps.launchPre` and the
   proof of the launch obligation from `g2pA_callsPre` (every `ξ` of the launch has its floor in `[0, B)`, decided
   once over the points: the worked example of `docs/design/kernels.md`, "Primitives with preconditions");
 * **(b) clamped** (`g2pB d B`): `c = floorIn[0, B](max(0, min(ξ, B − ½)))`, the cost of a clamp;
@@ -193,20 +191,29 @@ def noClamp (s : String) : Bool :=
   (g2pA d B).toKernel.codegenIssues.isEmpty && (g2pB d B).toKernel.codegenIssues.isEmpty &&
     (g2pC d B).toKernel.codegenIssues.isEmpty
 
-/-! ## The compiled kernels -/
+/-! ## The kernels, each built once, and their launch -/
 
-@[kernel_extern] def a2x8 : ElemKernel .real := g2pA 2 8
-@[kernel_extern] def b2x8 : ElemKernel .real := g2pB 2 8
-@[kernel_extern] def c2x8 : ElemKernel .real := g2pC 2 8
-@[kernel_extern] def a2x16 : ElemKernel .real := g2pA 2 16
-@[kernel_extern] def b2x16 : ElemKernel .real := g2pB 2 16
-@[kernel_extern] def c2x16 : ElemKernel .real := g2pC 2 16
-@[kernel_extern] def a3x8 : ElemKernel .real := g2pA 3 8
-@[kernel_extern] def b3x8 : ElemKernel .real := g2pB 3 8
-@[kernel_extern] def c3x8 : ElemKernel .real := g2pC 3 8
-@[kernel_extern] def a3x16 : ElemKernel .real := g2pA 3 16
-@[kernel_extern] def b3x16 : ElemKernel .real := g2pB 3 16
-@[kernel_extern] def c3x16 : ElemKernel .real := g2pC 3 16
+def a2x8 : Kernel := (g2pA 2 8).toKernel
+def b2x8 : Kernel := (g2pB 2 8).toKernel
+def c2x8 : Kernel := (g2pC 2 8).toKernel
+def a2x16 : Kernel := (g2pA 2 16).toKernel
+def b2x16 : Kernel := (g2pB 2 16).toKernel
+def c2x16 : Kernel := (g2pC 2 16).toKernel
+def a3x8 : Kernel := (g2pA 3 8).toKernel
+def b3x8 : Kernel := (g2pB 3 8).toKernel
+def c3x8 : Kernel := (g2pC 3 8).toKernel
+def a3x16 : Kernel := (g2pA 3 16).toKernel
+def b3x16 : Kernel := (g2pB 3 16).toKernel
+def c3x16 : Kernel := (g2pC 3 16).toKernel
+
+/-- The launch of the per-element kernel `k` (the object `K`) into `out`, with the proof of its obligation
+(`KernelOps.launchPre`). -/
+@[inline] def launch (k : ElemKernel .real) (K : Kernel) (hK : K = k.toKernel) (params : Env Float k.toKernel.sig.params)
+    (ins : Ins Float k.toKernel.sig.bufs) {n : Nat} (out : Float^[n]) (hp : k.toKernel.CallsPre params (Ins.views _ ins) [n]) :
+    Float^[n] :=
+  let y : Outs Float [n] := (KernelOps.launchPre (Kernel.built k.toKernel K hK) params ins [n] [.fresh n] (out, ())
+    (ElemKernel.Lemmas.independent_toKernel k params (Ins.views _ ins) [n] n) ⟨trivial, List.nodup_nil⟩ hp).val
+  y.1
 
 /-! ## The data and the host pass -/
 
@@ -235,8 +242,8 @@ def bits {m : Nat} (t : Float^[m]) : Array UInt64 := (Array.finRange m).map fun 
 def lastOf {m : Nat} (y : Float^[m]) : Float := if h : 0 < m then y[(⟨m - 1, by omega⟩ : Fin m)] else 0
 
 /-- **One configuration `(d, B)`**: the four variants on `n` points, the best of `reps` loops of `iters` launches. -/
-def config (reps n d B : Nat) (cA : Host.Code (g2pA d B).toKernel Float) (cB : Host.Code (g2pB d B).toKernel Float)
-    (cC : Host.Code (g2pC d B).toKernel Float) : IO Unit := do
+def config (reps n d B : Nat) (KA KB KC : Kernel) (hKA : KA = (g2pA d B).toKernel) (hKB : KB = (g2pB d B).toKernel)
+    (hKC : KC = (g2pC d B).toKernel) (hC : KC.hasPre = false) : IO Unit := do
   let n := n + (← IO.rand 0 0)
   let x := points d B n
   let tile : Float^[(B + 1) ^ d] := Tensor.ofFn fun i => (i.val % 7).toFloat * 0.25 - 0.5
@@ -256,13 +263,13 @@ def config (reps n d B : Nat) (cA : Host.Code (g2pA d B).toKernel Float) (cB : H
     let hpA := g2pA_callsPre d B params (Ins.views _ ins) gdims hA
     let hpB := g2pB_callsPre d B params (Ins.views _ ins) gdims hB
     let runA (out : Float^[n]) : Float^[n] :=
-      cA.runPre params ins gdims out (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) hpA
+      launch (g2pA d B) KA hKA params ins out hpA
     let runB (out : Float^[n]) : Float^[n] :=
-      cB.runPre params ins gdims out (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _) hpB
+      launch (g2pB d B) KB hKB params ins out hpB
     let insC (pc : Int32^[n, d]) : Ins Float (g2pC d B).toKernel.sig.bufs :=
       (AnyBuf.ofTensor x, (AnyBuf.ofInt32Ranged pc, (AnyBuf.ofTensor tile, ())))
     let runC (insc : Ins Float (g2pC d B).toKernel.sig.bufs) (out : Float^[n]) : Float^[n] :=
-      cC.run params insc gdims out (ElemKernel.Lemmas.independent_toKernel _ _ _ _ _)
+      launch (g2pC d B) KC hKC params insc out (Kernel.Lemmas.callsPre_of_hasPre _ (hKC ▸ hC))
     let pc0 := cellPass d x hinv
     let insC0 := insC pc0
     let (ta, sa) ← timeLoop reps iters init runA lastOf
@@ -271,10 +278,9 @@ def config (reps n d B : Nat) (cA : Host.Code (g2pA d B).toKernel Float) (cB : H
     let (td, sd) ← timeLoop reps iters init (runC insC0) lastOf
     let (tp, _) ← timeLoop reps iters (0 : Float)
       (fun s => s * 0.5 + (ArrayType.size (cellPass d x (hinv + 0 * s)).data).toFloat) id
-    -- the tests of the launches (`Host.Compiled.Lemmas.test_eq`), before `to64`
-    let vA := (Host.Plan.of (g2pA d B).toKernel).test (g2pA d B).toKernel params ins gdims 0 n true
-    let vB := (Host.Plan.of (g2pB d B).toKernel).test (g2pB d B).toKernel params ins gdims 0 n true
-    let vC := (Host.Plan.of (g2pC d B).toKernel).test (g2pC d B).toKernel params insC0 gdims 0 n
+    let vA := Host.verdict (g2pA d B).toKernel params ins gdims [n] true
+    let vB := Host.verdict (g2pB d B).toKernel params ins gdims [n] true
+    let vC := Host.verdict (g2pC d B).toKernel params insC0 gdims [n] false
     let same := bits (runA init) == bits (runB init) && bits (runA init) == bits (runC insC0 init)
     let np := n.toFloat
     let (a, b, c, d') := (ta / np, tb / np, tc / np, td / np)
@@ -285,10 +291,10 @@ def config (reps n d B : Nat) (cA : Host.Code (g2pA d B).toKernel Float) (cB : H
 def main (args : List String) : IO Unit := do
   let reps := (args.head? >>= String.toNat?).getD 5
   let n := (args[1]? >>= String.toNat?).getD 1048576
-  config reps n 2 8 a2x8.host64 b2x8.host64 c2x8.host64
-  config reps n 2 16 a2x16.host64 b2x16.host64 c2x16.host64
-  config reps n 3 8 a3x8.host64 b3x8.host64 c3x8.host64
-  config reps n 3 16 a3x16.host64 b3x16.host64 c3x16.host64
+  config reps n 2 8 a2x8 b2x8 c2x8 rfl rfl rfl (by decide)
+  config reps n 2 16 a2x16 b2x16 c2x16 rfl rfl rfl (by decide)
+  config reps n 3 8 a3x8 b3x8 c3x8 rfl rfl rfl (by decide)
+  config reps n 3 16 a3x16 b3x16 c3x16 rfl rfl rfl (by decide)
 
 end NumLean.Benchmarks.Host.CellIndexBenchmark
 

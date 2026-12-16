@@ -40,7 +40,7 @@ open NumLean.Tensor
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
 
 /-- The same storage, indexed by the flat position (no copy): `Tensor.reindex` to `Fin nI`. -/
-def flatT {X : Type} {I : Type} {Ks K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
+@[inline] def flatT {X : Type} {I : Type} {Ks K : Type} {nX nI : Nat} [HasDefaultFlatRepr X Ks] [ArrayType Ks K]
     [HasFlatRepr X Ks nX] [IndexType I nI] (x : Tensor X I) : Tensor X (Fin nI) :=
   x.reindex rfl
 
@@ -178,12 +178,12 @@ theorem IntStore.Lemmas.get_i64_mem (b : Buffer Int64) (j : Nat) :
   · constructor <;> decide
 
 /-- A tensor of reals over any index type as an input buffer (no copy). -/
-def AnyBuf.ofTensor {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
+@[inline] def AnyBuf.ofTensor {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     (x : Tensor R I) : AnyBuf R .real :=
   .scalar sh.toList (flatT x)
 
 /-- A tensor of small arrays over any index type as an input buffer (no copy). -/
-def AnyBuf.ofTensorArr {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
+@[inline] def AnyBuf.ofTensorArr {I : Type} {nI : Nat} {q : Rank} {sh : Shape q} [IndexType I nI] [TensorIndexType I nI q sh]
     {r : Rank} {s : Shape r} (x : Tensor (SmallTensor R s) I) : AnyBuf R (.arr s) :=
   .array sh.toList (flatT x)
 

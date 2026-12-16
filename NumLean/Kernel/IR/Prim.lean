@@ -33,7 +33,7 @@ and a backend prints its call. **A backend prints only the primitives of NumLean
 `LibOp`: the code generator takes the text of a call from `LibOp.tag`, and a primitive that is one of them carries
 the proof that its meaning is that operation's (`Prim.lib_spec`). A primitive made by a user (`lib := none`) has a
 meaning and no text: a kernel that calls it runs the semantics (`Kernel.codegenIssues` names it, and
-`@[kernel_extern]` refuses such a kernel). So no text a user writes reaches compiled code.
+the host runs such a kernel by the interpreter). So no text a user writes reaches compiled code.
 
 **A primitive may have a precondition** (`Prim.pre?`, a predicate on the argument values in every model): the
 meaning stays total (`Expr.eval` is `f.spec` for every argument), and what depends on the precondition is the

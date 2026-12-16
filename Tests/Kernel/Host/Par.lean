@@ -5,35 +5,33 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
+public import Tests.Kernel.Host.AxpySelfGerUtil
 
 /-!
-# The parallel matrix product: the same bits for every team
+# The launches on several threads: the same bits for every number of threads
 
-The tiles of the matrix product (`gemmTileC…`, `gemmTileCP…`, `gemmPackB…`) are compiled with
-`@[kernel_extern (parallel := true)]`: a launch with a team word above `1` runs its groups on the pool of threads
-(`Host/Extern/Par.lean`, `c/numlean_par.c`). What is checked here, in the test program (`run`, from the `main` of
-`Tests.lean`) and in child processes of it (`child`, the variable `NUMLEAN_TEST_PAR_CHILD`):
+A large launch runs on the pool of threads (`Host/Par.lean`, `c/numlean_par.c`), which the entry
+of each launch asks for by the work of the launch (`Host.Jit.launchTeam`). No launch names its team, so the number of threads is
+that of a process: child processes of the test program (`child`, the variable `NUMLEAN_TEST_PAR_CHILD`) run with other values of
+`NUMLEAN_THREADS`. What is checked (`run`, from the `main` of `Tests.lean`):
 
-* **bit identity across teams**, in one process: `Host.Ops.tiledC` (one matrix and a batch of three) and `tiledCP`
-  (the panels and the tiles) with the
-  team words `1`, `2`, `7`, `cores`, `all`, `2xl3`, at `Float32` and `Float64`, `n ∈ {64, 100, 128, 288, 517, 1000}`
-  (square, and `n x (n + 13) x (n - 5)`): every result has the bits of the team `1` (the calling thread alone);
-* **the regimes** of `Host.Ops.tiledAuto` (`regimes32`, `regimes64`: serial or parallel, `B` packed or not, blocks
-  of rows of tiles of `8`, `16` or one block, the panels on `7` threads or the performance cores): the bits of the
-  unpacked tiles on the calling thread; and the decisions themselves (`decisionsOK`: the floor and `cap` of the
-  parallel regime, the footprint of `B` against the L3 cache, the cache assumed when unknown);
-* **across processes**: the product through the instance (`Tensor.matMul`, which decides its team from the shape and
-  the tuning table; the sizes up to `517`, `childSizes`) in children with `NUMLEAN_THREADS` = `1` (forced serial),
-  `2`, `7`, `32`: the same hashes as this process;
+* **the regimes** of `Ops.gemmNewByTiles` (`regimes`: the choices for one thread or for several, `B` packed or not, blocks of rows
+  of tiles of `1`, `8`, `16` or one block) at `Float32` and `Float64`, `n ∈ {100, 288}` (square, and `n x (n + 13) x (n - 5)`):
+  the bits of the unpacked tiles; and the decisions themselves (`decisionsOK`: the floor of the regime for several threads, the
+  footprint of `B` against the L3 cache, the cache assumed when unknown);
+* **across processes**: the product through the instance (`Tensor.matMul`) and through every regime in children with
+  `NUMLEAN_THREADS` = `1` (the calling thread alone), `2`, `7`, `32`: the same hashes as this process;
+* **the other operations on a team** (`teamOps`: updates, `axpySelf`, `gemv` and `ger` on `600 x 600` entries and a product of
+  `288 x 288` matrices at the real and the complex scalars, scatter-add and copies at the real ones): the same hashes in children with `NUMLEAN_THREADS` = `1`, `2`,
+  `7` as in this process, and each operation alone in a child with `4` threads leaves workers in the pool, so it did run on a team;
 * **no thread with `NUMLEAN_THREADS=1`**: a child computes the products and counts the threads of its process
   (`/proc/self/task`) before and after: no new thread, and the pool has no worker;
 * **invalid values** (`0`, `abc`, `4097`): the child stops with NumLean's message and a non-zero exit code;
 * **first calls racing, under load**: a child whose 8 tasks call the parallel product for the first time together,
-  while 32 more tasks keep every core busy, then compares with the calling thread's bits;
-* **nesting**: 8 and 32 tasks each running a `512 x 512 x 512` product at once: no deadlock, the serial bits;
-* **a table of another machine**: children under `taskset -c 0-3` (a 4-CPU machine) with `NUMLEAN_THREADS=32`: the
-  same hashes, and the team words of a 32-thread table (`32`, `all`, `cores`) give the serial bits on at most 4
-  threads (the pool has 3 workers: the team is capped by the allowed CPUs).
+  while 32 more tasks keep every core busy, then compares with the product computed alone;
+* **nesting**: 8 and 32 tasks each running a `512 x 512 x 512` product at once: no deadlock, the same bits;
+* **more threads asked than allowed**: children under `taskset -c 0-3` (a 4-CPU machine) with `NUMLEAN_THREADS=32`: the same
+  hashes on at most 4 threads (the pool has 3 workers).
 
 Some seconds in all.
 -/
@@ -42,120 +40,67 @@ namespace NumLean.Tests.KernelLang.Host.Par
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Host
 
-/-- The sizes of the products. -/
-def sizes : List Nat := [64, 100, 128, 288, 517, 1000]
-
-/-- The team words tried in one process: `1` (the reference), `2`, `7`, the performance cores, every CPU, two per
-L3 domain. -/
-def teams : List Nat :=
-  [1, 2, 7, Tuning.ParMax.cores.word, Tuning.ParMax.all.word, (Tuning.ParMax.perL3 2).word]
-
 /-- Data in `[-3, 3]`, not exactly representable, with zeros. -/
 def val (i seed : Nat) : Float := (Float.ofNat (((i + seed) * 7919 + 13) % 601) - 300.0) * 0.0101
 
-/-- A buffer of `Float64` data. -/
-def buf64 (n seed : Nat) : AnyBuf Float64 .real := AnyBuf.ofTensor (Tensor.ofFn (I := Fin n) fun i => val i.1 seed)
+/-- **The regimes of `Ops.tiledAuto`**: the tuning `t` and the machine with the choices forced: those for one thread unpacked,
+packed in blocks of `8` and of `1` rows of tiles; those for several threads unpacked, packed in blocks of `16`, and packed in one
+block. -/
+def regimes (t : Ops.GemmTune) (wide : Bool) : List (Ops.GemmTune × Ops.GemmMachine) :=
+  let one : Ops.GemmMachine := { wide := wide, several := false, l3 := 0 }
+  let many : Ops.GemmMachine := { one with several := true }
+  [({ t with packFrom := Tuning.never }, one), ({ t with packFrom := 0, rowBlock := 8 }, one),
+    ({ t with packFrom := 0, rowBlock := 1 }, one), ({ t with parFloor := 1, packParPct := none }, many),
+    ({ t with parFloor := 1, packParPct := some 0, rowBlockPar := 16 }, many),
+    ({ t with parFloor := 1, packParPct := some 0, rowBlockPar := Tuning.never }, many)]
 
-/-- A buffer of `Float32` data. -/
-def buf32 (n seed : Nat) : AnyBuf Float32 .real :=
-  AnyBuf.ofTensor (Tensor.ofFn (I := Fin n) fun i => (val i.1 seed).toFloat32)
+section
 
-/-- A hash of the bits of a tensor of `Float64`. -/
-@[noinline] def hash64 {n : Nat} (x : Tensor Float64 (Fin n)) : UInt64 :=
-  (List.range n).foldl (fun h i => mixHash h (x.data.getD i 0).toBits) 7
+variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
+  [ArrayType Rs R] [KernelOps R]
 
-/-- A hash of the bits of a tensor of `Float32`. -/
-@[noinline] def hash32 {n : Nat} (x : Tensor Float32 (Fin n)) : UInt64 :=
-  (List.range n).foldl (fun h i => mixHash h (x.data.getD i 0).toBits.toUInt64) 7
+/-- A hash of the bits (`bits`) of the product of an `I x K` by a `K x J` matrix by the tiles of `t` on the machine `m`, of data
+that depend on `seed`. -/
+@[jit_unfold]
+def gemmHash (ofFloat : Float → R) (bits : R → UInt64) (t : Ops.GemmTune) (m : Ops.GemmMachine) (I J K seed : Nat) : UInt64 :=
+  let la : Layout (h(1).prod (h(I).prod h(K))) h((h(1).prod (h(I).prod h(K))).numel) := Layout.rowMajor _
+  let lb : Layout (h(1).prod (h(K).prod h(J))) h((h(1).prod (h(K).prod h(J))).numel) := Layout.rowMajor _
+  let A : R^[(h(1).prod (h(I).prod h(K))).numel] := Tensor.ofFn fun i => ofFloat (val i.1 seed)
+  let B : R^[(h(1).prod (h(K).prod h(J))).numel] := Tensor.ofFn fun i => ofFloat (val i.1 (seed + 1))
+  let C := Ops.gemmNewByTiles t m (ofFloat 1.25) A la B lb
+  (List.finRange (h(1).prod (h(I).prod h(J))).numel).foldl (fun h i => mixHash h (bits C[i])) 7
 
-/-- The products of one shape `I x K` by `K x J` at `Float64` with the team word `team`: by tiles reading `B`, by
-tiles on packed panels (the panels with the same team), and a batch of three by tiles, hashed. -/
-@[noinline] def gemmCodes64 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
-  match Host.gemmCodes64.pick I J with
-  | some T =>
-    let A := buf64 (I * K) seed
-    let B := buf64 (K * J) (seed + 1)
-    mixHash (mixHash (hash64 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
-      (hash64 (Host.Ops.tiledCP T Host.gemmCodes64.rowBlock I J K 1.25 A 0 (J : Int) 1 B team team)))
-      (hash64 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf64 (3 * (I * K)) seed) (buf64 (3 * (K * J)) (seed + 1))
-        team))
-  | none => 0
+end
 
-/-- The same at `Float32`. -/
-@[noinline] def gemmCodes32 (I J K team : Nat) (seed : Nat := 1) : UInt64 :=
-  match Host.gemmCodes32.pick I J with
-  | some T =>
-    let A := buf32 (I * K) seed
-    let B := buf32 (K * J) (seed + 1)
-    mixHash (mixHash (hash32 (Host.Ops.tiledRowMajor T 1 I J K 1.25 A B team))
-      (hash32 (Host.Ops.tiledCP T Host.gemmCodes32.rowBlock I J K 1.25 A 0 (J : Int) 1 B team team)))
-      (hash32 (Host.Ops.tiledRowMajor T 3 I J K 1.25 (buf32 (3 * (I * K)) seed) (buf32 (3 * (K * J)) (seed + 1))
-        team))
-  | none => 0
+/-- `gemmHash` at `Float64`. -/
+@[noinline] def gemm64 (t : Ops.GemmTune) (m : Ops.GemmMachine) (I J K : Nat) (seed : Nat := 1) : UInt64 :=
+  gemmHash (R := Float64) (fun x => x) Float.toBits t m I J K seed
 
-/-- **The regimes of `Host.Ops.tiledAuto`** at `Float32` (`Host.GemmCodes.parallel`, `packPar`): the codes of the
-build with the decisions forced: serial unpacked, serial packed (blocks of `8` rows of tiles), parallel unpacked,
-parallel packed (blocks of `16`, the panels on the performance cores), parallel packed in one block. -/
-def regimes32 : List (GemmCodes Float32) :=
-  let L := Host.gemmCodes32
-  let par : GemmCodes Float32 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
-  [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
-   { par with packParPct := Tuning.never },
-   { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
-   { par with packParPct := 0, rowBlockPar := Tuning.never, packParFloor := 1, packParTeam := 7 }]
+/-- `gemmHash` at `Float32`. -/
+@[noinline] def gemm32 (t : Ops.GemmTune) (m : Ops.GemmMachine) (I J K : Nat) (seed : Nat := 1) : UInt64 :=
+  gemmHash (R := Float32) Float.toFloat32 (·.toBits.toUInt64) t m I J K seed
 
-/-- The same at `Float64`. -/
-def regimes64 : List (GemmCodes Float64) :=
-  let L := Host.gemmCodes64
-  let par : GemmCodes Float64 := { L with parFloor := 1, parTeam := Tuning.ParMax.cores.word, cap := 16 }
-  [{ L with parFloor := 0, packFrom := Tuning.never }, { L with parFloor := 0, packFrom := 0, rowBlock := 8 },
-   { par with packParPct := Tuning.never },
-   { par with packParPct := 0, rowBlockPar := 16, packParFloor := 1, packParTeam := Tuning.ParMax.cores.word },
-   { par with packParPct := 0, rowBlockPar := Tuning.never, packParFloor := 1, packParTeam := 7 }]
-
-/-- The product of `tiledAuto` in the regime `i` of `regimes32` / `regimes64` (`f32`), hashed. -/
-@[noinline] def autoHash (f32 : Bool) (i I J K : Nat) : UInt64 :=
-  if f32 then
-    match Host.gemmCodes32.pick I J with
-    | some T => hash32 (Host.Ops.tiledAuto (regimes32.getD i Host.gemmCodes32) T 1 I J K 1.25 (buf32 (I * K) 1)
-        0 ((I * K : Nat) : Int) (K : Int) 1 (buf32 (K * J) 2) 0 ((K * J : Nat) : Int) (J : Int) 1)
-    | none => 0
+/-- The product of one size with the choices for several threads, at the precision that `seed` picks. -/
+@[noinline] def gemmPar (n seed : Nat) : UInt64 :=
+  if seed % 2 == 0 then
+    let (t, m) := (regimes gemmTune32 false).getD 4 (gemmTune32, ⟨false, true, 0⟩)
+    gemm32 t m n n n seed
   else
-    match Host.gemmCodes64.pick I J with
-    | some T => hash64 (Host.Ops.tiledAuto (regimes64.getD i Host.gemmCodes64) T 1 I J K 1.25 (buf64 (I * K) 1)
-        0 ((I * K : Nat) : Int) (K : Int) 1 (buf64 (K * J) 2) 0 ((K * J : Nat) : Int) (J : Int) 1)
-    | none => 0
+    let (t, m) := (regimes gemmTune64 false).getD 4 (gemmTune64, ⟨false, true, 0⟩)
+    gemm64 t m n n n seed
 
-/-- The hash of the unpacked tiles on the calling thread (the reference of `autoHash`). -/
-@[noinline] def refHash (f32 : Bool) (I J K : Nat) : UInt64 :=
-  if f32 then
-    match Host.gemmCodes32.pick I J with
-    | some T => hash32 (Host.Ops.tiledRowMajor T 1 I J K 1.25 (buf32 (I * K) 1) (buf32 (K * J) 2) 1)
-    | none => 0
-  else
-    match Host.gemmCodes64.pick I J with
-    | some T => hash64 (Host.Ops.tiledRowMajor T 1 I J K 1.25 (buf64 (I * K) 1) (buf64 (K * J) 2) 1)
-    | none => 0
-
-/-- **The decisions of the regimes**: a product is parallel from the floor of the schedule on and only with more
-than one thread in the process; a parallel product packs `B` from its footprint against the L3 cache (8 MiB when
-unknown). -/
+/-- **The decisions of the regimes**: a product is tuned for several threads from the floor of the schedule on, and only in a
+process with several; such a product packs `B` from its footprint against the L3 cache (8 MiB when unknown). -/
 def decisionsOK : Bool :=
-  let L : GemmCodes Float32 :=
-    { Host.gemmCodes32 with
-      parFloor := 1000
-      parTeam := Tuning.ParMax.cores.word
-      cap := 16
-      packParPct := 100
-      l3 := 32 * 1024 * 1024
-      bytes := 4 }
-  L.parallel 1000 && !L.parallel 999 && !({ L with cap := 1 }.parallel 1000) &&
-    !({ L with parTeam := 1 }.parallel 1000) && !({ L with parFloor := 0 }.parallel 1000) &&
+  let t : Ops.GemmTune := { gemmTune32 with parFloor := 1000, packParPct := some 100, bytes := 4 }
+  let m : Ops.GemmMachine := { wide := false, several := true, l3 := 32 * 1024 * 1024 }
+  t.parallel m 1000 && !t.parallel m 999 && !t.parallel { m with several := false } 1000 &&
+    !({ t with parFloor := 0 }.parallel m 1000) &&
     -- 2897^2 * 4 bytes is just above the 32 MiB cache; 2896^2 * 4 just below
-    L.packPar 2897 2897 && !L.packPar 2896 2896 && { L with packParPct := 200 }.packPar 4096 4096 &&
-    !({ L with packParPct := 200 }.packPar 4095 4096) && !({ L with packParPct := Tuning.never }.packPar 100000 100000) &&
+    t.packPar m 2897 2897 && !t.packPar m 2896 2896 && { t with packParPct := some 200 }.packPar m 4096 4096 &&
+    !({ t with packParPct := some 200 }.packPar m 4095 4096) && !({ t with packParPct := none }.packPar m 100000 100000) &&
     -- an unknown cache is 8 MiB: 1449^2 * 4 bytes is above it, 1448^2 * 4 below
-    { L with l3 := 0 }.packPar 1449 1449 && !({ L with l3 := 0 }.packPar 1448 1448)
+    t.packPar { m with l3 := 0 } 1449 1449 && !t.packPar { m with l3 := 0 } 1448 1448
 
 /-- The shapes `(I, J, K)` of a size: square, and with three different extents. -/
 def shapes (n : Nat) : List (Nat × Nat × Nat) := [(n, n, n), (n, n + 13, n - 5)]
@@ -166,12 +111,12 @@ def mat64 (m n seed : Nat) : Float64^[m, n] := Tensor.ofFn fun ij => val (ij.1.v
 /-- A matrix of `Float32` data. -/
 def mat32 (m n seed : Nat) : Float32^[m, n] := Tensor.ofFn fun ij => (val (ij.1.val * n + ij.2.val) seed).toFloat32
 
-/-- The sizes of the products through the instance in the child processes (the largest of `sizes` is left out: the
-data of a `1000 x 1000` matrix take seconds to make and hash, and every child makes them). -/
+/-- The sizes of the products through the instance in the child processes (the data of a `1000 x 1000` matrix take seconds to make
+and hash, and every child makes them). -/
 def childSizes : List Nat := [64, 100, 128, 288, 517]
 
-/-- The hashes of the products through the instance (`Tensor.matMul`: the dispatch decides the team), every size
-of `childSizes` and both scalars, as one line. -/
+/-- The hashes of the products through the instance (`Tensor.matMul`), every size of `childSizes` and both scalars, and of the
+regimes at `288`, as one line. -/
 @[noinline] def instanceHashes : IO String := do
   let mut out := #[]
   for n in childSizes do
@@ -183,6 +128,100 @@ of `childSizes` and both scalars, as one line. -/
     let b := mat32 (n - 5) n 2
     let c := Tensor.matMul a b
     out := out.push (toString ((List.range (n * n)).foldl (fun h i => mixHash h (c.data.getD i 0).toBits.toUInt64) 7))
+  for (t, m) in regimes gemmTune32 false do out := out.push (toString (gemm32 t m 288 301 283))
+  for (t, m) in regimes gemmTune64 false do out := out.push (toString (gemm64 t m 288 301 283))
+  return " ".intercalate out.toList
+
+/-! ### The other operations, on a team -/
+
+section
+
+open NumLean.Tests.KernelLang.Host.SelfGer (halves_disjoint)
+
+variable {R Rs : Type} [RingOps R] [Star R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+/-- The side of the matrices of `teamOps`: `600 x 600` entries are the work of five threads at `Float32` and of ten at `Float64`. -/
+def teamSide : Nat := 600
+
+/-- The row-major and the column-major layout of the matrix of `teamOps`. -/
+def rowMat : Layout h(teamSide, teamSide) h((h(teamSide, teamSide)).numel) := FinHTupleMap.rowMajorMap h(teamSide, teamSide)
+
+@[inherit_doc rowMat]
+def colMat : Layout h(teamSide, teamSide) h((h(teamSide, teamSide)).numel) := FinHTupleMap.colMajorMap h(teamSide, teamSide)
+
+theorem rowMat_injective : rowMat.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+
+theorem colMat_injective : colMat.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
+
+/-- A hash of the bits of a tensor. -/
+@[specialize] def hashOf {n : Nat} (bits : R → UInt64) (y : R^[n]) : UInt64 :=
+  (List.finRange n).foldl (fun h i => mixHash h (bits y[i])) 7
+
+/-- The data of `teamOps`. -/
+@[specialize] def teamData (ofFloat : Float → Float → R) (n seed : Nat) : R^[n] :=
+  Tensor.ofFn fun i => ofFloat (val i.1 seed) (val i.1 (seed + 5))
+
+/-- **The operations of the algebra by the structure `K`**, each on enough entries for a team: a name and the hash of the
+result. -/
+@[specialize] def algebraOps (K : TensorRingOps Rs R) (name : String) (ofFloat : Float → Float → R) (bits : R → UInt64) :
+    List (String × (Unit → UInt64)) :=
+  let N := (h(teamSide, teamSide)).numel
+  let a : R := ofFloat 1.25 0.75
+  let x (_ : Unit) : R^[N] := teamData ofFloat N 1
+  let y (_ : Unit) : R^[N] := teamData ofFloat N 2
+  let v (seed : Nat) : R^[teamSide] := teamData ofFloat teamSide seed
+  let line : Layout h(teamSide) h(teamSide) := Layout.contiguous1D 0 (by omega)
+  have hline : line.Injective := FinHTupleMap.Lemmas.injective_contiguous1D _ _
+  let all : Layout h(N) h(N) := Layout.contiguous1D 0 (by omega)
+  have hall : all.Injective := FinHTupleMap.Lemmas.injective_contiguous1D _ _
+  [(s!"axpy {name}", fun _ => hashOf bits (K.tensorAxpy a (x ()) all (y ()) all hall)),
+   (s!"axpy colmajor {name}", fun _ => hashOf bits (K.tensorAxpy a (x ()) colMat (y ()) rowMat rowMat_injective)),
+   (s!"mul {name}", fun _ => hashOf bits (K.tensorMul (x ()) all (y ()) all hall)),
+   (s!"mul colmajor {name}", fun _ => hashOf bits (K.tensorMul (x ()) rowMat (y ()) colMat colMat_injective)),
+   (s!"scal {name}", fun _ => hashOf bits (K.tensorScal a (y ()) all hall)),
+   (s!"scal colmajor {name}", fun _ => hashOf bits (K.tensorScal a (y ()) colMat colMat_injective)),
+   (s!"axpySelf {name}", fun _ => hashOf bits (K.tensorAxpySelf a (teamData ofFloat (2 * N) 3)
+      (Layout.contiguous1D (len := N) 0 (by omega)) (Layout.contiguous1D (len := N) N (by omega))
+      (FinHTupleMap.Lemmas.injective_contiguous1D _ _) (halves_disjoint N))),
+   (s!"gemv {name}", fun _ => hashOf bits
+      (K.tensorGemv false a (some a) (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat (v 3) line (v 4) line hline)),
+   (s!"ger {name}", fun _ => hashOf bits
+      (K.tensorGer a (v 3) line (v 4) line (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat rowMat_injective)),
+   (s!"gemm {name}", fun _ => hashOf bits
+      (K.tensorGemmNew (bs := (HTuple.unit : Shape .unit)) (is := h(288)) (js := h(288)) (ks := h(288)) true false a
+        (teamData ofFloat _ 1) (Layout.rowMajor _) (teamData ofFloat _ 2) (Layout.rowMajor _)))]
+
+/-- **The exact data movement through the instances of a scalar**: a transpose, a copy of one axis and the sums of the columns. -/
+@[specialize] def moveOps [TensorType Rs] [TensorScatterAddOps Rs R] (name : String) (ofFloat : Float → Float → R)
+    (bits : R → UInt64) : List (String × (Unit → UInt64)) :=
+  let N := (h(teamSide, teamSide)).numel
+  let x (_ : Unit) : R^[N] := teamData ofFloat N 1
+  let y (_ : Unit) : R^[N] := teamData ofFloat N 2
+  let all : Layout h(N) h(N) := Layout.contiguous1D 0 (by omega)
+  [(s!"copySlice transposed {name}", fun _ => hashOf bits
+      (TensorType.copySlice (Ks := Rs) (x ()) colMat (y ()) rowMat rowMat_injective)),
+   (s!"copySlice {name}", fun _ => hashOf bits
+      (TensorType.copySlice (Ks := Rs) (x ()) all (y ()) all (FinHTupleMap.Lemmas.injective_contiguous1D _ _))),
+   (s!"scatterAdd {name}", fun _ => hashOf bits
+      (TensorScatterAddOps.tensorScatterAdd (x ()) rowMat (teamData ofFloat teamSide 2) (FinHTupleMap.sndMap h(teamSide) h(teamSide))))]
+
+end
+
+/-- **The operations on a team** (besides the matrix product): a name and the hash of the result. The real scalars through their
+instances; the complex ones by the structures of the compiled launches, because the instance has no size from which it launches
+`axpySelf` and `ger` (`Host.Tuning`, the complex tables). -/
+def teamOps : List (String × (Unit → UInt64)) :=
+  algebraOps (R := Float32) inferInstance "f32" (fun x _ => x.toFloat32) (·.toBits.toUInt64) ++
+  algebraOps (R := Float64) inferInstance "f64" (fun x _ => x) Float.toBits ++
+  algebraOps (R := Complex32) Host.Cx.tensorRingOps32 "c32" (fun x y => ⟨x.toFloat32, y.toFloat32⟩) (fun z => mixHash z.re.toBits.toUInt64 z.im.toBits.toUInt64) ++
+  algebraOps (R := Complex64) Host.Cx.tensorRingOps64 "c64" (fun x y => ⟨x, y⟩) (fun z => mixHash z.re.toBits z.im.toBits) ++
+  moveOps (R := Float32) "f32" (fun x _ => x.toFloat32) (·.toBits.toUInt64) ++
+  moveOps (R := Float64) "f64" (fun x _ => x) Float.toBits
+
+/-- The hashes of `teamOps`, as one line. -/
+@[noinline] def teamHashes : IO String := do
+  let mut out := #[]
+  for (_, f) in teamOps do out := out.push (toString (f ()))
   return " ".intercalate out.toList
 
 /-- The number of threads of this process (the entries of `/proc/self/task`). -/
@@ -212,11 +251,12 @@ def together (n : Nat) (act : Nat → UInt64) : IO (Array UInt64) := do
 
 /-- **The child processes**: `hashes` prints the hashes of the products through the instance; `threads` computes them
 and prints the threads of the process before and after and the workers of the pool; `race` runs the first calls of
-the parallel product from 8 tasks under load from 32 more and compares with the serial bits; `nest` runs 8 and 32
+the parallel product from 8 tasks under load from 32 more and compares with the product computed alone; `nest` runs 8 and 32
 tasks of a `512`-product at once. -/
 public def child (mode : String) : IO Unit := do
   match mode with
   | "hashes" => IO.println (← instanceHashes)
+  | "teamHashes" => IO.println (← teamHashes)
   | "threads" =>
     let before ← threadCount
     let h ← instanceHashes
@@ -232,28 +272,30 @@ public def child (mode : String) : IO Unit := do
         while !(← stop.get) do h := mixHash h (load i)
         return h)
     -- the data of a task depend on it (its seed), so that no task's product is a constant computed once
-    let got ← together 8 fun i => if i % 2 == 0 then gemmCodes32 288 288 288 Tuning.ParMax.cores.word (i + 1)
-      else gemmCodes64 288 288 288 Tuning.ParMax.cores.word (i + 1)
+    let got ← together 8 fun i => gemmPar 288 (i + 1)
     stop.set true
     for t in loaders do discard <| IO.wait t
     let ok := (List.range 8).all fun i =>
-      got[i]! == (if i % 2 == 0 then gemmCodes32 288 288 288 1 (i + 1) else gemmCodes64 288 288 288 1 (i + 1))
+      got[i]! == gemmPar 288 (i + 1)
     IO.println s!"race {if ok then "equal" else "DIFFER"} workers {← (Par.workers : BaseIO UInt32)}"
   | "nest" =>
     for k in [8, 32] do
       let t0 ← IO.monoMsNow
-      let got ← together k fun i => gemmCodes32 512 512 512 Tuning.ParMax.cores.word (i % 4 + 1)
+      let got ← together k fun i => gemmPar 512 (i % 4 + 1)
       let t1 ← IO.monoMsNow
-      let want := (List.range 4).toArray.map fun j => gemmCodes32 512 512 512 1 (j + 1)
+      let want := (List.range 4).toArray.map fun j => gemmPar 512 (j + 1)
       let ok := (List.range k).all fun i => got[i]! == want[i % 4]!
       IO.println s!"nest {k} tasks {if ok then "equal" else "DIFFER"} {t1 - t0} ms"
   | "capped" =>
-    -- a table of a 32-thread machine (the team words `32` and `all`) on the CPUs this process may use
-    let ok := [32, Tuning.ParMax.all.word, Tuning.ParMax.cores.word].all fun t =>
-      gemmCodes32 288 300 200 t == gemmCodes32 288 300 200 1 && gemmCodes64 288 300 200 t == gemmCodes64 288 300 200 1
-    IO.println s!"capped {if ok then "equal" else "DIFFER"} threads {← (Par.threads : BaseIO UInt32)} \
-      workers {← (Par.workers : BaseIO UInt32)}"
-  | m => throw <| IO.userError s!"Par.child: no mode {m}"
+    let h ← instanceHashes
+    IO.println s!"capped threads {← (Par.threads : BaseIO UInt32)} workers {← (Par.workers : BaseIO UInt32)} {h.length}"
+  | m =>
+    -- `team <i>`: the operation `i` of `teamOps` alone, then the workers of the pool
+    let some (_, f) := (m.dropPrefix? "team ").bind fun i => i.toString.toNat?.bind (teamOps[·]?)
+      | throw <| IO.userError s!"Par.child: no mode {m}"
+    let h := f ()
+    IO.println s!"hash {h}"
+    IO.println s!"workers {← (Par.workers : BaseIO UInt32)}"
 
 /-- Run this test program as a child in the mode `mode`, with the environment `env` and optionally under
 `taskset -c <cpus>`: its exit code, standard output and error. -/
@@ -268,22 +310,14 @@ def runChild (mode : String) (env : Array (String × Option String)) (cpus : Opt
 /-- **The checks** (see the module documentation). -/
 public def run : IO Unit := do
   let mut bad : Array String := #[]
-  -- 1. every team, in this process
-  for n in sizes do
-    for (I, J, K) in shapes n do
-      let r64 := gemmCodes64 I J K 1
-      let r32 := gemmCodes32 I J K 1
-      for t in teams.drop 1 do
-        if gemmCodes64 I J K t != r64 then bad := bad.push s!"Float64 {I}x{J}x{K} team {t}"
-        if gemmCodes32 I J K t != r32 then bad := bad.push s!"Float32 {I}x{J}x{K} team {t}"
-  -- the regimes of `tiledAuto` (serial or parallel, packed or not, any blocks): the bits of the unpacked tiles
+  -- 1. the regimes (the choices for one thread or several, packed or not, any blocks): the bits of the unpacked tiles
   unless decisionsOK do bad := bad.push "the decisions of the regimes"
   for n in [100, 288] do
     for (I, J, K) in shapes n do
-      for f32 in [true, false] do
-        let r := refHash f32 I J K
-        for i in [0:5] do
-          if autoHash f32 i I J K != r then bad := bad.push s!"tiledAuto regime {i} {if f32 then "f32" else "f64"} {I}x{J}x{K}"
+      let h32 := (regimes gemmTune32 false).map fun (t, m) => gemm32 t m I J K
+      let h64 := (regimes gemmTune64 false).map fun (t, m) => gemm64 t m I J K
+      unless h32.all (· == h32.head!) && h64.all (· == h64.head!) do
+        bad := bad.push s!"the regimes of {I}x{J}x{K}: {h32} {h64}"
   -- 2. the instance, in children with several NUMLEAN_THREADS
   let here ← instanceHashes
   for v in ["1", "2", "7", "32"] do
@@ -294,10 +328,22 @@ public def run : IO Unit := do
     let o ← runChild "hashes" #[("NUMLEAN_THREADS", some "32")] (cpus := some "0-3")
     if o.exitCode != 0 || o.stdout.trimAscii.toString != here then
       bad := bad.push s!"taskset -c 0-3, NUMLEAN_THREADS=32: other hashes (exit {o.exitCode}) {o.stderr}"
-    -- the team words of a 32-thread table on 4 allowed CPUs: at most 4 threads (3 workers), the same bits
+    -- 32 threads asked on 4 allowed CPUs: at most 4 threads (3 workers)
     let o ← runChild "capped" #[("NUMLEAN_THREADS", some "32")] (cpus := some "0-3")
-    unless o.stdout.trimAscii.toString == "capped equal threads 4 workers 3" do
-      bad := bad.push s!"taskset -c 0-3, a 32-thread table: {o.stdout} {o.stderr}"
+    unless o.stdout.startsWith "capped threads 4 workers 3 " do
+      bad := bad.push s!"taskset -c 0-3, 32 threads asked: {o.stdout} {o.stderr}"
+  -- the other operations: the same bits for every number of threads, and each does run on a team
+  let here ← teamHashes
+  for v in ["1", "2", "7"] do
+    let o ← runChild "teamHashes" #[("NUMLEAN_THREADS", some v)]
+    if o.exitCode != 0 || o.stdout.trimAscii.toString != here then
+      let names := ((o.stdout.trimAscii.toString.splitOn " ").zip ((here.splitOn " ").zip (teamOps.map (·.1)))).filterMap
+        fun (g, w, n) => if g == w then none else some n
+      bad := bad.push s!"NUMLEAN_THREADS={v}: other bits (exit {o.exitCode}) of {names} {o.stderr}"
+  for ((name, _), i) in teamOps.zipIdx do
+    let o ← runChild s!"team {i}" #[("NUMLEAN_THREADS", some "4")]
+    unless o.exitCode == 0 && (o.stdout.splitOn "workers ").length == 2 && (o.stdout.splitOn "workers 0").length == 1 do
+      bad := bad.push s!"{name}: not on a team with 4 threads (exit {o.exitCode}): {o.stdout} {o.stderr}"
   -- 3. no thread with NUMLEAN_THREADS=1
   let o ← runChild "threads" #[("NUMLEAN_THREADS", some "1")]
   match (o.stdout.trimAscii.toString.splitOn " ") with
@@ -320,8 +366,9 @@ public def run : IO Unit := do
     bad := bad.push s!"nest: {o.stdout} {o.stderr}"
   IO.print o.stdout
   unless bad.isEmpty do
-    throw <| IO.userError s!"the parallel matrix product: {bad}"
-  IO.println s!"parallel matrix product: {sizes.length} sizes x 2 shapes x 2 scalars x {teams.length} teams, \
-    the 5 regimes of tiledAuto, NUMLEAN_THREADS 1/2/7/32 and taskset, races, nesting: bit for bit"
+    throw <| IO.userError s!"the launches on several threads: {bad}"
+  IO.println s!"parallel matrix product: the 6 regimes of Ops.gemmNewByTiles, {childSizes.length} sizes x 2 scalars through the instance with \
+    NUMLEAN_THREADS 1/2/7/32 and taskset, races, nesting: bit for bit"
+  IO.println s!"launches on a team: {teamOps.length} other operations with NUMLEAN_THREADS 1/2/7, bit for bit, each on several threads"
 
 end NumLean.Tests.KernelLang.Host.Par

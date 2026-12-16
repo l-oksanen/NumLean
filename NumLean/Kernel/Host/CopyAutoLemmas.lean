@@ -26,7 +26,7 @@ theorem Lemmas.tensorTypeAuto32_eq : tensorTypeAuto32 = instTensorTypeBufferFloa
   unfold Internal.instTensorTypeKs
   congr
   funext r m n shape src srcMap dst dstMap hdst
-  exact Lemmas.copySliceAuto_eq _ _ src srcMap dst dstMap hdst
+  exact Lemmas.copySliceAuto_eq _ src srcMap dst dstMap hdst
 
 /-- The data movement of `Float64` of the host is the instance of `Float64` (the generic instance). -/
 theorem Lemmas.tensorTypeAuto64_eq : tensorTypeAuto64 = instTensorTypeBufferFloat64 := by
@@ -35,6 +35,6 @@ theorem Lemmas.tensorTypeAuto64_eq : tensorTypeAuto64 = instTensorTypeBufferFloa
   unfold Internal.instTensorTypeKs
   congr
   funext r m n shape src srcMap dst dstMap hdst
-  exact Lemmas.copySliceAuto_eq _ _ src srcMap dst dstMap hdst
+  exact Lemmas.copySliceAuto_eq _ src srcMap dst dstMap hdst
 
 end NumLean.KernelLang.Host

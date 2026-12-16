@@ -29,6 +29,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- **`alpha A x` for a matrix stored by columns, `tr` rows per group** (see the module documentation). -/
+@[jit_unfold]
 def Gemv.colNew (tr I K : Nat) (ao ac xo xs : Int) (alpha : R) (A x : AnyBuf R .real) : Tensor R (Fin I) :=
   (gemvCol tr).run ((I : Int), ((K : Int), (ao, (ac, (xo, (xs, (alpha, ()))))))) (A, (x, ()))
     [(I + tr - 1) / tr] (Tensor.ofFn fun _ => 0)

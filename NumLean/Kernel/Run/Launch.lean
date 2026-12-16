@@ -4,8 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import Mathlib.Data.Quot
 public import NumLean.Kernel.Run.Independent
+public import NumLean.Kernel.Run.JitUnfold
+public import NumLean.Kernel.Run.Operands
+public meta import NumLean.Kernel.Run.JitUnfold
 public import NumLean.Kernel.Run.Semantics
+public import NumLean.Storage.HostScalar
 
 /-!
 # Launches of a kernel on tensors, and the class `KernelOps` of a backend
@@ -21,8 +26,10 @@ its components.
   the storage of an input buffer, and the in-place proposition for the declared ones.
 * The class `KernelOps R`: the two launches a backend implements, `launch` (every output stored as declared) and
   `launchNew` (into fresh outputs, with or without the proof `Kernel.Covers`), each with the law that it
-  computes the reference. Its one instance in NumLean is the interpreter `instKernelOpsDefault`; who else
-  implements it is said at the class.
+  computes the reference. The instance here is the interpreter `instKernelOpsDefault`; who else implements it is
+  said at the class.
+* `KernelOps.launchOperands`: a launch on one axis whose numbers and tensors are arguments (`Run/Operands.lean`), by default
+  `launch`; `Kernel.operandsVia` is that default over any launch.
 * The launches, definitions over the class: `Kernel.run` (one output, from `init`), `Kernel.runNew` (one fresh
   output: logically `run` from zeros), `Kernel.runNewCovered` (fresh, with the proof that every position is
   stored, so a backend never fills it), `Kernel.runInPlace` (the output is the storage of an input buffer),
@@ -180,16 +187,104 @@ def OutDecl.ofFresh {Γ : List Ty} (ins : Ins R Γ) :
   | [], _ => ()
   | _ :: _, (t, ts) => (t, OutDecl.ofFresh ins ts)
 
+/-- Whether a backend has compiled code for a kernel (`KernelOps.compiled`). Not a `Bool`: in the branch where a `Bool` is `true` the
+compiler writes that variable for every other `true` of the branch, and the literal `1.5`, which is `OfScientific.ofScientific 15 true 1`,
+would be a constant whose value waits for the answer. Such constants are computed when the program starts, and the kernel would be
+compiled then. -/
+inductive HasCode where
+  | no
+  | yes
+  deriving Inhabited
+
+/-- The Lean loops that a launch competes with (`KernelOps.loopBelow`): a compiled kernel gains differently on each. -/
+inductive LoopKind where
+  /-- A function of every entry, which a compiled kernel vectorizes. -/
+  | entries
+  /-- A sum in the order of the entries: neither side can be faster than one addition after the other. -/
+  | sum
+  /-- A maximum, which a compiled kernel vectorizes and for which the Lean loop calls `ROps.max` at every entry. -/
+  | max
+
+/-! ### A launch on operands through a launch on tuples
+
+For the default of `KernelOps.launchOperands`. Proof obligation kept here: `Kernel.Lemmas.evalTensorAt_cast`. -/
+
+/-- The reference from equal contents of equal sizes. -/
+theorem Kernel.Lemmas.evalTensorAt_cast (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    {a b : Nat} (h : a = b) (t : R^[a]) (y : R^[b]) (ht : HEq t y) :
+    h ▸ k.evalTensorAt params ins gdims 0 t = k.evalTensorAt params ins gdims 0 y := by
+  subst h
+  cases ht
+  rfl
+
+/-- The launch into the first input buffer `y`, through a given launch `L` of a backend: the tensor. -/
+@[inline] def Kernel.updateVia (k : Kernel) {ps bs : List Ty} (hp : ps = k.sig.params) (hb : .real :: bs = k.sig.bufs)
+    (params : Env R ps) (reads : Ins R bs) (gdims : List Nat) {m : Nat} (y : R^[m])
+    (h : k.Independent (params.cast hp) (Ins.views _ (Ins.cast hb (AnyBuf.ofTensor y, reads))) gdims m)
+    (hs : k.InPlace (params.cast hp) (Ins.views _ (Ins.cast hb (AnyBuf.ofTensor y, reads))) gdims 0 m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : R^[m] // o = k.evalTensorAt (params.cast hp) (Ins.cast hb (AnyBuf.ofTensor y, reads)) gdims 0 y } :=
+  let v : Var k.sig.bufs .real := hb ▸ Var.here
+  have hv : (Ins.cast hb (AnyBuf.ofTensor y, reads)).get v = AnyBuf.ofTensor y ∧ v.idx = 0 := by
+    obtain ⟨⟨ps', bs', os⟩, _⟩ := k
+    dsimp only at hb
+    subst hb
+    exact ⟨rfl, rfl⟩
+  have hm : ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size = m := by rw [hv.1]; rfl
+  let o := L k (params.cast hp) (Ins.cast hb (AnyBuf.ofTensor y, reads)) gdims [.buf v] ()
+    (by show k.Independent _ _ _ ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size; rw [hm]; exact h)
+    ⟨⟨by show k.InPlace _ _ _ v.idx ((Ins.cast hb (AnyBuf.ofTensor y, reads)).get v).size; rw [hm, hv.2]; exact hs, trivial⟩,
+      List.nodup_singleton _⟩
+  ⟨hm ▸ o.1.1, by
+    rw [o.2]
+    exact Kernel.Lemmas.evalTensorAt_cast k _ _ _ hm _ _ (by rw [hv.1]; rfl)⟩
+
+/-- The launch from the contents `y`, through a given launch `L` of a backend: the tensor. -/
+@[inline] def Kernel.freshVia (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) {m : Nat} (y : R^[m]) (h : k.Independent params (Ins.views _ ins) gdims m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : R^[m] // o = k.evalTensorAt params ins gdims 0 y } :=
+  let o := L k params ins gdims [.fresh m] (y, ()) h ⟨trivial, List.nodup_nil⟩
+  ⟨o.1.1, by rw [o.2]; rfl⟩
+
+/-- The launch on operands (`KernelOps.launchOperands`) through a given launch `L` of a backend, with its tuples. -/
+def Kernel.operandsVia (k : Kernel) (real : Bool) (N : Nat) (own : Bool) (B : Nat)
+    (hp : Operands.params real N = k.sig.params) (hb : Operands.bufs own B = k.sig.bufs) (c : R)
+    (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat} (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p))
+    (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) m)
+    (hs : own = true → k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) 0 m)
+    (L : (k : Kernel) → (params : Env R k.sig.params) → (ins : Ins R k.sig.bufs) → (gdims : List Nat) →
+      (ds : List (OutDecl k.sig.bufs)) → (inits : OutDecl.Inits R ds) →
+      (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds)) →
+      (hs : k.InPlaceAll params ins gdims ds) →
+      { o : Outs R (OutDecl.sizes ins ds) // o = k.evalAll params ins gdims (OutDecl.outs ins ds inits) }) :
+    { o : Tensor R (Fin m) // o = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+  match own, hb, h, hs with
+  | true, hb, h, hs => k.updateVia hp hb _ (Operands.insReads x z B) _ y h (hs rfl) L
+  | false, _, h, _ => k.freshVia _ _ _ y h L
+
 /-- The launches that a backend implements for the tensors of `R`: `launch` and `launchNew`, each with the law
 that it computes the reference (`launch_eq`, `launchNew_eq`). Every launch of a kernel (`Kernel.run`,
 `Kernel.runInPlace`, `Kernel.runInPlaceArr`, `Kernel.runAll`, `Kernel.runAllInPlace`, `Kernel.runNew`,
 `Kernel.runNewCovered`, `Kernel.runAllNew`) is a definition over these two, and its law is a theorem that holds
 in every instance (`Run/LaunchLemmas.lean`, `Run/InPlaceLemmas.lean`).
 
-Who implements the class. In NumLean the one instance is `instKernelOpsDefault`, the interpreter. The host has
-no instance: its compiled launches (`Host.Code.run` and the others of `Kernel/Host/Compiled/`) are functions of
-their own, each proved equal to the launch defined here, whatever the instance
-(`Host.Code.Lemmas.run_eq_run`). A device backend, outside this repository, supplies an instance.
+Who implements the class: the interpreter (`instKernelOpsDefault`, low priority); the host (`instKernelOpsHost`,
+`Kernel/Host/Jit/KernelOps.lean`), logically the interpreter, whose compiled code runs compiled kernels at `Float32` and
+`Float64`; and a device backend outside this repository.
 
 * `launch`: one launch that returns every output, each stored as declared (`OutDecl`): in a tensor of its own,
   given with its initial contents, or in the storage of an input buffer (of reals or of small arrays), which a
@@ -198,11 +293,12 @@ their own, each proved equal to the launch defined here, whatever the instance
   zeros. With `covered = true` the caller proves that the launch stores to every position of every output
   (`Kernel.Covers`), so that a backend may leave them uninitialised; with `covered = false` a backend fills them
   with zeros unless it can tell by itself that the launch stores everywhere;
-* `launchPre`, `launchNewPre`: the two launches with a proof of the launch obligation `Kernel.CallsPre`. They
-  are hooks for a device backend whose compiled primitives are trusted only under their preconditions
-  (`Kernel.hasPre`, `Machine/CallsPre.lean`): such a backend runs no compiled code for a kernel with
-  `Kernel.hasPre` in `launch` and `launchNew`, and runs it in these two. By default they are `launch` and
-  `launchNew`, and no code in NumLean calls them (`docs/design/kernels.md`). -/
+* `launchPre`, `launchNewPre`: the two launches with a proof of the launch obligation `Kernel.CallsPre`, for a
+  backend whose compiled primitives are trusted only under their preconditions (`Kernel.hasPre`,
+  `Machine/CallsPre.lean`): the host and a device run no compiled code for a kernel with `Kernel.hasPre` in `launch` and
+  `launchNew`, and run it in these two. By default they are `launch` and `launchNew`;
+* `hostScalar`, `loopBelow`, `compiled`: what code above the launches may ask the backend. They have no law; the only logical
+  definition that reads them is `KernelOps.loopOr`, whose value does not depend on the answers. -/
 class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
     [HasDefaultFlatRepr R Rs] [ArrayType Rs R] where
   /-- The launch that returns every output, each stored as declared. -/
@@ -224,7 +320,7 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (hc : covered = true → k.Covers params (Ins.views k.sig.bufs ins) gdims ms) :
     launchNew k params ins gdims ms covered h hc = k.evalAll params ins gdims (Outs.zeros ms)
   /-- `launch` with a proof of `Kernel.CallsPre` (every call of a primitive with a precondition satisfies it):
-  a hook for a device backend, which overrides it to run its compiled code. By default it is `launch`; the value
+  a backend whose compiled primitives are trusted only under their preconditions overrides it. By default it is `launch`; the value
   is a subtype, so that the default carries the law of `launch`. -/
   launchPre (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
     (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
@@ -239,6 +335,30 @@ class KernelOps (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [R
     (_hp : k.CallsPre params (Ins.views k.sig.bufs ins) gdims) :
     { o : Outs R ms // o = k.evalAll params ins gdims (Outs.zeros ms) } :=
     ⟨launchNew k params ins gdims ms covered h hc, launchNew_eq k params ins gdims ms covered h hc⟩
+  /-- **The launch on operands**: an update of the tensor `y` by a kernel whose tuples are those of `Run/Operands.lean`, given as
+  numbers and tensors; nothing is built for it when the backend can do without. `own`: `y` is the first input buffer of the
+  kernel, and its storage is the output; else `y` is the initial contents of the output. By default it is `launch`; the value is
+  a subtype, so that the default carries the law of `launch`. -/
+  launchOperands (k : Kernel) (real : Bool) (N : Nat) (own : Bool) (B : Nat) (hp : Operands.params real N = k.sig.params)
+    (hb : Operands.bufs own B = k.sig.bufs) (c : R) (i0 i1 i2 i3 i4 i5 i6 i7 : Int) {m n p : Nat}
+    (y : Tensor R (Fin m)) (x : Tensor R (Fin n)) (z : Tensor R (Fin p)) (axis : Bool) (e : Nat)
+    (h : k.Independent (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) m)
+    (hs : own = true → k.InPlace (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.views _ (Ins.cast hb (Operands.ins y x z own B))) (Operands.grid axis e) 0 m) :
+    { o : Tensor R (Fin m) // o = k.evalTensorAt
+      (Env.cast hp (Operands.env c (Operands.ints i0 i1 i2 i3 i4 i5 i6 i7) real N))
+      (Ins.cast hb (Operands.ins y x z own B)) (Operands.grid axis e) 0 y } :=
+    k.operandsVia real N own B hp hb c i0 i1 i2 i3 i4 i5 i6 i7 y x z axis e h hs fun k params ins gdims ds inits h hs =>
+      ⟨launch k params ins gdims ds inits h hs, launch_eq k params ins gdims ds inits h hs⟩
+  /-- The certificate of a host scalar, if this backend is the host. -/
+  hostScalar : Option (HostScalar R Rs) := none
+  /-- Below this many entries the Lean loop, of the given kind, is faster than the launch (`KernelOps.loopOr`); `0`: never. -/
+  loopBelow (loop : LoopKind) : Nat := 0
+  /-- Whether a launch of `k` runs compiled code; otherwise the Lean loop of the launch is faster than the launch
+  (`KernelOps.loopOr`). The answer may depend on the process (a setting, a C compiler that fails), so it is a `Trunc`: it
+  can be used only where it does not matter for the value. -/
+  compiled (k : Kernel) : Trunc HasCode := Trunc.mk .yes
 
 /-- The message of a large launch by the interpreter as a backend (`instKernelOpsDefault`). -/
 def defaultWhy (k : Kernel) (gdims : List Nat) : Unit → String := fun _ =>
@@ -258,6 +378,42 @@ instance (priority := low) instKernelOpsDefault : KernelOps R where
     runSemanticsLarge (axesSize gdims * k.groupSize) (fun _ => "a launch of a kernel by the default `KernelOps`")
       (defaultWhy k gdims) fun _ => k.evalAll params ins gdims (Outs.zeros ms)
   launchNew_eq _ _ _ _ _ _ _ _ := by simp only [runSemanticsLarge, runSemantics, ite_self]
+  compiled _ := Trunc.mk .no
+
+/-- **The Lean loop or the launch**: the one place that chooses. `loop` and `launch` compute the same value (`h`); `n` is
+the number of entries (one less for `Tensor.mapMax`, the steps of its fold), `kind` the kind of the loop and `k` the kernel of
+the launch. The loop runs below `KernelOps.loopBelow kind` entries, and at every size when the backend has no compiled code for `k` (`KernelOps.compiled`). So an operation that has a Lean loop
+runs the interpreter only for a kernel that has code whose launch the test of the host refuses (`docs/design/host-jit.md`). It is the
+loop (`KernelOps.Lemmas.loopOr_eq`).
+
+The form is for the compiler (`Tests/IR/MapIR.lean`):
+
+* the test of the size is outermost, so that below it nothing of the launch is built: an operand of the launch would hold a second
+  reference to the tensor that the loop updates in place;
+* `Quot.lift` and not `Trunc.lift`, which is not inlined. Lean copies a call on constants into the loops that use its value and
+  relies on making it a constant afterwards. It cannot once the call is inlined to this branch, and `let s := x.mapSum f` of a
+  constant `x` would be computed again for every `i` of `Tensor.ofFn fun i => x[i] / s`;
+* the answer is a `HasCode` and not a `Bool` (see there). -/
+@[inline] def KernelOps.loopOr (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (kind : LoopKind) (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    (h : loop () = launch ()) : α :=
+  if n < ops.loopBelow kind then loop ()
+  else Quot.lift (fun c => match c with | .no => loop () | .yes => launch ()) (fun a b _ => by cases a <;> cases b <;> simp [h])
+    (ops.compiled k)
+
+/-- `KernelOps.loopOr` is the loop. -/
+theorem KernelOps.Lemmas.loopOr_eq (R : Type) {Rs : Type} {Rt : {r : Rank} → Shape r → Type} [ROps R] [SmallTensorOps R Rt]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] {α : Type} (kind : LoopKind) (n : Nat) (k : Kernel) (loop launch : Unit → α)
+    (h : loop () = launch ()) : KernelOps.loopOr R kind n k loop launch h = loop () := by
+  unfold KernelOps.loopOr
+  split
+  · rfl
+  induction ops.compiled k using Trunc.ind with
+  | _ c =>
+    show (match c with | .no => loop () | .yes => launch ()) = loop ()
+    cases c
+    · rfl
+    · exact h.symm
 
 /-! ### A kernel that is built once
 
@@ -272,9 +428,8 @@ is not computed.
 What it is for: a kernel that is the value of a function (`StoreKernel.toKernel`, `ElemKernel.toKernel`, a
 member of a family) is a new object at every call. The launches through `KernelOps` rely on `Kernel.built` to
 hand the instance the same object every time: the interpreter then does not build the kernel at every launch,
-and a device backend can keep what it knows about a kernel (its bound, its text, its compiled code) by the
-kernel object. The compiled launches of the host do not need it: `Host.Code k R` has the kernel in its type
-only, and a launch of it does not build the kernel (`Kernel/Host/Compiled/Code.lean`). -/
+and the host and a device backend can keep what they know about a kernel (its bound, its text, its compiled code) by the
+kernel object (`Host.Jit.Prepared.ofKernelKept`). -/
 @[reducible] def Kernel.built (spec K : Kernel) (_h : K = spec) : Kernel := spec
 
 /-- The compiled `Kernel.built`: the object given. -/
@@ -323,6 +478,7 @@ theorem Kernel.Lemmas.covers_single (k : Kernel) (params : Env R k.sig.params) (
 /-- The work-group program on tensors: a grid of `gdims` groups (one number per axis of the work-group) store
 into the output that starts as `init`. It takes the proof that the launch is independent; nothing is checked when
 it runs. On device tensors this is one launch that stores into the buffer of `init`. -/
+@[jit_unfold]
 def Kernel.run [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {m : Nat} (init : Tensor R (Fin m))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) : Tensor R (Fin m) :=
@@ -333,6 +489,7 @@ def Kernel.run [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : I
 zeros, so this is `Kernel.run` from `Tensor.replicate 0` (`Kernel.Lemmas.runNew_eq_run`) and every theorem about
 `Kernel.run` is one about it. On device tensors this is one allocation and one launch: no contents are uploaded,
 and the backend fills the output with zeros only if it cannot tell that the launch stores to every location. -/
+@[jit_unfold]
 def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m) :
     Tensor R (Fin m) :=
@@ -342,6 +499,7 @@ def Kernel.runNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins 
 proof `hc` that the launch stores to every position of the output. Logically it is `Kernel.runNew`
 (`Kernel.Lemmas.runNewCovered_eq_runNew`); on device tensors the output is allocated and never filled, whatever
 the backend can tell about the kernel by itself. -/
+@[jit_unfold]
 def Kernel.runNewCovered [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (m : Nat) (h : k.Independent params (Ins.views k.sig.bufs ins) gdims m)
     (hc : ∀ d : Fin m, ∃ x : R, ((d.val : Int), x) ∈ k.outStores params (Ins.views k.sig.bufs ins) gdims 0) :
@@ -352,6 +510,7 @@ def Kernel.runNewCovered [KernelOps R] (k : Kernel) (params : Env R k.sig.params
 /-- The work-group program on tensors, every output, into fresh outputs: one launch stores into outputs of
 `ms[j]` scalars that the launch makes, and returns them all. Logically they start as tensors of zeros: this is
 `Kernel.runAll` from `Outs.zeros ms` (`Kernel.Lemmas.runAllNew_eq_runAll`). -/
+@[jit_unfold]
 def Kernel.runAllNew [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (ms : List Nat) (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) :
     Outs R ms :=
@@ -363,6 +522,7 @@ before the launch (`Kernel.run` with the tensor as an input and as the initial c
 is one launch that reads and stores into the one buffer, without a copy. It takes the proof of independence and
 the proof that the launch may store into the buffer it reads (`Kernel.InPlace`). Nothing is checked when it
 runs. -/
+@[jit_unfold]
 def Kernel.runInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (j : Var k.sig.bufs .real)
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims (ins.get j).size)
@@ -377,6 +537,7 @@ the buffer before the launch: the result is `Kernel.run` from its flat storage, 
 (`Kernel.Lemmas.runInPlaceArr_eq`). On device tensors this is one launch that reads and stores into the one
 buffer, without a copy. It takes the proof of independence and the proof that the launch may store into the
 buffer it reads (`Kernel.InPlaceW` with `w = s.numel`). Nothing is checked when it runs. -/
+@[jit_unfold]
 def Kernel.runInPlaceArr [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {r : Rank} {s : Shape r} (j : Var k.sig.bufs (.arr s))
     (h : k.Independent params (Ins.views k.sig.bufs ins) gdims ((ins.get j).size * s.numel))
@@ -389,6 +550,7 @@ def Kernel.runInPlaceArr [KernelOps R] (k : Kernel) (params : Env R k.sig.params
 its tensor of `inits` (the outputs may have different sizes), and returns them all. It takes the proof that the
 launch is independent for every output; nothing is checked when it runs. On device tensors this is one launch
 that stores into the buffers of `inits`. -/
+@[jit_unfold]
 def Kernel.runAll [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) {ms : List Nat} (inits : Outs R ms)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims ms) : Outs R ms :=
@@ -403,6 +565,7 @@ launch (`Kernel.runAll` with the tensors of these buffers as initial contents); 
 launch that reads and stores into the buffers, without a copy. It takes the proof of independence for every
 output and the proof that the launch may store as declared (`Kernel.InPlaceAll`). Nothing is checked when it
 runs. -/
+@[jit_unfold]
 def Kernel.runAllInPlace [KernelOps R] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
     (gdims : List Nat) (ds : List (OutDecl k.sig.bufs)) (inits : OutDecl.Inits R ds)
     (h : k.IndependentAll params (Ins.views k.sig.bufs ins) gdims (OutDecl.sizes ins ds))

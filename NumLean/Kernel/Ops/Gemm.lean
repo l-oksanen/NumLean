@@ -27,9 +27,6 @@ equal to `gemmNew` and `gemm` in every model (`Ops.Lemmas.gemmNewByBlocks_eq_gem
 The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: every entry in every model
 (`Lemmas.getElem_gemmNew`), and over `ℝ` the equalities with `tensorGemmNew` and `tensorGemm`. There are no
 theorems here.
-
-Compiled counterpart: `Host.gemmNewByTiles`, `Host.gemmByTiles` (`Host/Ops/Gemm.lean`: a tile of the product per
-work item), joined by `Host.Lemmas.gemmNewByTiles_eq`, `gemmByTiles_eq`.
 -/
 
 @[expose] public section
@@ -45,6 +42,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **The batched product through layouts of any rank**, into a fresh row-major tensor, by the gathered operands
 and one launch of `gemmBatch` (an entry of the product per work item): what NumLean's `tensorGemmNew` takes. -/
+@[jit_unfold]
 def gemmNew {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) : R^[(bs.prod (is.prod js)).numel] :=
   gemmBatch.run (K := gemmBatch.built) ((is.numel : Int), ((js.numel : Int), ((ks.numel : Int), (alpha, ()))))
@@ -53,6 +51,7 @@ def gemmNew {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.pr
 
 /-- **The batched product into a destination layout**: the fresh product `gemmNew`, then one launch that puts it
 into `C` through `cmap` (`scatterOpt`): what NumLean's `tensorGemm` takes. -/
+@[jit_unfold]
 def gemm {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : R^[cn])
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) : R^[cn] :=

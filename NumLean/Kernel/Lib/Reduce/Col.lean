@@ -92,4 +92,8 @@ def Gemv.colStores {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [S
     else []
 
 
+/-- The rows of a matrix stored by columns, `32` per group: what `Ops.gemvNewByChunks` launches. (`64` rows per group would be
+somewhat faster for a large matrix, `docs/performance/host.md`.) -/
+def gemvCol32 : Kernel := gemvCol 32
+
 end NumLean.KernelLang

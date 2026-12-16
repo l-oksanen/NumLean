@@ -9,8 +9,8 @@ public import Lean
 /-!
 # Numeric literals in elaborated terms
 
-The syntactic tests for a numeric literal of a scalar type that the two front ends of the kernels share
-(`compile_map`, `Interface/MapExpr/Compile.lean`, and `compile_ofFn`, `Kernel/OfFn/Compile.lean`):
+The syntactic tests for a numeric literal of a scalar type, for the translation of a Lean function to a kernel
+(`Kernel/OfFn/Internal/Meta.lean`):
 
 * `NumLit.natLit? e`: the value of a raw natural literal or of `OfNat.ofNat _ n _`;
 * `NumLit.sciLit? e`: the mantissa, the sign and the exponent of `OfScientific.ofScientific _ _ m s x` with raw

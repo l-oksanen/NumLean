@@ -19,7 +19,7 @@ The theorems about `gemmPackB` and `gemmTileCP` (`Lib/Gemm/TileCP.lean`), in the
 * `tileCP_store_mem`: every entry of the product is stored, its terms read from the panel of its tile column;
   `packB_store_mem`: the panels hold `B[k, j]` where `gemmTileCP` reads it;
 * `tileCP_covers`, `packB_covers`: every position of the product and of the panels is stored (the hypothesis of a
-  fresh output that is not filled, `Host.Code.runNew`).
+  fresh output that is not filled, `Kernel.runNewCovered`).
 
 The entries of the launch `Gemm.tiledCP` are `Gemm.Lemmas.getElem_tiledCP` (`Lib/Gemm/PackedLemmas.lean`).
 -/
@@ -69,7 +69,7 @@ theorem Lemmas.packB_store_mem (tn J K NB : Nat) (htn : 0 < tn) (hJ : tn ≤ J) 
   Internal.packB_store_mem tn J K NB htn hJ bo bb br bc B b j k hb hj hk
 
 /-- **The launch of `gemmTileCP` stores to every position of the product** over a grid `[YB, ⌈J / tn⌉, MB]` whose
-blocks cover the rows of tiles: the hypothesis of `Host.Code.runNew`. -/
+blocks cover the rows of tiles: the hypothesis of `Kernel.runNewCovered`. -/
 theorem Lemmas.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I)
     (hJ : tn ≤ J) (hMB : 0 < MB) (hcov : (I + tm - 1) / tm ≤ YB * MB) (alpha : R) (A Bp : BufView R .real)
     (d : Fin (I * J)) :
@@ -78,7 +78,7 @@ theorem Lemmas.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 <
   Internal.tileCP_covers tm tn I J K YB MB htm htn hI hJ hMB hcov alpha A Bp d
 
 /-- **The launch of `gemmPackB` stores to every position of the panels** (`NB ⌈J / tn⌉ K tn` scalars, the grid
-`[NB, K, ⌈J / tn⌉]`, for every `J`): the hypothesis of `Host.Code.runNew`. -/
+`[NB, K, ⌈J / tn⌉]`, for every `J`): the hypothesis of `Kernel.runNewCovered`. -/
 theorem Lemmas.packB_covers (tn J K NB : Nat) (htn : 0 < tn) (bo bb br bc : Int) (B : BufView R .real)
     (d : Fin (NB * ((J + tn - 1) / tn * K * tn))) :
     ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ())

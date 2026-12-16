@@ -12,16 +12,16 @@ and `docs/performance/device.md` (the generated kernels on a GPU against hand-wr
 ## Principles
 
 * **A launch is logically the reference semantics.** Every launch of compiled code is equal, as a function, to
-  `Kernel.evalTensor`; the one trusted statement of the host is `Host.Compiled.trustedCall` (`NumLean/TRUSTED.md`).
+  `Kernel.evalTensor`; the one trusted statement of the host is `Host.Jit.launchWith` (`docs/TRUSTED.md`).
   A backend implements `KernelOps R`, whose laws say the same, so a backend is lawful by construction.
 * **`LawfulTensorRingOps` is not wanted on the real floats.** A kernel-backed instance promises
   `LawfulRoundingTensorRingOps` only, so kernels may fuse (`fma`) and choose the order of additions. The complex
   dispatches of the host compute the specification exactly and are swapped in by `@[csimp]`.
 * **Performance first, correctness by proof.** Where a fact is needed for fast code (a range, an in-bounds load),
   the caller proves it rather than the kernel checking it at run time (see "Primitives with preconditions").
-* **No `-march=native`** in the lakefile: `-mfma -ffp-contract=off`. The wide tiles of the matrix product are
-  chosen at run time (`@[kernel_extern (wide := …)]`).
-* **One integer analysis** (`Machine/`). A kernel that it cannot bound is an error of `@[kernel_extern]` on the host;
+* **No `-march=native`** in the lakefile: `-mfma -ffp-contract=off`. A kernel is compiled per
+  target (`avx512f`, `avx2,fma`, the default), and the program takes the build for its CPU; the bits are the same.
+* **One integer analysis** (`Machine/`). A kernel that it cannot bound is an error of `kernel_precompile`, and its launch runs the semantics;
   the interval analysis of NumLeanKernel was dropped.
 
 ## Tuning tables
@@ -41,34 +41,32 @@ and `docs/performance/device.md` (the generated kernels on a GPU against hand-wr
 * `TensorRingOps` stays a fixed class (a user may give a higher-priority hand-tuned instance); it is not derived
   from the generic launch.
 
-## Finding compiled code: the registry `HasCode`
+## Finding compiled code: by the text of the kernel
 
 The obstacle is the identity of a kernel at run time: `Kernel` has no decidable equality (a primitive holds its
 meaning as a function). Three ways were considered:
 
-1. **A static registry, by instance search** (chosen). `@[kernel_extern]` on `X` declares
-   `HasCode X Float64 := ⟨some X.host64⟩` (and `HasFamilyCode` for a family); a launch takes `[HasCode k R]`, whose
-   default instance has no code (`Kernel/Host/Compiled/Registry.lean`). No new trust, no cost at run time.
-2. A table keyed by the C text, filled by `@[kernel_extern]` and by a JIT on a miss: the same trust read differently,
-   but the text of every kernel must be computed once per kernel. Not done instead of 1; **built later on top of
-   it** (branch `lane/host-jit`, 2026-12): the table by the C text, the JIT on a miss, a disk cache, and generic code
-   at `Float32`/`Float64` reaching compiled code (`Kernel/Host/Jit/`, `docs/design/host-jit.md`).
+1. A static registry by instance search, filled by an attribute that compiled a kernel into its module and gave it a certificate.
+   Removed (December 2026, `docs/migrations/2026-12-kernel-launch.md`): code generic in the scalar found nothing in it, since
+   Lean's specialiser does not search instances again; every operation of the library had to be written a second time for it; and it was
+   a second trusted statement next to that of the JIT.
+2. **A table keyed by the C text** (chosen): the code compiled from a text serves every kernel with that text. It is filled by the
+   modules that register a kernel (`@[jit_precompile]`, `kernel_precompile`) and by the JIT on a miss (`Kernel/Host/Jit/`,
+   `docs/design/host-jit.md`). The text is computed once per kernel object, so a kernel of a library is a constant or comes from
+   `Kernel.memo`.
 3. Pointer equality on kernels: rejected, not a function of the logical value.
 
 Consequences, accepted:
 
-* **No sharing between call sites.** Two call sites that make equal kernels (`compile_map`, `compile_ofFn`) declare
-  two constants and compile twice.
-* **Code generic in the scalar gets no compiled code from the registry.** At a generic `R` instance search finds no
-  `HasCode k R`, and Lean's specialiser does not search instances again at `Float32`/`Float64`. Compiled code is
-  found where the scalar is concrete at the call site; for `Tensor.ofFnK`, `ElemKernel.run` and the maps above
-  their floor, the JIT of way 2 closes the gap (or `@[jit_precompile]` compiles them with the module).
-* A kernel compiled at a call site exists only in the C of that module: `#eval` of it in the same module fails with
-  "could not find native implementation".
-* **`TensorKernelOps` stays** as the backend's dispatch: on the host the generic loops at a generic scalar (the
-  host's `KernelOps` is the interpreter, at `Float32`/`Float64` the JIT, whose first launch compiles: removing the
-  class would slow every generic caller), on a device the
-  kernels of the language. The code of a tree is an argument of `Tensor.map` (`map_code`), not of the class.
+* **The operations exist once**, in `Kernel/Ops/`, for every backend. What the host needs beyond the plain launch (the launch on operands
+  for short vectors, the regimes of the matrix product, the gathers of strided vectors) is in them, with the theorem that the tensor is
+  the same; `Kernel/Host/Precompiled/` registers their kernels at both floats, so that no program compiles them.
+* **A kernel that no module registers costs a compilation** at its first launch, some 0.1 to 0.6 s, kept on disk; without a compiler
+  it runs the semantics. Nothing is compiled silently with a module: the linter `linter.numlean.jitSites` names the launches that nobody
+  registers.
+* **No class for the maps.** `Tensor.map`, `zipWith`, `mapSum`, `mapMax` are launches of a kernel that `compile_map` translates
+  from the function, by the translation of `compile_ofFn` (`Kernel/Map.lean`, `docs/design/kernel-launch.md`, "The maps"); a
+  backend gives `KernelOps` and nothing else.
 
 ## `Tensor.ofFnK` and `compile_ofFn`
 
@@ -77,6 +75,8 @@ Consequences, accepted:
   hands its own loops to the translator.
 * `Tensor.ofFn` is unchanged; **`Tensor.ofFnK`** is the kernel version (`ofFnK f = ofFn f`), chosen explicitly by the
   caller. A launch has a fixed cost (break-even around 10–15 elements), so small `ofFn`s keep the plain loop.
+* `compile_ofFn` makes the kernel, its operands and the proof, and no code: the launch is that of every kernel (`ElemKernel.run`
+  through `KernelOps R`), so its code comes from `@[jit_precompile]` on the declaration or from the JIT.
 * Encodings: a scalar is itself; a natural `n` is `(n : Int)`; an index `t` is `((toFin t).val : Int)`; a decidable
   `p` is `decide p`. A pair index is kept as its components until a load needs its position. Small tensors of a
   literal shape are scalarized (one node per component), `let`s of them are one local `real[s]`, and sums keep
@@ -88,10 +88,8 @@ Consequences, accepted:
   assumes only the operations, does not have, so the node keeps the meaning `x ^ n`. The emitters
   print it as the float scalars compute it (`Lower.npowC`, the same cases as `Float64.powNat` and `Float32.powNat`):
   `1`, `x`, `x * x`, `x * x * x` for `n ≤ 3`, `pow(x, n)` above (`pow` is a built-in of the host dialect, so the
-  host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. The trees
-  of `compile_map` have the node too (`MapExpr.npow n`, and `RealMapExpr.npow n` for the real parts of a complex
-  map), lowered to `RUn.npow`. Write `x ^ 2` in the body of `Tensor.ofFnK`, `map`, `zipWith` or a real part of
-  `cmap`, not `x * x`: it is one use of `x` for automatic differentiation. Not yet a power of a complex value
+  host prints `powf` at `Float32`), so a kernel at `Float64` or `Float32` agrees with `ofFn` bit for bit. Write `x ^ 2` in the body of `Tensor.ofFnK`, `map`, `zipWith` or a real part of
+  a complex map, not `x * x`: it is one use of `x` for automatic differentiation. Not yet a power of a complex value
   (see "Open").
 
 ## Primitives with preconditions
@@ -110,18 +108,16 @@ loads) comes from a proof the caller gives at the launch.
 * **The launch obligation `Kernel.CallsPre` is eager**: every call of an evaluated expression counts, both sides of
   a `select`, because the bound analysis and the machine semantics evaluate both. A call that holds only on some
   inputs goes under a statement `if`.
-* **Separate launches with a proof** (`runAtPre`, `runPre`, `runInPlacePre`, `runAtIn`, `KernelOps.launchPre`); the
+* **Separate launches with a proof** (`KernelOps.launchPre`, `launchNewPre`); the
   launches without a proof run the semantics, with the reason, for a kernel with preconditions. An auto-param on the
   existing launches was rejected: every launch would reduce `hasPre` of its kernel during elaboration, and it fails
   for a family with a variable member.
-* **`trustedCall` takes `CallsPre` in its type** (an erased argument), so that a future launch that forgets the check
-  does not compile, instead of being undefined behaviour in C.
+* **The trusted launch `Host.Jit.launchWith` takes `CallsPre` in its type** (an erased argument), so that a future launch that
+  forgets the check does not compile, instead of being undefined behaviour in C.
 * `CallsPre` is its own definition, parallel to `Prog.GuardedLoadsInBounds`, not a generalisation of `Expr.GLoads`.
-* `runAtIn` also takes the caller's in-bounds proofs in place of the bounds tests, for launches whose bounds the
-  analysis cannot find.
-* **From a proof about points to the obligation**, two routes: when every preconditioned call is on a load of an
-  input buffer, `@[kernel_extern]` emits `X.callsPre_of_loads` (one hypothesis per buffer); for an argument computed
-  in the kernel, the author proves a short lemma from `ElemKernel.Lemmas.callsPre_toKernel` (the worked example is
+* A launch whose bounds the analysis cannot find runs with bounds tests; there is no launch that takes the caller's in-bounds
+  proofs in their place ("Open").
+* **From a proof about points to the obligation**, the author proves a short lemma from `ElemKernel.Lemmas.callsPre_toKernel` (the worked example is
   `g2pA_callsPre`, `Benchmarks/Kernel/Host/CellIndexBenchmark.lean`).
 * Rejected: a clamped `floorIntClamp lo hi` (a `min`/`max` per axis for a proved fact, and it hides bugs: a point
   outside its block snaps to the boundary cell); a floor by bisection (`log2 B` selects per axis); a host pass that
@@ -135,9 +131,12 @@ loads) comes from a proof the caller gives at the launch.
 * NumLean's own pool (`c/numlean_par.c`): fork-join, launch slots with generations, a budget of threads, futex
   parking, `pthread_atfork`, topology from sysfs. Cache affinity: a fixed range per participant and the same worker
   per index (an update of 17–67 MB on 16 threads ran 3 times faster than with one shared counter).
-* The team of a memory-bound launch grows with its work (`Host.teamPer`); compute-bound kernels use the end point of
-  `gemm`. The dispatch takes the compiled kernel when several threads run a call (`Host.parWorth`).
-* The matrix product chooses by regime: packed panels of `B` while `B` fits in a share of the L3 cache of a domain,
+* The team of a launch is chosen by its number of operations, which the entry computes from the extents and the parameters
+  (`Kernel.work`): a loop whose length is a parameter counts with its length, and an entry
+  counts at least as much as one of `y := a x + y` (a copy is bound by its memory as an update is). Every launch, the tiles of `gemm` too, gets a team that grows with its
+  work, by the schedule `axpy fast` of the tuning table; of `gemm fast` the floor alone is read, for the regime below. The dispatch takes the compiled kernel when a call is large enough for several threads (`Host.parWorth`), whatever the
+  threads of the process: loop and kernel round differently, and the bits must not depend on the process.
+* The matrix product chooses by regime, from the floor of `gemm fast` on: packed panels of `B` while `B` fits in a share of the L3 cache of a domain,
   row blocks beyond.
 * A worker spins about twice the average of its own idle times below 200 µs, else 2 µs: a fixed 50 µs had the same
   speed and burnt a seventh of the CPU after long gaps.
@@ -158,7 +157,9 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
 
 * **NumLeanOpenCL and preconditions**: its `launch`/`launchNew` must refuse a kernel with `hasPre` (semantics with a
   message) and override `launchPre`/`launchNewPre` with its compiled text, before SciLeanAMR runs a `floorIn` kernel
-  on a device. Also open: `Family.runAtPre`/`runAtIn` (add with a caller); `sub_floorIn_exact` needs a law that small
+  on a device. Also open: a launch that takes the caller's
+  proofs of the bounds (`Prog.GuardedLoadsInBounds`, `Prog.StoresInBounds`) in the place of the tests, for a CSR row loop (add with
+  a caller); `sub_floorIn_exact` needs a law that small
   integers cast exactly.
 * **Threads**: the cost per entry of a launch (a column-major update through two axes is bound by its walk, not by
   memory); a tuner for the schedules other than the matrix product's; the fork-join cost of the pool at 16 threads
@@ -166,15 +167,13 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
   complex products below a strip, `gemmBatch`, the reductions). Sums and dot products by a fixed number of groups,
   so that their bits change once and then not with the threads. Recruiting by domain for launches that do not get
   the full team.
-* **The host's complex map-reductions** (`cmapMax`, `cmapSum`) run NumLean's loops; only `maxEntry`, `minEntry` have
-  compiled folds on the host.
-* **The device's complex `cmapSum`** (its tree is a body of statements, so the lanes need an update by a statement),
-  the fold of the maximum by segments (2.7–3.2 times the hand-written tree), the fused complex matrix-vector product
-  (`docs/performance/device.md`, "Open").
+* **Parallel reductions of a map**: `mapSum` and `mapMax` are one work item, in the order of their law, on every backend. On a device
+  that is slow for long inputs; a reduction by lanes of a user's function has no operation (`(x.map f).sum` is one, with a
+  tensor between the two launches).
+* **The device**: the fused complex matrix-vector product (`docs/performance/device.md`, "Open").
 * **`compile_ofFn`**: the rest of the fixed cost (the run-time test whose bounds are known by typing, the zero fill);
   the direct launch for kernels with buffers of integers; small tensors at non-literal indices, ranks above 2,
-  small-tensor `let`s inside loop bodies, vector loads; other leaf index types (`Idx`, `FinHTuple`); the compile time
-  of `@[kernel_extern]` (~650 ms per kernel, mostly generated Lean text and `rfl` checks); reverse mode.
+  small-tensor `let`s inside loop bodies, vector loads; other leaf index types (`Idx`, `FinHTuple`); reverse mode.
 * **More variants per tuning key** (tile sizes of `gemm`, lanes of the reductions), and the host tuner inside the
   library (it uses the layouts of `Benchmarks/Kernel/Host/TableLayouts.lean`).
 * **NumLeanAD on a device**: its device test imports the former `NumLeanKernelOpenCL` and is not ported.
@@ -184,10 +183,9 @@ that a launch provably covers (`Kernel.Covers`) are not filled. Details and numb
 * **`AddZeroExact`** is a hypothesis of the rounding theorems of `Ring/`; it could be a field of
   `LawfulRoundingROps`, which every instance can prove.
 * `copyGather`, `copySliceSelf`, `swapSliceSelf` and the complex `TensorType` run NumLean's loops.
-* **Powers** (`RUn.npow`, `MapExpr.npow`): a power of a complex value `z ^ n` has no node (`ComplexMapExpr`, and
-  `compile_ofFn` at a complex scalar): the IR has no complex power, and the translation has no law
+* **Powers** (`RUn.npow`): a power of a complex value `z ^ n` is not translated: the IR has no complex power, and the translation has no law
   `z ^ 2 = z * z` (`LawfulRoundingRCOps.npow_two`), so it needs a complex node (`Cx` lanes) printed as
   `Complex64.powNat` computes it. An integer
-  exponent `x ^ (k : Int)` is not translated by `compile_ofFn` or `compile_map`. On the host, `x ^ (k : Int)` with a
+  exponent `x ^ (k : Int)` is not translated by `compile_ofFn`. On the host, `x ^ (k : Int)` with a
   negative literal `k` does not fold when Lean compiles it (`Int.neg` of a literal stays a closed constant): a
   branch at run time before `pow`, where `x ^ (-1)` could be `1 / x`.

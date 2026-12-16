@@ -27,8 +27,7 @@ variants of the product and how they are related are in `Lib/Gemm.lean`.
 * `gemmEntryA`: one matrix, `alpha` times the entry `(i, j)`, the indices read from the launch. The host runs it
   for the matrices smaller than a tile of `gemmTileC`.
 
-**The launches on flat matrices** (the reference that the compiled launches of `Kernel/Host/Ops/Gemm.lean` are
-proved equal to):
+**The launches on flat matrices** (the operations of `Kernel/Ops/GemmTiles.lean` are made of them):
 
 * `Gemm.entries I J K alpha A B`: one launch of `gemmEntryA`;
 * `Gemm.tiledC tm tn NB I J K alpha ao ab ar ac bo bb bg br bq A B`: one launch of `gemmTileC tm tn`
@@ -71,6 +70,9 @@ def gemmEntryA : ElemKernel .real :=
       acc := fma(A[i * K + k], B[k * J + j], acc)
     return alpha * acc
 
+/-- **The kernel of `gemmEntryA`** (`ElemKernel.toKernel`), built once: the same object at every launch. -/
+def gemmEntryA.built : Kernel := gemmEntryA.toKernel
+
 section
 
 variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -78,8 +80,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- **`alpha` times the product of two row-major matrices given flat, one entry per work item**: for the matrices
 smaller than a tile. Its entries are `Gemm.Lemmas.getElem_entries`. -/
+@[jit_unfold]
 def Gemm.entries (I J K : Nat) (alpha : R) (A B : AnyBuf R .real) : Tensor R (Fin I × Fin J) :=
-  gemmEntryA.run ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
+  gemmEntryA.run (K := gemmEntryA.built) ((K : Int), (alpha, ())) (A, (B, ())) (Fin I × Fin J)
 
 /-- **`alpha` times a batch of `NB` matrix products, by tiles of `tm x tn` stored into the row-major batch of
 products**: the product `b` is `A_b B_b` with `A_b[i, k]` at `ao + b ab + i ar + k ac` of `A` and `B_b[k, j]` at
@@ -87,6 +90,7 @@ products**: the product `b` is `A_b B_b` with `A_b[i, k]` at `ao + b ab + i ar +
 in place, `Gemm.Lemmas.readB_inPlace`; the panels of `gemmPackB`, `Gemm.Lemmas.readB_panels`); the entry `(i, j)` of
 the product `b` is at `b (I J) + i J + j`. One launch of `gemmTileC`. For `0 < tm ≤ I` and `0 < tn ≤ J`; its entries
 are `Gemm.Lemmas.getElem_tiledC`. -/
+@[jit_unfold]
 def Gemm.tiledC (tm tn NB I J K : Nat) (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : AnyBuf R .real) :
     Tensor R (Fin (NB * (I * J))) :=
   (gemmTileC tm tn).run

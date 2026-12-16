@@ -7,6 +7,7 @@ module
 public import NumLean.Rounding.Tensor
 public import NumLean.Rounding.Internal.Products
 public import NumLean.Tensor.OperationsLemmas
+public import NumLean.Kernel.SoftmaxLemmas
 public import NumLean.Mathlib.Analysis.Backward
 public import NumLean.Mathlib.Rounding.Loop
 
@@ -243,7 +244,7 @@ end MatMul
 section MaxEntry
 
 variable {K Ks : Type} [ROps K] [ArrayType Ks K] [HasDefaultFlatRepr K Ks]
-  [TensorKernelOps Ks K] [LawfulTensorKernelOps Ks K] {n : ℕ} (x : Tensor K (Fin (n + 1)))
+  {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps K Rt] [KernelLang.KernelOps K] {n : ℕ} (x : Tensor K (Fin (n + 1)))
 
 variable [ToReal K] [LawfulRoundingROps K]
 

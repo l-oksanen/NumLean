@@ -38,8 +38,7 @@ one to measure.
 **One thread and several.** The tables of the generic loops against the compiled kernels are single-thread tables:
 the tuner measures them in a child process that it pins to one core itself (`CORE`, passed as `NUMLEAN_TUNE_CORE`)
 with `NUMLEAN_THREADS=1`, and `table-*.txt` are pinned the same way. **The schedules of the matrix product** (the
-`par` lines of `gemm fast` and `gemmPack fast`: from which work its tiles and panels run on several threads, and on
-how many) and its **parallel regime** (`gemmPackPar`: from which footprint of `B`, in percent of the L3 cache of a
+`par` lines of `gemm fast`: from which work it runs on several threads, and on how many) and its **parallel regime** (`gemmPackPar`: from which footprint of `B`, in percent of the L3 cache of a
 domain, a product on several threads packs `B`; `gemmRowBlockPar`: its blocks of rows of tiles) are measured by the
 tuner itself, unpinned, on the teams 1, 2, 4, half and all of the performance cores (`Tools/Tune/Host.lean`, the
 parallel phase); `par-default.txt` and `par-tuned.txt` are the product on several threads with the default and the
@@ -151,7 +150,7 @@ What the data of the machines says about the kernels, and what a kernel would ne
 tuner can fit it to a machine. Add to it when a machine shows something new.
 
 1. **GEMM has no blocking for the caches.** The compiled matrix product is register tiles only (`8 x 48`/`8 x 24`
-   with AVX-512, `6 x 16`/`6 x 8` without; `Host/Ops/Gemm.lean`, `Host/Lib.lean`), no packing and no `KC`/`MC`/`NC`
+   with AVX-512, `6 x 16`/`6 x 8` without; `Ops/GemmTiles.lean`, `Lib/Gemm/TileSizes.lean`), no packing and no `KC`/`MC`/`NC`
    blocks. On the i7-9750H (L2 256 KiB per core, L3 12 MiB) it peaks at 73-76 GFLOP/s (`Float32`) at `n = 288` and
    falls to 35 at `n = 2000`, where OpenBLAS keeps 102: 2.9 times slower (`Float64`: 27 falling to 13, against
    50; 3.7 times). The i7-1280P shows the same (63 GFLOP/s at `2000` against 96).
@@ -176,7 +175,7 @@ tuner can fit it to a machine. Add to it when a machine shows something new.
    `64` for both precisions, 10% (`f32`) and 15% (`f64`) faster than one block). Still open: `f64` 33 GFLOP/s
    against 50 for OpenBLAS; what is left needs `A` packed into blocks that stay in L2.
 2. **Strided and column-major matrices are gathered.** A matrix operand that is not row-major from position 0 is
-   gathered into a fresh buffer first (`Host.Ops.rowMajorBuf`, one launch of `gatherK`). `gemm` on such operands:
+   gathered into a fresh buffer first (one launch of a gather). `gemm` on such operands:
    9 GFLOP/s at `n = 64` against 49 contiguous (OpenBLAS 52 on both); `gemv` from `n = 288` on: strided 3.7-6.3
    times slower than OpenBLAS (`Float32`; `Float64` 2.2-3.8), column-major 12-25 times (`Float64` 4-9). *Tunable form:* a kernel that reads the strides directly, with the gather as
    the other variant of a table entry (as for the generic/compiled choice).

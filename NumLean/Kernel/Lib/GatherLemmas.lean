@@ -52,6 +52,12 @@ theorem Layout.Lemmas.read_gather {q : Rank} {shape : Shape q} {n : Nat} (A : R^
       = A[amap t.val]'(FinHTupleMap.Lemmas.eval_toScalar_lt amap _ t.isLt) :=
   Layout.Internal.read_gather A amap t
 
+/-- **A vector of one axis and its entries gathered** (read row-major, `Layout.rowMajor`) have the same gathered
+entries. -/
+theorem Layout.Lemmas.gather_gather_leaf {K xn : Nat} (x : R^[xn]) (xmap : Layout (.leaf K) h(xn)) :
+    Layout.gather (Layout.gather x xmap) (Layout.rowMajor (.leaf K)) = Layout.gather x xmap :=
+  Layout.Internal.gather_gather_leaf x xmap
+
 end
 
 end NumLean.KernelLang

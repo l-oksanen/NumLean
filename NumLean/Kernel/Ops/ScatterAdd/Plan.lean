@@ -42,9 +42,6 @@ order**, with no sort and no colouring, and the result is the reference bit for 
 
 The theorems are in `Ops/ScatterAdd/PlanLemmas.lean`, proved in `Ops/Internal/ScatterAdd/Plan.lean`. There are no
 theorems here.
-
-Compiled counterpart: none of its own. The compiled launch `Host.Ops.scatterRedWith` and the dispatch
-`Host.scatterAddAuto` (`Host/ScatterAdd.lean`) decide with the same `ScatterAdd.ok`.
 -/
 
 @[expose] public section

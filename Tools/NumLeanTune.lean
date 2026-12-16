@@ -17,7 +17,7 @@ process sees (its affinity, its quota).
 named) and writes their tuning files into the cache of this user (`Tuning.main`, `Kernel/TuningFiles.lean`). After it,
 a build with `NUMLEAN_TUNING=native` (or `NUMLEAN_TUNING_<BACKEND>=native`) bakes them in. Run it on an idle
 machine, **not pinned**: the host tuner measures the tables of one thread in a child process that it pins to one
-core itself (`NUMLEAN_TUNE_CORE`, default `3`) and the schedules of several threads in the process itself.
+core itself (`NUMLEAN_TUNE_CORE`, default `3`) and the schedules of several threads in the process itself and in a child per team.
 
 The tuners: `host` (`Tools/Tune/Host.lean`). A package with a backend of its own (a device) makes a program like
 this one with its tuner added to the list.
@@ -30,7 +30,11 @@ public def main (args : List String) : IO UInt32 := do
     IO.println (← NumLean.Tools.Tune.Host.machineDescriptor)
     IO.println s!"# this process: {← (NumLean.KernelLang.Host.Par.describe : BaseIO String)}"
     return 0
-  -- the child process of the serial phase of the host tuner (`Tools/Tune/Host.lean`, `tune`)
+  -- the child processes of the host tuner (`Tools/Tune/Host.lean`, `tune`, `measureTeam`)
+  if let some spec ← IO.getEnv NumLean.Tools.Tune.Host.teamPhaseVar then
+    if spec ≠ "" then
+      NumLean.Tools.Tune.Host.teamChild spec
+      return 0
   if let some f ← IO.getEnv NumLean.Tools.Tune.Host.serialPhaseVar then
     if f ≠ "" then
       NumLean.Tools.Tune.Host.serialChild f

@@ -103,8 +103,8 @@ theorem Kernel.Lemmas.progStoresInBounds_of_boundsWhen (k : Kernel) (lz : Bool) 
 
 /-- **The stores of a group to the outputs are inside them when the stores of its steps are**
 (`Prog.StoresInBounds`): every store that the group issues to an output (`Kernel.evalGroup`) has its index inside
-the output of the size in `osizes`. Item (3) of the assumption of `Host.Compiled.trustedCall` (a launch without bounds
-tests, `runAtIn`) rests on it. -/
+the output of the size in `osizes`. The assumption of `Host.Jit.launchWith` about a launch without bounds tests
+rests on it. -/
 theorem Kernel.Lemmas.outStores_of_storesInBounds (k : Kernel) (params : Env R k.sig.params)
     (bufs : Bufs R k.sig.bufs) (gdims osizes : List Nat) (g : Nat)
     (hs : k.body.StoresInBounds k.sharedSizes osizes k.groupSize gdims params bufs g () k.initState) :

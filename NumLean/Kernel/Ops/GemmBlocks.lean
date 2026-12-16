@@ -55,8 +55,7 @@ The theorems are in `Ops/GemmLemmas.lean`, proved in `Ops/Internal/Gemm.lean`: e
 (`Ops.Lemmas.getElem_gemmNewByBlocks`); over `ℝ` the two are NumLean's `tensorGemmNew` and `tensorGemm`. No proof
 obligation is kept here.
 
-No compiled counterpart on the host: a device backend runs it. The host compiles tiles of its own
-(`Host.gemmNewByTiles`, `Host/Ops/Gemm.lean`).
+A device backend runs it. The host runs tiles of its own (`Ops.gemmNewByTiles`, `Ops/GemmTiles.lean`).
 -/
 
 @[expose] public section
@@ -148,6 +147,7 @@ instance instDecidableGemmCoversD (wy wx gm gn v I J GY gyn gxn m : Nat) : Decid
 launch is of `k` itself (the object the driver keeps the code of). When the grid covers the output
 (`gemmCoversD`, which `gemmRunD` always satisfies) the launch carries the proof that it stores every entry
 (`Kernel.runNewCovered`: a device never fills the output). -/
+@[jit_unfold]
 def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al ex : Bool) (hk : k = gemmRegB wy wx gm gn kv v al ex)
     (hv : 0 < v) (hkv : 0 < kv) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0)
     (hex : ex = true → Gemm.ExactOK wy wx gm gn kv v I J K GY gxn) (alpha : R)
@@ -177,6 +177,7 @@ def gemmLaunchD (k : Kernel) (wy wx gm gn kv v : Nat) (al ex : Bool) (hk : k = g
 /-- **The launch of a tile in one of its two forms**: the kernel `kx` with the exact loads when `exact` and the
 numbers of the launch allow it (`Gemm.ExactOK`: every tile inside its matrices), else the kernel `k` (aligned
 loads when `al`). -/
+@[jit_unfold]
 def gemmPickD (kx k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
     (hkx : kx = gemmRegB wy wx gm gn kv v false true) (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v)
     (hkv : 0 < kv) (exact : Bool) (I J K GY gyn gxn : Nat) (hal : al = true → K % v = 0 ∧ J % v = 0) (alpha : R)
@@ -190,6 +191,7 @@ def gemmPickD (kx k : Kernel) (wy wx gm gn kv v : Nat) (al : Bool)
 
 /-- **One launch of the constant kernel `k`, which is `gemmPipe wy wx gm gn kv v`**, into a fresh output of `m`
 entries, on the grid `gyn x gxn`, for numbers of `Gemm.ExactOK`: as `gemmLaunchD`. -/
+@[jit_unfold]
 def gemmLaunchPD (k : Kernel) (wy wx gm gn kv v : Nat) (hk : k = gemmPipe wy wx gm gn kv v) (hv : 0 < v)
     (hkv : 0 < kv) (hL : 0 < wy * wx) (I J K GY gyn gxn : Nat) (hex : Gemm.ExactOK wy wx gm gn kv v I J K GY gxn)
     (alpha : R) (bA bB : AnyBuf R .real) (m : Nat) : R^[m] :=
@@ -218,6 +220,7 @@ def gemmLaunchPD (k : Kernel) (wy wx gm gn kv v : Nat) (hk : k = gemmPipe wy wx 
 /-- **The launch of a tile with the pipelined product**: the pipelined kernel `kx` (steps of `kvx` vectors in `k`)
 when `exact` and the numbers of the launch allow its exact loads (`Gemm.ExactOK`), else the register-blocked kernel
 `k` (aligned loads when `al`). -/
+@[jit_unfold]
 def gemmPickPD (kx k : Kernel) (wy wx gm gn kvx kv v : Nat) (al : Bool)
     (hkx : kx = gemmPipe wy wx gm gn kvx v) (hk : k = gemmRegB wy wx gm gn kv v al) (hv : 0 < v)
     (hkvx : 0 < kvx) (hkv : 0 < kv) (hL : 0 < wy * wx) (exact : Bool) (I J K GY gyn gxn : Nat)
@@ -232,6 +235,7 @@ def gemmPickPD (kx k : Kernel) (wy wx gm gn kvx kv v : Nat) (al : Bool)
 the tile with the exact loads when `exact` and every tile of the launch is inside its matrices (`Gemm.ExactOK`),
 else with the aligned loads when `al` (then `K` and `J` are multiples of `4`), on the grid of
 `nb ⌈I / b⌉ x ⌈J / b⌉` groups for blocks of `b x b`. -/
+@[jit_unfold]
 def gemmRunD (t : GemmTileD) (al : Bool) (I J K nb : Nat) (hal : al = true → K % 4 = 0 ∧ J % 4 = 0) (alpha : R)
     (bA bB : AnyBuf R .real) (m : Nat) (exact : Bool := true) : R^[m] :=
   let GY := (I + t.size - 1) / t.size
@@ -264,6 +268,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **An operand of the product as a row-major buffer**: the tensor itself when its layout is plain (`Layout.plain`,
 no launch), else its entries gathered through the layout (one launch). Read inside the shape, both are the
 gathered tensor (`Ops.Lemmas.read_operandD`). -/
+@[jit_unfold]
 def operandD {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : AnyBuf R .real :=
   if Layout.plain xmap then AnyBuf.ofTensor xs else AnyBuf.ofTensor (Layout.gather xs xmap)
 
@@ -273,6 +278,7 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 tensor: the arguments of `Ops.gemmNew` and the device tuning `tune`. One launch for every batch size (the tile:
 `gemmTileD`), `alpha` in the kernel, an operand gathered only when its layout is not plain. The same tensor as
 `Ops.gemmNew` for every tile (`Ops.Lemmas.gemmNewByBlocks_eq_gemmNew`). -/
+@[jit_unfold]
 def gemmNewByBlocks {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
     R^[(bs.prod (is.prod js)).numel] :=
@@ -287,6 +293,7 @@ def gemmNewByBlocks {an bn : Nat} (alpha : R) (A : R^[an]) (amap : Layout (.prod
 and the device tuning. The fresh product by one launch (`gemmNewByBlocks`), then one launch that puts it into `C`
 through `cmap` (`scatterOpt`): overwriting for `beta = none` (`C` is not read), `β * C + product` (fused, in
 place) for `beta = some β`. The same tensor as `Ops.gemm` (`Ops.Lemmas.gemmByBlocks_eq_gemm`). -/
+@[jit_unfold]
 def gemmByBlocks {an bn cn : Nat} (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
     (B : R^[bn]) (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : R^[cn])
     (cmap : Layout (.prod bs (.prod is js)) h(cn)) (hc : cmap.Injective) (tune : DeviceTune := {}) : R^[cn] :=

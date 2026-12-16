@@ -7,6 +7,7 @@ module
 public import Init.Data.Float
 public import Init.Data.Float.Model.Float
 public import NumLean.Scalar.Internal.FastLiterals
+public import NumLean.Scalar.Internal.ElementaryCalls
 public import Init.Data.Float.Float
 public import Init.Data.Float.Model.Unpacked.Round
 public import NumLean.Scalar.Internal.FloatModel
@@ -47,6 +48,10 @@ instance (priority := high) instOfScientificFloatFast : OfScientific Float := �
 
 /-- `Float` `Nat` literals through the C fast path (`FastLiterals.floatOfNatFast`). -/
 instance (priority := high) instOfNatFloatFast (n : Nat) : OfNat Float n := ⟨FastLiterals.floatOfNatFast n⟩
+
+/-- `x ^ y` at `Float` through the call of the C library that the C compiler does not rewrite
+(`ElementaryCalls.pow64`): the instance of core holds the compiled code of core, which `@[csimp]` does not reach. -/
+instance (priority := high) instHomogeneousPowFloatCall : HomogeneousPow Float := ⟨ElementaryCalls.pow64⟩
 
 end NumLean
 

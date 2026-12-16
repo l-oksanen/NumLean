@@ -42,10 +42,13 @@ namespace NumLean
 `TensorScatterAddOps` are the generic `ArrayType` instances, specialised at this storage. -/
 instance : HasDefaultFlatRepr Float64 (Buffer Float64) where
 
+/-- The bits of a `Float64`, as they are. -/
+@[inline] def hostBits64 (x : Float64) : UInt64 := x.toBits
+
 /-- The value of `hostCert64` at run time: the unit, which nothing reads (the certificate is erased in every
 use but its presence). -/
 unsafe def hostCert64Impl :
-    HostScalar.Seal Float64 (Buffer Float64) .f64 inferInstance inferInstance inferInstance :=
+    HostScalar.Seal Float64 (Buffer Float64) .f64 hostBits64 inferInstance inferInstance inferInstance :=
   unsafeCast ()
 
 /-- **The certificate that `Float64` with the storage `Buffer Float64` is a host float of binary64**
@@ -59,9 +62,12 @@ of the entries in order) and `HasDefaultFlatRepr Float64 (Buffer Float64)`, so a
 definitionally these (an `ROps Float64` whose `mul` adds) cannot carry it, and the C, which computes IEEE arithmetic
 on the bytes, computes what the logic computes with these instances. -/
 @[implemented_by hostCert64Impl]
-opaque hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64 inferInstance inferInstance inferInstance
+opaque hostCert64 : HostScalar.Seal Float64 (Buffer Float64) .f64 hostBits64 inferInstance inferInstance inferInstance
 
 /-- The host scalar `Float64` with the storage `Buffer Float64`: binary64, with its certificate `hostCert64`. -/
-def hostScalar64 : HostScalar Float64 (Buffer Float64) := ⟨.f64, hostCert64⟩
+@[inline] def hostScalar64 : HostScalar Float64 (Buffer Float64) := ⟨.f64, hostBits64, hostCert64⟩
+
+/-- `Float64` with the storage `Buffer Float64` is a host scalar. -/
+instance instHasHostScalarFloat64 : HasHostScalar Float64 (Buffer Float64) := ⟨some hostScalar64⟩
 
 end NumLean

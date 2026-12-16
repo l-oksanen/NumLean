@@ -43,11 +43,8 @@ public import Tests.SmallTensor.Set
 public import Tests.SmallTensor.SimpNF
 public import Tests.SmallTensor.Sum
 public import Tests.Scalar.ComplexFunctions
-public import Tests.Interface.ComplexTensorKernelCoherence
-public import Tests.IR.ComplexTensorKernelIR
 public import Tests.Tensor.ComplexTensorMapEval
 public import Tests.Tensor.ComplexTensorMap
-public import Tests.Interface.ComplexTensorKernelLayouts
 public import Tests.Storage.Complex64Buffer
 public import Tests.Tensor.Complex32Tensor
 public import Tests.Scalar.ComplexPow
@@ -73,6 +70,7 @@ public import Tests.Rounding.IEEEExact
 public import Tests.Storage.Float32BufferEval
 public import Tests.Interface.Float64TensorAlgebraEval
 public import Tests.Interface.Float64TensorAlgebraFailures
+public import Tests.Scalar.ElementaryCalls
 public import Tests.Scalar.FastLiterals
 public import Tests.Scalar.FloatLiterals
 public import Tests.Storage.FlatLength
@@ -104,6 +102,7 @@ public import Tests.Tensor.NestedTensorElaboration
 public import Tests.Scalar.InverseTrig
 public import Tests.Kernel.OfFn.Compile
 public import Tests.Kernel.OfFn.Pow
+public import Tests.Kernel.OfFn.ScalarCapture
 public import Tests.Kernel.IR.Examples
 public import Tests.Kernel.IR.PublicImports
 public import Tests.Kernel.IR.SubstAt
@@ -156,7 +155,6 @@ public import Tests.Kernel.Ops.GerRank
 public import Tests.Kernel.Ops.GemmRank
 public import Tests.Kernel.Ops.GemvRank
 public import Tests.Kernel.Ops.ReduceRank
-public import Tests.Kernel.Ops.MapSum
 public import Tests.Kernel.Machine.Bound
 public import Tests.Kernel.Machine.InBounds
 public import Tests.Kernel.Machine.InBoundsOps
@@ -178,31 +176,32 @@ public import Tests.Kernel.Host.Util
 public import Tests.Kernel.Host.Kernels
 public import Tests.Kernel.Host.Launch
 public import Tests.Kernel.Host.OpsRun
-public import Tests.Kernel.Host.IR
 public import Tests.Kernel.Host.Errors
-public import Tests.Kernel.Host.HazardHidden
 public import Tests.Kernel.Host.Forged
 public import Tests.Kernel.Host.MapCompile
+public import Tests.Kernel.OfFn.MapChain
 public import Tests.Kernel.Host.ComplexMapCompile
 public import Tests.Kernel.Host.Concurrent
 public import Tests.Kernel.Host.JitCore
 public import Tests.Kernel.Host.JitGeneric
+public import Tests.Kernel.Host.JitLayout
+public import Tests.Kernel.Host.JitOne
+public import Tests.Kernel.Host.JitOperands
+public import Tests.Kernel.Host.JitRegister
+public import Tests.Kernel.Host.JitPrecompile
 public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.ScatterAdd
-public import Tests.Kernel.Host.Map
 public import Tests.Kernel.Host.Copy
 public import Tests.Kernel.Host.GemvMatRun
 public import Tests.Kernel.Host.Tuning
 public import Tests.Kernel.Host.SemanticsStop
 public import Tests.Kernel.Host.Floor
-public import Tests.Kernel.Host.DirectIR
 public import Tests.Kernel.Host.CallerIR
 public import Tests.Kernel.Host.EvalCompiled
-public import Tests.Kernel.Host.ComplexIR
 public import Tests.Kernel.Host.ComplexRun
 public import Tests.Kernel.Host.GemmTile
 public import Tests.Kernel.Host.ReduceChunk
@@ -214,13 +213,11 @@ public import Tests.Kernel.Machine.Ends
 public import Tests.Kernel.Machine.CallsPre
 public import Tests.Kernel.Ring.ReduceChunk
 public import Tests.Scalar.FloatTensorRingOpsDiamonds
+public import Tests.Scalar.HostScalar
 public import Tests.Scalar.FloatTensorScatterDiamonds
 public import Tests.Scalar.FloatTensorTypeDiamonds
 public import Tests.Tensor.LawfulRNorm
 public import Tests.Interface.LayoutWalkKernels
-public import Tests.Interface.MapExpr.Basic
-public import Tests.Interface.MapExpr.CompileImport
-public import Tests.Interface.MapExpr.Complex
 public import Tests.Interface.SliceRangeOps
 public import Tests.Scalar.ScalarOf
 public import Tests.Tensor.LogSumExp
@@ -245,13 +242,10 @@ public import Tests.IR.ScalarCompareCompiler
 public import Tests.Rounding.ScalarRoundingEval
 public import Tests.Tactic.TBounds
 public import Tests.Scalar.ToReal
-public import Tests.Interface.TensorKernelBuffer
 public import Tests.Tensor.TensorAlgebraLemmas
-public import Tests.Interface.TensorKernelCoherence
-public import Tests.IR.TensorKernelIR
+public import Tests.IR.MapIR
 public import Tests.IR.IdxIR
 public import Tests.IR.TriangularIR
-public import Tests.Interface.TensorKernelLayouts
 public import Tests.Tensor.TensorMap
 public import Tests.Tensor.TensorMapEval
 public import Tests.Tensor.TensorMapImport
@@ -339,10 +333,19 @@ public import Tests.Sparse.SubmatrixRun
 def groups : List (String × IO Unit) := [
   ("KernelLang.Host.Forged.run", NumLean.Tests.KernelLang.Host.Forged.run),
   ("MapCompile.run", NumLean.Tests.MapCompile.run),
+  ("MapCompile.runInPlace", unsafe NumLean.Tests.MapCompile.runInPlace),
   ("ComplexMapCompile.run", NumLean.Tests.ComplexMapCompile.run),
   ("Concurrent.run", NumLean.Tests.Concurrent.run),
+  ("Scalar.ElementaryCalls.run", NumLean.Tests.ElementaryCalls.run),
   ("KernelLang.Host.JitCore.run", NumLean.Tests.KernelLang.Host.JitCore.run),
+  ("KernelLang.Host.JitLayout.run", NumLean.Tests.KernelLang.Host.JitLayout.run),
+  ("KernelLang.Host.JitOne.run", NumLean.Tests.KernelLang.Host.JitOne.run),
+  ("KernelLang.Host.JitOperands.run", NumLean.Tests.KernelLang.Host.JitOperands.run),
+  ("PlatformIR.run", NumLean.Tests.PlatformIR.run),
+  ("KernelLang.Host.JitRegister.run", NumLean.Tests.KernelLang.Host.JitRegister.run),
+  ("KernelLang.Host.JitPrecompile.run", NumLean.Tests.KernelLang.Host.JitPrecompile.run),
   ("KernelLang.Host.JitGeneric.run", NumLean.Tests.KernelLang.Host.JitGeneric.run),
+  ("Scalar.HostScalar.run", NumLean.Tests.Scalar.HostScalar.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
   ("KernelLang.Host.JitAttacks.run", NumLean.Tests.KernelLang.Host.JitAttacks.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
@@ -370,6 +373,7 @@ def groups : List (String × IO Unit) := [
   ("ComplexFunctions.run", NumLean.Tests.ComplexFunctions.run),
   ("ComplexPow.run", NumLean.Tests.ComplexPow.run),
   ("OfFnPow.run", NumLean.Tests.KernelLang.OfFnPow.run),
+  ("OfFnScalarCapture.run", NumLean.Tests.KernelLang.OfFnScalarCapture.run),
   ("MachinePrec.run", NumLean.Tests.MachinePrec.run),
   ("ScalarRoundingEval.run", NumLean.Tests.ScalarRoundingEval.run),
   ("Lookup.run", NumLean.Tests.Lookup.run),
@@ -420,7 +424,6 @@ def groups : List (String × IO Unit) := [
   ("KernelLang.Host.runComplexAuto", NumLean.Tests.KernelLang.Host.runComplexAuto),
   ("KernelLang.Host.runComplexInPlace", unsafe NumLean.Tests.KernelLang.Host.runComplexInPlace),
   ("KernelLang.Host.ScatterAdd.run", NumLean.Tests.KernelLang.Host.ScatterAdd.run),
-  ("KernelLang.Host.MapK.run", NumLean.Tests.KernelLang.Host.MapK.run),
   ("KernelLang.Host.Copy.run", NumLean.Tests.KernelLang.Host.Copy.run),
   ("KernelLang.Host.SemanticsStop.run", NumLean.Tests.KernelLang.Host.SemanticsStop.run),
   ("KernelLang.Host.Floor.run", NumLean.Tests.KernelLang.Host.Floor.run)]
@@ -455,6 +458,14 @@ def main : IO UInt32 := do
   if let some c ← IO.getEnv "NUMLEAN_TEST_JIT_CHILD" then
     if c == "generic" then NumLean.Tests.KernelLang.Host.JitGeneric.caseGeneric
     else NumLean.Tests.KernelLang.Host.JitCore.child c
+    return 0
+  -- a case of the kernels compiled with a module (`Tests/Kernel/Host/JitRegister.lean`)
+  if let some c ← IO.getEnv "NUMLEAN_TEST_JITREG_CHILD" then
+    NumLean.Tests.KernelLang.Host.JitRegister.child c
+    return 0
+  -- a case of `@[jit_precompile]` (`Tests/Kernel/Host/JitPrecompile.lean`)
+  if let some c ← IO.getEnv "NUMLEAN_TEST_JITPRE_CHILD" then
+    NumLean.Tests.KernelLang.Host.JitPrecompile.child c
     return 0
   -- a child of the group without the JIT (`Tests/Kernel/Host/JitOff.lean`)
   if let some c ← IO.getEnv "NUMLEAN_TEST_JITOFF_CHILD" then

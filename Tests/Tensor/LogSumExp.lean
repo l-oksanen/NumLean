@@ -9,7 +9,9 @@ public import NumLean.Rounding.Instances
 public import NumLean.Tensor.Internal.Notation.Elab
 public import NumLean.Rounding.Algorithms
 public meta import NumLean
-public import NumLean.Kernel.Host.MapAuto
+public import NumLean.Kernel.Host.Model
+public import NumLean.Kernel.SoftmaxLemmas
+public meta import NumLean.Kernel.SoftmaxLemmas
 public meta import NumLean.Tensor.OperationsLemmas
 public import NumLean.Scalar.Model
 public meta import NumLean.Scalar.Model

@@ -214,10 +214,10 @@ open NumLean.Tensor
 /-- **The complex dispatch is NumLean's loop.** -/
 theorem Internal.scatterAddAuto_eq {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
     [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
-    [PairStorage R K Rs Ks] [ComplexPairArith R K] {q : Rank} {shape : Shape q}
-    (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+    [PairStorage R K Rs Ks] [ComplexPairArith R K] [KernelOps R] {q : Rank} {shape : Shape q}
+    (thr : Nat) {m n : Nat}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
-    scatterAddAuto (Rs := Rs) F thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap := by
+    scatterAddAuto (Rs := Rs) thr src srcMap dst dstMap = ArrayType.tensorScatterAdd src srcMap dst dstMap := by
   unfold scatterAddAuto
   split
   · rfl
@@ -235,7 +235,7 @@ theorem Internal.tensorScatterAddOpsAuto32_eq :
   unfold tensorScatterAddOpsAuto32
   congr
   funext r m n shape src srcMap dst dstMap
-  exact Internal.scatterAddAuto_eq _ _ src srcMap dst dstMap
+  exact Internal.scatterAddAuto_eq _ src srcMap dst dstMap
 
 /-- The ordered scatter-add of `Complex64` of the host is the instance of `Complex64` (the generic instance). -/
 theorem Internal.tensorScatterAddOpsAuto64_eq :
@@ -243,6 +243,6 @@ theorem Internal.tensorScatterAddOpsAuto64_eq :
   unfold tensorScatterAddOpsAuto64
   congr
   funext r m n shape src srcMap dst dstMap
-  exact Internal.scatterAddAuto_eq _ _ src srcMap dst dstMap
+  exact Internal.scatterAddAuto_eq _ src srcMap dst dstMap
 
 end NumLean.KernelLang.Host.Cx

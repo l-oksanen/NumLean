@@ -4,9 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.OfFn.Compile
-public import NumLean.Kernel.OfFnLemmas
-public import NumLean.Scalar.Float64.Storage
+public import NumLean
+public meta import NumLean
 public import Mathlib.Tactic.Linarith
 
 /-!
@@ -180,16 +179,15 @@ theorem rodAll_eq {n : Nat} (X R3 : R^[n, 3]) :
 
 end Generic
 
-/-! ### At `Float64`: the kernel is compiled to C (`@[kernel_extern]`) -/
+/-! ### At `Float64` -/
 
+@[jit_precompile Float64]
 def scale2 {m n : Nat} (A : Float64^[m, n]) : Float64^[m, n] := Tensor.ofFnK fun ij => A[ij.1, ij.2] * 2
 
-/-- The constant that `compile_ofFn` declared, and its compiled code. -/
-example : Host.Code (ElemKernel.toKernel scale2.ofFnK_1) Float64 := scale2.ofFnK_1.host64
+/-- The constant that `compile_ofFn` declared: a kernel of one integer (the stride `n`) and one buffer of reals. -/
+example : scale2.ofFnK_1.sig.params = [.int] ∧ scale2.ofFnK_1.sig.bufs = [.real] := ⟨rfl, rfl⟩
 
-/-- A gather through a lookup map: an operand that is a buffer of integers, so the launch is the compiled code
-through `ElemKernel.runHost` (no launch on the operands). The definition elaborates only if the generated term
-(`runHost` with its `team` argument, and its equation) type-checks. -/
+/-- A gather through a lookup map: an operand that is a buffer of integers. -/
 def gatherL {m p : Nat} (X : Float64^[m, 3]) (obs : LookupMap p m) : Float64^[p, 3] :=
   Tensor.ofFnK fun ij => X[obs.get ij.1, ij.2]
 

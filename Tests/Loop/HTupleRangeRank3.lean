@@ -10,9 +10,7 @@ public import NumLean.Interface.Spec.LayoutMap
 public import NumLean.Interface.Spec.LayoutMapLemmas
 public import NumLean.Index.OrderLemmas
 public import NumLean.Interface.Spec.TensorAlgebra
-public import NumLean.Interface.Spec.TensorKernel
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
-public import NumLean.Interface.Spec.TensorKernelLemmas
 public import NumLean.Interface.Spec.TensorAlgebraFoldl
 public import NumLean.Interface.Spec.TensorType
 public import NumLean.Interface.Spec.TensorTypeLemmas

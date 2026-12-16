@@ -31,6 +31,8 @@ because evaluating an `Expr` (`evalExpr`) is. -/
 unsafe def evalApplyRuleSetsConfigUnsafe (e : Expr) : TermElabM Config :=
   Meta.evalExpr' (safety := .unsafe) Config ``Config e
 
+/-- The `Config` that a closed term of that type denotes, by the interpreter (`evalApplyRuleSetsConfigUnsafe`, which checks
+the type). Elaboration-time code, without a logical definition. -/
 @[implemented_by evalApplyRuleSetsConfigUnsafe]
 meta opaque evalApplyRuleSetsConfigExpr (e : Expr) : TermElabM Config
 
@@ -113,8 +115,8 @@ meta def evalApplyRuleSets : Tactic := fun stx => do
         explicitRules := explicitRules.push (← mkExplicitExprRule origin i e)
     let ctx : Context := { config := cfg, rulesets, explicitRules, erased }
     let (proof?, _) ← (applyRuleSets { ruleName := Name.anonymous } goalType).run ctx |>.run {}
-    -- The search telescopes the goal (`forallTelescopeReducing` unfolds definitions such as
-    -- `IsMap₁`), so the proof's inferred type is the unfolded one. The hint gives it the goal's
+    -- The search telescopes the goal (`forallTelescopeReducing` unfolds
+    -- definitions), so the proof's inferred type is the unfolded one. The hint gives it the goal's
     -- own type, so that terms using the proof stay type correct at reducible transparency
     -- (`rw` and `simp` after `unfold` of a definition whose body uses the proof).
     match proof? with

@@ -1,10 +1,6 @@
 # The trusted run-time code of NumLean, by declaration. GENERATED: `python3 -I scripts/check_trusted.py --write`.
 # One line `<path> <declaration> <kind>=<count> ...`; a kind is `unsafe`, `unsafeCast`, `implemented_by`, `extern`,
 # `lcProof`, or `c-file` (a hand-written C file). A change of this file is a change of what NumLean trusts: review it.
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMap implemented_by=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorMapImpl unsafe=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZip implemented_by=1
-NumLean/Interface/Host/Internal/BufferTensorKernel.lean tensorZipImpl lcProof=1 unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1 unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Rec unsafe=1
 NumLean/Interface/Host/Internal/LayoutWalk.lean walk1Then unsafe=1
@@ -44,14 +40,6 @@ NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorGerImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorMulImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorScalImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorAlgebra.lean tensorSumImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapMaxStrided lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapStrided lcProof=2 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean mapSumStrided lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapMaxImpl lcProof=1 unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorMapSumImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean tensorZipImpl unsafe=1
-NumLean/Interface/Host/Internal/StridedTensorKernel.lean zipStrided lcProof=3 unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceImpl lcProof=2 unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copySliceSelfImpl unsafe=1
 NumLean/Interface/Host/Internal/StridedTensorType.lean copyStrided lcProof=2 unsafe=1
@@ -72,62 +60,74 @@ NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorGer implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorMul implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorScal implemented_by=1
 NumLean/Interface/Host/Internal/TensorAlgebra.lean tensorSum implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMap implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapMax implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorMapSum implemented_by=1
-NumLean/Interface/Host/Internal/TensorKernel.lean tensorZip implemented_by=1
 NumLean/Interface/Host/Internal/TensorScatter.lean scatterStrided lcProof=3 unsafe=1
 NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAdd implemented_by=1
 NumLean/Interface/Host/Internal/TensorScatter.lean tensorScatterAddImpl unsafe=1
 NumLean/Interface/Host/Internal/TensorType.lean copySlice implemented_by=1
 NumLean/Interface/Host/Internal/TensorType.lean copySliceSelf implemented_by=1
 NumLean/Interface/Host/Internal/TensorType.lean swapSliceSelf implemented_by=1
-NumLean/Kernel/Host/Compiled.lean trustedCall implemented_by=1
-NumLean/Kernel/Host/Extern/Attr.lean evalAs implemented_by=1
-NumLean/Kernel/Host/Extern/Attr.lean evalAsImpl unsafe=1
-NumLean/Kernel/Host/Extern/Par.lean cap extern=1
-NumLean/Kernel/Host/Extern/Par.lean describe extern=1
-NumLean/Kernel/Host/Extern/Par.lean describeMachine extern=1
-NumLean/Kernel/Host/Extern/Par.lean l3Bytes extern=1
-NumLean/Kernel/Host/Extern/Par.lean pinCaller extern=1
-NumLean/Kernel/Host/Extern/Par.lean threads extern=1
-NumLean/Kernel/Host/Extern/Par.lean workers extern=1
-NumLean/Kernel/Host/Jit/Annotation.lean addImplementedBy unsafe=1
-NumLean/Kernel/Host/Jit/Annotation.lean castTo unsafeCast=1
+NumLean/Kernel/Host/Gemm.lean machineImpl unsafe=1
+NumLean/Kernel/Host/Gemm.lean machineOf implemented_by=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.new extern=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.peek extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean Cell.set extern=1 unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.body unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launch implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchCore unsafe=1 unsafeCast=4
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchImpl unsafe=1 unsafeCast=6
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOr implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOrImpl unsafe=1 unsafeCast=4
+NumLean/Kernel/Host/Jit/Launch.lean Maybe.isNone extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.beginWith unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.begin_ unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.entry unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.flags unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.launchOuts unsafe=1 unsafeCast=2
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelKept unsafe=1 unsafeCast=1
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemo implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemoImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.ofKernelMemoImpl unsafe=1 unsafeCast=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.refused unsafe=1 unsafeCast=2
 NumLean/Kernel/Host/Jit/Launch.lean Prepared.resolveCell unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean Prepared.slowCore unsafe=1 unsafeCast=2
-NumLean/Kernel/Host/Jit/Launch.lean callBody extern=1 unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean hostBits unsafe=1 unsafeCast=2
-NumLean/Kernel/Host/Jit/Launch.lean inputs unsafe=1 unsafeCast=5
-NumLean/Kernel/Host/Jit/Launch.lean kernelServed implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelServedCore unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean kernelServedImpl unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean memoForImpl extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.setFacts unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.smallOf unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Prepared.team unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean Stored.done extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean ctxWord extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean describe unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean findEntry unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean finish extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean givenName unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean keep extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean keptPrepared extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelCompiled implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean kernelCompiledImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchInBuf unsafe=1 unsafeCast=4
+NumLean/Kernel/Host/Jit/Launch.lean launchInBufSlow unsafe=1 unsafeCast=4
+NumLean/Kernel/Host/Jit/Launch.lean launchNewOuts unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchNewWith implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean launchNewWithImpl unsafe=1 unsafeCast=1
+NumLean/Kernel/Host/Jit/Launch.lean launchOn extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchOne extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchOneIn extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean launchOperandsImpl lcProof=2 unsafe=1 unsafeCast=3
+NumLean/Kernel/Host/Jit/Launch.lean launchOperandsWith implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean launchWith implemented_by=1
+NumLean/Kernel/Host/Jit/Launch.lean launchWithImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean newBytes extern=1 unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean noCtx unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean prepare extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/Launch.lean push64 extern=1
-NumLean/Kernel/Host/Jit/Launch.lean runTestAt extern=1 unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean theTarget implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean theTargetImpl unsafe=1
-NumLean/Kernel/Host/Jit/Launch.lean withBody implemented_by=1
-NumLean/Kernel/Host/Jit/Launch.lean withBodyImpl unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean teamAbove unsafe=1
+NumLean/Kernel/Host/Jit/Launch.lean uninit unsafe=1 unsafeCast=1
+NumLean/Kernel/Host/Jit/Register.lean addUnsafeFunction unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean evalAs implemented_by=1
+NumLean/Kernel/Host/Jit/Register.lean evalAsImpl unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean registerEntry unsafe=1
+NumLean/Kernel/Host/Jit/Register.lean registerText unsafe=1
 NumLean/Kernel/Host/Jit/System.lean add extern=1 unsafe=1
 NumLean/Kernel/Host/Jit/System.lean ccGet extern=1
 NumLean/Kernel/Host/Jit/System.lean ccSet extern=1
 NumLean/Kernel/Host/Jit/System.lean count extern=1
 NumLean/Kernel/Host/Jit/System.lean countAdd extern=1
 NumLean/Kernel/Host/Jit/System.lean cpuSupports extern=1
+NumLean/Kernel/Host/Jit/System.lean createPrivateDir extern=1
 NumLean/Kernel/Host/Jit/System.lean dirPrivate extern=1
 NumLean/Kernel/Host/Jit/System.lean fileLock extern=1
+NumLean/Kernel/Host/Jit/System.lean fileSync extern=1
 NumLean/Kernel/Host/Jit/System.lean fileUnlock extern=1
 NumLean/Kernel/Host/Jit/System.lean find extern=1
 NumLean/Kernel/Host/Jit/System.lean keyLock extern=1
@@ -135,10 +135,22 @@ NumLean/Kernel/Host/Jit/System.lean keyUnlock extern=1
 NumLean/Kernel/Host/Jit/System.lean loadChecked extern=1
 NumLean/Kernel/Host/Jit/System.lean resolve unsafe=1
 NumLean/Kernel/Host/Jit/System.lean resolveKeyed unsafe=1
-NumLean/Kernel/Host/Jit/System.lean testOf extern=1
+NumLean/Kernel/Host/Par.lean describe extern=1
+NumLean/Kernel/Host/Par.lean describeMachine extern=1
+NumLean/Kernel/Host/Par.lean l3Bytes extern=1
+NumLean/Kernel/Host/Par.lean many implemented_by=1
+NumLean/Kernel/Host/Par.lean manyImpl unsafe=1
+NumLean/Kernel/Host/Par.lean pinCaller extern=1
+NumLean/Kernel/Host/Par.lean threads extern=1
+NumLean/Kernel/Host/Par.lean workers extern=1
+NumLean/Kernel/Run/Memo.lean Kernel.memoImpl unsafe=1
+NumLean/Kernel/Run/Memo.lean Kernel.memoNameOf unsafe=1
+NumLean/Kernel/Run/Memo.lean Kernel.memoNamed implemented_by=1
+NumLean/Kernel/Run/Memo.lean memoForImpl extern=1 unsafe=1
+NumLean/Kernel/Run/Memo.lean memoName extern=1 unsafe=1
 NumLean/Kernel/Run/Semantics.lean runSemantics implemented_by=1
 NumLean/Kernel/Run/Semantics.lean runSemanticsImpl unsafe=1
-NumLean/Meta/Visualize/Command.lean <top> unsafe=2
+NumLean/Meta/Visualize/Command.lean visualizeTerm unsafe=2
 NumLean/Scalar/AdaptiveFloat.lean foldComps implemented_by=1
 NumLean/Scalar/AdaptiveFloat.lean foldCompsImpl lcProof=1 unsafe=1
 NumLean/Scalar/AdaptiveFloat.lean grow implemented_by=1
@@ -153,11 +165,52 @@ NumLean/Scalar/Float64.lean exactFloor implemented_by=1
 NumLean/Scalar/Float64.lean exactRound implemented_by=1
 NumLean/Scalar/Float64/Storage.lean hostCert64 implemented_by=1
 NumLean/Scalar/Float64/Storage.lean hostCert64Impl unsafe=1 unsafeCast=1
+NumLean/Scalar/Internal/ElementaryCalls.lean acos32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean acos64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean acosh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean acosh64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean asin32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean asin64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean asinh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean asinh64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atan2_32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atan2_64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atan32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atan64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atanh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean atanh64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cbrt32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cbrt64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cos32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cos64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cosh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean cosh64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean exp2_32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean exp2_64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean exp32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean exp64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log10_32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log10_64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log2_32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log2_64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean log64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean pow32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean pow64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean sin32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean sin64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean sinh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean sinh64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean tan32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean tan64 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean tanh32 extern=1
+NumLean/Scalar/Internal/ElementaryCalls.lean tanh64 extern=1
 NumLean/Scalar/Internal/FastLiterals.lean float32OfNatFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean float32OfScientificFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean floatOfNatFast extern=1
 NumLean/Scalar/Internal/FastLiterals.lean floatOfScientificFast extern=1
-NumLean/SmallTensor/Internal/Generate.lean $ lcProof=1 unsafe=1
+NumLean/SmallTensor/Internal/Generate.lean $ unsafe=1
+NumLean/SmallTensor/Internal/Generate.lean genFlatWriter lcProof=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlat implemented_by=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean readFlatImpl lcProof=1 unsafe=1
 NumLean/SmallTensor/Internal/HasFlatRepr.lean writeFlat implemented_by=1
@@ -233,8 +286,10 @@ NumLean/Storage/Internal/OfFlatFn.lean writeFlatImpl unsafe=1
 NumLean/Storage/Internal/OfFlatFn.lean writeFlatLoop lcProof=2 unsafe=1
 NumLean/Storage/Uninit.lean withUninit implemented_by=1
 NumLean/Storage/Uninit.lean withUninitImpl lcProof=1 unsafe=1
-NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigUnsafe implemented_by=1 unsafe=2
-NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProc implemented_by=1 unsafe=1
+NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigExpr implemented_by=1
+NumLean/Tactic/ApplyRuleSets/Elab.lean evalApplyRuleSetsConfigUnsafe unsafe=2
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean elabRuleProc unsafe=1
+NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProc implemented_by=1
 NumLean/Tactic/ApplyRuleSets/RuleProc.lean evalRuleProcImpl unsafe=2
 NumLean/Tensor/Internal/ReadBlock.lean readBlock implemented_by=1
 NumLean/Tensor/Internal/ReadBlock.lean readBlockImpl lcProof=2 unsafe=1

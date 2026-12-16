@@ -45,7 +45,7 @@ which that is sound, so that a launch evaluates a few polynomials before it runs
 ## What the host asks, in order
 
 `Host.Plan.of k` (`Kernel/Host/Test.lean`) runs the analyses of this folder once per kernel, and
-`Host.Plan.test` evaluates their results at a launch:
+`Host.verdict` evaluates their results at a launch:
 
 1. Does the kernel call a primitive with a precondition? `Kernel.hasPre` (`CallsPre`). If it does, the C runs
    only when the caller proves the launch obligation `Kernel.CallsPre`. If it does not, the obligation holds for

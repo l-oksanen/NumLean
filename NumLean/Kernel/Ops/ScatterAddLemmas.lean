@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Ops.Internal.ScatterAdd
+public import NumLean.Kernel.Ops.Internal.UpdateImpl
 
 /-!
 # The ordered scatter-add through NumLean's layouts as one launch: what it computes
@@ -38,6 +39,15 @@ theorem toVector_scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n
     (dstMap : Layout shape h(m)) (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) :
     (scatterAdd src srcMap dst dstMap h).toVector = Vector.tensorScatterAdd src.toVector srcMap dst.toVector dstMap :=
   Internal.toVector_scatterAdd src srcMap dst dstMap h
+
+/-- The scatter-add on the axes of its two layouts is the scatter-add, on every backend. -/
+theorem scatterAddWith_eq {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+    (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) :
+    scatterAddWith src srcMap dst dstMap (Layout.axes2 srcMap dstMap) h = scatterAdd src srcMap dst dstMap h := by
+  unfold scatterAddWith scatterAdd
+  exact Internal.runInPlace_congrD _ (KernelLang.Lemmas.ofList_eq _ _) _ _ _ _ _
+    (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _ (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
+    (Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
 
 end
 

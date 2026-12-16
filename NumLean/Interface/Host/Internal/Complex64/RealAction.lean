@@ -18,7 +18,7 @@ in `Tensor/Algebra/Ops.lean`.
 
 **The code that runs** for `realScal` and `realAxpy`, and for the two instances, in every module that imports
 `Kernel/Host/CsimpSwaps.lean` (every program that imports `NumLean`) is the dispatch `Complex64.realScalCode`,
-`realAxpyCode` (`Kernel/Host/Ops/RealAction.lean`): NumLean's loop for few elements, the compiled kernels on the
+`realAxpyCode` (`Kernel/Host/Complex/RealAction.lean`): NumLean's loop for few elements, the compiled kernels on the
 flat storage otherwise, attached by `@[csimp]` with the proved equalities; no bit of a result depends on it.
 `realInner` runs NumLean's four-lane loop (`Tensor.Internal.realInnerLoop`). Nothing here is trusted. -/
 

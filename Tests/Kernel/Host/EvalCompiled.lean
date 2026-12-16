@@ -22,9 +22,7 @@ in a compiled program, and a call above the thresholds runs a compiled kernel:
   (`instTensorRingOpsOfArrayType`), here under `#guard` and in the compiled program (`runEvalCompiled`, called from
   the `main` of `Tests.lean`);
 * the same calls at `Float32`, `Complex64` and `Complex32`, against the compiled kernels alone (`Float32`) and
-  the generic loops (the complex scalars, where the kernels are lawful and so equal to them bit for bit);
-* `gemmTileC8x48.cpu ()`, the question to the CPU that `@[kernel_extern (wide := …)]` declares, is C: it is
-  called here too.
+  the generic loops (the complex scalars, where the kernels are lawful and so equal to them bit for bit).
 -/
 
 @[expose] public section
@@ -85,8 +83,8 @@ def cnum64 (i : Nat) : Complex64 := ⟨num i, num (i + 5)⟩
 /-- The entries of the operands at `Complex32`. -/
 def cnum32 (i : Nat) : Complex32 := ⟨(num i).toFloat32, (num (i + 5)).toFloat32⟩
 
-/-- The checks of this module: names and results. -/
-def checks : List (String × Bool) :=
+/-- The checks of this module: names and results. A function: a constant would launch kernels when the test program starts. -/
+def checks (_ : Unit) : List (String × Bool) :=
   [("Float64 dot: the pinned bits", (dotWith inst64 num).toBits == dotBits),
    ("Float64 dot: the compiled kernel", (dotWith Host.tensorRingOps64 num).toBits == dotBits),
    ("Float64 dot: not the generic loop", (dotWith instTensorRingOpsOfArrayType num).toBits != dotBits),
@@ -111,17 +109,14 @@ def checks : List (String × Bool) :=
      gemmWith instTensorRingOpsOfArrayType cnum32 bits32)]
 
 /-- The names of the checks that fail. -/
-def failures : List String := (checks.filter (! ·.2)).map (·.1)
+def failures (_ : Unit) : List String := ((checks ()).filter (! ·.2)).map (·.1)
 
-#guard failures == []
-
--- The question to the CPU of a kernel with a second build is C, called under the interpreter.
-#guard gemmTileC8x48.cpu () || !gemmTileC8x48.cpu ()
+#guard failures () == []
 
 /-- The same checks in the compiled program: the bits under `#guard` above are those of the compiled program. -/
 def runEvalCompiled : IO Unit := do
-  unless failures.isEmpty do
-    throw <| IO.userError s!"#eval and the compiled program differ: {failures}"
+  unless (failures ()).isEmpty do
+    throw <| IO.userError s!"#eval and the compiled program differ: {failures ()}"
   IO.println "host backend: the bits pinned under #guard are those of the compiled program"
 
 end NumLean.Tests.KernelLang.Host.EvalCompiled

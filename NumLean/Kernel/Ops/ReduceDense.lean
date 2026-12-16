@@ -33,9 +33,6 @@ These two are the methods `tensorSum` and `tensorDot` of the host specification 
 The theorems are in `Ops/ReduceDenseLemmas.lean` (a sum over the indices of the matrix is the sum over the range;
 over `ℝ` the two are NumLean's `tensorSum`, `tensorDot`) and `Ring/ReduceDenseLemmas.lean` (the rounding bounds).
 Proof obligation kept here: `Layout.Lemmas.colDense_bound`, for the type of `Layout.denseRange`.
-
-Compiled counterpart: `Host.Ops.sumByChunksDense`, `Host.Ops.dotByChunksDense` (`Host/Ops/Reduce.lean`), joined by
-`Host.Ops.Lemmas.sumByChunksDense_eq`, `dotByChunksDense_eq`.
 -/
 
 @[expose] public section
@@ -93,6 +90,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- `sumByChunksDense` for a shape of two axes: the sum over the range for a matrix stored by columns, `sumByChunks` otherwise. -/
+@[jit_unfold]
 def sumByChunksDenseMat {shape : Shape (.prod .leaf .leaf)} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) :
     R^[1] :=
   match shape, xmap with
@@ -102,6 +100,7 @@ def sumByChunksDenseMat {shape : Shape (.prod .leaf .leaf)} {n : Nat} (xs : R^[n
 /-- **The sum of the entries of a layout, in the order of the host**: for a matrix stored by columns
 (`Layout.colDense`) the sum of the contiguous range it selects (`Layout.denseRange`), in the order of `sumByChunks` on
 that range; for every other layout `sumByChunks`. What NumLean's `tensorSum` takes on the host. -/
+@[inline, jit_unfold]
 def sumByChunksDense {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) : R^[1] :=
   match q, shape, xmap with
   | .prod .leaf .leaf, _, xmap => sumByChunksDenseMat xs xmap
@@ -109,6 +108,7 @@ def sumByChunksDense {q : Rank} {shape : Shape q} {n : Nat} (xs : R^[n]) (xmap :
 
 /-- `dotByChunksDense` for a shape of two axes: the dot product of the ranges for two matrices stored by columns, `dotByChunks`
 otherwise. -/
+@[jit_unfold]
 def dotByChunksDenseMat {shape : Shape (.prod .leaf .leaf)} {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) : R^[1] :=
   match shape, xmap, ymap with
@@ -120,6 +120,7 @@ def dotByChunksDenseMat {shape : Shape (.prod .leaf .leaf)} {n m : Nat} (xs : R^
 /-- **The dot product of the entries of two layouts, in the order of the host**: for two matrices stored by
 columns the dot product of the two contiguous ranges, in the order of `dotByChunks` on them; otherwise `dotByChunks`. What
 NumLean's `tensorDot` takes on the host. -/
+@[inline, jit_unfold]
 def dotByChunksDense {q : Rank} {shape : Shape q} {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) : R^[1] :=
   match q, shape, xmap, ymap with

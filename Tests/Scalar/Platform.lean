@@ -49,17 +49,6 @@ example : (inferInstance : HasPlatform R) = RealModelOps.toHasPlatform := by
 set_option synthInstance.maxHeartbeats 50 in
 example : HasPlatform R := inferInstance
 
--- the other non-algebra parent of the model, under the same limit: both reachable from `[RealModelOps R Rs]`
-set_option synthInstance.maxHeartbeats 50 in
-example : TensorKernelOps Rs R := inferInstance
-
-example : (inferInstance : TensorKernelOps Rs R) = RealModelOps.toTensorKernelOps := by
-  with_reducible_and_instances rfl
-
--- both at once, as a selection between two maps needs them
-set_option synthInstance.maxHeartbeats 50 in
-example : HasPlatform R × TensorKernelOps Rs R := (inferInstance, inferInstance)
-
 variable {K Ks : Type} [ComplexModelOps R K Ks]
 
 /-- Complex code selects by its real scalar: the platform is the one of the real model. -/
@@ -213,7 +202,7 @@ example (x : Float32^[3]) : platformSum x = x.sum := rfl
 
 /-! ## A map inside each branch elaborates as outside -/
 
-/-- A map in each branch, at `Float64`: the code of each map is compiled at its call site. -/
+/-- A map in each branch, at `Float64`. -/
 def platformMap (x : Float64^[16]) : Float64^[16] :=
   Platform.select Float64
     (cpu := x.map fun v => ROps.sin v * 2)
@@ -221,7 +210,7 @@ def platformMap (x : Float64^[16]) : Float64^[16] :=
 
 example (x : Float64^[16]) : platformMap x = x.map fun v => ROps.sin v * 2 := rfl
 
-/-- A map in each branch, generic in the model: the element-wise kernels come from the model. -/
+/-- A map in each branch, generic in the model. -/
 def platformMapGeneric {R Rs : Type} [RealModelOps R Rs] (x : R^[16]) : R^[16] :=
   Platform.select R
     (cpu := x.map fun v => ROps.sin v)

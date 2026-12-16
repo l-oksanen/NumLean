@@ -11,11 +11,9 @@ public import NumLean.Kernel.Machine.InBounds
 
 `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` (`Machine/InBounds.lean`) say of one run of a group that
 every load it performs and every store it issues is inside its buffer. `Kernel.boundsWhen` proves them for every
-launch from conditions on the numbers of the launch; when it cannot (a kernel driven by tables), the caller of
-`Host.Compiled.runAtIn` gives them. Here they are **decidable**: the instances run the semantics of the launch and
-look at every index, so `decide` of them is one interpretation of the launch. For tests, and for a caller that
-checks one launch before it runs the compiled code many times on the same tables; not for a launch on the hot
-path (the check costs a run of the interpreter).
+launch from conditions on the numbers of the launch; it cannot for a kernel driven by tables. Here they are
+**decidable**: the instances run the semantics of the launch and look at every index, so `decide` of them is one
+interpretation of the launch. For tests: a launch does not take such a proof.
 
 Instances, given decidable predicates on the loads: `Expr.instDecidableGLoads`, `Stmt.instDecidableGLoads`,
 `Prog.instDecidableGLoadsInBounds`, `Prog.instDecidableStoresInBounds`; `Ctx.instDecidableInBuf`.

@@ -60,6 +60,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 scalars. For `N = nb I J` every entry is stored, and the launch carries the proof (`Kernel.runNewCovered`,
 `Cx.Tile.Lemmas.covers`: a device never fills the output). It is the launch of `cgemmK`
 (`Cx.Tile.Lemmas.tiled_eq`). -/
+@[jit_unfold]
 def Cx.tiled (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
     (N : Nat) : Tensor (SmallTensor R h(2)) (Fin N) :=
   if hN : N = nb * (I * J) then
@@ -81,6 +82,7 @@ def Cx.blocks64 (n : Nat) : Nat := (n + 64 - 1) / 64
 fresh flat output of `2 N` scalars. For `N = nb I J` every entry is stored, and the launch carries the proof
 (`Kernel.runNewCovered`, `Cx.RegB.Lemmas.covers`). Every entry is the value of `Cx.tiled`
 (`Cx.RegB.Lemmas.regB_eq`). -/
+@[jit_unfold]
 def Cx.regB (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
     (N : Nat) : Tensor (SmallTensor R h(2)) (Fin N) :=
   if hN : N = nb * (I * J) then
@@ -112,6 +114,7 @@ The tables of an 8-byte real scalar (`DeviceTune.f64`, `DeviceTune.c64`) have `c
 sums of the `4 x 4` entries of a work item cost more than the loads they save, and the tiles of `16` are faster
 (the measurements are in `docs/performance/device.md`). The same tensor in every model
 (`Cx.Lemmas.gemmDevice_eq`). -/
+@[jit_unfold]
 def Cx.gemmDevice (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
     (N : Nat) (tune : DeviceTune := {}) : Tensor (SmallTensor R h(2)) (Fin N) :=
   if tune.cxRegB && Cx.regBPick tune nb I J then Cx.regB conjA conjB nb I J K alpha A B N
@@ -130,6 +133,7 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 /-- An operand of the product as a row-major buffer of `real[2]`: the pairs of the tensor itself when its
 layout is plain (`Layout.plain`, no launch), else its pairs gathered through the layout (one launch). Read inside
 the shape, both are the gathered pairs (`Ops.Lemmas.read_operandPairs`). -/
+@[jit_unfold]
 def operandPairs {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     AnyBuf R (.vec 2) :=
   if Layout.plain xmap then AnyBuf.ofTensorArr (Cx.toPairs (R := R) xs)
@@ -138,6 +142,7 @@ def operandPairs {q : Rank} {shape : Shape q} {n : Nat} (xs : Tensor K (Fin n)) 
 /-- The fresh batched product on a device, as a row-major buffer of `real[2]` over `bs x (is x js)`: an operand is
 gathered only when its layout is not plain (`operandPairs`), then one launch of `Cx.gemmDevice` (`tune`: the
 tuning table of the device, which chooses between its two kernels). -/
+@[jit_unfold]
 def cgemmNewByTilesPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
@@ -148,6 +153,7 @@ def cgemmNewByTilesPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Ten
 /-- The fresh batched complex matrix product `alpha * op(A[b]) op(B[b])` by tiles, row-major over
 `bs x (is x js)`: what NumLean's `tensorGemmNew` takes. It is `cgemmNew` (`Lemmas.cgemmNewByTiles_eq_cgemmNew`).
 One launch for plain operands. -/
+@[jit_unfold]
 def cgemmNewByTiles {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
@@ -157,6 +163,7 @@ def cgemmNewByTiles {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K
 /-- `C[b] := alpha * op(A[b]) op(B[b]) + beta * C[b]` on complex tensors through layouts of any rank, by
 tiles: what NumLean's `tensorGemm` takes. The fresh product, then one update that puts it into `C` through
 `cmap`. It is `cgemm` (`Lemmas.cgemmByTiles_eq_cgemm`). Two launches for plain operands. -/
+@[jit_unfold]
 def cgemmByTiles {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))

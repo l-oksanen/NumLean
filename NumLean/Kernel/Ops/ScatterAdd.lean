@@ -33,10 +33,6 @@ The theorems are in `Ops/ScatterAddLemmas.lean`, proved in `Ops/Internal/Scatter
 **`Ops.Lemmas.toVector_scatterAdd`, the result is `Vector.tensorScatterAdd`**, in every model.
 
 There are no theorems here.
-
-Compiled counterpart: `Host.Ops.scatterRedWith` (`Host/ScatterAdd.lean`), joined by
-`Host.Ops.Lemmas.scatterRedWith_eq`. The dispatch `Host.scatterAddAuto` runs it, or NumLean's loop when the plan
-does not apply.
 -/
 
 @[expose] public section
@@ -64,6 +60,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- **The ordered scatter-add through two layouts as one launch in place**: `dst[dstMap i] += src[srcMap i]` for
 the indices `i` in their row-major order, when the plan applies (`h`). It is `Vector.tensorScatterAdd` on the
 `Vector`s (`Ops.Lemmas.toVector_scatterAdd`). -/
+@[jit_unfold]
 def scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
     (h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true) : R^[m] :=
   (scatterRedN (scatterGrid (Layout.axes2 srcMap dstMap)).dims.length).runInPlace (K := scatterRedN.built _)
@@ -73,5 +70,21 @@ def scatterAdd {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[
     (Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
       (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
     (Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
+
+/-- `scatterAdd` on the axes `A` of the two layouts, which the caller has computed (`h`: the plan applies to them). It is
+`scatterAdd` for `A = Layout.axes2 srcMap dstMap` (`Ops.Lemmas.scatterAddWith_eq`). -/
+@[jit_unfold]
+def scatterAddWith {m n : Nat} (src : R^[n]) (srcMap : Layout shape h(n)) (dst : R^[m]) (dstMap : Layout shape h(m))
+    (A : List (Nat × List Int)) (h : ScatterAdd.ok A = true) : R^[m] :=
+  (scatterRedN (scatterGrid A).dims.length).runInPlace (K := scatterRedN.built _)
+    (Env.ofList (scatterInts A (Layout.offZ srcMap) (Layout.offZ dstMap)) _)
+    (AnyBuf.ofTensor dst, (AnyBuf.ofTensor src, ())) (scatterGrid A) .here
+    (by
+      rw [KernelLang.Lemmas.ofList_eq]
+      exact Update.Lemmas.scatterRedN_independent _ _ _ _ _ _
+        (ScatterAdd.Lemmas.posN_inj _ (ScatterAdd.Lemmas.injCheck_of_ok h) _ _))
+    (by
+      rw [KernelLang.Lemmas.ofList_eq]
+      exact Update.Lemmas.scatterRedN_inPlace _ _ _ _ _ _)
 
 end NumLean.KernelLang.Ops

@@ -121,8 +121,9 @@ theorem nonneg_sound (p : SPoly) (h : p.nonneg = true) : 0 ≤ p.eval ν := by
 
 /-- `le` implies the order of the values. -/
 theorem le_sound (p q : SPoly) (h : p.le q = true) : p.eval ν ≤ q.eval ν := by
-  have := nonneg_sound ν _ h
-  rw [eval_sub] at this
+  have := Bound.Lemmas.Poly.eval_le_of_le ν _ _ h
+  rw [Bound.Lemmas.Poly.eval_add, Bound.Lemmas.Poly.eval_add] at this
+  unfold SPoly.eval
   omega
 
 /-- A polynomial that is a literal has that value. -/

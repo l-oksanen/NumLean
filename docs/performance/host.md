@@ -1631,8 +1631,7 @@ more (transposes, blocks), and NumLean's loop for one axis (a `memcpy`, or a str
 | | 10^6 | 64.7 us | 242 us | 3.7 | 2.0 |
 | | 10^7 | 2.95 ms | 4.02 ms | 1.36 | 0.77 |
 
-The instance `TensorKernelOps` is not replaced (the tree is data of a call; see `docs/design/kernels.md`, "Finding compiled
-code").
+`TensorKernelOps`, `mapK` and the trees are gone since December 2026: the last section of this note has the maps that replaced them.
 
 ## Element-wise maps through `Tensor.map`, constant fills, fresh outputs (2026-11-22, branch `maps`)
 
@@ -1662,7 +1661,7 @@ the plan, the tuple of the parameters); the crossover is about 4096 entries for 
 floors of the keys `map`, `zip`). Maps bound by `exp` gain little (the same libm). `f64` at `10^7` (80 MB, beyond the
 cache) is slower compiled; not investigated (the earlier analysis on `kp-map` called it an artefact of the
 benchmark). A launch on the operands (`X.launchIn64`, the straight-line test, about 50 ns) would move the crossover
-down; `map_code` does not generate one yet.
+down. (`map_code` and these floors are gone: see the last section.)
 
 **The map-reductions** (`mapSum`, `mapMax`) against the same left fold compiled as one work item (`Tensor.ofFnK`):
 `sum exp(v - m)` and `sum v²` equal (3.9 ms and 0.37 ms at `10^6`: the sequential sum is the bound), `max v²` 7.3
@@ -1920,7 +1919,7 @@ load of other processes 3-4. Time per call in µs, one thread → 16 threads (th
   is too much for them (`Float32` `10^5`: 2.1 times with 32768, 1.0 with 65536). A share per thread in time rather than
   entries (the cost per entry of the kernel) is left for later.
 * The strided `mul` (and every element-wise method) takes the compiled kernel when several threads run the call,
-  whatever the table says for one thread (`Host.parWorth`): the generic loop of strided `mul` at `10^6` `double`s
+  whatever the table says for one thread (`Host.parWorth`; by the size only, so also in a process with one thread): the generic loop of strided `mul` at `10^6` `double`s
   is 480 µs, the compiled kernel on 16 threads 41-47.
 
 ## The matrix product through strides (2026-12-08)
@@ -2012,3 +2011,224 @@ and one by one (`vgatherdps`) from the text with 32-bit integers, whose wrapping
 are consecutive; measured 5 times faster (`gemmTile8x48` at `1000 x 1000`, `Float32`: 300 against 40 to 75 GFLOP/s).
 On the kernels of the library at both precisions, the reductions over consecutive memory are 4 to 11 times slower
 with the 32-bit text, and the updates are equal or up to 20 % slower.
+
+## The plain launch of `Tensor.ofFnK` against its typed sites (2026-12-14, moved from `docs/design/kernel-launch.md`)
+
+The runs behind decision 5 of that note, which keeps the one that counts (as built against `370bfa7e`).
+
+**The plain launch with `launchOne` against the typed sites of `370bfa7e`**, for which the budget was stated. The binaries in turns
+on one performance core, bits equal in every row. Every number is the median over the rounds of the ratio of two adjacent runs, so
+that the clock of the machine, which moves by a factor of two, is in both. One number per run of the comparison; quiet runs only
+(load 1.6 to 2.8, 6 to 14 rounds):
+
+| row | plain / typed |
+|---|---|
+| `axpb`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.43 / 1.22 / 0.86 / 0.65 / 0.65 |
+| `bz`, n = 1 / 16 / 100 / 1000 / 10⁶ | 1.36 / 1.24 / 1.00 / 0.96 / 0.84 |
+| Burgers, 100 cells | 1.034, 1.031, 1.052, 1.056, 1.033, 1.029 (the last two by the reviewer): **median 1.03** |
+| Burgers, 400 cells | 1.01, 1.00 |
+| Burgers, 10⁴ / 10⁶ cells | 1.02, 0.99 / 0.98, 0.97 |
+| Maxwell, 32² / 64² / 100² / 400² | 0.91 / 0.92 / 0.89 / 0.81 |
+| Vlasov, 32² / 64² / 256² | 1.00 / 1.03 / 0.86 |
+| Euler, 100 / 400 / 10⁴ / 10⁵ cells | 0.92, 0.91 / 0.98, 0.96 / 0.98, 0.96 / 0.95, 0.96 |
+
+In time, the difference of the minima of a run at `n = 1` is 24 and 33 ns for `axpb`, 49 and 89 ns for `bz` (two runs each), at
+`n = 16` 46 and 75 ns for `bz`. So the budget holds in every row: 200 ns for a launch, 5 % for a step.
+
+Of two earlier quiet runs only the first two numbers of Burgers at 100 cells and the range of Vlasov at 64², 0.98 to 1.03, were
+kept. Two more runs were made on a loaded machine and are not in the table, since the load moves them both ways: at load 11 to
+12 (8 rounds) the plain launch was slower in most steps, Burgers 1.15 / 1.18 / 1.24 / 1.02 (100 / 400 / 10⁴ / 10⁶ cells), Maxwell 0.94 /
+0.98 / 1.01 / 0.91, Vlasov 1.17 / 1.11 / 1.02, Euler 0.91 / 0.96 / 0.96 / 0.96, `bz` 1.48 / 1.35 / 0.97 / 0.94 / 0.92; at load 11 to 15 (20
+rounds, Burgers alone) 1.02 / 0.99 / 0.99 / 0.93.
+
+**Against the typed sites as `launchOne` left them.** The inlined extents (`toList`, `axesSize`) made the typed sites faster too, so
+against them the plain launch loses more (quiet, the same runs): the minima at `n = 1` 76 → 190 ns for `bz` (+113 ns) and 47 → 90 ns
+for `axpb` (+43 ns), both below the budget of 200 ns; Burgers at 100 cells 1.06 and 1.07, **above** 5 %. Those faster typed sites
+themselves against the ones of `370bfa7e`, Burgers at 100 / 400 / 10⁴ / 10⁶ cells: 0.96 to 1.00 in the quiet runs (the reviewer's); in
+loaded runs 0.98 / 0.99 / 0.99 / 1.01 (load 15), 1.03 / 1.09 / 1.10 / 1.00 (load 15 to 17) and 1.08 / 1.19 / 1.24 / 1.15 (load 11 to 12).
+
+**As built, a third run** began at load
+1.9 and ended at 4.5, and its times vary by a factor of three; it decides nothing: Burgers 1.02 / 0.98 / 0.92 / 1.14, Maxwell 0.85 / 1.05 / 0.83 / 0.72, Vlasov
+0.96 / 0.91 / 0.91, Euler 0.99 / 1.00 / 1.04 / 1.04, `axpb` 1.10 / 0.92 / 0.73 / 0.51 / 0.64, `bz` 1.27 / 1.17 / 0.91 / 0.89 / 0.79.
+
+`hostJitBench` ran under load only, 2 batches of 10 pairs (load 6 to 10, and 7 to 24). The rows that the change does not touch (`update`, `map`,
+`zipWith`, `mapSum`) have medians of 0.91 to 1.20 over the 20 pairs, so only larger differences count:
+
+| row | as built / typed, batch 1, batch 2 | holds under load |
+|---|---|---|
+| concrete `ofFnK`, n = 1 | 1.24, 1.34 (minima 85 → 109 ns) | yes, slower |
+| concrete `ofFnK`, n = 16 | 1.30, 1.05 | no |
+| concrete `ofFnK`, n = 1000 / 10⁶ | 0.56, 0.38 / 0.59, 0.65 | yes, faster |
+| concrete `ofFnK` at `Float32`, n = 1000 | 0.59, 0.51 | yes, faster |
+| generic `ofFnK`, n = 1 / 16 | 1.08, 1.23 / 1.14, 0.99 | no |
+| generic `ofFnK`, n = 1000 / 10⁶ | 0.60, 0.62 / 0.64, 0.64 | yes, faster |
+
+## Element-wise maps as launches (2026-12-15, branch `thin-map`)
+
+`Tensor.map`, `zipWith`, `mapSum`, `mapMax` are a Lean loop below `KernelOps.loopBelow` entries (on the host 400 for the maps and
+`mapSum`, 128 for `mapMax`) and one plain launch of a JIT kernel from there on (`docs/design/kernel-launch.md`, "The maps"). Before, `map_code` compiled them into the library.
+
+`Float64`, one efficiency core of an i7-1280P (no sibling thread), the binary of before (9c58453c, `map_code`) and the new one (533634e7, whose floor was 400 for all) in turn, 8
+rounds (10 for `softmax`), load 7 to 10 of 20 threads. Minima; they say which side is faster, not what a quiet machine gives.
+
+| n | `map`, `v / 2 + 1/4` | `zipWith`, `a / 2 + b / 4` | `mapSum`, `v²` | `mapMax`, `v²` |
+|---|---|---|---|---|
+| 1 | 11 → 8 ns | 14 → 8 ns | 25 → 28 ns | |
+| 16 | 33 → 32 ns | 42 → 31 ns | 35 → 37 ns | |
+| 1000 | 1.38 → 0.66 µs | 1.39 → 0.86 µs | 1.99 → 2.14 µs | 8.07 → 1.76 µs |
+| 10⁶ | 1.00 → 0.96 ms | 1.60 → 1.73 ms | 2.02 → 2.02 ms | 8.06 → 1.53 ms |
+
+`softmax`: 117 → 99 ns at 4 entries, 477 → 354 ns at 16. `zipWith` at 10⁶ is bound by memory: 0.86 to 1.24 of the old time over the runs, without a
+trend. `mapSum` at 1 entry was 1.13 to 1.35 of the old time (3 to 6 ns). A launch costs about 400 ns, which shows in `mapSum` at 1000; it
+overtakes the Lean loop of the `map` between 256 and 500 entries, hence the floor of the maps.
+
+**The floors of the reductions** (`hostMapBench`, the rows "the launch", one run on the efficiency core, load 5 to 11). Loop / launch, so above 1 the
+launch is faster:
+
+| n | 64 | 128 | 400 | 1000 | 4000 | 10⁴ | 10⁶ |
+|---|---|---|---|---|---|---|---|
+| `mapSum`, `v²` | 0.42 | 0.59 | 0.84 | 0.92 | 0.96 | 0.99 | 1.00 |
+| `mapSum`, `exp (v - m)` | 0.87 | 0.85 | 0.87 | 0.93 | 1.00 | 0.92 | 0.96 |
+| `mapMax`, `v²` | 1.47 | 2.15 | 3.56 | 4.46 | 5.06 | 5.20 | 4.58 |
+
+A sum in order is one addition after the other, so the kernel gains nothing on a loop that is specialised to its function, at any size. It is launched
+from 400 entries on all the same, for code generic in the scalar that is not specialised (the next table): that costs specialised code about 0.15 µs at 400
+entries. `mapMax` at 128 to 399 entries takes 0.45 to 0.3 of the time it took with the floor of the maps.
+
+**Generic code that is not specialised** (`hostMapBench 5 generic`, three runs on the efficiency core, load 10 to 18; minima). `x.map fun v => v * v` and
+`x.mapSum fun v => v * v` in a `@[nospecialize]` definition over `[RealModelOps R Rs]`, run at `Float64`; "launch" is the launch of the generic code at every
+size, "at `Float64`" the function in a definition at `Float64`. The loop runs below 400 entries:
+
+| n | `map`, generic | its launch | at `Float64` | `mapSum`, generic | its launch | at `Float64` |
+|---|---|---|---|---|---|---|
+| 1 | 141 ns | 285 ns | 6 ns | 123 ns | 196 ns | 8 ns |
+| 2 | 277 ns | 285 ns | 7 ns | 234 ns | 198 ns | 8 ns |
+| 3 | 422 ns | 288 ns | 10 ns | 355 ns | 202 ns | 9 ns |
+| 16 | 2.00 µs | 271 ns | 23 ns | 1.65 µs | 195 ns | 16 ns |
+| 64 | 7.93 µs | 280 ns | 72 ns | 6.54 µs | 260 ns | 64 ns |
+| 200 | 25.0 µs | 313 ns | 231 ns | 20.1 µs | 450 ns | 255 ns |
+| 399 | 49.0 µs | 431 ns | 468 ns | 40.1 µs | 749 ns | 554 ns |
+| 400 | 444 ns | 394 ns | 385 ns | 807 ns | 752 ns | 698 ns |
+| 1000 | 877 ns | 827 ns | 816 ns | 1.71 µs | 1.65 µs | 1.60 µs |
+
+The launch overtakes such a loop at 2 or 3 entries, and the loop specialised to its function at about 400, so one floor cannot suit both; the floors are those
+of the specialised loop. Below 400 entries a generic `map` is also **slower than before this branch, 1.2 to 1.7 times** (the review's probe, old → new, three
+rounds each): 2.6–2.9 → 3.4–3.7 µs at 16 entries, 8.8–10.1 → 11.1–13.6 µs at 64, 26–30 → 36–43 µs at 200. By the generated code, the dictionary of `TensorKernelOps`
+carried a loop compiled for the storage, which made one indirect call per entry, that of `f`. The loop is now generic in the storage too: it reads, computes and writes
+each entry through the dictionary and boxes the index twice. Such a loop in the dictionary again would be the class that this branch removed. The
+remedy is to specialise the definition (`@[inline]` or `@[specialize]`), which takes the columns "at `Float64`".
+
+Complex maps against their Lean loop (`hostComplexMapBench`, one run; the old complex maps were not timed beside them). At 16 entries both sides are the
+loop (0.91 to 1.05). Loop / map:
+
+| map | 1000 | 10⁶ |
+|---|---|---|
+| `a z + z`, `Complex64` | 1.36 | 1.29 |
+| `make \|z\| (exp (im z))`, `Complex64` | 2.14 | 2.39 |
+| `u v + u`, `Complex64` | 1.47 | 1.07 |
+| `(z² - z̄) / (z + z²)`, `Complex64` | 0.97 | 1.03 |
+| `a z + z`, `Complex32` | 2.11 | 2.92 |
+| `(z² - z̄) / (z + z²)`, `Complex32` | 1.02 | 1.07 |
+
+**What the form of `KernelOps.loopOr` is worth.** Three other forms were measured or run and dropped: the operands of the launch built before the test of
+the size (the loop then copies the tensor: 90 ns more at any size), the choice as one call with the loop and the launch as closures (the kernel is built
+again at each launch: 384 → 1750 ns at 1000), and a `Bool` as the answer (a program compiles a kernel when it starts). `Tests/IR/MapIR.lean` pins the form.
+
+**Small tensors, maps in a row.** At 533634e7 a map of small tensors and the outer map of `(x.map f).map g` were launched into a fresh tensor; they are in
+place since f1dd5e03. The table of the maps was run again there (load 7 to 13): `map` 0.83 / 0.92 / 0.51 / 1.26 of the old time at 1 / 16 / 1000 / 10⁶ entries (the
+medians at 10⁶: 0.87), `zipWith` 0.68 / 0.69 / 0.67 / 0.97.
+
+Reproduce: `hostJitBench`, modes `small` and `reduce`, `hostMapBench`, `hostMapBench 5 generic`, `hostComplexMapBench`.
+
+## The operations of `Ops/` in the place of the host's own (2026-12-16)
+
+`hostTableBench`, `hostLaunchBench`, `hostRealActionBench`, `hostComplexBench`, `hostScatterAddBench`, `hostCopyBench` of the branch `ops-once` against
+their programs built at 6087fa79, where the host ran typed calls of kernels compiled by `@[kernel_extern]`. An i7-1280P, pinned to a performance
+core, one thread where not said, the two programs alternating; the load was 2 to 17 of 20 and the clock moved by up to 2.5, so **the numbers are indicative**.
+Budget: no row more than 5 % slower.
+
+Vectors, `Float64`, ns, old / new (best of 5):
+
+| n | 1 | 16 | 100 | 1000 |
+|---|---|---|---|---|
+| `axpy` | 832 / 59 | 89 / 89 | 108 / 107 | 399 / 403 |
+| `scal` | 577 / 38 | 53 / 50 | 65 / 63 | 266 / 265 |
+| `dot` | 818 / 82 | 105 / 114 | 132 / 139 | 403 / 410 |
+
+`dot` at 16 and 100 is over by 7 ns; the instance runs NumLean's loop there.
+
+| operation | new / old |
+|---|---|
+| updates, reductions at 10⁵ | median 1.02 |
+| `ger`, 16 to 100 | 0.58 to 0.99 |
+| `gemv`, strided, 16 to 100 | 0.71 to 1.0 |
+| `gemv`, `ger`, 288 and 1000 | median 1.00; `gemv` column-major `Float64` 1.10 at 288, 1.13 at 100 (the same kernel into a fresh output: 0.90 to 0.95) |
+| `gemm`, 100 | 0.33 to 0.5 (a team where the old one had none) |
+| `gemm`, 128 to 576, on 2, 4, 6 threads | medians 1.01, 0.97, 0.97; the worst row 1.05 |
+| complex updates and reductions, 4 to 1000 | median 1.00; `axpy`, `scal`, `mul` at 1000: see below |
+| complex matrix products, 16 to 288 | median 0.97 |
+
+**The finished branch, once more** (`hostTableBench`, contiguous operands, n = 16, 100, 1000, the vector operations, `gemv` and
+`ger`, both precisions, one thread; 9 alternating rounds on each of two performance cores, load 2 to 3, the clock of the laptop low):
+median of 108 rows 0.99, five over 1.05, the same five on both cores. Two are NumLean's loop, whose source did not change (`axpy` and
+`dot` of 16 `double`s through the instance, 1.17 and 1.10). Three are `scal` at 1000, accepted: the launch of `Float32` 1.15 (99 to
+114 ns), through the instance 1.07, the launch of `Float64` 1.07. The body of `scal` is the same machine code as before; the rest is
+the launch. A launch of a thousand entries ends with more stores than the CPU has written, and the stores of the next launch wait
+behind them, so a store that costs nothing at n = 100 (`scal` 1.01 there) costs here. Two kinds were removed after the review, with
+`scal` at 1.24, `sum` at 1.09 and `dot` at 1.08 before: the operands that `numlean_jit_launch_on` put aside, and the flags of an
+overflow that the entry kept on the stack. `gemm` was not repeated (median 1.00 to 1.03 at 1000 before).
+
+**Complex `axpy`, `scal`, `mul` at 1000.** The second review measured them 7 to 11 % slower through the instance, a fixed 115 to 160 ns
+per call: their scalar is a small array among the parameters, and a launch in place with such a parameter went the general way. The
+short launch `numlean_jit_launch_one_in` takes the words of small arrays now. `hostComplexBench 1 vec 1000` through the instance, one
+thread, 9 alternating rounds on each of two performance cores, load 6 to 7, new / old relative to the unchanged loop of the same run
+(the clock moved by up to 1.5 within a run, so single rows are uncertain by some 5 to 10 %):
+
+| n = 1000 | core 5 | core 9 |
+|---|---|---|
+| `axpy` `Complex32` | 0.98 | 1.00 |
+| `scal` `Complex32` | 1.01 | 1.03 |
+| `mul` `Complex32` | 1.00 | 0.97 |
+| `axpy` `Complex64` | 1.09 | 1.01 |
+| `scal` `Complex64` | 1.04 | 0.94 |
+| `mul` `Complex64` | 1.06 | 0.98 |
+
+The best times of 5 rounds in a run with a steadier clock gave 1.02 to 1.05 for the six. The sizes from 512 entries on, where the
+instance starts to launch, were not measured.
+
+**The updates at the default threads, n = 70000 to 300000.** Until the review of the branch the team of a launch came from its
+operations alone, and `scal` (3 operations per entry), `mul` (4) and copies (2) got fewer threads than `axpy` (5): up to 2.5 times
+slower than before. An entry now counts at least as much as one of `axpy` (`Work.entryOps`). `hostTableBench` through the instance,
+`scal`, `mul`, `axpy`, both precisions, 11 alternating rounds against the old library, load 2 to 3: median of 72 rows 1.007, but
+**16 of the 72 over 1.05**, by the medians of the ratios. `axpy` column-major `Float32` is over the budget: 1.12 and 1.11 at 200000 in
+two separate runs, 1.07 at 300000 in both. The table has the best time of each program, in µs, before → now, for `Float64`. It is noisy:
+it has rows at 1.20 to 1.25 (`scal` contiguous 300000, `mul` column-major 200000) that were level in the second run.
+
+| row | f64 70000 | f64 100000 | f64 200000 | f64 300000 |
+|---|---|---|---|---|
+| `scal` contiguous | 6.7 → 6.8 | 7.1 → 7.3 | 7.6 → 7.9 | 10.4 → 13.0 |
+| `scal` column-major | 39.9 → 39.9 | 38.4 → 38.3 | 39.0 → 44.4 | 57.7 → 62.9 |
+| `mul` contiguous | 8.5 → 8.9 | 8.5 → 9.5 | 9.6 → 11.5 | 14.4 → 14.5 |
+| `mul` column-major | 36.0 → 39.3 | 33.7 → 37.0 | 35.5 → 43.1 | 55.4 → 60.9 |
+| `axpy` contiguous | 8.3 → 9.4 | 8.7 → 9.1 | 9.6 → 10.2 | 13.9 → 16.6 |
+
+`copySlice` of 300 x 300 `double`s (`hostCopyBench 3`), the launch against NumLean's loop in the same run: contiguous 1.9 times
+faster (a `memcpy` on one thread otherwise), strided 2.8, transposed 3.1 to 3.3, a block 4.2 to 4.5.
+
+**Over the budget and accepted:**
+
+* The real action on `Complex64` vectors, kernel form: `realScal` +16 / +23 / +3 % at 16 / 100 / 1000 elements (38 → 47 ns at 100),
+  `realAxpy` +7 / +14 / +2 % (52 → 58 ns at 100). Through the operation, which runs NumLean's loop at 16: `realScal` +18 % and
+  `realAxpy` +15 % at 100, +4 and +2 % at 1000. The inner loops are the same instructions. (`hostRealActionBench`, 15 alternating
+  rounds on each of two performance cores, load 5 to 9; each ratio relative to the unchanged loop of the same run, the larger of the
+  two cores.) At 10⁵ both were equal in the first run; not repeated.
+* `axpy` column-major `Float32` at the default threads, 200000 and 300000 entries: 1.12 and 1.07, above.
+* The compiled complex `axpySelf` at 1000: 1.02 to 1.11 relative to the loop. The instance runs NumLean's loop there.
+* With `NUMLEAN_THREADS=1`, `axpy`, `scal`, `mul` of 10⁵ entries read column-major: +10 to +45 %. The choice between NumLean's loop and the kernel read the
+  threads of the process, and the two have different bits; it reads the size only now.
+
+**Bits** (`hostTableBench … bits=1`, a hash of every result): 1288 rows equal at the default threads; 1214 of 1216 at one thread, and the other two (`axpy`,
+`axpySelf`, column-major, `Float64`, 10⁵) now equal those of many threads.
+
+**The registered kernels** (`Kernel/Host/Precompiled/`, five modules): 93 MB of C, 43 MB of objects; the shared library of NumLean is 72 MB. In one module
+it took Lean 3 minutes and the C compiler about 10.

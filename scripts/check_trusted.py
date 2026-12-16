@@ -17,11 +17,10 @@ Three checks; exit status 1 when one fails:
    is kept by hand.
 2. **Every trusted declaration says what it trusts.** A declaration that is `unsafe` or carries `implemented_by`
    or `extern` has a docstring: the logical definition it implements and the assumption that makes it sound. The
-   assumption lives there, once (the compiled kernels: `Host.Compiled.trustedCall`).
-3. **No trusted site mentions `Host.Cert`** (the certificate that calls are the compiled code of a kernel) outside
-   the two files that make one by design, `Kernel/Host/Compiled.lean` (the type) and `Kernel/Host/Extern/Attr.lean`
-   (the `extern` that `@[kernel_extern]` declares per kernel); finding `forged/compiled-with-own-certificate` of
-   NumLeanNativeFalse.
+   assumption lives there, once (the compiled kernels: `Host.Jit.launchWith`).
+3. **No trusted site mentions `HostScalar.Seal`** (the certificate that the values and the storage of a scalar are what
+   the C of a kernel reads) outside the files that make one by design, `Storage/HostScalar.lean` (the type) and
+   `Scalar/Float32/Storage.lean`, `Scalar/Float64/Storage.lean` (the two values).
 
 Run by `scripts/lint-layout.sh` (part 6); not called from `lake build` or `lake test`.
 """
@@ -44,7 +43,7 @@ KINDS = [
 ]
 
 DECL = re.compile(
-    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|public)\s+)*"
+    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|unsafe|partial|nonrec|public|meta)\s+)*"
     r"(def|theorem|lemma|instance|abbrev|opaque|structure|class|inductive)\b\s*(?:\([^)]*\)\s*)?([^\s:({\[]*)")
 
 
@@ -100,12 +99,12 @@ def strip(text):
     return "".join(out)
 
 
-CERT = re.compile(r"\b(?:Host\.)?Cert(?:Pointed)?\b")
-CERT_HOMES = {"NumLean/Kernel/Host/Compiled.lean", "NumLean/Kernel/Host/Extern/Attr.lean"}
+CERT = re.compile(r"\b(?:HostScalar\.)?Seal\b")
+CERT_HOMES = {"NumLean/Storage/HostScalar.lean", "NumLean/Scalar/Float32/Storage.lean", "NumLean/Scalar/Float64/Storage.lean"}
 
 
 def cert_sites(path, rel):
-    """Declarations with a trusted site that mention `Cert`, outside `CERT_HOMES`."""
+    """Declarations with a trusted site that mention `HostScalar.Seal`, outside `CERT_HOMES`."""
     if rel in CERT_HOMES:
         return []
     with open(path, encoding="utf-8") as f:
@@ -252,7 +251,7 @@ def main(argv):
     for rel in files(root, False):
         path = os.path.join(root, rel)
         for r, no, decl in cert_sites(path, rel):
-            print(f"error: {r}:{no}: the trusted declaration {decl} mentions `Host.Cert` outside {sorted(CERT_HOMES)}")
+            print(f"error: {r}:{no}: the trusted declaration {decl} mentions `HostScalar.Seal` outside {sorted(CERT_HOMES)}")
             bad = True
         for r, no, decl in undocumented(path, rel):
             print(f"error: {r}:{no}: the trusted declaration {decl} has no docstring (what it implements, what it assumes)")

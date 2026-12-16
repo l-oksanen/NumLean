@@ -8,87 +8,69 @@ public import NumLean
 public import Benchmarks.Kernel.Host.Common
 
 /-!
-# The parallel matrix product: speed against the team
+# The parallel matrix product: speed against the threads of the process
 
-Not a test: `lake exe hostParBench [REPS] [key=value ...]` measures the tiles of the matrix product
-(`Host.Ops.tiledC`, `B` read in place; `Host.Ops.tiledCP`, `B` packed into panels first, the panels with the same
-team), and the dispatch of the instance (`Host.Ops.tiledAuto` with the tables of the build: what `Tensor.matMul`
-runs), at `Float32` and `Float64`, square sizes, with the team words `1`, `2`, `4`, `8`, `16`, `32` (capped by
-`NUMLEAN_THREADS` and the allowed CPUs, `Host/Extern/Par.lean`). One line per measurement:
-`gemm <prec> <variant> n=<n> team=<word> <GFLOP/s> GFLOP/s (<µs> us)`, the best of `REPS` loops (default 5). The
-output buffer is a fresh tensor of zeros per call (one fill, as in the library).
+Not a test: `NUMLEAN_THREADS=K .lake/build/bin/hostParBench [REPS] [key=value ...]` measures the matrix product by tiles
+(`Host.gemmNew`) with `B` read in place (`c`), with `B` packed into panels first (`p`), and by the tuning of the build (`auto`: what
+`Tensor.matMul` runs), at `Float32` and `Float64`, square sizes. A launch takes its team from its work and from the threads of
+the process (`Host.Jit.launchTeam`), so the speed against the team is one run per value of `NUMLEAN_THREADS`; the first line of the
+output names it. One line per measurement: `gemm <prec> <variant> n=<n> <GFLOP/s> GFLOP/s (<µs> us)`, the best of
+`REPS` loops (default 5).
 
-`op=gemv`: the fresh matrix-vector product of a row-major `n x n` matrix (`Host.Ops.gemvNewMat`) by team
-(`team=0`: the schedule of the build), in GB/s of the matrix read.
+`op=gemv`: the fresh matrix-vector product of a row-major `n x n` matrix (`Ops.gemvNewByChunks`), in GB/s of the matrix read.
 
-`nest=1`: the throughput of `k` tasks (`k = 1, 8, 32`) each running `512 x 512 x 512` products at `Float32`, with
-the team of the table (`cores`) and with the calling thread alone, in multiply-adds per second.
+`nest=1`: the throughput of `k` tasks (`k = 1, 8, 32`) each running `512 x 512 x 512` products at `Float32`, in multiply-adds
+per second.
 
-Filters and settings: `prec=f32,f64`, `variant=c,p,auto` (also `p1`: the panels on the calling thread, `pack`: the
-panels alone), `n=64,128,…` (any sizes; default `64` to `2000`), `team=1,16,…` (any team words, `65536` is `cores`),
-`mb=8,32,…` (the rows of tiles per block of `p`, `p1`; default the table's `gemmRowBlock`), `pteam=W` (the team word
-of the panels of `p`; default the team of the tiles).
+Filters and settings: `prec=f32,f64`, `variant=c,p,auto`, `n=64,128,…` (any sizes; default `64` to `2000`), `mb=8,32,…` (the rows
+of tiles per block of `p`; default that of the tuning).
 -/
 
 namespace NumLean.Benchmarks.Host.ParBench
 
 open NumLean NumLean.Tensor NumLean.KernelLang NumLean.KernelLang.Host NumLean.Benchmarks.Host
 
-/-- Data in `[-3, 3]`. -/
-def val (i seed : Nat) : Float := (Float.ofNat (((i + seed) * 7919 + 13) % 601) - 300.0) * 0.0101
+/-- One product at `Float64`: `variant` `c`, `p` or `auto`; `s` the state (it keeps every call a call: the scale `alpha`
+depends on it). -/
+@[noinline] def run64 (variant : String) (n : Nat) (A B : Float64^[(h(n).prod h(n)).numel]) (s : Float)
+    (mb : Option Nat := none) : Float :=
+  let alpha : Float64 := if s > 1e300 then 2.0 else 1.25
+  let t := Host.gemmTune64
+  let t := { t with rowBlock := mb.getD t.rowBlock, rowBlockPar := mb.getD t.rowBlockPar }
+  let t := match variant with
+    | "c" => { t with packFrom := Tuning.never, packParPct := none }
+    | "p" => { t with packFrom := 0, packParPct := some 0 }
+    | _ => t
+  let l := (Layout.rowMajor (h(n).prod h(n))).unitBatch
+  first id (Host.gemmNew t alpha A l B l)
 
-/-- One product at `Float64`: `variant` `c`, `p` or `auto`, with the team word `team`; `s` the state (it keeps
-every call a call: the scale `alpha` depends on it). -/
-@[noinline] def run64 (variant : String) (n team : Nat) (A B : AnyBuf Float64 .real) (s : Float)
-    (mb : Option Nat := none) (pteam : Option Nat := none) : Float :=
-  let alpha : Float := if s > 1e300 then 2.0 else 1.25
-  let L := Host.gemmCodes64
-  let L := { L with rowBlock := mb.getD L.rowBlock }
-  let pt := pteam.getD team
-  match L.pick n n with
-  | some T =>
-    match variant with
-      | "c" => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
-      | "p" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A 0 (n : Int) 1 B pt team).data.getD 0 0
-      | "p1" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A 0 (n : Int) 1 B 1 team).data.getD 0 0
-      | "pack" => (Host.Ops.packB T 1 n n 0 0 (n : Int) 1 B team).data.getD 0 0 + alpha
-      | _ => (Host.Ops.tiledAuto L T 1 n n n alpha A 0 ((n * n : Nat) : Int) (n : Int) 1 B 0 ((n * n : Nat) : Int) (n : Int) 1).data.getD 0 0
-  | none => 0
-
-/-- One product at `Float32` (see `run64`). -/
-@[noinline] def run32 (variant : String) (n team : Nat) (A B : AnyBuf Float32 .real) (s : Float)
-    (mb : Option Nat := none) (pteam : Option Nat := none) : Float :=
+/-- One product at `Float32`: `variant` `c`, `p` or `auto`; `s` the state (it keeps every call a call: the scale `alpha`
+depends on it). -/
+@[noinline] def run32 (variant : String) (n : Nat) (A B : Float32^[(h(n).prod h(n)).numel]) (s : Float)
+    (mb : Option Nat := none) : Float :=
   let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
-  let L := Host.gemmCodes32
-  let L := { L with rowBlock := mb.getD L.rowBlock }
-  let pt := pteam.getD team
-  match L.pick n n with
-  | some T =>
-    let r : Float32 := match variant with
-      | "c" => (Host.Ops.tiledRowMajor T 1 n n n alpha A B team).data.getD 0 0
-      | "p" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A 0 (n : Int) 1 B pt team).data.getD 0 0
-      | "p1" => (Host.Ops.tiledCP T L.rowBlock n n n alpha A 0 (n : Int) 1 B 1 team).data.getD 0 0
-      | "pack" => (Host.Ops.packB T 1 n n 0 0 (n : Int) 1 B team).data.getD 0 0 + alpha
-      | _ => (Host.Ops.tiledAuto L T 1 n n n alpha A 0 ((n * n : Nat) : Int) (n : Int) 1 B 0 ((n * n : Nat) : Int) (n : Int) 1).data.getD 0 0
-    r.toFloat
-  | none => 0
+  let t := Host.gemmTune32
+  let t := { t with rowBlock := mb.getD t.rowBlock, rowBlockPar := mb.getD t.rowBlockPar }
+  let t := match variant with
+    | "c" => { t with packFrom := Tuning.never, packParPct := none }
+    | "p" => { t with packFrom := 0, packParPct := some 0 }
+    | _ => t
+  let l := (Layout.rowMajor (h(n).prod h(n))).unitBatch
+  first Float32.toFloat (Host.gemmNew t alpha A l B l)
 
-/-- One fresh matrix-vector product `alpha A x` of a row-major `n x n` matrix at `Float64` (`Host.Ops.gemvNewMat`):
-the team word `team` on every launch (`0`: the schedule of the build). -/
-@[noinline] def gemv64 (n team : Nat) (A : Float64^[n * n]) (x : Float64^[n]) (s : Float) : Float :=
-  let alpha : Float := if s > 1e300 then 2.0 else 1.25
-  let M := if team == 0 then Host.matCodes64 else { Host.matCodes64 with sched := { per := 1, max := team, cap := 4096 } }
+/-- One fresh matrix-vector product `alpha A x` of a row-major `n x n` matrix at `Float64`. -/
+@[noinline] def gemv64 (n : Nat) (A : Float64^[(h(n, n)).numel]) (x : Float64^[n]) (s : Float) : Float :=
+  let alpha : Float64 := if s > 1e300 then 2.0 else 1.25
   let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
   let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
-  (Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0
+  first id (KernelLang.Ops.gemvNewByChunks alpha A amap x xmap)
 
-/-- The same at `Float32`. -/
-@[noinline] def gemv32 (n team : Nat) (A : Float32^[n * n]) (x : Float32^[n]) (s : Float) : Float :=
+/-- One fresh matrix-vector product `alpha A x` of a row-major `n x n` matrix at `Float32`. -/
+@[noinline] def gemv32 (n : Nat) (A : Float32^[(h(n, n)).numel]) (x : Float32^[n]) (s : Float) : Float :=
   let alpha : Float32 := if s > 1e300 then 2.0 else 1.25
-  let M := if team == 0 then Host.matCodes32 else { Host.matCodes32 with sched := { per := 1, max := team, cap := 4096 } }
   let amap : Layout h(n, n) h(h(n, n).numel) := Layout.rowMajor _
   let xmap : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
-  ((Host.Ops.gemvNewMat M alpha A amap x xmap (Tensor.replicate 0)).data.getD 0 0).toFloat
+  first Float32.toFloat (KernelLang.Ops.gemvNewByChunks alpha A amap x xmap)
 
 /-- The value of a filter `key=a,b,…`, or `none`. -/
 def filter (args : List String) (key : String) : Option (List String) :=
@@ -119,64 +101,54 @@ def benchMain (args : List String) : IO UInt32 := do
   IO.println s!"# NUMLEAN_THREADS → {← (Par.threads : BaseIO UInt32)} threads; {← (Par.describe : BaseIO String)}"
   if pass args "nest" "1" && (filter args "nest").isSome then
     let n := 512
-    let A := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 1).toFloat32)
-    let B := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 2).toFloat32)
+    let A := mk Float.toFloat32 (h(n).prod h(n)).numel 1
+    let B := mk Float.toFloat32 (h(n).prod h(n)).numel 2
     -- a first round that is not reported: the data, the pool and the dedicated threads exist afterwards
-    discard <| together 8 fun i => run32 "c" n Tuning.ParMax.cores.word A B i.toFloat
+    discard <| together 8 fun i => run32 "c" n A B i.toFloat
     for k in [1, 8, 32] do
-      for (name, team) in [("serial", 1), ("cores", Tuning.ParMax.cores.word)] do
-        let calls := 8
-        let ns ← together k fun i => Id.run do
-          let mut s : Float := i.toFloat
-          for _ in [0:calls] do s := run32 "c" n team A B s
-          return s
-        let flop := 2.0 * (n * n * n * calls * k).toFloat
-        IO.println s!"nest f32 n={n} tasks={k} team={name} {fmt2 (flop / ns.toFloat)} GFLOP/s ({fmt2 (ns.toFloat / 1e6)} ms)"
+      let calls := 8
+      let ns ← together k fun i => Id.run do
+        let mut s : Float := i.toFloat
+        for _ in [0:calls] do s := run32 "c" n A B s
+        return s
+      let flop := 2.0 * (n * n * n * calls * k).toFloat
+      IO.println s!"nest f32 n={n} tasks={k} {fmt2 (flop / ns.toFloat)} GFLOP/s ({fmt2 (ns.toFloat / 1e6)} ms)"
     return 0
   if (filter args "op").any (·.contains "gemv") then
     let sizes := ((filter args "n").map (·.filterMap String.toNat?)).getD [64, 128, 256, 512, 1000, 2000, 4000]
     for prec in ["f32", "f64"] do
       unless pass args "prec" prec do continue
       for n in sizes do
-        let A64 : Float64^[n * n] := Tensor.ofFn fun i => val i.1 1
-        let x64 : Float64^[n] := Tensor.ofFn fun i => val i.1 2
-        let A32 : Float32^[n * n] := Tensor.ofFn fun i => (val i.1 1).toFloat32
-        let x32 : Float32^[n] := Tensor.ofFn fun i => (val i.1 2).toFloat32
-        for team in ((filter args "team").map (·.filterMap String.toNat?)).getD [1, 2, 4, 8, 16, 0] do
-          let f : Float → Float := if prec == "f32" then gemv32 n team A32 x32 else gemv64 n team A64 x64
-          let mut best : Float := 1e30
-          for _ in [0:reps] do
-            let (ns, _, _) ← timeCall 1 0.0 f (calib := 2e6) (budget := 25e6)
-            best := min best ns
-          let bytes := (n * n * (if prec == "f32" then 4 else 8)).toFloat
-          IO.println s!"gemv {prec} n={n} team={if team == 0 then "table" else toString team} \
-            {fmt2 (bytes / best)} GB/s ({fmt2 (best / 1e3)} us)"
+        let f : Float → Float := if prec == "f32" then gemv32 n (mk Float.toFloat32 _ 1) (mk Float.toFloat32 _ 2)
+          else gemv64 n (mk id _ 1) (mk id _ 2)
+        let mut best : Float := 1e30
+        for _ in [0:reps] do
+          let (ns, _, _) ← timeCall 1 0.0 f (calib := 2e6) (budget := 25e6)
+          best := min best ns
+        let bytes := (n * n * (if prec == "f32" then 4 else 8)).toFloat
+        IO.println s!"gemv {prec} n={n} {fmt2 (bytes / best)} GB/s ({fmt2 (best / 1e3)} us)"
     return 0
   let sizes := ((filter args "n").map (·.filterMap String.toNat?)).getD [64, 100, 128, 160, 200, 288, 512, 1000, 2000]
   let mbs : List (Option Nat) := ((filter args "mb").map (·.map String.toNat?)).getD [none]
-  let pteam : Option Nat := (filter args "pteam").bind (·.head? >>= String.toNat?)
   for prec in ["f32", "f64"] do
     unless pass args "prec" prec do continue
     for n in sizes do
-      unless pass args "n" (toString n) do continue
-      let A64 := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => val i.1 1)
-      let B64 := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => val i.1 2)
-      let A32 := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 1).toFloat32)
-      let B32 := AnyBuf.ofTensor (Tensor.ofFn (I := Fin (n * n)) fun i => (val i.1 2).toFloat32)
-      for variant in ["c", "p", "auto", "p1", "pack"] do
-        if (variant == "p1" || variant == "pack") && (filter args "variant").isNone then continue
+      let A64 := mk id (h(n).prod h(n)).numel 1
+      let B64 := mk id (h(n).prod h(n)).numel 2
+      let A32 := mk Float.toFloat32 (h(n).prod h(n)).numel 1
+      let B32 := mk Float.toFloat32 (h(n).prod h(n)).numel 2
+      for variant in ["c", "p", "auto"] do
         unless pass args "variant" variant do continue
-        for team in (if variant == "auto" then [0] else ((filter args "team").map (·.filterMap String.toNat?)).getD [1, 2, 4, 8, 16, 32]) do
-         for mb in (if variant == "p" || variant == "p1" then mbs else [none]) do
-          let f : Float → Float := if prec == "f32" then run32 variant n team A32 B32 (mb := mb) (pteam := pteam)
-            else run64 variant n team A64 B64 (mb := mb) (pteam := pteam)
+        for mb in (if variant == "p" then mbs else [none]) do
+          let f : Float → Float := if prec == "f32" then run32 variant n A32 B32 (mb := mb)
+            else run64 variant n A64 B64 (mb := mb)
           let mut best : Float := 1e30
           for _ in [0:reps] do
             let (ns, _, _) ← timeCall 1 0.0 f (calib := 2e6) (budget := 25e6)
             best := min best ns
           let flop := 2.0 * (n * n * n).toFloat
-          IO.println s!"gemm {prec} {variant} n={n} team={if variant == "auto" then "table" else toString team}\
-            {match mb with | some m => s!" mb={m}" | none => ""} {fmt2 (flop / best)} GFLOP/s ({fmt2 (best / 1e3)} us)"
+          IO.println s!"gemm {prec} {variant} n={n}{match mb with | some m => s!" mb={m}" | none => ""} \
+            {fmt2 (flop / best)} GFLOP/s ({fmt2 (best / 1e3)} us)"
   return 0
 
 end NumLean.Benchmarks.Host.ParBench

@@ -14,15 +14,14 @@ public import Tests.Kernel.Host.Util
 `runComplex`, at `Float32` (for `Complex32`) and at `Float64` (for `Complex64`), with data that is not exactly
 representable (the equalities are of bits, with every rounding):
 
-* **every complex kernel, launched and checked** (`check`, `Tests/Kernel/Host/Util.lean`): the compiled launch
-  against the reference semantics, then every other compiled code that is valid for the launch (64-bit integers,
-  with and without bounds tests), with the verdict of the test of the launch pinned: `cupdN op r` for the six
+* **every complex kernel, launched and checked** (`check`, `Tests/Kernel/Host/Util.lean`): the launch
+  against the reference semantics, with the verdict of the test of the launch pinned: `cupdN op r` for the six
   operations (one axis, two axes with a transposed destination, a launch with loads outside, a launch that needs
   64-bit integers), `cgatherN r`, `couterK`, `cgemvK`, `cgemmK` for every conjugation flag (with a batch),
   `cgemmStrip` for every width of strip and every conjugation flag (a batch, a last strip moved inward),
-  `cuntile`, `cgemvStrip`, `cuntileV`, `cdotK`, `csumK`; and the tables of the families have the members `0, …, 6`;
+  `cuntile`, `cgemvStrip`, `cuntileV`, `cdotK`, `csumK`;
 * **every method of `Host.Cx.tensorRingOps32` and `Host.Cx.tensorRingOps64`** (the eleven methods of
-  `TensorRingOps`, each a compiled operation of `Host/Complex/Ops.lean`)
+  `TensorRingOps`, each an operation of `NumLean/Kernel/Complex/Ops.lean`)
   * against **the interpreter** (`Cx.tensorRingOps` through the default `KernelOps`), and
   * against **NumLean's generic loops** (`instTensorRingOpsOfArrayType`, which the instances of `Complex32` and
     `Complex64` are for the logic),
@@ -78,126 +77,112 @@ def csameBits (X : PrecOps R) (what : String) (got want : K) : IO Unit := do
 
 /-! ### The kernels -/
 
-/-- The member `r` of a family, which the table must have. -/
-def member {fam : Nat → Kernel} (F : Host.Family fam R) (r : Nat) (name : String)
-    (f : Host.Code (fam r) R → IO Unit) : IO Unit :=
-  match F r with
-  | some c => f c
-  | none => throw <| IO.userError s!"host backend test failed: the member {r} of {name} is not compiled"
-
 /-- The launches of the update kernel `cupdN op r` for `r = 0, 1, 2`: one axis with strides, contiguous, with
 loads outside, with an offset that needs 64-bit integers, with one that no machine integer holds; two axes with a
 transposed destination; no axis. -/
-def cxUpd (T : Tally) (X : PrecOps R) (L : Host.CxCodes R) (op : Cx.Op) (oname : String) : IO Unit := do
+def cxUpd [HasHostScalar R Rs] (T : Tally) (X : PrecOps R) (op : Cx.Op) (oname : String) : IO Unit := do
   let alpha : SmallTensor R h(2) := pg X 3 5
   let ys : Tensor R (Fin (13 * 2)) := vec _ (g X 101)
   let P := pdat X 12 102
-  member (L.cupdN op) 1 s!"cupdN {oname}" fun c => do
-    let p1 (xo xs yo ys : Int) : Env R (cupdN op 1).toKernel.sig.params :=
-      (alpha, Env.ints (fun j => [xo, xs, yo, ys].getD j 0) _)
-    check T X s!"cupdN {oname} 1" c (p1 1 2 0 3) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4] ys true
-      (expect := some .i32In)
-    check T X s!"cupdN {oname} 1, contiguous" c (p1 0 1 1 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [12] ys
-      true (expect := some .i32In)
-    check T X s!"cupdN {oname} 1, outside" c (p1 1 2 0 3) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [7] ys false
-      (expect := some .i32)
-    check T X s!"cupdN {oname} 1, 64-bit" c (p1 3000000000 1 0 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4]
-      ys (!op.usesX) (expect := some (if op.usesX then .i64 else .i64In))
-    check T X s!"cupdN {oname} 1, too big" c (p1 (10 ^ 30) 1 0 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4]
-      ys false (expect := some .semantics)
+  let c := (cupdN op 1).toKernel
+  let p1 (xo xs yo ys : Int) : Env R (cupdN op 1).toKernel.sig.params :=
+    (alpha, Env.ints (fun j => [xo, xs, yo, ys].getD j 0) _)
+  check T X s!"cupdN {oname} 1" c (p1 1 2 0 3) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4] ys true
+    (expect := some .i64In)
+  check T X s!"cupdN {oname} 1, contiguous" c (p1 0 1 1 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [12] ys
+    true (expect := some .i64In)
+  check T X s!"cupdN {oname} 1, outside" c (p1 1 2 0 3) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [7] ys false
+    (expect := some .i64)
+  check T X s!"cupdN {oname} 1, 64-bit" c (p1 3000000000 1 0 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4]
+    ys (!op.usesX) (expect := some (if op.usesX then .i64 else .i64In))
+  check T X s!"cupdN {oname} 1, too big" c (p1 (10 ^ 30) 1 0 1) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [4]
+    ys false (expect := some .semantics)
   -- two axes: `x` through the strides (5, 1) from 0, `y` through (1, 6) from 2 (a transposed destination)
   let y2 : Tensor R (Fin (30 * 2)) := vec _ (g X 103)
   let P2 := pdat X 20 104
-  member (L.cupdN op) 2 s!"cupdN {oname}" fun c2 => do
-    let p2 (f : List Int) : Env R (cupdN op 2).toKernel.sig.params := (alpha, Env.ints (fun j => f.getD j 0) _)
-    check T X s!"cupdN {oname} 2" c2 (p2 [0, 5, 1, 2, 1, 6]) (AnyBuf.ofTensor y2, (AnyBuf.ofTensorArr P2, ())) [4, 5] y2
-      true (expect := some .i32In)
-    check T X s!"cupdN {oname} 2, outside" c2 (p2 [0, 5, 1, 2, 1, 7]) (AnyBuf.ofTensor y2, (AnyBuf.ofTensorArr P2, ()))
-      [4, 5] y2 false (expect := some .i32)
+  let c2 := (cupdN op 2).toKernel
+  let p2 (f : List Int) : Env R (cupdN op 2).toKernel.sig.params := (alpha, Env.ints (fun j => f.getD j 0) _)
+  check T X s!"cupdN {oname} 2" c2 (p2 [0, 5, 1, 2, 1, 6]) (AnyBuf.ofTensor y2, (AnyBuf.ofTensorArr P2, ())) [4, 5] y2
+    true (expect := some .i64In)
+  check T X s!"cupdN {oname} 2, outside" c2 (p2 [0, 5, 1, 2, 1, 7]) (AnyBuf.ofTensor y2, (AnyBuf.ofTensorArr P2, ()))
+    [4, 5] y2 false (expect := some .i64)
   -- no axis: one entry
-  member (L.cupdN op) 0 s!"cupdN {oname}" fun c0 => do
-    let p0 (xo yo : Int) : Env R (cupdN op 0).toKernel.sig.params := (alpha, Env.ints (fun j => [xo, yo].getD j 0) _)
-    check T X s!"cupdN {oname} 0" c0 (p0 3 7) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [] ys true
-      (expect := some .i32In)
-  unless ((L.cupdN op) 6).isSome && ((L.cupdN op) 7).isNone do
-    throw <| IO.userError s!"host backend test failed: the table of cupdN {oname} has not the members 0 to 6"
+  let c0 := (cupdN op 0).toKernel
+  let p0 (xo yo : Int) : Env R (cupdN op 0).toKernel.sig.params := (alpha, Env.ints (fun j => [xo, yo].getD j 0) _)
+  check T X s!"cupdN {oname} 0" c0 (p0 3 7) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) [] ys true
+    (expect := some .i64In)
 
 /-- **Every complex kernel, launched and checked**, at one precision. -/
-def cxKernels (T : Tally) (X : PrecOps R) (L : Host.CxCodes R) : IO Unit := do
+def cxKernels [HasHostScalar R Rs] (T : Tally) (X : PrecOps R) : IO Unit := do
   let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
   let alpha : SmallTensor R h(2) := pg X 3 5
   for (op, oname) in [(Cx.Op.axpy, "axpy"), (.mul, "mul"), (.scal, "scal"), (.set, "set"), (.add, "add"), (.xpby, "xpby")] do
-    cxUpd T X L op oname
+    cxUpd T X op oname
   -- `cgatherN`: the column-major layout of a matrix and of a tensor of rank 3, and a contiguous slice
   let gath {q : Rank} (shape : Shape q) {n : Nat} (xmap : Layout shape h(n)) (name : String) : IO Unit := do
-    member L.cgatherN (Layout.dims1 xmap).length "cgatherN" fun c =>
-      check T X s!"cgatherN {name}" c (Env.ints (Layout.ints1 xmap) _) (AnyBuf.ofTensorArr (pdat X n 105), ())
-        [shape.numel] (z (shape.numel * 2)) true (expect := some .i32In)
+    check T X s!"cgatherN {name}" (cgatherN (Layout.dims1 xmap).length).toKernel (Env.ints (Layout.ints1 xmap) _)
+      (AnyBuf.ofTensorArr (pdat X n 105), ()) [shape.numel] (z (shape.numel * 2)) true (expect := some .i64In)
   gath h(3, 5) (Layout.colMajor _) "h(3, 5) column-major"
   gath h(3, 5) (Layout.rowMajor _) "h(3, 5) row-major"
   gath h(2, 3, 4) (Layout.colMajor _) "h(2, 3, 4) column-major"
   gath h(7) (Layout.contiguous1D (len := 7) (n := 11) 3 (by omega)) "a slice"
   gath h(7) (FinHTupleMap.strided1D (len := 7) (n := 22) 1 3 ⟨by omega, by decide⟩) "a slice with a stride"
-  unless (L.cgatherN 6).isSome && (L.cgatherN 7).isNone do
-    throw <| IO.userError "host backend test failed: the table of cgatherN has not the members 0 to 6"
   -- `couterK`
-  check T X "couterK" L.couterK ((5 : Int), (alpha, ())) (AnyBuf.ofTensorArr (pdat X 4 106), (AnyBuf.ofTensorArr (pdat X 5 107), ()))
-    [20] (z 40) true (expect := some .i32In)
-  check T X "couterK, outside" L.couterK ((5 : Int), (alpha, ()))
-    (AnyBuf.ofTensorArr (pdat X 3 106), (AnyBuf.ofTensorArr (pdat X 5 107), ())) [20] (z 40) false (expect := some .i32)
+  check T X "couterK" couterK.toKernel ((5 : Int), (alpha, ())) (AnyBuf.ofTensorArr (pdat X 4 106), (AnyBuf.ofTensorArr (pdat X 5 107), ()))
+    [20] (z 40) true (expect := some .i64In)
+  check T X "couterK, outside" couterK.toKernel ((5 : Int), (alpha, ()))
+    (AnyBuf.ofTensorArr (pdat X 3 106), (AnyBuf.ofTensorArr (pdat X 5 107), ())) [20] (z 40) false (expect := some .i64)
   -- `cgemvK`, `cgemmK`: every conjugation flag
   for conjA in [false, true] do
-    check T X s!"cgemvK {conjA}" (L.cgemvK conjA) ((7 : Int), (alpha, ()))
-      (AnyBuf.ofTensorArr (pdat X 35 108), (AnyBuf.ofTensorArr (pdat X 7 109), ())) [5] (z 10) true (expect := some .i32In)
-    check T X s!"cgemvK {conjA}, outside" (L.cgemvK conjA) ((7 : Int), (alpha, ()))
-      (AnyBuf.ofTensorArr (pdat X 35 108), (AnyBuf.ofTensorArr (pdat X 6 109), ())) [5] (z 10) false (expect := some .i32)
+    check T X s!"cgemvK {conjA}" (cgemvK conjA).toKernel ((7 : Int), (alpha, ()))
+      (AnyBuf.ofTensorArr (pdat X 35 108), (AnyBuf.ofTensorArr (pdat X 7 109), ())) [5] (z 10) true (expect := some .i64In)
+    check T X s!"cgemvK {conjA}, outside" (cgemvK conjA).toKernel ((7 : Int), (alpha, ()))
+      (AnyBuf.ofTensorArr (pdat X 35 108), (AnyBuf.ofTensorArr (pdat X 6 109), ())) [5] (z 10) false (expect := some .i64)
     for conjB in [false, true] do
       -- a batch of 2 products of 3 x 4 and 4 x 5
-      check T X s!"cgemmK {conjA} {conjB}" (L.cgemmK conjA conjB) ((3 : Int), ((5 : Int), ((4 : Int), (alpha, ()))))
+      check T X s!"cgemmK {conjA} {conjB}" (cgemmK conjA conjB).toKernel ((3 : Int), ((5 : Int), ((4 : Int), (alpha, ()))))
         (AnyBuf.ofTensorArr (pdat X 24 110), (AnyBuf.ofTensorArr (pdat X 40 111), ())) [30] (z 60) true
-        (expect := some .i32In)
-      check T X s!"cgemmK {conjA} {conjB}, outside" (L.cgemmK conjA conjB) ((3 : Int), ((5 : Int), ((4 : Int), (alpha, ()))))
+        (expect := some .i64In)
+      check T X s!"cgemmK {conjA} {conjB}, outside" (cgemmK conjA conjB).toKernel ((3 : Int), ((5 : Int), ((4 : Int), (alpha, ()))))
         (AnyBuf.ofTensorArr (pdat X 24 110), (AnyBuf.ofTensorArr (pdat X 39 111), ())) [30] (z 60) false
-        (expect := some .i32)
+        (expect := some .i64)
   -- `cgemmStrip`, `cuntile`: every width of strip and every conjugation flag; a batch of 2 products of 3 x 4 and
   -- 4 x J with J = tn + 3 columns (two strips a row, the second moved inward)
-  for S in L.strips do
-    let tn := S.tn
-    let J := tn + 3
+  for tn in [16, 32] do
+    let J : Nat := tn + 3
     for conjA in [false, true] do
       for conjB in [false, true] do
-        check T X s!"cgemmStrip {conjA} {conjB} {tn}" (S.strip conjA conjB) ((3 : Int), ((J : Int), ((4 : Int), ())))
+        check T X s!"cgemmStrip {conjA} {conjB} {tn}" (cgemmStrip conjA conjB tn).toKernel ((3 : Int), ((J : Int), ((4 : Int), ())))
           (AnyBuf.ofTensorArr (pdat X 24 115), (AnyBuf.ofTensorArr (pdat X (8 * J) 116), ())) [6, 2] (z (12 * (tn * 2)))
-          true (expect := some .i32In)
-        check T X s!"cgemmStrip {conjA} {conjB} {tn}, outside" (S.strip conjA conjB)
+          true (expect := some .i64In)
+        check T X s!"cgemmStrip {conjA} {conjB} {tn}, outside" (cgemmStrip conjA conjB tn).toKernel
           ((3 : Int), ((J : Int), ((4 : Int), ())))
           (AnyBuf.ofTensorArr (pdat X 24 115), (AnyBuf.ofTensorArr (pdat X (8 * J - 1) 116), ())) [6, 2]
-          (z (12 * (tn * 2))) false (expect := some .i32)
+          (z (12 * (tn * 2))) false (expect := some .i64)
     -- every load of `cuntile` is inside; the analysis of the bounds does not see that the position of a column in
     -- its strip is below `tn` (`j - min (J - tn) (j / tn * tn)`), so its launches keep the bounds tests
-    check T X s!"cuntile {tn}" S.untile ((2 : Int), (alpha, ())) (AnyBuf.ofTensor (vec (12 * (tn * 2)) (g X 117)), ())
-      [6, J] (z (6 * J * 2)) true (expect := some .i32)
+    check T X s!"cuntile {tn}" (cuntile tn).toKernel ((2 : Int), (alpha, ())) (AnyBuf.ofTensor (vec (12 * (tn * 2)) (g X 117)), ())
+      [6, J] (z (6 * J * 2)) true (expect := some .i64)
   -- `cgemvStrip`, `cuntileV`: a product of 11 x 5 (two strips of 8 rows, the second moved inward)
-  for S in L.vstrips do
-    let tm := S.tm
-    let I := tm + 3
+  for tm in [8] do
+    let I : Nat := tm + 3
     for conjA in [false, true] do
-      check T X s!"cgemvStrip {conjA} {tm}" (S.strip conjA) ((I : Int), ((5 : Int), ()))
+      check T X s!"cgemvStrip {conjA} {tm}" (cgemvStrip conjA tm).toKernel ((I : Int), ((5 : Int), ()))
         (AnyBuf.ofTensorArr (pdat X (I * 5) 118), (AnyBuf.ofTensorArr (pdat X 5 119), ())) [2] (z (2 * (tm * 2))) true
-        (expect := some .i32In)
-      check T X s!"cgemvStrip {conjA} {tm}, outside" (S.strip conjA) ((I : Int), ((5 : Int), ()))
+        (expect := some .i64In)
+      check T X s!"cgemvStrip {conjA} {tm}, outside" (cgemvStrip conjA tm).toKernel ((I : Int), ((5 : Int), ()))
         (AnyBuf.ofTensorArr (pdat X (I * 5) 118), (AnyBuf.ofTensorArr (pdat X 4 119), ())) [2] (z (2 * (tm * 2))) false
-        (expect := some .i32)
-    check T X s!"cuntileV {tm}" S.untile (alpha, ()) (AnyBuf.ofTensor (vec (2 * (tm * 2)) (g X 120)), ()) [I]
-      (z (I * 2)) true (expect := some .i32)
+        (expect := some .i64)
+    check T X s!"cuntileV {tm}" (cuntileV tm).toKernel (alpha, ()) (AnyBuf.ofTensor (vec (2 * (tm * 2)) (g X 120)), ()) [I]
+      (z (I * 2)) true (expect := some .i64)
   -- `cdotK`, `csumK`: one work item
-  check T X "cdotK" L.cdotK ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 37 113), ()))
-    [1] (z 2) true (expect := some .i32In)
-  check T X "cdotK, outside" L.cdotK ((37 : Int), ())
-    (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 30 113), ())) [1] (z 2) false (expect := some .i32)
-  check T X "csumK" L.csumK ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 114), ()) [1] (z 2) true
-    (expect := some .i32In)
-  check T X "csumK, empty" L.csumK ((0 : Int), ()) (AnyBuf.ofTensorArr (pdat X 0 114), ()) [1] (z 2) true
+  check T X "cdotK" cdotK.toKernel ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 37 113), ()))
+    [1] (z 2) true (expect := some .i64In)
+  check T X "cdotK, outside" cdotK.toKernel ((37 : Int), ())
+    (AnyBuf.ofTensorArr (pdat X 37 112), (AnyBuf.ofTensorArr (pdat X 30 113), ())) [1] (z 2) false (expect := some .i64)
+  check T X "csumK" csumK.toKernel ((37 : Int), ()) (AnyBuf.ofTensorArr (pdat X 37 114), ()) [1] (z 2) true
+    (expect := some .i64In)
+  check T X "csumK, empty" csumK.toKernel ((0 : Int), ()) (AnyBuf.ofTensorArr (pdat X 0 114), ()) [1] (z 2) true
 
 /-! ### The methods -/
 
@@ -356,32 +341,22 @@ def cxAll (T : Tally) (X : PrecOps R) (A B : TensorRingOps Ks K) (name : String)
 
 end
 
-/-- The codes `L` with the strips of every product of two or more multiply-adds and every element-wise update of two
-or more entries on several threads (the team of all the cores; capped at run time by `NUMLEAN_THREADS`). -/
-def parCx {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
-    [ArrayType Rs R] (L : Host.CxCodes R) : Host.CxCodes R :=
-  { L with
-    sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 }
-    strips := L.strips.map fun S => { S with parFloor := 1, parTeam := Host.Tuning.ParMax.cores.word }
-    vstrips := L.vstrips.map fun S => { S with sched := { per := 1, max := Host.Tuning.ParMax.cores.word, cap := 64 } } }
-
 /-- The compiled complex kernels, the compiled structures against the interpreter and against the instances of
 the host. -/
 def runComplex : IO Unit := do
   let T ← Tally.new
-  cxKernels T p32 Host.cxCodes32
-  cxKernels T p64 Host.cxCodes64
-  IO.println s!"host backend, complex: {← T.launches.get} launches of the compiled complex kernels agree with the semantics bit for bit ({← T.calls.get} calls of compiled code; {← T.allIn.get} launches without bounds tests, {← T.fallbacks.get} by the semantics)"
+  cxKernels T p32
+  cxKernels T p64
+  IO.println s!"host backend, complex: {← T.launches.get} launches of the compiled complex kernels agree with the semantics bit for bit ({← T.allIn.get} launches without bounds tests, {← T.fallbacks.get} by the semantics)"
   let T ← Tally.new
-  cxAll T p32 Host.Cx.tensorRingOps32 (Cx.tensorRingOps (R := Float32)) "Complex32, compiled/interpreter" false
-  cxAll T p64 Host.Cx.tensorRingOps64 (Cx.tensorRingOps (R := Float64)) "Complex64, compiled/interpreter" false
-  -- the products by strips on several threads: the same bits
-  cxAll T p32 (Host.Cx.tensorRingOps (R := Float32) (parCx Host.cxCodes32) :
-      TensorRingOps (Buffer Complex32) Complex32) (Cx.tensorRingOps (R := Float32))
-    "Complex32, compiled on several threads/interpreter" false
-  cxAll T p64 (Host.Cx.tensorRingOps (R := Float64) (parCx Host.cxCodes64) :
-      TensorRingOps (Buffer Complex64) Complex64) (Cx.tensorRingOps (R := Float64))
-    "Complex64, compiled on several threads/interpreter" false
+  let spec32 : TensorRingOps (Buffer Complex32) Complex32 :=
+    letI : KernelOps Float32 := instKernelOpsDefault
+    Cx.tensorRingOps (R := Float32)
+  let spec64 : TensorRingOps (Buffer Complex64) Complex64 :=
+    letI : KernelOps Float64 := instKernelOpsDefault
+    Cx.tensorRingOps (R := Float64)
+  cxAll T p32 Host.Cx.tensorRingOps32 spec32 "Complex32, compiled/interpreter" false
+  cxAll T p64 Host.Cx.tensorRingOps64 spec64 "Complex64, compiled/interpreter" false
   IO.println s!"host backend, complex: {← T.calls.get} calls of the eleven methods of Host.Cx.tensorRingOps32 and Host.Cx.tensorRingOps64 agree with the interpreter (Cx.tensorRingOps) bit for bit"
   let T ← Tally.new
   cxAll T p32 Host.Cx.tensorRingOps32 (instTensorRingOpsOfArrayType : TensorRingOps (Buffer Complex32) Complex32)
@@ -415,14 +390,14 @@ unsafe def runComplexInPlace : IO Unit := do
   -- a tensor of its own (built from `y0` by another expression: the compiler shares equal expressions)
   let y : Complex64^[N] := Tensor.ofFn fun i => y0[i]
   let addr := ptrAddrUnsafe y.data
-  let r := Host.Ops.caxpy Host.cxCodes64 a x row y row hrow
+  let r := Ops.caxpy (R := Float64) a x row y row hrow
   csame p64 "caxpy in place, a tensor of its own" r want
   unless ptrAddrUnsafe r.data == addr do
     throw <| IO.userError "host backend test failed: an update in place of a complex tensor that nothing else holds made a copy"
   -- a tensor that is still held
   let y' : Complex64^[N] := Tensor.ofFn fun i => y0[i] + 0
   let addr' := ptrAddrUnsafe y'.data
-  let r' := Host.Ops.caxpy Host.cxCodes64 a x row y' row hrow
+  let r' := Ops.caxpy (R := Float64) a x row y' row hrow
   csame p64 "caxpy in place, a held tensor" r' want
   if ptrAddrUnsafe r'.data == addr' then
     throw <| IO.userError "host backend test failed: an update in place stored into a complex tensor that is still held"

@@ -23,7 +23,7 @@ package «NumLean» where
 require mathlib from git
   "https://github.com/leanprover-community/mathlib4.git" @ "v4.37.0-rc2"
 
-/-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Extern/Par.lean`): one
+/-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Par.lean`): one
 object file, compiled with the system C compiler `cc` (Lean's toolchain has no headers of the C library).
 `-std=gnu11` and no `_FORTIFY_SOURCE`: the object is linked against the C library that Lean links programs with,
 which is older than the headers of the system. The trace covers the header. -/
@@ -37,18 +37,19 @@ target numleanPar pkg : System.FilePath := do
 /-- **The host JIT** (`c/numlean_jit.c`, `NumLean/Kernel/Host/Jit.lean`): the table of the process from keys to the
 compiled code of kernels, the loading of code compiled at run time (`dlopen`, after comparing the C text on disk with
 the text of the kernel), the locks of a key and of a file of the disk cache, the memo of kernels made at run time.
-Built like `numleanPar`. -/
+Built like `numleanPar`, without the assertions of `lean.h` (`-DNDEBUG`, as Lake compiles the C of the library): every launch
+goes through it. -/
 target numleanJit pkg : System.FilePath := do
   let src ← inputTextFile (pkg.dir / "c" / "numlean_jit.c")
   let header := TextFilePath.mk (pkg.dir / "c" / "numlean_par.h")
   let withHeader := do return (← getLeanTrace).mix (← computeTrace header)
   buildO (pkg.buildDir / "c" / "numlean_jit.o") src #["-I", (← getLeanIncludeDir).toString]
-    #["-std=gnu11", "-fPIC", "-O2", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
+    #["-std=gnu11", "-fPIC", "-O2", "-DNDEBUG", "-U_FORTIFY_SOURCE", "-ffp-contract=off", "-pthread"] "cc" withHeader
 
 -- `precompileLibrary`: the library is compiled into one shared library (`libNumLean_NumLean.so`), which Lake
 -- loads for every module that imports it from outside of it (the tests, the benchmarks, a user's project). The
--- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels compiled by
--- `@[kernel_extern]`, whose C exists only inside the C of their modules, run under `#eval` as in a program
+-- interpreter of Lean (`#eval`, `#guard`) then calls the compiled code of the library: the kernels that the library
+-- registers, whose C exists only inside the C of their modules, run under `#eval` as in a program
 -- (`Tests/Kernel/Host/EvalCompiled.lean`). It needs the shared libraries of the dependencies (Mathlib, Batteries,
 -- ...), which Lake builds from their C on the first build. The modules of the library itself are elaborated without
 -- it.
@@ -59,7 +60,7 @@ target numleanJit pkg : System.FilePath := do
 -- a package. The JIT needs `dlopen`, which the C library has (glibc 2.34 and later).
 lean_lib NumLean where
   precompileLibrary := true
-  -- the linter of the JIT's call sites (`Kernel/Host/Jit/Annotation.lean`) is on inside NumLean only (`weak.`: the
+  -- the linter of the JIT's call sites (`Kernel/Run/JitUnfold.lean`) is on inside NumLean only (`weak.`: the
   -- modules that do not import it ignore it); a package that imports NumLean has it off unless it sets it
   leanOptions := #[⟨`weak.linter.numlean.jitSites, true⟩]
   moreLinkObjs := #[numleanPar, numleanJit]
@@ -71,6 +72,9 @@ lean_lib NumLean.Storage.Internal.Native where
   precompileModules := true
 
 lean_lib NumLean.Scalar.Internal.FastLiterals where
+  precompileModules := true
+
+lean_lib NumLean.Scalar.Internal.ElementaryCalls where
   precompileModules := true
 
 /-! ## The tuning tables of the build
@@ -357,3 +361,17 @@ lean_exe ofFnKBench where
 
 lean_exe hostJitBench where
   root := `Benchmarks.Kernel.Host.JitBench
+
+-- The launches of `KernelOps` at the host against the code compiled with the package, and their first launches.
+lean_lib Benchmarks.Kernel.Host.KernelLaunchBench where
+  globs := #[.submodules `Benchmarks.Kernel.Host.KernelLaunchBench]
+
+lean_exe hostKernelLaunchBench where
+  root := `Benchmarks.Kernel.Host.KernelLaunchBench
+
+-- Time steps with several launches of `Tensor.ofFnK` on small grids (the kernels are those of Lanyon).
+lean_lib Benchmarks.Kernel.Host.StepBench where
+  globs := #[.submodules `Benchmarks.Kernel.Host.StepBench]
+
+lean_exe hostStepBench where
+  root := `Benchmarks.Kernel.Host.StepBench

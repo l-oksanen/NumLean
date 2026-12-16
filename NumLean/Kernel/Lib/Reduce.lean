@@ -35,18 +35,17 @@ walk the whole array with the stride `P`** (a device: every step reads one conti
 
 | kernels | file | what distinguishes it | launched by | runs on |
 |---|---|---|---|---|
-| `sumLanes lg`, `sumLanes8` | here, `Reduce/Run.lean` | the sum of a flat tensor `x[i]`; the launches `sumPartials`, `sumPartialsNew` | the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`, `Ops.mapSumByLanes`: the sum of the `G` partial sums by one group | a device |
+| `sumLanes lg`, `sumLanes8` | here, `Reduce/Run.lean` | the sum of a flat tensor `x[i]`; the launches `sumPartials`, `sumPartialsNew` | the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`: the sum of the `G` partial sums by one group | a device |
 | `sumLanesN lg r`, `sumLanesN8` | `Reduce/Lanes.lean` | the sum of the entries of a layout of `r` axes | `Ops.sumByLanes` (`Ops.sumPartialsByLanes`) | a device |
 | `dotLanesN lg r`, `dotLanesN8` | `Reduce/Lanes.lean` | the dot product of the entries of two layouts | `Ops.dotByLanes` (`Ops.dotPartialsByLanes`) | a device |
 | `gemvLanesAN lg ra rx`, `gemvLanesANc lg` | `Reduce/Lanes.lean` | the rows of `alpha * A x`, `A` and `x` through their layouts, `alpha` in the kernel; `gemvLanesAN8`, `gemvLanesAN6`, `gemvLanesAN5` are its tables by the number of lanes | `Ops.gemvNewByLanes` | a device |
 | `gemvLanesN lg r` | `Reduce/Lanes.lean` | the rows of `A x` for a row-major `x` | the reference form of the proofs (`Kernel/Ops/Internal/Gemv.lean`); `gemvLanesN8` and its table are used by tests only | |
-| `MapExpr.sumLanesN k lg r` | `Lib/MapSum.lean` | `sumLanesN` with the tree `k` of an element-wise map at the loads | `Ops.mapSumByLanes` | a device |
-| `sumChunkN lg r`, `sumChunkN4` | `Reduce/Chunk.lean` | the sum of a layout, one group of `16` lanes over consecutive entries | `Ops.sumByChunks`; `Host.Ops.sumByChunks` | the host |
-| `dotChunkN lg r`, `dotChunkN4` | `Reduce/Chunk.lean` | the dot product of two layouts, the same order | `Ops.dotByChunks`; `Host.Ops.dotByChunks` | the host |
-| `gemvChunkN lg r`, `gemvChunkN4` | `Reduce/Chunk.lean` | the rows of `A x` for a layout of any rank and a row-major `x` | `Ops.gemvRowsByChunks`; `Host.Ops.gemvRowsByChunksBuf` | the host |
-| `gemvMatChunk lg`, `gemvMatChunk4` | `Reduce/Chunk.lean` | the rows of `A x` for a matrix, from the offsets and strides of `A` and `x`: no division, no gather | `Ops.gemvRowsMat`; `Host.Ops.gemvRowsMat` | the host |
-| `gemvMatSet lg`, `gemvMatSet4` | `Reduce/Chunk.lean` | `gemvMatChunk` storing `alpha` times the row through a layout of `y` | `Ops.gemvNewMat`, `Ops.gemvSetMat`; `Host.Ops.gemvNewMat`, `Host.Ops.gemvSetMat` | the host |
-| `gemvCol tr` | `Reduce/Col.lean`, `Reduce/ColRun.lean` | the sums of `gemvMatChunk` for a matrix stored by columns, a block of `tr` rows per group; the launch `Gemv.colNew` | `Host.Ops.gemvNewMat`, for a matrix stored by columns | the host |
+| `sumChunkN lg r`, `sumChunkN4` | `Reduce/Chunk.lean` | the sum of a layout, one group of `16` lanes over consecutive entries | `Ops.sumByChunks` | the host |
+| `dotChunkN lg r`, `dotChunkN4` | `Reduce/Chunk.lean` | the dot product of two layouts, the same order | `Ops.dotByChunks` | the host |
+| `gemvChunkN lg r`, `gemvChunkN4` | `Reduce/Chunk.lean` | the rows of `A x` for a layout of any rank and a row-major `x` | `Ops.gemvRowsByChunks` | the host |
+| `gemvMatChunk lg`, `gemvMatChunk4` | `Reduce/Chunk.lean` | the rows of `A x` for a matrix, from the offsets and strides of `A` and `x`: no division, no gather | `Ops.gemvRowsMat` | the host |
+| `gemvMatSet lg`, `gemvMatSet4` | `Reduce/Chunk.lean` | `gemvMatChunk` storing `alpha` times the row through a layout of `y` | `Ops.gemvNewMat`, `Ops.gemvSetMat` | the host |
+| `gemvCol tr` | `Reduce/Col.lean`, `Reduce/ColRun.lean` | the sums of `gemvMatChunk` for a matrix stored by columns, a block of `tr` rows per group; the launch `Gemv.colNew` | `Ops.gemvNewMat`, for a matrix stored by columns | the host |
 
 The kernels of the rows of a matrix-vector product with the same number of lanes store the same bits, in either
 order of the loops (a lane of a row is the same sum): a launch of `gemvChunkN lg r` stores what a launch of

@@ -18,6 +18,7 @@ The theorems about `Cx.tensorRingOps` and `Cx.tensorRingOpsLanes` (`Complex/Tens
 * `lawfulTensorRingOps`: **`Cx.tensorRingOps` satisfies every law of `LawfulTensorRingOps`**: each method computes
   its `Vector` specification, for every complex scalar that computes on pairs (`ComplexPairArith`: `Complex64`,
   `Complex32`, `ℂ`), floats included;
+* `tensorRingOpsStrips_eq`: the structure by strips (`Cx.tensorRingOpsStrips`) is equal to it;
 * `lawfulRoundingComplexTensorRingOps_exact`: hence it satisfies the rounding law (it is NumLean's generic
   instance).
 
@@ -78,6 +79,13 @@ theorem lawfulTensorRingOps {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : R
     [PairStorage R K Rs Ks] [KernelOps R] [ComplexPairArith R K] :
     @LawfulTensorRingOps Ks K _ _ _ _ (tensorRingOps (R := R)) :=
   Internal.lawfulTensorRingOps
+
+/-- **The structure by strips is `Cx.tensorRingOps`**: the same tensors bit for bit, for any strips. -/
+theorem tensorRingOpsStrips_eq {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type}
+    [SmallTensorOps R Rt] [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks]
+    [PairStorage R K Rs Ks] [KernelOps R] (strips : List Strip) (vstrips : List VStrip) :
+    (tensorRingOpsStrips (R := R) strips vstrips : TensorRingOps Ks K) = tensorRingOps (R := R) :=
+  Internal.tensorRingOpsStrips_eq strips vstrips
 
 /-- **The exact-order complex kernels satisfy the rounding law**: `LawfulRoundingComplexTensorRingOps Ks K` for
 `Cx.tensorRingOps`, which is NumLean's generic instance. -/

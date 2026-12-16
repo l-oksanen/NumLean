@@ -17,7 +17,7 @@ public import NumLean.Kernel.Lib.ReduceLemmas
   given; the compiled `sumPartials` is it.
 
 A device adds `G` partial sums by `sumPartialsNew 1`: the second launch of `Ops.sumByLanes`, `Ops.dotByLanes`
-(`Kernel/Ops/Reduce.lean`) and `Ops.mapSumByLanes` (`Kernel/Ops/MapSum.lean`). The other kernels of the reductions
+(`Kernel/Ops/Reduce.lean`). The other kernels of the reductions
 are in `Lib/Reduce.lean`.
 
 Proof obligations kept here (the `@[csimp]` equation and what it needs): `Reduce.Lemmas.sumPartials_eq_new`,
@@ -39,6 +39,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- The partial sums of `x` over `G` groups of `256` lanes, into `zero`. -/
+@[jit_unfold]
 def sumPartials (G : Nat) {n : Nat} (x : R^[n]) (zero : R^[G]) : R^[G] :=
   sumLanes8.run ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, ()) [G] zero
     (Reduce.Lemmas.sum_independent 8 _ _ _ G G)
@@ -51,12 +52,13 @@ launch on a device. The compiled `sumPartials` is this (`@[csimp]`), with the te
 it only for the call does not build it in the compiled code, once the call is inlined. -/
 
 /-- The partial sums of `x` over `G` groups of `256` lanes, into a fresh output. -/
+@[jit_unfold]
 def sumPartialsNew (G : Nat) {n : Nat} (x : R^[n]) : R^[G] :=
   sumLanes8.runNew ((n : Int), (((G * 2 ^ 8 : Nat) : Int), ())) (AnyBuf.ofTensor x, ()) [G] G
     (Reduce.Lemmas.sum_independent 8 _ _ _ G G)
 
 /-- The compiled `sumPartials`: the tensor of zeros is not used. -/
-@[inline] def sumPartials.impl (G : Nat) {n : Nat} (x : R^[n]) (_zero : R^[G]) : R^[G] := sumPartialsNew G x
+@[inline, jit_unfold] def sumPartials.impl (G : Nat) {n : Nat} (x : R^[n]) (_zero : R^[G]) : R^[G] := sumPartialsNew G x
 
 /-! ### Proof obligations: the compiled launch -/
 

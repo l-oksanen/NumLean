@@ -6,7 +6,6 @@ module
 
 public import NumLean.Kernel.Host.Auto
 public import NumLean.Kernel.Host.CsimpSwaps
-public import NumLean.Kernel.Host.MapAuto
 public import NumLean.Scalar.Model
 
 /-!

@@ -7,8 +7,8 @@ module
 public import NumLean
 public meta import NumLean
 
-/-! The user API `Tensor.cmap`, `czipWith`, `cmapMax` and `cmapSum`
-(`NumLean/Tensor/Operations.lean`): the kernel and its proof are inferred by `compile_map`,
+/-! The user API `Tensor.map`, `zipWith`, `mapMax` and `mapSum` of complex
+tensors (`NumLean/Kernel/Map.lean`): the kernel is translated by `compile_map`,
 at `Complex64` and `ℂ`, with a captured scalar of each sort and inside a `fun c =>`. The maximum
 modulus and the squared Frobenius norm are stated by their laws and checked bit for bit against
 `Fin.foldl`/`Tensor.ofFn` references. -/
@@ -22,66 +22,66 @@ open NumLean
 /-! ### Inference at `Complex64` -/
 
 def cmapC64 (x : Complex64^[4]) : Complex64^[4] :=
-  x.cmap fun z => z * z + star z
+  x.map fun z => z * z + star z
 
 /-- A captured complex scalar and a captured real scalar become parameters. -/
 def cmapC64Params (c : Complex64) (s : Float64) (x : Complex64^[4]) : Complex64^[4] :=
-  x.cmap fun z => z * c + RCOps.make (RCOps.re z * s) (RCOps.im z)
+  x.map fun z => z * c + RCOps.make (RCOps.re z * s) (RCOps.im z)
 
 /-- Inside a `fun c =>`. -/
 def cmapLam : Complex64 → Complex64^[4] → Complex64^[4] :=
-  fun c x => x.cmap fun z => z * c
+  fun c x => x.map fun z => z * c
 
 def czipC64 (c : Complex64) (x y : Complex64^[4]) : Complex64^[4] :=
-  x.czipWith (fun a b => a * star b + c * a) y
+  x.zipWith (fun a b => a * star b + c * a) y
 
 def maxAbsC64 (x : Complex64^[4]) : Float64 :=
-  x.cmapMax fun z => RCOps.cabs z
+  x.mapMax fun z => RCOps.cabs z
 
 def frobC64 (x : Complex64^[4]) : Float64 :=
-  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+  x.mapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
 
 /-- A real parameter in a reduction. -/
 def sumShiftC64 (s : Float64) (x : Complex64^[4]) : Float64 :=
-  x.cmapSum fun z => RCOps.cabs z - s
+  x.mapSum fun z => RCOps.cabs z - s
 
 /-! ### Inference at `ℂ` -/
 
 noncomputable def cmapC (c : ℂ) (s : ℝ) (x : ℂ^[3]) : ℂ^[3] :=
-  x.cmap fun z => z * c + RCOps.make (RCOps.re z * s) (RCOps.im z)
+  x.map fun z => z * c + RCOps.make (RCOps.re z * s) (RCOps.im z)
 
 noncomputable def czipC (c : ℂ) (x y : ℂ^[3]) : ℂ^[3] :=
-  x.czipWith (fun a b => a * star b + c * a) y
+  x.zipWith (fun a b => a * star b + c * a) y
 
 noncomputable def maxAbsC (x : ℂ^[3]) : ℝ :=
-  x.cmapMax fun z => RCOps.cabs z
+  x.mapMax fun z => RCOps.cabs z
 
 noncomputable def frobC (x : ℂ^[3]) : ℝ :=
-  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+  x.mapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
 
 /-! ### The laws -/
 
 /-- The maximum modulus, in `x[i]` form. -/
 example (x : Complex64^[4]) :
-    x.cmapMax (fun z => RCOps.cabs z) =
+    x.mapMax (fun z => RCOps.cabs z) =
       Fin.foldl 3 (fun m i => ROps.max m (RCOps.cabs x[i.succ])) (RCOps.cabs x[0]) :=
-  Tensor.Lemmas.cmapMax_eq_foldl _ _ _
+  Tensor.Lemmas.mapMax_eq_foldl _ _ _
 
 example (x : ℂ^[3]) :
-    x.cmapMax (fun z => RCOps.cabs z) =
+    x.mapMax (fun z => RCOps.cabs z) =
       Fin.foldl 2 (fun m i => ROps.max m (RCOps.cabs x[i.succ])) (RCOps.cabs x[0]) :=
-  Tensor.Lemmas.cmapMax_eq_foldl _ _ _
+  Tensor.Lemmas.mapMax_eq_foldl _ _ _
 
 /-- The Frobenius sum, in `x[i]` form. -/
 example (x : Complex64^[4]) :
     frobC64 x = Fin.foldl 4 (fun s i => s + (RCOps.re x[i] * RCOps.re x[i] +
       RCOps.im x[i] * RCOps.im x[i])) 0 :=
-  Tensor.Lemmas.cmapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.mapSum_eq_foldl_fin _ _ _
 
 example (x : ℂ^[3]) :
     frobC x = Fin.foldl 3 (fun s i => s + (RCOps.re x[i] * RCOps.re x[i] +
       RCOps.im x[i] * RCOps.im x[i])) 0 :=
-  Tensor.Lemmas.cmapSum_eq_foldl_fin _ _ _
+  Tensor.Lemmas.mapSum_eq_foldl_fin _ _ _
 
 /-- The entry laws, through `simp`, at `ℂ`. -/
 example (c : ℂ) (s : ℝ) (x : ℂ^[3]) (i : Fin 3) :
@@ -92,11 +92,11 @@ example (c : ℂ) (x y : ℂ^[3]) (i : Fin 3) :
     (czipC c x y)[i] = x[i] * star y[i] + c * x[i] := by
   simp [czipC]
 
-noncomputable def cmapLamC (c : ℂ) (x : ℂ^[3]) : ℂ^[3] := x.cmap fun z => z * c
+noncomputable def cmapLamC (c : ℂ) (x : ℂ^[3]) : ℂ^[3] := x.map fun z => z * c
 
 example (c : ℂ) (x : ℂ^[3]) :
     cmapLamC c x = (Tensor.ofFn fun i => x[i] * c : ℂ^[3]) :=
-  Tensor.Lemmas.cmap_eq_ofFn _ _ _ _
+  Tensor.Lemmas.map_eq_ofFn _ _ _
 
 /-! ### Bit for bit against `Tensor.ofFn` and `Fin.foldl` at `Complex64` -/
 

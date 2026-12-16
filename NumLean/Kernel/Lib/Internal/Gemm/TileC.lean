@@ -586,7 +586,7 @@ theorem Internal.tileC_store_mem (tm tn I J K NB : Nat) (htm : 0 < tm) (htn : 0 
 
 /-- **The launch of `gemmTileC` stores to every position of the products** (`NB` matrices `I x J`, for tiles that
 fit them): the position `d` is the entry `(d mod (I J) / J, d mod J)` of the matrix `d / (I J)`
-(`tileC_store_mem`). The hypothesis of a launch into a fresh output that is not filled (`Host.Code.runNew`). -/
+(`tileC_store_mem`). The hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`). -/
 theorem Internal.tileC_covers (tm tn I J K NB : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I) (hJ : tn ≤ J)
     (alpha : R) (ao ab ar ac bo bb bg br bq : Int) (A B : BufView R .real) (d : Fin (NB * (I * J))) :
     ∃ x : R, ((d.val : Int), x) ∈ (gemmTileC tm tn).outStores (R := R) ((I : Int), ((J : Int), ((K : Int), (alpha, (ao, (ab, (ar, (ac, (bo, (bb, (bg, (br, (bq, ()))))))))))))) (A, (B, ()))

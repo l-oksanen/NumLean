@@ -13,12 +13,12 @@ public import NumLean
 each compute with compiled kernels; every result is compared **bit for bit** with the same computation run
 sequentially afterwards. The cases:
 
-* `maps`: eight map call sites of this module (`map_code`), never called before the tasks: their first calls, and so
+* `maps`: eight map call sites of this module (`compile_map`), never called before the tasks: their first calls, and so
   the probe of each compiled function (`Dialect.hostGuards`, the flag `hk_ieee`), race; fresh inputs per task.
 * `mapsShared`: the same maps on one input shared by every task (marked multi-threaded: read, never written).
 * `ring`, `ringShared`: `a • x + y`, `inner`, `x - a • y` on fresh and on shared operands.
 * `gemm`, `gemmShared`: `matMul` and `matVecMul` (`128 x 128`: at the floor of the schedule `gemm fast`, so the tiles
-  run on the pool of threads, `Host/Extern/Par.lean`);
+  run on the pool of threads, `Host/Par.lean`);
 * `gemmPar`, `gemmParShared`: `matMul` of `288 x 200` by `200 x 300` (well above the floor): eight tasks launch parallel
   products at once, sharing the threads of the pool (the budget), the first launches of the process among them.
 * `inplace`: an accumulator of the task updated in place 50 times (`a • x + y`, a map).

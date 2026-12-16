@@ -63,6 +63,7 @@ theorem Cx.Lemmas.le_blocks {b : Nat} (hb : 0 < b) (n : Nat) : n ≤ Cx.blocks b
 over the grid of `nb ⌈I / 16 t⌉ x ⌈J / 16 t⌉` groups into a fresh flat output of `2 N` scalars. For
 `N = nb I J` every entry is stored, and the launch carries the proof (`Kernel.runNewCovered`,
 `Cx.RegBF.Lemmas.covers`). For `t > 0`. -/
+@[jit_unfold]
 def Cx.regBFused (t : Nat) (ht : 0 < t) (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2))
     (A B : AnyBuf R (.vec 2)) (N : Nat) : Tensor (SmallTensor R h(2)) (Fin N) :=
   if hN : N = nb * (I * J) then
@@ -100,6 +101,7 @@ theorem Cx.Lemmas.fusedTile_pos (tune : DeviceTune) (nb I J : Nat) : 0 < Cx.fuse
 
 /-- The batched complex product with fused sums on a device, as `N` pairs: `Cx.regBFused` with the tile
 `Cx.fusedTile tune nb I J`. -/
+@[jit_unfold]
 def Cx.gemmFused (conjA conjB : Bool) (nb I J K : Nat) (alpha : SmallTensor R h(2)) (A B : AnyBuf R (.vec 2))
     (N : Nat) (tune : DeviceTune := {}) : Tensor (SmallTensor R h(2)) (Fin N) :=
   Cx.regBFused (Cx.fusedTile tune nb I J) (Cx.Lemmas.fusedTile_pos tune nb I J) conjA conjB nb I J K alpha A B N
@@ -116,6 +118,7 @@ variable {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {k
 
 /-- The fresh batched product with fused sums, as a row-major buffer of `real[2]` over `bs x (is x js)`: an operand
 is gathered only when its layout is not plain (`operandPairs`), then one launch of `Cx.gemmFused`. -/
+@[jit_unfold]
 def cgemmNewFusedPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
@@ -126,6 +129,7 @@ def cgemmNewFusedPairs {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tenso
 /-- The fresh batched complex matrix product `alpha * op(A[b]) op(B[b])` with fused sums, row-major over
 `bs x (is x js)`: what NumLean's `tensorGemmNew` takes when the backend wants fused products. One launch for plain
 operands. -/
+@[jit_unfold]
 def cgemmNewFused {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (tune : DeviceTune := {}) :
@@ -134,6 +138,7 @@ def cgemmNewFused {an bn : Nat} (conjA conjB : Bool) (alpha : K) (A : Tensor K (
 
 /-- `C[b] := alpha * op(A[b]) op(B[b]) + beta * C[b]` with fused sums, through layouts of any rank: the fresh
 product, then one update that puts it into `C` through `cmap`. Two launches for plain operands. -/
+@[jit_unfold]
 def cgemmFused {an bn cn : Nat} (conjA conjB : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : Tensor K (Fin bn))
     (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (C : Tensor K (Fin cn))

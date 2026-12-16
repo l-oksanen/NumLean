@@ -18,7 +18,7 @@ public meta import NumLean.Kernel.IR.ElemKernel
 
 `Kernel.bound` and `Kernel.boundAt` (`NumLean/Kernel/Machine/Bound.lean`) and `Kernel.boundsWhen`
 (`Machine/InBounds.lean`) bound integers by polynomials, and a product doubles the degree of a polynomial and
-squares its number of terms. `@[kernel_extern]` computes `Kernel.bound` when a module is compiled, so an analysis
+squares its number of terms. `@[jit_precompile]` computes `Kernel.bound` when a module is compiled, so an analysis
 that does not end is a build that does not end. Both analyses form a product only of polynomials of bounded size
 and keep only results of bounded size (`Bound.Poly.small`, `Bound.ibinS`, `InBounds.ibin`); beyond that they know
 nothing of the integer and answer `none`. Each kernel here is answered in well under a second:

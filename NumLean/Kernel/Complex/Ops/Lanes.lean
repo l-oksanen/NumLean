@@ -74,6 +74,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 /-- The sum of `G` pairs by one group of `2 ^ 8` lanes: the second launch of a reduction (`csumLanesN8` on
 the identity layout of one axis). The entry `0` is the tree over the lanes of the `G` pairs. -/
+@[jit_unfold]
 def sumPairs {G : Nat} (part : Tensor (SmallTensor R h(2)) (Fin G)) : Tensor (SmallTensor R h(2)) (Fin 1) :=
   pairsOfFlat ((csumLanesN8 1).runNew ((G : Int), (((1 * 2 ^ 8 : Nat) : Int), Env.ints idInts _))
     (AnyBuf.ofTensorArr part, ()) [1] (1 * 2) (Lemmas.csumLanesN_independent 8 _ _ _ _ _ 1 (1 * 2)))
@@ -94,6 +95,7 @@ variable {q : Rank} {shape : Shape q}
 
 /-- The partial sums of the entries of a layout over `G` groups of `2 ^ 8` lanes, as `G` pairs: one launch of
 `csumLanesN8` into a fresh output. -/
+@[jit_unfold]
 def csumPartialsByLanes (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) :
     Tensor (SmallTensor R h(2)) (Fin G) :=
   Cx.pairsOfFlat ((csumLanesN8 (Layout.dims1 xmap).length).runNew
@@ -105,11 +107,13 @@ def csumPartialsByLanes (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layo
 of groups `G`. One group: one launch, its pair the result; else the partial sums of `G` groups of `2 ^ 8` lanes,
 then their sum by one group: two launches. No gather; the result is the entry `0` of the fresh pairs read as
 complex scalars (on a device a pending scalar on that buffer: no further launch). -/
+@[jit_unfold]
 def csumByLanes (G : Nat) {n : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) : K :=
   (Cx.ofPairs (if G = 1 then csumPartialsByLanes (R := R) 1 xs xmap else Cx.sumPairs (csumPartialsByLanes (R := R) G xs xmap)))[(0 : Fin 1)]
 
 /-- The partial dot products of the entries of two layouts over `G` groups of `2 ^ 8` lanes, as `G` pairs: one
 launch of `cdotLanesN8` into a fresh output. -/
+@[jit_unfold]
 def cdotPartialsByLanes (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : Tensor (SmallTensor R h(2)) (Fin G) :=
   Cx.pairsOfFlat ((cdotLanesN8 (Layout.dims2 xmap ymap).length).runNew
@@ -121,6 +125,7 @@ def cdotPartialsByLanes (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : La
 takes (the first argument is conjugated), after the number of groups `G`. One group: one launch; else the partial
 products of `G` groups of `2 ^ 8` lanes, then their sum by one group: two launches. No gather; the result is the
 entry `0` of the fresh pairs read as complex scalars. -/
+@[jit_unfold]
 def cdotByLanes (G : Nat) {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) : K :=
   (Cx.ofPairs (if G = 1 then cdotPartialsByLanes (R := R) 1 xs xmap ys ymap
@@ -147,6 +152,7 @@ def cgemvRowL {an xn : Nat} (conjA : Bool) (A : Tensor K (Fin an)) (amap : Layou
 
 /-- The fresh product `alpha * op(A) x` as a row-major buffer of `real[2]` over `rows`: one launch of
 `cgemvLanesNc conjA lg`, a group of `2 ^ lg` lanes per row, the operands read through their layouts. -/
+@[jit_unfold]
 def cgemvNewByLanesPairs {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
     Tensor (SmallTensor R h(2)) (Fin rows.numel) :=
@@ -159,6 +165,7 @@ def cgemvNewByLanesPairs {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K 
 /-- The fresh complex matrix-vector product `alpha * op(A) x`, in parallel, row-major over `rows`: what
 NumLean's `tensorGemvNew` takes, then the number of lanes; `op` conjugates the entries of `A` when `conjA` is set.
 One launch of `cgemvLanesNc conjA lg`, `2 ^ lg` lanes per row. -/
+@[jit_unfold]
 def cgemvNewByLanes {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn)) (lg : Nat := 8) :
     Tensor K (Fin rows.numel) :=
@@ -167,6 +174,7 @@ def cgemvNewByLanes {an xn : Nat} (conjA : Bool) (alpha : K) (A : Tensor K (Fin 
 /-- `y := alpha * op(A) x + beta * y` on complex tensors through layouts of any rank, in parallel: what
 NumLean's `tensorGemv` takes. The fresh product by lanes, then one update that puts it into `y` through `ymap`:
 two launches. -/
+@[jit_unfold]
 def cgemvByLanes {an xn yn : Nat} (conjA : Bool) (alpha : K) (beta : Option K) (A : Tensor K (Fin an))
     (amap : Layout (.prod rows cols) h(an)) (x : Tensor K (Fin xn)) (xmap : Layout cols h(xn))
     (y : Tensor K (Fin yn)) (ymap : Layout rows h(yn)) (hy : ymap.Injective) (lg : Nat := 8) : Tensor K (Fin yn) :=

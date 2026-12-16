@@ -210,7 +210,8 @@ NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The fourth pass").
   | `Complex32` | 20.1 / 22.8 / 14.9 | 73.1 / 129 / 69.7 | 401 / 420 / 439 | 2954 / 3212 / 3631 | 23928 / 27579 / 29237 |
   | `Complex64` | 212 / 193 / 227 | 1399 / 1394 / 1418 | 10882 / 10866 / 12502 | 86487 / 86415 / 97974 | |
 
-* **The sum of an element-wise map with the tree at the loads** (`Ops.mapSumByLanes`, `MapExpr.sumLanesN`): the lanes
+* **The sum of an element-wise map with the tree at the loads** (`Ops.mapSumByLanes`, `MapExpr.sumLanesN`; both removed with the
+  trees of maps, December 2026: `mapSum` is now one work item in the order of its law, `(x.map f).sum` the sum by lanes): the lanes
   of `sumByLanes` with `acc + k(x[pos e])`, without the fresh tensor of the gather; the same tensor as the device's
   sum of the gather (`Ops.Lemmas.mapSumByLanes_eq`, from `Reduce.Internal.lanesBody_group` and
   `MapExpr.Lemmas.laneMapSumF_eq`). `Float32` `exp (v - c)`, device µs, `4097 / 10^6 + 1 / 10^7 + 1`: 12.2 / 24.2 /

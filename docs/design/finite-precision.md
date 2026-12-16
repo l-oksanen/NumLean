@@ -63,8 +63,7 @@ It never states an algebraic identity that would pin the evaluation (associativi
 `axpy a x y = a * x + y`, `rfl` spec lemmas). There are no exact `Lawful*` arithmetic instances at
 float storage; exact algebra stays at `ℝ` and `ℂ` (`Array` storage). The exceptions are the laws that state
 the order of evaluation itself, which an implementation chooses to keep: `npow_two` and `npow_three` of the scalar
-rounding classes ([Small powers](#small-powers)), and the classes `LawfulTensorKernelOps` and
-`LawfulComplexTensorKernelOps` (the maps and the sequential reductions, on every storage), and
+rounding classes ([Small powers](#small-powers)), and
 `LawfulTensorScatterAddOps` (every destination adds its contributions in the order of the indices; the instances
 at `Buffer Float32`, …, `Buffer Complex64`).
 
@@ -180,18 +179,18 @@ squared Euclidean norm of the entries; it is the dot-product law at `x · x`: wi
     (`fl(x·y) = (x + Δx)·y + e`, `|Δxᵢ| ≤ γ N |xᵢ|`) and `Tensor.matVecMul_backward`
     (`fl(A x) = (A + ΔA) x + e`).
   - `logSumExp` and `softmax` are example algorithms, not operations
-    (`NumLean/Tensor/Operations.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
+    (`NumLean/Kernel/Softmax.lean`, namespace `NumLean.Tensor`: `x.logSumExp`, `x.softmax`,
     with `x : R^[n + 1]`). They are max-shifted, with `Tensor.maxEntry` (same file), and written on `Tensor.map`, `mapSum` and `mapMax`
-    (they need `[TensorKernelOps Rs R]`, the bounds also `[LawfulTensorKernelOps Rs R]`; see
+    (they need `[KernelOps R]`, which `[RealModelOps R Rs]` gives; see
     [Element-wise code](#element-wise-code-tensormap)). The naive versions `logSumExpNaive` and `softmaxNaive`
-    (`x : R^[n]`) are there too. The bounds `logSumExp_error_le`, `softmax_error_le`,
+    (`x : R^[n]`) are in `NumLean/Tensor/Operations.lean`. The bounds `logSumExp_error_le`, `softmax_error_le`,
     `logSumExp_error_le_of_huge_spread`, `softmax_error_le_of_huge_spread`,
     `logSumExpNaive_error_le` and `softmaxNaive_error_le` (`NumLean/Rounding/Algorithms.lean`, the
     error constants and intermediate lemmas in `AlgorithmsLemmas.lean`) take `[ElementaryFnAccuracy R]`.
     They compare with the real reference functions `Real.logSumExp (toRealVec x)` and
     `Real.softmax (toRealVec x) i` (`NumLean/Mathlib/Analysis/SpecialFunctions/ExpLog.lean`, which
     has `Real.logSumExp_sub_const`, `Real.softmax_sub_const` and the other lemmas about them).
-    At an exact `R` (`[LawfulROps R]`, `[LawfulTensorKernelOps Rs R]`, no accuracy assumption) the values
+    At an exact `R` (`[LawfulROps R]`, no accuracy assumption) the values
     are the reference ones: `logSumExp_eq : toReal x.logSumExp = Real.logSumExp (toRealVec x)` and
     `softmax_eq : toReal x.softmax[i] = Real.softmax (toRealVec x) i`, from
     `toReal_sumExpSub : toReal (x.sumExpSub m) = ∑ i, Real.exp (toRealVec x i - toReal m)`; the shift
@@ -290,8 +289,8 @@ statement writes `x ^ 2`; its proof rewrites with `LawfulRoundingROps.npow_two`,
     library adds no assumption there.
   - The tier-3 functions are assumptions, as above.
   - The other trusted code at the floats is the `implemented_by` C `floor`/`ceil`/`round`, core's extern
-    `fma`/`fmaf`, and the compiled kernels of the host (the C that `@[kernel_extern]` generates computes the
-    semantics of its kernel: `Host.Compiled.trustedCall`). The list is `docs/TRUSTED.md`.
+    `fma`/`fmaf`, and the compiled kernels of the host (the C that NumLean prints from a kernel computes the
+    semantics of the kernel: `Host.Jit.launchWith`). The list is `docs/TRUSTED.md`.
   - There are no axioms beyond the standard three: `Tests/Audit.lean` checks it at build time.
 
 ### Fused multiply-add
@@ -406,7 +405,7 @@ Every summation bound holds for any summation tree: a tree with `n` leaves has d
 bound is `γ` of the depth. So the bounds cover NumLean's loops and the compiled kernels, which sum in the order of
 their chunks or lanes, alike. The compiled kernels also fuse explicitly: the C of a kernel contains the `fma`s that
 its kernel writes, and the bounds of the fused folds cover them (above). Nothing else may be fused, so all C,
-the code that Lean generates and the kernels that `@[kernel_extern]` generates inside it, is compiled with
+the code that Lean generates, the kernels compiled with a module and those of the JIT, is compiled with
 `-ffp-contract=off` (package-level `moreLeancArgs` in `lakefile.lean`); downstream packages must set the same
 flags (`docs/README.md`, "Using NumLean from another Lake project"). There is no hand-written C.
 

@@ -3,7 +3,7 @@ Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 */
 /* NumLean's fork-join pool for the compiled host kernels: see `c/numlean_par.h` for the interface and
-   `NumLean/Kernel/Host/Extern/Par.lean` for what is trusted of it.
+   `NumLean/Kernel/Host/Par.lean` and `Host.Jit.launchWith` for what is trusted of it.
 
    **The pool.** `numlean_par_for(n, body, ctx, team)` splits the groups [0, n) into one contiguous range per
    participant (the caller and up to `team - 1` helper threads), each claimed in chunks of `grain` consecutive groups
@@ -791,7 +791,7 @@ void numlean_par_for(size_t n_, numlean_par_body fn, size_t ctx, size_t team_wor
 }
 
 /* ---------------------------------------------------------------------------------------------------------- */
-/* The functions Lean calls (`NumLean/Kernel/Host/Extern/Par.lean`)                                                   */
+/* The functions Lean calls (`NumLean/Kernel/Host/Par.lean`)                                                          */
 /* ---------------------------------------------------------------------------------------------------------- */
 
 #ifndef NUMLEAN_PAR_STANDALONE
@@ -806,11 +806,8 @@ uint32_t numlean_par_lean_threads(void) { return (uint32_t)numlean_par_threads()
 /* `Host.Par.workers : BaseIO UInt32`: the worker threads created so far. */
 uint32_t numlean_par_lean_workers(void) { return (uint32_t)numlean_par_workers(); }
 
-/* `Host.Par.cap : Unit → UInt32`: the same number, as a constant of the logic (read once, cached). */
-uint32_t numlean_par_lean_cap(lean_object* u) { (void)u; return (uint32_t)numlean_par_threads(); }
-
-/* `Host.Par.l3Bytes : Unit → UInt64`: the L3 cache of the smallest domain of the allowed CPUs (0: unknown). */
-uint64_t numlean_par_lean_l3_bytes(lean_object* u) { (void)u; return (uint64_t)numlean_par_l3_min(); }
+/* `Host.Par.l3Bytes : BaseIO UInt64`: the L3 cache of the smallest domain of the allowed CPUs (0: unknown). */
+uint64_t numlean_par_lean_l3_bytes(void) { return (uint64_t)numlean_par_l3_min(); }
 
 /* `Host.Par.pinCaller : UInt32 → BaseIO Bool`: for the tuner only. */
 uint8_t numlean_par_lean_pin_caller(uint32_t cpu) { return (uint8_t)numlean_par_pin_caller((int)cpu); }

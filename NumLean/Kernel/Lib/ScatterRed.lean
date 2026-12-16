@@ -34,8 +34,7 @@ The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are 
 proved in `Lib/Internal/ScatterRed.lean`.
 
 `scatterRedN.built p` is the kernel of `scatterRedN p` (`StoreKernel.toKernel`), the same object at every launch
-for `p ≤ 8` (a table, `Kernel/Run/Cached.lean`). `Ops.scatterAdd` (`Kernel/Ops/ScatterAdd.lean`) launches it, and
-`Host.Ops.scatterRedWith` (`Kernel/Host/ScatterAdd.lean`) is the compiled launch. Proof obligation kept here:
+for `p ≤ 8` (a table, `Kernel/Run/Cached.lean`). `Ops.scatterAdd` (`Kernel/Ops/ScatterAdd.lean`) launches it. Proof obligation kept here:
 `scatterRedN.Lemmas.built_eq_cached` (the `@[csimp]` equation of the table).
 -/
 

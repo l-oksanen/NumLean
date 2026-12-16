@@ -19,11 +19,10 @@ unavailable, each in a child process (the environment is read when the process s
 * `nocc`: `NUMLEAN_CC` a path that does not exist, the cache empty;
 * `badcc`: `NUMLEAN_CC=false` (a compiler that fails on every text), the cache empty.
 
-In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the tuning keys `map`/`zip`, and above
+In each, at `Float64` and `Float32` on `10^6` entries (above the floor of the maps, `KernelOps.loopBelow`, and above
 `semanticsSmall`, where the interpreter stops a launch) and on `50000` (between them, where the interpreter would
-run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (the instances' `tensorMap`/`tensorZip`,
-`Host.Jit.mapB`/`zipB`), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
-scalar (its precompiled member). Each runs (no stop), its bits are those of the loop of its function, and it is not
+run silently): `Tensor.map` and `Tensor.zipWith` of code generic in the model (no compiled code, `KernelOps.compiled`: the Lean loop), the host `Tensor.softmax` on `Float32^[10^6]`, and a `Tensor.ofFnK` at the concrete
+scalar with `@[jit_precompile Float64]` (compiled with its module). Each runs (no stop), its bits are those of the loop of its function, and it is not
 the interpreter: after one call that is not timed (the first call resolves the kernel once: with a failing compiler
 that is a process started and failed: must-fix 2 of `review-jit-platform.md`), the least of three timings is below
 half the time the interpreter takes for as many entries (the interpreter is two orders slower than the loop),
@@ -61,19 +60,22 @@ entry, which is quadratic at the sizes here). -/
   let x : Float^[n] := vecF seed
   Tensor.ofFn fun i => x[i].toFloat32
 
-/-- A `Tensor.ofFnK` at `Float64`: the precompiled member of its call site. -/
-@[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
+/-- A `Tensor.ofFnK` at `Float64`, its kernel compiled with this module. -/
+@[noinline, jit_precompile Float64] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * x[i] + x[i]
 
 set_option linter.numlean.jitSites false in
-/-- `x * x`, a generic `Tensor.ofFnK` without the attribute: at `noCertModel` its launch is the interpreter (the
+/-- `x * x - 3 / 8`, a generic `Tensor.ofFnK` without the attribute, whose kernel no module of the program compiles (one with
+an equal text would serve it): at `noCertModel` its launch is the interpreter (the
 default `KernelOps`, silent up to `semanticsSmall` work items), which is what the bound of the times is measured
 with. -/
-def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * x[i]
+def sqPlain {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
+  Tensor.ofFnK fun i => x[i] * x[i] - 0.375
 
-/-- NumLean's model of `Float` without the certificate of the host scalar (`hostScalar := none`): its launches
+/-- NumLean's model of `Float` without the certificate of the host scalar (`HasHostScalar` with its default, `none`): its launches
 through `KernelOps` are the interpreter's. -/
 @[instance_reducible] def noCertModel : RealModelOps Float (Buffer Float) :=
-  { (inferInstance : RealModelOps Float (Buffer Float)) with toTensorKernelOps := instTensorKernelOpsBuffer }
+  { (inferInstance : RealModelOps Float (Buffer Float)) with
+    toHasHostScalar := {} }
 
 /-- The time of the interpreter for one entry (µs): the least of five calls on `4000` entries (after one call not
 timed; below the work at which the semantics stop, `semanticsSmall`). -/
@@ -151,10 +153,10 @@ call site into the JIT) without the JIT: the interpreter, silently, on `1000` en
 (review 2, must-fix 2: it stopped at every size). The same at `Float32`. -/
 def caseUnannotated : IO Unit := do
   let x : Float^[1000] := vecF 5
-  same "unannotated ofFnK 64 n=1000" (bits64 (sqPlain x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] : Float^[1000]))
+  same "unannotated ofFnK 64 n=1000" (bits64 (sqPlain x)) (bits64 (Tensor.ofFn fun i => x[i] * x[i] - 0.375 : Float^[1000]))
   let y : Float32^[1000] := vec32 5
   same "unannotated ofFnK 32 n=1000" (bits32 (sqPlain y))
-    (bits32 (Tensor.ofFn fun i => y[i] * y[i] : Float32^[1000]))
+    (bits32 (Tensor.ofFn fun i => y[i] * y[i] - 0.375 : Float32^[1000]))
 
 /-- **The same above `semanticsSmall`** (`70000` entries): the stop of the interpreter as a backend, as on `main`
 (the child exits with an error that names `semanticsSmall`). -/

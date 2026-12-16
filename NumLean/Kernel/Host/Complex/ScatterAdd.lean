@@ -21,7 +21,7 @@ on that storage:
   the complex `Vector.tensorScatterAdd` (`Cx.Lemmas.toVector_scatterAddVia`, `Host/Complex/ScatterAddLemmas.lean`):
   every destination receives the parts of its contributions in the order of the indices, and complex addition
   adds parts (`ComplexPairArith`);
-* `Host.Cx.scatterAddAuto F thr`: the dispatch: NumLean's complex loop for small calls and where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
+* `Host.Cx.scatterAddAuto thr`: the dispatch: NumLean's complex loop for small calls and where the launch on the parts does not serve the call, `scatterAddVia` of the real `Host.scatterAddAuto`
   otherwise; `Host.Cx.tensorScatterAddOpsAuto32`, `tensorScatterAddOpsAuto64`: the structures for `Complex32`,
   `Complex64`. They are the code of the instances
   `instTensorScatterAddOpsBufferComplex32`, `…Complex64` (`Kernel/Host/CsimpSwaps.lean`).
@@ -72,35 +72,37 @@ namespace Host.Cx
 
 variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
   [ArrayType Rs R] [ArrayType Ks K] [HasDefaultFlatRepr R Rs] [HasDefaultFlatRepr K Ks] [PairStorage R K Rs Ks]
-  {q : Rank} {shape : Shape q}
+  [KernelOps R] {q : Rank} {shape : Shape q}
 
 /-- **The ordered scatter-add of a complex scalar on the host**: NumLean's loop below `thr` indices, and where the launch on the parts does not serve the call (the plan of the launch does not apply, an
 injective destination, or a source read across the cache: `Host.serves`, `Host.redInner`, which a complex call
-needs, since the launch reads every complex entry twice); the compiled launch on the real and on the imaginary
+needs, since the launch reads every complex entry twice); the launch on the real and on the imaginary
 parts otherwise (`Cx.scatterAddVia` of `Host.scatterAddAuto`). -/
-@[inline] def scatterAddAuto (F : Family (fun p => (scatterRedN p).toKernel) R) (thr : Nat) {m n : Nat}
+@[inline, jit_unfold] def scatterAddAuto (thr : Nat) {m n : Nat}
     (src : Tensor K (Fin n)) (srcMap : Layout shape h(n)) (dst : Tensor K (Fin m)) (dstMap : Layout shape h(m)) :
     Tensor K (Fin m) :=
   if shape.numel < thr then ArrayType.tensorScatterAdd src srcMap dst dstMap
   else
     let A := Layout.axes2 srcMap dstMap
     if ScatterAdd.ok A && serves A shape.numel && redInner A then
-      KernelLang.Cx.scatterAddVia (Rs := Rs) (fun s sm d dm => Host.scatterAddAuto F 0 s sm d dm) src srcMap dst dstMap
+      KernelLang.Cx.scatterAddVia (Rs := Rs) (fun s sm d dm => Host.scatterAddAuto 0 s sm d dm) src srcMap dst dstMap
     else ArrayType.tensorScatterAdd src srcMap dst dstMap
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The ordered scatter-add of `Complex32` on `Buffer Complex32`**: the real dispatch of `Float32` on the parts.
 The code of the instance `instTensorScatterAddOpsBufferComplex32` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto32 : TensorScatterAddOps (Buffer Complex32) Complex32 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto (R := Float32) (Rs := Buffer Float32) scatterRedN.host32
-      (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto (R := Float32) (Rs := Buffer Float32) (Tuning.current.f32.floor .scatterAdd) src srcMap dst dstMap
 
+-- the kernels that the methods launch are compiled in `Host/Precompiled.lean`
+set_option linter.numlean.jitSites false in
 /-- **The ordered scatter-add of `Complex64` on `Buffer Complex64`**: the real dispatch of `Float64` on the parts.
 The code of the instance `instTensorScatterAddOpsBufferComplex64` (`Kernel/Host/CsimpSwaps.lean`). -/
 @[instance_reducible] def tensorScatterAddOpsAuto64 : TensorScatterAddOps (Buffer Complex64) Complex64 where
   tensorScatterAdd src srcMap dst dstMap :=
-    scatterAddAuto (R := Float64) (Rs := Buffer Float64) scatterRedN.host64
-      (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap
+    scatterAddAuto (R := Float64) (Rs := Buffer Float64) (Tuning.current.f64.floor .scatterAdd) src srcMap dst dstMap
 
 end Host.Cx
 

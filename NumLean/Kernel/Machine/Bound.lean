@@ -31,7 +31,7 @@ The entry points, after the steps of the analysis:
   (`Machine/IntRange.lean`) makes a buffer with the exact range of its elements;
 * `Kernel.boundAt`, `Kernel.widthAt`, `Kernel.launchWidthAt`: a second analysis, of one launch, with the numbers
   of that launch (`Kernel.launchAt`) in the place of the symbols. The test of a launch on the host
-  (`Host.Plan.test`) does not use it; in NumLean only tests call it.
+  (`Host.verdict`) does not use it; in NumLean only tests call it.
 
 What they guarantee (`Machine/BoundLemmas.lean`; the proofs are in `Machine/Internal/`): when `Kernel.width`
 gives a width for a launch whose calls satisfy their preconditions, every group of the launch issues on machine

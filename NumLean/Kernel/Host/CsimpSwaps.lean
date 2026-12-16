@@ -5,9 +5,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Kernel.Host.Complex.AutoLemmas
+public import NumLean.Kernel.Host.Complex.RealActionLemmas
 public import NumLean.Kernel.Host.Complex.ScatterAddLemmas
 public import NumLean.Kernel.Host.CopyAutoLemmas
-public import NumLean.Kernel.Host.Ops.RealActionLemmas
 public import NumLean.Kernel.Host.ScatterAddLemmas
 public import NumLean.Tensor.Algebra.Ops
 
@@ -28,15 +28,13 @@ a result depends on the replacement.
 | `instTensorScatterAddOpsBufferFloat32`, `…64` | `Host.tensorScatterAddOpsAuto32`, `…64` (`Host/ScatterAdd.lean`) | `Host.Lemmas.tensorScatterAddOpsAuto32_eq` |
 | `instTensorScatterAddOpsBufferComplex32`, `…64` | `Host.Cx.tensorScatterAddOpsAuto32`, `…64` (`Host/Complex/ScatterAdd.lean`) | `Host.Cx.Lemmas.tensorScatterAddOpsAuto32_eq` |
 | `instTensorTypeBufferFloat32`, `…64` | `Host.tensorTypeAuto32`, `…64` (`Host/CopyAuto.lean`) | `Host.Lemmas.tensorTypeAuto32_eq` |
-| `Complex64.realScal`, `realAxpy` | `Complex64.realScalCode`, `realAxpyCode` (`Host/Ops/RealAction.lean`) | `Complex64.Lemmas.realScalCode_eq` |
+| `Complex64.realScal`, `realAxpy` | `Complex64.realScalCode`, `realAxpyCode` (`Host/Complex/RealAction.lean`) | `Complex64.Lemmas.realScalCode_eq` |
 | `Tensor.instSMulRealComplex64`, `instAxpyRealComplex64` | `Complex64.smulRealCode`, `axpyRealCode` | `Complex64.Lemmas.realScalCode_eq` |
 
 One name per swap: `Lemmas.<instance>_eq_code` in the namespace of the instance.
 
 Not here: the real `TensorRingOps` of `Float32` and `Float64`, whose dispatch is not equal to the generic loops
-(the compiled kernels fuse and reorder): the dispatch is itself the instance (`Host/Auto.lean`); and
-`Host.Compiled.Lemmas.zeroT_eq_zeroFill` (`Host/Compiled.lean`), the code of a tensor of zeros that the launches of
-the library start from, which must be in scope where the library is compiled. The model instances of the float
+(the compiled kernels fuse and reorder): the dispatch is itself the instance (`Host/Auto.lean`). The model instances of the float
 scalars, compiled after these swaps, are in `Kernel/Host/Model.lean`.
 -/
 

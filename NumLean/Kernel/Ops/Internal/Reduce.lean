@@ -52,16 +52,19 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
   [ArrayType Rs R] [KernelOps R]
 
 /-- The partial sums of the entries of a layout over `G` groups of `256` lanes, into `zero`. -/
+@[jit_unfold]
 def sumPartialsRef (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero : R^[G]) : R^[G] :=
   (sumLanesN8 (Layout.dims1 xmap).length).run ((shape.numel : Int), (((G * 2 ^ 8 : Nat) : Int), Env.ints (Layout.ints1 xmap) _))
     (AnyBuf.ofTensor xs, ()) [G] zero (Reduce.Lemmas.sumN_independent 8 _ _ _ _ _ G G)
 
 /-- **The sum of the entries of a layout of any shape**: what NumLean's `tensorSum` takes. The partial sums of `G`
 groups, then their sum by one group; `zero` and `zero1` are tensors of zeros the launches store into. -/
+@[jit_unfold]
 def sumRef (G : Nat) {n : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (zero : R^[G]) (zero1 : R^[1]) : R^[1] :=
   sumPartials 1 (sumPartialsRef G xs xmap zero) zero1
 
 /-- The partial dot products of the entries of two layouts over `G` groups of `256` lanes, into `zero`. -/
+@[jit_unfold]
 def dotPartialsRef (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
     (ymap : Layout shape h(m)) (zero : R^[G]) : R^[G] :=
   (dotLanesN8 (Layout.dims2 xmap ymap).length).run
@@ -70,6 +73,7 @@ def dotPartialsRef (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n))
 
 /-- **The dot product of the entries of two layouts of any shape**: what NumLean's `tensorDot` takes. The partial
 products of `G` groups, then their sum by one group. -/
+@[jit_unfold]
 def dotRef (G : Nat) {n m : Nat} (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m]) (ymap : Layout shape h(m))
     (zero : R^[G]) (zero1 : R^[1]) : R^[1] :=
   sumPartials 1 (dotPartialsRef G xs xmap ys ymap zero) zero1

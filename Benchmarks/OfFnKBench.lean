@@ -12,7 +12,7 @@ import NumLean.Kernel.OfFnLemmas
 `lake build ofFnKBench && taskset -c <core> .lake/build/bin/ofFnKBench`
 
 Each case is one body written twice, `Tensor.ofFn fun j => …` and `Tensor.ofFnK fun j => …`, at `Float64`. The
-second is translated to a kernel by `compile_ofFn` and runs as compiled C (`@[kernel_extern]`). For every case and
+second is translated to a kernel by `compile_ofFn` and runs as compiled C (by the JIT at its first launch). For every case and
 size: whether the two tensors agree bit for bit, and the median time of each in ns per element.
 
 The cases are bodies of the GradBench benchmarks of NumLeanAD:

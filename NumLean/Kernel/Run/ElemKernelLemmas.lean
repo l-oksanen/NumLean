@@ -6,20 +6,26 @@ module
 
 public import NumLean.Kernel.Run.ElemKernel
 public import NumLean.Kernel.IR.ElemKernelLemmas
+public import NumLean.Kernel.IR.OwnLoads
 public import NumLean.Kernel.Run.Internal.ElemKernelInPlace
 
 /-!
 # The launch of a per-element kernel returns its elements
 
 `ElemKernel.Lemmas.outStores_toKernel`: the launch of `k.toKernel` stores, for every work item `g`, the scalars of
-its element at `w g, …, w g + w - 1`, so it stores to every scalar of its output (`ElemKernel.Lemmas.covers_toKernel`).
+its element at `w g, …, w g + w - 1`, so it stores to every scalar of its output (`ElemKernel.Lemmas.covers_toKernel`, `Run/ElemKernel.lean`).
 `ElemKernel.Lemmas.getElem_runFlat`: in every model and on every backend, the scalar `w g + c` of the launch of a
 per-element kernel is the scalar `c` of the element `k.evalAt … g` of the work item `g`. The specification of a
 per-element kernel is therefore `ElemKernel.evalAt`: `ElemKernel.Lemmas.getElem_run` says so for the tensor over
 an index type (`ElemKernel.Lemmas.getElem_runArr` for a kernel of small arrays), and a proof about one never looks at the work-group program
 underneath.
 
-**In place** (`ElemKernel.runInPlace`): `ElemKernel.Lemmas.inPlace_of_own`: a per-element kernel of reals that
+**In place, elements of any width** (`ElemKernel.runFlatInPlace`): `ElemKernel.Lemmas.inPlaceW_of_ownLoads`:
+a per-element kernel that loads the buffer `j` only at the scalars of its own element may store into it, by a check on the
+syntax (`Body.ownLoads`, `IR/OwnLoads.lean`); `getElem_runFlatInPlace`: the result holds the elements
+computed from the contents of the buffer before the launch.
+
+**In place, reals** (`ElemKernel.runInPlace`): `ElemKernel.Lemmas.inPlace_of_own`: a per-element kernel of reals that
 loads the buffer `j` at its own index only may store into it, for every launch (the hypothesis is about the
 body alone, in any context, so it is proved once per kernel by unfolding the body); `inPlace_of_item` is the
 same with the hypothesis for the work items of the launch only. `ElemKernel.Lemmas.getElem_runInPlace`: the
@@ -44,24 +50,6 @@ theorem ElemKernel.Lemmas.outStores_toKernel (k : ElemKernel out) (params : Env 
       = (List.range (axesSize gdims)).flatMap fun g => (List.range out.outWidth).map fun c =>
           (((out.outWidth * g + c : Nat) : Int), out.scalar (k.evalAt params bufs g gdims) c) :=
   ElemKernel.Internal.outStores_toKernel (k := k) (params := params) (bufs := bufs) (gdims := gdims)
-
-/-- **A per-element kernel stores to every scalar of its output** (`Kernel.Covers` of its one output): the
-hypothesis of a launch into a fresh output that is not filled (`Kernel.runNewCovered`, `Host.Code.runNew`). -/
-theorem ElemKernel.Lemmas.covers_toKernel (k : ElemKernel out) (params : Env R k.sig.params)
-    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) :
-    ∀ d : Fin (axesSize gdims * out.outWidth), ∃ x : R,
-      ((d.val : Int), x) ∈ k.toKernel.outStores params bufs gdims 0 := by
-  rintro ⟨d, hd⟩
-  rw [ElemKernel.Lemmas.outStores_toKernel]
-  generalize out.outWidth = w at hd ⊢
-  have hw : 0 < w := Nat.pos_of_ne_zero fun h => by
-    rw [h, Nat.mul_zero] at hd
-    omega
-  refine ⟨out.scalar (k.evalAt params bufs (d / w) gdims) (d % w),
-    List.mem_flatMap.mpr ⟨d / w, List.mem_range.mpr ?_,
-      List.mem_map.mpr ⟨d % w, List.mem_range.mpr (Nat.mod_lt _ hw), ?_⟩⟩⟩
-  · exact Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; exact hd)
-  · simp only [Nat.div_add_mod]
 
 /-- The scalar `c` of the work item `g` is inside the flat storage of the output. -/
 theorem ElemKernel.Lemmas.scalar_lt {w G g c : Nat} (hg : g < G) (hc : c < w) : w * g + c < G * w :=
@@ -157,6 +145,39 @@ theorem ElemKernel.Lemmas.inPlace_of_own (k : ElemKernel .real) (params : Env R 
   ElemKernel.Internal.inPlace_of_item k params bufs gdims j m fun g _ =>
     h { params := params, bufs := bufs, gid := g, odims := gdims }
 
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- **A per-element kernel that loads the buffer `j` only at the scalars of its own element may store into it**, for every
+launch, by a check on its syntax (`Body.ownLoads`, `rfl` for a kernel that is written out). -/
+theorem ElemKernel.Lemmas.inPlaceW_of_ownLoads (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) {σ : Ty} (j : Var k.sig.bufs σ) (m : Nat)
+    (h : k.body.ownLoads j.idx out.outWidth = true) : k.toKernel.InPlaceW params bufs gdims σ.outWidth j.idx m :=
+  ElemKernel.Internal.inPlaceW_of_item k params bufs gdims σ.outWidth j.idx m fun g _ =>
+    Body.Lemmas.loads_mono (fun {_} b _ hp hb c hc => by
+      have e := Var.Lemmas.eq_of_idx b j hb
+      cases e.1
+      exact hp hb c hc) k.body _ (Body.Lemmas.loads_of_ownLoads k.body _ h)
+
+omit [HasDefaultFlatRepr R Rs] [ArrayType Rs R] in
+/-- `inPlaceW_of_ownLoads` for a buffer of reals, as `ElemKernel.runFlatInPlace` asks for it. -/
+theorem ElemKernel.Lemmas.inPlace_of_ownLoads (k : ElemKernel out) (params : Env R k.sig.params)
+    (bufs : Bufs R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs .real) (m : Nat)
+    (h : k.body.ownLoads j.idx out.outWidth = true) : k.toKernel.InPlace params bufs gdims j.idx m :=
+  ElemKernel.Lemmas.inPlaceW_of_ownLoads k params bufs gdims j m h
+
+/-- **A scalar of an element of a per-element kernel in place**: the scalar `c` of the element of the work item `g`,
+computed from the contents of the buffers before the launch. -/
+theorem ElemKernel.Lemmas.getElem_runFlatInPlace [KernelOps R] (k : ElemKernel out) (params : Env R k.sig.params)
+    (ins : Ins R k.sig.bufs) (gdims : List Nat) (j : Var k.sig.bufs .real)
+    (h : k.toKernel.InPlace params (Ins.views k.sig.bufs ins) gdims j.idx (ins.get j).size)
+    {K : Kernel} {hK : K = k.toKernel} (g c : Nat) (hg : g < axesSize gdims) (hc : c < out.outWidth)
+    (hd : out.outWidth * g + c < (ins.get j).size) :
+    (k.runFlatInPlace params ins gdims j h K hK)[(⟨out.outWidth * g + c, hd⟩ : Fin (ins.get j).size)]
+      = out.scalar (k.evalAt params (Ins.views k.sig.bufs ins) g gdims) c := by
+  unfold ElemKernel.runFlatInPlace
+  refine Kernel.Lemmas.getElem_runInPlace_of_store k.toKernel params ins gdims j _ h _ _ hd ?_
+  rw [ElemKernel.Lemmas.outStores_toKernel]
+  exact List.mem_flatMap.mpr ⟨g, List.mem_range.mpr hg, List.mem_map.mpr ⟨c, List.mem_range.mpr hc, rfl⟩⟩
+
 /-- **An entry of a per-element kernel in place**: the element of the work item `i`, computed from the contents
 of the buffers before the launch (the buffer `j` among them), in a launch over one axis with one work item per
 entry of the buffer. In every model and on every backend. -/
@@ -166,7 +187,7 @@ theorem ElemKernel.Lemmas.getElem_runInPlace [KernelOps R] (k : ElemKernel .real
     {K : Kernel} {hK : K = k.toKernel} (i : Fin (ins.get j).size) :
     (k.runInPlace params ins j h K hK)[i]
       = k.evalAt params (Ins.views k.sig.bufs ins) i.val [(ins.get j).size] := by
-  unfold ElemKernel.runInPlace
+  unfold ElemKernel.runInPlace ElemKernel.runFlatInPlace
   refine Kernel.Lemmas.getElem_runInPlace_of_store k.toKernel params ins [(ins.get j).size] j _ h i.val _ i.isLt ?_
   rw [ElemKernel.Lemmas.outStores_toKernel]
   refine List.mem_flatMap.mpr ⟨i.val, List.mem_range.mpr i.isLt, List.mem_map.mpr ⟨0, ?_, ?_⟩⟩

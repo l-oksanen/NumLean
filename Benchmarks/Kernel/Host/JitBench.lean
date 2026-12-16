@@ -10,23 +10,23 @@ public import Benchmarks.Kernel.Host.Common
 /-!
 # Code generic in the scalar against concrete code at the host scalars
 
-Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce | model] [REPS]` (`run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`;
+Not a test: `lake build hostJitBench && taskset -c CPU .lake/build/bin/hostJitBench [run | reduce | model | large] [REPS]` (`large [REPS] [N]`: the in-place rows at `N = 10^6` in turn; `run`: only the rows of `ElemKernel.run`; `reduce`: only `mapSum` and `mapMax`;
 `model`: calls through the model's dictionary, not specialised). One thread. The
 generic functions take `{R Rs : Type} [RealModelOps R Rs]` and nothing else; each row runs them at `Float64`
 (`n = 1, 16, 1000, 10^6`) and once at `Float32` (`n = 1000`), against the same computation written at the concrete
 scalar. Columns:
 
-* `concrete`: the function at `Float64` (`Float32`): `map_code`, `compile_ofFn` compiled at the call site;
-* `generic, annotated`: the generic function with `@[jit_precompile Float64, Float32]`: for `Tensor.ofFnK` the
-  typed site with the precompiled body; for the others the attribute changes nothing (they are not `ofFnK` sites);
-* `generic`: the generic function without the attribute: `Tensor.ofFnK` by the typed site, its body compiled by
-  the JIT at the first launch; `map`/`zipWith` by the instance of `TensorKernelOps` of the scalar (the loop below
-  the floor of the tuning keys `map`/`zip`, the kernel of the tree by the JIT from it on); `mapSum` by the instance
-  (the loop); `ElemKernel.run` of a kernel of a user through the host's `KernelOps` (the JIT);
+* `concrete`: the function at `Float64` (`Float32`); for `ofFnK` the kernel compiled with the module (`@[jit_precompile]`),
+  launched as the others;
+* `generic, annotated`: the generic `Tensor.ofFnK` with `@[jit_precompile Float64, Float32]`, its kernel compiled with the
+  module; in the other rows the column repeats `generic`;
+* `generic`: the generic function without the attribute: `Tensor.ofFnK` launched through `KernelOps`, its kernel
+  compiled by the JIT at the first launch, and so `map`, `zipWith`, `mapSum` from `KernelOps.loopBelow` entries on (below it the
+  Lean loop); `ElemKernel.run` of a kernel of a user through the host's `KernelOps` (the JIT);
 * `ratio`: `generic / concrete`.
 
 The rows: `update` (`y := a x + y` in place, `Axpy R R` of the model), `map`, `zipWith`, `mapSum`, `ofFnK`, `run`
-(`ElemKernel.run` of the kernel of `ofC`). Every row compares the bits of its columns (`bits` says `equal` or names
+(`ElemKernel.run` of `runK`). Every row compares the bits of its columns (`bits` says `equal` or names
 the first difference). **The budget** (stated before the run): `generic` within `10` ns of `concrete` at `n = 1`,
 within `1.1×` at `n ≥ 1000`; a row outside it is marked `OUT`.
 
@@ -53,23 +53,11 @@ def updG {n : Nat} (a : R) (x y : R^[n]) : R^[n] := Axpy.axpy a x y
 /-- A map. -/
 def mapG {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
 
-/-- A map, annotated (no effect: not an `ofFnK` site). -/
-@[jit_precompile Float64, Float32]
-def mapA {n : Nat} (x : R^[n]) : R^[n] := x.map fun v => v * 0.5 + 0.25
-
 /-- A zip. -/
 def zipG {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
 
-/-- A zip, annotated (no effect). -/
-@[jit_precompile Float64, Float32]
-def zipA {n : Nat} (x y : R^[n]) : R^[n] := Tensor.zipWith (fun a b => a * 0.5 + b * 0.25) x y
-
 /-- A map-reduction. -/
 def sumG {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
-
-/-- A map-reduction, annotated (no effect). -/
-@[jit_precompile Float64, Float32]
-def sumA {n : Nat} (x : R^[n]) : R := x.mapSum fun v => v * v
 
 /-- A max-reduction of a map. -/
 def maxG {n : Nat} (x : R^[n + 1]) : R := x.mapMax fun v => v * v
@@ -77,9 +65,9 @@ def maxG {n : Nat} (x : R^[n + 1]) : R := x.mapMax fun v => v * v
 /-- A per-element kernel. -/
 def ofG {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
 
-/-- A per-element kernel, precompiled at both host scalars. -/
+/-- The same, precompiled at both host scalars, the sum in the other order: with the text of `ofG` it would serve `ofG`. -/
 @[jit_precompile Float64, Float32]
-def ofA {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+def ofA {n : Nat} (x : R^[n]) : R^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
 
 end Generic
 
@@ -95,24 +83,24 @@ end Generic
 @[noinline] def sumC {n : Nat} (x : Float^[n]) : Float := x.mapSum fun v => v * v
 /-- The max-reduction at `Float64`. -/
 @[noinline] def maxC {n : Nat} (x : Float^[n + 1]) : Float := x.mapMax fun v => v * v
-/-- The per-element kernel at `Float64`. -/
-@[noinline] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
-/-- The per-element kernel at `Float32`. -/
-@[noinline] def ofC32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => x[i] * 0.5 + 0.25
+/-- The per-element kernel at `Float64`, the text of `ofA`. -/
+@[noinline, jit_precompile Float64] def ofC {n : Nat} (x : Float^[n]) : Float^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
+/-- The per-element kernel at `Float32`, the text of `ofA`. -/
+@[noinline, jit_precompile Float32] def ofC32 {n : Nat} (x : Float32^[n]) : Float32^[n] := Tensor.ofFnK fun i => 0.25 + x[i] * 0.5
 
-/-- `ElemKernel.run` of the kernel of `ofC` (a kernel of a user) from generic code: the host's `KernelOps`. -/
+/-- The kernel of `runG`: that of `ofG` with the factors in the other order, so that the launches of `ofG` do not compile it. -/
+def runK : ElemKernel .real := kernel% [x] => return 0.5 * x[gid] + 0.25
+
+/-- `ElemKernel.run` of a kernel of a user from generic code: the host's `KernelOps`. -/
 def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
-  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n)
+  runK.run () (AnyBuf.ofTensor x, ()) (Fin n)
 
 /-! ### The generic functions at the host scalars (each a function of its own, the generic code specialized) -/
 
 @[noinline] def updG64 {n : Nat} (a : Float) (x y : Float^[n]) : Float^[n] := updG a x y
 @[noinline] def mapG64 {n : Nat} (x : Float^[n]) : Float^[n] := mapG x
-@[noinline] def mapA64 {n : Nat} (x : Float^[n]) : Float^[n] := mapA x
 @[noinline] def zipG64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipG x y
-@[noinline] def zipA64 {n : Nat} (x y : Float^[n]) : Float^[n] := zipA x y
 @[noinline] def sumG64 {n : Nat} (x : Float^[n]) : Float := sumG x
-@[noinline] def sumA64 {n : Nat} (x : Float^[n]) : Float := sumA x
 @[noinline] def maxG64 {n : Nat} (x : Float^[n + 1]) : Float := maxG x
 @[noinline] def ofG64 {n : Nat} (x : Float^[n]) : Float^[n] := ofG x
 @[noinline] def ofA64 {n : Nat} (x : Float^[n]) : Float^[n] := ofA x
@@ -123,7 +111,7 @@ def runG {R Rs : Type} [RealModelOps R Rs] {n : Nat} (x : R^[n]) : R^[n] :=
 /-! ### Calls through the model's dictionary, not specialised (`hostJitBench model`)
 
 The generic function is compiled once, `@[noinline, nospecialize]`, and called with the dictionary: the cost of a call
-through `[RealModelOps R Rs]` (whose parents and fields grew: `HasPlatform`, `TensorKernelOps`, `SmallRep`) against
+through `[RealModelOps R Rs]` (whose parents and fields grew: `HasPlatform`, `SmallRep`) against
 the same call through the tier classes it needs only, and against the concrete call. -/
 
 /-- `Tensor.dot` through the model's dictionary. -/
@@ -182,21 +170,18 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
   -- map
   do
     let c ← timeMap reps x mapC
-    let a ← timeMap reps x mapA64
     let g ← timeMap reps x mapG64
-    line "map" n c a g (compare (bits (mapC x)) (bits (mapG64 x))) shown
+    line "map" n c g g (compare (bits (mapC x)) (bits (mapG64 x))) shown
   -- zipWith
   do
     let c ← timeMap reps x (zipC · y)
-    let a ← timeMap reps x (zipA64 · y)
     let g ← timeMap reps x (zipG64 · y)
-    line "zipWith" n c a g (compare (bits (zipC x y)) (bits (zipG64 x y))) shown
+    line "zipWith" n c g g (compare (bits (zipC x y)) (bits (zipG64 x y))) shown
   -- mapSum
   do
     let (c, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumC x)
-    let (a, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumA64 x)
     let (g, _, _) ← timeCall reps (x, (0 : Float)) fun (x, s) => (x, s + sumG64 x)
-    line "mapSum" n c a g (compare #[(sumC x).toBits] #[(sumG64 x).toBits]) shown
+    line "mapSum" n c g g (compare #[(sumC x).toBits] #[(sumG64 x).toBits]) shown
   -- ofFnK
   do
     let c ← timeMap reps x ofC
@@ -210,15 +195,33 @@ def rows64 (reps n : Nat) (shown : Bool := true) : IO Unit := do
     let g ← timeMap reps x runG64
     line "run" n c g g (compare (bits (ofC x)) (bits (runG64 x))) shown
 
-/-- The kernel of `ofC`, a constant. -/
-def kOfC : Kernel := ofC.ofFnK_1.toKernel
+/-- The in-place rows at `n` entries in turn (`hostJitBench large`): `rounds` times the concrete function and the generic one,
+each on the same storage, so that a difference is one of the code and not of the pages that a row got. A line per round:
+both times and their ratio, and the one that ran first. -/
+def largeRows (rounds reps n : Nat) : IO Unit := do
+  let y : Float^[n] := mk id n 2
+  let turn (row : String) (c g : Float^[n] → Float^[n]) : IO Unit := do
+    let mut x : Float^[n] := mk id n 1
+    for r in [0:rounds] do
+      let first := r % 2 == 0
+      let (t1, x1, _) ← timeCall reps x (if first then c else g)
+      let (t2, x2, _) ← timeCall reps x1 (if first then g else c)
+      x := x2
+      let (tc, tg) := if first then (t1, t2) else (t2, t1)
+      IO.println s!"| {row} | {n} | {showNs tc} | {showNs tg} | {fmt2 (tg / tc)} | {if first then "concrete" else "generic"} |"
+  turn "update" (updC 0.5 y) (updG64 0.5 y)
+  turn "map" mapC mapG64
+  turn "zipWith" (zipC · y) (zipG64 · y)
 
-/-- The prepared kernel of `kOfC` (the memo). -/
-@[noinline] def memoCost (u : Nat) : Nat := (Host.Jit.Prepared.ofKernelMemo kOfC).name.length + u
+/-- The kernel of `runG`, a constant. -/
+def kRun : Kernel := runK.toKernel
 
-/-- `ElemKernel.run` with the kernel object given (`K := kOfC`). -/
+/-- The prepared kernel of `kRun` (the memo). -/
+@[noinline] def memoCost (u : Nat) : Nat := (Host.Jit.Prepared.ofKernelMemo kRun).name.length + u
+
+/-- `ElemKernel.run` with the kernel object given (`K := kRun`). -/
 @[noinline] def runK64 {n : Nat} (x : Float^[n]) : Float^[n] :=
-  ofC.ofFnK_1.run () (AnyBuf.ofTensor x, ()) (Fin n) kOfC rfl
+  runK.run () (AnyBuf.ofTensor x, ()) (Fin n) kRun rfl
 
 /-- Parts of the launch of `ElemKernel.run` (`hostJitBench parts`). -/
 def partsRows (reps : Nat) : IO Unit := do
@@ -317,36 +320,20 @@ def firstLaunches : IO Unit := do
 
 /-! ### Small maps: the fixed cost of a call (`small`)
 
-`Float64` at `n = 4` and `16`, below the floor of the tuning keys `map` and `zip`: a map whose tree has a parameter
-of the call (`v * 0.5 + m`, its parameters a closure, the shape of the map of `Tensor.softmax`) through the instance
-(`MapCode.none`: generic code, `Tensor.softmax`) and with the code of `map_code`; the same for a zip; `Tensor.softmax`
-itself; and `Buffer.tensorMap`, `Buffer.tensorZip` called directly: the code of `main` below the floor, where the
-instance was the loop. One thread; the best of many loops of calls. -/
+`Float64` at `n = 4` and `16`, below `KernelOps.loopBelow`: a map with a captured scalar and a zip, and their Lean loops called
+directly; and `Tensor.softmax`. One thread; the best of many loops of calls. -/
 
-/-- A map with a parameter through the instance. -/
-@[noinline] def smallMapNone (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
-  x.map (fun v => v * 0.5 + m) (c := MapCode₁.none _)
+/-- A map with a captured scalar. -/
+@[noinline] def smallMap (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] := x.map fun v => v * 0.5 + m
 
-/-- The map with the code of `map_code`. -/
-@[noinline] def smallMapCode (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
-  x.map fun v => v * 0.5 + m
+/-- The map by the loop alone. -/
+@[noinline] def smallMapLoop (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] := mapLoop (fun v => v * 0.5 + m) x
 
-/-- The map by the loop alone (`main` below the floor). -/
-@[noinline] def smallMapLoop (m : Float) {n : Nat} (x : Float^[n]) : Float^[n] :=
-  Buffer.tensorMap (fun v => v * 0.5 + m) x (Layout.id h(n)) (Layout.Lemmas.injective_id h(n))
+/-- A zip with a captured scalar. -/
+@[noinline] def smallZip (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] := x.zipWith (fun a b => a * 0.5 + b * m) y
 
-/-- A zip with a parameter through the instance. -/
-@[noinline] def smallZipNone (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
-  x.zipWith (fun a b => a * 0.5 + b * m) y (c := MapCode₂.none _)
-
-/-- The zip with the code of `map_code`. -/
-@[noinline] def smallZipCode (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
-  x.zipWith (fun a b => a * 0.5 + b * m) y
-
-/-- The zip by the loop alone (`main` below the floor). -/
-@[noinline] def smallZipLoop (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] :=
-  Buffer.tensorZip (fun a b => a * 0.5 + b * m) x (Layout.id h(n)) (Layout.Lemmas.injective_id h(n)) y
-    (Layout.id h(n))
+/-- The zip by the loop alone. -/
+@[noinline] def smallZipLoop (m : Float) {n : Nat} (y x : Float^[n]) : Float^[n] := zipLoop (fun a b => a * 0.5 + b * m) x y
 
 /-- `Tensor.softmax` at `Float64`. -/
 @[noinline] def smallSoftmax {n : Nat} (x : Float^[n + 1]) : Float^[n + 1] := x.softmax
@@ -357,11 +344,9 @@ def smallRows (reps n : Nat) : IO Unit := do
   let x : Float^[n + 1] := mk id (n + 1) 1
   let y : Float^[n + 1] := mk id (n + 1) 2
   let row (nm : String) (t : Float) : IO Unit := IO.println s!"small {nm} {n + 1} {t}"
-  row "map-instance" (← timeMap reps x (smallMapNone m))
-  row "map-code" (← timeMap reps x (smallMapCode m))
+  row "map" (← timeMap reps x (smallMap m))
   row "map-loop" (← timeMap reps x (smallMapLoop m))
-  row "zip-instance" (← timeMap reps x (smallZipNone m y))
-  row "zip-code" (← timeMap reps x (smallZipCode m y))
+  row "zip" (← timeMap reps x (smallZip m y))
   row "zip-loop" (← timeMap reps x (smallZipLoop m y))
   row "softmax" (← timeMap reps x smallSoftmax)
 
@@ -378,6 +363,11 @@ def main (args : List String) : IO Unit := do
   if mode == "small" then
     let reps := (args.tail.head?.bind String.toNat?).getD 15
     for n in [3, 15] do smallRows reps n
+    return
+  if mode == "large" then
+    let reps := (args.tail.head?.bind String.toNat?).getD 5
+    IO.println "| row | n | concrete | generic | ratio | first |\n|---|---|---|---|---|---|"
+    largeRows 6 reps ((args.tail.tail.head?.bind String.toNat?).getD 1000000)
     return
   if mode == "run" then
     IO.println "| row | n | concrete | generic | generic | ratio | budget | bits |\n|---|---|---|---|---|---|---|---|"

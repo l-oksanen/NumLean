@@ -12,21 +12,17 @@ public import NumLean.Scalar.Bridge.RCLike
 public import NumLean.Interface.ArrayType
 public import NumLean.Interface.ArrayTypeLemmas
 public import NumLean.Interface.Host.Array
-public import NumLean.Interface.ComplexTensorKernel
 public import NumLean.Interface.TensorAlgebra
 public import NumLean.Interface.TensorAlgebraLemmas
-public import NumLean.Interface.TensorKernel
 public import NumLean.Interface.TensorType
 public import NumLean.SmallTensor.Scalars
 public import NumLean.Scalar.ROps
 public import NumLean.Scalar.Float64.Storage
 public import NumLean.Scalar.Float64
-public import NumLean.Interface.Host.BufferTensorKernel
 public import NumLean.Scalar.Float32.Storage
 public import NumLean.Scalar.Float32
 public import NumLean.Scalar.Real
 public import NumLean.Scalar.Real.Storage
-public import NumLean.Interface.Host.TensorKernel
 public import NumLean.Interface.Host.TensorType
 public import NumLean.Interface.Host.TensorAlgebra
 public import NumLean.Interface.Host.Float
@@ -35,30 +31,25 @@ public import NumLean.Scalar.Complex64
 public import NumLean.Scalar.Complex32.Storage
 public import NumLean.Scalar.Complex32
 public import NumLean.Scalar.Platform
+public import NumLean.Storage.HostScalar
 
 /-!
 # Scalar model bundles
 
 Tier 1. `RealModelOps R Rs` bundles a real scalar `R` with its tensor storage `Rs`: the scalar
-operations `ROps`, the unsized `ArrayType` storage, the tensor ring operations, the element-wise kernels
-`TensorKernelOps` and `Axpy`.
+operations `ROps`, the unsized `ArrayType` storage, the tensor ring operations and `Axpy`.
 `ComplexModelOps R K Ks` is the complex counterpart over the real model: `RCOps R K`, the storage
 `Ks` of `K` and the tensor operations. `LawfulRealModelOps` and `LawfulComplexModelOps` carry the
 laws that floats break.
 
-**The element-wise kernels of a real scalar are in the model** (`TensorKernelOps Rs R`, a parent;
-`LawfulTensorKernelOps Rs R` a parent of `LawfulRealModelOps`). Code generic in the scalar,
-`{R Rs : Type} [RealModelOps R Rs]`, maps, zips and reduces with no binder of its own, and at the host scalars
-it reaches compiled code: the instances at `Buffer Float32` and `Buffer Float64` (`Kernel/Host/MapAuto.lean`)
-run the kernel of the tree by the JIT (`Kernel/Host/Jit/Map.lean`), and they carry the certificate of their
-host scalar (`TensorKernelOps.hostScalar`), from which the host's `KernelOps` of generic code
-(`Kernel/Host/Jit/KernelOps.lean`) runs every kernel launch (`Tensor.ofFnK`, `ElemKernel.run`) by the JIT.
-`Tensor.ofFnK` and `Tensor.map` written in a declaration generic in the scalar are also compiled with the package
-at the scalars of `@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Annotation.lean`). The instances:
-`Array K` (`Interface/Host/TensorKernel.lean`, at `ℝ`), `Buffer Float32`, `Buffer Float64`. **The complex
-kernels are not in the complex model** (`ComplexTensorKernelOps`): code that wants them takes
-`[ComplexTensorKernelOps Ks K]` as an instance argument of its own (`docs/design/host-jit.md` says what the JIT does
-not serve yet for them).
+**Code generic in the scalar launches kernels.** The model has the small tensors of the scalar (`SmallRep`) and the
+certificate of a host scalar (`HasHostScalar R Rs`, a parent, `Storage/HostScalar.lean`), from which the host's `KernelOps`
+(`Kernel/Host/Jit/KernelOps.lean`) runs every launch (`Tensor.map`, `Tensor.ofFnK`, `ElemKernel.run`) by compiled code at
+`Float32` and `Float64`. So `{R Rs : Type} [RealModelOps R Rs]` maps, zips and reduces the tensors of `R` with no binder of its own.
+Code generic in the complex scalar too, with `[ComplexModelOps R K Ks]`, needs `[PairStorage R K Rs Ks]` and `[ComplexPairMapArith R K]`
+besides to map the tensors of `K` (`Kernel/Complex/Repr.lean`, `Kernel/Complex/Pair.lean`: a tensor of `K` is the storage of its parts,
+and the arithmetic of `K` is that of the parts). A call at `Complex64` or `Complex32` needs neither. The kernels of a declaration are compiled with the package at the scalars of
+`@[jit_precompile Float32, Float64]` (`Kernel/Host/Jit/Precompile.lean`), else at their first launch.
 The instances for `ℝ` (real) and `ℂ` (complex) are declared at the end of this file; the instances for
 `Float64`, `Float32` (real) and `Complex64`, `Complex32` (complex) are in `Kernel/Host/Model.lean`, which is
 above the kernel language in the import order, because their tensor algebra is the dispatch between the generic
@@ -103,9 +94,9 @@ class RealModelOps (R : Type) (Rs : outParam Type) extends
   -- lawful data structure operations
   ArrayType Rs R,
   HasDefaultFlatRepr R Rs,
+  HasHostScalar R Rs,
   TensorType Rs,
   TensorRingOps Rs R,
-  TensorKernelOps Rs R,
   Axpy R R where
   /-- The family of the small tensors of `R` (`SmallTensorOps R SmallRep`): what the kernels of the kernel language
   take as values (`Tensor.ofFnK`, `ElemKernel.run`, `KernelOps R`), so that code generic in the scalar launches them
@@ -121,8 +112,7 @@ attribute [instance_reducible, instance low] RealModelOps.toSmallTensorOps
 class LawfulRealModelOps (R : Type) {Rs : outParam Type}
     [RealModelOps R Rs] [ToReal R] : Prop extends
     LawfulROps R,
-    LawfulTensorRingOps Rs R,
-    LawfulTensorKernelOps Rs R
+    LawfulTensorRingOps Rs R
 
 /-- The complex-like scalar `K` over the real scalar `R` with its tensor storage `Ks`: the
 complex counterpart of `RealModelOps R Rs`. It bundles the scalar operations `RCOps R K`, the

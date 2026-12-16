@@ -44,7 +44,7 @@ launch for `r ≤ 8` (a table, `Kernel/Run/Cached.lean`): `updN.built op r`, `sc
 `gerN.built r`. A launch is `(X r).runInPlace … (K := X.built r)`, logically `(X r).runInPlace …`.
 
 The operations that launch them are in `Kernel/Ops/Update.lean` (`Ops.update`, `Ops.scal`, `Ops.axpySelf`,
-`Ops.scatterOp`) and `Kernel/Ops/Ger.lean` (`Ops.gerGathered`); the compiled ones in `Kernel/Host/Ops.lean`.
+`Ops.scatterOp`) and `Kernel/Ops/Ger.lean` (`Ops.gerGathered`).
 
 The theorems (what a work item stores, independence, `StoreKernel.InPlace`) are in `Lib/Update/LayoutLemmas.lean`,
 proved in `Lib/Internal/Update/Layout.lean`.

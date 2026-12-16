@@ -170,6 +170,22 @@ instance [inst : SetElem cont idx elem dom] :
   | .leaf, .leaf value => [value]
   | .prod _ _, .prod fst snd => fst.toList ++ snd.toList
 
+/-- `toList` as it is compiled: a tuple of one, two or three components whose form is known where it is called gives the list
+without a call. -/
+@[inline] def toListImpl : {p : Profile} → HTuple α p → List α
+  | _, .leaf a => [a]
+  | _, .prod (.leaf a) (.leaf b) => [a, b]
+  | _, .prod (.leaf a) (.prod (.leaf b) (.leaf c)) => [a, b, c]
+  | _, x => x.toList
+
+/-- The compiled code of `toList` is `toList`. -/
+@[csimp] theorem Lemmas.toList_eq_impl : @toList = @toListImpl := by
+  funext α p x
+  match p, x with
+  | _, .unit | _, .leaf _ | _, .prod .unit _ | _, .prod (.prod _ _) _ | _, .prod (.leaf _) .unit | _, .prod (.leaf _) (.leaf _)
+  | _, .prod (.leaf _) (.prod .unit _) | _, .prod (.leaf _) (.prod (.prod _ _) _) | _, .prod (.leaf _) (.prod (.leaf _) .unit)
+  | _, .prod (.leaf _) (.prod (.leaf _) (.leaf _)) | _, .prod (.leaf _) (.prod (.leaf _) (.prod _ _)) => rfl
+
 /-- Convert `HTuple` to `Vector` -/
 def toVector {r} (x : HTuple α r) : Vector α r.size :=
   match x with

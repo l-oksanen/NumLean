@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import NumLean.Kernel.Complex.Internal.UpdateImpl
 public import NumLean.Kernel.Complex.LibLemmas
 public import NumLean.Kernel.Complex.Lib
 public import NumLean.Kernel.Complex.Repr
@@ -33,7 +34,8 @@ The theorems are in `Complex/OpsLemmas.lean`, proved in `Complex/Internal/Ops.le
 in every model, and the equalities with NumLean's `TensorRingOps` methods for every complex scalar that computes
 on pairs (`ComplexPairArith`: `Complex64`, `Complex32`, `ℂ`).
 
-No theorem is kept here: the proofs the launches take are `Cx.Lemmas.cupdN_independent`, `Cx.Lemmas.cupdN_inPlace`
+Proof obligation kept here: the `@[csimp]` equation `Ops.Lemmas.cupdFlat_eq_cupdImpl` (in compiled code the axes are normalised
+once, `Complex/Internal/UpdateImpl.lean`). The proofs the launches take are `Cx.Lemmas.cupdN_independent`, `Cx.Lemmas.cupdN_inPlace`
 (`Complex/LibLemmas.lean`) and `Layout.Lemmas.posN_ints2_y_inj` (`Lib/Update/LayoutLemmas.lean`).
 -/
 
@@ -53,6 +55,7 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 /-- `ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on complex entries, in place: one launch of `cupdN op` over
 the normalised axes of the shape for the two layouts. `ys` is the flat storage of `m` complex entries, `P` a
 buffer of `real[2]` (of any length: an entry outside it reads as zero; `scal` does not read it). -/
+@[jit_unfold]
 def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (SmallTensor R h(2)) (Fin k))
     (xmap : Layout shape h(n)) (ys : Tensor R (Fin (m * 2))) (ymap : Layout shape h(m)) (hymap : ymap.Injective) :
     Tensor R (Fin (m * 2)) :=
@@ -60,6 +63,11 @@ def cupdFlat (op : Cx.Op) {n m k : Nat} (a : SmallTensor R h(2)) (P : Tensor (Sm
     (a, Env.ints (Layout.ints2 xmap ymap) _) (AnyBuf.ofTensor ys, (AnyBuf.ofTensorArr P, ())) (Layout.grid2 xmap ymap) .here
     (Cx.Lemmas.cupdN_independent op _ a _ _ _ (Layout.grid2 xmap ymap) (m * 2) (Layout.Lemmas.posN_ints2_y_inj xmap ymap hymap))
     (Cx.Lemmas.cupdN_inPlace op _ a _ _ _ (Layout.grid2 xmap ymap) (m * 2))
+
+/-- The compiled code of `cupdFlat` is `Internal.cupdImpl`: the same launch, the axes normalised once. -/
+@[csimp] theorem Lemmas.cupdFlat_eq_cupdImpl : @cupdFlat = @Internal.cupdImpl := by
+  funext q shape R Rs _ Rt _ _ _ _ op n m k a P xmap ys ymap hymap
+  exact (Internal.cupdImpl_eq op a P xmap ys ymap hymap).symm
 
 end Flat
 
@@ -69,24 +77,28 @@ variable {R K Rs Ks : Type} [ROps R] [RCOps R K] {Rt : {r : Rank} → Shape r �
 
 /-- `ys[ymap t] := op(a, ys[ymap t], P[xmap t])` on a complex tensor, in place: the storage of `ys` is read
 as pairs, updated by one launch (`cupdFlat`), and read as complex scalars again. -/
+@[jit_unfold]
 def cupd (op : Cx.Op) {n m k : Nat} (a : K) (P : Tensor (SmallTensor R h(2)) (Fin k)) (xmap : Layout shape h(n))
     (ys : Tensor K (Fin m)) (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   Cx.ofFlatPairs (cupdFlat op (Cx.toPair a) P xmap (Cx.flatPairs ys) ymap hymap)
 
 /-- `y := y + a x` on complex tensors through two layouts of any shape, in place: what NumLean's
 `tensorAxpy` takes. One launch. -/
+@[jit_unfold]
 def caxpy {n m : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   cupd .axpy a (Cx.toPairs xs) xmap ys ymap hymap
 
 /-- `ys[ymap t] := ys[ymap t] * xs[xmap t]` on complex tensors, in place: what NumLean's `tensorMul` takes.
 One launch. -/
+@[jit_unfold]
 def cmul {n m : Nat} (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (ys : Tensor K (Fin m))
     (ymap : Layout shape h(m)) (hymap : ymap.Injective) : Tensor K (Fin m) :=
   cupd .mul (RCOps.make 0 0) (Cx.toPairs xs) xmap ys ymap hymap
 
 /-- `xs[xmap t] := a * xs[xmap t]` on a complex tensor, in place: what NumLean's `tensorScal` takes. One
 launch; the operand of the kernel is a placeholder that is not read. -/
+@[jit_unfold]
 def cscal {n : Nat} (a : K) (xs : Tensor K (Fin n)) (xmap : Layout shape h(n)) (hxmap : xmap.Injective) :
     Tensor K (Fin n) :=
   cupd .scal a (Tensor.replicate 0 : Tensor (SmallTensor R h(2)) (Fin 1)) xmap xs xmap hxmap

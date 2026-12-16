@@ -17,8 +17,7 @@ public import NumLean.Kernel.Run.Layout
 
 Per-element kernels with an output of `real[2]`: the work item `gid` of a launch computes the complex entry
 `gid` of a fresh row-major tensor. They are written in the kernel notation with the complex kernel functions of
-`Complex/Fn.lean`; a launch is `ElemKernel.runArr` (no proof is asked). These are the kernels the host compiles
-(`Host/Lib/Complex.lean`).
+`Complex/Fn.lean`; a launch is `ElemKernel.runArr` (no proof is asked). The host launches them.
 
 * `cgatherN r`: the entry of a buffer of `real[2]` at the position of the row-major position `gid` in a layout
   over `r` axes (the complex `gatherN`);

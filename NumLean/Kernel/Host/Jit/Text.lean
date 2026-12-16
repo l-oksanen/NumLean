@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Extern.Text
-public import NumLean.Kernel.Host.Jit.Test
+public import NumLean.Kernel.Host.Jit.Body
+public import NumLean.Kernel.Host.Jit.Entry
 
 /-!
 # The text of a JIT kernel, and its key
@@ -15,11 +15,12 @@ public import NumLean.Kernel.Host.Jit.Test
 without `#include` (the C compiler of the Lean toolchain finds no header of the C library), that defines
 
 * `uint8_t numlean_jit_body(size_t ctx, size_t lo, size_t hi)`: the groups `lo, …, hi - 1` of a launch, the text
-  `Host.bodyText k p .i64` of a parallel kernel (`Host/Extern/Text.lean`) with its three placeholders bound to the
+  `Host.bodyText k p .i64` (`Host/Jit/Body.lean`) with its three placeholders bound to the
   three arguments: the arguments of the launch are read from the context array `ctx`, one `uint64_t` per argument
-  of `Kernel.launchSig k` (`c/numlean_jit.c`, `numlean_jit_call`, fills it);
-* `uint8_t numlean_jit_test(const uint64_t* in, uint64_t m, uint64_t o)`: the arithmetic of the test of a
-  launch (`Host.Jit.testText` of `Host.Plan.of k`, `Host/Jit/Test.lean`);
+  of `Kernel.launchSig k`;
+* `size_t numlean_jit_entry(size_t args, size_t phase, size_t)`: **the entry** (`Host.Jit.entryPiece`,
+  `Host/Jit/Entry.lean`), which reads the arguments of a launch from Lean's objects, tests the launch and writes the
+  context array. It is what the library exports, and what the table of the process holds;
 * `void numlean_jit_init(void* const* fns, size_t n)`: the functions of the process it calls (`Host.Jit.fnNames`).
 
 **Nothing outside the text.** The C of a kernel calls the panic of the Lean runtime (`lean_internal_panic`, in the
@@ -30,14 +31,14 @@ process (`g_fns`, `c/numlean_jit.c`), and `__builtin_exp` … are macros that ca
 has no undefined symbol (a DLL of Windows may have none) and calls the very functions of the C library that the
 precompiled kernels of the process call: the same bits. (`fabs`, `sqrt`, `fma` are instructions with `-mfma`.)
 The only other difference with the precompiled text is the integers: the JIT compiles the text with 64-bit
-integers only (the launches of `Host.Compiled` run that text too, `Host.Verdict.to64`).
+integers only.
 
-**The key** (`hashText` of the text: two FNV-1a of 64 bits, 32 hexadecimal digits) indexes the text: the table of
-the process maps keys to loaded bodies, the cache on disk is keyed by the hash of the key, the target, the flags and
-the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (FNV
+**The key** (`hashText` of the text: the hash of strings of the runtime and the length, 32 hexadecimal digits) indexes the
+text: the table of the process maps keys to entries, the cache on disk is keyed by the hash of the key, the target, the flags and
+the compiler (`Host.Jit.diskKey`, `Host/Jit/System.lean`). The hash is not trusted to identify a kernel (its
 collisions can be built): the entry of the table holds the text and a lookup compares it (`Host.Jit.find`), and a
 library holds its own text (`textSymbol`), which the load compares on the open library (`Host.Jit.loadChecked`). A
-colliding text finds no body in the table (the first entry stays), finds on disk the library of the other text
+colliding text finds no entry in the table (the first entry stays), finds on disk the library of the other text
 (refused), and is compiled into a library of its own, opened at its own path: slower, never the wrong code
 (`Tests/Kernel/Host/JitCore.lean`, `caseCollision`, two texts forced onto one key).
 
@@ -88,56 +89,51 @@ build for wider vectors may contain. -/
 def targetChars (t : String) : String :=
   String.ofList (t.toList.filter fun c => c.isAlphanum || c == ',' || c == '.' || c == '_')
 
-/-- **The stand-alone C text of the kernel `k` at the precision `p`**, compiled for the target `t` of the C compiler
-(empty: the default target of the package's build; otherwise a list of features, `avx512f` or `avx2,fma`, the
-attribute `target` of GNU C by `#pragma clang attribute push`, as `@[kernel_extern (wide := t)]` compiles its second
-build, `Host.pushTarget`). The body is the text of a group, so a target changes the instructions, not the
-arithmetic or its order: every target has the bits of the default one (nothing is contracted,
-`Dialect.hostGuards`). The C test is compiled for the default target. See the module documentation. -/
-def text (k : Kernel) (p : Prec) (t : String := "") : String :=
-  let body := (((bodyText k p .i64).replace "#1" "hk_a1").replace "#2" "hk_a2").replace "#3" "hk_a3"
+/-- The bytes of `s` from `start` on after `out`, with the holes `#1`, `#2`, `#3` replaced by `hk_a1`, `hk_a2`, `hk_a3`; the
+bytes from `start` to `i` have no hole. The bytes between two holes are copied at once. -/
+def bindFrom (s : ByteArray) (start i : Nat) (out : ByteArray) : ByteArray :=
+  if h : i < s.size then
+    if s[i] == 35 then
+      let d := if h' : i + 1 < s.size then s[i + 1] else 0
+      if 49 ≤ d && d ≤ 51 then
+        let out := s.copySlice start out out.size (i - start) false
+        bindFrom s (i + 2) (i + 2) (((((out.push 104).push 107).push 95).push 97).push d)
+      else bindFrom s start (i + 1) out
+    else bindFrom s start (i + 1) out
+  else s.copySlice start out out.size (s.size - start) false
+termination_by s.size - i
+
+/-- A piece with its holes bound to the arguments `hk_a1`, `hk_a2`, `hk_a3` of a C function, in one pass
+(`String.replace` takes about 100 ns a byte, most of the time of a first launch of a registered kernel). -/
+def bindHoles (s : String) : String :=
+  (String.fromUTF8? (bindFrom s.toUTF8 0 0 (ByteArray.emptyWithCapacity (s.utf8ByteSize + s.utf8ByteSize / 8)))).getD ""
+
+/-- The name of the function of the body in the text of the JIT. -/
+def bodyName : String := "numlean_jit_body"
+
+/-- The text of a kernel for the target `t` from its pieces with their holes bound (`bindHoles`): the body, and the entry
+for the body `bodyName`. -/
+def textOfBound (body entry t : String) : String :=
   let t := targetChars t
   prelude ++
   (if t.isEmpty then "" else
     s!"#pragma clang attribute push(__attribute__((target(\"{t}\"))), apply_to=function)\n") ++
-  "__attribute__((visibility(\"default\"))) uint8_t numlean_jit_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
-  "  return " ++ body ++ ";\n}\n" ++
+  s!"static uint8_t {bodyName}(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {body};\n}\n" ++
   (if t.isEmpty then "" else "#pragma clang attribute pop\n") ++
-  testText (Plan.of k)
+  "__attribute__((visibility(\"default\"))) size_t numlean_jit_entry(size_t hk_a1, size_t hk_a2, size_t hk_a3) {\n" ++
+  s!"  return {entry};\n}\n"
 
-/-- **The text of a typed launch into the JIT** (`@[kernel_extern (jit := …)]`, `Host/Extern/Attr.lean`): the inline
-`extern` of a launch of the kernel `k` at the precision `p` on its arguments, as `Host.driverText` reads them (the
-same head arguments, the same binding of one C variable per argument of the launch, with 64-bit integers), then
-the team word and the cell of the call site (borrowed, `Host.Jit.Cell`): the values of the arguments copied into a
-context array, and the body of the cell at the precision `p` (`numlean_jit_cell_peek`; the JIT text of `k`,
-`Host.Jit.text`, resolved before the launch by `Host.Jit.withBody`) run on the groups of the launch, on the
-calling thread or on the pool, as the driver of a parallel kernel runs its exported body. The value is the output
-buffer. A cell without a body (a launch that `Host.Jit.withBody` did not guard) stops the program with a message
-(`lean_internal_panic`) naming `name`. -/
-def trampText (k : Kernel) (p : Prec) (name : String) : String :=
-  let x : PrintCfg := { d := .hostC, prec := p, w := .i64 }
-  let na := (args k).length
-  let sig := k.launchSig.args
-  let slot := match p with
-    | .f32 => 0
-    | .f64 => 1
-  let msg := s!"NumLean JIT: a launch of `{name}` has no compiled code (NUMLEAN_JIT=off, no C compiler, or a failed compilation)"
-  let msg := String.ofList (msg.toList.filter fun c => c != '"' && c != '\\' && c != '#')
-  "({\n" ++
-  s!"lean_dec({hole 6}); " ++
-  s!"lean_object* hk_o = lean_sarray_ensure_exclusive({hole 1}); size_t hk_n = {hole 2}; size_t hk_which = {hole 3}; " ++
-  s!"size_t hk_alias = {hole 4}; int hk_flag = {hole 5};\n" ++
-  String.join ((bindings x sig (headArgs + 1)).map (· ++ "\n")) ++
-  s!"uint64_t hk_ctx[{sig.length}];\n" ++
-  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
-  s!"\{ {parForDecl} extern size_t numlean_jit_cell_peek(lean_object*, size_t);\n" ++
-  s!"  uint8_t (*hk_body)(size_t, size_t, size_t) = (uint8_t (*)(size_t, size_t, size_t))" ++
-    s!"numlean_jit_cell_peek({hole (headArgs + na + 2)}, {slot});\n" ++
-  s!"  size_t hk_team = (size_t){hole (headArgs + na + 1)};\n" ++
-  s!"  if (!hk_body) lean_internal_panic(\"{msg}\");\n" ++
-  s!"  if (hk_team <= 1) hk_body((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
-  s!"  else numlean_par_for((size_t){Codegen.groupsName}, hk_body, (size_t)hk_ctx, hk_team); }\n" ++
-  "hk_o;\n})"
+/-- The text of a kernel for the target `t` from its pieces: the body, and the entry for the body `bodyName`. -/
+def textOf (body entry t : String) : String := textOfBound (bindHoles body) (bindHoles entry) t
+
+/-- **The stand-alone C text of the kernel `k` at the precision `p`**, compiled for the target `t` of the C compiler
+(empty: the default target of the package's build; otherwise a list of features, `avx512f` or `avx2,fma`, the
+attribute `target` of GNU C by `#pragma clang attribute push`, as `Host/Jit/Register.lean` compiles one
+build, `Host.pushTarget`). The body is the text of a group, so a target changes the instructions, not the
+arithmetic or its order: every target has the bits of the default one (nothing is contracted,
+`Dialect.hostGuards`). The entry is compiled for the default target. See the module documentation. -/
+def text (k : Kernel) (p : Prec) (t : String := "") : String :=
+  textOf (bodyText k p .i64) (entryPiece k (Plan.of k) p bodyName) t
 
 /-- A byte of a text as it is written in a C string literal: printable ASCII as itself, except `"`, `\\` and `?`
 (which could begin a trigraph); every other byte as three octal digits. -/
@@ -158,23 +154,15 @@ def textSymbol (txt : String) : String :=
   s!"__attribute__((visibility(\"default\"))) const char numlean_jit_text[] = \"{body}\";\n" ++
   s!"__attribute__((visibility(\"default\"))) const size_t numlean_jit_text_len = {b.size};\n"
 
-/-- FNV-1a of 64 bits of the bytes `b`, from the offset `h`. -/
-def fnv (h : UInt64) (b : ByteArray) : UInt64 := Id.run do
-  let mut h := h
-  for i in [0:b.size] do
-    h := (h ^^^ (b.get! i).toUInt64) * 1099511628211
-  return h
-
 /-- The 16 hexadecimal digits of `x`. -/
 def hex64 (x : UInt64) : String :=
   String.ofList ((List.range 16).reverse.map fun i => Nat.digitChar ((x >>> (4 * i).toUInt64) &&& 15).toNat)
 
-/-- **The hash of a text**: two FNV-1a of 64 bits from two offsets, 32 hexadecimal digits. -/
-def hashText (s : String) : String :=
-  let b := s.toUTF8
-  hex64 (fnv 14695981039346656037 b) ++ hex64 (fnv 0x84222325cbf29ce4 b)
+/-- **The hash of a text**: the 64 bits of the hash of strings of the runtime and the number of bytes, 32 hexadecimal
+digits. Not a proof of anything: who finds an entry by it compares the whole text. -/
+def hashText (s : String) : String := hex64 s.hash ++ hex64 s.utf8ByteSize.toUInt64
 
-/-- The number of the cell of a precision (`Host.Jit.Cell`). -/
+/-- The slot of a cell that holds the entry of a precision (`Host.Jit.Cell`); the body is two slots further. -/
 def precSlot : Prec → USize
   | .f32 => 0
   | .f64 => 1

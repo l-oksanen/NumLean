@@ -451,7 +451,7 @@ theorem Internal.tileCP_store_mem (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn 
   simp only [hgi, hgj, and_self, ↓reduceIte, List.mem_singleton, Nat.cast_add, Nat.cast_mul]
 
 /-- **The launch of `gemmTileCP` stores to every position of the product** over a grid `[YB, ⌈J / tn⌉, MB]` whose
-blocks cover the rows of tiles (`tileCP_store_mem`): the hypothesis of `Host.Code.runNew`. -/
+blocks cover the rows of tiles (`tileCP_store_mem`): the hypothesis of `Kernel.runNewCovered`. -/
 theorem Internal.tileCP_covers (tm tn I J K YB MB : Nat) (htm : 0 < tm) (htn : 0 < tn) (hI : tm ≤ I)
     (hJ : tn ≤ J) (hMB : 0 < MB) (hcov : (I + tm - 1) / tm ≤ YB * MB) (alpha : R) (A Bp : BufView R .real)
     (d : Fin (I * J)) :
@@ -619,7 +619,7 @@ theorem Internal.packB_store_mem (tn J K NB : Nat) (htn : 0 < tn) (hJ : tn ≤ J
 
 /-- **The launch of `gemmPackB` stores to every position of the panels** (`NB ⌈J / tn⌉ K tn` scalars, over the
 grid `[NB, K, ⌈J / tn⌉]`): the position `((b GX + gx) K + k) tn + c` is the column `c` of the row `k` of the panel
-`gx` of the matrix `b` (`packStores`). The hypothesis of `Host.Code.runNew`. -/
+`gx` of the matrix `b` (`packStores`). The hypothesis of `Kernel.runNewCovered`. -/
 theorem Internal.packB_covers (tn J K NB : Nat) (htn : 0 < tn) (bo bb br bc : Int) (B : BufView R .real)
     (d : Fin (NB * ((J + tn - 1) / tn * K * tn))) :
     ∃ x : R, ((d.val : Int), x) ∈ (gemmPackB tn).outStores (R := R) ((J : Int), ((K : Int), (bo, (bb, (br, (bc, ())))))) (B, ())

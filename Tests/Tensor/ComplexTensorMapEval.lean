@@ -6,18 +6,15 @@ module
 
 public import NumLean
 public meta import NumLean
-public meta import NumLean.Interface.MapExpr.Complex
-public meta import NumLean.Interface.MapExpr.ComplexLemmas
-public meta import NumLean.Tensor.Operations
-public meta import NumLean.Tensor.OperationsLemmas
+public meta import NumLean.Kernel.Map
 public meta import NumLean.Scalar.Model
 public meta import NumLean.Scalar.Float64
 public meta import NumLean.Scalar.Complex64
 public meta import NumLean.Scalar.Float32
 public meta import NumLean.Scalar.Complex32
 
-/-! Run-time tests of `Tensor.cmap`, `czipWith`, `cmapMax`, `cmapSum`
-(`NumLean/Tensor/Operations.lean`) at `Complex64` (and max and sum at `Complex32`): every entry
+/-! Run-time tests of `Tensor.map`, `zipWith`, `mapMax`, `mapSum`
+(`NumLean/Kernel/Map.lean`) at `Complex64` (and max and sum at `Complex32`): every entry
 or result is bit-equal (`toBits` of `re` and `im`, or of the real result) to the `Tensor.ofFn` /
 `Fin.foldl` expression it replaces, on varied finite inputs (n = 100) and on inputs whose parts are
 `0`, `-0`, `±∞` and `NaN`; a shared input is unchanged; a 2-D tensor `^[3, 4]` goes through a
@@ -51,11 +48,11 @@ def bits64 {I : Type} {n : Nat} [IndexType I n] (x : Tensor Complex64 I) :
   x.toVector.toArray.map fun z => (z.re.toBits, z.im.toBits)
 
 def cmapA64 (c : Complex64) (x : Complex64^[100]) : Complex64^[100] :=
-  x.cmap fun z => z * c + star z
-def czip64 (x y : Complex64^[100]) : Complex64^[100] := x.czipWith (fun z w => z * star w) y
-def max64 (x : Complex64^[100]) : Float64 := x.cmapMax fun z => RCOps.cabs z
+  x.map fun z => z * c + star z
+def czip64 (x y : Complex64^[100]) : Complex64^[100] := x.zipWith (fun z w => z * star w) y
+def max64 (x : Complex64^[100]) : Float64 := x.mapMax fun z => RCOps.cabs z
 def frob64 (x : Complex64^[100]) : Float64 :=
-  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+  x.mapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
 
 def checks64 (c : Complex64) (x y : Complex64^[100]) : Bool :=
   bits64 (cmapA64 c x) == bits64 (Tensor.ofFn (I := Fin 100) fun i => x[i] * c + star x[i]) &&
@@ -89,20 +86,20 @@ def c₀ : Complex64 := ⟨0.75, -1.5⟩
     (⟨1.0 / 0.0, 0.0 / 0.0⟩ : Complex64) else ⟨1.0, 2.0⟩)))
     (RCOps.cabs (⟨1.0, 2.0⟩ : Complex64))).toBits
 
--- A shared input is unchanged by `cmap` and `czipWith`.
+-- A shared input is unchanged by `map` and `zipWith`.
 #guard
   let x := finite64 0.37
   let y := cmapA64 c₀ x
   let z := czip64 x x
   bits64 x == bits64 (finite64 0.37) && bits64 y != bits64 x && bits64 z != bits64 x
 
--- A 2-D tensor (`cmapMax` is for `Fin (n + 1)` indices only, as `mapMax`).
+-- A 2-D tensor (`mapMax` is for `Fin (n + 1)` indices only).
 def mat64 : Complex64^[3, 4] := Tensor.ofFn fun (i : Fin 3 × Fin 4) =>
   ⟨Float.sin (i.1.val.toFloat * 4 + i.2.val.toFloat) * 2.0, i.1.val.toFloat - i.2.val.toFloat⟩
 
-#guard bits64 (mat64.cmap fun z => z * c₀ + star z) ==
+#guard bits64 (mat64.map fun z => z * c₀ + star z) ==
   bits64 (Tensor.ofFn (I := Fin 3 × Fin 4) fun i => mat64[i] * c₀ + star mat64[i])
-#guard (mat64.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z).toBits ==
+#guard (mat64.mapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z).toBits ==
   (Fin.foldl 12 (fun s j =>
     s + (RCOps.re mat64[(IndexType.fromFin j : Fin 3 × Fin 4)] *
       RCOps.re mat64[(IndexType.fromFin j : Fin 3 × Fin 4)] +
@@ -124,9 +121,9 @@ def finite32 (seed : Float32) : Complex32^[100] :=
 def special32 : Complex32^[100] :=
   Tensor.ofFn fun i => ⟨special32Part i.val, special32Part (i.val / 8 + 3 * i.val)⟩
 
-def max32 (x : Complex32^[100]) : Float32 := x.cmapMax fun z => RCOps.cabs z
+def max32 (x : Complex32^[100]) : Float32 := x.mapMax fun z => RCOps.cabs z
 def frob32 (x : Complex32^[100]) : Float32 :=
-  x.cmapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
+  x.mapSum fun z => RCOps.re z * RCOps.re z + RCOps.im z * RCOps.im z
 
 def checks32 (x : Complex32^[100]) : Bool :=
   (max32 x).toBits ==

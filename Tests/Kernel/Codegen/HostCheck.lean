@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import Lean
 public import NumLean
 public meta import NumLean
 public import NumLean.Kernel.Codegen.Print
@@ -32,7 +33,8 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
 3. the program is compiled with `cc -O2 -ffp-contract=off -mfma` and run (and, when the compiler has them, again
    with the address and undefined-behaviour sanitizers, which catch a read outside a buffer, and, with `clang`,
    with the flags whose transformations the pragmas of the text undo, `-fno-honor-nans`, `-fassociative-math`,
-   `-fno-signed-zeros`, `-freciprocal-math`);
+   `-fno-signed-zeros`, `-freciprocal-math`, and with `-fveclib=libmvec -fno-math-errno`, under which clang calls a
+   vector library for the elementary functions that it finds in a loop);
 4. the printed bits are compared with the interpreter, `Kernel.evalTensor`, **bit for bit** (two NaNs count as
    equal whatever their payloads: the order of the operands of a commutative operation, which decides the payload
    on x86, is the C compiler's).
@@ -40,12 +42,12 @@ For every launch of the list `launches`, at `Float64` and `Float32` and with 64-
 5. **the flags that change the meaning of the text and that the pragmas do not cover are refused**
    (`Dialect.hostGuards`, finding `config/*` of NumLeanNativeFalse; `refusals`): with `clang` and with GCC,
    `-ffast-math` and `-ffinite-math-only` stop the compilation with NumLean's message, and `-ffp-contract=fast`
-   (GCC's default), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
+   (GCC's default), `-fno-signed-zeros` (GCC), `-funsafe-math-optimizations` and `-ffast-math -fno-finite-math-only` stop the program at the
    first call, before the kernel runs;
 
 6. **the parallel variants** of the launches whose groups are independent (`par := true`; among them the tiles of
    the matrix product of the library, `gemmTileC`, `gemmTileCP` on grids of two and three axes, and `gemmPackB`): the
-   body of a range of groups (`Host.bodyText`) as a C function and the launch on the pool (`Host.parLaunchText`),
+   body of a range of groups (`Host.bodyText`) as a C function and a launch on the pool (`poolText`),
    compiled with the pool (`c/numlean_par.c`) by every compiler above and by `clang` with ThreadSanitizer (no report
    allowed), run with the team words `parTeams`: every run gives the interpreter's bits;
 
@@ -64,6 +66,10 @@ Tests/Kernel/Codegen/host-check.sh
 
 (from anywhere in the repository), which elaborates this file: the check runs in `#eval main` below and fails the
 build of this module on any difference.
+
+`checkTwins` does the same for the C of the elementary functions of compiled Lean code
+(`NumLean/Scalar/Internal/ElementaryCalls.lean`): its text is taken from the environment, for four neighbouring calls and for a
+loop, and compared with the function that core's `extern` names, called through a `volatile` pointer.
 -/
 
 @[expose] public section
@@ -256,6 +262,18 @@ def runC (cc : CC) (name src : String) (cmd : String) (flags : Array String) (ex
 CPU (`c/numlean_par.h`). -/
 def parTeams : List Nat := [1, 2, 3, 7, 0x10000, 0x10002]
 
+/-- A launch of the kernel `k` on the pool (`c/numlean_par.h`), after the C variables of the arguments of the launch
+(`Kernel.launchSig k`): their values copied into an array on the stack, one `uint64_t` each, then the groups by calls of the
+function `body` (the text `Host.bodyText`) on ranges of them, by `team` threads. -/
+def poolText (k : Kernel) (body team : String) : String :=
+  let sig := k.launchArgs
+  s!"uint64_t hk_ctx[{sig.length}];\n" ++
+  String.join (sig.zipIdx.map fun (a, i) => s!"__builtin_memcpy(&hk_ctx[{i}], &{a.name}, sizeof {a.name});\n") ++
+  "extern void numlean_par_for(size_t, uint8_t (*)(size_t, size_t, size_t), size_t, size_t);\n" ++
+  s!"size_t hk_team = (size_t){team};\n" ++
+  s!"if (hk_team <= 1) {body}((size_t)hk_ctx, 0, (size_t){Codegen.groupsName});\n" ++
+  s!"else numlean_par_for((size_t){Codegen.groupsName}, &{body}, (size_t)hk_ctx, hk_team);\n"
+
 /-- **One launch, checked**: the host text of `k` at the precision of `X` with the integers `w`, compiled and
 run, against `Kernel.evalTensor`. `inside`: every load and store of the launch is inside its buffer, so the code
 without bounds tests is run too. `inPlace`: the output is the buffer of that input in the C program (the launch
@@ -301,14 +319,13 @@ def check (cc : CC) (X : PrecOps R) (w : IntW) (name : String) (k : Kernel) (par
       throw (IO.userError
         (s!"host check: {tag} ({ccName}): {bad.length} of {want.length} scalars differ (got {got.length}); first: " ++
           s!"{bad.head?.map fun ((g, e), i) => s!"position {i}: C {g}, interpreter {e}"}\n(source kept in {cc.dir})"))
-  -- the parallel variant (`@[kernel_extern (parallel := true)]`): the body of a range (`Host.bodyText`) as a
-  -- function, the launch on the pool (`Host.parLaunchText`) in a function declared from the signature and the team
+  -- the parallel variant: the body of a range (`Host.bodyText`) as a function, the launch on the pool (`poolText`) in a function declared from the signature and the team
   -- word, run with every team of `parTeams`; the pool is compiled with the program
   if par then
     let body := (Host.bodyText k X.prec w istore).replace "#1" "hk_a1" |>.replace "#2" "hk_a2" |>.replace "#3" "hk_a3"
     let fnPar := s!"static uint8_t hk_body(size_t hk_a1, size_t hk_a2, size_t hk_a3) \{\n  return {body};\n}\n" ++
       s!"static void {sig.name}({", ".intercalate (sig.proto .hostC X.prec w ++ ["size_t hk_team_arg"])}) \{\n" ++
-      Host.parLaunchText k "hk_body" "hk_team_arg" ++ "}\n"
+      poolText k "hk_body" "hk_team_arg" ++ "}\n"
     let srcPar := program X fnPar sig (insArrs X k.sig.bufs ins) out gdims
       (paramVals X k.sig.params params) inPlace flags parTeams
     for (ccName, cmd, cflags) in cc.parCcs do
@@ -371,6 +388,23 @@ def vec (n : Nat) (f : Nat → R) : Tensor R (Fin n) := Tensor.ofFn fun i => f i
 def vecs (n : Nat) {r : Rank} (s : Shape r) (f : Nat → Nat → R) : Tensor (SmallTensor R s) (Fin n) :=
   Tensor.ofFn fun i => SmallTensor.ofFlat fun c => f i.val c.val
 
+/-- The launches of the elementary functions, whose values are those of the C library under every compiler: in a loop, of a
+constant, and of neighbouring components, which a vectoriser of straight-line code joins. -/
+def elementaryLaunches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
+  let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
+  let x (i : Nat) : R := X.ofFloat (i.toFloat / 7.3 - 17.0)
+  let xe := vec 256 x
+  check cc X w "expK" expK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "sinK" sinK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "powK" powK.toKernel () (↑xe, ()) [256] (z 256) true
+  check cc X w "cosLitK" cosLitK.toKernel () (↑xe, ()) [256] (z 256) true
+  let xv := vecs 64 h(4) fun i c => x (4 * i + c)
+  for (name, op) in [("exp", RUn.exp), ("sin", .sin), ("cos", .cos), ("pow", .npow 7)] do
+    check cc X w s!"elemVecK_{name}" (elemVecK op).toKernel () (AnyBuf.ofTensorArr xv, ()) [64] (z 256) true
+  -- the logarithm, at positive numbers
+  let xl := vecs 64 h(4) fun i c => X.ofFloat ((4 * i + c).toFloat / 7.3 + 0.1)
+  check cc X w "elemVecK_log" (elemVecK .log).toKernel () (AnyBuf.ofTensorArr xl, ()) [64] (z 256) true
+
 /-- **The launches of the check**, at one precision and one integer width. -/
 def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   let z (n : Nat) : Tensor R (Fin n) := vec n fun _ => X.ofFloat 0
@@ -427,6 +461,7 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   -- the real operations, with loads outside, a NaN and a negative zero
   let xr := vec 8 fun i => if i == 3 then X.ofFloat (0.0 / 0.0) else if i == 5 then X.ofFloat (-0.0) else g X 9 i
   check cc X w "zooReal" zooReal.toKernel (a, ((2 : Int), ())) (↑xr, ↑(vec 8 (g X 10)), ()) [8] (z 8) false
+  elementaryLaunches cc X w
   -- the integer operations: divisors 2, -3, 0, -1
   for (mm, d) in [((5 : Int), (2 : Int)), (-4, -3), (3, 0), (7, -1)] do
     check cc X w s!"zooInt_{mm.natAbs}" zooInt.toKernel (mm, (d, ())) (↑(vec 6 (g X 11)), ()) [9] (z 9) false
@@ -534,6 +569,11 @@ def main : IO Unit := do
         ("clang_assoc", #["-fassociative-math", "-fno-signed-zeros", "-fno-trapping-math", "-freciprocal-math"])] do
       let fl := base ++ fl
       if ← flagsWork dir "clang" fl then ccs := ccs ++ [(nm, "clang", fl)]
+    -- a vector library for the elementary functions: the text hides their operands and their results from the vectorisers
+    -- of loops and of straight-line code (`Dialect.hostElementary`), so the calls stay those of the C library (`libmvec` is
+    -- linked all the same)
+    let vec := #["-O3", "-mfma", "-ffp-contract=off", "-fveclib=libmvec", "-fno-math-errno", "-Wl,--no-as-needed", "-lmvec"]
+    if ← flagsWork dir "clang" vec then ccs := ccs ++ [("clang_veclib", "clang", vec)]
     for (nm, fl, atCompile) in [
         ("clang_fastmath", #["-O3", "-mfma", "-ffast-math", "-ffp-contract=fast"], true),
         ("clang_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
@@ -548,6 +588,8 @@ def main : IO Unit := do
         ("gcc_finite", #["-O2", "-mfma", "-ffp-contract=off", "-ffinite-math-only"], true),
         ("gcc_default", #["-O2", "-mfma"], false),
         ("gcc_contract_fast", #["-O3", "-mfma", "-ffp-contract=fast"], false),
+        ("gcc_nosignedzeros", #["-O3", "-mfma", "-ffp-contract=off", "-fno-signed-zeros"], false),
+        ("gcc_unsafe", #["-O3", "-mfma", "-ffp-contract=off", "-funsafe-math-optimizations"], false),
         ("gcc_fastmath_finite", #["-O3", "-mfma", "-ffast-math", "-fno-finite-math-only"], false)] do
       if ← flagsWork dir "gcc" fl then refused := refused ++ [(nm, "gcc", fl, atCompile)]
   if ccs.isEmpty then throw (IO.userError "host check: no C compiler (`cc` or `clang`) found")
@@ -578,5 +620,70 @@ def main : IO Unit := do
   IO.FS.removeDirAll dir
 
 #eval main
+
+/-! ### The elementary functions of compiled Lean code -/
+
+/-- The twins of `NumLean.ElementaryCalls`: the name, the C type, the C function that the `extern` of core names, and the C
+text of the twin, with `#1` (and `#2`) for the arguments. -/
+def twins : Lean.CoreM (List (String × String × String × String)) := do
+  let env ← Lean.getEnv
+  let mut out : List (String × String × String × String) := []
+  for (n, ty) in [("sin", 1), ("cos", 1), ("tan", 1), ("asin", 1), ("acos", 1), ("atan", 1), ("sinh", 1), ("cosh", 1),
+      ("tanh", 1), ("asinh", 1), ("acosh", 1), ("atanh", 1), ("exp", 1), ("exp2", 1), ("log", 1), ("log2", 1),
+      ("log10", 1), ("cbrt", 1), ("atan2", 2), ("pow", 2)] do
+    for (core, bits, cty) in [(`Float, "64", "double"), (`Float32, "32", "float")] do
+      let sep := if (n.toList.getLast?.map Char.isDigit).getD false then "_" else ""
+      let twin := (`NumLean.ElementaryCalls).str (n ++ sep ++ bits)
+      let entry (c : Lean.Name) : Lean.CoreM Lean.ExternEntry := do
+        let some e := (Lean.getExternAttrData? env c).bind (Lean.getExternEntryFor · `c)
+          | throwError "host check: {c} has no C"
+        pure e
+      let .standard _ cfn ← entry (core.str n) | throwError "host check: {core}.{n} is no function of C"
+      let .inline _ text ← entry twin | throwError "host check: {twin} has no inline C"
+      unless (text.splitOn "#").length == ty + 1 do throwError "host check: {twin}: {text}"
+      out := (twin.getString!, cty, cfn, text) :: out
+  return out.reverse
+
+/-- The C program that compares the twins `ts`, as the compiler makes them, with the functions of the C library; it prints
+the number of values that differ, by twin, and its exit code is `1` when there is one. -/
+def twinsProgram (ts : List (String × String × String × String)) : String :=
+  let call (text arg : String) : String := Lean.expandExternPattern text [arg, "0.7"]
+  "#include <math.h>\n#include <stdio.h>\n#include <string.h>\n" ++
+  String.join (ts.map fun (n, ty, _, text) =>
+    s!"__attribute__((noinline)) static void {n}_near({ty}* restrict o, const {ty}* restrict x) \{ " ++
+      String.join ((List.range 4).map fun i => s!"o[{i}] = {call text s!"x[{i}]"}; ") ++ "}\n" ++
+    s!"__attribute__((noinline)) static void {n}_loop({ty}* restrict o, const {ty}* restrict x) \{ " ++
+      s!"for (int i = 0; i < 1024; i++) o[i] = {call text "x[i]"}; }\n") ++
+  "int main(void) {\n  int bad = 0;\n" ++
+  String.join (ts.map fun (n, ty, cfn, text) =>
+    let two := (text.splitOn "#2").length > 1
+    s!"  \{ static {ty} x[1024], a[1024], b[1024]; {ty} (*volatile f)({if two then s!"{ty}, {ty}" else ty}) = {cfn}; int d = 0;\n" ++
+    s!"    for (int i = 0; i < 1024; i++) x[i] = ({ty})(i * 0.00473 + 0.01);\n" ++
+    s!"    for (int i = 0; i < 1024; i += 4) {n}_near(a + i, x + i);\n    {n}_loop(b, x);\n" ++
+    s!"    for (int i = 0; i < 1024; i++) \{ {ty} w = f(x[i]{if two then ", 0.7" else ""}); if (w != w) continue;\n" ++
+    s!"      d += memcmp(a + i, &w, sizeof w) != 0; d += memcmp(b + i, &w, sizeof w) != 0; }\n" ++
+    s!"    if (d) printf(\"{n}: %d of 2048 differ\\n\", d); bad += d; }\n") ++
+  "  return bad != 0;\n}\n"
+
+/-- **The C of the twins** gives the values of the C library, under the flags of a vector library too. -/
+def checkTwins : Lean.CoreM Unit := do
+  let ts ← twins
+  let dir ← IO.FS.createTempDir
+  let c := dir / "twins.c"
+  IO.FS.writeFile c (twinsProgram ts)
+  let mut ran : List String := []
+  for (cmd, flags) in [("cc", #["-O3", "-mfma", "-ffp-contract=off"]), ("clang", #["-O3", "-mfma", "-ffp-contract=off"]),
+      ("clang", #["-O3", "-mfma", "-ffp-contract=off", "-fveclib=libmvec", "-fno-math-errno", "-Wl,--no-as-needed", "-lmvec"])] do
+    unless (← hasCmd cmd) && (← flagsWork dir cmd flags) do continue
+    let exe := dir / "twins.exe"
+    let r ← IO.Process.output { cmd := cmd, args := flags ++ #["-o", exe.toString, c.toString, "-lm"] }
+    unless r.exitCode == 0 do throwError "host check: the twins: {cmd} failed\n{r.stderr}\n(source kept in {c})"
+    let o ← IO.Process.output { cmd := exe.toString }
+    unless o.exitCode == 0 do throwError "host check: the twins with {cmd} {flags}:\n{o.stdout}{o.stderr}\n(source kept in {c})"
+    ran := ran ++ [s!"{cmd}{if flags.contains "-fveclib=libmvec" then " with libmvec" else ""}"]
+  IO.FS.removeDirAll dir
+  IO.println s!"host check: {ts.length} elementary functions of compiled Lean code, in neighbouring calls and in a loop, are those of the C library ({", ".intercalate ran})"
+
+#eval checkTwins
 
 end NumLean.Tests.KernelLang.Codegen.HostCheck

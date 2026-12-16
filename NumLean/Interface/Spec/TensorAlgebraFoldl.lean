@@ -5,7 +5,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean.Interface.Spec.TensorAlgebraLemmas
-public import NumLean.Interface.Spec.TensorKernelLemmas
 
 /-!
 # Loop shapes of the `Vector` tensor kernels
@@ -18,8 +17,7 @@ specifications use (no `CommRing`), so that rounding bounds for a left-to-right 
 The bridges between sums over the enumeration and sums over the index type `FinHTuple shape` are
 `FinHTuple.Lemmas.sum_map_entries_ofEntry` and `FinHTuple.Lemmas.length_entries_zeroRange`
 (`Loop/Range/HTupleLemmas.lean`); the entries of the elementwise kernels at tuple indices are
-`getElem_tensor*_eval` (`NumLean/Interface/Spec/TensorAlgebraLemmas.lean` and
-`NumLean/Interface/Spec/TensorKernelLemmas.lean`). The definitions are in
+`getElem_tensor*_eval` (`NumLean/Interface/Spec/TensorAlgebraLemmas.lean`). The definitions are in
 `NumLean/Interface/Spec/TensorAlgebra.lean`.
 -/
 

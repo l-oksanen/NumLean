@@ -1,0 +1,226 @@
+/-
+Copyright (c) 2026 NumLean contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import NumLean
+public meta import NumLean
+
+/-!
+# Declarations with `@[jit_precompile]`, generic in the scalar
+
+The shapes of the kernels of downstream projects, each launched by a declaration that has the attribute:
+
+* `pointValue` (`blockValue d p` of SciLeanAMR): a per-element kernel with two static numbers, listed as pairs, whose primitive
+  `floorIn` has a precondition;
+* `tileProduct` (`tileFill d res G`): work-groups with a shared array whose length is a static number;
+* `cellSums` (`cellRegion2`): a kernel of small arrays, its result read as a flat tensor, in an `if`;
+* `ballUnion` (the same name): the dimension static, the parameters and the buffers cast along the proofs of the signature;
+* `fluxes` (the face launches of Lanyon's `Euler`): a `Tensor.ofFnK` of small tensors;
+* `mulLayout`: an operation of NumLean whose kernel has a number computed at run time, the rank; `xpbyVec` and `sumVec`: the same
+  with the number written with a parameter of the declaration;
+* `scaleAdd`: a family of kernels with the attribute on the family; `scaleAddTwice` two launches of it, one the operand of
+  the other, through a helper with `@[jit_unfold]`.
+
+The kernels with a `tag` are twins: the member `tag = 0` is compiled with this module, the member `1` computes the same and is not,
+so its launch is the JIT's (`Tests/Kernel/Host/JitPrecompile.lean`).
+-/
+
+@[expose] public section
+
+namespace NumLean.Tests.KernelLang.Host.JitPrecompile
+
+open NumLean NumLean.KernelLang NumLean.Tensor
+
+variable {R Rs : Type} [RealModelOps R Rs]
+
+/-! ### `pointValue` -/
+
+/-- The value at the point `gid` of a grid of `(B + p)^d` nodes: the cell by `floorIn[0, B]` on every axis, and `(p + 1)^d` reads
+weighted by powers of the fraction. -/
+def pointKernel (d p B tag : Nat) : ElemKernel .real :=
+  kernel% (h : real) [x, nodes] =>
+    let mut lin := 0
+    let mut T : real[d, 1] := 0
+    for% a in [0:d] do
+      let xi := x[gid * ↑(d) + ↑(a.val)] / h
+      let c := floorIn[0, (B : Int)](xi)
+      lin := lin * ↑(B + p) + c
+      T[↑(a.val), 0] := xi - real(c)
+    let mut acc : real := 0
+    for% q in [0:(p + 1) ^ d] do
+      let mut w : real := 1
+      let mut off := 0
+      for% a in [0:d] do
+        off := off * ↑(B + p) + ↑(q.val / (p + 1) ^ a.val % (p + 1))
+        for% _e in [0:q.val / (p + 1) ^ a.val % (p + 1)] do
+          w := w * T[↑(a.val), 0]
+      acc := acc + w * nodes[lin + off]
+    if gid + ↑(tag) < 0 then acc := 0
+    return acc
+
+section
+
+variable {R : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
+
+/-- The precondition of `floorIn lo hi` of one value. -/
+abbrev FloorPre (lo hi : Int) (v : R) : Prop :=
+  ROps.IsFinite v ∧ lo ≤ ROps.floorInt v ∧ ROps.floorInt v < hi
+
+/-- The launch obligation of `pointKernel`: every coordinate has its floor in `[0, B)`. -/
+theorem Lemmas.pointKernel_callsPre (d p B tag : Nat) (params : Env R (pointKernel d p B tag).toKernel.sig.params)
+    (bufs : Bufs R (pointKernel d p B tag).toKernel.sig.bufs) (gdims : List Nat)
+    (h : ∀ g < axesSize gdims, ∀ a : Fin d,
+      FloorPre 0 B (bufs.1.read ((g : Int) * (d : Int) + ((a.val : Nat) : Int)) / params.1)) :
+    (pointKernel d p B tag).toKernel.CallsPre params bufs gdims := by
+  refine ElemKernel.Lemmas.callsPre_toKernel _ fun g hg => ?_
+  refine ⟨Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl, Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl, ?_, ?_⟩
+  · refine Stmt.Lemmas.callsPre_seqOf _ _ (fun s hs ρ => ?_) _
+    obtain ⟨a, rfl⟩ := List.mem_ofFn.mp hs
+    exact ⟨Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl, ⟨fun ⟨0, _⟩ => trivial, h g hg a⟩,
+      Stmt.Lemmas.callsPre_of_prePrims _ _ rfl _⟩
+  · refine ⟨Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl, Stmt.Lemmas.callsPre_seqOf _ _ (fun s hs ρ => ?_) _,
+      Stmt.Lemmas.callsPre_of_prePrims _ _ rfl _, Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl⟩
+    obtain ⟨q, rfl⟩ := List.mem_ofFn.mp hs
+    refine ⟨Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl, Expr.Lemmas.callsPre_of_prePrims _ _ _ rfl,
+      Stmt.Lemmas.callsPre_seqOf _ _ (fun s hs ρ => ?_) _, Stmt.Lemmas.callsPre_of_prePrims _ _ rfl _⟩
+    obtain ⟨a, rfl⟩ := List.mem_ofFn.mp hs
+    refine ⟨Stmt.Lemmas.callsPre_of_prePrims _ _ rfl _, Stmt.Lemmas.callsPre_seqOf _ _ (fun s hs ρ => ?_) _⟩
+    obtain ⟨e, rfl⟩ := List.mem_ofFn.mp hs
+    exact Stmt.Lemmas.callsPre_of_prePrims _ _ rfl _
+
+end
+
+/-- The launch of `pointKernel`, with the proof that every coordinate has its floor in `[0, B)`. -/
+@[jit_precompile Float32, Float64 ((d, p) := (2, 1), (3, 2)) (tag := 0)]
+def pointValue (d p tag : Nat) (h : R) {m n : Nat} (x : R^[m]) (nodes : R^[n]) (k : Nat)
+    (hp : (pointKernel d p 4 tag).toKernel.CallsPre (R := R) (h, ())
+      (Ins.views (pointKernel d p 4 tag).sig.bufs (AnyBuf.ofTensor x, (AnyBuf.ofTensor nodes, ()))) [k]) : R^[k * 1] :=
+  let K := (pointKernel d p 4 tag).toKernel
+  let ins : Ins R K.sig.bufs := (AnyBuf.ofTensor x, (AnyBuf.ofTensor nodes, ()))
+  let ops : KernelOps R := inferInstance
+  let y : Outs R [k * 1] := (ops.launchNewPre K (h, ()) ins [k] [k * 1] false
+    (ElemKernel.Lemmas.independent_toKernel (pointKernel d p 4 tag) (h, ()) (Ins.views K.sig.bufs ins) [k] _) nofun hp).val
+  y.1
+
+/-! ### `tileProduct` -/
+
+/-- The matrix product by tiles of `ts` (`gemmTiled`): `ts²` work items and two shared arrays of `ts²` entries. -/
+@[jit_precompile Float32, Float64 (ts := 2, 3)]
+def tileProduct (ts I J K : Nat) (A : R^[I * K]) (B : R^[K * J]) : R^[I * J] :=
+  (gemmTiled ts).run ((I : Int), ((J : Int), ((K : Int), ()))) (AnyBuf.ofTensor A, (AnyBuf.ofTensor B, ()))
+    [(I + ts - 1) / ts, (J + ts - 1) / ts] (Tensor.ofFn fun _ => 0) (Gemm.Lemmas.tiled_independent ts I J K _ _ _ _ _)
+
+/-! ### `cellSums` -/
+
+/-- The area and the first moments of the part of a cell below a line, by `ns` pieces: `real[4]` per cell. -/
+def cellKernel (tag : Nat) : ElemKernel (.vec 4) :=
+  kernel% (ns : int) [vals, tbl : int] : real[4] =>
+    let mut v : real[4] := vec(0.0, 0.0, 0.0, 0.0)
+    let mut q : real[3] := vec(0.0, 0.0, 0.0)
+    for s in [0:ns] do
+      let mut cnt := 0
+      for% k in [0:3] do
+        let u := vals[gid * 4 + tbl[3 * s + ↑(k.val)]]
+        q[↑(k.val)] := u
+        cnt := cnt + select(u < 0.0, 1, 0)
+      for% c in [0:4] do
+        if cnt == ↑(c.val) then
+          v[↑(c.val)] := v[↑(c.val)] + (q[0] * q[1] + q[2]) / 3.0
+    if gid + ↑(tag) < 0 then v[0] := 0
+    return v
+
+/-- The sums of `n` cells, nothing without a cell. -/
+@[jit_precompile Float32, Float64 (tag := 0)]
+def cellSums (tag n : Nat) {m : Nat} (vals : R^[m]) (tbl : Int32^[6]) : R^[n * 4] :=
+  if n == 0 then Tensor.ofFn fun _ => 0
+  else
+    let ops : KernelOps R := inferInstance
+    let K := (cellKernel tag).toKernel
+    let ins : Ins R K.sig.bufs := (AnyBuf.ofTensor vals, (AnyBuf.ofInt32Ranged tbl, ()))
+    let y : Outs R [n * 4] := (ops.launchNew K (((2 : Nat) : Int), ()) ins [n] [n * 4] false
+      (ElemKernel.Lemmas.independent_toKernel (cellKernel tag) (((2 : Nat) : Int), ()) (Ins.views K.sig.bufs ins) [n] _) nofun)
+    y.1
+
+/-! ### `ballUnion` -/
+
+/-- The union of balls at one sample in dimension `d`: the points `src[j]`, `bptr[gid] ≤ j < bptr[gid + 1]`. -/
+def ballKernel (d tag : Nat) : ElemKernel .real :=
+  kernel% (cap : real) [spos, px, pr, bptr : int, src : int] =>
+    let mut v : real := cap
+    for j in [bptr[gid] : bptr[gid + 1]] do
+      let p := src[j]
+      let rp := pr[p]
+      let s := sum% a in [0:d], (spos[gid * ↑(d) + a] - px[p * ↑(d) + a]) * (spos[gid * ↑(d) + a] - px[p * ↑(d) + a])
+      let w := v + rp
+      if w > 0.0 && s < w * w then
+        v := min(v, sqrt(s) - rp)
+    if gid + ↑(tag) < 0 then v := 0
+    return v
+
+/-- The parameters of `ballKernel` at every dimension. -/
+theorem Lemmas.ballKernel_params (d tag : Nat) : (ballKernel d tag).sig.params = [.real] := rfl
+
+/-- The buffers of `ballKernel` at every dimension. -/
+theorem Lemmas.ballKernel_bufs (d tag : Nat) : (ballKernel d tag).sig.bufs = [.real, .real, .real, .int, .int] := rfl
+
+/-- The launch of `ballKernel`. -/
+@[inline, jit_precompile Float32, Float64 (d := 2, 3) (tag := 0)]
+def ballUnion (d tag : Nat) (cap : R) (ins : Ins R [.real, .real, .real, .int, .int]) (n : Nat) : R^[n] :=
+  (ballKernel d tag).run (Lemmas.ballKernel_params d tag ▸ ((cap, ()) : Env R [.real])) (Lemmas.ballKernel_bufs d tag ▸ ins)
+    (Fin n)
+
+/-! ### `fluxes` -/
+
+/-- Three values per entry. -/
+@[jit_precompile Float32, Float64]
+def fluxes {n : Nat} (a : R) (x : R^[n, 3]) : (R^⟦3⟧)^[n] :=
+  Tensor.ofFnK fun i => let v : R^⟦3⟧ := ⊞ k => a * x[i, k]; v + v.dot v • v
+
+/-! ### `mulLayout` -/
+
+/-- `y := y * x` through two layouts: the kernel is `updN .mul r`, with `r` the rank of the normalised layouts. -/
+@[jit_precompile Float32, Float64 (_ := 1, 2)]
+def mulLayout {q : Rank} {shape : Shape q} {n m : Nat} (a : R) (xs : R^[n]) (xmap : Layout shape h(n)) (ys : R^[m])
+    (ymap : Layout shape h(m)) (h : ymap.Injective) : R^[m] :=
+  Ops.update .mul a xs xmap ys ymap h
+
+/-- `y := a y + x` on tensors of one axis: the rank that the launch computes is written with the parameter `n`. -/
+@[jit_precompile Float32, Float64 (_ := 1)]
+def xpbyVec {n : Nat} (a : R) (x y : R^[n]) : R^[n] :=
+  let row : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  Ops.update .xpby a x row y row (FinHTupleMap.Lemmas.injective_contiguous1D _ _)
+
+/-- The sum by chunks, whose kernel depends on the rank too. -/
+@[jit_precompile Float32, Float64 (_ := 1)]
+def sumVec {n : Nat} (x : R^[n]) : R^[1] :=
+  let row : Layout h(n) h(n) := FinHTupleMap.contiguous1D 0 (by omega)
+  Ops.sumByChunks x row
+
+/-! ### A family of kernels, a helper, launches in launches -/
+
+/-- `c x + s`, the number `c` and the sign static. -/
+def scaleAdd (c : Nat) (neg : Bool) : ElemKernel .real :=
+  if neg then kernel% (s : real) [x] => return real(↑(c)) * x[gid] - s
+  else kernel% (s : real) [x] => return real(↑(c)) * x[gid] + s
+
+attribute [jit_precompile Float32, Float64 (c := 5, 6) (neg := false)] scaleAdd
+
+/-- The launch of a kernel of one buffer. -/
+@[jit_unfold]
+def launchOn (k : ElemKernel .real) (hp : k.sig.params = [.real]) (hb : k.sig.bufs = [.real]) (s : R) {n : Nat} (x : R^[n]) :
+    R^[n] :=
+  k.run (hp ▸ ((s, ()) : Env R [.real])) (hb ▸ ((AnyBuf.ofTensor x, ()) : Ins R [.real])) (Fin n)
+
+/-- Two launches, one the operand of the other, by a helper. -/
+@[jit_precompile Float32, Float64 (c := 7)]
+def scaleAddTwice (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] :=
+  let y := launchOn (scaleAdd c true) rfl rfl s x
+  launchOn (scaleAdd (c + 1) true) rfl rfl s (launchOn (scaleAdd c true) rfl rfl s y)
+
+set_option linter.numlean.jitSites false in
+/-- A launch of a member of the family, whose code `scaleAdd` has. -/
+def scaleAddLaunch (c : Nat) (s : R) {n : Nat} (x : R^[n]) : R^[n] := launchOn (scaleAdd c false) rfl rfl s x
+
+end NumLean.Tests.KernelLang.Host.JitPrecompile

@@ -4,11 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import NumLean.Kernel.Host.Ops.DirectLemmas
-public import NumLean.Kernel.Host.Ops.GemmLemmas
-public import NumLean.Kernel.Host.Ops.GemvLemmas
-public import NumLean.Kernel.Host.OpsLemmas
-public import NumLean.Kernel.Host.Ops.ReduceLemmas
+public import NumLean.Kernel.Ops.GemvLemmas
+public import NumLean.Kernel.Ops.GerLemmas
 public import NumLean.Kernel.Host.Ring
 public import NumLean.Kernel.Ring.TensorRingOpsLemmas
 public import NumLean.Kernel.Ring.ReduceDenseLemmas
@@ -17,9 +14,8 @@ public import NumLean.Kernel.Ring.ReduceDenseLemmas
 # `TensorRingOps` of the host: the laws
 
 * `Host.Lemmas.tensorRingOps_eq`: **the compiled structure is the specification**,
-  `Host.tensorRingOps K = Host.tensorRingOpsSpec`, for any codes and through any instance of `KernelOps R`
-  (every instance computes the reference semantics, and so does the compiled code: field by field, from the
-  theorems of `Host/Ops/DirectLemmas.lean`, `Host/Ops/GemvLemmas.lean`, `Host/Ops/GemmLemmas.lean`);
+  `Host.tensorRingOps t = Host.tensorRingOpsSpec`, for any tiles and through any instance of `KernelOps R`
+  (the two differ in `tensorGer`, `Ops.Lemmas.gerByEntry_eq_gerByRows`, and in the matrix product, `Host/Gemm.lean`);
 * `Host.Lemmas.tensorRingOps32_eq`, `tensorRingOps64_eq`: the two structures of the host, for every
   `KernelOps Float32`, `KernelOps Float64`;
 * `Host.Lemmas.tensorRingOpsSpec_real_eq`: **over `ℝ` the specification is every lawful `TensorRingOps`** (field
@@ -30,7 +26,7 @@ public import NumLean.Kernel.Ring.ReduceDenseLemmas
   `axpySelf_error_le`, `scal_error_le`, `mul_error_le`, `gerByEntry_error_le` (the five methods it shares with
   `tensorRingOpsByLanes`), `sumByChunksDense_error_le`, `dotByChunksDense_error_le`, `gemvByChunks_error_le`,
   `gemvNewByChunks_error_le`, `gemm_error_le`, `gemmNew_error_le`;
-  `Host.Lemmas.lawfulRoundingTensorRingOps`: the same for `Host.tensorRingOps K`;
+  `Host.Lemmas.lawfulRoundingTensorRingOps`: the same for `Host.tensorRingOps t`;
 * **`Host.Lemmas.lawfulRoundingTensorRingOps32`, `lawfulRoundingTensorRingOps64`**: the rounding laws of the two
   structures of the host.
 
@@ -45,36 +41,21 @@ namespace NumLean.KernelLang.Host.Lemmas
 
 open NumLean.Tensor
 
-/-- **The tensor algebra by compiled kernels is its specification** `Host.tensorRingOpsSpec`, for any codes and
-through any instance of
-`KernelOps R`. -/
+/-- **The tensor algebra by compiled kernels is its specification** `Host.tensorRingOpsSpec`, for any tiles and through any
+instance of `KernelOps R`. -/
 theorem tensorRingOps_eq {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTensorOps R Rt]
-    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] [Direct R] (K : RealCodes R) :
-    (tensorRingOps K : TensorRingOps Rs R) = tensorRingOpsSpec := by
-  have hg : ∀ {an bn cn : Nat} {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk}
-      (alpha : R) (beta : Option R) (A : R^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an)) (B : R^[bn])
-      (bmap : Layout (.prod bs (.prod ks js)) h(bn)) (Cm : R^[cn]) (cmap : Layout (.prod bs (.prod is js)) h(cn))
-      (hc : cmap.Injective),
-      gemmByTiles K.gemm alpha beta A amap B bmap Cm cmap hc
-        = KernelLang.Ops.gemm alpha beta A amap B bmap Cm cmap hc :=
-    fun alpha beta A amap B bmap Cm cmap hc => Lemmas.gemmByTiles_eq K.gemm alpha beta A amap B bmap Cm cmap hc
-  simp only [tensorRingOps, tensorRingOpsSpec, Ops.Lemmas.sumByChunksDirect_eq, Ops.Lemmas.dotByChunksDirect_eq,
-    Ops.Lemmas.axpyDirect_eq, Ops.Lemmas.scalDirect_eq, Ops.Lemmas.mulDirect_eq, Ops.Lemmas.axpySelfDirect_eq,
-    Ops.Lemmas.gerByRowsDirect_eq, ← KernelLang.Ops.Lemmas.gerByEntry_eq_gerByRows, Ops.Lemmas.gemvByChunks_eq,
-    Ops.Lemmas.gemvNewByChunks_eq, hg, Lemmas.gemmNewByTiles_eq]
+    [HasDefaultFlatRepr R Rs] [ArrayType Rs R] [ops : KernelOps R] (t : Ops.GemmTune) :
+    (tensorRingOps t : TensorRingOps Rs R) = tensorRingOpsSpec := by
+  simp only [tensorRingOps, tensorRingOpsSpec, ← KernelLang.Ops.Lemmas.gerByEntry_eq_gerByRows, Lemmas.gemm_eq, Lemmas.gemmNew_eq]
   rfl
 
-/-- **`Host.tensorRingOps32` is the specification on `Float32`**, for every `KernelOps Float32` (the interpreter, a
-backend). -/
-theorem tensorRingOps32_eq (ops : KernelOps Float32) :
-    tensorRingOps32 = @tensorRingOpsSpec Float32 (Buffer Float32) _ _ _ _ _ ops :=
-  tensorRingOps_eq realCodes32
+/-- **`Host.tensorRingOps32` is the specification on `Float32`**, through the `KernelOps Float32` of the host. -/
+theorem tensorRingOps32_eq : tensorRingOps32 = (tensorRingOpsSpec : TensorRingOps (Buffer Float32) Float32) :=
+  tensorRingOps_eq gemmTune32
 
-/-- **`Host.tensorRingOps64` is the specification on `Float64`**, for every `KernelOps Float64` (the interpreter, a
-backend). -/
-theorem tensorRingOps64_eq (ops : KernelOps Float64) :
-    tensorRingOps64 = @tensorRingOpsSpec Float64 (Buffer Float64) _ _ _ _ _ ops :=
-  tensorRingOps_eq realCodes64
+/-- **`Host.tensorRingOps64` is the specification on `Float64`**, through the `KernelOps Float64` of the host. -/
+theorem tensorRingOps64_eq : tensorRingOps64 = (tensorRingOpsSpec : TensorRingOps (Buffer Float64) Float64) :=
+  tensorRingOps_eq gemmTune64
 
 section Real
 
@@ -137,21 +118,21 @@ theorem lawfulRoundingTensorRingOpsSpec [KernelOps R] (h0 : AddZeroExact R) :
     tensorGemmNew_error_le := fun _ _ alpha A amap B bmap => gemmNew_error_le alpha A amap B bmap }
 
 /-- **The rounding laws of the tensor algebra by compiled kernels**: `LawfulRoundingTensorRingOps Rs R` for
-`Host.tensorRingOps K`, for a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/
-theorem lawfulRoundingTensorRingOps [Direct R] (h0 : AddZeroExact R) (K : RealCodes R) :
-    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOps K) :=
-  tensorRingOps_eq (ops := instKernelOpsDefault) K ▸ lawfulRoundingTensorRingOpsSpec h0
+`Host.tensorRingOps t`, for a real scalar with `LawfulRoundingROps` where adding a zero is exact. -/
+theorem lawfulRoundingTensorRingOps [KernelOps R] (h0 : AddZeroExact R) (t : Ops.GemmTune) :
+    @LawfulRoundingTensorRingOps Rs R _ _ _ _ (tensorRingOps t) :=
+  (tensorRingOps_eq (R := R) (Rs := Rs) t).symm ▸ lawfulRoundingTensorRingOpsSpec h0
 
 end Rounding
 
 /-- **The rounding laws of the tensor algebra by compiled kernels on `Float32`.** -/
 theorem lawfulRoundingTensorRingOps32 :
     @LawfulRoundingTensorRingOps (Buffer Float32) Float32 _ _ _ _ tensorRingOps32 :=
-  lawfulRoundingTensorRingOps AddZeroExact.of_ieeeBinary realCodes32
+  lawfulRoundingTensorRingOps AddZeroExact.of_ieeeBinary gemmTune32
 
 /-- **The rounding laws of the tensor algebra by compiled kernels on `Float64`.** -/
 theorem lawfulRoundingTensorRingOps64 :
     @LawfulRoundingTensorRingOps (Buffer Float64) Float64 _ _ _ _ tensorRingOps64 :=
-  lawfulRoundingTensorRingOps AddZeroExact.of_ieeeBinary realCodes64
+  lawfulRoundingTensorRingOps AddZeroExact.of_ieeeBinary gemmTune64
 
 end NumLean.KernelLang.Host.Lemmas

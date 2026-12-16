@@ -49,12 +49,11 @@ moreLeancArgs = ["-mfma", "-ffp-contract=off"]
 
 Without `-mfma`, `fma` calls libm; with it clang emits an inline `vfmadd`. `-ffp-contract=off` is mandatory with
 `-mfma`: otherwise clang may fuse an `a * b + c` into an FMA and the rounding bounds no longer describe the code.
-The C of a kernel (`@[kernel_extern]`) checks it: compiled with `-ffast-math` or `-ffinite-math-only` it does not
-compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-optimizations`, or linked into a
+The C of a kernel checks it: compiled with `-ffast-math` or `-ffinite-math-only` it does not
+compile, and compiled with `-ffp-contract=fast` (GCC's default), `-funsafe-math-optimizations`, `-fno-signed-zeros`, or linked into a
 program with `-ffast-math` (subnormals flushed), the program stops at the first call of the kernel with a message
-(`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A package that launches compiled kernels can check
-that no code of its own makes a certificate of compiled code with `#check_host_certificates` in a module that
-imports all of its own (`NumLean/Kernel/Host/Extern/Attr.lean`).
+(`Dialect.hostGuards`, `NumLean/Kernel/Codegen/Dialect.lean`). A vector library (`-fveclib=…`) changes nothing: the elementary
+functions of a kernel and of Lean code compiled with NumLean imported are calls of the C library, one by one.
 Binaries need an x86-64 CPU with FMA3 (Haswell or newer); other architectures are out of scope. The flags can also
 go on individual `lean_lib` and `lean_exe` targets.
 
@@ -64,12 +63,15 @@ compiles them with the system C compiler (`cc`, with the headers of the C librar
 library of NumLean and into every program that imports NumLean, also in a package that requires NumLean; nothing is
 needed in that package's lakefile.
 
-Code generic in the scalar (`{R Rs : Type} [RealModelOps R Rs]`) that launches kernels (`Tensor.ofFnK`,
-`ElemKernel.run`, `Tensor.map` above the floor of the tuning) runs, at `Float32` and `Float64`, kernels compiled at
+Code that launches kernels (`Tensor.ofFnK`, `ElemKernel.run`; in code generic in the scalar, `{R Rs : Type} [RealModelOps R Rs]`,
+also `Tensor.map` above the floor of the tuning) runs, at `Float32` and `Float64`, kernels compiled at
 run time: at the first launch with a C compiler (`NUMLEAN_CC`, else the `clang` of the Lean toolchain, else `cc`),
 kept in `$XDG_CACHE_HOME/numlean/jit` (else `~/.cache/numlean/jit`). `@[jit_precompile Float32, Float64]` on such a
-declaration compiles its `Tensor.ofFnK` with the module instead. `NUMLEAN_JIT=off` compiles nothing at run time: generic code
-runs the reference semantics as it did without the JIT. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
+declaration compiles the kernels that it launches with the module instead (`(d := 2, 3)` lists values of a parameter on which they
+depend). It builds each kernel for AVX2 and for the default target of the package; on a CPU with AVX-512 the JIT alone would make a
+wider build, which a kernel compiled with the module does not get unless `(target "avx512f", "avx2,fma", "default")` asks for it.
+`NUMLEAN_JIT=off` compiles nothing at run time: a launch without code that was compiled with a module
+runs the reference semantics, and stops above 65536 work items; a generic map runs its loop. `NUMLEAN_JIT=warn` says so at every compilation. See `docs/design/host-jit.md`.
 
 The library `NumLean` is built with `precompileLibrary := true`: Lake compiles it into a shared library and loads
 it for every module that imports NumLean, so that `#eval` runs the same compiled kernels as a program. The first
@@ -89,7 +91,7 @@ own); results computed on such a thread are that code's responsibility, not NumL
 runs kernels from eight tasks against a sequential run, bit for bit.
 
 **Parallel kernels.** A large matrix product at `Float32` or `Float64` runs its tiles on several threads, a pool of
-NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Extern/Par.lean`). **The result is the same bits for every number
+NumLean's own (`c/numlean_par.c`; `NumLean/Kernel/Host/Par.lean`). **The result is the same bits for every number
 of threads**: every entry of the product is computed by the same code in the same order on whichever thread runs it;
 the threads decide only who computes which tiles. Whether a call uses threads, and how many at most, is decided by
 its size and the tuning table, relative to the machine (all performance cores, one L3 domain, …), and capped when
@@ -148,6 +150,8 @@ runs the interpreter instead: sound and slow (`docs/design/overview.md`, "Fall-b
   open.
 - [`docs/design/host-jit.md`](design/host-jit.md): the JIT of the host (generic code at `Float32`/`Float64` reaching
   compiled kernels), and [`docs/design/platform.md`](design/platform.md): the platform of a scalar.
+- [`docs/design/kernel-launch.md`](design/kernel-launch.md): the design of the one kernel launch and of kernels
+  precompiled with a module: what is built, and the measurements of it and of its prototype.
 - [`docs/design/finite-precision.md`](design/finite-precision.md): the finite-precision chapter of the manual.
 - [`docs/design/algebra.md`](design/algebra.md): the algebra classes and the Mathlib bridges.
 - [`docs/TRUSTED.md`](TRUSTED.md): the trusted run-time code.

@@ -6,7 +6,9 @@ module
 
 public import Lean
 public import NumLean.Meta.NumLit
+public meta import NumLean.Meta.NumLit
 public import NumLean.Kernel.OfFn
+public import NumLean.Kernel.OfFn.Internal.ComplexRules
 public import NumLean.Kernel.OfFn.Internal.Rules
 public import NumLean.Kernel.OfFn.Internal.Lookup
 
@@ -66,6 +68,12 @@ structure Param where
   /-- The IR type, `Ty.real` or `Ty.int`. -/
   ty : Lean.Expr
 
+/-- A complex scalar over `R`: its type and the instances `RCOps R K` and `ComplexPairMapArith R K`. -/
+structure Complex where
+  K : Lean.Expr
+  instRC : Lean.Expr
+  instArith : Lean.Expr
+
 /-- The state of the first pass. -/
 structure St where
   params : Array Param := #[]
@@ -76,6 +84,8 @@ structure St where
   bufIns : Array (Lean.Expr × Lean.Expr) := #[]
   /-- The local declarations the first pass introduced, in order. -/
   decls : Array LocalDecl := #[]
+  /-- The types that were asked whether they are complex scalars over `R`, with their instances. -/
+  complexTys : Array (Lean.Expr × Option Complex) := #[]
 
 /-- The scope of a node: the locals of the IR and their environment. -/
 structure Scope where
@@ -89,6 +99,9 @@ structure Scope where
 /-- The index of the work item and the facts of the goal. -/
 structure Info where
   R : Lean.Expr
+  /-- The storage of the scalar. -/
+  Rs : Lean.Expr
+  instROps : Lean.Expr
   Rt : Lean.Expr
   instST : Lean.Expr
   /-- The free variables bound by the first pass: a term without them is closed (a parameter). -/
@@ -162,6 +175,27 @@ storage is a family of types that is expensive to reduce). -/
 def isScalar (t : Lean.Expr) : CM Bool := do
   if t.isAppOf ``SmallTensor || t.isAppOf ``Tensor then return false
   withReducible (isDefEq t (← info).R)
+
+/-- The type `t` is a complex scalar over `R`: not `R` itself, with instances of `RCOps R t` and
+`ComplexPairMapArith R t`. -/
+def complex? (t : Lean.Expr) : CM (Option Complex) := do
+  let t ← instantiateMVars t
+  if t.hasLooseBVars || t.isForall || t.isSort then return none
+  let c := t.getAppFn
+  if [``SmallTensor, ``Tensor, ``Fin, ``Nat, ``Int, ``Bool, ``Prod].any c.isConstOf then return none
+  if let some (_, r) := (← get).complexTys.find? (·.1 == t) then return r
+  let i ← info
+  let r ← (do
+    unless (← inferType t).isSort do return none
+    if ← withReducible (isDefEq t i.R) then return none
+    try
+      let fieldOps ← mkAppOptM ``ROps.toFieldOps #[i.R, i.instROps]
+      let .some rc ← trySynthInstance (← mkAppOptM ``RCOps #[i.R, t, fieldOps]) | return none
+      let .some ar ← trySynthInstance (← mkAppOptM ``ComplexPairMapArith #[i.R, t, i.instROps, rc]) | return none
+      return some { K := t, instRC := rc, instArith := ar : Complex }
+    catch _ => return none)
+  modify fun st => { st with complexTys := st.complexTys.push (t, r) }
+  return r
 
 /-- No variable of the first pass occurs in `e`: it is computed by the caller. -/
 def isClosed (e : Lean.Expr) : CM Bool := do
@@ -265,6 +299,28 @@ def irIBin (op : Name) : ECtx → List Lean.Expr → MetaM Lean.Expr := fun ec x
 def irCmp (ctor op : Name) : ECtx → List Lean.Expr → MetaM Lean.Expr := fun ec xs => do
   let Γ ← pure (← inferType xs[0]!).getAppArgs[1]!
   return mkApp5 (mkConst ctor) ec.S Γ (mkConst op) xs[0]! xs[1]!
+
+/-- The call of a primitive of one real. -/
+def irPrim (prim : Name) (τ : Lean.Expr) : ECtx → List Lean.Expr → MetaM Lean.Expr := fun ec xs => do
+  let Γ ← pure (← inferType xs[0]!).getAppArgs[1]!
+  let ea := mkApp4 (mkConst ``Prod.mk [2, 2]) (mkApp3 (mkConst ``Expr) ec.S Γ tyReal) (mkConst ``PUnit [3])
+    xs[0]! (mkConst ``PUnit.unit [3])
+  return mkAppN (mkConst ``Prim.call) #[listTy [tyReal], τ, mkConst prim, ec.S, Γ, ea]
+
+/-- `thm` with the explicit arguments `args` in order and the implicit arguments `named` by name; instances are
+synthesized and the rest is found by unification. -/
+def applyNamed (thm : Name) (named : List (Name × Lean.Expr)) (args : List Lean.Expr) : MetaM Lean.Expr := do
+  let (binders, _) ← forallTelescope (← getConstInfo thm).type fun xs _ => do
+    return (← xs.mapM fun x => do let d ← x.fvarId!.getDecl; return (d.userName, d.binderInfo), ())
+  let mut rest := args
+  let mut opts : Array (Option Lean.Expr) := #[]
+  for (n, bi) in binders do
+    if bi.isExplicit then
+      match rest with
+      | a :: as => opts := opts.push (some a); rest := as
+      | [] => throwError "compile_ofFn: internal error: the arguments of {thm}"
+    else opts := opts.push (named.lookup n)
+  mkAppOptM thm opts
 
 def irLitInt (S Γ : Lean.Expr) (n : Int) : Lean.Expr := mkApp3 (mkConst ``Expr.litInt) S Γ (toExpr n)
 
@@ -609,6 +665,9 @@ partial def compilePropCanon (p : Lean.Expr) : CM Emit := do
     if ← isR x then
       if lt then return ← cmp ``Lemmas.realLt ``Expr.rcmp ``Cmp.lt compileReal
       if le then return ← cmp ``Lemmas.realLe ``Expr.rcmp ``Cmp.le compileReal
+  -- `b = true` of a boolean
+  if p.isAppOfArity ``Eq 3 && (← whnfR p.getAppArgs[0]!).isConstOf ``Bool && p.appArg!.isConstOf ``Bool.true then
+    return ← node ``Lemmas.boolEqTrue (fun _ xs => pure xs[0]!) [← compileBool p.appFn!.appArg!]
   if p.isAppOfArity ``Not 1 then
     let a ← compilePropCanon (← whnfR p.appArg!)
     return ← node ``Lemmas.not (fun ec xs => do
@@ -622,6 +681,118 @@ partial def compilePropCanon (p : Lean.Expr) : CM Emit := do
       let Γ := (← inferType xs[0]!).getAppArgs[1]!
       return mkApp4 (mkConst (if and then ``Expr.and else ``Expr.or)) ec.S Γ xs[0]! xs[1]!) [a, b]
   unsupported "condition" p
+
+/-- A boolean: a `bool` node with the value `b` (`isNaN`, `isInf`, `==` on scalars, `decide p`, `!`, `&&`, `||`). -/
+partial def compileBool (b : Lean.Expr) : CM Emit := do
+  let b := b.consumeMData
+  let bin (lem ctor : Name) (x y : Emit) : CM Emit := node lem (fun ec xs => do
+    let Γ := (← inferType xs[0]!).getAppArgs[1]!
+    return mkApp4 (mkConst ctor) ec.S Γ xs[0]! xs[1]!) [x, y]
+  let test (lem prim : Name) : CM Emit := do node lem (irPrim prim (mkConst ``Ty.bool)) [← compileReal b.appArg!]
+  match b.getAppFn.constName?, b.getAppNumArgs with
+  | some ``ROps.isNaN, 3 => test ``Lemmas.boolIsNaN ``CMap.isNaNPrim
+  | some ``ROps.isInf, 3 => test ``Lemmas.boolIsInf ``CMap.isInfPrim
+  | some ``Bool.or, 2 => bin ``Lemmas.boolOr ``Expr.or (← compileBool b.appFn!.appArg!) (← compileBool b.appArg!)
+  | some ``Bool.and, 2 => bin ``Lemmas.boolAnd ``Expr.and (← compileBool b.appFn!.appArg!) (← compileBool b.appArg!)
+  | some ``Bool.not, 1 => node ``Lemmas.boolNot (fun ec xs => do
+      let Γ := (← inferType xs[0]!).getAppArgs[1]!
+      return mkApp3 (mkConst ``Expr.not) ec.S Γ xs[0]!) [← compileBool b.appArg!]
+  | some ``Decidable.decide, 2 => compileProp b.appFn!.appArg! b.appArg!
+  | some ``BEq.beq, 4 =>
+    unless ← isScalar b.getAppArgs[0]! do unsupported "boolean" b
+    node ``Lemmas.boolBeq (irCmp ``Expr.rcmp ``Cmp.eq) [← compileReal b.appFn!.appArg!, ← compileReal b.appArg!]
+  | _, _ =>
+    match ← unfold? b with
+    | some b' => compileBool b'
+    | none => unsupported "boolean" b
+
+/-- **A part of a complex scalar** `z : K`: a scalar node with the value `RCOps.re z` (`im = false`) or `RCOps.im z`. -/
+partial def compileComplex (cx : Complex) (z : Lean.Expr) (im : Bool) : CM Emit := do
+  let z := z.consumeMData
+  let i ← info
+  let sc ← scope
+  let pick (re' im' : Name) : Name := if im then im' else re'
+  let fieldOps ← mkAppOptM ``ROps.toFieldOps #[i.R, i.instROps]
+  let partFn : Lean.Expr := mkAppN (mkConst (pick ``RCOps.re ``RCOps.im) [0, 0]) #[i.R, cx.K, fieldOps, cx.instRC]
+  let target := mkApp partFn z
+  -- a step lemma with the operands `ops` and the proofs of their parts; its statement is restated at `z`
+  let step (lem : Name) (ops : List Lean.Expr) (mk : ECtx → List Lean.Expr → MetaM Lean.Expr) (args : List Emit) :
+      CM Emit := return fun ec => do
+    let rs ← args.mapM (· ec)
+    let ir ← mk ec (rs.map (·.1))
+    let named : List (Name × Lean.Expr) :=
+      [(`R, i.R), (`K, cx.K), (`S, ec.S), (`Γ, listTy sc.tys), (`c, ec.c), (`ρ, sc.ρ), (`Rt, i.Rt)]
+    let pf ← applyNamed lem named (ops ++ rs.map (·.2))
+    return (ir, hint pf (← evalEq ec sc.ρ ir target))
+  let same : ECtx → List Lean.Expr → MetaM Lean.Expr := fun _ xs => pure xs[0]!
+  -- a closed scalar: its parts are parameters
+  if ← isClosed z then return ← addParam target tyReal
+  -- a pair of the kernel
+  if z.isAppOf ``Cx.ofPair then
+    let p := z.appArg!
+    return ← step (pick ``Lemmas.cxReOfPair ``Lemmas.cxImOfPair) [cx.K, p] same [← compileSmallComp p (if im then 1 else 0)]
+  let un (re' im' : Name) (neg : Bool) : CM Emit := do
+    let x := z.appArg!
+    step (pick re' im') [x] (if neg then irRUn ``RUn.neg else same) [← compileComplex cx x im]
+  let bin (re' im' op : Name) : CM Emit := do
+    let x := z.appFn!.appArg!; let y := z.appArg!
+    step (pick re' im') [x, y] (irRBin op) [← compileComplex cx x im, ← compileComplex cx y im]
+  if z.isAppOfArity ``HAdd.hAdd 6 then return ← bin ``Lemmas.cxReAdd ``Lemmas.cxImAdd ``RBin.add
+  if z.isAppOfArity ``HSub.hSub 6 then return ← bin ``Lemmas.cxReSub ``Lemmas.cxImSub ``RBin.sub
+  if z.isAppOfArity ``Neg.neg 3 then return ← un ``Lemmas.cxReNeg ``Lemmas.cxImNeg true
+  if z.isAppOfArity ``Star.star 3 then return ← un ``Lemmas.cxReStar ``Lemmas.cxImStar im
+  if z.isAppOfArity ``HMul.hMul 6 then
+    let x := z.appFn!.appArg!; let y := z.appArg!
+    let args ← [(x, false), (x, true), (y, false), (y, true)].mapM fun (t, b) => compileComplex cx t b
+    return ← step (pick ``Lemmas.cxReMul ``Lemmas.cxImMul) [x, y] (fun ec xs => do
+      let m (a b : Nat) := irRBin ``RBin.mul ec [xs[a]!, xs[b]!]
+      if im then irRBin ``RBin.add ec [← m 0 3, ← m 1 2] else irRBin ``RBin.sub ec [← m 0 2, ← m 1 3]) args
+  if z.isAppOfArity ``HSMul.hSMul 6 && (← isScalar z.getAppArgs[0]!) then
+    let r := z.appFn!.appArg!; let x := z.appArg!
+    return ← step (pick ``Lemmas.cxReSMul ``Lemmas.cxImSMul) [r, x] (irRBin ``RBin.mul)
+      [← compileReal r, ← compileComplex cx x im]
+  if z.isAppOfArity ``RCOps.make 6 then
+    let x := z.appFn!.appArg!; let y := z.appArg!
+    return ← step (pick ``Lemmas.cxReMake ``Lemmas.cxImMake) [x, y] same [← compileReal (if im then y else x)]
+  -- an entry of a captured tensor: a load of its flat storage
+  if z.isAppOfArity ``GetElem.getElem 8 then
+    let args := z.getAppArgs
+    let coll ← whnfR args[0]!
+    if coll.isAppOf ``Tensor then
+      if !(← withReducible (isDefEq (← inferType args[6]!) coll.getAppArgs[1]!)) then
+        if let some z' ← unfoldProjInst? z then return ← compileComplex cx z'.headBeta im
+      let x := args[5]!
+      unless ← isClosed x do unsupported "read of a tensor that the body computes" z
+      let any ← try applyNamed ``AnyBuf.ofComplex [(`R, i.R), (`Rs, i.Rs), (`Ks, coll.getArg! 2), (`K, cx.K), (`Rt, i.Rt)] [x]
+        catch ex => throwError "compile_ofFn: the storage of a complex tensor needs `PairStorage`{indentExpr z}\n{ex.toMessageData}"
+      let b ← addBufWith x any tyReal
+      let off ← linearize (← compileIdx args[6]!)
+      return fun ec => do
+        let (eo, ho) ← off ec
+        let Γ := listTy sc.tys
+        let bv ← mkVar ec.bufTys b
+        let pos := mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.add)
+          (mkApp5 (mkConst ``Expr.ibin) ec.S Γ (mkConst ``IBin.mul) (irLitInt ec.S Γ 2) eo)
+          (irLitInt ec.S Γ (if im then 1 else 0))
+        let ir := mkApp5 (mkConst ``Expr.load) ec.S Γ tyReal bv pos
+        let lhs ← mkAppM ``Bufs.get #[bv, ← mkAppM ``Ctx.bufs #[ec.c]]
+        let view ← mkAppM ``AnyBuf.view #[any]
+        let hb := hint (← mkEqRefl view) (← mkEq lhs view)
+        let pf ← applyNamed (pick ``Lemmas.cxReLoad ``Lemmas.cxImLoad)
+          [(`S, ec.S), (`Γ, Γ), (`c, ec.c), (`ρ, sc.ρ), (`e, eo), (`t, args[6]!)] [bv, x, hb, ho]
+        return (ir, hint pf (← evalEq ec sc.ρ ir target))
+  if z.isAppOfArity ``ite 5 || z.isAppOfArity ``dite 5 then
+    let dep := z.isAppOfArity ``dite 5
+    let args := z.getAppArgs
+    let hc ← compileProp args[1]! args[2]!
+    let (a, b) ← branches dep args[1]! args[3]! args[4]! (compileComplex cx · im)
+    return ← step (if dep then ``Lemmas.cxDite else ``Lemmas.cxIte) [partFn] (fun ec xs => do
+      let Γ := (← inferType xs[1]!).getAppArgs[1]!
+      return mkApp6 (mkConst ``Expr.select) ec.S Γ tyReal xs[0]! xs[1]! xs[2]!) [hc, a, b]
+  if let .letE _ _ v b _ := z then return ← compileComplex cx (b.instantiate1 v) im
+  match ← unfold? z with
+  | some z' => compileComplex cx z' im
+  | none => unsupported "complex scalar" z
 
 /-- A small tensor with a literal shape: one scalar node per component `k`, with the value `t.getFlat ⟨k, _⟩`. -/
 partial def compileSmall (t : Lean.Expr) : CM (Array Emit) := do
@@ -652,6 +823,17 @@ partial def compileSmallComp (t : Lean.Expr) (k : Nat) : CM Emit := do
         let hk := ltProof k (mkNatLit N)
         let pf := mkAppN (mkConst ``Lemmas.stVar) (ec.ctx4 ++ #[ec.S, Γ, ec.c, sc.ρ, rk, sh, v, mkNatLit k, hk])
         return (ir, hint pf (← evalEq ec sc.ρ ir (← target)))
+  -- the pair of a complex scalar
+  if t.isAppOf ``Cx.toPair then
+    let z := t.appArg!
+    if let some cx ← complex? (← inferType z) then
+      let e ← compileComplex cx z (k == 1)
+      let inf ← info
+      return fun ec => do
+        let (ir, pf) ← e ec
+        let pf' ← applyNamed (if k == 1 then ``Lemmas.cxPairIm else ``Lemmas.cxPairRe)
+          [(`Rt, inf.Rt), (`S, ec.S), (`Γ, listTy sc.tys), (`c, ec.c), (`ρ, sc.ρ)] [z, pf]
+        return (ir, hint pf' (← evalEq ec sc.ρ ir (← target)))
   -- a closed small tensor: the component is a parameter
   if ← isClosed t then return ← addParam (← target) tyReal
   -- an entry of a captured tensor of small tensors: a load of its flat storage (`Lemmas.stLoad`)
@@ -782,12 +964,11 @@ partial def compileReal (e : Lean.Expr) : CM Emit := do
   -- the primitives of the library
   if let some (hd, arity) ← ropsHead? ``Lemmas.tanh then
     if e.isAppOfArity hd arity then
-      return ← node ``Lemmas.tanh (fun ec xs => do
-        let Γ := (← inferType xs[0]!).getAppArgs[1]!
-        let ea := mkApp4 (mkConst ``Prod.mk [2, 2]) (mkApp3 (mkConst ``Expr) ec.S Γ tyReal) (mkConst ``PUnit [3])
-          xs[0]! (mkConst ``PUnit.unit [3])
-        return mkAppN (mkConst ``Prim.call) #[listTy [tyReal], tyReal, mkConst ``Lib.tanh, ec.S, Γ, ea])
-        [← compileReal e.appArg!]
+      return ← node ``Lemmas.tanh (irPrim ``Lib.tanh tyReal) [← compileReal e.appArg!]
+  -- a part of a complex scalar
+  if (e.isAppOfArity ``RCOps.re 5 || e.isAppOfArity ``RCOps.im 5) then
+    if let some cx ← complex? (e.getArg! 1) then
+      return ← compileComplex cx e.appArg! (e.isAppOfArity ``RCOps.im 5)
   -- a component of a small tensor at a literal index
   if e.isAppOfArity ``GetElem.getElem 8 then
     let args := e.getAppArgs
@@ -933,7 +1114,7 @@ def primHeads : List Name :=
    ``GetElem.getElem, ``OfNat.ofNat, ``OfScientific.ofScientific, ``ite, ``dite, ``Fin.foldl, ``Fin.val,
    ``Fin.succ, ``Fin.castSucc, ``SmallTensor.ofFn1, ``SmallTensor.ofFn2, ``SmallTensor.const,
    ``SmallTensor.dot, ``LT.lt, ``LE.le, ``Eq, ``Not, ``And, ``Or, ``Nat.min, ``Nat.max,
-   ``Tensor.LookupMap.get]
+   ``Tensor.LookupMap.get, ``Cx.toPair, ``Cx.ofPair]
 
 /-- A definition that `prepare` unfolds: a plain definition that is not a known head, an instance, a
 projection or a `match`. -/
@@ -996,6 +1177,95 @@ def valueOf (ec : ECtx) (sc : Scope) (kind : Kind) (x : Lean.Expr) : (Emit ⊕ A
     | some (rk, sh, N) => vecOf ec sc comps x rk sh N
     | none => throwError "compile_ofFn: internal error: components of a scalar"
 
+/-- The subterms of `e` that satisfy `p`, outermost first, each once. -/
+partial def subterms (e : Lean.Expr) (p : Lean.Expr → Bool) : Array Lean.Expr :=
+  ((go e).run ({}, #[])).2.2
+where
+  go (e : Lean.Expr) : StateM (Std.HashSet Lean.Expr × Array Lean.Expr) Unit := do
+    if (← get).1.contains e then return
+    modify fun (seen, out) => (seen.insert e, if p e then out.push e else out)
+    match e with
+    | .app f a => go f; go a
+    | .lam _ t b _ | .forallE _ t b _ => go t; go b
+    | .letE _ t v b _ => go t; go v; go b
+    | .mdata _ b => go b
+    | .proj _ _ b => go b
+    | _ => return
+
+/-- The complex scalars of the body `e` made pairs of the kernel, one step: a body `e'` with the proof `e' = e`.
+
+* A compound operand that a formula reads several times (of a product, a quotient, a modulus) becomes a `let`;
+* a quotient and a modulus are rewritten to their real formulas (`Lemmas.cxDiv`, `Lemmas.cxAbs`), whose `let`s are then floated;
+* a fold of complex scalars is a fold of pairs (`Lemmas.cxFoldl`);
+* `let z : K := v; b` is `let p := Cx.toPair v; b` at `z = Cx.ofPair p`.
+
+`none`: there is nothing to do at the head of `e`. -/
+partial def complexStep? (e : Lean.Expr) : CM (Option (Lean.Expr × Lean.Expr)) := do
+  let i ← info
+  -- what is translated in the scope of `e`: the value of a `let`, else the whole body
+  let (here, put) : Lean.Expr × (Lean.Expr → Lean.Expr) := match e with
+    | .letE n t v b nd => (v, fun v' => .letE n t v' b nd)
+    | _ => (e, id)
+  let some (s, cx) ← findComplex? here | do
+    -- no formula to prepare: a `let` of a complex scalar
+    let .letE n t v b _ := e | return none
+    let some cx ← complex? t | return none
+    let v := v.consumeMData
+    let motive := mkLambda n .default t b
+    let fieldOps ← mkAppOptM ``ROps.toFieldOps #[i.R, i.instROps]
+    let ofPair (q : Lean.Expr) : MetaM Lean.Expr :=
+      mkAppOptM ``Cx.ofPair #[i.R, cx.K, fieldOps, cx.instRC, i.Rt, i.instST, q]
+    let (pair, h) ← if v.isAppOf ``Cx.ofPair then pure (v.appArg!, ← mkEqRefl v) else do
+      pure (← mkAppOptM ``Cx.toPair #[i.R, cx.K, fieldOps, cx.instRC, i.Rt, i.instST, v],
+        ← applyNamed ``Cx.Lemmas.ofPair_toPair [(`R, i.R), (`K, cx.K), (`Rt, i.Rt)] [v])
+    let pairTy ← inferType pair
+    let e' ← withLocalDeclD n pairTy fun q => return mkLet n pairTy pair ((b.instantiate1 (← ofPair q)).abstract #[q])
+    return some (e', ← mkCongrArg motive h)
+  -- a compound operand that the formula reads twice
+  let operand ← match s.getAppFn.constName? with
+    | some ``Fin.foldl => pure none
+    | some ``RCOps.cabs => if ← atomic s.appArg! then pure none else pure (some s.appArg!)
+    | _ =>
+      if !(← atomic s.appFn!.appArg!) then pure (some s.appFn!.appArg!)
+      else if !(← atomic s.appArg!) then pure (some s.appArg!)
+      else pure none
+  if let some o := operand then
+    return some (← letOf `z cx.K o e, ← mkEqRefl e)
+  -- the equation of the formula, the `let`s of its right side around the body
+  let a := s.getAppArgs
+  let h ← match s.getAppFn.constName? with
+    | some ``HDiv.hDiv => applyNamed ``Lemmas.cxDiv [(`R, i.R), (`K, cx.K)] [a[4]!, a[5]!]
+    | some ``RCOps.cabs => applyNamed ``Lemmas.cxAbs [(`R, i.R), (`K, cx.K)] [a[4]!]
+    | _ => applyNamed ``Lemmas.cxFoldl [(`R, i.R), (`K, cx.K), (`Rt, i.Rt)] [a[2]!, a[3]!]
+  let some (_, _, s') := (← inferType h).eq? | throwError "compile_ofFn: internal error: a complex formula"
+  let motive ← withLocalDeclD `x (← inferType s) fun x => mkLambdaFVars #[x] (put (replaceTerm here s x))
+  let e' ← around (← Core.betaReduce s') fun w => put (replaceTerm here s w)
+  return some (e', ← mkCongrArg motive (← mkEqSymm h))
+where
+  /-- A scalar that costs nothing to read twice: a local, a closed scalar, an entry of a tensor. -/
+  atomic (o : Lean.Expr) : CM Bool := do
+    let o := o.consumeMData
+    return (← isClosed o) || o.isFVar || o.isAppOfArity ``GetElem.getElem 8 ||
+      (o.isAppOf ``Cx.ofPair && o.appArg!.isFVar)
+  /-- The first formula of complex scalars to prepare in `e`: a product with a compound operand, a quotient, a modulus,
+  a fold. -/
+  findComplex? (e : Lean.Expr) : CM (Option (Lean.Expr × Complex)) := do
+    let l := (← info).locals
+    for s in subterms e fun s => (s.isAppOfArity ``HMul.hMul 6 || s.isAppOfArity ``HDiv.hDiv 6 ||
+        s.isAppOfArity ``RCOps.cabs 5 || s.isAppOfArity ``Fin.foldl 4) && !s.hasLooseBVars &&
+        s.hasAnyFVar (fun fv => l.contains fv) do
+      let t := if s.isAppOfArity ``RCOps.cabs 5 then s.getArg! 1 else s.getArg! 0
+      if let some cx ← complex? t then
+        if s.isAppOfArity ``HMul.hMul 6 then
+          if (← atomic s.appFn!.appArg!) && (← atomic s.appArg!) then continue
+        return some (s, cx)
+    return none
+  /-- The `let`s of `w` around `k` of what is under them. -/
+  around (w : Lean.Expr) (k : Lean.Expr → Lean.Expr) : MetaM Lean.Expr := do
+    if let .letE n t v b _ := w then
+      withLocalDeclD n t fun x => return mkLet n t v ((← around (b.instantiate1 x) k).abstract #[x])
+    else return k w
+
 mutual
 
 /-- A body: the `let`s whose value is a scalar are the `let`s of the kernel (the others are substituted), a `let`
@@ -1003,6 +1273,11 @@ of a fold of scalars is a loop, and the returned scalar. A fold inside an expres
 same term up to `zeta`). A `Body` node with the value `e`. -/
 partial def compileBody (e : Lean.Expr) : CM Emit := do
   let e := e.consumeMData
+  if let some (e', h) ← complexStep? e then
+    let eb ← compileBody e'
+    return fun ec => do
+      let (ir, pf) ← eb ec
+      return (ir, ← mkEqTrans pf h)
   if let .letE n t v b _ := e then
     if v.isAppOfArity ``Fin.foldl 4 then
       if (← kindOf? t).isSome then return ← compileFoldLet n v b
@@ -1113,6 +1388,11 @@ partial def compileFoldLet (sName : Name) (fold b : Lean.Expr) : CM Emit := do
 the value of `e` (with `let`s and folds as in `compileBody`): the proof is `s.eval c ρ = Env.set v e ρ`. -/
 partial def compileStmt (e : Lean.Expr) (k : Nat) (kind : Kind) : CM Emit := do
   let e := e.consumeMData
+  if let some (e', h) ← complexStep? e then
+    let es ← compileStmt e' k kind
+    return fun ec => do
+      let (ir, pf) ← es ec
+      return (ir, ← mkAppM ``Lemmas.stmtCast #[pf, h])
   let sc ← scope
   if let .letE n t v b _ := e then
     if v.isAppOfArity ``Fin.foldl 4 && (← kindOf? t).isSome then
@@ -1202,7 +1482,7 @@ def rewriteBody (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
   return some (r.expr, ← r.getProof)
 
 /-- **The arguments of a goal `OfFnKernel R f`**, by name, in the order of the binders of `OfFnKernel`:
-`@OfFnKernel R Rs _ Rt _ _ _ _ X Ks K nX _ _ _ ke J nJ _ q sh _ f`. -/
+`@OfFnKernel R Rs _ Rt _ _ _ X Ks K nX _ _ _ ke J nJ _ q sh _ f`. -/
 structure GoalArgs where
   R : Lean.Expr
   Rs : Lean.Expr
@@ -1211,7 +1491,6 @@ structure GoalArgs where
   instST : Lean.Expr
   instFlat : Lean.Expr
   instArr : Lean.Expr
-  instKernelOps : Lean.Expr
   X : Lean.Expr
   Ks : Lean.Expr
   K : Lean.Expr
@@ -1231,12 +1510,12 @@ structure GoalArgs where
 /-- The arguments of a goal `OfFnKernel R f` (after `whnfR`); `none` for another goal. The one place that reads
 them by position. -/
 def GoalArgs.ofGoal? (ty : Lean.Expr) : Option GoalArgs :=
-  if ty.isAppOfArity ``OfFnKernel 23 then
+  if ty.isAppOfArity ``OfFnKernel 22 then
     let a := ty.getAppArgs
     some { R := a[0]!, Rs := a[1]!, instROps := a[2]!, Rt := a[3]!, instST := a[4]!, instFlat := a[5]!,
-           instArr := a[6]!, instKernelOps := a[7]!, X := a[8]!, Ks := a[9]!, K := a[10]!, nX := a[11]!,
-           instFlatX := a[12]!, instArrX := a[13]!, instReprX := a[14]!, ke := a[15]!, J := a[16]!, nJ := a[17]!,
-           instIdx := a[18]!, q := a[19]!, sh := a[20]!, instTIT := a[21]!, f := a[22]! }
+           instArr := a[6]!, X := a[7]!, Ks := a[8]!, K := a[9]!, nX := a[10]!, instFlatX := a[11]!,
+           instArrX := a[12]!, instReprX := a[13]!, ke := a[14]!, J := a[15]!, nJ := a[16]!, instIdx := a[17]!,
+           q := a[18]!, sh := a[19]!, instTIT := a[20]!, f := a[21]! }
   else none
 
 /-- The scalar and its storage: `R Rs [ROps R] Rt [SmallTensorOps R Rt] [HasDefaultFlatRepr R Rs]
@@ -1254,23 +1533,24 @@ def GoalArgs.indexArgs (g : GoalArgs) : Array Lean.Expr := #[g.J, g.nJ, g.instId
 
 /-- All the arguments, in the order of `OfFnKernel` (and of the first binders of `OfFnKernel.mk`). -/
 def GoalArgs.toArray (g : GoalArgs) : Array Lean.Expr :=
-  g.scalarArgs ++ #[g.instKernelOps] ++ g.elemArgs ++ g.indexArgs ++ #[g.f]
+  g.scalarArgs ++ g.elemArgs ++ g.indexArgs ++ #[g.f]
 
 /-- The translation of a goal `OfFnKernel R f`: the arguments of the goal, the kernel, its parameters and its
 inputs, and the proof of the field `evalAt_eq`. -/
 structure Result where
   goal : GoalArgs
-  /-- The captured values of the parameters and the captured tensors, in order. -/
-  paramVals : Array Lean.Expr
-  bufVals : Array Lean.Expr
   kernel : Lean.Expr
   params : Lean.Expr
   ins : Lean.Expr
   evalAtEq : Lean.Expr
+  /-- The input buffers: the term of each and its IR type. -/
+  bufs : List (Lean.Expr × Lean.Expr)
 
-/-- **`compile_ofFn`** on the goal `OfFnKernel R f`: the translation, not yet assigned. -/
-def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
-  let ty ← whnfR (← instantiateMVars (← goal.getType))
+/-- **The translation** for the type `ty`, `OfFnKernel R f` up to reducible unfolding. With `reduce` the body of `f` is a fold
+that does not mention the index of the work item: it is the loop of the kernel (without it a closed scalar is a parameter,
+computed by the caller). -/
+def compileOfFn (ty : Lean.Expr) (reduce : Bool := false) : MetaM Result := do
+  let ty ← whnfR (← instantiateMVars ty)
   let some g := GoalArgs.ofGoal? ty | throwError "compile_ofFn: the goal is not `OfFnKernel R f`:{indentExpr ty}"
   let R := g.R; let Rt := g.Rt; let instST := g.instST
   let X := g.X; let J := g.J; let sh := g.sh; let f := g.f
@@ -1284,16 +1564,27 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     else pure (tyReal, none)
   let jName := match f with | .lam n .. => n | _ => `j
   let outer ← getLCtx
+  let cx? ← ((complex? X).run ({ R, Rs := g.Rs, instROps := g.instROps, Rt, instST, locals := #[], item := ⟨`j⟩ },
+    { ρ := mkConst ``Unit.unit })).run' {}
   withLocalDeclD jName J fun j => do
     let body0 := (mkApp f j).headBeta
+    -- a complex scalar is returned as its pair
+    let (body0, outTy, outShape) ← match cx? with
+      | none => pure (body0, outTy, outShape)
+      | some cx => do
+        let pair ← mkAppOptM ``Cx.toPair #[R, cx.K, none, cx.instRC, Rt, instST, body0]
+        let a := (← inferType pair).getAppArgs
+        pure (pair, mkApp2 (mkConst ``Ty.arr) a[3]! a[4]!, some (a[3]!, a[4]!, 2))
     -- the equations tagged `@[kernel_rewrite]`, applied first
     let (body, hRw?) ← match ← rewriteBody body0 with
       | some (b, h) => pure (b, some h)
       | none => pure (body0, none)
     let jd ← j.fvarId!.getDecl
-    let inf : Info := { R, Rt, instST, locals := #[j.fvarId!], item := j.fvarId!, outTy, outShape }
+    let inf : Info := { R, Rs := g.Rs, instROps := g.instROps, Rt, instST, locals := #[j.fvarId!], item := j.fvarId!, outTy, outShape }
     let sc0 : Scope := { ρ := mkConst ``Unit.unit }
     let body ← prepare body outer
+    -- the fold of a reduction is the loop of the work item also where it is closed
+    let body := if reduce then .letE `s X body (.bvar 0) false else body
     let (eb, st) ← ((compileBody body).run (inf, sc0)).run {}
     -- the signature
     let paramTys := st.params.toList.map (·.ty)
@@ -1304,7 +1595,8 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let abs := st.bufIns.toList.map (·.1)
     let anyTys ← abs.mapM inferType
     let ins ← mkTuple anyTys abs
-    let views ← mkAppM ``Ins.views #[listTy bufTys, ins]
+    -- the scalar by name: without an input buffer `ins` does not mention it
+    let views ← applyNamed ``Ins.views [(`R, R), (`Rs, g.Rs), (`Rt, Rt)] [listTy bufTys, ins]
     let gid ← mkAppM ``Fin.val #[← mkAppM ``IndexType.toFin #[j]]
     let odims ← mkAppM ``HTuple.toList #[sh]
     let c ← mkAppOptM ``Ctx.mk #[R, Rt, instST, S, params, views, gid, odims]
@@ -1317,10 +1609,11 @@ def compileOfFn (goal : MVarId) : MetaM Result := goal.withContext do
     let pf ← match hRw? with
       | some h => mkEqTrans (hint pf (← mkEq evalAt body)) (← mkEqSymm h)
       | none => pure pf
-    let pf := hint pf (← mkEq evalAt (mkApp f j))
+    let pf ← match cx? with
+      | none => pure (hint pf (← mkEq evalAt (mkApp f j)))
+      | some cx => applyNamed ``Lemmas.cxOut [(`R, R), (`K, cx.K), (`Rt, Rt), (`z, mkApp f j)] [pf]
     let pfAll ← mkLambdaFVars #[j] pf
-    return { goal := g, paramVals := st.params.map (·.val), bufVals := st.bufs, kernel, params, ins,
-             evalAtEq := pfAll }
+    return { goal := g, kernel, params, ins, evalAtEq := pfAll, bufs := st.bufIns.toList }
 
 end
 
