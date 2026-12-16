@@ -419,6 +419,13 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "axpyS" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true
   check cc X w "axpyS_inplace" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true (inPlace := some 0)
   check cc X w "axpyS_out" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [7] y false
+  -- `swapPairs`, `normPairs`, `rotateTriples`: every component of an element is loaded before one is stored, also for an element that is
+  -- partly outside (the last launch)
+  let p := vec 12 (g X 7)
+  check cc X w "swapPairs_inplace" swapPairs.toKernel () (↑p, ()) [6] p true (inPlace := some 0) (par := true)
+  check cc X w "normPairs_inplace" normPairs.toKernel () (↑p, ()) [6] p true (inPlace := some 0)
+  check cc X w "rotateTriples_inplace" rotateTriples.toKernel () (↑p, ()) [4] p true (inPlace := some 0)
+  check cc X w "swapPairs_inplace_out" swapPairs.toKernel () (↑y, ()) [8] y false (inPlace := some 0)
   -- `sumLanes`: a reduction with a halving tree in shared memory
   check cc X w "sumLanes" (sumLanes 2) ((37 : Int), ((12 : Int), ())) (↑(vec 37 (g X 6)), ()) [3] (z 3) true
   check cc X w "sumLanes0" (sumLanes 0) ((10 : Int), ((2 : Int), ())) (↑(vec 10 (g X 6)), ()) [2] (z 2) true

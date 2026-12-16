@@ -25,6 +25,8 @@ interpreter.
   launches, by literals, `min`/`max`), a loop, an integer as a real;
 * `zooVec`: small arrays: a parameter, a buffer and an output of vectors, a component set and read at a computed
   index, the dot product, componentwise arithmetic;
+* `swapPairs`, `normPairs`, `rotateTriples`: elements whose components load scalars that the others are stored to, when the launch is
+  in place;
 * `spmv`, `hashed`, `meshK`: buffers of integers (loop bounds and indices read from them), a buffer of `u32` with
   the primitives of `Lib/UInt.lean`, a buffer and an output of small arrays with `inv`, `det`, `matmul`;
 * `ivecOps`, `wangHash`, `xorshift`, `edges`, `scramble`, `mix`: small arrays of integers, unsigned integers of
@@ -91,6 +93,17 @@ def zooVec : ElemKernel (.vec 3) := kernel% (s : real[3]) (j : int) [p : real[3]
   let w := sqrt(abs(v)) - s
   v[gid % 3] := v[(gid + 1) % 3] + w[2]
   return v
+
+/-- Pairs exchanged, in a flat buffer: in place, each component loads the scalar that the other one is stored to. -/
+def swapPairs : ElemKernel (.vec 2) := kernel% [x] : real[2] => return vec(x[2 * gid + 1], x[2 * gid + 0])
+
+/-- The sum of the moduli of a pair, and its first scalar: a scalar that two components load, in a flat buffer. -/
+def normPairs : ElemKernel (.vec 2) := kernel% [x] : real[2] =>
+  return vec(abs(x[2 * gid + 0]) + abs(x[2 * gid + 1]), x[2 * gid + 0])
+
+/-- Triples rotated, in a flat buffer. -/
+def rotateTriples : ElemKernel (.vec 3) := kernel% [x] : real[3] =>
+  return vec(x[3 * gid + 1], x[3 * gid + 2], x[3 * gid + 0])
 
 /-- `y = A x` for `A` in CSR form: row `gid` has the entries `rowptr[gid] … rowptr[gid + 1] - 1`. -/
 def spmv : ElemKernel .real := kernel% [rowptr : int, col : int, val, x] =>

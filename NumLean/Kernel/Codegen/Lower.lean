@@ -494,6 +494,21 @@ def assignArr (c : Cfg) (l : Nat) (ty : C.Ty) (comps : List C.Expr) : StateM Nat
       (rs.zipIdx.map fun (r, cc) => .decl true .priv ty (tmp cc) [] (.expr r)) ++
       (List.range rs.length).map fun cc => .assign (.index base (nat cc) ty) (C.Expr.var (tmp cc) ty))))
 
+/-- **The components of a store, loaded before any is stored**: the declarations of temporaries of the type `ty`, and the
+components in terms of them. In the semantics the value of a store is computed, with all its components, before it is stored,
+and the buffer may be one that the components load (a launch in place: the output is the storage of an input). A component
+that reads no buffer (`C.Expr.reads`) stays as it is. -/
+def bindLoads (ty : C.Ty) : List C.Expr → StateM Nat (List C.Stmt × List C.Expr)
+  | [] => pure ([], [])
+  | e :: es => do
+    if e.reads then
+      let t ← fresh
+      let (ds, rs) ← bindLoads ty es
+      pure (.decl true .priv ty t [] (.expr e) :: ds, C.Expr.var t ty :: rs)
+    else
+      let (ds, rs) ← bindLoads ty es
+      pure (ds, e :: rs)
+
 /-- The declaration of the local at the level `l` with the value of `e` (a C array for a small array). The
 temporaries of shared subexpressions stay in the enclosing block. -/
 def declLocal (c : Cfg) (l : Nat) {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → StateM Nat C.Stmt
@@ -593,23 +608,25 @@ def stmt (c : Cfg) : {Γ : List Ty} → Stmt S Γ → StateM Nat C.Stmt
           let ty : C.Ty := if i'.ty == .pdiff then .pdiff else .int
           pure (ds ++ [C.Stmt.decl true .priv ty wi [] (.expr i')], C.Expr.var wi ty) : StateM Nat _)
       let inside := C.Expr.bin .and (.bin .le (C.Expr.int 0) wiv) (.bin .lt wiv B.size)
-      let body : C.Stmt := match width with
+      let body : C.Stmt ← (match width with
         | none =>
           let st := C.Stmt.store B.ptr wiv (rs.getD 1 default)
-          if c.tests then .ite inside st .skip else st
-        | some n =>
-          let vals := rs.drop 1
+          pure (if c.tests then .ite inside st .skip else st)
+        | some n => do
+          let (ts, vals) ← bindLoads B.elem (rs.drop 1)
           if !c.tests then
-            C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) => .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)
+            pure (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
+              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r))
           else if isShared then
             -- a shared array is tested by element
-            .ite inside (C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) =>
-              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)) .skip
+            pure (.ite inside (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
+              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)) .skip)
           else
             -- an output is tested by scalar: the scalar `n i + cc` against the number of scalars
-            .ite (.bin .le (C.Expr.int 0) wiv) (C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) =>
+            pure (.ite (.bin .le (C.Expr.int 0) wiv) (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
               let pos := iadd (imul wiv (C.Expr.int n)) (C.Expr.int cc)
-              .ite (.bin .and (.bin .le (C.Expr.int 0) pos) (.bin .lt pos B.size)) (.store B.ptr pos r) .skip)) .skip
+              .ite (.bin .and (.bin .le (C.Expr.int 0) pos) (.bin .lt pos B.size)) (.store B.ptr pos r) .skip)) .skip)
+          : StateM Nat C.Stmt)
       pure (withDecls true ds body)
 
 /-! ### The barriers of a work-group program -/

@@ -6,6 +6,8 @@ module
 
 public import NumLean
 public import Tests.Kernel.Util
+public import Tests.Kernel.Codegen.Kernels
+public meta import Tests.Kernel.Codegen.Kernels
 public import Tests.Util
 
 /-!
@@ -15,8 +17,10 @@ In the semantics the value of a store is computed, with all its components, befo
 work-group program reads the shared arrays as they were when it began. Compiled launches of the host against the interpreter
 (`Kernel.evalTensor`), bit for bit, at `Float32` and `Float64`, for kernels that would show an earlier store:
 
-* `swapFlat`, `rotateFlat`: pairs exchanged and triples rotated in the storage of the input (`ElemKernel.runFlatInPlace`);
-  every component loads a scalar that another component is stored to;
+* `swapPairs`, `normPairs`, `rotateTriples` (`Tests/Kernel/Codegen/Kernels.lean`): elements of two and three scalars in the
+  storage of the input, whose components load scalars that the others are stored to. Each is launched as a kernel made at run
+  time (`ElemKernel.runFlatInPlace`, the general way) and as a constant of the program, which from its second launch on is
+  one call of C (`Host.Jit.launchOneIn`): the checks ask that this call ran it;
 * `rotateShared`, `swapShared`: a step that loads from the shared array it stores to. The code generator does not print such a
   step as the semantics computes it (`Kernel.codegenIssues`), so the host has no compiled code for them and the interpreter runs.
 
@@ -27,16 +31,7 @@ work-group program reads the shared arrays as they were when it began. Compiled 
 
 namespace NumLean.Tests.KernelLang.Host.StoreOrder
 
-open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
-
-/-! ### Elements of several scalars, in place -/
-
-/-- Pairs exchanged, in a flat buffer. -/
-def swapFlat : ElemKernel (.vec 2) := kernel% [x] : real[2] => return vec(x[2 * gid + 1], x[2 * gid + 0])
-
-/-- Triples rotated, in a flat buffer. -/
-def rotateFlat : ElemKernel (.vec 3) := kernel% [x] : real[3] =>
-  return vec(x[3 * gid + 1], x[3 * gid + 2], x[3 * gid + 0])
+open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang NumLean.Tests.KernelLang.Codegen
 
 /-! ### Steps that load from the shared array they store to -/
 
@@ -56,8 +51,14 @@ def swapShared : Kernel := kernel% [x] -> [out] shared [s[4] : real[2]] items 4 
   syncgroup
   out[gid * 4 + lid] := s[lid][0] * 100.0 + s[lid][1]
 
-#guard swapFlat.toKernel.codegenIssues.isEmpty && rotateFlat.toKernel.codegenIssues.isEmpty
+#guard swapPairs.toKernel.codegenIssues.isEmpty && rotateTriples.toKernel.codegenIssues.isEmpty
 #guard [rotateShared, swapShared].all (·.codegenIssues == ["a step that reads a shared array it stores to"])
+
+/-! ### The constants -/
+
+def swapPairsK : Kernel := swapPairs.toKernel
+def normPairsK : Kernel := normPairs.toKernel
+def rotateTriplesK : Kernel := rotateTriples.toKernel
 
 /-! ### The launches are independent -/
 
@@ -140,28 +141,69 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
 
 set_option linter.numlean.jitSites false
 
+/-- The run-time body of `oneIn`. -/
+unsafe def oneInImpl [HasHostScalar R Rs] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs)
+    (gdims : List Nat) (m : Nat) : Option (R^[m]) :=
+  match (HasHostScalar.hostScalar : Option (HostScalar R Rs)) with
+  | none => none
+  | some hs =>
+    let x := Host.Jit.launchOneIn k (Host.Jit.precSlot (Host.Jit.precOf hs.prec)) false params ins gdims 0 ByteArray.empty
+    if x.done then some (unsafeCast x) else none
+
+/-- What `Host.Jit.launchOneIn` gives for the launch of `k` into the storage of its first input, of `m` scalars. -/
+@[implemented_by oneInImpl]
+opaque oneIn [HasHostScalar R Rs] (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims : List Nat)
+    (m : Nat) : Option (R^[m])
+
+/-- Fails unless the two tensors have the same bits. -/
+def same (bits : R → UInt64) (what : String) {m : Nat} (got want : R^[m]) : IO Unit :=
+  let bad := (List.finRange m).filter fun i => bits got[i] != bits want[i]
+  check bad.isEmpty s!"StoreOrder: {what}: {bad.length} of {m} scalars differ, first {bad.head?}"
+
+/-- Launches in place of one kernel with the bits of `want`: `general`, by a kernel object made for it, and `constant`, by a
+constant of the program, twice; between the two, `one` (`oneIn` of the constant) must have run when there is compiled code. -/
+@[noinline] def inPlace (jit : Bool) (bits : R → UInt64) (what : String) {m : Nat} (want : R^[m])
+    (general constant : Unit → R^[m]) (one : Unit → Option (R^[m])) : IO Unit := do
+  same bits s!"{what}, the general way" (general ()) want
+  same bits s!"{what}, a constant, the first launch" (constant ()) want
+  match one () with
+  | some y =>
+    check jit s!"StoreOrder: {what}: `launchOneIn` ran without compiled code"
+    same bits s!"{what}, `launchOneIn`" y want
+  | none => check (!jit) s!"StoreOrder: {what}: `launchOneIn` gave the inputs back after the first launch"
+  same bits s!"{what}, a constant, the second launch" (constant ()) want
+
 /-- The launches of the kernels of this file on `n` work items (groups of four) at one scalar, against the interpreter; `ofFloat`
-and `bits` of the scalar. -/
-def checkAt (name : String) (ofFloat : Float → R) (bits : R → UInt64) (n : Nat) : IO Unit := do
+and `bits` of the scalar; `jit`: there is compiled code. -/
+def checkAt [HasHostScalar R Rs] (name : String) (jit : Bool) (ofFloat : Float → R) (bits : R → UInt64) (n : Nat) :
+    IO Unit := do
+  let at_ (what : String) : String := s!"{what} at {name}, {n} work items"
   let vec (m : Nat) : R^[m] := Tensor.ofFn fun i => ofFloat (f64 i.val)
-  let same (what : String) {m : Nat} (got want : R^[m]) : IO Unit :=
-    let bad := (List.finRange m).filter fun i => bits got[i] != bits want[i]
-    check bad.isEmpty s!"StoreOrder: {what} at {name}, {n} work items: {bad.length} of {m} scalars differ, first {bad.head?}"
   let x2 := vec (2 * n)
   let i2 : Ins R [.real] := (AnyBuf.ofTensor x2, ())
-  same "pairs exchanged in place"
-    (swapFlat.runFlatInPlace () i2 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads swapFlat () _ _ .here _ rfl))
-    (swapFlat.toKernel.evalTensor () i2 [n] x2)
+  inPlace jit bits (at_ "pairs exchanged") (swapPairs.toKernel.evalTensor () i2 [n] x2)
+    (fun _ => swapPairs.runFlatInPlace () i2 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads swapPairs () _ _ .here _ rfl))
+    (fun _ => swapPairs.runFlatInPlace () i2 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads swapPairs () _ _ .here _ rfl)
+      swapPairsK rfl)
+    (fun _ => oneIn swapPairsK () i2 [n] (2 * n))
+  inPlace jit bits (at_ "sums of moduli") (normPairs.toKernel.evalTensor () i2 [n] x2)
+    (fun _ => normPairs.runFlatInPlace () i2 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads normPairs () _ _ .here _ rfl))
+    (fun _ => normPairs.runFlatInPlace () i2 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads normPairs () _ _ .here _ rfl)
+      normPairsK rfl)
+    (fun _ => oneIn normPairsK () i2 [n] (2 * n))
   let x3 := vec (3 * n)
   let i3 : Ins R [.real] := (AnyBuf.ofTensor x3, ())
-  same "triples rotated in place"
-    (rotateFlat.runFlatInPlace () i3 [n] .here (ElemKernel.Lemmas.inPlace_of_ownLoads rotateFlat () _ _ .here _ rfl))
-    (rotateFlat.toKernel.evalTensor () i3 [n] x3)
+  inPlace jit bits (at_ "triples rotated") (rotateTriples.toKernel.evalTensor () i3 [n] x3)
+    (fun _ => rotateTriples.runFlatInPlace () i3 [n] .here
+      (ElemKernel.Lemmas.inPlace_of_ownLoads rotateTriples () _ _ .here _ rfl))
+    (fun _ => rotateTriples.runFlatInPlace () i3 [n] .here
+      (ElemKernel.Lemmas.inPlace_of_ownLoads rotateTriples () _ _ .here _ rfl) rotateTriplesK rfl)
+    (fun _ => oneIn rotateTriplesK () i3 [n] (3 * n))
   let i4 : Ins R [.real] := (AnyBuf.ofTensor (vec (4 * n)), ())
   let z : R^[4 * n] := Tensor.replicate 0
-  same "a shared array rotated" (rotateShared.run () i4 [n] z (rotateShared_independent _ _ _))
+  same bits (at_ "a shared array rotated") (rotateShared.run () i4 [n] z (rotateShared_independent _ _ _))
     (rotateShared.evalTensor () i4 [n] z)
-  same "the parts of a shared pair exchanged" (swapShared.run () i4 [n] z (swapShared_independent _ _ _))
+  same bits (at_ "the parts of a shared pair exchanged") (swapShared.run () i4 [n] z (swapShared_independent _ _ _))
     (swapShared.evalTensor () i4 [n] z)
 
 variable (R) in
@@ -172,7 +214,8 @@ def hasCode (k : Kernel) : IO Bool :=
 variable (R) in
 /-- The kernels in place have compiled code (unless the JIT is off), those with such a step have none. -/
 def checkCode (name : String) (jit : Bool) : IO Unit := do
-  for (what, k, want) in [("swapFlat", swapFlat.toKernel, jit), ("rotateFlat", rotateFlat.toKernel, jit),
+  for (what, k, want) in [("swapPairs", swapPairs.toKernel, jit), ("normPairs", normPairs.toKernel, jit),
+      ("rotateTriples", rotateTriples.toKernel, jit),
       ("rotateShared", rotateShared, false), ("swapShared", swapShared, false)] do
     let got ← hasCode (R := R) (Rs := Rs) (Rt := Rt) k
     check (got == want) s!"StoreOrder: compiled code of {what} at {name}: {got}, expected {want}"
@@ -181,10 +224,10 @@ end Checks
 
 /-- The checks of this file. -/
 def run : IO Unit := do
-  for n in [1, 5, 1000] do
-    checkAt "Float32" Float.toFloat32 (fun v : Float32 => v.toBits.toUInt64) n
-    checkAt "Float64" id Float.toBits n
   let jit := (← IO.getEnv "NUMLEAN_JIT") != some "off"
+  for n in [1, 5, 1000] do
+    checkAt "Float32" jit Float.toFloat32 (fun v : Float32 => v.toBits.toUInt64) n
+    checkAt "Float64" jit id Float.toBits n
   checkCode Float32 "Float32" jit
   checkCode Float64 "Float64" jit
   IO.println "launches that load from where they store: the bits of the interpreter"
