@@ -45,8 +45,9 @@ plan applies (`applies`, checked against `ScatterAdd.ok`), and that it runs the 
   let want := (ArrayType.tensorScatterAdd src srcMap dst dstMap).toVector.toList.map bits
   check s!"scatterAdd {label} {prec}: equal to NumLean's loop" <|
     (Host.scatterAddAuto 0 src srcMap dst dstMap).toVector.toList.map bits == want
-  -- as a call that several threads would run
-  check s!"scatterAdd {label} {prec}: worth a team, equal to NumLean's loop" <|
+  -- the choice for a call that is large enough for a team. The call here is small and runs on one thread; on a team: `teamOps` of
+  -- `Par.lean`
+  check s!"scatterAdd {label} {prec}: the choice of a large call, equal to NumLean's loop" <|
     (Host.scatterAddAuto 0 src srcMap dst dstMap (fun _ => true)).toVector.toList.map bits == want
   check s!"scatterAdd {label} {prec}: the plan applies = {applies}" (ScatterAdd.ok (Layout.axes2 srcMap dstMap) == applies)
   if h : ScatterAdd.ok (Layout.axes2 srcMap dstMap) = true then

@@ -37,8 +37,9 @@ variable {R Rs : Type} [ROps R] {Rt : {r : Rank} → Shape r → Type} [SmallTen
     (KernelLang.Ops.copySlice src srcMap dst dstMap hdst).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the dispatch" <|
     (Host.copySliceAuto 0 src srcMap dst dstMap hdst).toVector.toList.map bits == want
-  -- every copy as one that several threads would run (one axis too: the launch, not the loop)
-  check s!"copySlice {label} {prec}: the dispatch, worth a team" <|
+  -- the choice for a copy that is large enough for a team (one axis too: the launch, not the loop). The copy here is small and runs on
+  -- one thread; copies on a team: `teamOps` of `Par.lean`
+  check s!"copySlice {label} {prec}: the dispatch, the choice of a large copy" <|
     (Host.copySliceAuto 0 src srcMap dst dstMap hdst (fun _ => true)).toVector.toList.map bits == want
   check s!"copySlice {label} {prec}: the instance" <|
     (TensorType.copySlice (Ks := Rs) src srcMap dst dstMap hdst).toVector.toList.map bits == want

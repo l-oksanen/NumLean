@@ -5,11 +5,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import NumLean
+public import Tests.Kernel.Host.AxpySelfGerUtil
 
 /-!
-# The parallel matrix product: the same bits for every number of threads
+# The launches on several threads: the same bits for every number of threads
 
-The launches of the matrix product are large enough for the pool of threads (`Host/Par.lean`, `c/numlean_par.c`), which the entry
+A large launch runs on the pool of threads (`Host/Par.lean`, `c/numlean_par.c`), which the entry
 of each launch asks for by the work of the launch (`Host.Jit.launchTeam`). No launch names its team, so the number of threads is
 that of a process: child processes of the test program (`child`, the variable `NUMLEAN_TEST_PAR_CHILD`) run with other values of
 `NUMLEAN_THREADS`. What is checked (`run`, from the `main` of `Tests.lean`):
@@ -20,6 +21,9 @@ that of a process: child processes of the test program (`child`, the variable `N
   footprint of `B` against the L3 cache, the cache assumed when unknown);
 * **across processes**: the product through the instance (`Tensor.matMul`) and through every regime in children with
   `NUMLEAN_THREADS` = `1` (the calling thread alone), `2`, `7`, `32`: the same hashes as this process;
+* **the other operations on a team** (`teamOps`: updates, `axpySelf`, `gemv`, `ger`, scatter-add, copies, and updates and the
+  matrix-vector product at the complex scalars, on `600 x 600` entries): the same hashes in children with `NUMLEAN_THREADS` = `1`, `2`,
+  `7` as in this process, and each operation alone in a child with `4` threads leaves workers in the pool, so it did run on a team;
 * **no thread with `NUMLEAN_THREADS=1`**: a child computes the products and counts the threads of its process
   (`/proc/self/task`) before and after: no new thread, and the pool has no worker;
 * **invalid values** (`0`, `abc`, `4097`): the child stops with NumLean's message and a non-zero exit code;
@@ -128,6 +132,95 @@ regimes at `288`, as one line. -/
   for (t, m) in regimes gemmTune64 false do out := out.push (toString (gemm64 t m 288 301 283))
   return " ".intercalate out.toList
 
+/-! ### The other operations, on a team -/
+
+section
+
+open NumLean.Tests.KernelLang.Host.SelfGer (halves_disjoint)
+
+variable {R Rs : Type} [RingOps R] [Star R] [HasDefaultFlatRepr R Rs] [ArrayType Rs R]
+
+/-- The side of the matrices of `teamOps`: `600 x 600` entries are the work of five threads at `Float32` and of ten at `Float64`. -/
+def teamSide : Nat := 600
+
+/-- The row-major and the column-major layout of the matrix of `teamOps`. -/
+def rowMat : Layout h(teamSide, teamSide) h((h(teamSide, teamSide)).numel) := FinHTupleMap.rowMajorMap h(teamSide, teamSide)
+
+@[inherit_doc rowMat]
+def colMat : Layout h(teamSide, teamSide) h((h(teamSide, teamSide)).numel) := FinHTupleMap.colMajorMap h(teamSide, teamSide)
+
+theorem rowMat_injective : rowMat.Injective := FinHTupleMap.Lemmas.injective_rowMajorMap _
+
+theorem colMat_injective : colMat.Injective := (FinHTupleMap.Lemmas.bijective_colMajorMap _).1
+
+/-- A hash of the bits of a tensor. -/
+@[specialize] def hashOf {n : Nat} (bits : R → UInt64) (y : R^[n]) : UInt64 :=
+  (List.finRange n).foldl (fun h i => mixHash h (bits y[i])) 7
+
+/-- The data of `teamOps`. -/
+@[specialize] def teamData (ofFloat : Float → Float → R) (n seed : Nat) : R^[n] :=
+  Tensor.ofFn fun i => ofFloat (val i.1 seed) (val i.1 (seed + 5))
+
+/-- **The operations of the algebra by the structure `K`**, each on enough entries for a team: a name and the hash of the
+result. -/
+@[specialize] def algebraOps (K : TensorRingOps Rs R) (name : String) (ofFloat : Float → Float → R) (bits : R → UInt64) :
+    List (String × (Unit → UInt64)) :=
+  let N := (h(teamSide, teamSide)).numel
+  let a : R := ofFloat 1.25 0.75
+  let x (_ : Unit) : R^[N] := teamData ofFloat N 1
+  let y (_ : Unit) : R^[N] := teamData ofFloat N 2
+  let v (seed : Nat) : R^[teamSide] := teamData ofFloat teamSide seed
+  let line : Layout h(teamSide) h(teamSide) := Layout.contiguous1D 0 (by omega)
+  have hline : line.Injective := FinHTupleMap.Lemmas.injective_contiguous1D _ _
+  let all : Layout h(N) h(N) := Layout.contiguous1D 0 (by omega)
+  have hall : all.Injective := FinHTupleMap.Lemmas.injective_contiguous1D _ _
+  [(s!"axpy {name}", fun _ => hashOf bits (K.tensorAxpy a (x ()) all (y ()) all hall)),
+   (s!"axpy colmajor {name}", fun _ => hashOf bits (K.tensorAxpy a (x ()) colMat (y ()) rowMat rowMat_injective)),
+   (s!"mul {name}", fun _ => hashOf bits (K.tensorMul (x ()) all (y ()) all hall)),
+   (s!"mul colmajor {name}", fun _ => hashOf bits (K.tensorMul (x ()) rowMat (y ()) colMat colMat_injective)),
+   (s!"scal {name}", fun _ => hashOf bits (K.tensorScal a (y ()) all hall)),
+   (s!"scal colmajor {name}", fun _ => hashOf bits (K.tensorScal a (y ()) colMat colMat_injective)),
+   (s!"axpySelf {name}", fun _ => hashOf bits (K.tensorAxpySelf a (teamData ofFloat (2 * N) 3)
+      (Layout.contiguous1D (len := N) 0 (by omega)) (Layout.contiguous1D (len := N) N (by omega))
+      (FinHTupleMap.Lemmas.injective_contiguous1D _ _) (halves_disjoint N))),
+   (s!"gemv {name}", fun _ => hashOf bits
+      (K.tensorGemv false a (some a) (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat (v 3) line (v 4) line hline)),
+   (s!"ger {name}", fun _ => hashOf bits
+      (K.tensorGer a (v 3) line (v 4) line (x ()) (rows := h(teamSide)) (cols := h(teamSide)) rowMat rowMat_injective))]
+
+/-- **The exact data movement through the instances of a scalar**: a transpose, a copy of one axis and the sums of the columns. -/
+@[specialize] def moveOps [TensorType Rs] [TensorScatterAddOps Rs R] (name : String) (ofFloat : Float → Float → R)
+    (bits : R → UInt64) : List (String × (Unit → UInt64)) :=
+  let N := (h(teamSide, teamSide)).numel
+  let x (_ : Unit) : R^[N] := teamData ofFloat N 1
+  let y (_ : Unit) : R^[N] := teamData ofFloat N 2
+  let all : Layout h(N) h(N) := Layout.contiguous1D 0 (by omega)
+  [(s!"copySlice transposed {name}", fun _ => hashOf bits
+      (TensorType.copySlice (Ks := Rs) (x ()) colMat (y ()) rowMat rowMat_injective)),
+   (s!"copySlice {name}", fun _ => hashOf bits
+      (TensorType.copySlice (Ks := Rs) (x ()) all (y ()) all (FinHTupleMap.Lemmas.injective_contiguous1D _ _))),
+   (s!"scatterAdd {name}", fun _ => hashOf bits
+      (TensorScatterAddOps.tensorScatterAdd (x ()) rowMat (teamData ofFloat teamSide 2) (FinHTupleMap.sndMap h(teamSide) h(teamSide))))]
+
+end
+
+/-- **The operations on a team** (besides the matrix product): a name and the hash of the result. The real scalars through their
+instances; the complex ones by the structures of the compiled launches, because the instance has no size from which it launches
+`axpySelf` and `ger` (`Host.Tuning`, the complex tables). -/
+def teamOps : List (String × (Unit → UInt64)) :=
+  algebraOps (R := Float32) inferInstance "f32" (fun x _ => x.toFloat32) (·.toBits.toUInt64) ++
+  algebraOps (R := Float64) inferInstance "f64" (fun x _ => x) Float.toBits ++
+  algebraOps (R := Complex32) Host.Cx.tensorRingOps32 "c32" (fun x y => ⟨x.toFloat32, y.toFloat32⟩) (fun z => mixHash z.re.toBits.toUInt64 z.im.toBits.toUInt64) ++
+  algebraOps (R := Complex64) Host.Cx.tensorRingOps64 "c64" (fun x y => ⟨x, y⟩) (fun z => mixHash z.re.toBits z.im.toBits) ++
+  moveOps (R := Float32) "f32" (fun x _ => x.toFloat32) (·.toBits.toUInt64) ++
+  moveOps (R := Float64) "f64" (fun x _ => x) Float.toBits
+
+/-- The hashes of `teamOps`, as one line. -/
+@[noinline] def teamHashes : IO String := do
+  let mut out := #[]
+  for (_, f) in teamOps do out := out.push (toString (f ()))
+  return " ".intercalate out.toList
+
 /-- The number of threads of this process (the entries of `/proc/self/task`). -/
 def threadCount : IO Nat := do
   return (← System.FilePath.readDir "/proc/self/task").size
@@ -160,6 +253,7 @@ tasks of a `512`-product at once. -/
 public def child (mode : String) : IO Unit := do
   match mode with
   | "hashes" => IO.println (← instanceHashes)
+  | "teamHashes" => IO.println (← teamHashes)
   | "threads" =>
     let before ← threadCount
     let h ← instanceHashes
@@ -192,7 +286,13 @@ public def child (mode : String) : IO Unit := do
   | "capped" =>
     let h ← instanceHashes
     IO.println s!"capped threads {← (Par.threads : BaseIO UInt32)} workers {← (Par.workers : BaseIO UInt32)} {h.length}"
-  | m => throw <| IO.userError s!"Par.child: no mode {m}"
+  | m =>
+    -- `team <i>`: the operation `i` of `teamOps` alone, then the workers of the pool
+    let some (_, f) := (m.dropPrefix? "team ").bind fun i => i.toString.toNat?.bind (teamOps[·]?)
+      | throw <| IO.userError s!"Par.child: no mode {m}"
+    let h := f ()
+    IO.println s!"hash {h}"
+    IO.println s!"workers {← (Par.workers : BaseIO UInt32)}"
 
 /-- Run this test program as a child in the mode `mode`, with the environment `env` and optionally under
 `taskset -c <cpus>`: its exit code, standard output and error. -/
@@ -229,6 +329,18 @@ public def run : IO Unit := do
     let o ← runChild "capped" #[("NUMLEAN_THREADS", some "32")] (cpus := some "0-3")
     unless o.stdout.startsWith "capped threads 4 workers 3 " do
       bad := bad.push s!"taskset -c 0-3, 32 threads asked: {o.stdout} {o.stderr}"
+  -- the other operations: the same bits for every number of threads, and each does run on a team
+  let here ← teamHashes
+  for v in ["1", "2", "7"] do
+    let o ← runChild "teamHashes" #[("NUMLEAN_THREADS", some v)]
+    if o.exitCode != 0 || o.stdout.trimAscii.toString != here then
+      let names := ((o.stdout.trimAscii.toString.splitOn " ").zip ((here.splitOn " ").zip (teamOps.map (·.1)))).filterMap
+        fun (g, w, n) => if g == w then none else some n
+      bad := bad.push s!"NUMLEAN_THREADS={v}: other bits (exit {o.exitCode}) of {names} {o.stderr}"
+  for ((name, _), i) in teamOps.zipIdx do
+    let o ← runChild s!"team {i}" #[("NUMLEAN_THREADS", some "4")]
+    unless o.exitCode == 0 && (o.stdout.splitOn "workers ").length == 2 && (o.stdout.splitOn "workers 0").length == 1 do
+      bad := bad.push s!"{name}: not on a team with 4 threads (exit {o.exitCode}): {o.stdout} {o.stderr}"
   -- 3. no thread with NUMLEAN_THREADS=1
   let o ← runChild "threads" #[("NUMLEAN_THREADS", some "1")]
   match (o.stdout.trimAscii.toString.splitOn " ") with
@@ -251,8 +363,9 @@ public def run : IO Unit := do
     bad := bad.push s!"nest: {o.stdout} {o.stderr}"
   IO.print o.stdout
   unless bad.isEmpty do
-    throw <| IO.userError s!"the parallel matrix product: {bad}"
+    throw <| IO.userError s!"the launches on several threads: {bad}"
   IO.println s!"parallel matrix product: the 6 regimes of Ops.gemmNewByTiles, {childSizes.length} sizes x 2 scalars through the instance with \
     NUMLEAN_THREADS 1/2/7/32 and taskset, races, nesting: bit for bit"
+  IO.println s!"launches on a team: {teamOps.length} other operations with NUMLEAN_THREADS 1/2/7, bit for bit, each on several threads"
 
 end NumLean.Tests.KernelLang.Host.Par
