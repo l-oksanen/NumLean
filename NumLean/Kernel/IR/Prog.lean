@@ -38,7 +38,8 @@ agree when
 1. the stores of a step go to different locations (a proposition about the kernel, discharged by structural rules
    where possible), and
 2. no work item reads a location that another may store to in the same step: a step does not read a shared array
-   that it stores to (a syntactic check; a program that needs both uses two arrays alternately), and steps are
+   that it stores to, or every work item touches its own entry `[lid]` of it only and loads it before it stores it
+   (`Prog.stepsOK`, a syntactic check; a program that needs more uses two arrays alternately), and steps are
    separated by barriers, which the printer places.
 
 So the kernel's author chooses the algorithm and the memory, never the placement of barriers.

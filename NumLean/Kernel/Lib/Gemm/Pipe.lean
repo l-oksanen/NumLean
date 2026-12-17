@@ -20,8 +20,8 @@ entries of a work item, the tiles in shared memory and the order of the terms of
   (into the other pair). So there is one barrier per tile (two in `gemmRegB`), and the device has the loads of
   the next tile in flight while it adds the terms of this one, which is faster
   (`docs/performance/device.md`);
-* the loop over the tiles is unrolled by two, since a step may not read a shared array that it stores to
-  (`IR/Prog.lean`): the tiles `2 t2` (in `As0`, `Bs0`) and `2 t2 + 1` (in `As1`, `Bs1`) per iteration, and the
+* the loop over the tiles is unrolled by two, since a step may not read entries of a shared array that
+  other work items store to (`Prog.stepsOK`, `IR/Prog.lean`): the tiles `2 t2` (in `As0`, `Bs0`) and `2 t2 + 1` (in `As1`, `Bs1`) per iteration, and the
   last tile of an odd number of tiles after the loop. The first tile is loaded by a step of its own;
 * the loads are the exact loads only (no condition; `K / bk` tiles), and every entry of a work item is inside the
   product, so the stores have no condition either. The launch is only made when the numbers satisfy

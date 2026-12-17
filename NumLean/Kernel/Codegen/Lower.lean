@@ -27,7 +27,7 @@ because the two targets differ in structure and not only in spelling:
   still be stored to, or stores to one that an earlier step stores to (`Codegen.Pend`).
 
 Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`); `Codegen/Print.lean` prints it.
-`Kernel.codegenIssues k` lists what the generated code of `k` would not compute as the semantics does.
+`Kernel.codegenIssues k` lists what `k` uses for which the generated code is not known to compute what the semantics does.
 
 ## What the generated code computes
 
