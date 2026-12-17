@@ -101,6 +101,16 @@ def refused : List Kernel := [
     s[ty] := s[ty] + x[tx]
     syncgroup
     out[gid * 6 + lid] := s[lid],
+  -- two other spellings of the own entry: the axis of a group with one axis, and a name for `lid`
+  kernel% [x] -> [out] shared [s[4]] items [tx < 4] =>
+    s[tx] := s[tx] + 1.0
+    syncgroup
+    out[gid * 4 + lid] := s[lid],
+  kernel% [x] -> [out] shared [s[4]] items 4 =>
+    let i := lid
+    s[i] := s[i] + 1.0
+    syncgroup
+    out[gid * 4 + lid] := s[lid],
   -- a vector load of the array
   { sig := { params := [], bufs := [.real], outs := [.real] }, shared := [.real], sharedSizes := [4], groupAxes := [4]
     body := .step (.store .here (.param .here) (.comp (.loadv .here 2 (.param .here)) (.litInt 0))) }]

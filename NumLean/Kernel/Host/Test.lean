@@ -122,7 +122,12 @@ def elemsDown (owidths ms : List Nat) : List Nat := ms.mapIdx fun j m => m / owi
 /-- **The test of a launch** that stores to every output (`ms`: the numbers of scalars of the outputs): the semantics unless the
 preconditions of the primitives are proved (`proved`) or there are none, the grid and the storages are those that the text reads,
 the outputs are below `2 ^ 63` scalars, and the integers of the launch fit 64 bits; without bounds tests when the conditions of
-`Machine/InBounds.lean` hold. The test that runs (`Host.Jit.entryPiece`) is this, or safer. -/
+`Machine/InBounds.lean` hold. The test that runs (`Host.Jit.entryPiece`) is this, or safer.
+
+It decides about this launch and assumes that the kernel has compiled code, which it does not look at: for a kernel with
+`Kernel.codegenIssues`, or in a process without the JIT, it may say `i64In` and the interpreter runs. Whether a launch runs compiled
+code is this together with `k.codegenIssues.isEmpty` (no process can compile a kernel with issues) or, for the process that asks,
+`KernelOps.compiled k`. -/
 def verdict (k : Kernel) (params : Env R k.sig.params) (ins : Ins R k.sig.bufs) (gdims ms : List Nat)
     (proved : Bool) : Verdict :=
   let ws := k.sig.outs.map Ty.width

@@ -10,7 +10,7 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
 | a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
-| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel |
+| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel. It assumes that the kernel has compiled code, so the test also asks `k.codegenIssues.isEmpty` (or `KernelOps.compiled k`, the answer for the running process) |
 | `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
 | the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar R Rs]` (the scalar first) | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar R Rs]` too, or a bundle that has it (`RealModelOps`) |
 | `Host.Jit.theTargets ()`, `Host.Jit.theTarget ()`, `Host.Jit.cpuSupports t` (values) | `Host.Jit.cpuTargets`, `Host.Jit.theTarget`, `Host.Jit.cpuSupports t` in `BaseIO` | `← Host.Jit.theTarget`. They answer with the machine and the environment, which no value of the logic may |
@@ -48,8 +48,10 @@ more than 65536 work items stops the program. The issues to look for are a primi
 **a step that loads from a shared array it stores to**. Before, the JIT compiled such a step as if each store took effect at
 once, with wrong results where a work item loads what another one, or itself, has stored in the same step. Still compiled is a step in which
 every work item loads and stores its own entry `[lid]` of that array only, loads first: `s[lid] := s[lid] + 1.0`. The check is on the syntax,
-so it also refuses a few steps that were compiled correctly, such as one whose index is another expression with the value of `lid`,
-or one that loads the entries of a stored array where no work item stores. Rewrite the step in two, with the loads into a private variable:
+so it also refuses a few steps that were compiled correctly: one whose index is another expression with the value of `lid`
+(`s[tx] := s[tx] + 1.0` in a group with the one axis `tx`; `let i := lid`, then `s[i] := s[i] + 1.0`), where it is enough to write
+`[lid]`, and one that loads the entries of a stored array where no work item stores. Otherwise rewrite the step in two, with the
+loads into a private variable:
 
 ```lean
   let mut v : real := 0
