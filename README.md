@@ -54,7 +54,13 @@ We take a practical stance here. A formally sound program that takes years to fi
 one that never terminates, so in rare circumstances a program may stop with an error rather than fall back to a
 sound but extremely slow implementation.
 
-The repository NumLeanNativeFalse collects adversarial attacks on the soundness of NumLean's compiled code.
+The same trust covers NumLeanAD and NumLeanOpenCL, which run NumLean's compiled code. NumLeanOpenCL also assumes that
+the device computes floating-point operations as the host does; for the elementary functions (`exp`, `log`, `sin`, …)
+this fails in the last bit on some arguments.
+
+The repository [NumLeanNativeFalse](https://github.com/scilean/NumLeanNativeFalse) collects adversarial attacks on the
+soundness of the compiled code; its current results are on the
+[website](https://scilean.github.io/nativefalse/).
 
 ## More information
 
