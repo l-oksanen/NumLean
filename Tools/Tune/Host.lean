@@ -546,7 +546,9 @@ def loadAvg1 : IO Float := do
 
 /-- **A sample of the CPU time of the machine and of this process** (in the ticks of the kernel): the busy time of
 every CPU (`/proc/stat`: user, nice, system, irq, softirq, steal), the total time of every CPU, and the user and
-system time of this process, every thread included (`/proc/self/stat`). -/
+system time of this process, every thread included, and of its children that it waited for (`/proc/self/stat`: utime,
+stime, cutime, cstime). The teams of the parallel phase are measured by child processes (`measureTeam`), which are not
+other processes. -/
 structure CpuSample where
   busy : Nat
   total : Nat
@@ -564,7 +566,8 @@ def cpuSample : IO CpuSample := do
     -- the fields after the name of the program (in parentheses, which may contain spaces): state is field 3
     let after := (me.splitOn ")").getLast?.getD ""
     let fs := Tuning.words after
-    let self := (fs.getD 11 "0").toNat?.getD 0 + (fs.getD 12 "0").toNat?.getD 0
+    let field (i : Nat) := (fs.getD i "0").toNat?.getD 0
+    let self := field 11 + field 12 + field 13 + field 14
     return { busy := total - idle, total, self }
   catch _ => return { busy := 0, total := 0, self := 0 }
 
