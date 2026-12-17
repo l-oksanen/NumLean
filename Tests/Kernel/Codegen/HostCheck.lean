@@ -419,6 +419,13 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "axpyS" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true
   check cc X w "axpyS_inplace" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [4] y true (inPlace := some 0)
   check cc X w "axpyS_out" axpyS.toKernel sp (↑y, ↑(vec 12 (g X 5)), ()) [7] y false
+  -- `swapPairs`, `normPairs`, `rotateTriples`: every component of an element is loaded before one is stored, also for an element that is
+  -- partly outside (the last launch)
+  let p := vec 12 (g X 7)
+  check cc X w "swapPairs_inplace" swapPairs.toKernel () (↑p, ()) [6] p true (inPlace := some 0) (par := true)
+  check cc X w "normPairs_inplace" normPairs.toKernel () (↑p, ()) [6] p true (inPlace := some 0)
+  check cc X w "rotateTriples_inplace" rotateTriples.toKernel () (↑p, ()) [4] p true (inPlace := some 0)
+  check cc X w "swapPairs_inplace_out" swapPairs.toKernel () (↑y, ()) [8] y false (inPlace := some 0)
   -- `sumLanes`: a reduction with a halving tree in shared memory
   check cc X w "sumLanes" (sumLanes 2) ((37 : Int), ((12 : Int), ())) (↑(vec 37 (g X 6)), ()) [3] (z 3) true
   check cc X w "sumLanes0" (sumLanes 0) ((10 : Int), ((2 : Int), ())) (↑(vec 10 (g X 6)), ()) [2] (z 2) true
@@ -507,6 +514,9 @@ def launches (cc : CC) (X : PrecOps R) (w : IntW) : IO Unit := do
   check cc X w "mixedAxes" mixedAxes.toKernel () (↑(vec 31 (g X 19)), ()) [2, 3, 4] (z 24) true (par := true)
   -- a shared array of vectors, with a store and a load outside it
   check cc X w "sharedVecs" sharedVecs () (↑(vec 6 (g X 23)), ()) [2] (z 6) false
+  -- steps that update the own entry of a shared array
+  check cc X w "swapShared" swapShared () (↑(vec 12 (g X 24)), ()) [3] (z 12) true (par := true)
+  check cc X w "ownShared" ownShared () (↑(vec 18 (g X 25)), ()) [3] (z 18) true (par := true)
   -- a work-group program with a loop of the group
   -- the floating-point semantics that `-ffast-math` changes: a NaN, a negative zero, a large and a small operand
   let xf := vec 21 fun i => match i % 7 with

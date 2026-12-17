@@ -13,7 +13,7 @@ public import NumLean
 `Complex64` and `Complex32` `compile_map` translates each lambda to a kernel on pairs of reals, and a call on at least
 `KernelOps.loopBelow` entries launches it. Checked **bit for bit against the Lean function** (`Tensor.ofFn` of the same lambda;
 two `NaN`s count as equal) at sizes below and above the floor, for every complex primitive (`+ - * /`, unary `-`, `star`, `make`,
-literals, captured complex and real scalars) and the real ones under `make` with `re`, `im`, `cabs` (the scaled hypot of
+literals, captured complex and real scalars, the parts exchanged) and the real ones under `make` with `re`, `im`, `cabs` (the scaled hypot of
 `Complex64.abs`, on data with zeros, infinities and `NaN`s: every branch); for zips; and for a sum and a maximum of reals.
 
 **`maxEntry`, `minEntry`** at `Float64` and `Float32`: checked bit for bit against the left fold of `ROps.max` (`Fin.foldl`), with
@@ -108,7 +108,26 @@ def czip {n : Nat} (c : Complex64) (x y : Complex64^[n]) : Complex64^[n] :=
 def czipRef {n : Nat} (c : Complex64) (x y : Complex64^[n]) : Complex64^[n] :=
   Tensor.ofFn fun i => x[i] * star y[i] + c * (x[i] - y[i]) / y[i]
 
+/-- The parts exchanged: each part of the result is the other part of the entry it is stored over. -/
+def swap64 {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.map fun z => RCOps.make (RCOps.im z) (RCOps.re z)
+
+/-- The same as a function of the index. -/
+def swap64Ref {n : Nat} (x : Complex64^[n]) : Complex64^[n] := Tensor.ofFn fun i => RCOps.make (RCOps.im x[i]) (RCOps.re x[i])
+
+/-- The modulus and the real part: the second part loads what the first one is stored over. -/
+def modRe64 {n : Nat} (x : Complex64^[n]) : Complex64^[n] := x.map fun z => RCOps.make (RCOps.cabs z) (RCOps.re z)
+
+/-- The same as a function of the index. -/
+def modRe64Ref {n : Nat} (x : Complex64^[n]) : Complex64^[n] :=
+  Tensor.ofFn fun i => RCOps.make (RCOps.cabs x[i]) (RCOps.re x[i])
+
 /-! ### `Complex32` -/
+
+/-- The parts exchanged at `Complex32`. -/
+def swap32 {n : Nat} (x : Complex32^[n]) : Complex32^[n] := x.map fun z => RCOps.make (RCOps.im z) (RCOps.re z)
+
+/-- The same as a function of the index. -/
+def swap32Ref {n : Nat} (x : Complex32^[n]) : Complex32^[n] := Tensor.ofFn fun i => RCOps.make (RCOps.im x[i]) (RCOps.re x[i])
 
 /-- The modulus and a quotient at `Complex32`. -/
 def ops32 {n : Nat} (c : Complex32) (x : Complex32^[n]) : Complex32^[n] :=
@@ -181,6 +200,8 @@ def checkAt (n : Nat) : Bool :=
   let c : Complex64 := ⟨0.75, -1.25⟩
   same64 (cops c 0.5 x) (copsRef c 0.5 x) && same64 (rops 1.5 x) (ropsRef 1.5 x) &&
     same64 (czip c x y) (czipRef c x y) && same64 (rpows x) (rpowsRef x) &&
+    same64 (swap64 x) (swap64Ref x) && same64 (modRe64 x) (modRe64Ref x) &&
+    same32 (swap32 (data32 n 1)) (swap32Ref (data32 n 1)) &&
     sameReal (normSq x) (normSqRef x) && sameReal (maxAbs (data64 (n + 1) 1)) (maxAbsRef (data64 (n + 1) 1)) &&
     sameReal (normSq (finite64 n)) (normSqRef (finite64 n)) &&
     sameReal (maxAbs (finite64 (n + 1))) (maxAbsRef (finite64 (n + 1))) &&
@@ -208,9 +229,9 @@ public def run : IO Unit := do
     throw (IO.userError "ComplexMapCompile: a fold of the maximum differs from the left fold")
   let k := (← counts) - base
   IO.println s!"complex maps: the launches have the bits of the Lean functions, {k} kernels by the JIT"
-  -- eight call sites; `maxEntry` and `minEntry` are compiled with NumLean; `NUMLEAN_JIT=off` runs the loops
-  unless k == 8 || (← IO.getEnv "NUMLEAN_JIT") == some "off" do
-    throw (IO.userError s!"ComplexMapCompile: {k} kernels launched by the JIT, expected 8")
+  -- eleven call sites; `maxEntry` and `minEntry` are compiled with NumLean; `NUMLEAN_JIT=off` runs the loops
+  unless k == 11 || (← IO.getEnv "NUMLEAN_JIT") == some "off" do
+    throw (IO.userError s!"ComplexMapCompile: {k} kernels launched by the JIT, expected 11")
 
 /-! ### Code generic in the complex scalar
 

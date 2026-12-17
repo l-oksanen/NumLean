@@ -27,7 +27,7 @@ because the two targets differ in structure and not only in spelling:
   still be stored to, or stores to one that an earlier step stores to (`Codegen.Pend`).
 
 Both give a `C.Fn` with the arguments of `Kernel.launchSig` (`Codegen/Sig.lean`); `Codegen/Print.lean` prints it.
-`Kernel.codegenIssues k` lists what the generated code of `k` would not compute as the semantics does.
+`Kernel.codegenIssues k` lists what `k` uses for which the generated code is not known to compute what the semantics does.
 
 ## What the generated code computes
 
@@ -68,11 +68,11 @@ this code needs is `Prog.GuardedLoadsInBounds` and `Prog.StoresInBounds` of `Mac
 `Kernel.inBounds … (lz := true)` decides. There the size of an output counts **elements**: for an output of small
 arrays of `n` scalars it is `wn / n` (rounded down), so that an element inside has all its scalars inside.
 
-**A step is the step of the semantics** when no step reads a shared array that it stores to (`Prog.stepsOK`):
+**A step is the step of the semantics** when it reads no shared array that it stores to, or every work item touches its own
+entry `lid` of that array only and loads it before it stores it (`Prog.stepsOK`):
 this lowering requires it (`Kernel.codegenIssues` reports a kernel without it). The semantics lets a step read
 the shared arrays as they were when it began and applies its stores when it ends, in the order of the local
-index; the sequential code stores at once, in that order, and a step that does not read what it stores cannot
-tell the difference. On a device the stores of a step must also go to different locations
+index; the code stores at once, and no load of such a step finds a location that the step has stored to. On a device the stores of a step must also go to different locations
 (`Kernel.Independent`, which a launch demands).
 
 ## What is trusted
@@ -494,6 +494,21 @@ def assignArr (c : Cfg) (l : Nat) (ty : C.Ty) (comps : List C.Expr) : StateM Nat
       (rs.zipIdx.map fun (r, cc) => .decl true .priv ty (tmp cc) [] (.expr r)) ++
       (List.range rs.length).map fun cc => .assign (.index base (nat cc) ty) (C.Expr.var (tmp cc) ty))))
 
+/-- **The components of a store, loaded before any is stored**: the declarations of temporaries of the type `ty`, and the
+components in terms of them. In the semantics the value of a store is computed, with all its components, before it is stored,
+and the buffer may be one that the components load (a launch in place: the output is the storage of an input). A component
+that reads no buffer (`C.Expr.reads`) stays as it is. -/
+def bindLoads (ty : C.Ty) : List C.Expr → StateM Nat (List C.Stmt × List C.Expr)
+  | [] => pure ([], [])
+  | e :: es => do
+    if e.reads then
+      let t ← fresh
+      let (ds, rs) ← bindLoads ty es
+      pure (.decl true .priv ty t [] (.expr e) :: ds, C.Expr.var t ty :: rs)
+    else
+      let (ds, rs) ← bindLoads ty es
+      pure (ds, e :: rs)
+
 /-- The declaration of the local at the level `l` with the value of `e` (a C array for a small array). The
 temporaries of shared subexpressions stay in the enclosing block. -/
 def declLocal (c : Cfg) (l : Nat) {Γ : List Ty} : {τ : Ty} → Expr S Γ τ → StateM Nat C.Stmt
@@ -593,23 +608,25 @@ def stmt (c : Cfg) : {Γ : List Ty} → Stmt S Γ → StateM Nat C.Stmt
           let ty : C.Ty := if i'.ty == .pdiff then .pdiff else .int
           pure (ds ++ [C.Stmt.decl true .priv ty wi [] (.expr i')], C.Expr.var wi ty) : StateM Nat _)
       let inside := C.Expr.bin .and (.bin .le (C.Expr.int 0) wiv) (.bin .lt wiv B.size)
-      let body : C.Stmt := match width with
+      let body : C.Stmt ← (match width with
         | none =>
           let st := C.Stmt.store B.ptr wiv (rs.getD 1 default)
-          if c.tests then .ite inside st .skip else st
-        | some n =>
-          let vals := rs.drop 1
+          pure (if c.tests then .ite inside st .skip else st)
+        | some n => do
+          let (ts, vals) ← bindLoads B.elem (rs.drop 1)
           if !c.tests then
-            C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) => .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)
+            pure (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
+              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r))
           else if isShared then
             -- a shared array is tested by element
-            .ite inside (C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) =>
-              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)) .skip
+            pure (.ite inside (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
+              .store B.ptr (.bin .add (.bin .mul wiv (nat n)) (nat cc)) r)) .skip)
           else
             -- an output is tested by scalar: the scalar `n i + cc` against the number of scalars
-            .ite (.bin .le (C.Expr.int 0) wiv) (C.Stmt.seqOf (vals.zipIdx.map fun (r, cc) =>
+            pure (.ite (.bin .le (C.Expr.int 0) wiv) (C.Stmt.seqOf (ts ++ vals.zipIdx.map fun (r, cc) =>
               let pos := iadd (imul wiv (C.Expr.int n)) (C.Expr.int cc)
-              .ite (.bin .and (.bin .le (C.Expr.int 0) pos) (.bin .lt pos B.size)) (.store B.ptr pos r) .skip)) .skip
+              .ite (.bin .and (.bin .le (C.Expr.int 0) pos) (.bin .lt pos B.size)) (.store B.ptr pos r) .skip)) .skip)
+          : StateM Nat C.Stmt)
       pure (withDecls true ds body)
 
 /-! ### The barriers of a work-group program -/
@@ -934,10 +951,15 @@ def Kernel.lowerDevice (k : Kernel) (istore : List (Nat × Bool) := []) : List C
     [k.lowerSpmd istore (some true), { k.lowerSpmd istore (some false) with name := Codegen.fnNameIn }]
   else [k.lowerSpmd istore]
 
-/-- **What the kernel uses that the generated code does not compute as the semantics does**, each once; empty
+/-- The issue of a kernel with a step that fails `Prog.stepsOK`. -/
+def Kernel.stepIssue : String :=
+  "a step that reads a shared array it stores to (other than each work item its own entry `[lid]`, before it stores there): " ++
+    "load into a private variable, syncgroup, then store"
+
+/-- **What the kernel uses for which the generated code is not known to compute what the semantics does**, each once; empty
 for a kernel that can be compiled. `device`: for `Kernel.lowerSpmd` (a device has at most three dimensions). -/
 def Kernel.codegenIssues (k : Kernel) (device : Bool := false) : List String :=
-  ((if k.body.stepsOK then [] else ["a step that reads a shared array it stores to"]) ++
+  ((if k.body.stepsOK then [] else [Kernel.stepIssue]) ++
     (if k.shared.any (fun τ => match τ with | .bool => true | _ => false) then ["a shared array of bool"] else []) ++
     (if k.sig.bufs.any (fun τ => match τ with | .bool | .iarr _ => true | _ => false) then
       ["a buffer of bool or of small arrays of integers"] else []) ++

@@ -43,8 +43,8 @@ calls them.
 | `Kernel.toHostCFn` | the host function with its head, `static void kmain(…)` | `Kernel.lowerHost` | the tests |
 | `Kernel.toOpenCL` | the whole OpenCL C source | `Kernel.lowerDevice` | a device backend, outside this repository, and the tests |
 
-`Kernel.codegenIssues` (`Codegen/Lower.lean`) lists what a kernel uses that the generated code does not compute
-as the semantics does; it is empty for a kernel that can be compiled.
+`Kernel.codegenIssues` (`Codegen/Lower.lean`) lists what a kernel uses for which the generated code is not
+known to compute what the semantics does; it is empty for a kernel that can be compiled.
 
 There are no theorems: that the text computes the semantics is tested, not proved (`Tests/Kernel/Codegen/`
 compiles the host text and compares it with the interpreter bit for bit). What the generated code computes, and

@@ -10,9 +10,9 @@ The launch of the host passes the Lean objects of a launch to an entry that is c
 | `Host.Jit.Prepared.launch`, `launchOr`, `runAt`, `runInPlace` | `Host.Jit.launchWith`, `launchNewWith`, or a launch of `KernelOps` | Launch through `KernelOps`; a prepared kernel is not launched by hand |
 | a launch with a precondition ran the interpreter of the host | `KernelOps.launchPre`, `launchNewPre` of the host run compiled code | Delete the workaround |
 | `Host.Jit.slotPlan`, `fillSlots`, `fillLeaves`, `inputs`, `testText` (`Jit/Test.lean`) | removed: the entry does it | |
-| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel |
+| `(Prepared.ofKernelMemo k).test params ins gdims off m covered` | `Host.verdict k params ins gdims [m] proved` (`Host/Test.lean`) | A test that asks whether a launch runs compiled code (SciLeanAMR `SciLeanAMRTests/PointUnion.lean`, `launchVerdict`) asks `Host.verdict`: pure, no prepared kernel. It assumes that the kernel has compiled code, so the test also asks `k.codegenIssues.isEmpty` (or `KernelOps.compiled k`, the answer for the running process) |
 | `KernelOps.instSubsingleton`, `KernelOps.Lemmas.eq` | removed: two instances may differ in `hostScalar` and `loopBelow`. `KernelOps.Lemmas.launch_eq_launch` (`Run/LaunchLemmas.lean`): they have the same launches | A proof by `Subsingleton.elim` of two instances rewrites with `launch_eq_launch` |
-| the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar Rs R]` | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar Rs R]` too, or a bundle that has it (`RealModelOps`) |
+| the host's `KernelOps` from `[TensorKernelOps Rs R]` | it asks for `[HasHostScalar R Rs]` (the scalar first) | **No error when it is missing**: generic code that binds only `TensorKernelOps` gets the default instance, the interpreter. Bind `[HasHostScalar R Rs]` too, or a bundle that has it (`RealModelOps`) |
 | `Host.Jit.theTargets ()`, `Host.Jit.theTarget ()`, `Host.Jit.cpuSupports t` (values) | `Host.Jit.cpuTargets`, `Host.Jit.theTarget`, `Host.Jit.cpuSupports t` in `BaseIO` | `← Host.Jit.theTarget`. They answer with the machine and the environment, which no value of the logic may |
 | `Host.Jit.dirPrivate` of a relative path or through a symbolic link | `false` | Give it the name of `IO.FS.realPath` |
 | the compiler of the JIT saw the environment of the process | it sees `PATH`, `LD_LIBRARY_PATH`, `HOME`, `TMPDIR` | Name a script in `NUMLEAN_CC` for flags or other variables |
@@ -38,6 +38,27 @@ where it is called at `Float32` or `Float64`. What differs:
 | `Host.Jit.annotation`, `scalarTags`, `dimValues`, `lint`, `addImplementedBy`, `castTo` (`Jit/Annotation.lean`) | removed | |
 
 New: `kernel_precompile k at Float64` (a kernel compiled with the module that names it, found with `NUMLEAN_JIT=off` too).
+
+A process has one code for each text of a kernel (and target). When two libraries compile the same kernel with their modules, the
+one that registers first decides which code runs, with the C flags of its package (`moreLeancArgs`); the other is not used.
+Build them with the same flags (those of `docs/README.md`).
+
+A kernel for which `Kernel.codegenIssues` is not empty has no compiled code on the host: its launches run the interpreter, and one of
+more than 65536 work items stops the program. The issues to look for are a primitive of your own (it never had compiled code) and
+**a step that loads from a shared array it stores to**. Before, the JIT compiled such a step as if each store took effect at
+once, with wrong results where a work item loads what another one, or itself, has stored in the same step. Still compiled is a step in which
+every work item loads and stores its own entry `[lid]` of that array only, loads first: `s[lid] := s[lid] + 1.0`. The check is on the syntax,
+so it also refuses a few steps that were compiled correctly: one whose index is another expression with the value of `lid`
+(`s[tx] := s[tx] + 1.0` in a group with the one axis `tx`; `let i := lid`, then `s[i] := s[i] + 1.0`), where it is enough to write
+`[lid]`, and one that loads the entries of a stored array where no work item stores. Otherwise rewrite the step in two, with the
+loads into a private variable:
+
+```lean
+  let mut v : real := 0
+  v := s[(lid + 1) % 4]
+  syncgroup
+  s[lid] := v
+```
 
 A launch that runs the interpreter for lack of compiled code stops the program above 65536 work items, as before; the
 message now identifies the kernel.

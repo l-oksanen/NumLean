@@ -119,7 +119,7 @@ tables are in NumLeanOpenCL's `ai/notes/kernel_benchmarks.md`, "The third pass")
 * **The pipelined product `gemmPipe`** (`Lib/Gemm/Pipe.lean`, proofs `Lib/Internal/Gemm/Pipe.lean`): `gemmRegB`
   with the exact loads, two pairs of shared tiles (`As0`, `Bs0`, `As1`, `Bs1`) used alternately, **one barrier per
   tile**, the loads of the tile `t + 1` in the step that adds the terms of the tile `t`. The loop over the tiles is
-  unrolled by two (a step may not read a shared array it stores to), the first tile has a step of its own, an odd
+  unrolled by two (a step may not read entries of a shared array that other work items store to), the first tile has a step of its own, an odd
   last tile is added after the loop. Same bits as `gemmRegB` (the order of the terms of every fold is the same;
   `Gemm.Lemmas.evalGroup_pipe` states the stores of `gemmRegB … false true`). `Ops.gemmRunD` takes it for blocks of
   `128` (`bk = 8`, `gemmPipe128`) and `64` (`bk = 16`, `gemmPipe64`) when the launch is exact (`gemmPickPD`);

@@ -23,6 +23,10 @@ and `docs/performance/device.md` (the generated kernels on a GPU against hand-wr
   target (`avx512f`, `avx2,fma`, the default), and the program takes the build for its CPU; the bits are the same.
 * **One integer analysis** (`Machine/`). A kernel that it cannot bound is an error of `kernel_precompile`, and its launch runs the semantics;
   the interval analysis of NumLeanKernel was dropped.
+* **A store takes effect after its value is computed.** The output may be the storage of an input, so the code loads every component
+  of a stored small array before it stores the first (`Codegen.bindLoads`). A step that loads and stores one
+  shared array is compiled when every work item touches its own entry `[lid]` of it only, loads first (`Prog.stepsOK`). The check is on the
+  syntax and refuses more than it must; a kernel with such an issue (`Kernel.codegenIssues`) has no compiled code: the interpreter runs it.
 
 ## Tuning tables
 

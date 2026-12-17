@@ -191,6 +191,7 @@ public import Tests.Kernel.Host.JitRegister
 public import Tests.Kernel.Host.JitPrecompile
 public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
+public import Tests.Kernel.Host.StoreOrder
 public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
@@ -350,6 +351,7 @@ def groups : List (String × IO Unit) := [
   ("Scalar.ModelKernelOps.run", NumLean.Tests.Scalar.ModelKernelOps.run),
   ("KernelLang.Host.JitOff.run", NumLean.Tests.KernelLang.Host.JitOff.run),
   ("KernelLang.Host.JitAttacks.run", NumLean.Tests.KernelLang.Host.JitAttacks.run),
+  ("KernelLang.Host.StoreOrder.run", NumLean.Tests.KernelLang.Host.StoreOrder.run),
   ("KernelLang.Host.Par.run", NumLean.Tests.KernelLang.Host.Par.run),
   ("KernelLang.Host.TuningTest.run", NumLean.Tests.KernelLang.Host.TuningTest.run),
   ("Complex64Buffer.run", NumLean.Tests.Complex64Buffer.run),

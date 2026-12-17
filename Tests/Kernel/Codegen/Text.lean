@@ -14,6 +14,8 @@ public import Tests.Kernel.Lib.Examples.Update
 public meta import Tests.Kernel.Lib.Examples.Update
 public import Tests.Kernel.Lib.Examples.Gemm
 public meta import Tests.Kernel.Lib.Examples.Gemm
+public import Tests.Kernel.Codegen.Kernels
+public meta import Tests.Kernel.Codegen.Kernels
 
 /-!
 # The text of the code generator, pinned
@@ -248,6 +250,38 @@ info: __kernel void kmain(__global const T* b0, __global const T* b1, __global T
 -/
 #guard_msgs in
 #eval IO.print (axpyK.toKernel.lowerSpmd.printFn { d := .openCL, prec := .f32, w := .i32 })
+
+/-! ## `swapPairs`: an element of two scalars
+
+Both components are loaded before the first store: the output may be the storage of the input. -/
+
+/--
+info: __kernel void kmain(__global const T* b0, __global T* w0, I n0, I wn0, I ng, int all_in) {
+    const I gid = (I)get_global_id(0);
+    if (ng <= gid) {
+        return;
+    }
+    if (all_in != 0) {
+        const T t0 = b0[(I)((U)(I)((U)(I)2 * (U)gid) + (U)(I)1)];
+        const T t1 = b0[(I)((U)(I)((U)(I)2 * (U)gid) + (U)(I)0)];
+        w0[(gid * 2) + 0] = t0;
+        w0[(gid * 2) + 1] = t1;
+    } else {
+        if ((I)0 <= gid) {
+            const T t0 = k_load(b0, n0, (I)((U)(I)((U)(I)2 * (U)gid) + (U)(I)1));
+            const T t1 = k_load(b0, n0, (I)((U)(I)((U)(I)2 * (U)gid) + (U)(I)0));
+            if (((I)0 <= (I)((U)(I)((U)gid * (U)(I)2) + (U)(I)0)) && ((I)((U)(I)((U)gid * (U)(I)2) + (U)(I)0) < wn0)) {
+                w0[(I)((U)(I)((U)gid * (U)(I)2) + (U)(I)0)] = t0;
+            }
+            if (((I)0 <= (I)((U)(I)((U)gid * (U)(I)2) + (U)(I)1)) && ((I)((U)(I)((U)gid * (U)(I)2) + (U)(I)1) < wn0)) {
+                w0[(I)((U)(I)((U)gid * (U)(I)2) + (U)(I)1)] = t1;
+            }
+        }
+    }
+}
+-/
+#guard_msgs in
+#eval IO.print (deviceText swapPairs.toKernel)
 
 /-! ## `outerK`: a launch over two axes
 

@@ -2130,6 +2130,11 @@ loop (0.91 to 1.05). Loop / map:
 | `a z + z`, `Complex32` | 2.11 | 2.92 |
 | `(z² - z̄) / (z + z²)`, `Complex32` | 1.02 | 1.07 |
 
+The components of a stored pair are loaded before the first is stored since 7fc1a765. Loop / map before → after it, one thread, load 3 of 20, medians of four
+runs each way: `make |z| (exp (im z))` 1.91 → 1.67 at 1000 entries, 2.01 → 1.76 at 4096, 1.87 → 1.71 at 10⁵, 2.38 → 2.09 at 10⁶; `a z + z`, `Complex64`,
+1.51 → 1.58 at 1000, 1.24 → 1.26 at 10⁶. Part of the change is the loop, which is timed in the same run and is not steady (a review's least times of the map
+itself: 7.37 → 7.30 µs at 1000, 28.97 → 29.45 µs at 4096).
+
 **What the form of `KernelOps.loopOr` is worth.** Three other forms were measured or run and dropped: the operands of the launch built before the test of
 the size (the loop then copies the tensor: 90 ns more at any size), the choice as one call with the loop and the launch as closures (the kernel is built
 again at each launch: 384 → 1750 ns at 1000), and a `Bool` as the answer (a program compiles a kernel when it starts). `Tests/IR/MapIR.lean` pins the form.
