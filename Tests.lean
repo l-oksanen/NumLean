@@ -270,6 +270,8 @@ public import Tests.Algebra.VectorSpaceDiamonds
 public import Tests.Tensor.MatMulNoFill
 public import Tests.Tensor.ViewMatMul
 public import Tests.Tensor.ViewEntries
+public import Tests.Meta.Plot2D
+public import Tests.Meta.Table
 public import Tests.Meta.Visualize
 public import Tests.Scalar.ComplexRepr
 public import Tests.Util

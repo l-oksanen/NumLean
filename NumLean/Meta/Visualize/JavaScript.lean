@@ -7,16 +7,21 @@ module
 /-!
 # The widget source
 
-`NumLean.Visualize.javascript`, the source of `js/visualize.js`, the widget module that renders every
-`Visualizer`.
+`NumLean.Visualize.javascript`, the source of the widget module that renders every `Visualizer`:
+`js/visualize.js`, followed by the renderers kept in files of their own, `js/plot2d.js` (plots) and
+`js/table.js` (tables). These import nothing: they use the names of `js/visualize.js`.
 -/
 
 @[expose] public section
 
 namespace NumLean.Visualize
 
-/-- The source of `js/visualize.js`, the widget module that renders every `Visualizer`.
-The file carries its own version tag (`VERSION`), which changes the hash of this string. -/
-def javascript : String := include_str ".." / ".." / ".." / "js" / "visualize.js"
+/-- The source of the widget module that renders every `Visualizer`: `js/visualize.js`, then
+`js/plot2d.js` and `js/table.js`. The first carries the version tag (`VERSION`), which changes the hash
+of this string. -/
+def javascript : String :=
+  (include_str ".." / ".." / ".." / "js" / "visualize.js") ++ "\n" ++
+  (include_str ".." / ".." / ".." / "js" / "plot2d.js") ++ "\n" ++
+  (include_str ".." / ".." / ".." / "js" / "table.js")
 
 end NumLean.Visualize

@@ -7,6 +7,8 @@ module
 public import NumLean.Meta.Visualize.Basic
 public import NumLean.Meta.Visualize.Command
 public import NumLean.Meta.Visualize.JavaScript
+public import NumLean.Meta.Visualize.Plot2D
+public import NumLean.Meta.Visualize.Table
 public import NumLean.Meta.Visualize.Visualizers
 
 /-!
@@ -14,7 +16,8 @@ public import NumLean.Meta.Visualize.Visualizers
 
 `#visualize e` shows `e` in the widget of the infoview. This file imports the class `Visualizer`
 (`Visualize/Basic.lean`), the command (`Visualize/Command.lean`), the stock visualizers
-(`Visualize/Visualizers.lean`) and the widget source (`Visualize/JavaScript.lean`).
+(`Visualize/Visualizers.lean`), plots (`Visualize/Plot2D.lean`), tables (`Visualize/Table.lean`) and the
+widget source (`Visualize/JavaScript.lean`).
 -/
 
 @[expose] public section

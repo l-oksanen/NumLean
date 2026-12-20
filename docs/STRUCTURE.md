@@ -318,6 +318,8 @@ This file is generated: `scripts/lint-layout.sh --structure > docs/STRUCTURE.md`
     - `Meta/Visualize/Basic.lean`: Visualizer classes
     - `Meta/Visualize/Command.lean`: The `#visualize` command
     - `Meta/Visualize/JavaScript.lean`: The widget source
+    - `Meta/Visualize/Plot2D.lean`: Two-dimensional plots
+    - `Meta/Visualize/Table.lean`: Tables of formatted columns
     - `Meta/Visualize/Visualizers.lean`: Stock visualizers
 - `Rounding/`: Rounding: error bounds of the float scalars
   - `Rounding/Algorithms.lean`: Error bounds of the algorithms

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 */
 import * as React from 'react'
 
-const VERSION = 'numlean-visualize-v50'
+const VERSION = 'numlean-visualize-v51'
 const RANK_GAP = 3
 const RANK_BLOCK_GAP = 7
 const RANK_STAMP_BORDER = 2
@@ -1480,6 +1480,8 @@ function Item({ item }) {
   if (kind === 'hierarchyGraph') return React.createElement(HierarchyGraphCard, { item })
   if (kind === 'scene3d') return React.createElement(Scene3DCard, { item })
   if (kind === 'animation') return React.createElement(Animation, { item })
+  if (kind === 'plot2d') return React.createElement(Plot2DCard, { item })
+  if (kind === 'table') return React.createElement(TableCard, { item })
   if (kind === 'prod') {
     const options = item.options || {}
     const direction = item.direction || options.direction || 'horizontal'
@@ -1541,7 +1543,10 @@ function rootStyle(options, width) {
 export default function Visualize(props) {
   const [ref, width] = useElementWidth()
   const { item, options } = visualRoot(props)
-  return React.createElement('div', { ref, className: 'numlean-vis', 'data-version': VERSION, style: rootStyle(options, width) },
+  // a plot or a table (`plot2d.js`, `table.js`) alone takes the colors of the editor's theme
+  const rootKind = itemKind(item)
+  const className = rootKind === 'plot2d' || rootKind === 'table' ? 'numlean-vis numlean-vis-editor' : 'numlean-vis'
+  return React.createElement('div', { ref, className, 'data-version': VERSION, style: rootStyle(options, width) },
     React.createElement(Style),
     React.createElement(Item, { item })
   )
