@@ -23,7 +23,7 @@ the contributions that land on an entry (`IsScatter`); `dsum` shows that for a p
 element hits a given entry; `assembleQ1_evalAt` unrolls the kernel's two loops into four conditional terms, one
 `cell` each; the nine stencil slots are then checked one by one.
 
-Both theorems depend on the three standard axioms only (pinned at the end).
+Both theorems depend on the three standard axioms only (pinned in `Tests/AxiomChecks.lean` and at the end).
 -/
 
 @[expose] public section
@@ -340,11 +340,6 @@ theorem assembleT_eq_assembleRef (nx ny : Nat) (kappa : ℝ^[ny - 1, nx - 1]) :
   have hi := loc_le i
   have hk := loc_le k
   exact (dsum nx ny (flatT kappa) ix iy (loc i).1 (loc i).2 _ s (kref i k / 6.0) hi.1 hix (by omega) hs).symm
-
-/--
-info: 'NumLean.Tests.KernelLang.PDE.assembleT_eq_assembleRef' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms assembleT_eq_assembleRef
 
 /--
 info: 'NumLean.Tests.KernelLang.PDE.laplaceT_eq_laplaceRef' depends on axioms: [propext, Classical.choice, Quot.sound]

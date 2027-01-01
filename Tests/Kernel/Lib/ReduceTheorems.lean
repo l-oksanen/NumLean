@@ -63,9 +63,4 @@ theorem sumTwice_eq_sum (G : Nat) (hG : 0 < G) {n : Nat} (x : â„^[n]) (zero : â
     Finset.sum_range (fun i => (AnyBuf.ofTensor x).view.get i)]
   simp only [AnyBuf.Lemmas.view_ofTensor_get]
 
-/--
-info: 'NumLean.Tests.KernelLang.Reduce.sumTwice_eq_sum' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms sumTwice_eq_sum
-
 end NumLean.Tests.KernelLang.Reduce

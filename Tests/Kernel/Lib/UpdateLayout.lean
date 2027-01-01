@@ -161,9 +161,4 @@ theorem axpyL_eq_tensorAxpy_real {Rs : Type} {Rt : {r : Rank} → Shape r → Ty
     axpyL a xs xmap ys ymap hymap = TensorRingOps.tensorAxpy (Ks := Rs) a xs xmap ys ymap hymap :=
   axpyL_eq_tensorAxpy (fun a x y => by show a * x + y = y + a * x; ring) a xs xmap ys ymap hymap
 
-/--
-info: 'NumLean.Tests.KernelLang.Update.axpyL_eq_tensorAxpy_real' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms axpyL_eq_tensorAxpy_real
-
 end NumLean.Tests.KernelLang.Update

@@ -242,16 +242,6 @@ theorem tableMul_adjoint_table (t : Table) (h : t.check = true) {connB ptrB item
   tableMul_adjoint connB ptrB itemsB ((Table.Lemmas.tableOk_bufs t) h hc hp hi) a u w
 
 /--
-info: 'NumLean.Tests.KernelLang.Relations.tableMul_adjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms tableMul_adjoint
-
-/--
-info: 'NumLean.Tests.KernelLang.Relations.tableMul_adjoint_table' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms tableMul_adjoint_table
-
-/--
 info: 'NumLean.Tests.KernelLang.Relations.tableMulT_getElem' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms tableMulT_getElem

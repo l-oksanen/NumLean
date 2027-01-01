@@ -2,11 +2,7 @@
 Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-
-public import NumLean
-
-@[expose] public section
+import NumLean
 
 /-!
 # Axiom guards for the exactness toolkit
@@ -28,12 +24,12 @@ namespace NumLean.Tests.ExactnessAxioms
 open Lean Elab Command
 
 /-- The axioms that the toolkit may depend on. -/
-meta def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- `#guard_axioms c₁ c₂ …`: each constant exists and uses only `allowedAxioms`. -/
 syntax (name := guardAxioms) "#guard_axioms " ident+ : command
 
-@[command_elab guardAxioms] meta def elabGuardAxioms : CommandElab := fun stx => do
+@[command_elab guardAxioms] def elabGuardAxioms : CommandElab := fun stx => do
   for id in stx[1].getArgs do
     liftTermElabM do
       let c ← realizeGlobalConstNoOverloadWithInfo id
@@ -43,6 +39,7 @@ syntax (name := guardAxioms) "#guard_axioms " ident+ : command
         throwError "`{c}` depends on axioms outside `propext`, `Classical.choice`, `Quot.sound`: \
           {bad.toList}"
 
+set_option trustEvalAsAxioms true in
 /-- A theorem proved by the native-code decision tactic, for the negative test only. -/
 theorem nativeDecideWitness : 2 ^ 10 = 1024 := by native_decide
 

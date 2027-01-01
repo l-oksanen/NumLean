@@ -10,12 +10,12 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# The matrix-vector product and the dot product through NumLean's layouts of any rank: on host tensors, and the axioms
+# The matrix-vector product and the dot product through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Gemv.lean` and `GemvLemmas.lean`. This file tests the axioms
-of the equalities with NumLean's `tensorGemv` and `tensorDot`, and `gemvByLanes` and `dotByLanes` on host tensors (the
-interpreter) against them on data where the arithmetic is exact, bit for bit. The same on device tensors is tested in
-NumLeanOpenCL.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Gemv.lean` and `GemvLemmas.lean`. This file tests
+`gemvByLanes` and `dotByLanes` on host tensors (the interpreter) against NumLean's `tensorGemv` and `tensorDot` on data where the arithmetic is exact, bit for bit. The same on device tensors is tested in
+NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -24,16 +24,6 @@ namespace NumLean.Tests.KernelLang.GemvRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.gemvByLanes_eq_tensorGemv' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemvByLanes_eq_tensorGemv
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.dotByLanes_eq_tensorDot' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.dotByLanes_eq_tensorDot
 
 /-! ### On host tensors -/
 

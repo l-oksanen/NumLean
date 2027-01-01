@@ -71,9 +71,4 @@ theorem gemmTiledT_eq_matMul (ts : Nat) (hts : 0 < ts) {I J K : Nat} (A : ℝ^[I
     (gemmTiledT ts A B zero)[(⟨i.val * J + j.val, h⟩ : Fin (I * J))] = (A *ᵥ B)[i, j] := by
   rw [getElem_gemmTiledT ts hts, entry_eq_matMul]
 
-/--
-info: 'NumLean.Tests.KernelLang.Gemm.gemmTiledT_eq_matMul' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms gemmTiledT_eq_matMul
-
 end NumLean.Tests.KernelLang.Gemm

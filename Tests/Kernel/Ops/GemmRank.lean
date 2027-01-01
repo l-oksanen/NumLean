@@ -10,14 +10,14 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# The batched matrix product through NumLean's layouts of any rank: on host tensors, and the axioms
+# The batched matrix product through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Gemm.lean` and `GemmLemmas.lean`. This file tests the axioms
-of the equalities with NumLean's `tensorGemmNew` and `tensorGemm`, and the operations on host tensors (the interpreter)
+The definitions and the theorems are in `NumLean/Kernel/Ops/Gemm.lean` and `GemmLemmas.lean`. This file tests the operations on host tensors (the interpreter)
 with small integers (the arithmetic is exact): `gemmNewByBlocks` (the one launch of the register-blocked kernel of a batch) for
 the four groups of axes and without and with a batch, against NumLean's `tensorGemmNew`, and `gemmByBlocks` against NumLean's
 `tensorGemm`, bit for bit. The shapes are small, because the kernels run in the interpreter when the file is compiled;
-the same on device tensors is tested in NumLeanOpenCL.
+the same on device tensors is tested in NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -26,18 +26,6 @@ namespace NumLean.Tests.KernelLang.GemmRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.gemmNewByBlocks_eq_tensorGemmNew' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemmNewByBlocks_eq_tensorGemmNew
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.gemmByBlocks_eq_tensorGemm' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gemmByBlocks_eq_tensorGemm
 
 /-! ### On host tensors -/
 

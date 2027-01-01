@@ -117,7 +117,7 @@ meta def hotPathReason? (env : Environment) (ty : IR.IRType) (e : IR.Expr) : Opt
   | .ctor i _ => if i.isRef then some "constructor (ctor_)" else none
   | .reuse .. => some "constructor (ctor_)"
   | .reset .. => some "constructor (ctor_)"
-  | .fap c _ =>
+  | .fap c _ _ =>
     if let some n := getExternNameFor env `c c then
       if n.startsWith "lean_alloc" || n.startsWith "lean_mk_" then
         some s!"allocation (`{n}`)"

@@ -112,19 +112,4 @@ theorem axpyT_eq {n : Nat} (a : ℝ) (x y : ℝ^[n]) : axpyT a x y = a • x + y
   rw [read_view, read_view, getZ_natCast x i.val i.isLt, getZ_natCast y i.val i.isLt]
   simp
 
-/--
-info: 'NumLean.Tests.KernelLang.Blas.vecMatT_eq_vecMatMul' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms vecMatT_eq_vecMatMul
-
-/--
-info: 'NumLean.Tests.KernelLang.Blas.outerT_eq_outer' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms outerT_eq_outer
-
-/--
-info: 'NumLean.Tests.KernelLang.Blas.axpyT_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms axpyT_eq
-
 end NumLean.Tests.KernelLang.Blas

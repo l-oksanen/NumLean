@@ -286,7 +286,7 @@ def equivL2 : (WithLp 2 E) ≃L[𝕜] E where
 scoped instance [CompleteSpace E] : CompleteSpace (WithLp 2 E) := by
   have e := (equivL2 𝕜 E)
   have he := ContinuousLinearEquiv.isUniformEmbedding e
-  apply (completeSpace_congr (α:=WithLp 2 E) (β:=E) (e:=e) he).2
+  apply (completeSpace_congr (e := e.toEquiv) he).2
   infer_instance
 
 end AdjointSpace

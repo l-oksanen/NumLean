@@ -15,7 +15,7 @@ public meta import Tests.Kernel.Util
 # `TensorRingOps` from the kernels: on host tensors, and the axioms
 
 The definition is in `NumLean/Kernel/Ring/TensorRingOps.lean`, the laws in `Ring/TensorRingOpsLemmas.lean`. Here:
-the axioms of the laws, and every method of `tensorRingOpsByLanes` on host tensors (the interpreter) against
+the axioms of the rounding law (of the others in `Tests/AxiomChecks.lean`), and every method of `tensorRingOpsByLanes` on host tensors (the interpreter) against
 the generic `TensorRingOps` instance, for `Float64` and `Float32`, with small integers (every operation is exact,
 so the fused and reordered kernels give the same bits), through contiguous layouts (row-major, a contiguous slice)
 and strided ones (column-major, a slice with a stride).
@@ -28,19 +28,9 @@ namespace NumLean.Tests.KernelLang.Ring
 open NumLean.KernelLang NumLean NumLean.Tensor NumLean.Tests.KernelLang
 
 /--
-info: 'NumLean.KernelLang.Lemmas.tensorRingOpsByLanes_real_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.tensorRingOpsByLanes_real_eq
-
-/--
 info: 'NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulRoundingTensorRingOps
-
-/--
-info: 'NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Lemmas.lawfulTensorRingOps_real
 
 /-- The rounding laws on `Float64` (the tiles for a scalar of 8 bytes), for every `KernelOps Float64`. -/
 example [KernelOps Float64] :

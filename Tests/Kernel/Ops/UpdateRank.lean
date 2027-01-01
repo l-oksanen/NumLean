@@ -10,12 +10,13 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# `y := a x + y` through NumLean's layouts of any rank: on host tensors, and the axioms
+# `y := a x + y` through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. This file tests the axioms
-of the equality with NumLean's `tensorAxpy`, and `axpy` on host tensors (the interpreter) against NumLean's `tensorAxpy`
+The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. This file tests
+`axpy` on host tensors (the interpreter) against NumLean's `tensorAxpy`
 on data on which `a * x + y` is exact, bit for bit. The launch on device tensors against the semantics on the
-host is tested in NumLeanOpenCL.
+host is tested in NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -24,11 +25,6 @@ namespace NumLean.Tests.KernelLang.UpdateRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.axpy_eq_tensorAxpy_real' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpy_eq_tensorAxpy_real
 
 /-! ### On host tensors -/
 

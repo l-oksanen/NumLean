@@ -158,11 +158,6 @@ theorem shiftMul_adjoint {ny nx my mx : Nat} (dy dx : Int) (a w : ℝ^[ny, nx]) 
     | some i => simp only [optGet, Option.map_some, φ]; ring
 
 /--
-info: 'NumLean.Tests.KernelLang.Relations.shiftMul_adjoint' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms shiftMul_adjoint
-
-/--
 info: 'NumLean.Tests.KernelLang.Relations.shiftMulAdjT_getElem' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms shiftMulAdjT_getElem

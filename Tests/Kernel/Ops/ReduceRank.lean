@@ -10,11 +10,12 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# The sum through NumLean's layouts of any rank: on host tensors, and the axioms
+# The sum through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Reduce.lean` and `ReduceLemmas.lean`. This file tests the
-axioms of the equality with NumLean's `tensorSum`, and `sumByLanes` on host tensors (the interpreter) against NumLean's
-`tensorSum` on small integers (every sum is exact), bit for bit. The same on device tensors is tested in NumLeanOpenCL.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Reduce.lean` and `ReduceLemmas.lean`. This file tests
+`sumByLanes` on host tensors (the interpreter) against NumLean's
+`tensorSum` on small integers (every sum is exact), bit for bit. The same on device tensors is tested in NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -23,11 +24,6 @@ namespace NumLean.Tests.KernelLang.ReduceRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.sumByLanes_eq_tensorSum' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.sumByLanes_eq_tensorSum
 
 /-! ### On host tensors -/
 

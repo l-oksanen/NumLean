@@ -6,7 +6,6 @@ module
 
 public import Tests.Mathlib.AdjointSpace
 public import Tests.Meta.AlgebraDeriving
-public import Tests.Audit
 public import Tests.ReadmeExample
 public import Tests.Interface.ArrayType
 public import Tests.Tensor.Axpy
@@ -37,7 +36,6 @@ public import Tests.SmallTensor.Ops
 public import Tests.SmallTensor.Perm
 public import Tests.SmallTensor.Packed
 public import Tests.SmallTensor.Real
-public import Tests.SmallTensor.Axioms
 public import Tests.SmallTensor.FmmMigration
 public import Tests.SmallTensor.Set
 public import Tests.SmallTensor.SimpNF
@@ -61,8 +59,6 @@ public import Tests.Scalar.AdaptiveFloatDet
 public import Tests.IR.AdaptiveFloatIR
 public import Tests.Scalar.DoubleDouble
 public import Tests.Scalar.ExactFloor
-public import Tests.Rounding.ExactnessAxioms
-public import Tests.Tensor.TensorEquivAxioms
 public import Tests.Scalar.Fma
 public import Tests.Rounding.ConstantsIrreducible
 public import Tests.Rounding.IEEEErrorFree
@@ -144,7 +140,6 @@ public import Tests.Kernel.Lib.BlasTheorems
 public import Tests.Kernel.Lib.ReduceTheorems
 public import Tests.Kernel.Run.Device
 public import Tests.Kernel.Run.Stores
-public import Tests.Kernel.Run.StoreAxioms
 public import Tests.Kernel.Lib.Reduce
 public import Tests.Kernel.Lib.Update
 public import Tests.Kernel.Lib.UpdateTheorems
@@ -192,7 +187,6 @@ public import Tests.Kernel.Host.JitPrecompile
 public import Tests.Kernel.Host.JitOff
 public import Tests.Kernel.Host.JitAttacks
 public import Tests.Kernel.Host.StoreOrder
-public import Tests.Kernel.Host.Axioms
 public import Tests.Kernel.Host.AxpySelfGerUtil
 public import Tests.Kernel.Host.AxpySelfGer
 public import Tests.Kernel.Host.ScatterAdd

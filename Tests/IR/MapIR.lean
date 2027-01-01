@@ -116,9 +116,9 @@ meta partial def belowViolations (jps : Std.HashMap Nat IR.FnBody) (b : IR.FnBod
     match b with
     | .vdecl _ _ e k =>
       match e with
-      | .fap c _ =>
+      | .fap c _ _ =>
         if launchNames.any (containsStr c.toString) && !containsStr c.toString "_closed_" then out := out.push s!"a call of `{c}`"
-      | .pap c _ => out := out.push s!"a closure (pap) of `{c}`"
+      | .pap c _ _ => out := out.push s!"a closure (pap) of `{c}`"
       | .ap .. => out := out.push "a closure application (app)"
       | .ctor i _ => if i.isRef then out := out.push s!"an object built, `{i.name}`"
       | _ => pure ()
@@ -151,7 +151,7 @@ meta def assertBelowFloorPlain (decl : Name) : CoreM Unit := do
   repeat
     match b with
     | .vdecl x _ e k =>
-      if let .fap c _ := e then
+      if let .fap c _ _ := e then
         if c == ``Nat.decLt then lts := lts.insert x.idx
       before := before.push b; b := k
     | .jdecl j _ v k => jps := jps.insert j.idx v; b := k
@@ -214,7 +214,7 @@ run_meta do
   for decl in [``constSum, ``constMap] do
     -- a constant of the module is not a call: it has no argument
     let calls := ["Host.Jit.kernelCompiled", "Kernel.run", "foldLoop.go", "updateLoop.go"]
-    let mut loops := 0
+    let mut loops : Nat := 0
     for d in ← irDeclsOfFamily decl (boxed := false) (closed := false) do
       -- the loop itself, not the functions that the specializer made of the loop and the launch of the map (`_lam_`)
       unless containsStr d.name.toString "ofUFn.loop._at_" && !containsStr d.name.toString "_lam_" do continue

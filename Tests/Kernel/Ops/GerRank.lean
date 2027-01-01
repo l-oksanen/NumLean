@@ -10,11 +10,12 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# The rank-one update through NumLean's layouts of any rank: on host tensors, and the axioms
+# The rank-one update through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Ger.lean` and `GerLemmas.lean`. This file tests the axioms
-of the equality with NumLean's `tensorGer`, and `gerGathered` on host tensors (the interpreter) against NumLean's
-`tensorGer` on small integers, bit for bit. The same on device tensors is tested in NumLeanOpenCL.
+The definitions and the theorems are in `NumLean/Kernel/Ops/Ger.lean` and `GerLemmas.lean`. This file tests
+`gerGathered` on host tensors (the interpreter) against NumLean's
+`tensorGer` on small integers, bit for bit. The same on device tensors is tested in NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -23,11 +24,6 @@ namespace NumLean.Tests.KernelLang.GerRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.gerGathered_eq_tensorGer' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.gerGathered_eq_tensorGer
 
 /-! ### On host tensors -/
 

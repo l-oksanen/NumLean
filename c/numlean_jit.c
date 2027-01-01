@@ -866,19 +866,11 @@ static int deep_hash(lean_object* o, uint64_t* out, long* budget, int depth) {
             h = mix64(h, c);
         }
     } else if (tag == LeanScalarArray) {
+        // also a number that is not small: Lean keeps the bytes in a normal form
         size_t n = lean_sarray_size(o) * lean_sarray_elem_size(o);
         h = hash_bytes(mix64(h, n), lean_sarray_cptr(o), n);
     } else if (tag == LeanString) {
         h = hash_bytes(mix64(h, lean_string_size(o)), (const uint8_t*)lean_string_cstr(o), lean_string_size(o));
-    } else if (tag == LeanMPZ) {
-        // by the value: its low 64 bits, and its remainders by two primes below 2^31 (numbers that differ by a multiple
-        // of 2^64). The remainder of a number that is not small by one below 2^31 is small.
-        h = mix64(h, (uint64_t)lean_int64_of_int(o));
-        static const int64_t primes[2] = {2147483647, 2147483629};
-        for (int i = 0; i < 2; i++) {
-            lean_object* r = lean_int_emod(o, lean_int64_to_int(primes[i]));
-            h = mix64(h, (uint64_t)(size_t)r);
-        }
     } else {
         return 0;
     }
@@ -928,7 +920,6 @@ static int deep_eq(lean_object* a, lean_object* b, long* budget, int depth) {
     if (tag == LeanString)
         return lean_string_size(a) == lean_string_size(b) &&
                memcmp(lean_string_cstr(a), lean_string_cstr(b), lean_string_size(a)) == 0;
-    if (tag == LeanMPZ) return lean_int_big_eq(a, b);
     return 0;
 }
 

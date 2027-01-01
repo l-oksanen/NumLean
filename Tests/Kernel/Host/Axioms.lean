@@ -2,10 +2,7 @@
 Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-
-public import NumLean
-public meta import NumLean
+import NumLean
 
 /-!
 # The axioms of the theorems the host instances rest on
@@ -25,14 +22,12 @@ The theorems are the ones the instances of the float scalars stand on:
 * every `@[csimp]` theorem that replaces the code of an instance (`Kernel/Host/CsimpSwaps.lean`).
 -/
 
-@[expose] public section
-
 namespace NumLean.Tests.KernelLang.Host.Axioms
 
 open Lean
 
 /-- The theorems the instances of the host rest on. -/
-meta def theorems : List Name := [
+def theorems : List Name := [
   -- launches
   ``NumLean.KernelLang.Host.Lemmas.verdict_sound,
   ``NumLean.KernelLang.Host.Lemmas.verdict_inBounds,

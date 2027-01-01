@@ -322,11 +322,6 @@ info: 'NumLean.KernelLang.Cx.Lemmas.lawfulRoundingComplexTensorRingOpsLanes' dep
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.lawfulRoundingComplexTensorRingOpsLanes
 
 /--
-info: 'NumLean.KernelLang.Cx.Lemmas.tensorRingOpsLanes_complex_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.tensorRingOpsLanes_complex_eq
-
-/--
 info: 'NumLean.KernelLang.Cx.Lemmas.csumLanesN_independent' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Cx.Lemmas.csumLanesN_independent

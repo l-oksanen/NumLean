@@ -62,11 +62,6 @@ theorem gemvT_eq_matVecMul {I K : Nat} (A : ℝ^[I, K]) (x : ℝ^[K]) : gemvT A 
   refine Finset.sum_congr rfl fun k _ => ?_
   rw [getZ_flat_pos A (i, k), getZ_natCast x k.val k.isLt]
 
-/--
-info: 'NumLean.Tests.KernelLang.Gemv.gemvT_eq_matVecMul' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms gemvT_eq_matVecMul
-
 /-- The launch on host tensors against the plain fold, bit for bit. -/
 def gemvTest (I K : Nat) : IO Unit := do
   let A : Float32^[I, K] := Tensor.ofFn fun ik => Float32.ofNat ((ik.1.val * 31 + ik.2.val * 17 + 3) % 29) * 0.125 - 1.5

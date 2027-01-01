@@ -38,8 +38,8 @@ public meta def loopsOf (decl : Lean.Name) : Lean.CoreM (Array Lean.IR.Decl) := 
 /-- The functions that `b` calls (`fap` and `pap`), in order, through every branch and join point. -/
 public meta partial def calleesOf (b : Lean.IR.FnBody) : Array Lean.Name :=
   match b with
-  | .vdecl _ _ (.fap c _) b => #[c] ++ calleesOf b
-  | .vdecl _ _ (.pap c _) b => #[c] ++ calleesOf b
+  | .vdecl _ _ (.fap c _ _) b => #[c] ++ calleesOf b
+  | .vdecl _ _ (.pap c _ _) b => #[c] ++ calleesOf b
   | .jdecl _ _ v b => calleesOf v ++ calleesOf b
   | .case _ _ _ cs => cs.flatMap fun alt => calleesOf alt.body
   | b => if b.isTerminal then #[] else calleesOf b.body

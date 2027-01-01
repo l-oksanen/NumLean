@@ -10,12 +10,13 @@ public import Tests.Kernel.Util
 public meta import Tests.Kernel.Util
 
 /-!
-# `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank: on host tensors, and the axioms
+# `tensorScal`, `tensorMul` and `tensorAxpySelf` through NumLean's layouts of any rank: on host tensors
 
-The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. This file tests the
-axioms of the equality with NumLean's `tensorAxpySelf`, and `scal`, `mul` and `axpySelf` on host tensors (the
+The definitions and the theorems are in `NumLean/Kernel/Ops/Update.lean` and `UpdateLemmas.lean`. This file tests
+`scal`, `mul` and `axpySelf` on host tensors (the
 interpreter) against NumLean's operations on exact data, bit for bit. The same on device tensors is tested in
-NumLeanOpenCL.
+NumLeanOpenCL. The axioms of the theorems are checked in
+`Tests/AxiomChecks.lean`.
 -/
 
 @[expose] public section
@@ -24,11 +25,6 @@ namespace NumLean.Tests.KernelLang.OpsRank
 
 open NumLean.KernelLang NumLean.KernelLang.Ops NumLean.KernelLang.Ops.Lemmas NumLean NumLean.Tensor
   NumLean.Tests.KernelLang
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.axpySelf_eq_tensorAxpySelf' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.axpySelf_eq_tensorAxpySelf
 
 /-! ### On host tensors -/
 

@@ -21,7 +21,7 @@ package «NumLean» where
   moreLeancArgs := #["-mfma", "-ffp-contract=off"]
 
 require mathlib from git
-  "https://github.com/leanprover-community/mathlib4.git" @ "v4.37.0-rc2"
+  "https://github.com/leanprover-community/mathlib4.git" @ "v4.38.0-rc2"
 
 /-- **The fork-join pool of the compiled host kernels** (`c/numlean_par.c`, `NumLean/Kernel/Host/Par.lean`): one
 object file, compiled with the system C compiler `cc` (Lean's toolchain has no headers of the C library).
@@ -324,6 +324,9 @@ lean_lib Tests.Index.TupleOrderNotation where
 lean_lib Tests.Loop.ForAllNotation where
 
 lean_lib Tests where
+  roots := #[`Tests, `Tests.AxiomChecks]
+  -- the axiom checks load the proofs of the library, which a module does not see
+  allowNonModules := true
 
 lean_lib Benchmarks.SmallTensor.Common where
 

@@ -93,7 +93,7 @@ meta def expandForAllFinBinder (h? : Option Ident) (i : Ident) (n : Term)
 /-- Control info of the loop body of `for_all`/`for_all_fast`, named by `keyword`: neither `break`
 nor `return` is allowed, and the loop itself has one regular exit. -/
 meta def forAllControlInfo (keyword : String) (stx : Syntax)
-    (body : TSyntax ``Lean.Parser.Term.doSeq) : TermElabM ControlInfo := do
+    (body : TSyntax ``Lean.Parser.Term.doSeq) : InferControlInfo.InferM ControlInfo := do
   let info ← inferControlInfoSeq body
   if info.breaks then
     throwErrorAt stx m!"`{keyword}` does not support `break`; use `for` for early exit"

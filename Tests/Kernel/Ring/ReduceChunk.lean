@@ -24,7 +24,8 @@ public import NumLean.Kernel.Ring.RoundingLemmas
 Its theorems are in `NumLean/Kernel/Host/RingLemmas.lean`: over `ℝ` it is every lawful `TensorRingOps`
 (`Host.Lemmas.tensorRingOpsSpec_real_eq`), and `LawfulRoundingTensorRingOps` holds for it
 (`Host.Lemmas.lawfulRoundingTensorRingOpsSpec`). Here: these and the theorems of the kernels of the reductions
-(`Reduce.Lemmas.sumChunkN_group`, `dotChunkN_group`, `gemvChunkN_group`) depend on Lean's three axioms at most. The
+(`Reduce.Lemmas.sumChunkN_group`, `dotChunkN_group`, `gemvChunkN_group`) depend on Lean's three axioms at most
+(the first is checked in `Tests/AxiomChecks.lean`). The
 compiled structure is run in `Tests/Kernel/Host/RingRun.lean`.
 -/
 
@@ -48,11 +49,6 @@ info: 'NumLean.KernelLang.Reduce.Lemmas.dotChunkN_group' depends on axioms: [pro
 info: 'NumLean.KernelLang.Reduce.Lemmas.gemvChunkN_group' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Reduce.Lemmas.gemvChunkN_group
-
-/--
-info: 'NumLean.KernelLang.Host.Lemmas.tensorRingOpsSpec_real_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Host.Lemmas.tensorRingOpsSpec_real_eq
 
 /--
 info: 'NumLean.KernelLang.Host.Lemmas.lawfulRoundingTensorRingOpsSpec' depends on axioms: [propext,

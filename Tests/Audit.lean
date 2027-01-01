@@ -2,11 +2,7 @@
 Copyright (c) 2026 NumLean contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-module
-
-public import NumLean
-
-@[expose] public section
+import NumLean
 
 /-!
 # Axiom audit of the library
@@ -23,10 +19,8 @@ What is covered and what is not:
   starts with `NumLean.`. `NumLeanAll` and `Tests.*` are excluded.
 * Skipped: `unsafe` constants. They are the run-time bodies behind `implemented_by` and may
   legitimately use `lcProof`; the kernel already forbids safe constants from referring to them.
-* Limitation: private declarations of imported modules are not visible in the importing module,
-  and the lookup by module sees only the constants the environment lists. They are covered through
-  the precomputed lists of axioms (`exportedAxiomsExt`) of the public declarations that use them, since
-  `Lean.collectAxioms` of an imported constant is a lookup of the list stored with its module.
+* Private declarations are covered as well. This file is no module, so it sees all declarations and all proofs of
+  the modules that it imports.
 
 The check is guarded against passing vacuously: it asserts a lower bound on the number of checked
 constants and that known declarations were among them (basic ext lemmas, the exactness toolkit, and
@@ -40,18 +34,34 @@ namespace NumLean.Tests.Audit
 open Lean Elab Command
 
 /-- The axioms that the library may depend on. -/
-meta def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+def allowedAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
 
 /-- The axioms of `c` outside `allowedAxioms`. -/
-meta def offendingAxioms (c : Name) : CoreM (Array Name) := do
+def offendingAxioms (c : Name) : CoreM (Array Name) := do
   let axs ← collectAxioms c
   return axs.filter (fun a => !allowedAxioms.contains a)
 
+/-- The axioms that some of the constants `cs` depend on. One walk visits each constant once, and `collectAxioms`
+walks through Mathlib again for each constant. -/
+def axiomsOfAll (env : Environment) (cs : Array Name) : Array Name := Id.run do
+  let mut seen : NameSet := {}
+  let mut todo := cs
+  let mut axs : Array Name := #[]
+  while !todo.isEmpty do
+    let c := todo.back!
+    todo := todo.pop
+    if seen.contains c then continue
+    seen := seen.insert c
+    if let some info := env.find? c then
+      if info matches .axiomInfo _ then axs := axs.push c
+      todo := todo ++ info.getUsedConstantsAsSet.toArray
+  return axs
+
 /-- Is the module `m` `NumLean` or one of its submodules? -/
-meta def isLibraryModule (m : Name) : Bool := Name.isPrefixOf `NumLean m
+def isLibraryModule (m : Name) : Bool := Name.isPrefixOf `NumLean m
 
 /-- The safe constants defined in the library modules. -/
-meta def libraryConstants (env : Environment) : Array Name :=
+def libraryConstants (env : Environment) : Array Name :=
   let isLib := env.header.moduleNames.map isLibraryModule
   env.constants.fold (init := #[]) fun acc n info =>
     if info.isUnsafe then acc
@@ -59,19 +69,27 @@ meta def libraryConstants (env : Environment) : Array Name :=
       | some idx => if isLib[idx.toNat]! then acc.push n else acc
       | none => acc
 
+set_option trustEvalAsAxioms true in
+/-- A theorem proved by the native-code decision tactic, for the negative test only. This module
+is not a library module, so `#audit_numlean_axioms` does not check it. -/
+theorem nativeDecideWitness : 2 ^ 10 = 1024 := by native_decide
+
 /-- Run the audit: fail if a safe library constant depends on an extra postulate outside `allowedAxioms`. -/
 elab "#audit_numlean_axioms" : command => liftTermElabM do
   let env ← getEnv
   let names := libraryConstants env
   let mut bad : Array (Name × Array Name) := #[]
-  for n in names do
-    let off ← offendingAxioms n
-    unless off.isEmpty do bad := bad.push (n, off)
+  unless (axiomsOfAll env names).all allowedAxioms.contains do
+    for n in names do
+      let off ← offendingAxioms n
+      unless off.isEmpty do bad := bad.push (n, off)
   unless bad.isEmpty do
     let lines := bad.toList.map fun (n, off) => m!"{n}: {off.toList}"
     throwError "{bad.size} library constants depend on axioms outside \
       `propext`, `Classical.choice`, `Quot.sound`:{indentD (MessageData.joinSep lines Format.line)}"
   -- Guards against a vacuous pass.
+  unless allowedAxioms.all (axiomsOfAll env names).contains && (axiomsOfAll env #[``nativeDecideWitness]).any (!allowedAxioms.contains ·) do
+    throwError "the walk does not find the axioms"
   if names.size < 5000 then
     throwError "audit checked only {names.size} constants, expected thousands"
   for n in [``NumLean.Buffer.Lemmas.ext, ``NumLean.ArrayType.ext, ``Float.Model.UnpackedFloat.toNat_one_append,
@@ -91,10 +109,6 @@ elab "#audit_numlean_axioms" : command => liftTermElabM do
       ``NumLean.Tensor.Lemmas.linearInterp_error_le] do
     unless names.contains n do
       throwError "audit did not check `{n}`"
-
-/-- A theorem proved by the native-code decision tactic, for the negative test only. This module
-is not a library module, so `#audit_numlean_axioms` does not check it. -/
-theorem nativeDecideWitness : 2 ^ 10 = 1024 := by native_decide
 
 /-- Negative test: the per-constant check flags `sorryAx` and the axiom of `native_decide`. -/
 elab "#audit_negative_test" : command => liftTermElabM do

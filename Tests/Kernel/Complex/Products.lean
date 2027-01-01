@@ -236,26 +236,6 @@ info: 'NumLean.KernelLang.Ops.Lemmas.getElem_cgemm' depends on axioms: [propext,
 -/
 #guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.getElem_cgemm
 
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemv_eq_tensorGemv' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemv_eq_tensorGemv
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.cgemm_eq_tensorGemm' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cgemm_eq_tensorGemm
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.cdot_eq_tensorDot' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.cdot_eq_tensorDot
-
-/--
-info: 'NumLean.KernelLang.Ops.Lemmas.csum_eq_tensorSum' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in #print axioms NumLean.KernelLang.Ops.Lemmas.csum_eq_tensorSum
-
 /-- Over `ℂ` on its storage `Array ℂ` (pairs in `Array ℝ`), the batched product is NumLean's `tensorGemm`. -/
 example {rb ri rj rk : Rank} {bs : Shape rb} {is : Shape ri} {js : Shape rj} {ks : Shape rk} {an bn cn : Nat}
     (conjA conjB : Bool) (alpha : ℂ) (beta : Option ℂ) (A : ℂ^[an]) (amap : Layout (.prod bs (.prod is ks)) h(an))
